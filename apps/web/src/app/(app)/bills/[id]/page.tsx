@@ -2,8 +2,9 @@ import { Dt } from "@/components/Dt";
 import { DocumentFields } from "@/components/DocumentFields";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
+import { TransactionJournal } from "@/components/TransactionJournal";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getBill, getCompanySettings, getCompanyToday, getDocumentHistory, getLandedCosts, getMoneyAccounts, getOpenBills } from "@/lib/data";
+import { getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getMoneyAccounts, getOpenBills } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ApiError } from "@/lib/api";
@@ -26,6 +27,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const [bill, history, settings] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
     getCompanySettings().catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; })]);
   if (!bill) notFound();
+  const books = await getDocumentBooks(bill);
   const credit = bill.type === "vendor_credit";
   // In QuickBooks' words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a supplier credit "Unapplied" or "Applied".
   const status = credit ? creditStatus(bill) : paymentStatus(bill, await getCompanyToday());
@@ -87,7 +89,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
               {bill.tax_mode && bill.tax_mode !== "exclusive" && <div><span className="text-muted">Amounts are</span> {bill.tax_mode === "inclusive" ? "Inclusive of tax" : "Out of scope of tax"}</div>}
               <DocumentFields doc={bill} />
               {!credit && <div><span className="text-muted">Due date</span> <span className="num"><Dt v={bill.due_date} /></span></div>}
-              {Number(bill.fx_rate) !== 1 && <div className="text-muted">Exchange rate <span className="num">{bill.fx_rate}</span></div>}
+              {books.foreign && <div className="text-muted">Exchange rate <span className="num">1 {bill.currency} = {bill.fx_rate} {books.baseCurrency}</span></div>}
             </div>
           </div>
           <div className="mt-5 overflow-x-auto">
@@ -112,6 +114,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
             <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(bill.subtotal)}</dd></div>
             <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(bill.tax_total)}</dd></div>
             <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(bill.total, bill.currency)}</dd></div>
+            {books.baseTotal && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total in {books.baseCurrency}</dt><dd className="num">{formatMoney(books.baseTotal, books.baseCurrency)}</dd></div>}
             <div className="flex justify-between py-1 font-semibold"><dt>{credit ? "Remaining credit" : "Balance due"}</dt><dd className="num">{formatMoney(bill.amount_due, bill.currency)}</dd></div>
           </dl>
           {bill.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{bill.notes}</p>}
@@ -182,6 +185,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           </Card>
         </aside>
       </div>
+      {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
     </>
   );
 }

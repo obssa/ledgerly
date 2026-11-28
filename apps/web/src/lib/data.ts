@@ -2,6 +2,7 @@ import "server-only";
 import { customerOption, purchaseItemOption, saleItemOption, supplierOption } from "@/lib/options";
 import type { DocumentHistory } from "./history";
 import { cache } from "react";
+import { parse, toBase, toString } from "./decimal";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
@@ -289,6 +290,39 @@ export async function getJournalEntry(id: string): Promise<JournalDetail | null>
     return await withApi((ctx) => ledgerly.journalEntry(id, ctx));
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/**
+ * A document's figures in the company's currency: whether it is in another currency, the company's currency, and its
+ * total as booked (the receivable or payable line of its entry, which is the first; else the total at its rate), with
+ * its entry for the Transaction journal when the member may see the books.
+ */
+export async function getDocumentBooks(doc: { currency: string; fx_rate: string; total: string; journal_entry_id?: string | null }): Promise<{
+  foreign: boolean; baseCurrency: string; baseTotal: string | null; journal: { entry: JournalDetail; baseCurrency: string } | null;
+}> {
+  const journal = await getDocumentJournal(doc.journal_entry_id);
+  const baseCurrency = journal?.baseCurrency ?? (await getCurrencies()).base_currency;
+  const foreign = doc.currency !== baseCurrency;
+  const control = journal?.entry.lines.find((l) => l.line_no === 1);
+  const booked = control ? (control.debit !== "0.00" ? control.debit : control.credit) : null;
+  const atRate = foreign ? toBase(parse(doc.total), doc.fx_rate) : null;
+  return { foreign, baseCurrency, journal, baseTotal: foreign ? booked ?? (atRate === null ? null : toString(atRate)) : null };
+}
+
+/**
+ * A posted document's own entry, for its "Transaction journal" (QuickBooks: More → Transaction journal), with the
+ * company's currency. Null in the demo, without the right to see the books (accounting.view), or when there is none.
+ */
+export async function getDocumentJournal(entryId: string | null | undefined): Promise<{ entry: JournalDetail; baseCurrency: string } | null> {
+  await connection();
+  if (!entryId || isDemoMode()) return null;
+  try {
+    const [entry, currencies] = await withApi((ctx) => Promise.all([ledgerly.journalEntry(entryId, ctx), ledgerly.currencies(ctx)]));
+    return { entry, baseCurrency: currencies.base_currency };
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
     throw error;
   }
 }

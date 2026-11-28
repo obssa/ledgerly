@@ -109,6 +109,25 @@ final class CurrencyTest extends TestCase
         $this->invoice(['currency' => 'ETB', 'fx_rate' => '5'])->assertCreated()->assertJsonPath('fx_rate', '1.000000');
     }
 
+    public function test_the_forms_get_the_rate_a_document_of_that_date_would_take(): void
+    {
+        $this->rate('2026-11-20', '136.25')->assertCreated();
+        $for = fn (string $q) => $this->getJson("/api/v1/exchange-rates/for-date?{$q}", $this->h)->assertOk();
+
+        $for('currency=USD&date=2026-11-22')->assertExactJson(['currency' => 'USD', 'rate' => '136.250000', 'rate_date' => '2026-11-20']);
+        $for('currency=USD&date=2026-11-05')->assertJsonPath('rate', '134.523333')->assertJsonPath('rate_date', '2026-11-02');
+        // Older than a week: none, so the form asks for one (as saving would).
+        $for('currency=USD&date=2026-11-15')->assertJsonPath('rate', null);
+        $for('currency=ETB&date=2026-11-15')->assertJsonPath('rate', '1');
+        $for('currency=EUR&date=2026-11-22')->assertJsonPath('rate', null);   // not one of the company's currencies
+        $this->getJson('/api/v1/exchange-rates/for-date?currency=USD&date=22/11/2026', $this->h)->assertUnprocessable()->assertJsonValidationErrors('date');
+
+        // Another company never sees this company's rates.
+        $other = $this->companyWithRecords('other@example.test', 'Blue Nile Traders');
+        $this->getJson('/api/v1/exchange-rates/for-date?currency=USD&date=2026-11-22', ['X-Company-Id' => $other['company']])
+            ->assertOk()->assertJsonPath('rate', null);
+    }
+
     private function rate(string $date, string $rate): TestResponse
     {
         return $this->postJson('/api/v1/exchange-rates', ['currency' => 'USD', 'rate_date' => $date, 'rate' => $rate], $this->h);

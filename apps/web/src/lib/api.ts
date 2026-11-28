@@ -919,6 +919,8 @@ export interface Invoice {
   tax_total: string;
   total: string;
   amount_due: string;
+  /** The entry it posted (null while a draft). */
+  journal_entry_id?: string | null;
   lines?: InvoiceLine[];
   einvoice_submissions?: EInvoiceSubmission[];
 }
@@ -1858,6 +1860,9 @@ export const ledgerly = {
     api<{ currency: string; is_enabled: boolean }>("currencies", { ...ctx, method: "PUT", body }),
   addExchangeRate: (body: { currency: string; rate_date: string; rate: string }, ctx: RequestOptions) =>
     api<{ id: string }>("exchange-rates", { ...ctx, method: "POST", body }),
+  /** The rate a document in this currency dated this day takes when none is typed; null when there is none. */
+  rateFor: (currency: string, date: string, ctx: RequestOptions) =>
+    api<{ currency: string; rate: string | null; rate_date: string | null }>("exchange-rates/for-date", { ...ctx, query: { currency, date } }),
   accounts: (ctx: RequestOptions) => api<{ data: Account[] }>("accounts", ctx),
   journal: (q: { from?: string; to?: string; source?: string; search?: string; page?: string; earlier?: string }, ctx: RequestOptions) =>
     api<{ data: JournalRow[]; page: number; more: boolean; can: { create: boolean } }>("journal-entries", { ...ctx, query: q }),

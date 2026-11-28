@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseColumns } from "./columns";
-import { BIN_COLUMNS, BIN_DEFAULTS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, binRow, journalEntries } from "./ledgerColumns";
+import { BIN_COLUMNS, BIN_DEFAULTS, GL_DEFAULTS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, binRow, foreignSide, journalEntries } from "./ledgerColumns";
 import type { JournalReport } from "./api";
 
 const line = (o: Partial<JournalReport["lines"][number]>): JournalReport["lines"][number] => ({
@@ -36,5 +36,21 @@ describe("the bin card", () => {
     expect(r).toMatchObject({ document: "Invoice INV-1", name: "Abebe", created_by: "Hana", date: "2026-11-03" });
     expect(binRow({ moved_on: "2026-11-01", kind: "opening", reference: null, qty_in: "10.00", qty_out: "0.00", unit_cost: "50.00", value: "500.00",
       balance_qty: "10.00", balance_value: "500.00" }, 1).document).toBeNull();
+  });
+});
+
+describe("foreign debit and credit", () => {
+  it("splits a signed foreign amount into QuickBooks' Foreign debit and Foreign credit", () => {
+    expect(foreignSide("100.00", "debit")).toBe("100.00");
+    expect(foreignSide("100.00", "credit")).toBe("");
+    expect(foreignSide("-25.50", "credit")).toBe("25.50");
+    expect(foreignSide("-25.50", "debit")).toBe("");
+    expect(foreignSide("0.00", "debit")).toBe("");
+    expect(foreignSide(null, "credit")).toBe("");
+  });
+  it("shows them by default in the journal and the general ledger, in place of the signed amount", () => {
+    expect(JOURNAL_DEFAULTS).toEqual(expect.arrayContaining(["foreign_debit", "foreign_credit"]));
+    expect(JOURNAL_DEFAULTS).not.toContain("foreign_amount");
+    expect(GL_DEFAULTS).toEqual(expect.arrayContaining(["foreign_debit", "foreign_credit", "foreign_balance"]));
   });
 });

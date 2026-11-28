@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getExpense } from "@/lib/data";
+import { getDocumentBooks, getExpense } from "@/lib/data";
+import { TransactionJournal } from "@/components/TransactionJournal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidExpense } from "./VoidExpense";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
@@ -15,6 +16,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
   const [{ id }, { attachment }] = await Promise.all([params, searchParams]);
   const expense = await getExpense(id);
   if (!expense) notFound();
+  const books = await getDocumentBooks(expense);
   const voided = expense.status === "void";
 
   return (
@@ -31,7 +33,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
             <div><dt className="text-muted">Receipt</dt><dd className="num">{expense.reference ?? "—"}</dd></div>
             <div><dt className="text-muted">Paid from</dt><dd>{expense.paid_from ? `${expense.paid_from.code} ${expense.paid_from.name}` : "—"}</dd></div>
             <div><dt className="text-muted">Paid by</dt><dd>{expense.payment_method.replace("_", " ")}</dd></div>
-            {Number(expense.fx_rate) !== 1 && <div><dt className="text-muted">Rate</dt><dd className="num">{expense.fx_rate}</dd></div>}
+            {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {expense.currency} = {expense.fx_rate} {books.baseCurrency}</dd></div>}
           </dl>
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
@@ -55,6 +57,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
             <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(expense.subtotal)}</dd></div>
             <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(expense.tax_total)}</dd></div>
             <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total paid</dt><dd className="num">{formatMoney(expense.total, expense.currency)}</dd></div>
+            {books.baseTotal && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total paid in {books.baseCurrency}</dt><dd className="num">{formatMoney(books.baseTotal, books.baseCurrency)}</dd></div>}
           </dl>
           {expense.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{expense.notes}</p>}
         </Card>
@@ -64,6 +67,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           <TagsPanel kind="expense" id={expense.id} />
         </aside>
       </div>
+      {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
     </>
   );
 }

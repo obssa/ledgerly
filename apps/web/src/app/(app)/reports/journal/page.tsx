@@ -20,7 +20,7 @@ export const metadata = { title: "Journal report" };
 const SOURCES = [["", "Every kind of entry"], ["manual", "Manual journals"], ["invoice", "Invoices"], ["credit_note", "Credit notes"], ["bill", "Bills"],
   ["expense", "Expenses"], ["payment", "Payments"], ["transfer", "Transfers"], ["deposit", "Deposits"], ["stock_adjustment", "Stock adjustments"],
   ["reversal", "Reversals"], ["opening", "Opening balances"], ["closing", "Year-end close"], ["adjustment", "Audit adjustments"]] as const;
-const MONEY = new Set<JournalColumn>(["debit", "credit", "amount", "foreign_amount"]);
+const MONEY = new Set<JournalColumn>(["debit", "credit", "amount", "foreign_debit", "foreign_credit", "foreign_amount"]);
 const def = (c: JournalColumn) => JOURNAL_COLUMNS.find((d) => d.key === c)!;
 
 function cell(c: JournalColumn, r: JournalRow) {

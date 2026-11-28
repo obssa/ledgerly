@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CURRENCIES, discountedAmounts, documentAmounts, lineAmounts, parse, toString } from "./decimal";
+import { CURRENCIES, convertPrice, discountedAmounts, documentAmounts, lineAmounts, parse, timesFactor, toBase, toString } from "./decimal";
 import { formatAmount, formatLongDate, toEthiopian } from "./format";
 
 // Same cases as apps/api/tests/Unit/TaxCalculatorTest.php: browser preview and API must agree.
@@ -89,5 +89,30 @@ describe("discountedAmounts", () => {
     expect(s(discountedAmounts([l("500", "0"), l("-100", "0")], "ETB", false, { type: "percent", value: "10" }))).toEqual(["50.00", "350.00", "0.00", "350.00"]);
     expect(s(discountedAmounts([l("600")], "ETB", false, null))).toEqual(["0.00", "600.00", "90.00", "690.00"]);
     expect(toString(discountedAmounts([l("600")], "ETB", false, { type: "percent", value: "" }).discount)).toBe("0.00");
+  });
+});
+
+describe("multicurrency prices", () => {
+  it("converts a price in the company's currency at the document's rate, half-up to 2 places", () => {
+    expect(convertPrice("600.00", "155.25")).toBe("3.86");       // 3.8647…
+    expect(convertPrice("600", "150")).toBe("4.00");
+    expect(convertPrice("1", "134.523333")).toBe("0.01");         // 0.00743… rounds up
+    expect(convertPrice("0.50", "134.523333")).toBe("0.00");
+    expect(convertPrice("15525.00", "155.25")).toBe("100.00");
+  });
+  it("refuses a missing or zero rate or a price that is not a number", () => {
+    expect(convertPrice("600", "")).toBeNull();
+    expect(convertPrice("600", "0")).toBeNull();
+    expect(convertPrice("abc", "150")).toBeNull();
+  });
+  it("turns a document amount into the company's currency, as the API books it", () => {
+    expect(toBase(parse("3.86"), "155.25")).toBe(parse("599.27"));   // 599.265 → half-up
+    expect(toBase(parse("-100.00"), "155.25")).toBe(parse("-15525.00"));
+    expect(toBase(parse("100"), "")).toBeNull();
+  });
+  it("prices another unit as the product's price times its size", () => {
+    expect(timesFactor("25.50", "24")).toBe("612.00");
+    expect(timesFactor("3.86", "0.5")).toBe("1.93");
+    expect(timesFactor("1.25", "0.333333")).toBe("0.42");
   });
 });
