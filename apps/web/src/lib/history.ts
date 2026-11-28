@@ -67,7 +67,7 @@ export function actionLabel(action: string): string {
 const FIELDS: Record<string, string> = {
   contact_id: "Customer or supplier",
   number: "Number",
-  reference: "Supplier's invoice number",
+  reference: "Bill no. (supplier's number)",
   issue_date: "Date",
   due_date: "Due date",
   currency: "Currency",

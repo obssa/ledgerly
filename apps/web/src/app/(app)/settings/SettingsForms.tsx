@@ -378,7 +378,7 @@ export function DimensionsPanel({ settings, dimensions }: { settings: Settings; 
 
 const DOC_TYPES: Record<string, string> = {
   invoice: "Invoices", credit_note: "Credit notes", sales_receipt: "Cash sales", quote: "Quotes", sales_order: "Sales orders",
-  bill: "Bills (our number)", vendor_credit: "Supplier credits", purchase_order: "Purchase orders", expense: "Expenses",
+  bill: "Bills (our reference)", vendor_credit: "Supplier credits", purchase_order: "Purchase orders", expense: "Expenses",
 };
 
 /**
@@ -532,10 +532,13 @@ function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
       <Message state={state} />
       <fieldset disabled={!manage} className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2.5">
         <legend className="sr-only">{DOC_TYPES[n.doc_type] ?? n.doc_type} numbering</legend>
-        <Select name="mode" label="Numbers" defaultValue={n.mode}>
-          <option value="automatic">Automatic</option>
-          <option value="manual">From a printed book</option>
-        </Select>
+        {/* A bill shows the supplier's number (its Bill no.); ours is a reference in the background, always in sequence. */}
+        {n.doc_type === "bill" ? <input type="hidden" name="mode" value="automatic" /> : (
+          <Select name="mode" label="Numbers" defaultValue={n.mode}>
+            <option value="automatic">Automatic</option>
+            <option value="manual">From a printed book</option>
+          </Select>
+        )}
         <TextField name="prefix" label="Prefix" defaultValue={n.prefix} invalid={Boolean(state?.fields?.prefix)} />
         <Select name="padding" label="Digits" defaultValue={String(n.padding)}>
           {[3, 4, 5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
@@ -545,10 +548,14 @@ function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
         <input type="checkbox" name="include_year" defaultChecked={n.include_year} disabled={!manage} className="size-4" />
         Fiscal year in the number (restarts at 1 each year)
       </label>
-      <label className="mt-1.5 flex items-center gap-2.5 text-sm">
-        <input type="checkbox" name="allow_custom" defaultChecked={n.allow_custom ?? true} disabled={!manage} className="size-4" />
-        Custom numbers: a person may type their own number (each number once)
-      </label>
+      {n.doc_type === "bill" ? (
+        <p className="mt-1.5 text-[13px] text-muted">A bill shows the supplier&apos;s own number as its Bill no., as QuickBooks does; this reference is given in the background.</p>
+      ) : (
+        <label className="mt-1.5 flex items-center gap-2.5 text-sm">
+          <input type="checkbox" name="allow_custom" defaultChecked={n.allow_custom ?? true} disabled={!manage} className="size-4" />
+          Custom numbers: a person may type their own number (each number once)
+        </label>
+      )}
       {manage && <button type="submit" className="btn mt-3" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
     </form>
   );

@@ -45,7 +45,11 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
     <>
       <PageTitle
         crumbs={<>{kind}</>}
-        title={<>{kind} {bill.number ? <span className="num">{bill.number}</span> : "(draft)"} <Pill tone={status.tone}>{status.label}</Pill></>}
+        title={<>{kind} {credit
+          ? (bill.number ? <span className="num">{bill.number}</span> : "(draft)")
+          // QuickBooks' Bill no.: the supplier's own number; ours (BILL-…) stays beside it as the reference.
+          : bill.reference ? <span className="num">{bill.reference}</span> : bill.number ? null : "(draft)"} <Pill tone={status.tone}>{status.label}</Pill>
+          {!credit && bill.number && <span className="ml-2 align-middle text-[13px] font-normal text-muted">Ref <span className="num">{bill.number}</span></span>}</>}
         actions={credit || bill.demo ? undefined
           : ["draft", "awaiting_approval"].includes(bill.status) && bill.can.edit ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit draft</Link>
           : bill.can.correct ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit</Link> : undefined}
@@ -78,7 +82,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
               <div className="text-[13px] text-muted">Supplier</div>
               <Link href={`/suppliers/${encodeURIComponent(bill.contact.id)}`} className="font-bold hover:underline">{bill.contact.name}</Link>
               {bill.contact.tax_id && <div className="num text-[13px] text-muted">TIN {bill.contact.tax_id}</div>}
-              <div className="mt-1 text-[13px]">{credit ? "Supplier credit no." : "Supplier invoice no."} <span className="num font-semibold">{bill.reference ?? "—"}</span></div>
+              <div className="mt-1 text-[13px]">{credit ? "Supplier credit no." : "Bill no."} <span className="num font-semibold">{bill.reference ?? "—"}</span></div>
               {credit && bill.original && (
                 <div className="mt-1 text-[13px]">Original bill <Link href={`/bills/${encodeURIComponent(bill.original.id)}`} className="num font-semibold hover:underline">{bill.original.number}</Link></div>
               )}

@@ -11,7 +11,7 @@ import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
-import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase } from "@/lib/decimal";
+import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase, toString } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { createBill } from "../../bills/actions";
 import { createExpense } from "../../expenses/actions";
@@ -31,7 +31,7 @@ const KIND = {
     notes: "Notes for the customer (optional)", noun: "invoice", posting: [["Dr Accounts receivable", "total"], ["Cr Income", "subtotal"], ["Cr Tax payable", "tax"]],
   },
   bill: {
-    party: "Supplier", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Our bill no.",
+    party: "Supplier", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Ref no.",
     notes: "Notes (optional)", noun: "bill", posting: [["Dr Expense or asset", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Accounts payable", "total"]],
   },
   // A cash sale (070): paid at once, posted at once into the money account it went into.
@@ -94,6 +94,8 @@ interface Line {
   unitId?: string;
   /** The price came from the product (or price list) and follows it: worked out again when the currency or rate changes. */
   auto?: boolean;
+  /** Purchase forms (QuickBooks): a Category details line (an account) or an Item details line (a product or service). */
+  section?: "category" | "item";
   /** 074: the batch a bill line brings in (an item tracked by batch). */
   batchNumber?: string;
   batchExpires?: string;
@@ -190,11 +192,20 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   const [discountValue, setDiscountValue] = useState(draft?.discount_value ? String(Number(draft.discount_value)) : "");
   const depositable = kind === "invoice" && Boolean(show.deposit);
   const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? draft.deposit_amount : "");
-  const [lines, setLines] = useState<Line[]>(draft && draft.lines.length > 0
-    ? draft.lines.map((l, i) => ({ key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price,
+  // QuickBooks' purchase forms: Category details (an account and an amount) and Item details (products and services).
+  // An expense has Category details only. Sales forms have one table; the product gives the account.
+  const sections = kind === "bill" || kind === "purchase_order";
+  const categoryOnly = kind === "expense";
+  const sectionOf = (itemId: string | null | undefined): Line["section"] => (categoryOnly || (sections && !itemId) ? "category" : sections ? "item" : undefined);
+  const [lines, setLines] = useState<Line[]>(() => draft && draft.lines.length > 0
+    ? draft.lines.map((l, i) => ({ key: i + 1, section: sectionOf(l.item_id), itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price,
         taxRateId: l.tax_rate_id ?? "", accountId: l.account_id, projectId: l.project_id ?? "", serviceDate: l.service_date ?? "", classId: l.class_id ?? "", locationId: l.location_id ?? "", sourceLineId: l.source_line_id ?? undefined, unitId: l.unit_id ?? "",
         batchNumber: l.batch_number ?? "", batchExpires: l.batch_expires_on ?? "" }))
-    : [{ key: 1, itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]);
+      .map((l) => (l.section === "category" && l.quantity !== "1" && /^\d/.test(l.quantity) ? { ...l, unitPrice: timesFactor(l.unitPrice, l.quantity) ?? l.unitPrice, quantity: "1" } : l))
+    : sections
+      ? [{ key: 1, section: "category", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount },
+        { key: 2, section: "item", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]
+      : [{ key: 1, section: sectionOf(null), itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]);
   const [items, setItems] = useState(options.items ?? []);
   // Products and services are offered on every line but an expense's; in the demo, only when it has some.
   const itemsShown = kind !== "expense" && (items.length > 0 || !options.demo);
@@ -325,12 +336,23 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
     // A supplier's usual expense account goes on the lines that still have the first account.
     const usual = c?.default_account_id;
     if (usual && accounts.some((a) => a.id === usual)) {
+      lastAccount.current = usual;
       setLines((ls) => ls.map((l) => (l.accountId === firstAccount ? { ...l, accountId: usual } : l)));
     }
   };
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const addLine = () => setLines((ls) => [...ls, { key: Math.max(0, ...ls.map((l) => l.key)) + 1, itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]);
-  const removeLine = (key: number) => setLines((ls) => (ls.length > 1 ? ls.filter((l) => l.key !== key) : ls));
+  const blankLine = (key: number, section: Line["section"]): Line => ({ key, section, itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: lastAccount.current || firstAccount });
+  // A supplier's usual account is where new category lines start (it replaced the first account on the lines there).
+  const lastAccount = useRef("");
+  const addLine = (section: Line["section"] = sectionOf(null)) => setLines((ls) => [...ls, blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, section)]);
+  /** A line removed; a table keeps one empty line when its last goes, as QuickBooks keeps its rows. */
+  const removeLine = (key: number) => setLines((ls) => {
+    const gone = ls.find((l) => l.key === key);
+    const left = ls.filter((l) => l.key !== key);
+    return gone && !left.some((l) => l.section === gone.section) ? [...left, blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, gone.section)] : left.length > 0 ? left : ls;
+  });
+  /** QuickBooks' "Clear all lines" of one table. */
+  const clearLines = (section: Line["section"]) => setLines((ls) => [...ls.filter((l) => l.section !== section), blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, section)]);
   /** 085: a barcode scanned or typed adds its item in that unit (one more if it is already on a line). */
   const [scanned, setScanned] = useState<string | null>(null);
   const scan = (code: string) => {
@@ -347,15 +369,43 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
       const same = ls.find((l) => l.itemId === hit.itemId && (l.unitId || "") === (hit.unitId ?? ""));
       if (same) return ls.map((l) => (l.key === same.key ? { ...l, quantity: String(Number(plain(l.quantity) || "0") + 1) } : l));
       const filled = { itemId: item.id, unitId: hit.unitId ?? "", description: item.name, quantity: "1", unitPrice: price, accountId: account, auto: follows(item) };
-      const last = ls[ls.length - 1];
-      if (last && !last.itemId && last.description.trim() === "" && last.unitPrice === "") return ls.map((l) => (l.key === last.key ? { ...l, ...filled } : l));
-      return [...ls, { key: Math.max(0, ...ls.map((l) => l.key)) + 1, taxRateId: firstRate, ...filled }];
+      const empty = [...ls].reverse().find((l) => l.section === sectionOf(item.id) && !l.itemId && l.description.trim() === "" && l.unitPrice === "");
+      if (empty) return ls.map((l) => (l.key === empty.key ? { ...l, ...filled } : l));
+      return [...ls, { key: Math.max(0, ...ls.map((l) => l.key)) + 1, taxRateId: firstRate, section: sectionOf(item.id), ...filled }];
     });
   };
-  const linesJson = JSON.stringify(lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: untaxed ? null : l.taxRateId || null, item_id: l.itemId || null, project_id: l.projectId || null, unit_id: l.unitId || null, service_date: show.service_date ? l.serviceDate || null : null,
+  const filled = (l: Line) => Boolean(l.itemId || l.description.trim() || l.unitPrice.trim());
+  const ordered = sections ? [...lines.filter((l) => l.section === "category"), ...lines.filter((l) => l.section === "item")] : lines;
+  const sent = ordered.filter(filled);
+  const linesJson = JSON.stringify(sent.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: untaxed ? null : l.taxRateId || null, item_id: l.itemId || null, project_id: l.projectId || null, unit_id: l.unitId || null, service_date: show.service_date ? l.serviceDate || null : null,
     class_id: classesBy === "line" ? l.classId || null : null, location_id: locationsBy === "line" ? l.locationId || null : null, ...(l.sourceLineId ? { source_line_id: l.sourceLineId } : {}),
     ...(l.batchNumber ? { batch_number: l.batchNumber, batch_expires_on: l.batchExpires || null } : {}) })));
-  const lineError = (i: number) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k.startsWith(`lines.${i}.`)));
+  const lineError = (l: Line) => {
+    const i = sent.indexOf(l);
+    return i >= 0 && Boolean(state?.fields && Object.keys(state.fields).some((k) => k.startsWith(`lines.${i}.`)));
+  };
+  const accountName = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : ""; };
+  /** Where an Item details line posts: a stock product to inventory, else the product's (or the line's) account. */
+  const postsTo = (l: Line) => (items.find((it) => it.id === l.itemId)?.type === "inventory" ? "Inventory (stock product)" : accountName(l.accountId));
+  // QuickBooks: a sales form has no account column (the product says where its income goes); Customize brings it back.
+  const accountColumn = !sale || Boolean(show.line_account);
+  /** The amounts before tax by the account they post to (a stock product on a purchase: inventory), largest first. */
+  const byAccount: [string, string][] = (() => {
+    const sums = new Map<string, bigint>();
+    for (const l of valid) {
+      const name = !sale && l.section === "item" ? postsTo(l) : accountName(l.accountId);
+      if (!name) continue;
+      const a = lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive).subtotal;
+      sums.set(name, (sums.get(name) ?? 0n) + a);
+    }
+    return [...sums.entries()].filter(([, v]) => v !== 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0)).map(([k, v]) => [k, toString(v)]);
+  })();
+  const tables: { key: string; mode: "sale" | "category" | "item"; title: string; heading?: string; noun: string }[] = sections
+    ? [{ key: "category", mode: "category", title: "Category details", heading: "Category details", noun: "category" },
+      ...(itemsShown ? [{ key: "item", mode: "item" as const, title: "Item details", heading: "Item details", noun: "item" }] : [])]
+    : categoryOnly
+      ? [{ key: "category", mode: "category", title: "Category details", heading: "Category details", noun: "category" }]
+      : [{ key: "lines", mode: "sale", title: "Line items", noun: "" }];
   const bad = (name: string) => Boolean(state?.fields?.[name]);
 
   // Only the demo, which cannot add one, stops here; anywhere else the first one is added from the form.
@@ -460,7 +510,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                 <Field name="tracking_number" label="Tracking no." defaultValue={draft?.tracking_number ?? ""} invalid={bad("tracking_number")} />
               </>
             )}
-            {kind === "bill" && <Field name="reference" label="Supplier's invoice number" hint="As printed on their invoice" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
+            {kind === "bill" && <Field name="reference" label="Bill no." hint="The supplier's invoice number, as printed on it (optional)" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
             {onTheSpot && (
               <>
                 {kind === "expense"
@@ -480,7 +530,8 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                 </div>
               </>
             )}
-            {!revision && !correcting && (
+            {/* QuickBooks keeps no number of its own on a bill: ours (BILL-…) is given in the background, for the records. */}
+            {!revision && !correcting && kind !== "bill" && (
               <div>
                 <label className="field-label" htmlFor="number">{words.numberLabel}</label>
                 {/* The next number in the sequence, or the person's own (QuickBooks' Custom transaction numbers); unique. */}
@@ -608,115 +659,156 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
           </div>
         </Card>
 
-        <Card className="!p-2" label="Line items">
-          <div className="overflow-x-auto">
-            <table className="tbl">
-              <thead>
-                <tr>{show.service_date && <th scope="col">Service date</th>}{itemsShown && <th scope="col">Product/service</th>}{show.sku && itemsShown && <th scope="col">SKU</th>}<th scope="col">Description</th><th scope="col">Qty</th>{withUnits && <th scope="col">Unit</th>}<th scope="col">Unit price</th>{!untaxed && <th scope="col">Tax</th>}<th scope="col">{words.account}</th>{projects.length > 0 && <th scope="col">Project</th>}{classesBy === "line" && <th scope="col">Class</th>}{locationsBy === "line" && <th scope="col">Location</th>}<th scope="col" className="!text-right">Amount</th><th scope="col"><span className="sr-only">Remove</span></th></tr>
-              </thead>
-              <tbody>
-                {lines.map((l, i) => {
-                  const ok = isDecimal(l.quantity) && isDecimal(l.unitPrice);
-                  const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive) : null;
-                  return (
-                    <tr key={l.key} className={lineError(i) ? "bg-bad-tint" : ""}>
-                      {show.service_date && (
-                        <td><DateInput className="field w-[140px]" aria-label="Service date" value={l.serviceDate ?? ""} onValue={(v) => update(l.key, { serviceDate: v })} /></td>
-                      )}
-                      {itemsShown && (
-                        <td>
-                          <select aria-label="Product/service" className="field w-[170px]" value={l.itemId}
-                            onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "item", line: l.key }) : pickItem(l.key, e.target.value))}>
-                            <option value="">—</option>
-                            {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
-                            {items.map((it) => <option key={it.id} value={it.id}>{it.name}{it.type === "inventory" ? " (stock)" : ""}</option>)}
-                          </select>
-                        </td>
-                      )}
-                      {show.sku && itemsShown && <td className="num text-[13px] text-muted">{items.find((it) => it.id === l.itemId)?.sku ?? "—"}</td>}
+        {tables.map((t) => (
+          <Card key={t.key} className="!p-2" label={t.title}>
+            {t.heading && <h2 className="px-3 pb-1 pt-2 text-[15px] font-bold">{t.heading}</h2>}
+            <div className="overflow-x-auto">
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    {show.service_date && <th scope="col">Service date</th>}
+                    {t.mode === "category" && <th scope="col">Category</th>}
+                    {t.mode !== "category" && itemsShown && <th scope="col">Product/service</th>}
+                    {t.mode !== "category" && show.sku && itemsShown && <th scope="col">SKU</th>}
+                    <th scope="col">Description</th>
+                    {t.mode !== "category" && <th scope="col">Qty</th>}
+                    {t.mode !== "category" && withUnits && <th scope="col">Unit</th>}
+                    {t.mode !== "category" && <th scope="col">{t.mode === "item" ? "Rate" : "Unit price"}</th>}
+                    {t.mode === "category" && <th scope="col" className="!text-right">Amount</th>}
+                    {!untaxed && <th scope="col">Tax</th>}
+                    {t.mode === "sale" && accountColumn && <th scope="col">{words.account}</th>}
+                    {projects.length > 0 && <th scope="col">Project</th>}
+                    {classesBy === "line" && <th scope="col">Class</th>}
+                    {locationsBy === "line" && <th scope="col">Location</th>}
+                    {t.mode !== "category" && <th scope="col" className="!text-right">Amount</th>}
+                    <th scope="col"><span className="sr-only">Remove</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.filter((l) => t.mode === "sale" || l.section === t.mode).map((l, i) => {
+                    const ok = isDecimal(l.quantity) && isDecimal(l.unitPrice);
+                    const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive) : null;
+                    const accountCell = (
                       <td>
-                        <input aria-label="Description" className="field min-w-[180px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
-                        {items.find((it) => it.id === l.itemId)?.tracking === "serial" && (
-                          // 096: a serialised item lists the serial number of each unit (going out, empty takes the oldest).
-                          <input aria-label="Serial numbers" className="field mt-1 text-[13px]" placeholder="Serial numbers, one per unit, by commas"
-                            value={l.batchNumber ?? ""} onChange={(e) => update(l.key, { batchNumber: e.target.value })} />
-                        )}
-                        {kind === "bill" && items.find((it) => it.id === l.itemId)?.tracking === "batch" && (
-                          // 074: a tracked item comes in with its batch, and its expiry when it has one.
-                          <div className="mt-1 flex gap-1">
-                            <input aria-label="Batch" className="field !w-[110px] text-[13px]" placeholder="Batch" value={l.batchNumber ?? ""} onChange={(e) => update(l.key, { batchNumber: e.target.value })} />
-                            <DateInput aria-label="Expires on" className="field !w-[150px] text-[13px]" value={l.batchExpires ?? ""} onValue={(v) => update(l.key, { batchExpires: v })} />
-                          </div>
-                        )}
-                      </td>
-                      <td><input aria-label="Quantity" inputMode="decimal" className="field num w-[72px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
-                      {withUnits && (() => {
-                        const item = items.find((it) => it.id === l.itemId);
-                        const units = item?.units ?? [];
-                        // A line made from an order line stays in that line's unit (072): no choice then.
-                        return (
-                          <td>
-                            {item && units.length > 0 && !l.sourceLineId ? (
-                              <select aria-label="Unit" className="field w-[120px]" value={l.unitId ?? ""} onChange={(e) => pickUnit(l.key, e.target.value)}>
-                                <option value="">{item.unit}</option>
-                                {units.map((u) => <option key={u.id} value={u.id}>{u.name} ({Number(u.factor)} {item.unit})</option>)}
-                              </select>
-                            ) : <span className="text-[13px] text-muted">{(l.unitId && units.find((u) => u.id === l.unitId)?.name) || draft?.lines.find((d) => d.unit_id === l.unitId && l.unitId)?.unit_name || item?.unit || ""}</span>}
-                          </td>
-                        );
-                      })()}
-                      <td><input aria-label="Unit price" inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, auto: false })} /></td>
-                      {!untaxed && (
-                        <td>
-                          <select aria-label="Tax" className="field w-[130px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
-                            <option value="">No tax</option>
-                            {options.taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                          </select>
-                        </td>
-                      )}
-                      <td>
-                        <select aria-label={words.account} className="field w-[160px]" value={l.accountId}
+                        <select aria-label={t.mode === "category" ? "Category" : words.account} className={`field ${t.mode === "category" ? "w-[200px]" : "w-[160px]"}`} value={l.accountId}
                           onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "account", line: l.key }) : update(l.key, { accountId: e.target.value }))}>
                           {l.accountId === "" && <option value="">—</option>}
                           {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
                           {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
                         </select>
                       </td>
-                      {projects.length > 0 && (
+                    );
+                    return (
+                      <tr key={l.key} className={lineError(l) ? "bg-bad-tint" : ""}>
+                        {show.service_date && (
+                          <td><DateInput className="field w-[140px]" aria-label="Service date" value={l.serviceDate ?? ""} onValue={(v) => update(l.key, { serviceDate: v })} /></td>
+                        )}
+                        {t.mode === "category" ? accountCell : (
+                          <>
+                            {itemsShown && (
+                              <td>
+                                <select aria-label="Product/service" className="field w-[170px]" value={l.itemId}
+                                  onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "item", line: l.key }) : pickItem(l.key, e.target.value))}>
+                                  <option value="">—</option>
+                                  {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                                  {items.map((it) => <option key={it.id} value={it.id}>{it.name}{it.type === "inventory" ? " (stock)" : ""}</option>)}
+                                </select>
+                              </td>
+                            )}
+                            {show.sku && itemsShown && <td className="num text-[13px] text-muted">{items.find((it) => it.id === l.itemId)?.sku ?? "—"}</td>}
+                          </>
+                        )}
                         <td>
-                          <select aria-label="Project" className="field w-[150px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
-                            <option value="">—</option>
-                            {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
-                          </select>
+                          <input aria-label="Description" className="field min-w-[180px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
+                          {t.mode === "item" && l.itemId && <span className="mt-1 block text-[12px] text-muted">Posts to {postsTo(l)}</span>}
+                          {t.mode === "sale" && !accountColumn && l.itemId && <span className="mt-1 block text-[12px] text-muted">{accountName(l.accountId)}</span>}
+                          {items.find((it) => it.id === l.itemId)?.tracking === "serial" && (
+                            // 096: a serialised item lists the serial number of each unit (going out, empty takes the oldest).
+                            <input aria-label="Serial numbers" className="field mt-1 text-[13px]" placeholder="Serial numbers, one per unit, by commas"
+                              value={l.batchNumber ?? ""} onChange={(e) => update(l.key, { batchNumber: e.target.value })} />
+                          )}
+                          {kind === "bill" && items.find((it) => it.id === l.itemId)?.tracking === "batch" && (
+                            // 074: a tracked item comes in with its batch, and its expiry when it has one.
+                            <div className="mt-1 flex gap-1">
+                              <input aria-label="Batch" className="field !w-[110px] text-[13px]" placeholder="Batch" value={l.batchNumber ?? ""} onChange={(e) => update(l.key, { batchNumber: e.target.value })} />
+                              <DateInput aria-label="Expires on" className="field !w-[150px] text-[13px]" value={l.batchExpires ?? ""} onValue={(v) => update(l.key, { batchExpires: v })} />
+                            </div>
+                          )}
                         </td>
-                      )}
-                      {classesBy === "line" && (
-                        <td>
-                          <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""} onChange={(e) => update(l.key, { classId: e.target.value })}>
-                            <option value="">—</option>
-                            {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                          </select>
-                        </td>
-                      )}
-                      {locationsBy === "line" && (
-                        <td>
-                          <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""} onChange={(e) => update(l.key, { locationId: e.target.value })}>
-                            <option value="">—</option>
-                            {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                          </select>
-                        </td>
-                      )}
-                      <td className="num text-right font-semibold">{amt ? formatAmount(amt.subtotal, currency) : <span className="text-muted">—</span>}</td>
-                      <td className="!pl-0"><button type="button" className="btn !px-3" aria-label={`Remove line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {t.mode === "category" ? (
+                          <td><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} /></td>
+                        ) : (
+                          <>
+                            <td><input aria-label="Quantity" inputMode="decimal" className="field num w-[72px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
+                            {withUnits && (() => {
+                              const item = items.find((it) => it.id === l.itemId);
+                              const units = item?.units ?? [];
+                              // A line made from an order line stays in that line's unit (072): no choice then.
+                              return (
+                                <td>
+                                  {item && units.length > 0 && !l.sourceLineId ? (
+                                    <select aria-label="Unit" className="field w-[120px]" value={l.unitId ?? ""} onChange={(e) => pickUnit(l.key, e.target.value)}>
+                                      <option value="">{item.unit}</option>
+                                      {units.map((u) => <option key={u.id} value={u.id}>{u.name} ({Number(u.factor)} {item.unit})</option>)}
+                                    </select>
+                                  ) : <span className="text-[13px] text-muted">{(l.unitId && units.find((u) => u.id === l.unitId)?.name) || draft?.lines.find((d) => d.unit_id === l.unitId && l.unitId)?.unit_name || item?.unit || ""}</span>}
+                                </td>
+                              );
+                            })()}
+                            <td><input aria-label={t.mode === "item" ? "Rate" : "Unit price"} inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, auto: false })} /></td>
+                          </>
+                        )}
+                        {!untaxed && (
+                          <td>
+                            <select aria-label="Tax" className="field w-[130px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
+                              <option value="">No tax</option>
+                              {options.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                            </select>
+                          </td>
+                        )}
+                        {t.mode === "sale" && accountColumn && accountCell}
+                        {projects.length > 0 && (
+                          <td>
+                            <select aria-label="Project" className="field w-[150px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                              <option value="">—</option>
+                              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
+                            </select>
+                          </td>
+                        )}
+                        {classesBy === "line" && (
+                          <td>
+                            <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""} onChange={(e) => update(l.key, { classId: e.target.value })}>
+                              <option value="">—</option>
+                              {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                            </select>
+                          </td>
+                        )}
+                        {locationsBy === "line" && (
+                          <td>
+                            <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""} onChange={(e) => update(l.key, { locationId: e.target.value })}>
+                              <option value="">—</option>
+                              {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                            </select>
+                          </td>
+                        )}
+                        {t.mode !== "category" && <td className="num text-right font-semibold">{amt ? formatAmount(amt.subtotal, currency) : <span className="text-muted">—</span>}</td>}
+                        <td className="!pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap gap-2 px-3 pb-2 pt-3">
+              <button type="button" className="btn" onClick={() => addLine(t.mode === "sale" ? undefined : t.mode)}>+ Add line</button>
+              {t.mode !== "sale" && <button type="button" className="btn" onClick={() => clearLines(t.mode as Line["section"])}>Clear all lines</button>}
+            </div>
+          </Card>
+        ))}
+
+        <Card className="!p-2" label="Totals">
           <div className="flex flex-wrap justify-between gap-4 px-3 pb-2 pt-4">
             <div className="flex flex-col gap-2 self-start">
-              <button type="button" className="btn self-start" onClick={addLine}>+ Add line</button>
               {items.some((i) => i.barcode || (i.units ?? []).some((u) => u.barcode)) && (
                 <div>
                   <label className="field-label" htmlFor="scan">Scan or type a barcode</label>
@@ -856,8 +948,19 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
               <div key={label} className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(totals[amount], currency)}{inBased(totals[amount])}</dd></div>
             ))}
           </dl>
+          {byAccount.length > 0 && (
+            <>
+              <h3 className="mt-3 text-[13px] font-semibold text-muted">{sale ? "Income by account" : "Cost by account"}</h3>
+              <dl className="num mt-1 text-[13px]">
+                {byAccount.map(([name, amount]) => (
+                  <div key={name} className="flex justify-between gap-3 py-0.5"><dt className="font-sans">{name}</dt><dd className="text-right">{formatAmount(amount, currency)}</dd></div>
+                ))}
+              </dl>
+            </>
+          )}
           <p className="mt-3 text-[13px] text-muted">
-            {manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
+            {kind === "bill" ? "The Bill no. is the supplier's; our reference is given when it is saved."
+              : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
             {kind === "invoice"
               ? "Where e-invoicing applies, posting also sends it to the tax authority."
               : kind === "sales_receipt"

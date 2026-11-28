@@ -60,4 +60,26 @@ final class SupplierInvoiceNumberTest extends TestCase
         $this->assertSame([], $found("' OR 1=1 --"));
         $this->getJson('/api/v1/bills?' . http_build_query(['search' => str_repeat('x', 61)]), $h)->assertUnprocessable()->assertJsonValidationErrors('search');
     }
+
+    public function test_a_bill_needs_only_the_suppliers_bill_no_and_gets_our_reference_in_sequence(): void
+    {
+        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
+        $a = $this->companyWithRecords('a@example.test', 'Abyssinia Coffee');
+        $h = ['X-Company-Id' => $a['company']];
+        $rent = $this->owner()->table('accounts')->where(['company_id' => $a['company'], 'code' => '6100'])->value('id');
+        $body = fn (?string $ref) => ['contact_id' => $a['supplier'], 'issue_date' => '2026-11-06', 'currency' => 'ETB', 'reference' => $ref,
+            'lines' => [['description' => 'Office rent', 'quantity' => '1', 'unit_price' => '400', 'account_id' => $rent]]];
+
+        // QuickBooks' bill: the supplier's Bill no. only; our number is given in the background.
+        $bill = $this->postJson('/api/v1/bills', $body('EEU-77'), $h)->assertCreated();
+        $this->assertSame('EEU-77', $bill->json('reference'));
+        $this->assertMatchesRegularExpression('/^BILL-/', (string) $bill->json('number'));
+
+        // Even a company that numbered bills from a book: no number is asked for, ours is still given in sequence.
+        $this->putJson('/api/v1/numbering', ['doc_type' => 'bill', 'mode' => 'manual', 'prefix' => 'BILL-', 'include_year' => true, 'padding' => 4], $h)->assertOk();
+        $next = $this->postJson('/api/v1/bills', $body(null), $h)->assertCreated();
+        $this->assertNotNull($next->json('number'));
+        $this->assertNotSame($bill->json('number'), $next->json('number'));
+        $this->assertNull($next->json('reference'));
+    }
 }

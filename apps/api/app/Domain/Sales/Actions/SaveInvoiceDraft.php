@@ -159,7 +159,9 @@ final class SaveInvoiceDraft
         $number = isset($data['number']) && trim((string) $data['number']) !== '' ? trim((string) $data['number']) : null;
         $companyId = $this->company->id();
         $settings = $this->numbers->settings($companyId, $type);
-        $automatic = $settings['mode'] === 'automatic';
+        // A bill carries the supplier's number (its reference, QuickBooks' "Bill no."); ours is only for the records, so it
+        // is always given from the sequence, never typed from a book.
+        $automatic = $settings['mode'] === 'automatic' || $type === 'bill';
         $noun = match ($type) { 'bill', 'expense', 'quote' => $type, 'vendor_credit' => 'supplier credit', 'credit_note' => 'credit note', 'sales_order' => 'sales order',
             'purchase_order' => 'purchase order', 'sales_receipt' => 'cash sale', default => 'invoice' };
 

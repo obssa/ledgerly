@@ -62,7 +62,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col" className="w-10"><span className="sr-only">Pay</span></th><th scope="col">Bill</th><th scope="col">Supplier invoice no.</th>
+                <tr><th scope="col" className="w-10"><span className="sr-only">Pay</span></th><th scope="col">Ref</th><th scope="col">Bill no.</th>
                   <th scope="col">Due date</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="!text-right">Pay on the day</th></tr>
               </thead>
               <tbody>

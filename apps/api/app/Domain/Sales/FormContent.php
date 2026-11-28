@@ -26,6 +26,8 @@ final class FormContent
         'deposit' => false,               // a deposit received with the invoice
         'tags' => true,
         'attachments' => true,
+        // QuickBooks' sales forms have no account column (the product says where its income goes); on, each line shows it.
+        'line_account' => false,
     ];
 
     public const TRACKING = ['off', 'transaction', 'line'];
