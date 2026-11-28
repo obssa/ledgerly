@@ -4,7 +4,7 @@ import { customQuery, groupRows, moveColumn, pickColumns, pickGroup, pickSort, s
 const row = (o: Partial<TxRow>): TxRow => ({
   id: "x", date: "2026-11-01", type: "invoice", number: null, name: null, tin: null, memo: null, due_date: null, days_past_due: null, status: null,
   amount: null, open_balance: null, tax: null, amount_before_tax: null, foreign_amount: null, foreign_open_balance: null, currency: null,
-  exchange_rate: null, location: null, account: null, method: null, applied_to: null, created_by: null, created_at: null, posted_by: null, ...o,
+  exchange_rate: null, location: null, account: null, method: null, applied_to: null, created_by: null, created_at: null, posted_by: null, reference: null, applied_to_reference: null, ...o,
 });
 
 describe("Customize, Columns", () => {

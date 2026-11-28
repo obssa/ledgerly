@@ -1235,12 +1235,12 @@ export interface PaymentReceived {
   cheque_number?: string | null;
   bounced_on?: string | null;
   allocations_count?: number;
-  allocations?: { id: string; amount: string; document_id: string; document?: { id: string; number: string | null; issue_date?: string; total: string; amount_due: string; status: string } }[];
+  allocations?: { id: string; amount: string; document_id: string; document?: { id: string; number: string | null; reference?: string | null; issue_date?: string; total: string; amount_due: string; status: string } }[];
 }
 
 /** GET /reports/ar-ageing: open invoices by days overdue; each total is the customer's receivable balance. */
 /** A list's period and page (lib/lists.ts), and where the pages around it start (the API's cursor pagination). */
-export type ListQuery = { from?: string; to?: string; cursor?: string };
+export type ListQuery = { from?: string; to?: string; cursor?: string; search?: string };
 export type ListCursor = { next_cursor?: string | null; prev_cursor?: string | null };
 
 /** The ageing periods as query fields (only when not QuickBooks' standard 30 days, four periods). */
@@ -1265,7 +1265,7 @@ export interface ArAgeing {
 
 /** GET /customers/{id}/statement: the receivable account's lines for the customer, with a running balance. */
 /** A statement line: the ledger line with its transaction (type, number, due date, open balance, foreign amount, who made it). */
-export type PartyStatementLine = { date: string; entry_id?: string; entry: number; source_type: string; memo: string | null; reference: string | null; document_id: string | null;
+export type PartyStatementLine = { date: string; entry_id?: string; entry: number; source_type: string; memo: string | null; reference: string | null; their_reference?: string | null; document_id: string | null;
   payment_id?: string | null; debit: string; credit: string; balance: string; type?: string; due_date?: string | null; open_balance?: string | null;
   foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null; created_by?: string | null; posted_by?: string | null };
 

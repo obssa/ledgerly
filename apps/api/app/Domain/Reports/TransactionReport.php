@@ -40,7 +40,7 @@ final class TransactionReport
     /** The fields every row has: the columns a saved report may keep (Customize, Columns). */
     public const COLUMNS = ['date', 'type', 'number', 'status', 'memo', 'name', 'tin', 'due_date', 'days_past_due', 'amount', 'open_balance',
         'amount_before_tax', 'tax', 'foreign_amount', 'foreign_open_balance', 'currency', 'exchange_rate', 'location', 'account', 'method',
-        'applied_to', 'created_by', 'created_at', 'posted_by'];
+        'applied_to', 'created_by', 'created_at', 'posted_by', 'reference', 'applied_to_reference'];
 
     public const MAX_ROWS = 5000;
 
@@ -105,7 +105,7 @@ final class TransactionReport
     }
 
     private const FIELDS = 'id, date, type, number, name, tin, memo, due_date, status, amount, open_balance, tax, amount_before_tax,
-        foreign_amount, foreign_open_balance, currency, exchange_rate, location, account, method, applied_to, created_by, created_at, posted_by';
+        foreign_amount, foreign_open_balance, currency, exchange_rate, location, account, method, applied_to, created_by, created_at, posted_by, reference, applied_to_reference';
 
     /** Every posted entry of the books in the period, with its invoice, bill or payment when it has one. */
     private function ledgerSql(array $where): string
@@ -127,6 +127,9 @@ final class TransactionReport
                 CASE WHEN je.currency <> k.base THEN je.currency END AS currency,
                 CASE WHEN je.currency <> k.base THEN je.fx_rate::text END AS exchange_rate,
                 loc.name AS location, ba.name AS account, p.method, NULL::text AS applied_to,
+                d.reference AS reference, (SELECT string_agg(ad.reference, ', ' ORDER BY ad.reference) FROM payment_allocations a
+                   JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
+                  WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL) AS applied_to_reference,
                 cu.name AS created_by, coalesce(d.created_at, p.created_at, je.posted_at)::text AS created_at, pu.name AS posted_by,
                 je.number AS sort_number
             FROM journal_entries je
@@ -159,6 +162,7 @@ final class TransactionReport
                 CASE WHEN d.currency <> k.base THEN d.currency END AS currency,
                 CASE WHEN d.currency <> k.base THEN d.fx_rate::text END AS exchange_rate,
                 loc.name AS location, NULL::text AS account, NULL::text AS method, NULL::text AS applied_to,
+                d.reference AS reference, NULL::text AS applied_to_reference,
                 cu.name AS created_by, d.created_at::text AS created_at, pu.name AS posted_by
             FROM documents d
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k
@@ -186,6 +190,10 @@ final class TransactionReport
                 (SELECT string_agg(ad.number, ', ' ORDER BY ad.number) FROM payment_allocations a
                    JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                   WHERE a.company_id = p.company_id AND a.payment_id = p.id) AS applied_to,
+                NULL::text AS reference,
+                (SELECT string_agg(ad.reference, ', ' ORDER BY ad.reference) FROM payment_allocations a
+                   JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
+                  WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL) AS applied_to_reference,
                 pu.name AS created_by, p.created_at::text AS created_at, pu.name AS posted_by
             FROM payments p
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k

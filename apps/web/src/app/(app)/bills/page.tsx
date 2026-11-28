@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
+import { periodQuery } from "@/lib/periodParams";
 import Link from "@/components/Link";
 import { connection } from "next/server";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -16,6 +17,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
   const bills = await getBills(listQuery(q, period.picked));
+  const search = typeof q.search === "string" ? q.search.trim().slice(0, 60) : "";
   await connection();
   const today = await getCompanyToday();
 
@@ -23,7 +25,17 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
     <>
       <PageTitle title="Bills and purchases"
         actions={<Link href="/bills/new" className="btn btn-primary">+ New bill</Link>} />
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={{ search: search || undefined }} />
+      {/* Find a bill by our number or the supplier's invoice number (the one on their statement). */}
+      <form role="search" className="mb-4 flex flex-wrap items-end gap-2.5 print:hidden" aria-label="Find a bill">
+        {Object.entries(periodQuery(period.picked)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <div className="min-w-[260px]">
+          <label className="field-label" htmlFor="search">Find by bill no. or supplier invoice no.</label>
+          <input className="field" id="search" name="search" type="search" defaultValue={search} maxLength={60} />
+        </div>
+        <button type="submit" className="btn">Find</button>
+        {search && <Link href={`/bills?${new URLSearchParams(periodQuery(period.picked))}`} className="btn">Show all</Link>}
+      </form>
       <Card className="!p-2" label="Bills">
         <div className="overflow-x-auto">
           <table className="tbl">
@@ -34,7 +46,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
               </tr>
             </thead>
             <tbody>
-              {bills.length === 0 && <tr><td colSpan={8} className="text-muted">No bills in this period.</td></tr>}
+              {bills.length === 0 && <tr><td colSpan={8} className="text-muted">{search ? `No bill numbered like "${search}" in this period.` : "No bills in this period."}</td></tr>}
               {bills.map((b) => {
                 const s = paymentStatus(b, today);
                 return (
@@ -56,7 +68,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
           </table>
         </div>
       </Card>
-      <ListPager path="/bills" picked={period.picked} next={bills.next} prev={bills.prev} />
+      <ListPager path="/bills" picked={period.picked} next={bills.next} prev={bills.prev} keep={{ search: search || undefined }} />
     </>
   );
 }

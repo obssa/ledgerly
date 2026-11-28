@@ -54,7 +54,10 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
             <ul className="text-sm">
               {payment.allocations!.map((a) => (
                 <li key={a.id} className="flex justify-between gap-2 border-t border-line py-1.5">
-                  <Link href={`/bills/${encodeURIComponent(a.document_id)}`} className="num hover:underline">{a.document?.number}</Link>
+                  <span>
+                    <Link href={`/bills/${encodeURIComponent(a.document_id)}`} className="num hover:underline">{a.document?.number}</Link>
+                    {a.document?.reference && <span className="ml-2 text-muted">Supplier inv. no. <span className="num">{a.document.reference}</span></span>}
+                  </span>
                   <span className="num font-semibold">{formatAmount(a.amount)}</span>
                 </li>
               ))}

@@ -10,7 +10,7 @@ import { balanceSheetLines, cashFlowLines, directCashFlowLines, lineCells, profi
 import { measureLines } from "./compareLinesMeasure";
 import { trialTotals } from "./ledger";
 import type { PeriodContext } from "./periods";
-import { STATEMENT_DEFAULTS, statementColumns, statementRow } from "./ledgerColumns";
+import { statementColumns, statementDefaults, statementRow } from "./ledgerColumns";
 import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, ageRows, bucketLabel, groupAgeRows, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
 import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
@@ -299,7 +299,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const s = payable ? await ledgerly.supplierStatement(p.contact_id, { from: p.from, to: p.to }, ctx) : await ledgerly.customerStatement(p.contact_id, { from: p.from, to: p.to }, ctx);
       const who = "supplier" in s ? s.supplier : s.customer;
       const defs = statementColumns(payable);
-      const cols = STATEMENT_DEFAULTS.filter((c) => !["foreign_amount", "currency"].includes(c) || s.lines.some((l) => l.currency));
+      const cols = statementDefaults(payable).filter((c) => !["foreign_amount", "currency"].includes(c) || s.lines.some((l) => l.currency));
       const rows: Cell[][] = [cols.map((c) => defs.find((d) => d.key === c)!.label)];
       rows.push(cols.map((c, i) => (c === "balance" ? s.opening : i === 0 ? `Balance brought forward at ${day(p, s.from)}` : null)));
       s.lines.forEach((l, i) => { const r = statementRow(l, i, payable); rows.push(cols.map((c) => (c === "type" ? typeLabel(r.type) : r[c] === "" ? null : r[c]))); });

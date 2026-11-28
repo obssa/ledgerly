@@ -140,7 +140,12 @@ final class ReceivablesReport
 
         $rows = DB::select(<<<'SQL'
             SELECT l.entry_date::text AS date, e.id AS entry_id, e.number AS entry, e.source_type, coalesce(d.message_on_statement, e.memo) AS memo,
-                   coalesce(d.number, p.reference) AS reference, d.id AS document_id, p.id AS payment_id, l.debit::text AS debit, l.credit::text AS credit,
+                   coalesce(d.number, p.reference) AS reference, d.id AS document_id,
+                   -- Their own number: the supplier's invoice no. on a bill (the customer's on an invoice); on a payment, theirs of
+                   -- what it settled. What a supplier's statement lists, so the two are ticked off line by line.
+                   coalesce(d.reference, (SELECT string_agg(ad.reference, ', ' ORDER BY ad.issue_date, ad.reference) FROM payment_allocations a
+                       JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
+                      WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL)) AS their_reference, p.id AS payment_id, l.debit::text AS debit, l.credit::text AS credit,
                    coalesce(d.type, CASE p.direction WHEN 'in' THEN 'payment_received' WHEN 'out' THEN 'payment_made' END, e.source_type) AS type,
                    d.due_date::text AS due_date,
                    CASE WHEN d.journal_entry_id = e.id THEN round(d.amount_due * d.fx_rate, 2)::text END AS open_balance,

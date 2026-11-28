@@ -21,5 +21,6 @@ type Query = Record<string, string | string[] | undefined>;
 /** The API query for a list: the period's ends (none for an open end) and the page's cursor when it is one. */
 export function listQuery(q: Query, picked: PickedRange): ListQuery {
   const cursor = typeof q.cursor === "string" && /^[A-Za-z0-9_=-]{1,1000}$/.test(q.cursor) ? q.cursor : undefined;
-  return { from: picked.from ?? undefined, to: picked.to ?? undefined, ...(cursor ? { cursor } : {}) };
+  const search = typeof q.search === "string" ? q.search.trim().slice(0, 60) : "";
+  return { from: picked.from ?? undefined, to: picked.to ?? undefined, ...(cursor ? { cursor } : {}), ...(search ? { search } : {}) };
 }
