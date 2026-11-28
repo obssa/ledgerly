@@ -9,7 +9,7 @@ import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
 import { getCustomerStatement, getReportPeriod, getSupplierStatement, getDateFormatter } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { STATEMENT_DEFAULTS, STATEMENT_FOREIGN, statementColumns, statementRow, transactionHref, type StatementColumn, type StatementRow } from "@/lib/ledgerColumns";
+import { STATEMENT_FOREIGN, statementColumns, statementDefaults, statementRow, transactionHref, type StatementColumn, type StatementRow } from "@/lib/ledgerColumns";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { ExportLink } from "@/app/(app)/reports/ReportsNav";
 import { rangeLabel } from "@/lib/periods";
@@ -34,7 +34,7 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
   const who = "supplier" in data ? data.supplier : data.customer;
   const defs = statementColumns(payable);
   const rows = data.lines.map((l, i) => statementRow(l, i, payable));
-  const cols = withoutUnusedForeign(chooseColumns(q, defs, STATEMENT_DEFAULTS), rows, q, STATEMENT_FOREIGN);
+  const cols = withoutUnusedForeign(chooseColumns(q, defs, statementDefaults(payable)), rows, q, STATEMENT_FOREIGN);
   const custom = Boolean(q.cols) || q.customize === "1";
   const base = `/${party === "supplier" ? "suppliers" : "customers"}/${encodeURIComponent(id)}`;
   const keep = periodQuery(period.picked);

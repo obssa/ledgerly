@@ -13,6 +13,7 @@ export type TxRow = {
   tax: string | null; amount_before_tax: string | null; foreign_amount: string | null; foreign_open_balance: string | null;
   currency: string | null; exchange_rate: string | null; location: string | null; account: string | null; method: string | null;
   applied_to: string | null; created_by: string | null; created_at: string | null; posted_by: string | null;
+  reference: string | null; applied_to_reference: string | null;
 };
 export type TxColumn = keyof TxRow;
 
@@ -20,6 +21,7 @@ export const COLUMNS: ColumnDef<TxColumn>[] = [
   { key: "date", label: "Date", group: "Transaction", kind: "date" },
   { key: "type", label: "Transaction type", group: "Transaction", kind: "text" },
   { key: "number", label: "No.", group: "Transaction", kind: "text" },
+  { key: "reference", label: "Supplier or customer ref.", group: "Transaction", kind: "text" },
   { key: "status", label: "Status", group: "Transaction", kind: "text" },
   { key: "memo", label: "Memo", group: "Transaction", kind: "text" },
   { key: "name", label: "Name", group: "Customer or supplier", kind: "text" },
@@ -38,6 +40,7 @@ export const COLUMNS: ColumnDef<TxColumn>[] = [
   { key: "account", label: "Account", group: "Tracking", kind: "text" },
   { key: "method", label: "Method", group: "Tracking", kind: "text" },
   { key: "applied_to", label: "Applied to", group: "Tracking", kind: "text" },
+  { key: "applied_to_reference", label: "Applied to (their nos.)", group: "Tracking", kind: "text" },
   { key: "created_by", label: "Created by", group: "People and time", kind: "text" },
   { key: "created_at", label: "Create date", group: "People and time", kind: "date" },
   { key: "posted_by", label: "Posted by", group: "People and time", kind: "text" },
@@ -56,13 +59,13 @@ export const TX_REPORTS = {
   "open-invoices": { api: "open_invoices", title: "Open invoices", fallback: "all",
     columns: ["date", "type", "number", "name", "due_date", "days_past_due", "amount", "open_balance", "foreign_amount", "foreign_open_balance", "currency"], group: "name", statuses: false },
   "bill-list": { api: "bills", title: "Bill list", fallback: "this_fiscal_year_to_date",
-    columns: ["date", "number", "name", "due_date", "amount", "open_balance", "status", "created_by"], group: "none", statuses: true },
+    columns: ["date", "number", "reference", "name", "due_date", "amount", "open_balance", "status", "created_by"], group: "none", statuses: true },
   "unpaid-bills": { api: "unpaid_bills", title: "Unpaid bills", fallback: "all",
-    columns: ["date", "type", "number", "name", "due_date", "days_past_due", "amount", "open_balance", "foreign_amount", "foreign_open_balance", "currency"], group: "name", statuses: false },
+    columns: ["date", "type", "number", "reference", "name", "due_date", "days_past_due", "amount", "open_balance", "foreign_amount", "foreign_open_balance", "currency"], group: "name", statuses: false },
   "payments-received": { api: "payments_received", title: "Payments received", fallback: "this_month",
     columns: ["date", "number", "name", "method", "account", "amount", "applied_to", "created_by"], group: "none", statuses: false },
   "payments-made": { api: "payments_made", title: "Payments made", fallback: "this_month",
-    columns: ["date", "number", "name", "method", "account", "amount", "applied_to", "created_by"], group: "none", statuses: false },
+    columns: ["date", "number", "name", "method", "account", "amount", "applied_to", "applied_to_reference", "created_by"], group: "none", statuses: false },
 } as const satisfies Record<string, { api: string; title: string; fallback: string; columns: readonly TxColumn[]; group: string; statuses: boolean }>;
 export type TxReport = keyof typeof TX_REPORTS;
 export const isTxReport = (v: unknown): v is TxReport => typeof v === "string" && v in TX_REPORTS;

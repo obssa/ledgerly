@@ -61,7 +61,7 @@ export function glRow(l: LedgerLine): GlRow {
 }
 
 export type StatementRow = {
-  id: string; entry_id: string | null; document_id: string | null; payment_id: string | null; date: string; type: string; number: string | null; entry: string; memo: string | null;
+  id: string; entry_id: string | null; document_id: string | null; payment_id: string | null; date: string; type: string; number: string | null; their_reference: string | null; entry: string; memo: string | null;
   due_date: string | null; charge: string; payment: string; balance: string; open_balance: string | null; foreign_amount: string | null; currency: string | null;
   exchange_rate: string | null; created_by: string | null;
 };
@@ -73,6 +73,7 @@ export function statementColumns(payable: boolean): ColumnDef<StatementColumn>[]
     { key: "date", label: "Date", group: "Transaction", kind: "date" },
     { key: "type", label: "Transaction type", group: "Transaction", kind: "text" },
     { key: "number", label: "No.", group: "Transaction", kind: "text" },
+    { key: "their_reference", label: payable ? "Supplier inv. no." : "Customer ref.", group: "Transaction", kind: "text" },
     { key: "entry", label: "Journal no.", group: "Transaction", kind: "text" },
     { key: "memo", label: "Memo", group: "Transaction", kind: "text" },
     { key: "due_date", label: "Due date", group: "Dates", kind: "date" },
@@ -87,6 +88,9 @@ export function statementColumns(payable: boolean): ColumnDef<StatementColumn>[]
   ];
 }
 export const STATEMENT_DEFAULTS: StatementColumn[] = ["date", "type", "number", "memo", "due_date", "charge", "payment", "balance", "foreign_amount", "currency"];
+/** A supplier's statement shows the supplier's own invoice numbers by default: it is laid next to theirs to reconcile. */
+export const statementDefaults = (payable: boolean): StatementColumn[] =>
+  payable ? ["date", "type", "number", "their_reference", "memo", "due_date", "charge", "payment", "balance", "foreign_amount", "currency"] : STATEMENT_DEFAULTS;
 export const STATEMENT_FOREIGN: StatementColumn[] = ["foreign_amount", "currency", "exchange_rate"];
 
 export function statementRow(l: PartyStatementLine, i: number, payable: boolean): StatementRow {
@@ -94,7 +98,7 @@ export function statementRow(l: PartyStatementLine, i: number, payable: boolean)
   // A foreign amount is signed on the ledger (+debit, -credit); on the statement it reads as the charge or payment.
   const foreign = l.foreign_amount ? (payable ? negate(l.foreign_amount) : l.foreign_amount) : null;
   return {
-    id: `${l.entry}-${i}`, entry_id: l.entry_id ?? null, document_id: l.document_id, payment_id: l.payment_id ?? null, date: l.date, type, number: l.reference,
+    id: `${l.entry}-${i}`, entry_id: l.entry_id ?? null, document_id: l.document_id, payment_id: l.payment_id ?? null, date: l.date, type, number: l.reference, their_reference: l.their_reference ?? null,
     entry: `#${l.entry}`, memo: l.memo, due_date: l.due_date ?? null, charge: payable ? l.credit : l.debit, payment: payable ? l.debit : l.credit, balance: l.balance,
     open_balance: l.open_balance ?? null, foreign_amount: foreign, currency: l.currency ?? null, exchange_rate: l.exchange_rate ?? null, created_by: l.created_by ?? null,
   };
