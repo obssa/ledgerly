@@ -231,6 +231,7 @@ Route::prefix('v1')->group(function () {
             Route::get('currencies', [CurrencyController::class, 'index']);
             Route::put('currencies', [CurrencyController::class, 'update']);
             Route::get('exchange-rates', [CurrencyController::class, 'rates']);
+            Route::get('exchange-rates/for-date', [CurrencyController::class, 'rateFor']);
             Route::post('exchange-rates', [CurrencyController::class, 'storeRate']);
 
             Route::get('tags', [TagController::class, 'index']);   // 094: custom tags on transactions

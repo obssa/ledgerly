@@ -165,3 +165,35 @@ export function documentAmounts(lines: LineInput[], currency?: string, inclusive
     { subtotal: 0n, tax: 0n, total: 0n },
   );
 }
+
+const isNumber = (v: string) => /^\d+(\.\d+)?$/.test(v.trim());
+/** a ÷ b rounded half-up, for non-negative a and positive b. */
+const divideHalfUp = (a: bigint, b: bigint) => (a * 2n + b) / (2n * b);
+
+/**
+ * QuickBooks' multicurrency: a product's price is kept in the company's currency, and on a document in another
+ * currency it is converted at the document's rate (base units for 1 foreign unit): 600.00 ETB at 155.25 is 3.86 USD.
+ * Exact decimals, rounded half-up to 2 places; null when the price or the rate is not a positive number.
+ */
+export function convertPrice(basePrice: string, rate: string): string | null {
+  if (!isNumber(basePrice) || !isNumber(rate)) return null;
+  const r = parseRate(rate);
+  if (r <= 0n) return null;
+  return toString(divideHalfUp(parse(basePrice) * RATE_FACTOR, r));
+}
+
+/** An amount in the document's currency, in the company's at the rate (as the API books it), rounded half-up. */
+export function toBase(amount: Scaled, rate: string): Scaled | null {
+  if (!isNumber(rate)) return null;
+  const r = parseRate(rate);
+  if (r <= 0n) return null;
+  const negative = amount < 0n;
+  const v = divideHalfUp((negative ? -amount : amount) * r, RATE_FACTOR);
+  return negative ? -v : v;
+}
+
+/** A price for another unit of a product: its own price times the unit's size (a carton of 24), to 2 places. */
+export function timesFactor(price: string, factor: string): string | null {
+  if (!isNumber(price) || !isNumber(factor)) return null;
+  return toString(divideHalfUp(parse(price) * parseRate(factor), RATE_FACTOR));
+}

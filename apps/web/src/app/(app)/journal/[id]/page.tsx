@@ -3,7 +3,8 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { JournalDetail } from "@/lib/api";
-import { getJournalEntry } from "@/lib/data";
+import { getCurrencies, getJournalEntry } from "@/lib/data";
+import { foreignSide } from "@/lib/ledgerColumns";
 import { formatAmount } from "@/lib/format";
 import { ReverseJournal } from "../JournalForms";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
@@ -31,6 +32,10 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
   if (!e) notFound();
   const from = sourceHref(e);
   const dims = (l: JournalDetail["lines"][number]) => [l.location, l.class, l.project].filter(Boolean).join(" · ");
+  // QuickBooks' Foreign debit and Foreign credit: each line in the entry's own currency, beside the company's.
+  const base = (await getCurrencies()).base_currency;
+  const foreign = e.currency !== base;
+  const side = (v: string) => (v === "" ? "" : formatAmount(v));
 
   return (
     <>
@@ -41,7 +46,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
           <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={e.date} /></dd></div>
           <div><dt className="text-muted">Made by</dt><dd>{from ? <Link href={from} className="font-semibold text-brand hover:underline">{e.source_label}{e.document?.number ? ` ${e.document.number}` : ""}</Link> : e.source_label}</dd></div>
           <div><dt className="text-muted">Posted by</dt><dd>{e.posted_by ?? "—"}</dd></div>
-          {e.currency && Number(e.fx_rate) !== 1 && <div><dt className="text-muted">Currency</dt><dd className="num">{e.currency} at {e.fx_rate}</dd></div>}
+          {foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {e.currency} = {e.fx_rate} {base}</dd></div>}
           {e.reverses && <div><dt className="text-muted">Reverses</dt><dd><Link href={`/journal/${encodeURIComponent(e.reverses.id)}`} className="num hover:underline">#{e.reverses.number}</Link></dd></div>}
           {e.reversed_by && <div><dt className="text-muted">Reversed by</dt><dd><Link href={`/journal/${encodeURIComponent(e.reversed_by.id)}`} className="num hover:underline">#{e.reversed_by.number}</Link> on <span className="num"><Dt v={e.reversed_by.date} /></span></dd></div>}
         </dl>
@@ -50,7 +55,8 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       <Card className="mb-4 !p-2" label="Lines">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Who</th><th scope="col">Dimensions</th><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></tr></thead>
+            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Who</th><th scope="col">Dimensions</th><th scope="col" className="!text-right">Debit{foreign ? ` (${base})` : ""}</th><th scope="col" className="!text-right">Credit{foreign ? ` (${base})` : ""}</th>
+              {foreign && <><th scope="col" className="!text-right">Foreign debit ({e.currency})</th><th scope="col" className="!text-right">Foreign credit ({e.currency})</th></>}</tr></thead>
             <tbody>
               {e.lines.map((l) => (
                 <tr key={l.line_no}>
@@ -60,10 +66,11 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
                   <td className="text-[13px] text-muted">{dims(l)}</td>
                   <td className="num text-right">{l.debit === "0.00" ? "" : formatAmount(l.debit)}</td>
                   <td className="num text-right">{l.credit === "0.00" ? "" : formatAmount(l.credit)}</td>
+                  {foreign && <><td className="num text-right">{side(foreignSide(l.amount_txn, "debit"))}</td><td className="num text-right">{side(foreignSide(l.amount_txn, "credit"))}</td></>}
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(e.total)}</td><td className="num text-right">{formatAmount(e.total)}</td></tr></tfoot>
+            <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(e.total)}</td><td className="num text-right">{formatAmount(e.total)}</td>{foreign && <td colSpan={2} />}</tr></tfoot>
           </table>
         </div>
       </Card>

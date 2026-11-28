@@ -11,12 +11,13 @@ import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
-import { discountedAmounts, lineAmounts, parse } from "@/lib/decimal";
+import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { createBill } from "../../bills/actions";
 import { createExpense } from "../../expenses/actions";
 import { createSalesReceipt } from "../../sales-receipts/actions";
 import { createInvoice } from "../actions";
+import { rateFor } from "../../exchange-rate-actions";
 import { saveQuote } from "../../quotes/actions";
 import { savePurchaseOrder } from "../../purchase-orders/actions";
 import { todayIn } from "@/lib/dates";
@@ -91,6 +92,8 @@ interface Line {
   sourceLineId?: string;
   /** 072: another unit of the item; empty is the item's own unit. */
   unitId?: string;
+  /** The price came from the product (or price list) and follows it: worked out again when the currency or rate changes. */
+  auto?: boolean;
   /** 074: the batch a bill line brings in (an item tracked by batch). */
   batchNumber?: string;
   batchExpires?: string;
@@ -150,6 +153,12 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   const custom = numbering?.allow_custom ?? true;
   const suggested = manual ? "" : numbering?.next_number ?? "";
   const [currency, setCurrency] = useState(draft?.currency ?? options.baseCurrency);
+  // QuickBooks' multicurrency: "1 USD = 155.25 ETB", filled with the company's rate for the date (the newest within a
+  // week, as saving would take it) and changed if need be. A draft keeps the rate it was saved with.
+  const foreign = currency !== options.baseCurrency;
+  const [rate, setRate] = useState(draft && draft.currency !== options.baseCurrency ? draft.fx_rate ?? "" : "");
+  const [rateTyped, setRateTyped] = useState(Boolean(draft && draft.currency !== options.baseCurrency));
+  const [rateFound, setRateFound] = useState<{ key: string; rate: string | null; rate_date: string | null } | null>(null);
   // QuickBooks' Amounts are (110): the document's own, else the company's default. Out of scope of tax: no tax at all.
   const [mode, setMode] = useState<TaxMode>(draft ? draft.tax_mode ?? (draft.prices_include_tax ? "inclusive" : "exclusive") : options.amountsAre ?? "exclusive");
   const inclusive = mode === "inclusive";
@@ -192,30 +201,83 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   const withUnits = kind !== "expense" && items.some((i) => (i.units ?? []).length > 0);   // 072: the Unit column only when an item has units
   // A bundle's stock parts leave too (073): it needs a warehouse as a stock item does.
   const stockLine = lines.some((l) => ["inventory", "bundle"].includes(items.find((i) => i.id === l.itemId)?.type ?? ""));
-  /** 080: the customer's price list price for the item in this currency, else the item's own price. */
-  const priceOf = (item: { id: string; price: string | null }) => {
-    const listId = contacts.find((c) => c.id === customerId)?.price_list_id;
-    const list = listId ? options.priceLists?.find((p) => p.id === listId && p.currency === currency) : undefined;
-    return list?.prices[item.id] ?? item.price;
+  type Priced = { id: string; price: string | null; units?: { id: string; factor: string }[] };
+  /**
+   * A product's price on this document, in a unit of it (072: its own price times the unit's size):
+   *   - 080: the customer's price list price in the document's currency, when the list has the product;
+   *   - else the product's own price, kept in the company's currency as QuickBooks keeps it, converted at the
+   *     document's rate on a foreign-currency document (600.00 ETB at 155.25 is 3.86 USD).
+   * Null when there is none, or no rate yet to convert it with.
+   */
+  const priceIn = (item: Priced, unitId = "", cur = currency, r = rate, contactId = customerId): string | null => {
+    const factor = (unitId && item.units?.find((u) => u.id === unitId)?.factor) || "1";
+    const listId = contacts.find((c) => c.id === contactId)?.price_list_id;
+    const listed = listId ? options.priceLists?.find((p) => p.id === listId && p.currency === cur)?.prices[item.id] : undefined;
+    const sized = (p: string) => (factor === "1" ? p : timesFactor(p, factor));
+    if (listed) return sized(listed);
+    if (!item.price) return null;
+    const own = sized(item.price);
+    return own === null || cur === options.baseCurrency ? own : convertPrice(own, r);
+  };
+  /** Whether a line's price comes from the product: it has one (or a list price), even before a rate converts it. */
+  const follows = (item: Priced) => Boolean(item.price) || priceIn(item) !== null;
+  /** Lines priced from a product are priced again in a new currency or at a new rate; a price typed stays. */
+  const reprice = (cur: string, r: string, contactId = customerId) =>
+    setLines((ls) => ls.map((l) => {
+      const item = l.auto && l.itemId ? items.find((i) => i.id === l.itemId) : undefined;
+      return item ? { ...l, unitPrice: priceIn(item, l.unitId, cur, r, contactId) ?? "" } : l;
+    }));
+  /** The currency changes (picked, or the customer's): the rate is the company's for the date until one is typed. */
+  const changeCurrency = (cur: string, contactId = customerId) => {
+    if (cur === currency) return;
+    setCurrency(cur);
+    setRateTyped(false);
+    setRateFound(null);
+    setRate("");
+    reprice(cur, cur === options.baseCurrency ? "1" : "", contactId);
   };
   /** Picking an item fills the line from it; the person can still change what was filled. */
   const pickItem = (key: number, itemId: string, added?: ItemOption) => {
     const item = added ?? items.find((i) => i.id === itemId);
-    setLines((ls) => ls.map((l) => (l.key !== key ? l : {
-      ...l, itemId, unitId: "",
-      ...(item ? { description: item.name, unitPrice: priceOf(item) ?? l.unitPrice, accountId: item.account_id && accounts.some((a) => a.id === item.account_id) ? item.account_id : l.accountId } : {}),
-    })));
+    setLines((ls) => ls.map((l) => {
+      if (l.key !== key) return l;
+      if (!item) return { ...l, itemId, unitId: "", auto: false };
+      const price = priceIn(item);
+      const auto = follows(item);
+      return { ...l, itemId, unitId: "", auto, description: item.name, unitPrice: price ?? (auto ? "" : l.unitPrice),
+        accountId: item.account_id && accounts.some((a) => a.id === item.account_id) ? item.account_id : l.accountId };
+    }));
   };
   /** 072: another unit of the item; the price follows from the item's own price times the unit's size. */
   const pickUnit = (key: number, unitId: string) => {
     setLines((ls) => ls.map((l) => {
       if (l.key !== key) return l;
       const item = items.find((i) => i.id === l.itemId);
-      const unit = item?.units?.find((u) => u.id === unitId);
-      const factor = unit ? Number(unit.factor) : 1;
-      const price = item ? priceOf(item) : null;
-      return { ...l, unitId, ...(price ? { unitPrice: (Number(price) * factor).toFixed(2) } : {}) };
+      const price = item ? priceIn(item, unitId) : null;
+      return { ...l, unitId, ...(price !== null ? { unitPrice: price, auto: true } : {}) };
     }));
+  };
+  // The company's rate for the currency and date, as saving would take it, until the person types one.
+  const rateKey = `${currency}|${issueDate}`;
+  useEffect(() => {
+    if (!foreign || rateTyped || options.demo) return;
+    let gone = false;
+    rateFor(currency, issueDate).then((found) => {
+      if (gone) return;
+      setRateFound({ key: `${currency}|${issueDate}`, ...found });
+      setRate(found.rate ?? "");
+      reprice(currency, found.rate ?? "");
+    }).catch(() => undefined);
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- asked again only when the currency, date or typed state change
+  }, [currency, issueDate, rateTyped, foreign]);
+  const rateOk = foreign && /^\d+(\.\d{1,6})?$/.test(rate.trim()) && Number(rate) > 0;
+  /** An amount in the company's currency at the rate, as it will be booked; shown beside foreign amounts. */
+  const inBase = (amount: bigint) => (rateOk ? toBase(amount, rate.trim()) : null);
+  /** A foreign amount's company-currency value under it, in the posting previews. */
+  const inBased = (amount: bigint) => {
+    const b = inBase(amount);
+    return b === null ? null : <span className="block text-[12px] text-muted">{formatMoney(b, options.baseCurrency)}</span>;
   };
 
   const customer = contacts.find((c) => c.id === customerId);
@@ -259,7 +321,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
       setTermId(usual);
       setDue(c ? dueBy(issueDate, usual, c.id, [c]) : "");
     }
-    if (c?.currency && options.currencies.includes(c.currency)) setCurrency(c.currency);
+    if (c?.currency && options.currencies.includes(c.currency)) changeCurrency(c.currency, c.id);
     // A supplier's usual expense account goes on the lines that still have the first account.
     const usual = c?.default_account_id;
     if (usual && accounts.some((a) => a.id === usual)) {
@@ -279,14 +341,12 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
     }
     setScanned(null);
     const item = items.find((i) => i.id === hit.itemId)!;
-    const unit = hit.unitId ? item.units?.find((u) => u.id === hit.unitId) : undefined;
-    const base = priceOf(item);
-    const price = base ? (Number(base) * (unit ? Number(unit.factor) : 1)).toFixed(2) : "";
+    const price = priceIn(item, hit.unitId ?? "") ?? "";
     const account = item.account_id && accounts.some((a) => a.id === item.account_id) ? item.account_id : firstAccount;
     setLines((ls) => {
       const same = ls.find((l) => l.itemId === hit.itemId && (l.unitId || "") === (hit.unitId ?? ""));
       if (same) return ls.map((l) => (l.key === same.key ? { ...l, quantity: String(Number(plain(l.quantity) || "0") + 1) } : l));
-      const filled = { itemId: item.id, unitId: hit.unitId ?? "", description: item.name, quantity: "1", unitPrice: price, accountId: account };
+      const filled = { itemId: item.id, unitId: hit.unitId ?? "", description: item.name, quantity: "1", unitPrice: price, accountId: account, auto: follows(item) };
       const last = ls[ls.length - 1];
       if (last && !last.itemId && last.description.trim() === "" && last.unitPrice === "") return ls.map((l) => (l.key === last.key ? { ...l, ...filled } : l));
       return [...ls, { key: Math.max(0, ...ls.map((l) => l.key)) + 1, taxRateId: firstRate, ...filled }];
@@ -470,7 +530,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
             )}
             <div>
               <label className="field-label" htmlFor="currency">Currency</label>
-              <select className="field" id="currency" name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              <select className="field" id="currency" name="currency" value={currency} onChange={(e) => changeCurrency(e.target.value)}>
                 {options.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
@@ -491,8 +551,26 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                 </select>
               </div>
             )}
-            {currency !== options.baseCurrency && (
-              <Field name="fx_rate" defaultValue={draft && currency === draft.currency && draft.currency !== options.baseCurrency ? draft.fx_rate : ""} label={`Rate (${options.baseCurrency} for 1 ${currency})`} hint="Empty: the company's rate for the issue date" invalid={bad("fx_rate")} />
+            {foreign && (
+              <div>
+                <label className="field-label" htmlFor="fx_rate">Exchange rate</label>
+                <div className="flex items-center gap-2">
+                  <span className="num shrink-0 text-sm">1 {currency} =</span>
+                  <input className={`field num text-right ${bad("fx_rate") ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" autoComplete="off"
+                    value={rate} aria-describedby="fx_rate_hint" aria-invalid={bad("fx_rate") || undefined}
+                    onChange={(e) => { setRate(e.target.value); setRateTyped(true); reprice(currency, e.target.value.trim()); }} />
+                  <span className="num shrink-0 text-sm">{options.baseCurrency}</span>
+                </div>
+                <p id="fx_rate_hint" className={`mt-1.5 text-[13px] ${!rateTyped && rateFound?.key === rateKey && !rateFound.rate ? "text-bad" : "text-muted"}`}>
+                  {rateTyped
+                    ? "Your rate for this document. Product prices are converted at it."
+                    : rateFound?.key === rateKey && rateFound.rate
+                      ? `The company's rate of ${rateFound.rate_date}. Product prices in ${options.baseCurrency} are converted at it.`
+                      : rateFound?.key === rateKey
+                        ? `No ${currency} rate for this date or the week before: enter one, or add it under Currencies.`
+                        : `The company's rate for the date. Product prices in ${options.baseCurrency} are converted at it.`}
+                </p>
+              </div>
             )}
             <div>
               <label className="field-label" htmlFor="tax_mode">Amounts are</label>
@@ -587,7 +665,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                           </td>
                         );
                       })()}
-                      <td><input aria-label="Unit price" inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></td>
+                      <td><input aria-label="Unit price" inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, auto: false })} /></td>
                       {!untaxed && (
                         <td>
                           <select aria-label="Tax" className="field w-[130px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
@@ -670,6 +748,9 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                 ? <div className="flex justify-between py-1.5 text-muted"><dt>Out of scope of tax</dt><dd>No tax</dd></div>
                 : <div className="flex justify-between py-1.5"><dt>Tax</dt><dd className="num">{formatAmount(totals.tax, currency)}</dd></div>}
               <div className="mt-1.5 flex justify-between border-t-2 border-ink pt-3 text-lg font-extrabold"><dt>Total</dt><dd className="num font-semibold">{formatMoney(totals.total, currency)}</dd></div>
+              {foreign && inBase(totals.total) !== null && (
+                <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total in {options.baseCurrency}</dt><dd className="num">{formatMoney(inBase(totals.total)!, options.baseCurrency)}</dd></div>
+              )}
               {depositable && (
                 <>
                   <div className="mt-2 flex items-center justify-between gap-2 py-1.5">
@@ -690,6 +771,12 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                     <dt>Balance due</dt>
                     <dd className="num">{formatMoney(isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total, currency)}</dd>
                   </div>
+                  {foreign && inBase(isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total) !== null && (
+                    <div className="flex justify-between py-1 text-[13px] text-muted">
+                      <dt>Balance due in {options.baseCurrency}</dt>
+                      <dd className="num">{formatMoney(inBase(isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total)!, options.baseCurrency)}</dd>
+                    </div>
+                  )}
                 </>
               )}
             </dl>
@@ -752,7 +839,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
             </p>
             <dl className="num mt-3 text-[13px]">
               {words.posting.map(([label, amount]) => (
-                <div key={label} className="flex justify-between py-1"><dt>{label}</dt><dd>{formatAmount(totals[amount], currency)}</dd></div>
+                <div key={label} className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(totals[amount], currency)}{inBased(totals[amount])}</dd></div>
               ))}
             </dl>
             <div className="mt-3">
@@ -766,7 +853,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
           <h2 className="text-[17px] font-bold">On approval this posts</h2>
           <dl className="num mt-2 text-[13px]">
             {words.posting.map(([label, amount]) => (
-              <div key={label} className="flex justify-between py-1"><dt>{label}</dt><dd>{formatAmount(totals[amount], currency)}</dd></div>
+              <div key={label} className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(totals[amount], currency)}{inBased(totals[amount])}</dd></div>
             ))}
           </dl>
           <p className="mt-3 text-[13px] text-muted">

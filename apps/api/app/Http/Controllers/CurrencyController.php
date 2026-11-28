@@ -104,6 +104,28 @@ final class CurrencyController extends Controller
             ->get(['id', 'currency', 'rate_date', 'rate', 'source'])]);
     }
 
+    /**
+     * The rate a new document in this currency dated this day takes when none is typed (ExchangeRates::on): the newest
+     * rate on that day or up to a week before. The forms show it, as QuickBooks fills "1 USD = … ETB". The base
+     * currency is 1; a currency the company does not work in, or one with no recent rate, gives null.
+     */
+    public function rateFor(Request $request, CurrentCompany $current): JsonResponse
+    {
+        $this->authorizeCompany('company.view');
+
+        $data = $request->validate([
+            'currency' => ['required', Rule::in(Currency::all())],
+            'date' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $company = $current->get();
+        if ($data['currency'] === $company->base_currency) {
+            return response()->json(['currency' => $data['currency'], 'rate' => '1', 'rate_date' => $data['date']]);
+        }
+        $rate = $this->rates->isEnabled($company->getKey(), $data['currency']) ? $this->rates->on($company->getKey(), $data['currency'], $data['date']) : null;
+
+        return response()->json(['currency' => $data['currency'], 'rate' => $rate['rate'] ?? null, 'rate_date' => $rate['rate_date'] ?? null]);
+    }
+
     /** Records the rate of one day; a second entry for the same day corrects it, with the old value in the audit log. */
     public function storeRate(Request $request, CurrentCompany $current): JsonResponse
     {

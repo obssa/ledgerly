@@ -49,6 +49,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/currencies' => 'company.view',
         'PUT api/v1/currencies' => 'company.manage',
         'GET api/v1/exchange-rates' => 'company.view',
+        'GET api/v1/exchange-rates/for-date' => 'company.view',
         'POST api/v1/exchange-rates' => 'accounting.rates',
         'GET api/v1/dimensions' => 'company.view',
         'POST api/v1/dimensions' => 'accounting.dimensions',

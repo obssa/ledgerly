@@ -30,7 +30,7 @@ function Balance({ value }: { value: string }) {
 }
 
 const def = (c: GlColumn) => GL_COLUMNS.find((d) => d.key === c)!;
-const MONEY = new Set<GlColumn>(["debit", "credit", "amount", "foreign_amount"]);
+const MONEY = new Set<GlColumn>(["debit", "credit", "amount", "foreign_debit", "foreign_credit", "foreign_amount"]);
 
 function cell(c: GlColumn, r: GlRow) {
   const v = r[c];

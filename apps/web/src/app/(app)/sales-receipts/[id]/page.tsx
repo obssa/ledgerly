@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getSalesReceipt } from "@/lib/data";
+import { getDocumentBooks, getSalesReceipt } from "@/lib/data";
+import { TransactionJournal } from "@/components/TransactionJournal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidSalesReceipt } from "./VoidSalesReceipt";
 
@@ -15,6 +16,7 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
   const { id } = await params;
   const receipt = await getSalesReceipt(id);
   if (!receipt) notFound();
+  const books = await getDocumentBooks(receipt);
   const voided = receipt.status === "void";
   const submission = receipt.einvoice_submissions?.[0];
 
@@ -32,7 +34,7 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
             <div><dt className="text-muted">Slip</dt><dd className="num">{receipt.reference ?? "—"}</dd></div>
             <div><dt className="text-muted">Received into</dt><dd>{receipt.paid_from ? `${receipt.paid_from.code} ${receipt.paid_from.name}` : "—"}</dd></div>
             <div><dt className="text-muted">Paid by</dt><dd>{METHOD[receipt.payment_method] ?? receipt.payment_method}</dd></div>
-            {Number(receipt.fx_rate) !== 1 && <div><dt className="text-muted">Rate</dt><dd className="num">{receipt.fx_rate}</dd></div>}
+            {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {receipt.currency} = {receipt.fx_rate} {books.baseCurrency}</dd></div>}
           </dl>
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
@@ -56,6 +58,7 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
             <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(receipt.subtotal)}</dd></div>
             <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(receipt.tax_total)}</dd></div>
             <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total received</dt><dd className="num">{formatMoney(receipt.total, receipt.currency)}</dd></div>
+            {books.baseTotal && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total received in {books.baseCurrency}</dt><dd className="num">{formatMoney(books.baseTotal, books.baseCurrency)}</dd></div>}
           </dl>
           {receipt.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{receipt.notes}</p>}
         </Card>
@@ -74,9 +77,10 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
               {submission.status === "cleared" && <p className="mt-1 text-[13px] text-muted">Registered, it is corrected with a credit note rather than voided.</p>}
             </Card>
           )}
-          {receipt.journal_entry_id && <Link href={`/journal/${encodeURIComponent(receipt.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
+          {receipt.journal_entry_id && !books.journal && <Link href={`/journal/${encodeURIComponent(receipt.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
         </aside>
       </div>
+      {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
     </>
   );
 }

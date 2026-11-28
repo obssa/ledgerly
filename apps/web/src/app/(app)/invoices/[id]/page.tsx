@@ -4,7 +4,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getCompanySettings, getCompanyToday, getDocumentHistory, getInvoice, getMoneyAccounts, getOpenInvoices, getLateInterest, getWriteOffs, getCustomerChoices } from "@/lib/data";
+import { getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getMoneyAccounts, getOpenInvoices, getLateInterest, getWriteOffs, getCustomerChoices } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { parse } from "@/lib/decimal";
@@ -22,6 +22,7 @@ import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { RepeatInvoice } from "./RepeatInvoice";
 import { FixMistake } from "@/components/FixMistake";
+import { TransactionJournal } from "@/components/TransactionJournal";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 
 export const metadata = { title: "Invoice" };
@@ -32,6 +33,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const { posted, attachment, corrected } = await searchParams;
   const [invoice, company, history] = await Promise.all([getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id)]);
   if (!invoice) notFound();
+  // QuickBooks' multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal.
+  const books = await getDocumentBooks(invoice);
   const writeOffs = invoice.type === "invoice" && !invoice.demo && ["posted", "part_paid", "paid"].includes(invoice.status) ? await getWriteOffs(invoice.id) : null;
   const batchable = invoice.type === "invoice" && !invoice.demo && invoice.can.credit && invoice.status !== "void";
   const customers = batchable ? await getCustomerChoices() : [];
@@ -107,7 +110,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               <DocumentFields doc={invoice} />
               {!creditNote && <div><span className="text-muted">Due date</span> <span className="num"><Dt v={invoice.due_date} /></span></div>}
               {invoice.salesperson && <div><span className="text-muted">Salesperson</span> {invoice.salesperson.name}</div>}
-              {Number(invoice.fx_rate) !== 1 && <div className="text-muted">Exchange rate <span className="num">{invoice.fx_rate}</span></div>}
+              {books.foreign && <div className="text-muted">Exchange rate <span className="num">1 {invoice.currency} = {invoice.fx_rate} {books.baseCurrency}</span></div>}
             </div>
           </div>
           <div className="mt-5 overflow-x-auto">
@@ -139,6 +142,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             ) : <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(invoice.subtotal)}</dd></div>}
             <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(invoice.tax_total)}</dd></div>
             <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(invoice.total, invoice.currency)}</dd></div>
+            {books.baseTotal && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total in {books.baseCurrency}</dt><dd className="num">{formatMoney(books.baseTotal, books.baseCurrency)}</dd></div>}
             {Number(invoice.deposit_amount ?? 0) > 0 && <div className="flex justify-between py-1"><dt>Deposit</dt><dd className="num">−{formatAmount(invoice.deposit_amount ?? "0")}</dd></div>}
             <div className="flex justify-between py-1 font-semibold"><dt>{creditNote ? "Remaining credit" : "Balance due"}</dt><dd className="num">{formatMoney(invoice.amount_due, invoice.currency)}</dd></div>
           </dl>
@@ -193,6 +197,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           </Card>
         </aside>
       </div>
+      {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
     </>
   );
 }
