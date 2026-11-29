@@ -79,6 +79,9 @@ describe("the ledger and statement columns", () => {
     expect(transactionHref({ type: "invoice", document_id: "i 1" })).toBe("/invoices/i%201");
     expect(transactionHref({ type: "payment_made", payment_id: "p1" })).toBe("/payments-made/p1");
     expect(transactionHref({ type: "manual", entry_id: "e1" })).toBe("/journal/e1");
-    expect(transactionHref({ type: "vendor_credit", document_id: "v1" })).toBeNull();
+    // A supplier credit is read on the bill page, a credit note on the invoice page, an expense on its own.
+    expect(transactionHref({ type: "vendor_credit", document_id: "v1" })).toBe("/bills/v1");
+    expect(transactionHref({ type: "credit_note", document_id: "c1" })).toBe("/invoices/c1");
+    expect(transactionHref({ type: "expense", document_id: "x1" })).toBe("/expenses/x1");
   });
 });

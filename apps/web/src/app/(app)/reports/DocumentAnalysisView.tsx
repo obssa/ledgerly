@@ -1,3 +1,4 @@
+import { periodQuery } from "@/lib/periodParams";
 import { CompareFilter } from "@/components/CompareFilter";
 import { CompareTable } from "@/components/CompareTable";
 import { measureLines } from "@/lib/compareLinesMeasure";
@@ -33,7 +34,9 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
     ? measureLines([r, ...others] as NonNullable<typeof r>[], (x) => x.rows, (row) => row.key ?? "none", (row) => row.amount, (row) => row.label, { label: "Total", value: (x) => x.totals.amount })
     : null;
   const label = groups.find(([g]) => g === group)?.[1] ?? party;
-  const href = (key: string | null) => (group === "contact" && key ? `/${side === "sales" ? "customers" : "suppliers"}/${encodeURIComponent(key)}` : null);
+  // QuickBooks' drill-down: a customer's (or supplier's) row opens their invoices (or bills) of the period.
+  const href = (key: string | null) => (group === "contact" && key
+    ? `/reports/${side === "sales" ? "invoices" : "bills"}?${new URLSearchParams({ ...periodQuery(period.picked), contact_id: key, ...dims })}` : null);
 
   return (
     <>

@@ -1,4 +1,5 @@
 import { isDateKey, isMomentKey } from "@/lib/columns";
+import { safeBack } from "@/lib/drill";
 import { Dt } from "@/components/Dt";
 import { rangeLabel } from "@/lib/periods";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
@@ -34,6 +35,8 @@ const MONEY = new Set<GlColumn>(["debit", "credit", "amount", "foreign_debit", "
 
 function cell(c: GlColumn, r: GlRow) {
   const v = r[c];
+  // A line with no number of its own (a manual journal, a transfer, a stock adjustment) still opens its entry.
+  if (c === "number" && (v === null || v === "")) return <Link href={transactionHref(r) ?? `/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{r.entry}</Link>;
   if (v === null || v === "") return "";
   if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} time={isMomentKey(c)} />;
   if (c === "balance") return <Balance value={r.balance} />;
@@ -57,11 +60,15 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
   const { date: fmtDate } = await getDateFormatter();
   const q = await searchParams;
   const period = await getReportPeriod(q);
+  // A report's amount opens its account by code (QuickBooks' drill-down), with the report to come back to.
+  const chart = await getChart(true);
+  const byCode = typeof q.account_code === "string" ? chart.data.find((a) => a.code === q.account_code)?.id : undefined;
+  const back = safeBack(q.back);
   const filters = {
     from: period.from, to: period.to,
-    account_id: uuid(q.account_id), location_id: uuid(q.location_id), class_id: uuid(q.class_id), project_id: uuid(q.project_id),
+    account_id: uuid(q.account_id) ?? byCode, location_id: uuid(q.location_id), class_id: uuid(q.class_id), project_id: uuid(q.project_id),
   };
-  const [gl, chart, dimensions] = await Promise.all([getGeneralLedger(filters), getChart(true), getDimensions()]);
+  const [gl, dimensions] = await Promise.all([getGeneralLedger(filters), getDimensions()]);
   const kinds = [["location", "location_id", "Location"], ["class", "class_id", "Class"], ["project", "project_id", "Project"]] as const;
   const lines = gl?.accounts.flatMap((a) => a.lines) ?? [];
   const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_DEFAULTS), lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
@@ -76,7 +83,8 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
       <PageTitle title="General ledger"
         actions={<ExportLink report="general-ledger" params={{ ...exportPeriod(period.picked), account_id: filters.account_id, location_id: filters.location_id, class_id: filters.class_id, project_id: filters.project_id,
           cols: custom ? cols.join(",") : undefined }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ ...q, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={["account_id", "location_id", "class_id", "project_id"]}>
+      {back && <p className="mb-3 print:hidden"><Link href={back} className="text-[13px] font-semibold text-primary hover:underline">‹ Back to the report</Link></p>}
+      <DateRangeFilter picked={period.picked} keep={{ ...q, account_code: undefined, account_id: filters.account_id, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={["account_id", "location_id", "class_id", "project_id"]}>
         <div className="min-w-[220px]">
           <label className="field-label" htmlFor="account_id">Account</label>
           <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
