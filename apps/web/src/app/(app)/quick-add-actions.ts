@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { customerBody } from "@/lib/customers";
 import { NEW_ACCOUNT_CHOICES, nextAccountCode, type NewAccountChoice } from "@/lib/chart";
+import { dimensionCode, type DimensionKind, type DimensionOption } from "@/lib/dimensions";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { customerOption, purchaseItemOption, saleItemOption, supplierOption, type AccountOption, type ContactOption, type ItemOption } from "@/lib/options";
 import { getSession } from "@/lib/session";
@@ -103,5 +104,26 @@ export async function quickAddAccount(choices: NewAccountChoice[], form: FormDat
     return { added: { id: account.id, code: account.code, name: account.name } };
   } catch (error) {
     return refusal(error, "accounts to the chart");
+  }
+}
+
+/**
+ * A new class or location (QuickBooks' class and location tracking), from a form's list. Left empty, its code is made
+ * from its name (RETAIL, RETAIL-2 …). The API checks who may add one (accounting.dimensions) and records it.
+ */
+export async function quickAddDimension(kind: DimensionKind, form: FormData): Promise<Added<DimensionOption>> {
+  const ctx = await context();
+  if (kind !== "class" && kind !== "location") return { error: "Choose a class or a location." };
+  const name = text(form, "name") ?? "";
+  try {
+    let code = text(form, "code");
+    if (!code && name.trim() !== "") {
+      const taken = (await ledgerly.dimensions(ctx)).data.filter((d) => d.kind === kind).map((d) => d.code);
+      code = dimensionCode(name, taken);
+    }
+    const d = await ledgerly.addDimension({ kind, code: code ?? "", name }, ctx);
+    return { added: { id: d.id, code: d.code, name: d.name } };
+  } catch (error) {
+    return refusal(error, kind === "class" ? "classes" : "locations");
   }
 }

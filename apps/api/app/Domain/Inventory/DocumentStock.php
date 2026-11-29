@@ -180,7 +180,9 @@ final class DocumentStock
         $date = DateTimeImmutable::createFromInterface($doc->issue_date);
 
         if (in_array($doc->type, ['invoice', 'sales_receipt'], true)) {   // a cash sale's goods leave like an invoice's (070)
-            $cost = Money::zero($base);
+            // QuickBooks' class and location tracking: the cost of goods sold goes to the class and location of the line that
+            // sold them (else the document's), so gross profit by class and by location is right.
+            $costs = [];
             // 071: the items its order's delivery notes took out already left, with their cost: the invoice bills them only.
             $lines = $this->matchDelivered($doc, $lines, $company);
             $lines = $this->bundlesOut($doc, $lines);   // 097
@@ -188,12 +190,17 @@ final class DocumentStock
                 $move = $this->stock->move($company->getKey(), $base, $item->getKey(), $warehouse->getKey(), $date, 'sale',
                     '-' . self::baseQuantity($line), '0', $doc->number, $doc->getKey(), $userId,
                     batch: ['number' => $line->batch_number ?? null]);   // 096: the serial numbers (or batch) named, else the oldest / first to expire
-                $cost = $cost->plus($move['amount']->negated());
+                $dims = self::dimensionsOf($line, $doc);
+                $key = implode('|', $dims);
+                $costs[$key] = [($costs[$key][0] ?? Money::zero($base))->plus($move['amount']->negated()), $dims];
             }
-            if (! $cost->isZero()) {
-                $zero = Money::zero($doc->currency);
-                $draft->add(JournalLineDraft::debit(Account::system('cogs')->getKey(), $cost, $zero, "Cost of goods sold, {$doc->number}"));
-                $draft->add(JournalLineDraft::credit(Account::system('inventory')->getKey(), $cost, $zero, "Goods sold, {$doc->number}"));
+            $zero = Money::zero($doc->currency);
+            foreach ($costs as [$cost, $dims]) {
+                if ($cost->isZero()) {
+                    continue;
+                }
+                $draft->add(JournalLineDraft::debit(Account::system('cogs')->getKey(), $cost, $zero, "Cost of goods sold, {$doc->number}", null, $dims));
+                $draft->add(JournalLineDraft::credit(Account::system('inventory')->getKey(), $cost, $zero, "Goods sold, {$doc->number}", null, $dims));
             }
 
             return;
@@ -434,7 +441,7 @@ final class DocumentStock
             ->where(['m.company_id' => $company->getKey(), 'c.type' => 'credit_note', 'c.original_document_id' => $original->getKey()])
             ->whereIn('m.kind', ['sale_return', 'sale'])->get(['m.item_id', 'm.quantity', 'm.amount'])->groupBy('item_id');
         $date = DateTimeImmutable::createFromInterface($doc->issue_date);
-        $cost = Money::zero($base);
+        $costs = [];   // by class and location, as the sale's cost was booked
         foreach ($lines as ['line' => $line, 'item' => $item]) {
             $moves = $sold[$item->getKey()] ?? collect();
             $soldQty = $moves->reduce(fn (string $s, $m) => bcsub($s, (string) $m->quantity, 2), '0');
@@ -454,13 +461,31 @@ final class DocumentStock
             $this->stock->move($company->getKey(), $base, $item->getKey(), $warehouse->getKey(), $date, 'sale_return',
                 $qty, '0', $doc->number, $doc->getKey(), $userId, $value->toDecimalString(),
                 batch: ['number' => $line->batch_number ?? null, 'expires_on' => $line->batch_expires_on?->format('Y-m-d') ?? null]);   // 074: the batch it comes back as
-            $cost = $cost->plus($value);
+            $dims = self::dimensionsOf($line, $doc);
+            $key = implode('|', $dims);
+            $costs[$key] = [($costs[$key][0] ?? Money::zero($base))->plus($value), $dims];
         }
-        if (! $cost->isZero()) {
-            $zero = Money::zero($doc->currency);
-            $draft->add(JournalLineDraft::debit(Account::system('inventory')->getKey(), $cost, $zero, "Goods returned, {$doc->number}"));
-            $draft->add(JournalLineDraft::credit(Account::system('cogs')->getKey(), $cost, $zero, "Cost of goods returned, {$doc->number}"));
+        $zero = Money::zero($doc->currency);
+        foreach ($costs as [$cost, $dims]) {
+            if ($cost->isZero()) {
+                continue;
+            }
+            $draft->add(JournalLineDraft::debit(Account::system('inventory')->getKey(), $cost, $zero, "Goods returned, {$doc->number}", null, $dims));
+            $draft->add(JournalLineDraft::credit(Account::system('cogs')->getKey(), $cost, $zero, "Cost of goods returned, {$doc->number}", null, $dims));
         }
+    }
+
+    /**
+     * A stock line's class and location (QuickBooks' tracking): its own when tracked per line, else the document's.
+     *
+     * @return array{class_id?: string, location_id?: string}
+     */
+    private static function dimensionsOf(object $line, Document $doc): array
+    {
+        return array_filter([
+            'class_id' => data_get($line, 'class_id') ?? $doc->class_id,
+            'location_id' => data_get($line, 'location_id') ?? $doc->location_id,
+        ], fn ($v) => is_string($v) && $v !== '');
     }
 
     /**

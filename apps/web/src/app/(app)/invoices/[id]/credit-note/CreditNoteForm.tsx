@@ -3,6 +3,8 @@ import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useMemo, useState } from "react";
 import { Card } from "@/components/ui";
+import { DimensionSelect, withDimension } from "@/components/QuickAdd";
+import type { DimensionOption } from "@/lib/dimensions";
 import type { BillDetail, InvoiceDetail, InvoiceLine, SalesReceipt } from "@/lib/api";
 import { documentAmounts } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -10,7 +12,7 @@ import { createSupplierCredit } from "../../../bills/actions";
 import { createCreditNote } from "../../actions";
 import { todayIn } from "@/lib/dates";
 
-interface Line { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string; accountId: string; projectId: string; batchNumber: string }
+interface Line { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string; accountId: string; projectId: string; batchNumber: string; classId: string; locationId: string }
 
 const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
 
@@ -20,11 +22,20 @@ const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
  * of an invoice add up to more than the invoice. Each line keeps the invoice line's project (while it is active), so
  * the credit comes off that project's income; it can be changed or cleared.
  */
-export function CreditNoteForm({ invoice, taxRates, projects = [] }: {
+export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false }: {
   invoice: InvoiceDetail | BillDetail | (SalesReceipt & { lines: InvoiceLine[] });
   taxRates: { id: string; name: string; rate: string }[];
   projects?: { id: string; code: string; name: string }[];
+  /** QuickBooks' class and location tracking (111): off, one to the credit, or one to each line; the invoice's own are kept. */
+  tracking?: { classes: "off" | "transaction" | "line"; locations: "off" | "transaction" | "line" };
+  classes?: DimensionOption[];
+  locations?: DimensionOption[];
+  canAdd?: boolean;
 }) {
+  const [classes, setClasses] = useState(classList);
+  const [locations, setLocations] = useState(locationList);
+  const classesBy = tracking?.classes ?? "off";
+  const locationsBy = tracking?.locations ?? "off";
   const bill = invoice.type === "bill";   // a supplier credit: what the supplier gives back on this bill
   const [state, action, pending] = useActionState(bill ? createSupplierCredit : createCreditNote, undefined);
   const today = todayIn();
@@ -32,6 +43,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [] }: {
     key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price, taxRateId: l.tax_rate_id ?? "", accountId: l.account_id,
     projectId: projects.some((p) => p.id === l.project_id) ? (l.project_id ?? "") : "",
     batchNumber: l.batch_number ?? "",   // 074: the batch it came in as (or left as), to change by hand
+    classId: l.class_id ?? "", locationId: l.location_id ?? "",
   })));
   const batches = lines.some((l) => l.batchNumber !== "");
   const rateOf = (id: string) => taxRates.find((t) => t.id === id)?.rate ?? "0";
@@ -42,7 +54,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [] }: {
     [lines],
   );
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const json = JSON.stringify(lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: l.taxRateId || null, project_id: l.projectId || null, item_id: l.itemId || null, ...(l.batchNumber.trim() ? { batch_number: l.batchNumber.trim() } : {}) })));
+  const json = JSON.stringify(lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: l.taxRateId || null, project_id: l.projectId || null, item_id: l.itemId || null, class_id: classesBy === "line" ? l.classId || null : null, location_id: locationsBy === "line" ? l.locationId || null : null, ...(l.batchNumber.trim() ? { batch_number: l.batchNumber.trim() } : {}) })));
   // Lines that name an item: those goods may have come back into stock (058), or gone back to the supplier (059).
   const withItems = lines.some((l) => l.itemId !== "");
 
@@ -64,6 +76,14 @@ export function CreditNoteForm({ invoice, taxRates, projects = [] }: {
             <label className="field-label" htmlFor="issue_date">Date</label>
             <DateInput className="field" id="issue_date" name="issue_date" defaultValue={today} min={invoice.issue_date} />
           </div>
+          {locationsBy === "transaction" && (
+            <DimensionSelect id="location_id" name="location_id" kind="location" options={locations} defaultValue={invoice.location_id ?? ""} canAdd={canAdd}
+              invalid={Boolean(state?.fields?.location_id)} onAdded={(d) => setLocations((ls) => withDimension(ls, d))} />
+          )}
+          {classesBy === "transaction" && (
+            <DimensionSelect id="class_id" name="class_id" kind="class" options={classes} defaultValue={invoice.class_id ?? ""} canAdd={canAdd}
+              invalid={Boolean(state?.fields?.class_id)} onAdded={(d) => setClasses((cs) => withDimension(cs, d))} />
+          )}
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="notes">{bill ? "Reason" : "Reason (printed on the credit note)"}</label>
             <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000}
@@ -89,7 +109,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [] }: {
       <Card className="!p-2" label="Lines credited">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th>{batches && <th scope="col">Batch</th>}{projects.length > 0 && <th scope="col">Project</th>}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
+            <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th>{batches && <th scope="col">Batch</th>}{projects.length > 0 && <th scope="col">Project</th>}{classesBy === "line" && <th scope="col">Class</th>}{locationsBy === "line" && <th scope="col">Location</th>}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
               {lines.map((l, i) => (
                 <tr key={l.key}>
@@ -102,6 +122,22 @@ export function CreditNoteForm({ invoice, taxRates, projects = [] }: {
                       <select aria-label="Project" className="field w-[150px]" value={l.projectId} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                         <option value="">No project</option>
                         {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
+                      </select>
+                    </td>
+                  )}
+                  {classesBy === "line" && (
+                    <td>
+                      <select aria-label="Class" className="field w-[140px]" value={l.classId} onChange={(e) => update(l.key, { classId: e.target.value })}>
+                        <option value="">—</option>
+                        {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                      </select>
+                    </td>
+                  )}
+                  {locationsBy === "line" && (
+                    <td>
+                      <select aria-label="Location" className="field w-[140px]" value={l.locationId} onChange={(e) => update(l.key, { locationId: e.target.value })}>
+                        <option value="">—</option>
+                        {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                       </select>
                     </td>
                   )}

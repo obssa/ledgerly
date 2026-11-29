@@ -3,7 +3,8 @@
 import Link from "@/components/Link";
 import { useEffect, useId, useRef, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { quickAddAccount, quickAddContact, quickAddItem, type Added } from "@/app/(app)/quick-add-actions";
+import { quickAddAccount, quickAddContact, quickAddDimension, quickAddItem, type Added } from "@/app/(app)/quick-add-actions";
+import type { DimensionKind, DimensionOption } from "@/lib/dimensions";
 import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import type { AccountOption, ContactOption, ItemOption } from "@/lib/options";
@@ -224,6 +225,64 @@ export function AccountSelect({ id, name, label, accounts, defaultValue = "", ch
             setValue(a.id);
             setAdding(false);
             onAdded?.(a);
+          }} />
+      )}
+    </div>
+  );
+}
+
+/** A class or location added to a list, in code order as Settings lists them. */
+export const withDimension = (list: DimensionOption[], added: DimensionOption) =>
+  [...list.filter((d) => d.id !== added.id), added].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+
+/** QuickBooks' "+ Add new" in a class or location list: its name, and a code made from it unless typed. */
+export function AddDimension({ kind, onAdded, onClose }: { kind: DimensionKind; onAdded: (d: DimensionOption) => void; onClose: () => void }) {
+  const [state, setState] = useState<Added<DimensionOption>>();
+  const [pending, start] = useTransition();
+  const id = useId();
+  const word = kind === "class" ? "class" : "location";
+  return (
+    <QuickDialog title={`New ${word}`} intro={`Added to your ${word === "class" ? "classes" : "locations"} and chosen here.`} submit={`Save ${word}`} pending={pending} state={state} onClose={onClose}
+      more={<Link href="/settings#dimensions" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">All {word === "class" ? "classes" : "locations"} ↗</Link>}
+      onSave={(form) => start(async () => {
+        const result = await quickAddDimension(kind, form);
+        if (result.added) onAdded(result.added);
+        else setState(result);
+      })}>
+      <Text id={`${id}-name`} name="name" label={kind === "class" ? "Class name" : "Location name"} state={state} wide required maxLength={120}
+        placeholder={kind === "class" ? "Retail, Wholesale, Export …" : "Head office, Bole shop …"} />
+      <Text id={`${id}-code`} name="code" label="Code (optional)" state={state} maxLength={20} placeholder="Made from the name" />
+    </QuickDialog>
+  );
+}
+
+/**
+ * A class or location list with QuickBooks' "+ Add new": the new one joins the list and is chosen. For a document's
+ * header (one to each transaction); per-line lists keep their own state and use AddDimension.
+ */
+export function DimensionSelect({ id, name, kind, options, defaultValue = "", canAdd = true, invalid, onAdded }: {
+  id: string; name: string; kind: DimensionKind; options: DimensionOption[]; defaultValue?: string; canAdd?: boolean; invalid?: boolean;
+  onAdded?: (d: DimensionOption) => void;
+}) {
+  const [list, setList] = useState(options);
+  const [value, setValue] = useState(defaultValue);
+  const [adding, setAdding] = useState(false);
+  return (
+    <div>
+      <label className="field-label" htmlFor={id}>{kind === "class" ? "Class" : "Location"}</label>
+      <select className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} value={value} aria-invalid={invalid || undefined}
+        onChange={(e) => (e.target.value === ADD_NEW ? setAdding(true) : setValue(e.target.value))}>
+        <option value="">—</option>
+        {canAdd && <option value={ADD_NEW}>+ Add new</option>}
+        {list.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+      </select>
+      {adding && (
+        <AddDimension kind={kind} onClose={() => setAdding(false)}
+          onAdded={(d) => {
+            setList((l) => withDimension(l, d));
+            setValue(d.id);
+            setAdding(false);
+            onAdded?.(d);
           }} />
       )}
     </div>

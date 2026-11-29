@@ -6017,6 +6017,43 @@ BEGIN
   RAISE NOTICE 'PASS T138 a discount is whole, a deposit goes into a money account and belongs to its invoice';
 END $$;
 
+-- T144: a bank rule's class, and a recurring invoice's class and location, are the company's own dimensions of the
+-- right kind (114). Company A as f1: location d41, class d42 (T41); company B's location d43. Rolled back.
+DO $$
+DECLARE
+  f1 constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1 constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  sales constant uuid := '00000000-0000-0000-0000-000000000a40';
+  lines constant jsonb := '[{"description": "Retainer", "quantity": "1", "unit_price": "5000", "account_id": "00000000-0000-0000-0000-000000000a40"}]';
+  rule uuid;
+  tpl uuid;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', f1::text, true);
+    INSERT INTO bank_rules (company_id, name, contains, target_account_id, class_id)
+      VALUES (app_company_id(), 'T144', 'FEE', sales, '00000000-0000-0000-0000-000000000d42') RETURNING id INTO rule;
+    BEGIN
+      UPDATE bank_rules SET class_id = '00000000-0000-0000-0000-000000000d41' WHERE id = rule;
+      RAISE EXCEPTION 'FAIL T144a: a bank rule took a location as its class';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    INSERT INTO recurring_invoices (company_id, name, contact_id, currency, lines, frequency, next_on, posts_as, class_id, location_id)
+      VALUES (app_company_id(), 'T144 retainer', c1, 'ETB', lines, 'monthly', '2027-12-01', f1,
+              '00000000-0000-0000-0000-000000000d42', '00000000-0000-0000-0000-000000000d41') RETURNING id INTO tpl;
+    BEGIN
+      UPDATE recurring_invoices SET location_id = '00000000-0000-0000-0000-000000000d43' WHERE id = tpl;
+      RAISE EXCEPTION 'FAIL T144b: a recurring invoice took another company''s location';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    BEGIN
+      UPDATE recurring_invoices SET class_id = '00000000-0000-0000-0000-000000000d41' WHERE id = tpl;
+      RAISE EXCEPTION 'FAIL T144c: a recurring invoice took a location as its class';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    RAISE EXCEPTION 'T144 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T144 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T144 a bank rule''s and a recurring invoice''s class and location are the company''s own';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class BankRuleController extends Controller
 {
-    private const FIELDS = ['name', 'bank_account_id', 'direction', 'contains', 'amount_min', 'amount_max', 'target_account_id', 'contact_id', 'memo', 'priority', 'is_active'];
+    private const FIELDS = ['name', 'bank_account_id', 'direction', 'contains', 'amount_min', 'amount_max', 'target_account_id', 'contact_id', 'memo', 'priority', 'is_active', 'class_id'];
 
     /** Accounts a statement line is never categorised to (StatementController::NOT_FOR_CATEGORISING). */
     private const NOT_FOR_CATEGORISING = ['receivable', 'payable', 'inventory', 'opening_balance', 'retained_earnings'];
@@ -39,10 +39,11 @@ final class BankRuleController extends Controller
         return response()->json([
             'data' => DB::table('bank_rules as r')->join('accounts as a', 'a.id', '=', 'r.target_account_id')
                 ->leftJoin('accounts as b', 'b.id', '=', 'r.bank_account_id')->leftJoin('contacts as c', 'c.id', '=', 'r.contact_id')
+                ->leftJoin('dimensions as d', fn ($j) => $j->on('d.company_id', '=', 'r.company_id')->on('d.id', '=', 'r.class_id'))
                 ->orderBy('r.priority')->orderBy('r.created_at')
                 ->get(['r.id', 'r.name', 'r.bank_account_id', 'b.name as bank_account', 'r.direction', 'r.contains', 'r.amount_min', 'r.amount_max',
                     'r.target_account_id', 'a.code as target_code', 'a.name as target_name', 'r.contact_id', 'c.name as contact_name', 'r.memo',
-                    'r.priority', 'r.is_active']),
+                    'r.priority', 'r.is_active', 'r.class_id', 'd.name as class_name']),
             'can' => ['manage' => (bool) $this->current->membership()?->can('banking.review')],
         ]);
     }
@@ -101,9 +102,11 @@ final class BankRuleController extends Controller
             'amount_max' => ['sometimes', 'nullable', 'decimal:0,2', 'gt:0'],
             'contact_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('contacts', 'id')],
             'memo' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // 114: QuickBooks' class on the lines the rule categorises (an active class of this company).
+            'class_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'class')->where('is_active', true)],
             'priority' => ['sometimes', 'integer', 'min:0', 'max:1000'],
             'is_active' => [$new ? 'prohibited' : 'sometimes', 'boolean'],
-        ], ['target_account_id.exists' => 'Choose an active account of this company.', 'bank_account_id.exists' => 'Choose a bank, cash or mobile-money account of this company.']);
+        ], ['target_account_id.exists' => 'Choose an active account of this company.', 'bank_account_id.exists' => 'Choose a bank, cash or mobile-money account of this company.', 'class_id.exists' => 'Choose an active class of this company.']);
         foreach (['name', 'contains'] as $k) {
             if (isset($data[$k])) {
                 $data[$k] = trim($data[$k]);

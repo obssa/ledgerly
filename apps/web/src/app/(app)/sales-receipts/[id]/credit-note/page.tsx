@@ -21,7 +21,8 @@ export default async function CashSaleCreditNotePage({ params }: PageProps<"/sal
       {receipt.status !== "void" ? (
         <>
           <p className="mb-4 max-w-[760px] text-sm text-muted">The sale was paid on the spot, so the credit note leaves the amount as the customer&apos;s credit: refund it from the credit note, or apply it to one of their invoices.</p>
-          <CreditNoteForm invoice={{ ...receipt, lines: receipt.lines ?? [] }} taxRates={options.taxRates} projects={options.projects ?? []} />
+          <CreditNoteForm invoice={{ ...receipt, lines: receipt.lines ?? [] }} taxRates={options.taxRates} projects={options.projects ?? []} tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
+          classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo} />
         </>
       ) : (
         <p className="text-sm text-muted">A void cash sale is not credited.</p>

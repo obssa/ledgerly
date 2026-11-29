@@ -127,7 +127,7 @@ export async function reviewStatementLine(_: FormState | undefined, form: FormDa
   const step = text(form, "step") as keyof typeof STEPS | undefined;
   if (!step || !(step in STEPS)) return { error: "Choose what to do with the line." };
   const body: Record<string, unknown> = {};
-  for (const field of ["journal_line_id", "account_id", "contact_id", "memo", "reason", "fx_rate"]) {
+  for (const field of ["journal_line_id", "account_id", "contact_id", "memo", "reason", "fx_rate", "class_id"]) {
     const v = text(form, field);
     if (v) body[field] = v;
   }
@@ -170,7 +170,7 @@ export async function saveBankRule(_: FormState | undefined, form: FormData): Pr
   const ctx = await context();
   const body: Record<string, unknown> = {};
   for (const f of ["name", "contains", "target_account_id", "direction", "memo"]) if (text(form, f)) body[f] = text(form, f);
-  for (const f of ["bank_account_id", "contact_id"]) body[f] = text(form, f) || null;
+  for (const f of ["bank_account_id", "contact_id", "class_id"]) body[f] = text(form, f) || null;
   for (const f of ["amount_min", "amount_max"]) body[f] = (text(form, f) ?? "").replace(/[,\s]/g, "") || null;
   if (text(form, "priority")) body.priority = Number(text(form, "priority"));
   const id = text(form, "id");

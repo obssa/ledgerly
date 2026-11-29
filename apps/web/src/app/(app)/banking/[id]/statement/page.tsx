@@ -3,7 +3,7 @@ import Link from "@/components/Link";
 import { AccountTabs } from "../AccountTabs";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill, Segmented } from "@/components/ui";
-import { getCompanySettings, getStatement } from "@/lib/data";
+import { getCompanySettings, getStatement, getDimensions } from "@/lib/data";
 import { STATEMENT_TABS, categorisable, signed, statementTab } from "@/lib/statements";
 import { ApplyRules, ImportStatement, ReviewLine } from "../../StatementForms";
 
@@ -23,6 +23,7 @@ export default async function StatementPage({ params, searchParams }: PageProps<
   const href = (status: string) => `/banking/${encodeURIComponent(id)}/statement${status === "imported" ? "" : `?status=${status}`}`;
   const total = Object.values(lines.counts).reduce((a, b) => a + b, 0);
 
+  const classes = (await getDimensions()).filter((d) => d.kind === "class" && d.is_active);
   return (
     <>
       <PageTitle
@@ -59,7 +60,7 @@ export default async function StatementPage({ params, searchParams }: PageProps<
                       {amount.text}
                     </td>
                     <td><Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill></td>
-                    <td><ReviewLine line={l} accounts={options} canReview={lines.can.review} foreign={lines.account.currency !== company.base_currency ? { currency: lines.account.currency, base: company.base_currency } : undefined} /></td>
+                    <td><ReviewLine line={l} accounts={options} canReview={lines.can.review} foreign={lines.account.currency !== company.base_currency ? { currency: lines.account.currency, base: company.base_currency } : undefined} classes={classes} /></td>
                   </tr>
                 );
               })}
