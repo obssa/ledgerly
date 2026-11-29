@@ -1,5 +1,6 @@
 "use client";
 
+import { formDataOf } from "@/lib/formData";
 import { startTransition, useEffect, useRef, type FormHTMLAttributes, type Ref } from "react";
 import type { FormState } from "@/lib/forms";
 import { DraftNotice, useFormDraft, type Draft } from "./FormDrafts";
@@ -85,7 +86,7 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, draf
         onSubmit?.(e);
         if (e.defaultPrevented) return; // the page's own handler stopped it (a "Are you sure?" answered no)
         e.preventDefault();
-        const data = new FormData(e.currentTarget, (e.nativeEvent as unknown as SubmitEvent).submitter);
+        const data = formDataOf(e.currentTarget, (e.nativeEvent as unknown as SubmitEvent).submitter);
         sent.current = true;
         kept.sending(true);
         startTransition(() => action(data));

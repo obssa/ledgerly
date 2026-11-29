@@ -1,4 +1,5 @@
 "use client";
+import { formDataOf } from "@/lib/formData";
 import { DateInput } from "@/components/DateInput";
 
 import Link from "@/components/Link";
@@ -447,7 +448,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
       e.preventDefault();
       keptState.sending(true);
       keptFields.sending(true);
-      const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+      const data = formDataOf(e.currentTarget, (e.nativeEvent as unknown as SubmitEvent).submitter);
       // Files are not sent with the save: they go to the upload route once the document exists (112).
       files.current = data.getAll("new_files").filter((f): f is File => f instanceof File && f.size > 0);
       data.delete("new_files");
