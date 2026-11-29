@@ -101,6 +101,17 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isConte
  */
 export function NewMenu() {
   const [open, setOpen] = useState(false);
+  // The glow that points the shortcut out plays once per visit (browser tab), not on every page: each run repaints
+  // the top bar for a few seconds, which older computers showed as flicker.
+  const [glow, setGlow] = useState(false);
+  useEffect(() => {
+    let first = true;
+    try {
+      first = sessionStorage.getItem("eb-new-glow") === null;
+      sessionStorage.setItem("eb-new-glow", "1");
+    } catch { /* storage blocked: glow once on this page */ }
+    if (first) queueMicrotask(() => setGlow(true));
+  }, []);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -147,7 +158,7 @@ export function NewMenu() {
     <div ref={box} className="relative">
       <button ref={button} type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-keyshortcuts="N"
         title="Create something new (N)"
-        className="btn btn-primary !gap-2 !pl-1.5 !pr-2.5 shadow-[0_6px_18px_-6px_rgba(15,118,110,0.7)] transition-transform [animation:halo_1.6s_ease-out_0.8s_3] hover:-translate-y-px active:translate-y-0">
+        className={`btn btn-primary !gap-2 !pl-1.5 !pr-2.5 shadow-[0_6px_18px_-6px_rgba(15,118,110,0.7)] transition-transform hover:-translate-y-px active:translate-y-0 ${glow ? "[animation:halo_1.6s_ease-out_0.8s_2]" : ""}`}>
         <span className="grid size-7 place-items-center rounded-[7px] bg-white/15">
           <Icon name="plus" className={`size-4 transition-transform duration-300 ${open ? "rotate-45" : ""}`} />
         </span>

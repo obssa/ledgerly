@@ -33,7 +33,7 @@ export function Sidebar({ company }: { company: ReactNode }) {
       <nav
         aria-label="Main"
         id="main-menu"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[86vw] shrink-0 flex-col bg-side text-side-text transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 print:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[272px] max-w-[86vw] shrink-0 flex-col bg-side text-side-text transition-transform duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:h-screen lg:translate-none lg:transition-none print:hidden ${
           drawer ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
@@ -126,7 +126,7 @@ function Sections({ pathname, search = "", onNavigate }: { pathname: string | nu
               open ? "bg-white/10 text-white" : "bg-white/[0.04] text-side-label group-hover/row:bg-white/10 group-hover/row:text-white"
             } hover:!bg-mint/20 hover:!text-mint`}
           >
-            <Icon name="chevron" className={`size-4 transition-transform duration-300 ease-out ${open ? "rotate-90" : "group-hover/row:animate-[nudge_0.9s_ease-in-out_infinite]"}`} />
+            <Icon name="chevron" className={`size-4 transition-transform duration-300 ease-out ${open ? "rotate-90" : "group-hover/row:animate-[nudge_0.6s_ease-in-out_2]"}`} />
           </button>
         </div>
         <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!open}>

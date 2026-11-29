@@ -105,7 +105,6 @@ export interface Amounts {
 }
 
 /** Same rules as TaxCalculator::line(): round each line to 2 decimals, then sum. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- currency kept in the signature for call sites
 export function lineAmounts(line: LineInput, _currency?: string, inclusive = false): Amounts {
   const qty = parse(line.quantity);
   const price = parse(line.unitPrice);

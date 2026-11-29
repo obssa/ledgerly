@@ -72,6 +72,12 @@ a {
   text-underline-offset: 3px;
 }
 
+/* A fieldset is as wide as its widest content by default (min-width: min-content), so a wide table inside one pushed
+   the whole page sideways instead of scrolling in its own box (Settings, the invoice on a phone). */
+fieldset {
+  min-width: 0;
+}
+
 .side-scroll {
   scrollbar-width: thin;
   scrollbar-color: #23493f transparent;
