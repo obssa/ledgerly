@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\Website;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\CloseChecklist;
 use App\Domain\Ledger\Currency;
@@ -107,7 +108,7 @@ final class CompanySettingsController extends Controller
             'vat_number' => ['sometimes', 'nullable', 'string', 'max:30'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
             'email' => ['sometimes', 'nullable', 'email', 'max:190'],
-            'website' => ['sometimes', 'nullable', 'url', 'max:200'],
+            'website' => Website::rules(), // optional; "example.com" is fine
             'address_line1' => ['sometimes', 'nullable', 'string', 'max:200'],
             'address_line2' => ['sometimes', 'nullable', 'string', 'max:200'],
             'city' => ['sometimes', 'nullable', 'string', 'max:100'],
@@ -150,6 +151,9 @@ final class CompanySettingsController extends Controller
             return response()->json(['message' => 'Someone else changed these settings after you opened them. Reload and try again.', 'type' => 'StaleSettings'], 409);
         }
         unset($data['version']);
+        if (array_key_exists('website', $data)) {
+            $data['website'] = Website::normalise($data['website']);
+        }
         if (! empty($data['tin']) && ! $pack->isValidTaxId($data['tin'])) {
             throw ValidationException::withMessages(['tin' => ["The {$pack->taxIdLabel} format is not valid for this country."]]);
         }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\Countries;
+use App\Support\Website;
 use App\Domain\Ledger\Currency;
 use App\Domain\Tenancy\Actions\SetUpCompany;
 use App\Domain\Tenancy\Models\Company;
@@ -55,7 +57,11 @@ final class CompanyController extends Controller
             'city' => ['nullable', 'string', 'max:100'],
             'region' => ['nullable', 'string', 'max:100'],
             'postal_code' => ['nullable', 'string', 'max:20'],
-            'country_code' => ['required', 'string', 'size:2', 'alpha'],
+            'country_code' => ['required', 'string', 'size:2', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! Countries::isCountry((string) $value)) {
+                    $fail('Choose a country from the list.');
+                }
+            }],
             'base_currency' => ['nullable', Rule::in(Currency::all())],
             'industry' => ['nullable', Rule::in(array_keys(CountryPack::industries()))],
             'tin' => ['nullable', 'string', 'max:30'],
@@ -63,7 +69,7 @@ final class CompanyController extends Controller
             'vat_number' => ['nullable', 'string', 'max:30'],
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
             'email' => ['nullable', 'email', 'max:190'],
-            'website' => ['nullable', 'url', 'max:200'],
+            'website' => Website::rules(sometimes: false), // optional; "example.com" is fine
             'calendar' => ['nullable', Rule::in(['gregorian', 'ethiopian'])],
             'timezone' => ['nullable', 'timezone'],
             'date_format' => ['nullable', Rule::in(\App\Support\DateFormat::FORMATS)],
@@ -80,6 +86,7 @@ final class CompanyController extends Controller
             return response()->json(['message' => 'Only an owner or admin of this organisation can add a company to it.', 'type' => 'NotOrganisationAdmin'], 403);
         }
 
+        $data['website'] = Website::normalise($data['website'] ?? null);
         $pack = CountryPack::load($data['country_code']);
 
         if (! $pack->localised && empty($data['base_currency'])) {

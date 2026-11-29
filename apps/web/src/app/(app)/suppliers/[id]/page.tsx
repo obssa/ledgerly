@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { isDemoMode } from "@/lib/api";
-import { getCostAccounts, getPaymentTerms, getSupplier } from "@/lib/data";
+import { getCompanyCountry, getCostAccounts, getPaymentTerms, getSupplier } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ArchiveSupplier, SupplierForm } from "../SupplierForm";
 
@@ -11,7 +11,7 @@ export const metadata = { title: "Supplier" };
 /** One supplier: what the company owes them, their recent posted bills, and their details. */
 export default async function SupplierPage({ params }: PageProps<"/suppliers/[id]">) {
   const { id } = await params;
-  const [supplier, accounts, terms] = await Promise.all([getSupplier(id), getCostAccounts(), getPaymentTerms(true)]);
+  const [supplier, accounts, terms, country] = await Promise.all([getSupplier(id), getCostAccounts(), getPaymentTerms(true), getCompanyCountry()]);
   if (!supplier) notFound();
   const editable = Boolean(supplier.can?.edit) && !supplier.demo;
 
@@ -47,7 +47,7 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
           )}
         </Card>
         <Card className="min-w-0 flex-[2_1_560px]" label="Supplier details">
-          <SupplierForm supplier={supplier} accounts={accounts} readOnly={!editable} terms={terms} canAddAccount={!isDemoMode()} />
+          <SupplierForm supplier={supplier} accounts={accounts} readOnly={!editable} terms={terms} canAddAccount={!isDemoMode()} companyCountry={country} />
           {!editable && !supplier.demo && <p className="mt-4 text-sm text-muted">Only an accountant, bookkeeper, owner or admin can change a supplier.</p>}
         </Card>
       </div>
