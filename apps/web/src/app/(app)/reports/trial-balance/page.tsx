@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { ledgerHref } from "@/lib/drill";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -70,7 +71,10 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
                     <td className="num">{r.code}</td>
                     <td><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(r.account_id)}&from=${from}&to=${asOf}`} className="hover:underline">{r.name}</Link></td>
                     {fx && <><td className="text-[13px]">{foreign.get(r.code)?.currency ?? ""}</td><td className="num text-right">{foreign.has(r.code) ? formatAmount(foreign.get(r.code)!.foreign_balance ?? "0.00") : ""}</td></>}
-                    {r.values.map((v, i) => <td key={i} className="num text-right">{money(v)}</td>)}
+                    {r.values.map((v, i) => (
+                      <td key={i} className="num text-right">{money(v) && <Link className="hover:underline" title="See the transactions"
+                        href={ledgerHref({ code: r.code, to: dates[Math.floor(i / 2)], dims, back: `/reports/trial-balance?${new URLSearchParams({ as_of: asOf, range: at.picked.preset, ...dims })}` })}>{money(v)}</Link>}</td>
+                    ))}
                   </tr>
                 ))}
               </tbody>

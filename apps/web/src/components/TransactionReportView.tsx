@@ -50,13 +50,15 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
   // QuickBooks' Filter: the transactions of one class or location.
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
-  const data = await getTransactionReport({ report: def.api, from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(status ? { status } : {}), ...dims });
+  const contactId = typeof q.contact_id === "string" && /^[0-9a-f-]{36}$/i.test(q.contact_id) ? q.contact_id : undefined;
+  const data = await getTransactionReport({ report: def.api, from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(status ? { status } : {}), ...dims,
+    ...(contactId ? { contact_id: contactId } : {}) });
   const cols = withoutUnusedForeign(pickColumns(q, def.columns), data?.rows ?? [], q, FOREIGN);
   const sort = pickSort(q, cols);
   const group = pickGroup(q, def.group);
   const rows = data ? sortRows(data.rows, sort.sort, sort.dir) : [];
   const groups = groupRows(rows, group);
-  const chosen = { ...customQuery(cols, sort, group, { status: status || undefined }), ...dims };
+  const chosen = { ...customQuery(cols, sort, group, { status: status || undefined }), ...dims, ...(contactId ? { contact_id: contactId } : {}) };
   const here = (extra: Record<string, string>) => `/reports/${report}?${new URLSearchParams({ ...periodQuery(period.picked), ...chosen, ...extra })}`;
   const sortLink = (key: TxColumn) => here({ sort: key, dir: sort.sort === key && sort.dir === "asc" ? "desc" : "asc" });
   const total = (rs: TxRow[]) => totals(rs, cols);

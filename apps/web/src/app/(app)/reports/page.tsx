@@ -1,4 +1,5 @@
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
+import { ledgerHref } from "@/lib/drill";
 import { Card, PageTitle, Segmented } from "@/components/ui";
 import { parse } from "@/lib/decimal";
 import { getCompanySettings, getProfitAndLoss, getProfitAndLossColumns, getReportPeriod, getReportDimensions } from "@/lib/data";
@@ -91,6 +92,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           {by === "total" && <>
             {cash && <p className="mb-3 text-center text-[12px] text-muted">Income and expenses when the money moved: invoices and bills as they are paid, cash sales and expenses on their day.</p>}
             <CompareTable lines={lines} headers={headers} diff={diff}
+              href={cash ? undefined : (l, i) => l.code ? ledgerHref({ code: l.code, ...(i === 0 ? { from: period.picked.from, to: period.picked.to } : compared[i - 1] ?? {}), dims, back: link({}) }) : null}
               extra={pct ? { header: "% of income", value: (l) => (l.values[0] === null ? "—" : percentOf(l.values[0], t.income.current)) } : undefined} />
           </>}
           <p className="mt-3 text-[13px] text-muted">Read from the ledger. A closed year still shows the profit it made: closing entries are left out.{by !== "total" ? " Columns are on the accrual basis." : ""}</p>

@@ -1,3 +1,4 @@
+import { transactionHref } from "@/lib/ledgerColumns";
 import Link from "@/components/Link";
 import { Dt } from "@/components/Dt";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
@@ -24,7 +25,8 @@ export default async function RealizedGainsPage({ searchParams }: PageProps<"/re
   const what = (l: NonNullable<typeof r>["lines"][number]) =>
     l.payment_id ? (l.direction === "in" ? "Payment received" : "Payment made") : l.document_type ? typeLabel(l.document_type) : typeLabel(l.source_type);
   const href = (l: NonNullable<typeof r>["lines"][number]) =>
-    l.payment_id ? `/${l.direction === "in" ? "payments" : "payments-made"}/${encodeURIComponent(l.payment_id)}` : `/journal/${encodeURIComponent(l.entry_id)}`;
+    l.payment_id ? `/${l.direction === "in" ? "payments" : "payments-made"}/${encodeURIComponent(l.payment_id)}`
+      : transactionHref({ type: l.document_type ?? null, document_id: l.document_id ?? null, entry_id: l.entry_id }) ?? `/journal/${encodeURIComponent(l.entry_id)}`;
 
   return (
     <>

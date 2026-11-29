@@ -1,3 +1,5 @@
+import { periodQuery } from "@/lib/periodParams";
+import Link from "@/components/Link";
 import { CompareFilter } from "@/components/CompareFilter";
 import { CompareTable } from "@/components/CompareTable";
 import { measureLines } from "@/lib/compareLinesMeasure";
@@ -53,7 +55,9 @@ export default async function ProfitByDimensionPage({ searchParams }: PageProps<
                   {r.rows.length === 0 && <tr><td colSpan={6} className="text-muted">Nothing posted to income or expenses in the period.</td></tr>}
                   {r.rows.map((row) => (
                     <tr key={row.id ?? "none"}>
-                      <td className={row.id ? "" : "text-muted"}>{row.code && <span className="num text-muted">{row.code} </span>}{row.name}</td>
+                      <td className={row.id ? "" : "text-muted"}>{row.id && (kind === "class" || kind === "location")
+                        ? <Link href={`/reports?${new URLSearchParams({ ...periodQuery(period.picked), [`${kind}_id`]: row.id })}`} className="hover:underline" title={`Profit and loss of this ${kind}`}>{row.code && <span className="num text-muted">{row.code} </span>}{row.name}</Link>
+                        : <>{row.code && <span className="num text-muted">{row.code} </span>}{row.name}</>}</td>
                       <td className="num text-right">{formatAmount(row.income)}</td><td className="num text-right">{formatAmount(row.cost_of_sales)}</td>
                       <td className="num text-right">{formatAmount(row.expenses)}</td>
                       <td className={`num text-right font-semibold ${row.profit.startsWith("-") ? "text-bad" : ""}`}>{formatAmount(row.profit)}</td>

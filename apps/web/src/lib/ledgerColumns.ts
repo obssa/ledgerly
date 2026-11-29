@@ -10,7 +10,7 @@ import type { BinCard, JournalReport, LedgerLine, PartyStatementLine } from "./a
 
 /** Where a transaction opens: its invoice, bill or payment, or else its journal entry. */
 export function transactionHref(t: { type?: string | null; document_id?: string | null; payment_id?: string | null; entry_id?: string | null }): string | null {
-  const doc: Record<string, string> = { invoice: "/invoices", credit_note: "/credit-notes", bill: "/bills", sales_receipt: "/sales-receipts" };
+  const doc: Record<string, string> = { invoice: "/invoices", credit_note: "/invoices", bill: "/bills", vendor_credit: "/bills", expense: "/expenses", sales_receipt: "/sales-receipts" };
   if (t.type && doc[t.type] && t.document_id) return `${doc[t.type]}/${encodeURIComponent(t.document_id)}`;
   const pay: Record<string, string> = { payment_received: "/payments", payment_made: "/payments-made" };
   if (t.type && pay[t.type] && t.payment_id) return `${pay[t.type]}/${encodeURIComponent(t.payment_id)}`;

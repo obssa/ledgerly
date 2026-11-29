@@ -1,4 +1,5 @@
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
+import { ledgerHref } from "@/lib/drill";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { AsOfFilter } from "@/components/DateRangeFilter";
 import { CompareFilter } from "@/components/CompareFilter";
@@ -59,6 +60,7 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
               {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference, cur)}</Pill>}
             </div>
             <CompareTable lines={balanceSheetLines(shown)} headers={headers} diff={diff} codes
+              href={(l, i) => l.code ? ledgerHref({ code: l.code, to: i === 0 ? asOf : cmp.dates[i - 1]?.asOf, dims, back: `/reports/balance-sheet?${new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][])}` }) : null}
               extra={fx ? { header: "Foreign balance", value: (l) => { const f = l.code ? foreign.get(l.code) : undefined; return f ? `${f.currency} ${formatAmount(f.foreign_balance ?? "0.00")}` : ""; } } : undefined} />
             <ReportFooter currency={cur} />
           </Card>
