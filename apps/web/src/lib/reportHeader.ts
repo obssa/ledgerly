@@ -18,13 +18,26 @@ export interface ReportIdentity {
   prepared: string;
 }
 
-/** "Wednesday, 26 November 2026, 10:15" in the company's time zone (and calendar). */
+/** "+03:00" style offset and the zone's name, as Intl gives them ("GMT" alone is read as GMT+00:00). */
+export function zoneLabel(now: Date, timeZone: string): string {
+  const part = (style: "long" | "longOffset") =>
+    new Intl.DateTimeFormat("en-GB", { timeZone, timeZoneName: style }).formatToParts(now).find((p) => p.type === "timeZoneName")?.value ?? "";
+  const offset = part("longOffset").replace(/^GMT$/, "GMT+00:00");
+  const name = part("long");
+  return name && name !== offset ? `${name} (${offset})` : offset;
+}
+
+/**
+ * "Prepared Wednesday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00)" in the company's time zone and
+ * calendar, to the second, with the zone named so a printout read elsewhere is not misread (QuickBooks puts the same
+ * at the foot of its reports).
+ */
 export function preparedLabel(now: Date, timeZone: string, calendar: DateWords, by?: string | null): string {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "long", hour12: false })
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "long", hour12: false })
     .formatToParts(now).map((p) => [p.type, p.value]));
   const iso = `${parts.year}-${parts.month}-${parts.day}`;
   const hour = parts.hour === "24" ? "00" : parts.hour;
-  return `Prepared ${parts.weekday}, ${formatDay(iso, calendar)}, ${hour}:${parts.minute}${by ? ` by ${by}` : ""}`;
+  return `Prepared ${parts.weekday}, ${formatDay(iso, calendar)}, ${hour}:${parts.minute}:${parts.second} ${zoneLabel(now, timeZone)}${by ? ` by ${by}` : ""}`;
 }
 
 /** The line under the report: basis and currency, then when it was prepared. */

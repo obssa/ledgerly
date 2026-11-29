@@ -3,6 +3,7 @@ import { exportPeriod } from "@/lib/periodParams";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
+import { ReportFooter } from "@/components/ReportHeader";
 import { actionLabel, changesOf } from "@/lib/audit";
 import { getAuditLog, verifyAuditLog, getReportPeriod } from "@/lib/data";
 import { ExportLink } from "../reports/ReportsNav";
@@ -72,6 +73,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
           {more && <nav aria-label="Pages" className="mt-3"><Link href={more} className="btn">Older</Link></nav>}
         </>
       )}
+      <ReportFooter basis={null} currency={null} />
     </>
   );
 }

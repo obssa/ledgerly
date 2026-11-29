@@ -4,6 +4,7 @@ import { formatAmount } from "@/lib/format";
 import { rangeLabel } from "@/lib/periods";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { PrintPack } from "./PrintPack";
+import { ReportFooter } from "@/components/ReportHeader";
 
 export const metadata = { title: "Financial statements and notes" };
 
@@ -144,6 +145,7 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
           ))}
           <p className="mt-4 text-[12px] text-muted">These notes are drawn from the books; add any judgements, commitments and events after the period before the statements are signed.</p>
         </Card>
+        <ReportFooter />
       </div>
     </>
   );
