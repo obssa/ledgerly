@@ -54,7 +54,7 @@ export default async function SecurityPage() {
             <p className="mt-1.5 text-sm text-muted">
               Lost a phone or used a shared computer? Sign out everywhere, this device included, and sign in again.
             </p>
-            <form action={signOutEverywhere}>
+            <form action={signOutEverywhere} data-signout="">
               <button type="submit" className="btn mt-4">Sign out everywhere</button>
             </form>
           </Card>

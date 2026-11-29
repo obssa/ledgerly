@@ -1,4 +1,5 @@
 "use client";
+import { useStateDraft } from "@/components/FormDrafts";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
@@ -94,10 +95,11 @@ export function NewJournal({ accounts, dimensions }: { accounts: Account[]; dime
   const [state, action, pending] = useActionState(postJournal, undefined);
   const today = todayIn();
   const [lines, setLines] = useState<JournalLineInput[]>([emptyLine(), emptyLine()]);
+  const keptLines = useStateDraft("lines", lines, setLines); // the lines, kept with the rest until posted
   const bad = (n: string) => Boolean(state?.fields?.[n]);
 
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} drafts={[keptLines]} className="grid gap-4">
       <Message state={state} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <div>
