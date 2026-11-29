@@ -30,7 +30,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
       <form role="search" className="mb-4 flex flex-wrap items-end gap-2.5 print:hidden" aria-label="Find a bill">
         {Object.entries(periodQuery(period.picked)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <div className="min-w-[260px]">
-          <label className="field-label" htmlFor="search">Find by bill no. or supplier invoice no.</label>
+          <label className="field-label" htmlFor="search">Find by bill no. or ref</label>
           <input className="field" id="search" name="search" type="search" defaultValue={search} maxLength={60} />
         </div>
         <button type="submit" className="btn">Find</button>
@@ -41,7 +41,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
           <table className="tbl">
             <thead>
               <tr>
-                <th scope="col">Date</th><th scope="col">No.</th><th scope="col">Supplier</th><th scope="col">Supplier invoice no.</th><th scope="col">Due date</th>
+                <th scope="col">Date</th><th scope="col">Bill no.</th><th scope="col">Supplier</th><th scope="col">Ref</th><th scope="col">Due date</th>
                 <th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col">Status</th>
               </tr>
             </thead>
@@ -53,10 +53,10 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
                   <tr key={b.id}>
                     <td className="num"><Dt v={b.issue_date} /></td>
                     <td className="num font-semibold">
-                      <Link href={`/bills/${encodeURIComponent(b.id)}`} className="hover:underline">{b.number ?? <span className="text-muted">Draft</span>}</Link>
+                      <Link href={`/bills/${encodeURIComponent(b.id)}`} className="hover:underline">{b.reference ?? (b.number ? <span className="font-normal text-muted">(none)</span> : <span className="text-muted">Draft</span>)}</Link>
                     </td>
                     <td>{b.contact.name}</td>
-                    <td className="num">{b.reference ?? "—"}</td>
+                    <td className="num text-[13px] text-muted">{b.number ?? "—"}</td>
                     <td className="num"><Dt v={b.due_date} /></td>
                     <td className="num text-right">{formatMoney(b.total, b.currency)}</td>
                     <td className="num text-right font-semibold">{formatMoney(b.status === "void" ? "0.00" : b.amount_due, b.currency)}</td>

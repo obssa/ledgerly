@@ -147,7 +147,7 @@ export interface FormContent {
   track_locations: "off" | "transaction" | "line";
   custom_fields: { name: string; sales: boolean; purchases: boolean; print: boolean }[];
 }
-export type FormField = "service_date" | "sku" | "shipping" | "email_cc_bcc" | "message_on_statement" | "discount" | "deposit" | "tags" | "attachments";
+export type FormField = "service_date" | "sku" | "shipping" | "email_cc_bcc" | "message_on_statement" | "discount" | "deposit" | "tags" | "attachments" | "line_account";
 
 /** QuickBooks' Amounts are (110): exclusive of tax, inclusive of tax, or out of scope of tax. */
 export type TaxMode = "exclusive" | "inclusive" | "out_of_scope";

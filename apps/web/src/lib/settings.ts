@@ -81,6 +81,7 @@ export const FORM_FIELDS: { key: FormField; label: string; sales: boolean; purch
   { key: "deposit", label: "Deposit", sales: true, purchases: false },
   { key: "tags", label: "Tags", sales: true, purchases: true },
   { key: "attachments", label: "Attachments", sales: true, purchases: true },
+  { key: "line_account", label: "Income account on each line (otherwise the product's)", sales: true, purchases: false },
 ];
 
 /** Customize from the form: each field for sales and purchases, tracking, and up to three custom fields (empty names dropped). */
