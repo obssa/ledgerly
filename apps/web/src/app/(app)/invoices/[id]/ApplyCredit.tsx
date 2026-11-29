@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { Card } from "@/components/ui";
 import type { Invoice } from "@/lib/api";
@@ -18,20 +19,20 @@ export function ApplyCredit({ creditNoteId, left, invoices, bills = false }: { c
       {invoices.length === 0 ? (
         <p className="mt-1.5 text-[13px] text-muted">{bills ? "No other open bill of this supplier. The credit stays until the next bill." : "No other open invoice of this customer. The credit stays on their account."}</p>
       ) : (
-        <form action={action} className="mt-3 flex flex-col gap-3" noValidate>
+        <ActionForm action={action} state={state} pending={pending} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="credit_note_id" value={creditNoteId} />
           <div>
             <label className="field-label" htmlFor="invoice_id">{bills ? "Bill" : "Invoice"}</label>
-            <select className="field" id="invoice_id" name="invoice_id">
+            <select className="field" id="invoice_id" name="invoice_id" required>
               {invoices.map((i) => <option key={i.id} value={i.id}>{i.number} · {bills ? "to pay" : "owes"} {formatAmount(i.amount_due)}</option>)}
             </select>
           </div>
           <div>
             <label className="field-label" htmlFor="amount">Amount</label>
-            <input className="field num" id="amount" name="amount" inputMode="decimal" defaultValue={left} />
+            <input className="field num" id="amount" name="amount" inputMode="decimal" defaultValue={left} required />
           </div>
           <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Applying…" : "Apply credit"}</button>
-        </form>
+        </ActionForm>
       )}
     </Card>
   );

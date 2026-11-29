@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import Link from "@/components/Link";
 import { useActionState } from "react";
 import type { Item } from "@/lib/api";
@@ -35,7 +36,7 @@ export function VariantsPanel({ item }: { item: Item }) {
         </ul>
       )}
       {item.can?.variants && (
-        <form action={action} className="mt-3 border-t border-line pt-3">
+        <ActionForm action={action} state={state} pending={pending} className="mt-3 border-t border-line pt-3">
           <input type="hidden" name="id" value={item.id} />
           {state?.error && <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
           {state?.notice && <p role="status" className="mb-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
@@ -46,7 +47,7 @@ export function VariantsPanel({ item }: { item: Item }) {
             </div>
           ))}
           <button type="submit" className="btn" disabled={pending}>{pending ? "Making…" : "Make the variants"}</button>
-        </form>
+        </ActionForm>
       )}
     </>
   );

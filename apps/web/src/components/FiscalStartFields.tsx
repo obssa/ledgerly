@@ -10,12 +10,14 @@ const GREGORIAN = ["January", "February", "March", "April", "May", "June", "July
  * (the API reads it so: app/Support/FiscalCalendar.php). With the Ethiopian calendar the months are Meskerem to Nehase,
  * each with the Gregorian months it falls in; switching calendar keeps the season (July becomes Hamle, and back).
  */
-export function FiscalStartFields({ calendars, defaultCalendar, defaultMonth, calendarDisabled, monthDisabled, ethiopianLabel = "Ethiopian" }: {
+export function FiscalStartFields({ calendars, defaultCalendar, defaultMonth, calendarDisabled, monthDisabled, calendarRequired, monthRequired, ethiopianLabel = "Ethiopian" }: {
   calendars: string[];
   defaultCalendar: string;
   defaultMonth: number;
   calendarDisabled?: boolean;
   monthDisabled?: boolean;
+  calendarRequired?: boolean;
+  monthRequired?: boolean;
   ethiopianLabel?: string;
 }) {
   const [calendar, setCalendar] = useState(defaultCalendar);
@@ -26,7 +28,7 @@ export function FiscalStartFields({ calendars, defaultCalendar, defaultMonth, ca
     <>
       <div>
         <label className="field-label" htmlFor={calendarId}>Calendar</label>
-        <select className="field" id={calendarId} name="calendar" value={calendar} disabled={calendarDisabled}
+        <select className="field" id={calendarId} name="calendar" value={calendar} disabled={calendarDisabled} required={calendarRequired}
           onChange={(e) => {
             const next = e.target.value;
             if (next !== calendar) setMonth(next === "ethiopian" ? ethiopianMonthFor(month) : gregorianMonthFor(month));
@@ -37,7 +39,7 @@ export function FiscalStartFields({ calendars, defaultCalendar, defaultMonth, ca
       </div>
       <div>
         <label className="field-label" htmlFor={monthId}>Fiscal year starts in</label>
-        <select className="field" id={monthId} name="fiscal_year_start_month" value={month} disabled={monthDisabled} onChange={(e) => setMonth(Number(e.target.value))}>
+        <select className="field" id={monthId} name="fiscal_year_start_month" value={month} disabled={monthDisabled} required={monthRequired} onChange={(e) => setMonth(Number(e.target.value))}>
           {(ethiopian ? ETHIOPIAN_MONTHS.slice(0, 12) : GREGORIAN).map((m, i) => (
             <option key={m} value={i + 1}>
               {ethiopian ? `${m} (${ETHIOPIAN_MONTH_HINTS[i]})${i === 10 ? ": the tax year" : ""}` : `${m}${i === 6 ? " (usual in Ethiopia)" : ""}`}

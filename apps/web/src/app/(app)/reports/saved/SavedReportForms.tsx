@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -16,24 +17,24 @@ export function SavedReportForm({ initial }: { initial: Initial }) {
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   const atADate = Boolean(SAVEABLE[report]?.atADate);
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       {Object.entries(initial.options).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         <div>
           <label className="field-label" htmlFor="name">Name</label>
-          <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={80} defaultValue={initial.report ? SAVEABLE[initial.report]?.label ?? "" : ""} />
+          <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={80} required defaultValue={initial.report ? SAVEABLE[initial.report]?.label ?? "" : ""} />
         </div>
         <div>
           <label className="field-label" htmlFor="report">Report</label>
-          <select className={`field ${bad("report") ? "!border-bad" : ""}`} id="report" name="report" value={report} onChange={(e) => setReport(e.target.value)}>
+          <select className={`field ${bad("report") ? "!border-bad" : ""}`} id="report" name="report" value={report} required onChange={(e) => setReport(e.target.value)}>
             {Object.entries(SAVEABLE).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </div>
         <div>
           <label className="field-label" htmlFor="period">{atADate ? "At the end of" : "Period"}</label>
-          <select className="field" id="period" name="period" value={period} onChange={(e) => setPeriod(e.target.value)}>
+          <select className="field" id="period" name="period" value={period} required onChange={(e) => setPeriod(e.target.value)}>
             {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </div>
@@ -57,17 +58,17 @@ export function SavedReportForm({ initial }: { initial: Initial }) {
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save report"}</button>
         <span className="text-[13px] text-muted">A rolling period moves with the calendar. The email links to the report; it carries no figures.</span>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
 export function RemoveSavedReport({ id, name }: { id: string; name: string }) {
   const [state, action, pending] = useActionState(removeSavedReport, undefined);
   return (
-    <form action={action} className="inline">
+    <ActionForm action={action} state={state} pending={pending} className="inline">
       <input type="hidden" name="id" value={id} />
       <button type="submit" className="text-[13px] font-semibold text-bad hover:underline" disabled={pending} aria-label={`Remove ${name}`}>{pending ? "Removing…" : "Remove"}</button>
       {state?.error && <span role="alert" className="ml-2 text-[12px] text-bad">{state.error}</span>}
-    </form>
+    </ActionForm>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { BillDetail, InvoiceDetail } from "@/lib/api";
 import { billAction } from "../../bills/actions";
@@ -20,18 +21,18 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
 
       {open && invoice.can.approve && (
-        <form action={action}>
+        <ActionForm action={action} state={state} pending={pending}>
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="approve" />
           <button type="submit" className="btn btn-primary w-full justify-center" disabled={pending}>{pending ? "Posting…" : "Approve and post"}</button>
-        </form>
+        </ActionForm>
       )}
       {invoice.status === "draft" && invoice.can.edit && !invoice.can.approve && (
-        <form action={action}>
+        <ActionForm action={action} state={state} pending={pending}>
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="submit" />
           <button type="submit" className="btn w-full justify-center" disabled={pending}>Send for approval</button>
-        </form>
+        </ActionForm>
       )}
       {posted && registered && (
         <p className="rounded-xl border border-line p-3 text-[13px] text-muted">
@@ -39,16 +40,16 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
         </p>
       )}
       {posted && !registered && invoice.can.void && invoice.type !== "credit_note" && invoice.type !== "vendor_credit" && (
-        <form action={action} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="void" />
           <label className="field-label" htmlFor="reason">Void: reason</label>
-          <input className="field" id="reason" name="reason" minLength={3} maxLength={500} />
+          <input className="field" id="reason" name="reason" minLength={3} maxLength={500} required />
           <p className="mt-1.5 text-[13px] text-muted">
             The entry is reversed and the number kept.{bill ? "" : " A registered e-invoice is corrected with a credit note instead."}
           </p>
           <button type="submit" className="btn mt-2" disabled={pending}>{bill ? "Void bill" : "Void invoice"}</button>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

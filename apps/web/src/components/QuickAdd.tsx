@@ -143,11 +143,11 @@ export function AddItem({ side, accounts, account, onAdded, onAccountAdded, onCl
       <Text id={`${id}-name`} name="name" label="Name" state={state} wide required maxLength={200} />
       <div>
         <label className="field-label" htmlFor={`${id}-type`}>Type</label>
-        <select className="field" id={`${id}-type`} name="type" value={type} onChange={(e) => setType(e.target.value)}>
+        <select className="field" id={`${id}-type`} name="type" value={type} required onChange={(e) => setType(e.target.value)}>
           {ITEM_TYPES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
-      <Text id={`${id}-sku`} name="sku" label="SKU (optional)" state={state} maxLength={60} />
+      <Text id={`${id}-sku`} name="sku" label="SKU" state={state} maxLength={60} />
       <Text id={`${id}-price`} name="price" label={side === "sale" ? "Sales price" : "Cost"} state={state} inputMode="decimal" placeholder="0.00" />
       <AccountSelect id={`${id}-account`} name="account_id" label={side === "sale" ? "Income account" : "Expense account"} accounts={accounts}
         defaultValue={account} choices={side === "sale" ? SALE_ACCOUNT_CHOICES : COST_ACCOUNT_CHOICES} invalid={Boolean(state?.fields?.account_id)}
@@ -186,11 +186,11 @@ export function AddAccount({ choices, onAdded, onClose }: {
       <Text id={`${id}-name`} name="name" label="Account name" state={state} wide required maxLength={120} />
       <div>
         <label className="field-label" htmlFor={`${id}-choice`}>Account type</label>
-        <select className={`field ${state?.fields?.choice ? "!border-bad" : ""}`} id={`${id}-choice`} name="choice" defaultValue={choices[0]}>
+        <select className={`field ${state?.fields?.choice ? "!border-bad" : ""}`} id={`${id}-choice`} name="choice" defaultValue={choices[0]} required>
           {choices.map((c) => <option key={c} value={c}>{NEW_ACCOUNT_CHOICES[c].label}</option>)}
         </select>
       </div>
-      <Text id={`${id}-code`} name="code" label="Code (optional)" state={state} maxLength={20} placeholder="Next free code" />
+      <Text id={`${id}-code`} name="code" label="Code" state={state} maxLength={20} placeholder="Next free code" />
     </QuickDialog>
   );
 }
@@ -199,10 +199,10 @@ export function AddAccount({ choices, onAdded, onClose }: {
  * An account list with QuickBooks' "+ Add new" at its top: the new account joins the list and is chosen. For forms
  * whose fields are read when they are sent; a document's lines keep their own state and use AddAccount directly.
  */
-export function AccountSelect({ id, name, label, accounts, defaultValue = "", choices, none, canAdd = true, invalid, hint, onAdded, className }: {
+export function AccountSelect({ id, name, label, accounts, defaultValue = "", choices, none, canAdd = true, required, invalid, hint, onAdded, className }: {
   id: string; name: string; label: string; accounts: AccountOption[]; defaultValue?: string; choices: NewAccountChoice[];
   /** The empty choice's words, when the account may be left empty. */
-  none?: string; canAdd?: boolean; invalid?: boolean; hint?: ReactNode; onAdded?: (account: AccountOption) => void; className?: string;
+  none?: string; canAdd?: boolean; required?: boolean; invalid?: boolean; hint?: ReactNode; onAdded?: (account: AccountOption) => void; className?: string;
 }) {
   const [list, setList] = useState(accounts);
   const [value, setValue] = useState(defaultValue || (none === undefined ? accounts[0]?.id ?? "" : ""));
@@ -210,7 +210,7 @@ export function AccountSelect({ id, name, label, accounts, defaultValue = "", ch
   return (
     <div className={className}>
       <label className="field-label" htmlFor={id}>{label}</label>
-      <select className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} value={value} aria-invalid={invalid || undefined}
+      <select className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} value={value} required={required} aria-invalid={invalid || undefined}
         onChange={(e) => (e.target.value === ADD_NEW ? setAdding(true) : setValue(e.target.value))}>
         {/* Nothing chosen yet (an empty list): a blank first choice, so "+ Add new" is never sent as the account. */}
         {(none !== undefined || value === "") && <option value="">{none ?? "Choose an account"}</option>}
@@ -251,7 +251,7 @@ export function AddDimension({ kind, onAdded, onClose }: { kind: DimensionKind; 
       })}>
       <Text id={`${id}-name`} name="name" label={kind === "class" ? "Class name" : "Location name"} state={state} wide required maxLength={120}
         placeholder={kind === "class" ? "Retail, Wholesale, Export …" : "Head office, Bole shop …"} />
-      <Text id={`${id}-code`} name="code" label="Code (optional)" state={state} maxLength={20} placeholder="Made from the name" />
+      <Text id={`${id}-code`} name="code" label="Code" state={state} maxLength={20} placeholder="Made from the name" />
     </QuickDialog>
   );
 }

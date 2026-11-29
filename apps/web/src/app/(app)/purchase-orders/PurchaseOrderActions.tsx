@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
@@ -33,7 +34,7 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
       {flash(received)}
 
       {doc.can.receive && (
-        <form action={receive} className="rounded-xl border border-line p-3">
+        <ActionForm action={receive} state={received} pending={receiving} className="rounded-xl border border-line p-3">
           {hidden()}
           <h2 className="text-[15px] font-bold">Goods arrived?</h2>
           <p className="mt-1 text-[13px] text-muted">
@@ -65,18 +66,18 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
           <label className="field-label mt-2" htmlFor="received-note">Note (optional)</label>
           <input className="field" id="received-note" name="note" maxLength={500} />
           <button type="submit" className="btn btn-primary mt-2" disabled={receiving}>{receiving ? "Recording…" : "Record the goods received"}</button>
-        </form>
+        </ActionForm>
       )}
 
       {doc.can.issue && (
-        <form action={action}>
+        <ActionForm action={action} state={state} pending={pending}>
           {hidden("issue")}
           <button type="submit" className="btn btn-primary w-full justify-center" disabled={pending}>Issue to the supplier</button>
-        </form>
+        </ActionForm>
       )}
 
       {doc.can.bill && (
-        <form action={bill} className="rounded-xl border border-line p-3">
+        <ActionForm action={bill} state={billed} pending={billing} className="rounded-xl border border-line p-3">
           {hidden()}
           <h2 className="text-[15px] font-bold">The supplier&apos;s invoice came in?</h2>
           <p className="mt-1 text-[13px] text-muted">
@@ -99,26 +100,26 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
             <p id="bill-help" className="mt-1 text-[12px] text-muted">Type 0 for a line this invoice does not cover.</p>
           </fieldset>
           <button type="submit" className="btn btn-primary mt-2" disabled={billing}>{billing ? "Making…" : "Make the bill"}</button>
-        </form>
+        </ActionForm>
       )}
 
       {doc.can.close && (
-        <form action={action} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("close")}
           <h2 className="text-[15px] font-bold">Nothing more coming?</h2>
           <p className="mt-1 text-[13px] text-muted">Close the order: what is left is no longer on order from the supplier.</p>
           <label className="field-label mt-2" htmlFor="close-note">Reason (optional)</label>
           <input className="field" id="close-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Close the order</button>
-        </form>
+        </ActionForm>
       )}
       {doc.can.cancel && (
-        <form action={action} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("cancel")}
           <label className="field-label" htmlFor="cancel-note">Cancel: reason (optional)</label>
           <input className="field" id="cancel-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Cancel the order</button>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

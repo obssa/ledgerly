@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { Member } from "@/lib/api";
 import { groupGrantable, type Grantable } from "@/lib/team";
@@ -41,15 +42,15 @@ export function InviteForm({ roles, grantable }: { roles: string[]; grantable: G
   const [role, setRole] = useState("bookkeeper");
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Messages state={state} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         <div><label className="field-label" htmlFor="email">Email</label>
-          <input className={`field ${bad("email") ? "!border-bad" : ""}`} id="email" name="email" type="email" autoComplete="off" /></div>
+          <input className={`field ${bad("email") ? "!border-bad" : ""}`} id="email" name="email" type="email" autoComplete="off" required /></div>
         <div><label className="field-label" htmlFor="name">Name</label>
           <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} /></div>
         <div><label className="field-label" htmlFor="role">Role</label>
-          <select className={`field ${bad("role") ? "!border-bad" : ""}`} id="role" name="role" value={role} onChange={(e) => setRole(e.target.value)}>
+          <select className={`field ${bad("role") ? "!border-bad" : ""}`} id="role" name="role" value={role} required onChange={(e) => setRole(e.target.value)}>
             {roles.map((r) => <option key={r} value={r}>{r}</option>)}</select></div>
       </div>
       {role === "custom" && <PermissionPicker grantable={grantable} chosen={[]} id="invite" />}
@@ -57,7 +58,7 @@ export function InviteForm({ roles, grantable }: { roles: string[]; grantable: G
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Inviting…" : "Send invitation"}</button>
         <span className="text-[13px] text-muted">They get an email with a link that works once, for 7 days. The name is needed only for someone new to Evenbooks.</span>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -69,7 +70,7 @@ export function MemberControls({ member, roles, grantable }: { member: Member; r
     <button type="submit" name="action" value={value} disabled={pending} className={`text-[13px] font-semibold hover:underline ${tone}`}>{label}</button>
   );
   return (
-    <form action={action} className="flex flex-wrap items-center justify-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center justify-end gap-3">
       <input type="hidden" name="id" value={member.id} />
       {member.status !== "deactivated" && !member.me && (
         <>
@@ -85,6 +86,6 @@ export function MemberControls({ member, roles, grantable }: { member: Member; r
       {member.status !== "deactivated" && !member.me && button("deactivate", member.status === "invited" ? "Withdraw" : "Deactivate", "text-bad")}
       {member.status === "deactivated" && button("reactivate", "Reactivate", "text-brand")}
       {(state?.error || state?.notice) && <span className="basis-full text-right"><Messages state={state} /></span>}
-    </form>
+    </ActionForm>
   );
 }

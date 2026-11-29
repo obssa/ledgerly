@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -40,11 +41,11 @@ export function InterestPanel({ invoiceId, interest }: { invoiceId: string; inte
             {interest.days} days from <span className="num"><Dt v={interest.from} /></span> at {interest.rate}% a year on <span className="num">{formatAmount(interest.owed)}</span> owed:{" "}
             <span className="num font-semibold text-ink">{formatAmount(interest.amount)} {interest.currency}</span>.
           </p>
-          <form action={charge} className="mt-3 flex flex-wrap items-end gap-2">
+          <ActionForm action={charge} state={state} pending={charging} className="mt-3 flex flex-wrap items-end gap-2">
             <input type="hidden" name="id" value={invoiceId} />
             <div><label className="field-label" htmlFor="li-through">Up to</label><DateInput className="field" id="li-through" name="through" min={interest.from ?? undefined} max={today} defaultValue={today} /></div>
             <button type="submit" className="btn" disabled={charging}>{charging ? "Charging…" : "Charge interest"}</button>
-          </form>
+          </ActionForm>
           <p className="mt-2 text-[12px] text-muted">Makes a draft invoice to the customer; nothing posts until it is approved.</p>
         </>
       )}

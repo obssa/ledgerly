@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -96,19 +97,19 @@ export function NewJournal({ accounts, dimensions }: { accounts: Account[]; dime
   const bad = (n: string) => Boolean(state?.fields?.[n]);
 
   return (
-    <form action={action} noValidate className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
       <Message state={state} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <div>
           <label className="field-label" htmlFor="date">Date</label>
-          <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="date" name="date" max={today} defaultValue={today} />
+          <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="date" name="date" max={today} defaultValue={today} required />
         </div>
         <div className="col-span-2 min-w-0">
           <label className="field-label" htmlFor="memo">Memo</label>
-          <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} placeholder="What the entry is for, such as November rent accrued" />
+          <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} required placeholder="What the entry is for, such as November rent accrued" />
         </div>
         <div>
-          <label className="field-label" htmlFor="reverse_on">Reverse on (optional)</label>
+          <label className="field-label" htmlFor="reverse_on">Reverse on</label>
           <DateInput className={`field ${bad("reverse_on") ? "!border-bad" : ""}`} id="reverse_on" name="reverse_on" aria-describedby="reverse_on_help" />
           <p id="reverse_on_help" className="mt-1 text-[12px] text-muted">For an accrual: its reversal posts with it, dated this day.</p>
         </div>
@@ -118,7 +119,7 @@ export function NewJournal({ accounts, dimensions }: { accounts: Account[]; dime
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Post entry"}</button>
         <span className="text-[13px] text-muted">A posted entry is never edited: to correct it, reverse it and post again.</span>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -133,30 +134,30 @@ export function RecurringForm({ accounts, dimensions, template }: { accounts: Ac
   const bad = (n: string) => Boolean(state?.fields?.[n]);
 
   return (
-    <form action={action} noValidate className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
       <Message state={state} />
       {template && <input type="hidden" name="id" value={template.id} />}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <div className="min-w-0">
           <label className="field-label" htmlFor="name">Name</label>
-          <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} defaultValue={template?.name} placeholder="Office rent" />
+          <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} defaultValue={template?.name} required placeholder="Office rent" />
         </div>
         <div className="col-span-2 min-w-0">
           <label className="field-label" htmlFor="memo">Memo on each entry</label>
-          <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} defaultValue={template?.memo} placeholder="Office rent for the month" />
+          <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} defaultValue={template?.memo} required placeholder="Office rent for the month" />
         </div>
         <div>
           <label className="field-label" htmlFor="frequency">Repeats</label>
-          <select className={`field ${bad("frequency") ? "!border-bad" : ""}`} id="frequency" name="frequency" defaultValue={template?.frequency ?? "monthly"}>
+          <select className={`field ${bad("frequency") ? "!border-bad" : ""}`} id="frequency" name="frequency" defaultValue={template?.frequency ?? "monthly"} required>
             {FREQUENCIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </div>
         <div>
           <label className="field-label" htmlFor="next_on">{template ? "Next entry on" : "First entry on"}</label>
-          <DateInput className={`field ${bad("next_on") ? "!border-bad" : ""}`} id="next_on" name="next_on" defaultValue={template?.next_on ?? today} />
+          <DateInput className={`field ${bad("next_on") ? "!border-bad" : ""}`} id="next_on" name="next_on" defaultValue={template?.next_on ?? today} required />
         </div>
         <div>
-          <label className="field-label" htmlFor="ends_on">Last entry by (optional)</label>
+          <label className="field-label" htmlFor="ends_on">Last entry by</label>
           <DateInput className={`field ${bad("ends_on") ? "!border-bad" : ""}`} id="ends_on" name="ends_on" defaultValue={template?.ends_on ?? ""} />
         </div>
       </div>
@@ -167,7 +168,7 @@ export function RecurringForm({ accounts, dimensions, template }: { accounts: Ac
           Each entry posts on its date without approval, so the total stays within the company&apos;s approval limit. {template ? "Saving makes it post as you." : ""}
         </span>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -179,7 +180,7 @@ export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: Recl
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
       <Message state={state} />
       <div className="overflow-x-auto">
         <table className="tbl">
@@ -207,17 +208,17 @@ export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: Recl
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <div className="min-w-0">
           <label className="field-label" htmlFor="to_account_id">Move them to</label>
-          <select className={`field ${bad("to_account_id") || bad("lines.1.account_id") ? "!border-bad" : ""}`} id="to_account_id" name="to_account_id" defaultValue="">
+          <select className={`field ${bad("to_account_id") || bad("lines.1.account_id") ? "!border-bad" : ""}`} id="to_account_id" name="to_account_id" defaultValue="" required>
             <option value="">Choose…</option>
             {accounts.filter((a) => a.id !== fromAccountId).map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
           </select>
         </div>
         <div>
           <label className="field-label" htmlFor="reclass_date">Date of the journal</label>
-          <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="reclass_date" name="date" max={today} defaultValue={today} />
+          <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="reclass_date" name="date" max={today} defaultValue={today} required />
         </div>
         <div className="col-span-2 min-w-0">
-          <label className="field-label" htmlFor="reclass_memo">Memo (optional)</label>
+          <label className="field-label" htmlFor="reclass_memo">Memo</label>
           <input className="field" id="reclass_memo" name="memo" maxLength={500} placeholder="Reclassification from one account to the other" />
         </div>
       </div>
@@ -225,7 +226,7 @@ export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: Recl
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Moving…" : "Move the ticked lines"}</button>
         <span className="text-[13px] text-muted">The lines stay where they were posted; one journal takes each off this account and puts it on the new one.</span>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -234,13 +235,13 @@ export function ReviewEntry({ id, number }: { id: string; number: number }) {
   const [state, action, pending] = useActionState(reviewEntry, undefined);
   if (state?.notice) return <p role="status" className="text-[13px] font-semibold text-good">{state.notice}</p>;
   return (
-    <form action={action} className="flex flex-wrap items-center gap-1.5">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="id" value={id} />
       <label className="sr-only" htmlFor={`note-${id}`}>Note on entry #{number}</label>
       <input className="field !w-44 !py-1 text-[13px]" id={`note-${id}`} name="note" maxLength={500} placeholder="Note (optional)" />
       <button type="submit" className="btn !py-1 text-[13px]" disabled={pending}>Reviewed</button>
       {state?.error && <span role="alert" className="text-[12px] font-semibold text-bad">{state.error}</span>}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -248,7 +249,7 @@ export function ReviewEntry({ id, number }: { id: string; number: number }) {
 export function RecurringStep({ id, active, nextOn }: { id: string; active: boolean; nextOn: string }) {
   const [state, action, pending] = useActionState(recurringStep, undefined);
   return (
-    <form action={action} noValidate className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
       <div className="w-full"><Message state={state} /></div>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="step" value={active ? "pause" : "resume"} />
@@ -259,7 +260,7 @@ export function RecurringStep({ id, active, nextOn }: { id: string; active: bool
         </div>
       )}
       <button type="submit" className="btn" disabled={pending}>{active ? "Pause" : "Resume"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -267,10 +268,10 @@ export function RecurringStep({ id, active, nextOn }: { id: string; active: bool
 export function PostDue({ due }: { due: number }) {
   const [state, action, pending] = useActionState(postDueRecurring, undefined);
   return (
-    <form action={action} className="flex flex-wrap items-center gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-2">
       <button type="submit" className="btn btn-primary" disabled={pending || due === 0}>{pending ? "Posting…" : `Post what is due (${due})`}</button>
       <Message state={state} />
-    </form>
+    </ActionForm>
   );
 }
 
@@ -278,19 +279,19 @@ export function ReverseJournal({ id, date }: { id: string; date: string }) {
   const [state, action, pending] = useActionState(reverseJournal, undefined);
   const today = todayIn();
   return (
-    <form action={action} noValidate className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
       <div className="w-full"><Message state={state} /></div>
       <input type="hidden" name="id" value={id} />
       <div>
         <label className="field-label" htmlFor="reverse_date">Reverse on</label>
-        <DateInput className="field" id="reverse_date" name="date" min={date} max={today} defaultValue={today} />
+        <DateInput className="field" id="reverse_date" name="date" min={date} max={today} defaultValue={today} required />
       </div>
       <div className="min-w-[260px] flex-1">
         <label className="field-label" htmlFor="reverse_reason">Why</label>
-        <input className="field" id="reverse_reason" name="reason" maxLength={500} />
+        <input className="field" id="reverse_reason" name="reason" maxLength={500} required />
       </div>
       <button type="submit" className="btn" disabled={pending}>{pending ? "Reversing…" : "Reverse entry"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -302,29 +303,29 @@ export function DecideRequest({ id, canApprove, canWithdraw }: { id: string; can
       <Message state={state} />
       {canApprove && (
         <>
-          <form action={action}>
+          <ActionForm action={action} state={state} pending={pending}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="step" value="approve" />
             <button type="submit" className="btn btn-primary" disabled={pending}>Approve and post</button>
             <span className="ml-3 text-[13px] text-muted">It is checked again and posted as asked, with you as the person who posted it.</span>
-          </form>
-          <form action={action} className="flex flex-wrap items-end gap-2">
+          </ActionForm>
+          <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="step" value="reject" />
             <div className="min-w-[260px] flex-1">
               <label className="field-label" htmlFor="reject_note">Why reject it</label>
-              <input className="field" id="reject_note" name="note" maxLength={500} />
+              <input className="field" id="reject_note" name="note" maxLength={500} required />
             </div>
             <button type="submit" className="btn" disabled={pending}>Reject</button>
-          </form>
+          </ActionForm>
         </>
       )}
       {canWithdraw && (
-        <form action={action}>
+        <ActionForm action={action} state={state} pending={pending}>
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="step" value="withdraw" />
           <button type="submit" className="btn" disabled={pending}>Withdraw my request</button>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

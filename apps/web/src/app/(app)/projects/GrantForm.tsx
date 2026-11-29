@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { ProjectGrant } from "@/lib/api";
 import { saveGrant } from "./actions";
@@ -14,7 +15,7 @@ export function GrantForm({ projectId, grant, donors, accounts }: { projectId: s
   const rows = [...(grant?.lines ?? []).map((l) => ({ account_id: l.account_id, amount: l.amount })), ...Array.from({ length: BLANK_ROWS }, () => ({ account_id: "", amount: "" }))];
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       <input type="hidden" name="id" value={projectId} />
@@ -26,7 +27,7 @@ export function GrantForm({ projectId, grant, donors, accounts }: { projectId: s
             {donors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </div>
-        <div><label className="field-label" htmlFor="grant-award">Award</label><input className={`field num ${bad("award") ? "!border-bad" : ""}`} id="grant-award" name="award" inputMode="decimal" defaultValue={grant?.award ?? ""} /></div>
+        <div><label className="field-label" htmlFor="grant-award">Award</label><input className={`field num ${bad("award") ? "!border-bad" : ""}`} id="grant-award" name="award" inputMode="decimal" defaultValue={grant?.award ?? ""} required /></div>
         <div><label className="field-label" htmlFor="grant-ref">Donor&rsquo;s reference</label><input className="field" id="grant-ref" name="reference" maxLength={100} defaultValue={grant?.reference ?? ""} /></div>
       </div>
       <label className="flex items-center gap-2 text-sm">
@@ -51,6 +52,6 @@ export function GrantForm({ projectId, grant, donors, accounts }: { projectId: s
       </table>
       <p className="text-[13px] text-muted">Save to add more lines. A line left without an account is dropped.</p>
       <button type="submit" className="btn btn-primary self-start" disabled={pending}>{pending ? "Saving…" : grant ? "Save the grant" : "Set up as a grant"}</button>
-    </form>
+    </ActionForm>
   );
 }

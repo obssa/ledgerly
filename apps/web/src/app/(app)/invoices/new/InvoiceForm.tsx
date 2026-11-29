@@ -484,6 +484,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
             <div className="sm:col-span-2">
               <label className="field-label" htmlFor="contact_id">{words.party}</label>
               <select className={`field ${bad("contact_id") ? "!border-bad" : ""}`} id="contact_id" name="contact_id" value={customerId}
+                required={!["quote", "sales_order", "purchase_order"].includes(kind)}
                 onChange={(e) => {
                   if (e.target.value === ADD_NEW) setAdding({ what: "contact" });
                   else chooseContact(contacts.find((x) => x.id === e.target.value));
@@ -532,13 +533,13 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                   : <Field name="reference" label="Till slip or transaction number" hint="Optional: the card or wallet transaction" invalid={bad("reference")} />}
                 <div>
                   <label className="field-label" htmlFor="paid_from_account_id">{kind === "expense" ? "Paid from" : "Received into"}</label>
-                  <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id">
+                  <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id" required>
                     {(options.moneyAccounts ?? []).filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency)).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="field-label" htmlFor="payment_method">{kind === "expense" ? "Paid by" : "Paid by the customer"}</label>
-                  <select className="field" id="payment_method" name="payment_method" defaultValue="cash">
+                  <select className="field" id="payment_method" name="payment_method" defaultValue="cash" required>
                     {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
@@ -559,7 +560,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
             )}
             <div>
               <label className="field-label" htmlFor="issue_date">Issue date</label>
-              <DateInput className={`field ${bad("issue_date") ? "!border-bad" : ""}`} id="issue_date" name="issue_date" value={issueDate} onValue={(v) => {
+              <DateInput className={`field ${bad("issue_date") ? "!border-bad" : ""}`} id="issue_date" name="issue_date" value={issueDate} required onValue={(v) => {
                 setIssueDate(v);
                 if (termed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(v)) setDue(dueBy(v, termId, customerId));
               }} />
@@ -595,7 +596,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
             )}
             <div>
               <label className="field-label" htmlFor="currency">Currency</label>
-              <select className="field" id="currency" name="currency" value={currency} onChange={(e) => changeCurrency(e.target.value)}>
+              <select className="field" id="currency" name="currency" value={currency} required onChange={(e) => changeCurrency(e.target.value)}>
                 {options.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>

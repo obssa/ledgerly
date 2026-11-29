@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -42,7 +43,7 @@ export function LandedCostPanel({ billId, landed, base }: { billId: string; land
         </ul>
       )}
       {canSpread ? (
-        <form action={action} className="mt-2 grid gap-2">
+        <ActionForm action={action} state={state} pending={pending} className="mt-2 grid gap-2">
           <input type="hidden" name="id" value={billId} />
           <p className="text-[13px] text-muted">
             Freight, duty or clearing for goods another bill brought in: add it to their cost. Goods still on hand take it onto their value;
@@ -53,7 +54,7 @@ export function LandedCostPanel({ billId, landed, base }: { billId: string; land
           {state?.fields && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] text-bad">{Object.values(state.fields).flat().join(" ")}</p>}
           <div>
             <label className="field-label" htmlFor="goods_bill_id">The goods of</label>
-            <select className="field" id="goods_bill_id" name="goods_bill_id">
+            <select className="field" id="goods_bill_id" name="goods_bill_id" required>
               {landed.candidates.map((b) => (
                 <option key={b.id} value={b.id}>{b.number}{b.reference ? ` (${b.reference})` : ""} · {b.supplier} · <Dt v={b.issue_date} /></option>
               ))}
@@ -62,7 +63,7 @@ export function LandedCostPanel({ billId, landed, base }: { billId: string; land
           <div className="flex flex-wrap gap-2">
             <div>
               <label className="field-label" htmlFor="method">Spread by</label>
-              <select className="field" id="method" name="method" defaultValue="value">
+              <select className="field" id="method" name="method" defaultValue="value" required>
                 <option value="value">Value</option>
                 <option value="quantity">Quantity</option>
               </select>
@@ -77,7 +78,7 @@ export function LandedCostPanel({ billId, landed, base }: { billId: string; land
             </div>
           </div>
           <div><button type="submit" className="btn" disabled={pending}>{pending ? "Adding…" : "Add to the cost of the goods"}</button></div>
-        </form>
+        </ActionForm>
       ) : landed.spread.length === 0 && landed.received.length === 0 ? (
         <p className="mt-1.5 text-[13px] text-muted">
           {Number(landed.left) > 0 && landed.candidates.length === 0 ? "No posted bill has brought goods in yet." : "Nothing added."}

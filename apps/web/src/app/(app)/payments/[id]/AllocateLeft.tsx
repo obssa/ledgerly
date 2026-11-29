@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { Card } from "@/components/ui";
 import type { Invoice } from "@/lib/api";
@@ -19,20 +20,20 @@ export function AllocateLeft({ id, left, documents, made = false }: { id: string
       {documents.length === 0 ? (
         <p className="mt-1.5 text-[13px] text-muted">No open {noun} in this currency yet. {made ? "The advance waits for the next bill." : "The credit waits for the next invoice."}</p>
       ) : (
-        <form action={action} className="mt-3 flex flex-col gap-3" noValidate>
+        <ActionForm action={action} state={state} pending={pending} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="id" value={id} />
           <div>
             <label className="field-label" htmlFor="document_id">{made ? "Bill" : "Invoice"}</label>
-            <select className="field" id="document_id" name="document_id">
+            <select className="field" id="document_id" name="document_id" required>
               {documents.map((d) => <option key={d.id} value={d.id}>{d.number} · {made ? "to pay" : "owes"} {formatAmount(d.amount_due)}</option>)}
             </select>
           </div>
           <div>
             <label className="field-label" htmlFor="alloc_amount">Amount</label>
-            <input className="field num" id="alloc_amount" name="amount" inputMode="decimal" defaultValue={left} />
+            <input className="field num" id="alloc_amount" name="amount" inputMode="decimal" defaultValue={left} required />
           </div>
           <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Applying…" : `Apply to the ${noun}`}</button>
-        </form>
+        </ActionForm>
       )}
     </Card>
   );

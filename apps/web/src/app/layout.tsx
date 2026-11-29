@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { DomGuard } from "@/components/DomGuard";
+import { LiveValidation } from "@/components/LiveValidation";
 import { SearchableSelects } from "@/components/SearchableSelects";
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <DomGuard />
         {children}
         <SearchableSelects />
+        <LiveValidation />
       </body>
     </html>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { Card } from "@/components/ui";
 import type { InvoiceReminderSent } from "@/lib/api";
@@ -26,10 +27,10 @@ export function Reminders({ invoiceId, sent, canSend }: { invoiceId: string; sen
         </ul>
       )}
       {canSend && (
-        <form action={action} className="mt-3">
+        <ActionForm action={action} state={state} pending={pending} className="mt-3">
           <input type="hidden" name="id" value={invoiceId} />
           <button type="submit" className="btn w-full justify-center" disabled={pending}>{pending ? "Sending…" : "Send a reminder now"}</button>
-        </form>
+        </ActionForm>
       )}
     </Card>
   );

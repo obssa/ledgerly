@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
@@ -12,7 +13,7 @@ export function BatchInvoice({ invoiceId, customers, canPost }: { invoiceId: str
   return (
     <details className="rounded-xl border border-line p-3">
       <summary className="cursor-pointer text-[15px] font-bold">Send to more customers</summary>
-      <form action={action} className="mt-2 grid gap-2">
+      <ActionForm action={action} state={state} pending={pending} className="mt-2 grid gap-2">
         <input type="hidden" name="id" value={invoiceId} />
         {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
         {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
@@ -35,7 +36,7 @@ export function BatchInvoice({ invoiceId, customers, canPost }: { invoiceId: str
           </label>
         )}
         <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Making…" : "Make the invoices"}</button>
-      </form>
+      </ActionForm>
     </details>
   );
 }

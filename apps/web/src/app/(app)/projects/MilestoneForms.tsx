@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
@@ -19,12 +20,12 @@ const Message = ({ state }: { state?: { error?: string; notice?: string } }) => 
 export function AddMilestone({ projectId, hasContractValue }: { projectId: string; hasContractValue: boolean }) {
   const [state, action, pending] = useActionState(addMilestone, undefined);
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="project_id" value={projectId} />
       <div className="flex flex-wrap items-end gap-2.5">
         <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="m-name">Milestone</label>
-          <input className="field" id="m-name" name="name" maxLength={200} placeholder="For example: Foundations complete" /></div>
+          <input className="field" id="m-name" name="name" maxLength={200} required placeholder="For example: Foundations complete" /></div>
         <div><label className="field-label" htmlFor="m-amount">Amount</label><input className="field num w-[140px]" id="m-amount" name="amount" inputMode="decimal" /></div>
         {hasContractValue && (
           <div><label className="field-label" htmlFor="m-percent">or % of contract</label><input className="field num w-[110px]" id="m-percent" name="percent" inputMode="decimal" /></div>
@@ -32,7 +33,7 @@ export function AddMilestone({ projectId, hasContractValue }: { projectId: strin
         <div><label className="field-label" htmlFor="m-due">Due</label><DateInput className="field" id="m-due" name="due_on" /></div>
         <button type="submit" className="btn" disabled={pending}>{pending ? "Adding…" : "Add milestone"}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -47,23 +48,23 @@ export function MilestoneControls({ projectId, milestone, incomeAccounts, canBil
       <Message state={billState ?? removeState} />
       <div className="flex flex-wrap items-end justify-end gap-2">
         {canBill && incomeAccounts.length > 0 && (
-          <form action={bill} className="flex flex-wrap items-end gap-2">
+          <ActionForm action={bill} state={billState} pending={billing} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="project_id" value={projectId} />
             <input type="hidden" name="milestone_id" value={milestone.id} />
             <label className="sr-only" htmlFor={`bd-${milestone.id}`}>Invoice date for {milestone.name}</label>
-            <DateInput className="field !h-9 !w-auto" id={`bd-${milestone.id}`} name="issue_date" max={today} defaultValue={today} />
+            <DateInput className="field !h-9 !w-auto" id={`bd-${milestone.id}`} name="issue_date" max={today} defaultValue={today} required />
             <label className="sr-only" htmlFor={`ba-${milestone.id}`}>Income account</label>
-            <select className="field !h-9 !w-auto" id={`ba-${milestone.id}`} name="income_account_id">
+            <select className="field !h-9 !w-auto" id={`ba-${milestone.id}`} name="income_account_id" required>
               {incomeAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
             </select>
             <button type="submit" className="btn btn-primary !py-1 text-[13px]" disabled={billing}>{billing ? "Billing…" : "Bill"}</button>
-          </form>
+          </ActionForm>
         )}
-        <form action={remove}>
+        <ActionForm action={remove} state={removeState} pending={removing}>
           <input type="hidden" name="project_id" value={projectId} />
           <input type="hidden" name="milestone_id" value={milestone.id} />
           <button type="submit" className="btn !py-1 text-[13px] text-bad" disabled={removing}>Remove</button>
-        </form>
+        </ActionForm>
       </div>
     </div>
   );

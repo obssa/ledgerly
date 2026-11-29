@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { ChartAccount } from "@/lib/api";
 import { KIND_LABELS, TYPE_LABELS, type AccountType } from "@/lib/chart";
@@ -18,13 +19,13 @@ const label = (a: ChartAccount) => `${a.code} ${a.name}`;
 export function AddIndustryAccounts({ industry, count }: { industry: string; count: number }) {
   const [state, action, pending] = useActionState(addIndustryAccounts, undefined);
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="industry" value={industry} />
       <button type="submit" className="btn btn-primary" disabled={pending || count === 0}>
         {pending ? "Adding…" : count === 0 ? "Nothing to add" : `Add ${count} account${count === 1 ? "" : "s"}`}
       </button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -35,19 +36,19 @@ export function AddAccount({ accounts, kinds }: { accounts: ChartAccount[]; kind
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   const parents = accounts.filter((a) => a.type === type && a.is_active && (a.depth ?? 0) < 3);
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="code">Code</label>
-        <input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="code" name="code" maxLength={20} placeholder="6150" />
+        <input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="code" name="code" maxLength={20} placeholder="6150" required />
       </div>
       <div>
         <label className="field-label" htmlFor="name">Name</label>
-        <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} />
+        <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} required />
       </div>
       <div>
         <label className="field-label" htmlFor="type">Type</label>
-        <select className="field" id="type" name="type" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
+        <select className="field" id="type" name="type" value={type} required onChange={(e) => setType(e.target.value as AccountType)}>
           {(Object.keys(TYPE_LABELS) as AccountType[]).map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
         </select>
       </div>
@@ -67,7 +68,7 @@ export function AddAccount({ accounts, kinds }: { accounts: ChartAccount[]; kind
       </div>
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add account"}</button></div>
       <p className="col-span-full text-[13px] text-muted">Bank, wallet and cash accounts are opened under Banking and cash.</p>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -79,16 +80,16 @@ export function EditAccount({ account, accounts, kinds }: { account: ChartAccoun
   const parents = accounts.filter((a) => a.type === account.type && a.is_active && a.id !== account.id && (a.depth ?? 0) < 3);
   return (
     <div className="grid gap-5">
-      <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+      <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
         <div className="col-span-full"><Message state={state} /></div>
         <input type="hidden" name="id" value={account.id} />
         <div>
           <label className="field-label" htmlFor="code">Code</label>
-          <input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="code" name="code" maxLength={20} defaultValue={account.code} />
+          <input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="code" name="code" maxLength={20} defaultValue={account.code} required />
         </div>
         <div>
           <label className="field-label" htmlFor="name">Name</label>
-          <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} defaultValue={account.name} />
+          <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} defaultValue={account.name} required />
         </div>
         {!account.is_system && !account.is_money && (
           <div>
@@ -107,15 +108,15 @@ export function EditAccount({ account, accounts, kinds }: { account: ChartAccoun
           </select>
         </div>
         <div><button type="submit" className="btn btn-primary" disabled={pending}>Save</button></div>
-      </form>
+      </ActionForm>
       {!account.is_system && (
-        <form action={archive} className="flex flex-wrap items-center gap-3">
+        <ActionForm action={archive} state={archiveState} pending={archiving} className="flex flex-wrap items-center gap-3">
           <Message state={archiveState} />
           <input type="hidden" name="id" value={account.id} />
           <input type="hidden" name="is_active" value={account.is_active ? "false" : "true"} />
           <button type="submit" className="btn" disabled={archiving}>{account.is_active ? "Archive account" : "Restore account"}</button>
           {account.is_active && <span className="text-[13px] text-muted">Only an account that holds nothing, with nothing active under it, is archived. Accounts are never deleted.</span>}
-        </form>
+        </ActionForm>
       )}
     </div>
   );

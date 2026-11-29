@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -11,11 +12,11 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
   const [rows, setRows] = useState(2);
   const today = todayIn();
   return (
-    <form action={action} noValidate className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[18px]">
-        <div><label className="field-label" htmlFor="issue_date">Date</label><DateInput className="field num" id="issue_date" name="issue_date" max={today} defaultValue={today} /></div>
-        <div className="sm:col-span-2"><label className="field-label" htmlFor="notes">What it was for (optional)</label><input className="field" id="notes" name="notes" maxLength={2000} placeholder="Visit to Hawassa" /></div>
+        <div><label className="field-label" htmlFor="issue_date">Date</label><DateInput className="field num" id="issue_date" name="issue_date" max={today} defaultValue={today} required /></div>
+        <div className="sm:col-span-2"><label className="field-label" htmlFor="notes">What it was for</label><input className="field" id="notes" name="notes" maxLength={2000} placeholder="Visit to Hawassa" /></div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -43,18 +44,18 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the claim"}</button>
       </div>
       <p className="text-[13px] text-muted">Saved as a draft: add photos of the receipts on the next page, then send it for approval.</p>
-    </form>
+    </ActionForm>
   );
 }
 
 export function SubmitClaim({ id }: { id: string }) {
   const [state, action, pending] = useActionState(submitExpenseClaim, undefined);
   return (
-    <form action={action}>
+    <ActionForm action={action} state={state} pending={pending}>
       <input type="hidden" name="id" value={id} />
       {state?.error && <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="mb-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       <button type="submit" className="btn btn-primary w-full justify-center" disabled={pending}>{pending ? "Sending…" : "Send for approval"}</button>
-    </form>
+    </ActionForm>
   );
 }

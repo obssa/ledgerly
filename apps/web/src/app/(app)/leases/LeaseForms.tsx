@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -32,25 +33,25 @@ export function LeaseForm({ options }: { options: { liability: Choice[]; expense
   const [kind, setKind] = useState<"finance" | "operating">("operating");
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
-        <div><label className="field-label" htmlFor="lease-code">Code</label><input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="lease-code" name="code" maxLength={30} placeholder="L-2027-01" /></div>
-        <div><label className="field-label" htmlFor="lease-name">What is leased</label><input className={`field ${bad("name") ? "!border-bad" : ""}`} id="lease-name" name="name" maxLength={120} placeholder="Bole Road shop" /></div>
+        <div><label className="field-label" htmlFor="lease-code">Code</label><input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="lease-code" name="code" maxLength={30} required placeholder="L-2027-01" /></div>
+        <div><label className="field-label" htmlFor="lease-name">What is leased</label><input className={`field ${bad("name") ? "!border-bad" : ""}`} id="lease-name" name="name" maxLength={120} required placeholder="Bole Road shop" /></div>
         <div>
           <label className="field-label" htmlFor="lease-lessor">Lessor</label>
           <select className="field" id="lease-lessor" name="lessor_id" defaultValue=""><option value="">—</option>{options.lessors.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
         </div>
         <div>
           <label className="field-label" htmlFor="lease-kind">Kind</label>
-          <select className="field" id="lease-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value === "finance" ? "finance" : "operating")}>
+          <select className="field" id="lease-kind" name="kind" value={kind} required onChange={(e) => setKind(e.target.value === "finance" ? "finance" : "operating")}>
             <option value="operating">Operating (an expense as paid)</option>
             <option value="finance">Finance (the asset passes to you)</option>
           </select>
         </div>
-        <div><label className="field-label" htmlFor="lease-start">Starts on</label><DateInput className={`field num ${bad("starts_on") ? "!border-bad" : ""}`} id="lease-start" name="starts_on" defaultValue={todayIn()} /></div>
-        <div><label className="field-label" htmlFor="lease-months">Months</label><input className={`field num ${bad("months") ? "!border-bad" : ""}`} id="lease-months" name="months" inputMode="numeric" placeholder="36" /></div>
-        <div><label className="field-label" htmlFor="lease-payment">Monthly payment</label><input className={`field num ${bad("payment") ? "!border-bad" : ""}`} id="lease-payment" name="payment" inputMode="decimal" /></div>
+        <div><label className="field-label" htmlFor="lease-start">Starts on</label><DateInput className={`field num ${bad("starts_on") ? "!border-bad" : ""}`} id="lease-start" name="starts_on" defaultValue={todayIn()} required /></div>
+        <div><label className="field-label" htmlFor="lease-months">Months</label><input className={`field num ${bad("months") ? "!border-bad" : ""}`} id="lease-months" name="months" inputMode="numeric" required placeholder="36" /></div>
+        <div><label className="field-label" htmlFor="lease-payment">Monthly payment</label><input className={`field num ${bad("payment") ? "!border-bad" : ""}`} id="lease-payment" name="payment" inputMode="decimal" required /></div>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="in_advance" />Paid in advance (at the start of each month)</label>
       {kind === "operating" ? (
@@ -74,7 +75,7 @@ export function LeaseForm({ options }: { options: { liability: Choice[]; expense
           : "Each payment is posted to the expense account when it is made."}
       </p>
       <button type="submit" className="btn btn-primary self-start" disabled={pending}>{pending ? "Setting up…" : "Set up the lease"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -83,29 +84,29 @@ export function PayLease({ id, banks, next }: { id: string; banks: Choice[]; nex
   const [state, action, pending] = useActionState(payLease, undefined);
   const today = todayIn();
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="id" value={id} />
       <p className="text-[13px] text-muted">{next}</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
-        <div><label className="field-label" htmlFor="pay-date">Paid on</label><DateInput className="field num" id="pay-date" name="date" max={today} defaultValue={today} /></div>
+        <div><label className="field-label" htmlFor="pay-date">Paid on</label><DateInput className="field num" id="pay-date" name="date" max={today} defaultValue={today} required /></div>
         <div>
           <label className="field-label" htmlFor="pay-bank">Paid from</label>
-          <select className="field" id="pay-bank" name="bank_account_id" defaultValue=""><option value="" disabled>Choose</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.code} {b.name}</option>)}</select>
+          <select className="field" id="pay-bank" name="bank_account_id" defaultValue="" required><option value="" disabled>Choose</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.code} {b.name}</option>)}</select>
         </div>
       </div>
       <button type="submit" className="btn btn-primary self-start" disabled={pending}>{pending ? "Posting…" : "Post the payment"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
 export function EndLease({ id }: { id: string }) {
   const [state, action, pending] = useActionState(endLease, undefined);
   return (
-    <form action={action}>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="id" value={id} />
       <button type="submit" className="btn" disabled={pending}>End the lease</button>
-    </form>
+    </ActionForm>
   );
 }

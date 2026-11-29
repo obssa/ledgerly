@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { Item } from "@/lib/api";
 import { addItemUnit, archiveItemUnit } from "../actions";
@@ -32,18 +33,18 @@ export function ItemUnits({ item }: { item: Item }) {
             <li key={u.id} className="flex items-center justify-between gap-2 border-t border-line py-1.5">
               <span>{u.name} <span className="num text-muted">= {Number(u.factor)} {item.unit}</span>{u.barcode && <span className="num ml-1 text-[12px] text-muted">· {u.barcode}</span>}{u.is_active === false && <span className="ml-1 text-muted">(archived)</span>}</span>
               {edit && u.is_active !== false && (
-                <form action={archive}>
+                <ActionForm action={archive} state={archived} pending={archiving}>
                   <input type="hidden" name="id" value={item.id} />
                   <input type="hidden" name="unit_id" value={u.id} />
                   <button type="submit" className="btn !px-3 !py-1 text-[13px]" disabled={archiving} aria-label={`Archive ${u.name}`}>Archive</button>
-                </form>
+                </ActionForm>
               )}
             </li>
           ))}
         </ul>
       )}
       {edit && (
-        <form action={add} className="mt-3 border-t border-line pt-3">
+        <ActionForm action={add} state={added} pending={adding} className="mt-3 border-t border-line pt-3">
           <input type="hidden" name="id" value={item.id} />
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -61,7 +62,7 @@ export function ItemUnits({ item }: { item: Item }) {
           </div>
           {flash(added)}
           <button type="submit" className="btn mt-2" disabled={adding}>{adding ? "Adding…" : "Add unit"}</button>
-        </form>
+        </ActionForm>
       )}
     </>
   );

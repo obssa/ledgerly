@@ -62,7 +62,7 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
       {choices.length > 1 && (
         <div className="max-w-[240px]">
           <label className="field-label" htmlFor="currency_choice">Currency</label>
-          <select className="field" id="currency_choice" value={currency} onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAlloc(options.invoices.filter((i) => i.currency === e.target.value).map(() => "")); }}>
+          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAlloc(options.invoices.filter((i) => i.currency === e.target.value).map(() => "")); }}>
             {choices.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
@@ -70,23 +70,23 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
 
       <Card label="Payment">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-          <Field name="amount" label={`Amount received (${currency})`} value={amount} onChange={setAmount} invalid={bad("amount")} />
+          <Field name="amount" label={`Amount received (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount")} />
           <Field name="withholding" label="Tax withheld by the customer" value={withholding} onChange={setWithholding} hint="On their withholding certificate" invalid={bad("withholding")} />
           {withholding.trim() !== "" && <Field name="withholding_certificate" label="Their certificate number" hint="Keep the certificate: it backs the credit against profit tax" invalid={bad("withholding_certificate")} />}
           <Field name="fee" label="Bank fee kept" invalid={bad("fee")} />
           <div>
             <label className="field-label" htmlFor="payment_date">Date</label>
-            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={today} />
+            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={today} required />
           </div>
           <div>
             <label className="field-label" htmlFor="method">Method</label>
-            <select className="field" id="method" name="method" defaultValue="bank_transfer">
+            <select className="field" id="method" name="method" defaultValue="bank_transfer" required>
               {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           <div>
             <label className="field-label" htmlFor="account_id">Received into</label>
-            <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} onChange={(e) => setAccountId(e.target.value)}>
+            <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}{(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}</option>)}
             </select>
           </div>
@@ -152,14 +152,14 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
   );
 }
 
-function Field({ name, label, value, onChange, invalid, hint }: { name: string; label: string; value?: string; onChange?: (v: string) => void; invalid?: boolean; hint?: string }) {
+function Field({ name, label, value, onChange, required, invalid, hint }: { name: string; label: string; value?: string; onChange?: (v: string) => void; required?: boolean; invalid?: boolean; hint?: string }) {
   const controlled = value !== undefined && onChange !== undefined;
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
       <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} inputMode={["reference"].includes(name) ? undefined : "decimal"}
         {...(controlled ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value) } : {})}
-        aria-invalid={invalid || undefined} aria-describedby={hint ? `${name}-hint` : undefined} />
+        required={required} aria-invalid={invalid || undefined} aria-describedby={hint ? `${name}-hint` : undefined} />
       {hint && <p id={`${name}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>
   );

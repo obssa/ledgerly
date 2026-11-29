@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import Link from "@/components/Link";
 import { useActionState } from "react";
 import { formatAmount } from "@/lib/format";
@@ -23,7 +24,7 @@ interface Row {
 export function RunningLow({ rows, warehouses }: { rows: Row[]; warehouses: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(orderLowStock, undefined);
   return (
-    <form action={action}>
+    <ActionForm action={action} state={state} pending={pending}>
       <h2 className="mb-1 text-[15px] font-bold text-warn">Running low</h2>
       <p className="mb-2 text-[13px] text-muted">On hand, plus on order, less what open sales orders hold. Tick what to order: it becomes a draft purchase order to each product&apos;s supplier.</p>
       {state?.error && <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
@@ -56,10 +57,10 @@ export function RunningLow({ rows, warehouses }: { rows: Row[]; warehouses: { id
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <div>
           <label className="field-label" htmlFor="low-warehouse">Arriving in</label>
-          <select className="field" id="low-warehouse" name="warehouse_id">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+          <select className="field" id="low-warehouse" name="warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
         </div>
         <button type="submit" className="btn btn-primary" disabled={pending || warehouses.length === 0}>{pending ? "Making…" : "Make the purchase orders"}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

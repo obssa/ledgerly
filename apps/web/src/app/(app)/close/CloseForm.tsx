@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { Account, Dimension } from "@/lib/api";
 import { emptyLine, type JournalLineInput } from "@/lib/journal";
@@ -11,7 +12,7 @@ import { closeYear, finaliseAudit, postAdjustment, reopenYear } from "./actions"
 export function CloseForm({ periodEnd, warnings }: { periodEnd: string; warnings: number }) {
   const [state, action, pending] = useActionState(setPeriodLock, undefined);
   return (
-    <form action={action} className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       <input type="hidden" name="books_closed_until" value={periodEnd} />
@@ -20,7 +21,7 @@ export function CloseForm({ periodEnd, warnings }: { periodEnd: string; warnings
         {warnings > 0 && <> The {warnings} open item{warnings === 1 ? "" : "s"} above will be kept in the record of the close.</>}
       </p>
       <div><button type="submit" className={`btn ${warnings === 0 ? "btn-primary" : ""}`} disabled={pending}>{pending ? "Closing…" : `Close the books through ${periodEnd}`}</button></div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -28,13 +29,13 @@ export function CloseForm({ periodEnd, warnings }: { periodEnd: string; warnings
 export function CloseYear({ id, endsOn, netProfit }: { id: string; endsOn: string; netProfit: string }) {
   const [state, action, pending] = useActionState(closeYear, undefined);
   return (
-    <form action={action} className="grid gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-2">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       <input type="hidden" name="id" value={id} />
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Closing…" : `Close the year to ${endsOn}`}</button></div>
       <p className="text-[13px] text-muted">The {netProfit.startsWith("-") ? "loss" : "profit"} of the year goes to retained earnings in one closing entry dated {endsOn}; the books are locked through that day and the next year opens.</p>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -42,16 +43,16 @@ export function CloseYear({ id, endsOn, netProfit }: { id: string; endsOn: strin
 export function ReopenYear({ id }: { id: string }) {
   const [state, action, pending] = useActionState(reopenYear, undefined);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
       {state?.error && <p role="alert" className="w-full rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="w-full rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       <input type="hidden" name="id" value={id} />
       <div className="min-w-[260px] flex-1">
         <label className="field-label" htmlFor={`reopen-${id}`}>Why reopen it</label>
-        <input className="field" id={`reopen-${id}`} name="reason" maxLength={500} />
+        <input className="field" id={`reopen-${id}`} name="reason" maxLength={500} required />
       </div>
       <button type="submit" className="btn" disabled={pending}>Reopen the year</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -61,20 +62,20 @@ export function AdjustmentForm({ id, endsOn, accounts, dimensions }: { id: strin
   const [lines, setLines] = useState<JournalLineInput[]>([emptyLine(), emptyLine()]);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       <input type="hidden" name="id" value={id} />
       <div className="max-w-[600px]">
         <label className="field-label" htmlFor="adj_memo">Memo</label>
-        <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="adj_memo" name="memo" maxLength={500} placeholder="The auditor's reference, such as AJE 3: audit fee accrued" />
+        <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="adj_memo" name="memo" maxLength={500} required placeholder="The auditor's reference, such as AJE 3: audit fee accrued" />
       </div>
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} dimensions={dimensions} bad={bad} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Post adjustment"}</button>
         <span className="text-[13px] text-muted">Dated <span className="num">{endsOn}</span>. The year stays closed: its closing entry is posted again with the adjustment in it.</span>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -82,7 +83,7 @@ export function AdjustmentForm({ id, endsOn, accounts, dimensions }: { id: strin
 export function FinaliseAudit({ id }: { id: string }) {
   const [state, action, pending] = useActionState(finaliseAudit, undefined);
   return (
-    <form action={action} className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       <input type="hidden" name="id" value={id} />
@@ -91,6 +92,6 @@ export function FinaliseAudit({ id }: { id: string }) {
         <span>The auditor has signed off. After this the year takes no more adjustments and cannot be reopened; anything found later is corrected in the next year.</span>
       </label>
       <div><button type="submit" className="btn" disabled={pending}>{pending ? "Signing off…" : "Sign the audit off"}</button></div>
-    </form>
+    </ActionForm>
   );
 }

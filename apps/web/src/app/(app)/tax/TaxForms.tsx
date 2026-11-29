@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
@@ -18,15 +19,15 @@ export function FileReturn({ kind, from, to }: { kind: TaxKind; from: string; to
   const [state, action, pending] = useActionState(fileTaxReturn, undefined);
   const today = todayIn();
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="period_start" value={from} />
       <input type="hidden" name="period_end" value={to} />
       <div className="flex flex-wrap items-end gap-2.5">
-        <div><label className="field-label" htmlFor="filed_on">Filed on</label><DateInput className="field" id="filed_on" name="filed_on" min={to} max={today} defaultValue={today} /></div>
+        <div><label className="field-label" htmlFor="filed_on">Filed on</label><DateInput className="field" id="filed_on" name="filed_on" min={to} max={today} defaultValue={today} required /></div>
         <div className="min-w-[220px]">
-          <label className="field-label" htmlFor="reference">Authority&apos;s reference (optional)</label>
+          <label className="field-label" htmlFor="reference">Authority&apos;s reference</label>
           <input className="field" id="reference" name="reference" maxLength={100} placeholder="The receipt or acknowledgement number" />
         </div>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Filing…" : "Record as filed"}</button>
@@ -34,7 +35,7 @@ export function FileReturn({ kind, from, to }: { kind: TaxKind; from: string; to
       <p className="text-[13px] text-muted">
         The figures above are kept with the return as they are now. After this, nothing posts to the tax accounts dated inside the period: a correction goes into a later return.
       </p>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -44,11 +45,11 @@ export function SettleReturn({ id, periodEnd, due, banks }: { id: string; period
   const today = todayIn();
   const paying = !due.startsWith("-") && due !== "0.00";
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="id" value={id} />
       <div className="flex flex-wrap items-end gap-2.5">
-        <div><label className="field-label" htmlFor="settle_date">Paid on</label><DateInput className="field" id="settle_date" name="date" min={periodEnd} max={today} defaultValue={today} /></div>
+        <div><label className="field-label" htmlFor="settle_date">Paid on</label><DateInput className="field" id="settle_date" name="date" min={periodEnd} max={today} defaultValue={today} required /></div>
         {paying && (
           <div className="min-w-[220px]">
             <label className="field-label" htmlFor="bank_account_id">Paid from</label>
@@ -60,6 +61,6 @@ export function SettleReturn({ id, periodEnd, due, banks }: { id: string; period
         )}
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Settling…" : paying ? `Record payment of ${due}` : "Set the input VAT against it"}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

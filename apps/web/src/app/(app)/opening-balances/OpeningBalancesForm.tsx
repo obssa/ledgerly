@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { Account, OpeningBalances } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
@@ -37,7 +38,7 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
   };
 
   return (
-    <form action={action} className="mt-5" noValidate>
+    <ActionForm action={action} state={state} pending={pending} className="mt-5">
       {state?.error && <p role="alert" className="mb-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
 
@@ -103,6 +104,6 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
           {pending ? "Posting…" : opening.journal_entry ? "Replace opening balances" : "Post opening balances"}
         </button>
       )}
-    </form>
+    </ActionForm>
   );
 }

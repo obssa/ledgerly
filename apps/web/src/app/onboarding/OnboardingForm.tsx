@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
@@ -17,7 +18,7 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
   // The API opens a company's books only for a confirmed email address (SECURITY.md S3).
   if (state?.code === "EmailNotVerified") {
     return (
-      <form action={resend} className="max-w-[560px]">
+      <ActionForm action={resend} state={resent} pending={resending} className="max-w-[560px]">
         <h2 className="text-[26px] font-extrabold tracking-tight">Confirm your email address first</h2>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           We sent a link to your email address when you signed up. Open it, then come back and create your company.
@@ -29,12 +30,12 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
           <button type="submit" className="btn" disabled={resending}>{resending ? "Sending…" : "Send the email again"}</button>
           <a href="/onboarding" className="btn btn-primary">I have confirmed it</a>
         </div>
-      </form>
+      </ActionForm>
     );
   }
 
   return (
-    <form action={formAction} className="max-w-[760px]" noValidate>
+    <ActionForm action={formAction} state={state} pending={pending} className="max-w-[760px]">
       {state?.error && (
         <p role="alert" className="mb-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>
       )}
@@ -44,10 +45,10 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-[18px]">
         <Field id="legal_name" label="Legal name" required invalid={bad("legal_name")} />
-        <Field id="trading_name" label="Trading name (optional)" invalid={bad("trading_name")} />
+        <Field id="trading_name" label="Trading name" invalid={bad("trading_name")} />
         <div>
           <label className="field-label" htmlFor="country_code">Country</label>
-          <select className="field" id="country_code" name="country_code" defaultValue="ET" aria-describedby="country_help">
+          <select className="field" id="country_code" name="country_code" defaultValue="ET" required aria-describedby="country_help">
             <optgroup label="With local taxes and e-invoicing">
               {COUNTRIES.filter((c) => c.localised).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
             </optgroup>
@@ -67,7 +68,7 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
         <Field id="phone" label="Phone" type="tel" invalid={bad("phone")} />
         <Field id="email" label="Company email" type="email" invalid={bad("email")} />
         <Field id="website" label="Website" type="url" invalid={bad("website")} />
-        <FiscalStartFields calendars={["gregorian", "ethiopian"]} defaultCalendar="gregorian" defaultMonth={7} ethiopianLabel="Ethiopian (tax year from Hamle)" />
+        <FiscalStartFields calendars={["gregorian", "ethiopian"]} defaultCalendar="gregorian" defaultMonth={7} monthRequired ethiopianLabel="Ethiopian (tax year from Hamle)" />
         <div>
           <label className="field-label" htmlFor="date_format">Date format</label>
           <select className="field" id="date_format" name="date_format" defaultValue="DD/MM/YYYY">
@@ -105,7 +106,7 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
           {pending ? "Setting up your books…" : "Create company"}
         </button>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 

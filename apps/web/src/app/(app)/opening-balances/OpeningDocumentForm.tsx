@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -17,7 +18,7 @@ export function OpeningDocumentForm({ conversionDate, customers, suppliers, curr
   const who = type === "bill" ? "supplier_id" : "customer_id";
 
   return (
-    <form action={action} className="mt-4 grid gap-3 rounded-xl border border-line p-3">
+    <ActionForm action={action} state={state} pending={pending} className="mt-4 grid gap-3 rounded-xl border border-line p-3">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
       {state?.fields && (
@@ -37,7 +38,7 @@ export function OpeningDocumentForm({ conversionDate, customers, suppliers, curr
       <div className="flex flex-wrap gap-2.5">
         <div className="min-w-[220px] flex-1">
           <label className="field-label" htmlFor={who}>{type === "bill" ? "Supplier" : "Customer"}</label>
-          <select className={`field ${bad(who)}`} id={who} name={who} key={type}>
+          <select className={`field ${bad(who)}`} id={who} name={who} key={type} required>
             <option value="">Choose…</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -56,7 +57,7 @@ export function OpeningDocumentForm({ conversionDate, customers, suppliers, curr
       <div className="flex flex-wrap gap-2.5">
         <div>
           <label className="field-label" htmlFor="issue_date">Issued on</label>
-          <DateInput className={`field ${bad("issue_date")}`} id="issue_date" name="issue_date" max={conversionDate} />
+          <DateInput className={`field ${bad("issue_date")}`} id="issue_date" name="issue_date" max={conversionDate} required />
         </div>
         <div>
           <label className="field-label" htmlFor="due_date">Due on</label>
@@ -64,18 +65,18 @@ export function OpeningDocumentForm({ conversionDate, customers, suppliers, curr
         </div>
         <div>
           <label className="field-label" htmlFor="currency">Currency</label>
-          <select className="field" id="currency" name="currency" defaultValue={currencies[0]}>
+          <select className="field" id="currency" name="currency" defaultValue={currencies[0]} required>
             {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
         <div>
           <label className="field-label" htmlFor="amount">Still open on {conversionDate}</label>
-          <input className={`field num ${bad("amount")}`} id="amount" name="amount" inputMode="decimal" />
+          <input className={`field num ${bad("amount")}`} id="amount" name="amount" inputMode="decimal" required />
         </div>
       </div>
       <div>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Bringing in…" : type === "bill" ? "Bring in the bill" : "Bring in the invoice"}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

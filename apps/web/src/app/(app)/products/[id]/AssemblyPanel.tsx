@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -31,7 +32,7 @@ export function AssemblyPanel({ itemId, itemName, assembly, choices, warehouses 
       <h2 className="text-[15px] font-bold">Assembly</h2>
       <p className="mt-1 text-[13px] text-muted">If {itemName} is made from other stock items, list them: building it takes them out at their cost and puts {itemName} in at that cost.</p>
       {assembly.can.set_parts ? (
-        <form action={saveParts}>
+        <ActionForm action={saveParts} state={partsState} pending={savingParts}>
           <input type="hidden" name="id" value={itemId} />
           {message(partsState)}
           <div className="mt-2 flex flex-col gap-2">
@@ -54,26 +55,26 @@ export function AssemblyPanel({ itemId, itemName, assembly, choices, warehouses 
               onClick={() => setRows((rs) => [...rs, { key: Math.max(0, ...rs.map((x) => x.key)) + 1, itemId: "", quantity: "1" }])}>+ Add part</button>
             <button type="submit" className="btn" disabled={savingParts}>{savingParts ? "Saving…" : "Save parts"}</button>
           </div>
-        </form>
+        </ActionForm>
       ) : assembly.parts.length > 0 && (
         <ul className="mt-2 text-sm">{assembly.parts.map((p) => <li key={p.part_id} className="flex justify-between border-t border-line py-1.5"><span>{p.name}</span><span className="num">{p.quantity} {p.unit}</span></li>)}</ul>
       )}
 
       {assembly.parts.length > 0 && assembly.can.build && (
-        <form action={build} className="mt-4 border-t border-line pt-3">
+        <ActionForm action={build} state={buildState} pending={building} className="mt-4 border-t border-line pt-3">
           <input type="hidden" name="id" value={itemId} />
           {message(buildState)}
           <div className="grid grid-cols-2 gap-2">
-            <div><label className="field-label" htmlFor="build-qty">Build how many</label><input className="field num" id="build-qty" name="quantity" inputMode="decimal" defaultValue="1" /></div>
+            <div><label className="field-label" htmlFor="build-qty">Build how many</label><input className="field num" id="build-qty" name="quantity" inputMode="decimal" defaultValue="1" required /></div>
             <div><label className="field-label" htmlFor="build-on">On</label><DateInput className="field num" id="build-on" name="built_on" max={today} defaultValue={today} /></div>
             <div>
               <label className="field-label" htmlFor="build-wh">In</label>
-              <select className="field" id="build-wh" name="warehouse_id">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+              <select className="field" id="build-wh" name="warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
             </div>
-            <div><label className="field-label" htmlFor="build-ref">Reference (optional)</label><input className="field" id="build-ref" name="reference" maxLength={100} /></div>
+            <div><label className="field-label" htmlFor="build-ref">Reference</label><input className="field" id="build-ref" name="reference" maxLength={100} /></div>
           </div>
           <button type="submit" className="btn btn-primary mt-2" disabled={building}>{building ? "Building…" : "Build"}</button>
-        </form>
+        </ActionForm>
       )}
 
       {assembly.builds.length > 0 && (

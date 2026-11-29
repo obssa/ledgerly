@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -39,20 +40,20 @@ export function RetentionPanel({ invoiceId, retentions, canHold, canManage }: { 
         </ul>
       )}
       {canManage && canHold && (
-        <form action={hold} noValidate className="mt-3 flex flex-wrap items-end gap-2">
+        <ActionForm action={hold} state={holdState} pending={holding} className="mt-3 flex flex-wrap items-end gap-2">
           <input type="hidden" name="id" value={invoiceId} />
           <div><label className="field-label" htmlFor="r-percent">%</label><input className="field num w-[70px]" id="r-percent" name="percent" inputMode="decimal" placeholder="10" /></div>
           <div><label className="field-label" htmlFor="r-amount">or amount</label><input className="field num w-[110px]" id="r-amount" name="amount" inputMode="decimal" /></div>
-          <div><label className="field-label" htmlFor="r-held">Held on</label><DateInput className="field" id="r-held" name="held_on" max={today} defaultValue={today} /></div>
+          <div><label className="field-label" htmlFor="r-held">Held on</label><DateInput className="field" id="r-held" name="held_on" max={today} defaultValue={today} required /></div>
           <button type="submit" className="btn" disabled={holding}>{holding ? "Saving…" : "Hold"}</button>
-        </form>
+        </ActionForm>
       )}
       {canManage && held.length > 0 && (
-        <form action={release} className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
+        <ActionForm action={release} state={releaseState} pending={releasing} className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
           <input type="hidden" name="id" value={invoiceId} />
-          <div><label className="field-label" htmlFor="r-released">Released on</label><DateInput className="field" id="r-released" name="released_on" max={today} defaultValue={today} /></div>
+          <div><label className="field-label" htmlFor="r-released">Released on</label><DateInput className="field" id="r-released" name="released_on" max={today} defaultValue={today} required /></div>
           <button type="submit" className="btn btn-primary" disabled={releasing}>{releasing ? "Releasing…" : `Release ${formatAmount(heldTotal.toFixed(2))}`}</button>
-        </form>
+        </ActionForm>
       )}
     </Card>
   );

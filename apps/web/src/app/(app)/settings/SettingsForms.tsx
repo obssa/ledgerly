@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 import { formatDate, todayIn } from "@/lib/dates";
 
@@ -47,7 +48,7 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
   );
 
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="version" value={settings.version} />
 
@@ -75,16 +76,16 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
         {field("postal_code", "Postal code")}
         {field("timezone", "Time zone", { required: true, hint: "For example Africa/Addis_Ababa" })}
         {/* How every date is written: lists, reports, documents, emails and exports (QuickBooks: Date format). */}
-        <Select name="date_format" label="Date format" defaultValue={settings.date_format ?? "DD/MM/YYYY"}>
+        <Select name="date_format" label="Date format" defaultValue={settings.date_format ?? "DD/MM/YYYY"} required>
           {DATE_FORMAT_CHOICES.map((f) => <option key={f} value={f}>{f} (today: {formatDate(todayIn(settings.timezone), { calendar: settings.calendar, dateFormat: f })})</option>)}
         </Select>
         {/* QuickBooks' default Amounts are (110): how new invoices, bills and receipts start. */}
-        <Select name="amounts_are" label="New documents: amounts are" defaultValue={settings.amounts_are ?? "exclusive"}>
+        <Select name="amounts_are" label="New documents: amounts are" defaultValue={settings.amounts_are ?? "exclusive"} required>
           <option value="exclusive">Exclusive of tax</option>
           <option value="inclusive">Inclusive of tax</option>
           <option value="out_of_scope">Out of scope of tax</option>
         </Select>
-        <Select name="accounting_basis" label="Reports default to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")}>
+        <Select name="accounting_basis" label="Reports default to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
           <option value="accrual">Accrual basis</option>
           <option value="cash">Cash basis (a view of the same books)</option>
         </Select>
@@ -99,11 +100,11 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
       <h3 className="mb-3 mt-7 text-[15px] font-bold">Foundation of the books</h3>
       <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
         <legend className="sr-only">Foundation of the books</legend>
-        <Select name="base_currency" label="Currency of the books" defaultValue={settings.base_currency} disabled={locked("base_currency")}>
+        <Select name="base_currency" label="Currency of the books" defaultValue={settings.base_currency} disabled={locked("base_currency")} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
         <FiscalStartFields calendars={settings.options.calendars} defaultCalendar={settings.calendar} defaultMonth={settings.fiscal_year_start_month}
-          calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} />
+          calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} calendarRequired monthRequired />
         {field("conversion_date", "Conversion date", { type: "date", hint: "Last bank statement date before Evenbooks" })}
       </fieldset>
 
@@ -188,7 +189,7 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
       )}
       {!editable && !settings.demo && <p className="mt-6 text-sm text-muted">Only an owner or admin can change these settings.</p>}
       {settings.demo && <p className="mt-6 text-sm text-muted">Not available in the demo.</p>}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -198,7 +199,7 @@ export function PeriodLockForm({ settings }: { settings: Settings }) {
   if (settings.demo || !settings.can.close_periods) return null;
 
   return (
-    <form action={action} className="mt-4" noValidate>
+    <ActionForm action={action} state={state} pending={pending} className="mt-4">
       <Message state={state} />
       <TextField name="books_closed_until" label="Close the books up to" type="date" defaultValue={settings.books_closed_until ?? ""} invalid={Boolean(state?.fields?.books_closed_until)} />
       {settings.can.reopen_periods && (
@@ -212,7 +213,7 @@ export function PeriodLockForm({ settings }: { settings: Settings }) {
         </>
       )}
       <button type="submit" className="btn mt-4" disabled={pending}>{pending ? "Saving…" : "Save lock date"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -264,11 +265,11 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
                 </td>
                 <td className="py-2 text-right">
                   {manage && (
-                    <form action={toggle}>
+                    <ActionForm action={toggle} state={toggled} pending={toggling}>
                       <input type="hidden" name="currency" value={c.currency} />
                       <input type="hidden" name="enabled" value={c.is_enabled ? "false" : "true"} />
                       <button type="submit" className="text-[13px] font-bold text-brand" disabled={toggling}>{c.is_enabled ? "Turn off" : "Turn on"}</button>
-                    </form>
+                    </ActionForm>
                   )}
                 </td>
               </tr>
@@ -278,11 +279,11 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
       )}
 
       {manage && (
-        <form action={add} className="mt-4">
+        <ActionForm action={add} state={added} pending={adding} className="mt-4">
           <Message state={added} />
           <div className="flex flex-wrap items-end gap-2.5">
           <div className="min-w-[140px] flex-1">
-            <Select name="currency" label="Add a currency" defaultValue="USD">
+            <Select name="currency" label="Add a currency" defaultValue="USD" required>
               {CURRENCIES.filter((c) => c !== currencies.base_currency && !currencies.data.some((d) => d.currency === c)).map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
@@ -290,22 +291,22 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
           </div>
           <button type="submit" className="btn" disabled={adding}>{adding ? "Adding…" : "Add"}</button>
           </div>
-        </form>
+        </ActionForm>
       )}
 
       {enterRates && (
-        <form action={rate} className="mt-5 border-t border-line pt-4" noValidate>
+        <ActionForm action={rate} state={rated} pending={rating} className="mt-5 border-t border-line pt-4">
           <h3 className="mb-2 text-[15px] font-bold">Enter a rate</h3>
           <Message state={rated} />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
-            <Select name="currency" label="Currency" defaultValue={enabled[0].currency}>
+            <Select name="currency" label="Currency" defaultValue={enabled[0].currency} required>
               {enabled.map((c) => <option key={c.currency} value={c.currency}>{c.currency}</option>)}
             </Select>
-            <TextField name="rate_date" label="Date" type="date" defaultValue={today} invalid={Boolean(rated?.fields?.rate_date)} />
-            <TextField name="rate" label={`${currencies.base_currency} for 1 unit`} invalid={Boolean(rated?.fields?.rate)} />
+            <TextField name="rate_date" label="Date" type="date" defaultValue={today} required invalid={Boolean(rated?.fields?.rate_date)} />
+            <TextField name="rate" label={`${currencies.base_currency} for 1 unit`} required invalid={Boolean(rated?.fields?.rate)} />
           </div>
           <button type="submit" className="btn mt-3" disabled={rating}>{rating ? "Saving…" : "Save rate"}</button>
-        </form>
+        </ActionForm>
       )}
     </div>
   );
@@ -344,11 +345,11 @@ export function DimensionsPanel({ settings, dimensions }: { settings: Settings; 
                       <span className="num mr-2 text-muted">{d.code}</span>{d.name}
                     </span>
                     {manage && (
-                      <form action={toggle}>
+                      <ActionForm action={toggle} state={toggled} pending={toggling}>
                         <input type="hidden" name="id" value={d.id} />
                         <input type="hidden" name="is_active" value={d.is_active ? "false" : "true"} />
                         <button type="submit" className="text-[13px] font-bold text-brand" disabled={toggling}>{d.is_active ? "Turn off" : "Turn on"}</button>
-                      </form>
+                      </ActionForm>
                     )}
                   </li>
                 ))}
@@ -359,18 +360,18 @@ export function DimensionsPanel({ settings, dimensions }: { settings: Settings; 
       })}
 
       {manage && (
-        <form action={add} className="mt-5 border-t border-line pt-4" noValidate>
+        <ActionForm action={add} state={added} pending={adding} className="mt-5 border-t border-line pt-4">
           <h3 className="mb-2 text-[15px] font-bold">Add</h3>
           <Message state={added} />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
-            <Select name="kind" label="Kind" defaultValue="location">
+            <Select name="kind" label="Kind" defaultValue="location" required>
               {KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
             </Select>
-            <TextField name="code" label="Code" hint="e.g. HQ, MRK" invalid={Boolean(added?.fields?.code)} />
-            <TextField name="name" label="Name" invalid={Boolean(added?.fields?.name)} />
+            <TextField name="code" label="Code" hint="e.g. HQ, MRK" required invalid={Boolean(added?.fields?.code)} />
+            <TextField name="name" label="Name" required invalid={Boolean(added?.fields?.name)} />
           </div>
           <button type="submit" className="btn mt-3" disabled={adding}>{adding ? "Adding…" : "Add"}</button>
-        </form>
+        </ActionForm>
       )}
     </div>
   );
@@ -392,7 +393,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
     sales: {} as FormContent["sales"], purchases: {} as FormContent["purchases"], track_classes: "off", track_locations: "off", custom_fields: [],
   };
   return (
-    <form action={action} className="mt-3" noValidate>
+    <ActionForm action={action} state={state} pending={pending} className="mt-3">
       <input type="hidden" name="version" value={settings.version} />
       <Message state={state} />
       <fieldset disabled={!manage}>
@@ -443,7 +444,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
         })}
       </fieldset>
       {manage && <button type="submit" className="btn mt-4" disabled={pending}>{pending ? "Saving…" : "Save form content"}</button>}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -467,7 +468,7 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
   const [kind, setKind] = useState<PaymentTerm["kind"]>(term?.kind ?? "days");
   const bad = (name: string) => Boolean(state?.fields?.[name]);
   return (
-    <form action={action} className="border-t border-line pt-3" noValidate>
+    <ActionForm action={action} state={state} pending={pending} className="border-t border-line pt-3">
       {term && <input type="hidden" name="id" value={term.id} />}
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-[15px] font-bold">{term ? term.name : "Add a term"}</h3>
@@ -476,8 +477,8 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
       <Message state={state} />
       <fieldset disabled={!manage} className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
         <legend className="sr-only">{term ? `Term ${term.name}` : "New term"}</legend>
-        <TextField name="name" label="Name" defaultValue={term?.name ?? ""} invalid={bad("name")} />
-        <Select name="kind" label="Due" defaultValue={kind} onChange={(v) => setKind(v as PaymentTerm["kind"])}>
+        <TextField name="name" label="Name" defaultValue={term?.name ?? ""} required invalid={bad("name")} />
+        <Select name="kind" label="Due" defaultValue={kind} required onChange={(v) => setKind(v as PaymentTerm["kind"])}>
           <option value="days">In a number of days</option>
           <option value="day_of_month">On a day of the month</option>
         </Select>
@@ -500,7 +501,7 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
         </label>
       )}
       {manage && <button type="submit" className="btn mt-3" disabled={pending}>{pending ? "Saving…" : term ? "Save" : "Add term"}</button>}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -521,7 +522,7 @@ export function NumberingPanel({ settings, numbering }: { settings: Settings; nu
 function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
   const [state, action, pending] = useActionState(saveNumbering, undefined);
   return (
-    <form action={action} className="border-t border-line pt-3" noValidate>
+    <ActionForm action={action} state={state} pending={pending} className="border-t border-line pt-3">
       <input type="hidden" name="doc_type" value={n.doc_type} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-[15px] font-bold">{DOC_TYPES[n.doc_type] ?? n.doc_type}</h3>
@@ -534,13 +535,13 @@ function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
         <legend className="sr-only">{DOC_TYPES[n.doc_type] ?? n.doc_type} numbering</legend>
         {/* A bill shows the supplier's number (its Bill no.); ours is a reference in the background, always in sequence. */}
         {n.doc_type === "bill" ? <input type="hidden" name="mode" value="automatic" /> : (
-          <Select name="mode" label="Numbers" defaultValue={n.mode}>
+          <Select name="mode" label="Numbers" defaultValue={n.mode} required>
             <option value="automatic">Automatic</option>
             <option value="manual">From a printed book</option>
           </Select>
         )}
         <TextField name="prefix" label="Prefix" defaultValue={n.prefix} invalid={Boolean(state?.fields?.prefix)} />
-        <Select name="padding" label="Digits" defaultValue={String(n.padding)}>
+        <Select name="padding" label="Digits" defaultValue={String(n.padding)} required>
           {[3, 4, 5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
         </Select>
       </fieldset>
@@ -557,7 +558,7 @@ function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
         </label>
       )}
       {manage && <button type="submit" className="btn mt-3" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -585,14 +586,14 @@ function TextField({ name, label, type = "text", defaultValue = "", required, di
   );
 }
 
-function Select({ name, label, defaultValue, disabled, onChange, children }: {
-  name: string; label: string; defaultValue: string; disabled?: boolean; onChange?: (value: string) => void; children: ReactNode;
+function Select({ name, label, defaultValue, disabled, required, onChange, children }: {
+  name: string; label: string; defaultValue: string; disabled?: boolean; required?: boolean; onChange?: (value: string) => void; children: ReactNode;
 }) {
   const id = useId();
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
-      <select className="field" id={id} name={name} defaultValue={defaultValue} disabled={disabled} onChange={onChange && ((e) => onChange(e.target.value))}>{children}</select>
+      <select className="field" id={id} name={name} defaultValue={defaultValue} disabled={disabled} required={required} onChange={onChange && ((e) => onChange(e.target.value))}>{children}</select>
     </div>
   );
 }
