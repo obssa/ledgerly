@@ -132,6 +132,29 @@ export async function signOut(): Promise<void> {
   redirect("/sign-in");
 }
 
+/**
+ * The page tells the API the person is still at work (SessionTimer): typing a long form sends no request, and the
+ * API would otherwise count the time as idle. False when the session has already ended.
+ */
+export async function keepSessionAlive(): Promise<boolean> {
+  const { token } = await getSession();
+  if (!token) return false;
+  try {
+    await ledgerly.me(token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Signed out by the page: an hour without activity, or the session's 12 hours are up. What was typed stays kept. */
+export async function signOutTimedOut(reason: "idle" | "ended"): Promise<void> {
+  const { token } = await getSession();
+  if (token) await ledgerly.logout(token).catch(() => undefined);
+  await endSession();
+  redirect(`/sign-in?reason=${reason === "idle" ? "idle" : "ended"}`);
+}
+
 export async function signOutEverywhere(): Promise<void> {
   const { token } = await getSession();
   if (token) await ledgerly.logoutEverywhere(token).catch(() => undefined);

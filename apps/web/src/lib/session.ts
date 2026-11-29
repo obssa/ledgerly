@@ -15,6 +15,15 @@ const DEMO_COOKIE = "ledgerly_demo";
 /** The API's tokens expire after SANCTUM_TOKEN_MINUTES (720); the cookie goes with them. */
 const MAX_AGE_SECONDS = 60 * 60 * 12;
 
+/**
+ * When the session ends (milliseconds since 1970), readable by the page so it can warn before (SessionTimer). Not a
+ * secret: it says only when the person will be asked to sign in again.
+ */
+export const ENDS_COOKIE = "ledgerly_ends";
+function endsCookie(maxAge: number) {
+  return { ...options, httpOnly: false, maxAge };
+}
+
 const options = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
@@ -61,6 +70,7 @@ export async function startSession(token: string, name: string, demo?: string, c
   const jar = await cookies();
   const opts = sessionCookieOptions(Boolean(demo));
   jar.set(TOKEN_COOKIE, token, opts);
+  jar.set(ENDS_COOKIE, String(Date.now() + opts.maxAge * 1000), endsCookie(opts.maxAge));
   jar.set(NAME_COOKIE, name, opts);
   if (demo) jar.set(DEMO_COOKIE, demo, opts);
   else jar.delete(DEMO_COOKIE);
@@ -90,6 +100,7 @@ export async function heldChallenge(): Promise<string | undefined> {
 export async function replaceToken(token: string): Promise<void> {
   const jar = await cookies();
   jar.set(TOKEN_COOKIE, token, options);
+  jar.set(ENDS_COOKIE, String(Date.now() + options.maxAge * 1000), endsCookie(options.maxAge));
   for (const name of [NAME_COOKIE, COMPANY_COOKIE]) {
     const value = jar.get(name)?.value;
     if (value) jar.set(name, value, options);
@@ -109,5 +120,5 @@ export async function selectCompany(companyId: string): Promise<void> {
 
 export async function endSession(): Promise<void> {
   const jar = await cookies();
-  for (const name of [TOKEN_COOKIE, COMPANY_COOKIE, NAME_COOKIE, CHALLENGE_COOKIE, DEMO_COOKIE]) jar.delete(name);
+  for (const name of [TOKEN_COOKIE, COMPANY_COOKIE, NAME_COOKIE, CHALLENGE_COOKIE, DEMO_COOKIE, ENDS_COOKIE]) jar.delete(name);
 }

@@ -40,6 +40,28 @@ class AppServiceProvider extends ServiceProvider
         }
         Model::shouldBeStrict(! $this->app->isProduction());
 
+        // A session left unused ends (config/security.php idle_minutes): a token not used for that long is refused and
+        // deleted, so a computer left signed in does not stay open to whoever sits down at it. Every request uses the
+        // token again (Sanctum's last_used_at), and the web app keeps an active person's session alive.
+        \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(static function ($token, bool $isValid): bool {
+            if (! $isValid) {
+                return false;
+            }
+            $idle = (int) config('security.idle_minutes', 60);
+            $last = $token->last_used_at ?? $token->created_at;
+            if ($idle > 0 && $last !== null && $last->lt(now()->subMinutes($idle))) {
+                try {
+                    $token->delete();
+                } catch (\Throwable) {
+                    // refused all the same; the token is past its time either way
+                }
+
+                return false;
+            }
+
+            return true;
+        });
+
         // One password rule for sign-up, reset and change. The leaked-password check asks an outside service
         // (k-anonymity: only five characters of the hash leave the server); tests do not call out.
         Password::defaults(fn () => $this->app->environment('testing')
