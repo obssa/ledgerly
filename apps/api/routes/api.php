@@ -54,6 +54,7 @@ use App\Http\Controllers\RevaluationController;
 use App\Http\Controllers\ChequeController;
 use App\Http\Controllers\BillController;
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\OnboardingDraftController;
 use App\Http\Controllers\CompanySettingsController;
 use App\Http\Controllers\CreditNoteController;
 use App\Http\Controllers\CurrencyController;
@@ -182,6 +183,9 @@ Route::prefix('v1')->group(function () {
             Route::delete('auth/mfa', [MfaController::class, 'disable']);
 
             Route::post('companies', [CompanyController::class, 'store']);
+            // 115: the company set-up form as typed so far, kept until the company is made.
+            Route::get('auth/onboarding-draft', [OnboardingDraftController::class, 'show']);
+            Route::put('auth/onboarding-draft', [OnboardingDraftController::class, 'update'])->middleware('throttle:120,1');
         });
         Route::get('company-options', [CompanyController::class, 'options']);
 

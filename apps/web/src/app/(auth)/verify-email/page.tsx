@@ -43,6 +43,12 @@ async function Result({ searchParams }: Pick<PageProps<"/verify-email">, "search
       >
         {message}
       </p>
+      {ok && (
+        <p className="mt-3 text-[13px] leading-relaxed text-muted">
+          Setting up your company? What you typed is saved: continue and press Create company.
+        </p>
+      )}
+      {/* "/" opens the company set-up form when there is no company yet (company/resume), with what was typed (115). */}
       <Link href="/" className="btn btn-primary mt-5 w-full justify-center">{ok ? "Continue to Evenbooks" : "Go to Evenbooks"}</Link>
     </>
   );

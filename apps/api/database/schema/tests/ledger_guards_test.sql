@@ -6054,6 +6054,37 @@ BEGIN
   RAISE NOTICE 'PASS T144 a bank rule''s and a recurring invoice''s class and location are the company''s own';
 END $$;
 
+-- T151: what a person typed while setting up their company (115) is theirs alone: another user's draft can be neither
+-- read nor changed, and a draft is a small object. As c3 in company C (T32's context). Rolled back.
+DO $$
+DECLARE n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.user_id', '00000000-0000-0000-0000-0000000000c3', true), set_config('app.company_id', '', true);
+    UPDATE users SET onboarding_draft = '{"legal_name": "Abyssinia Coffee"}' WHERE id = app_user_id();
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> 1 THEN RAISE EXCEPTION 'FAIL T151a: a person could not keep their own draft'; END IF;
+    UPDATE users SET onboarding_draft = '{"legal_name": "Not yours"}' WHERE id <> app_user_id();
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T151b: another user''s draft was changed'; END IF;
+    IF EXISTS (SELECT 1 FROM users WHERE id <> app_user_id() AND onboarding_draft IS NOT NULL) THEN
+      RAISE EXCEPTION 'FAIL T151c: another user''s draft could be read';
+    END IF;
+    BEGIN
+      UPDATE users SET onboarding_draft = '["not", "an", "object"]' WHERE id = app_user_id();
+      RAISE EXCEPTION 'FAIL T151d: a draft that is not an object was kept';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE users SET onboarding_draft = jsonb_build_object('notes', repeat(md5(random()::text), 400)) WHERE id = app_user_id();
+      RAISE EXCEPTION 'FAIL T151e: an oversized draft was kept';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RAISE EXCEPTION 'T151 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T151 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T151 a set-up draft is the person''s own, and small';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

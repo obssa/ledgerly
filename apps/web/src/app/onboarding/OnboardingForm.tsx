@@ -1,42 +1,66 @@
 "use client";
-import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
-import { useActionState } from "react";
-import { createCompany, resendVerification } from "@/app/(auth)/actions";
+import { useActionState, useEffect, useRef, useState, startTransition } from "react";
+import { ActionForm } from "@/components/ActionForm";
+import { createCompany, resendVerification, saveOnboardingDraft } from "@/app/(auth)/actions";
 import { COUNTRIES, INDUSTRIES } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
 
-/** Creates the company through POST /api/v1/companies (createCompany), then opens its books. */
-/** organisation: from the company switcher, the new company joins the same organisation (the API checks who may). */
-export function OnboardingForm({ organisation = null }: { organisation?: string | null }) {
-  const [state, formAction, pending] = useActionState(createCompany, undefined);
-  const [resent, resend, resending] = useActionState(resendVerification, undefined);
-  const bad = (name: string) => Boolean(state?.fields?.[name]);
+type Draft = Record<string, string>;
 
-  // The API opens a company's books only for a confirmed email address (SECURITY.md S3).
-  if (state?.code === "EmailNotVerified") {
-    return (
-      <ActionForm action={resend} state={resent} pending={resending} className="max-w-[560px]">
-        <h2 className="text-[26px] font-extrabold tracking-tight">Confirm your email address first</h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-muted">
-          We sent a link to your email address when you signed up. Open it, then come back and create your company.
-          Check your spam folder if it is not in your inbox.
-        </p>
-        {resent?.notice && <p role="status" className="mt-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{resent.notice}</p>}
-        {resent?.error && <p role="alert" className="mt-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{resent.error}</p>}
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          <button type="submit" className="btn" disabled={resending}>{resending ? "Sending…" : "Send the email again"}</button>
-          <a href="/onboarding" className="btn btn-primary">I have confirmed it</a>
-        </div>
-      </ActionForm>
-    );
-  }
+/**
+ * Creates the company through POST /api/v1/companies (createCompany), then opens its books.
+ * organisation: from the company switcher, the new company joins the same organisation (the API checks who may).
+ * draft: what was typed before (115). The form is kept on the server while it is filled in, so confirming the email
+ * address from its link, or coming back on another device, opens it as it was left.
+ */
+export function OnboardingForm({ organisation = null, draft = {}, email = null }: { organisation?: string | null; draft?: Draft; email?: string | null }) {
+  const [state, formAction, pending] = useActionState(createCompany, undefined);
+  const [resent, resend, resending] = useActionState(async () => resendVerification(), undefined);
+  const [saved, setSaved] = useState<"saving" | "saved" | "failed" | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bad = (name: string) => Boolean(state?.fields?.[name]);
+  const unconfirmed = state?.code === "EmailNotVerified";
+  const keeps = organisation === null; // a further company of an organisation is not a first set-up: no draft
+
+  // Kept as typed, a moment after the last change.
+  const keep = () => {
+    if (!keeps || !form.current) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (!form.current) return;
+      setSaved("saving");
+      saveOnboardingDraft(new FormData(form.current)).then((ok) => setSaved(ok === null ? null : ok ? "saved" : "failed"), () => setSaved("failed"));
+    }, 800);
+  };
+  useEffect(() => {
+    return () => { if (timer.current) clearTimeout(timer.current); };
+  }, []);
+
+  const d = (name: string): string | undefined => draft[name];
+  const month = Number(d("fiscal_year_start_month") ?? 7);
 
   return (
-    <ActionForm action={formAction} state={state} pending={pending} className="max-w-[760px]">
-      {state?.error && (
+    <ActionForm ref={form} action={formAction} state={state} pending={pending} resetOnSuccess={false} className="max-w-[760px]" onChange={keep}>
+      {unconfirmed ? (
+        // The company is made once the email address is confirmed (SECURITY.md S3). The form stays as it is.
+        <div role="status" className="mb-5 rounded-xl border border-[#f3d38a] bg-[#fffaeb] px-4 py-3.5 text-[14px] leading-relaxed text-ink">
+          <b className="block text-[15px]">Confirm your email address to create the company</b>
+          We sent a link to {email ? <b>{email}</b> : "your email address"} when you signed up. Open it (check your spam folder too),
+          then come back here and press <b>I have confirmed it</b>. What you typed is saved: you can close this page and come back to it.
+          {resent?.notice && <span className="mt-2 block font-semibold text-good">{resent.notice}</span>}
+          {resent?.error && <span role="alert" className="mt-2 block font-semibold text-bad">{resent.error}</span>}
+          <span className="mt-3 flex flex-wrap gap-2.5">
+            <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Checking…" : "I have confirmed it, create my company"}</button>
+            <button type="button" className="btn" disabled={resending} onClick={() => startTransition(() => resend())}>
+              {resending ? "Sending…" : "Send the email again"}
+            </button>
+          </span>
+        </div>
+      ) : state?.error && (
         <p role="alert" className="mb-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>
       )}
       {organisation && <input type="hidden" name="organisation_id" value={organisation} />}
@@ -44,11 +68,11 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
       <h2 className="mb-6 mt-1.5 text-[26px] font-extrabold tracking-tight">{organisation ? "Add a company" : "Tell us about your business"}</h2>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-[18px]">
-        <Field id="legal_name" label="Legal name" required invalid={bad("legal_name")} />
-        <Field id="trading_name" label="Trading name" invalid={bad("trading_name")} />
+        <Field id="legal_name" label="Legal name" required invalid={bad("legal_name")} defaultValue={d("legal_name")} />
+        <Field id="trading_name" label="Trading name" invalid={bad("trading_name")} defaultValue={d("trading_name")} />
         <div>
           <label className="field-label" htmlFor="country_code">Country</label>
-          <select className="field" id="country_code" name="country_code" defaultValue="ET" required aria-describedby="country_help">
+          <select className="field" id="country_code" name="country_code" defaultValue={d("country_code") ?? "ET"} required aria-describedby="country_help">
             <optgroup label="With local taxes and e-invoicing">
               {COUNTRIES.filter((c) => c.localised).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
             </optgroup>
@@ -60,18 +84,19 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
         </div>
         <div>
           <label className="field-label" htmlFor="base_currency">Currency of your books</label>
-          <select className="field" id="base_currency" name="base_currency" defaultValue="ETB">
+          <select className="field" id="base_currency" name="base_currency" defaultValue={d("base_currency") ?? "ETB"} required>
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <Field id="tin" label="Tax ID (TIN)" invalid={bad("tin")} />
-        <Field id="phone" label="Phone" type="tel" invalid={bad("phone")} />
-        <Field id="email" label="Company email" type="email" invalid={bad("email")} />
-        <Field id="website" label="Website" type="url" invalid={bad("website")} />
-        <FiscalStartFields calendars={["gregorian", "ethiopian"]} defaultCalendar="gregorian" defaultMonth={7} monthRequired ethiopianLabel="Ethiopian (tax year from Hamle)" />
+        <Field id="tin" label="Tax ID (TIN)" invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} />
+        <Field id="phone" label="Phone" type="tel" invalid={bad("phone")} defaultValue={d("phone")} maxLength={30} />
+        <Field id="email" label="Company email" type="email" invalid={bad("email")} defaultValue={d("email")} maxLength={190} />
+        <Field id="website" label="Website" type="url" invalid={bad("website")} defaultValue={d("website")} placeholder="example.com" maxLength={200} />
+        <FiscalStartFields calendars={["gregorian", "ethiopian"]} defaultCalendar={d("calendar") === "ethiopian" ? "ethiopian" : "gregorian"}
+          defaultMonth={Number.isInteger(month) && month >= 1 && month <= 12 ? month : 7} monthRequired ethiopianLabel="Ethiopian (tax year from Hamle)" />
         <div>
           <label className="field-label" htmlFor="date_format">Date format</label>
-          <select className="field" id="date_format" name="date_format" defaultValue="DD/MM/YYYY">
+          <select className="field" id="date_format" name="date_format" defaultValue={d("date_format") ?? "DD/MM/YYYY"}>
             <option value="DD/MM/YYYY">DD/MM/YYYY (27/11/2026)</option>
             <option value="MM/DD/YYYY">MM/DD/YYYY (11/27/2026)</option>
             <option value="YYYY-MM-DD">YYYY-MM-DD (2026-11-27)</option>
@@ -80,7 +105,7 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
         </div>
         <div>
           <label className="field-label" htmlFor="conversion_date">Last bank statement date</label>
-          <DateInput className="field" id="conversion_date" name="conversion_date" />
+          <DateInput className="field" id="conversion_date" name="conversion_date" defaultValue={d("conversion_date")} onValue={keep} />
           <p className="mt-1.5 text-[13px] text-muted">Opening balances are entered as at this date.</p>
         </div>
       </div>
@@ -90,7 +115,7 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
         <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2.5">
           {INDUSTRIES.map(({ key, name }) => (
             <label key={key} className="flex min-h-16 cursor-pointer items-center rounded-xl border border-[#d5dcd8] bg-surface p-3.5 text-sm font-semibold has-[:checked]:border-2 has-[:checked]:border-brand has-[:checked]:bg-[#f0faf7]">
-              <input type="radio" name="industry" value={key} defaultChecked={key === "retail_wholesale"} className="sr-only" />
+              <input type="radio" name="industry" value={key} defaultChecked={key === (d("industry") ?? "retail_wholesale")} className="sr-only" />
               {name}
             </label>
           ))}
@@ -98,24 +123,31 @@ export function OnboardingForm({ organisation = null }: { organisation?: string 
       </fieldset>
 
       <label className="mt-6 flex items-center gap-2.5 text-sm font-semibold">
-        <input type="checkbox" name="vat_registered" className="size-4" /> The company is registered for VAT
+        <input type="checkbox" name="vat_registered" className="size-4" defaultChecked={d("vat_registered") === "1"} /> The company is registered for VAT
       </label>
 
-      <div className="mt-7 flex flex-wrap items-center gap-2.5">
+      <div className="mt-7 flex flex-wrap items-center gap-3">
         <button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>
           {pending ? "Setting up your books…" : "Create company"}
         </button>
+        {keeps && saved && (
+          <span role="status" className={`text-[13px] ${saved === "failed" ? "text-bad" : "text-muted"}`}>
+            {saved === "saving" ? "Saving…" : saved === "saved" ? "Saved. You can come back to it any time." : "Not saved: check your connection."}
+          </span>
+        )}
       </div>
     </ActionForm>
   );
 }
 
-function Field({ id, label, type = "text", required, invalid }: { id: string; label: string; type?: string; required?: boolean; invalid?: boolean }) {
+function Field({ id, label, type = "text", required, invalid, defaultValue, placeholder, maxLength = 200 }: {
+  id: string; label: string; type?: string; required?: boolean; invalid?: boolean; defaultValue?: string; placeholder?: string; maxLength?: number;
+}) {
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
-      {type === "date" ? <DateInput className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={id} required={required} aria-invalid={invalid || undefined} /> : (
-        <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={id} type={type} required={required} aria-invalid={invalid || undefined} />)}
+      <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={id} type={type} required={required} aria-invalid={invalid || undefined}
+        defaultValue={defaultValue} placeholder={placeholder} maxLength={maxLength} />
     </div>
   );
 }
