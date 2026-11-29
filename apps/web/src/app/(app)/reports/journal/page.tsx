@@ -28,7 +28,7 @@ const def = (c: JournalColumn) => JOURNAL_COLUMNS.find((d) => d.key === c)!;
 function cell(c: JournalColumn, r: JournalRow) {
   const v = r[c];
   if (v === null || v === "") return "";
-  if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} time={isMomentKey(c)} />;
+  if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
   if (MONEY.has(c)) return v === "0.00" && (c === "debit" || c === "credit") ? "" : formatAmount(v);
   if (c === "type") return typeLabel(v);
   if (c === "entry") return <Link href={`/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{v}</Link>;

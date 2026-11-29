@@ -59,16 +59,20 @@ export function formatDate(iso: string | null | undefined, prefs: DatePrefs = DE
   return write(partsOf(iso.slice(0, 10), prefs.calendar), prefs.dateFormat);
 }
 
-/** A moment (an ISO timestamp) as the company's date and 24-hour time in its time zone: "27/11/2026 14:05". */
-export function formatDateTime(timestamp: string | null | undefined, prefs: DatePrefs = DEFAULT_DATE_PREFS, timeZone?: string | null, empty = "—"): string {
+/**
+ * A moment (an ISO timestamp) as the company's date and 24-hour time in its time zone: "27/11/2026 14:05", or with
+ * `seconds` "27/11/2026 14:05:09" (the audit trail: who changed what, to the second).
+ */
+export function formatDateTime(timestamp: string | null | undefined, prefs: DatePrefs = DEFAULT_DATE_PREFS, timeZone?: string | null, empty = "—", seconds = false): string {
   if (!timestamp) return empty;
-  const at = new Date(timestamp);
+  // PostgreSQL writes "2026-11-29 07:15:09.123+00": read it as the ISO moment it is.
+  const at = new Date(/^\d{4}-\d\d-\d\d \d/.test(timestamp) ? timestamp.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00") : timestamp);
   if (Number.isNaN(at.getTime())) return timestamp;
-  const parts = (zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const parts = (zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), hourCycle: "h23" })
     .formatToParts(at).reduce<Record<string, string>>((a, p) => ({ ...a, [p.type]: p.value }), {});
   let p: Record<string, string>;
   try { p = parts(timeZone || DEFAULT_TIME_ZONE); } catch { p = parts(DEFAULT_TIME_ZONE); }
-  return `${formatDate(`${p.year}-${p.month}-${p.day}`, prefs)} ${p.hour}:${p.minute}`;
+  return `${formatDate(`${p.year}-${p.month}-${p.day}`, prefs)} ${p.hour}:${p.minute}${seconds ? `:${p.second}` : ""}`;
 }
 
 /**

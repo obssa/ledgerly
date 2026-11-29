@@ -58,6 +58,15 @@ final class ExpenseClaimController extends Controller
         return response()->json($this->present($request, $expenseClaim->load(['lines', 'contact:id,name'])));
     }
 
+    /** The claim's history, to whoever may see the claim (its claimant, or someone who sees every claim). */
+    public function history(Request $request, Document $expenseClaim, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('expenses.claim');
+        $this->mine($request, $expenseClaim, allowViewers: true);
+
+        return response()->json($history->document($expenseClaim));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $this->authorizeCompany('expenses.claim');

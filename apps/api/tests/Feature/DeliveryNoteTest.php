@@ -58,6 +58,11 @@ final class DeliveryNoteTest extends TestCase
         $first = $deliver([['line_id' => $bags, 'quantity' => '6']])->assertCreated()->assertJsonPath('status', 'posted')
             ->assertJsonPath('lines.0.quantity', '6.00')->assertJsonPath('cost', '300.00')->json();
         $this->assertSame('DN-00001', $first['number']);
+        // Its history is its own: delivered, by whom and when (written against the order, naming this note).
+        $history = $this->getJson("/api/v1/delivery-notes/{$first['id']}/history", $h)->assertOk();
+        $this->assertSame(['goods_delivered'], array_column($history->json('audit'), 'action'));
+        $this->assertNotNull($history->json('created.by'));
+        $this->assertSame('goods_delivered', $history->json('modified.action'));
         $this->assertSame(['14.00', '4.00'], [$item()['on_hand'], $item()['reserved']]);
         $this->assertSame(bcadd($cogs, '300.00', 2), $balance('cogs'));
         $this->assertSame($stockValue(), $balance('inventory'));

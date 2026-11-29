@@ -33,6 +33,7 @@ export type GlRow = {
   id: string; entry_id: string; document_id: string | null; payment_id: string | null; date: string; type: string; number: string | null; entry: string; name: string | null;
   memo: string | null; split: string | null; due_date: string | null; debit: string; credit: string; amount: string; balance: string; foreign_debit: string; foreign_credit: string; foreign_amount: string | null; foreign_balance: string | null;
   currency: string | null; exchange_rate: string | null; location: string | null; class: string | null; project: string | null; created_by: string | null; posted_by: string | null;
+  created_at: string | null; modified_by: string | null; modified_at: string | null;
 };
 export type GlColumn = Exclude<keyof GlRow, "id" | "entry_id" | "document_id" | "payment_id">;
 
@@ -59,7 +60,10 @@ export const GL_COLUMNS: ColumnDef<GlColumn>[] = [
   { key: "class", label: "Class", group: "Tracking", kind: "text" },
   { key: "project", label: "Project", group: "Tracking", kind: "text" },
   { key: "created_by", label: "Created by", group: "People", kind: "text" },
+  { key: "created_at", label: "Create date", group: "People", kind: "date" },
   { key: "posted_by", label: "Posted by", group: "People", kind: "text" },
+  { key: "modified_by", label: "Last modified by", group: "People", kind: "text" },
+  { key: "modified_at", label: "Last modified", group: "People", kind: "date" },
 ];
 export const GL_DEFAULTS: GlColumn[] = ["date", "type", "number", "name", "memo", "split", "debit", "credit", "balance", "foreign_debit", "foreign_credit", "foreign_balance", "currency"];
 export const GL_FOREIGN: GlColumn[] = ["foreign_debit", "foreign_credit", "foreign_amount", "foreign_balance", "currency", "exchange_rate"];
@@ -72,6 +76,7 @@ export function glRow(l: LedgerLine): GlRow {
     foreign_debit: foreignSide(l.foreign_amount, "debit"), foreign_credit: foreignSide(l.foreign_amount, "credit"), foreign_amount: l.foreign_amount ?? null, foreign_balance: l.foreign_balance ?? null, currency: l.currency ?? null,
     exchange_rate: l.exchange_rate ?? null, location: l.location ?? null, class: l.class ?? null, project: l.project ?? null,
     created_by: l.created_by ?? null, posted_by: l.posted_by ?? null,
+    created_at: l.created_at ?? null, modified_by: l.modified_by ?? null, modified_at: l.modified_at ?? null,
   };
 }
 

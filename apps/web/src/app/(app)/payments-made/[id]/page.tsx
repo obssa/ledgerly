@@ -7,6 +7,7 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { AllocateLeft } from "../../payments/[id]/AllocateLeft";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { ReversePayment } from "../../payments/[id]/ReversePayment";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Payment made" };
 
@@ -26,6 +27,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
         crumbs={<>Payment</>}
         title={<>{formatMoney(payment.amount, payment.currency)} to {payment.contact?.name} {payment.status === "reversed" ? <Pill tone="bad">Reversed</Pill> : <Pill tone="good">Recorded</Pill>}</>}
       />
+      <RecordStamp kind="payment_made" id={id} />
       {cash === "over" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
           Recorded. This cash payment is above the country&apos;s limit: payments that large must go through a bank or an authorised electronic channel.
@@ -72,6 +74,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
           </aside>
         )}
       </div>
+      <RecordHistory kind="payment_made" id={id} />
     </>
   );
 }

@@ -79,6 +79,14 @@ final class JournalController extends Controller
         return response()->json($this->present($entry));
     }
 
+    /** Who made the entry (asked for it, when it needed approval) and posted it, and everything since. */
+    public function history(JournalEntry $entry, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('accounting.view');
+
+        return response()->json($history->journalEntry($entry));
+    }
+
     /**
      * A manual journal: balanced lines on the company's own active accounts, not on accounts kept by documents. Above the
      * company's approval limit (settings.approval.journal_above) it is not posted but waits for someone else to approve
@@ -186,6 +194,9 @@ final class JournalController extends Controller
             return response()->json(['request' => app(JournalRequestController::class)->present($id)], 202);
         }
         $entry = $this->guarded(fn () => $this->posting->post($draft, $request->user()->getKey()));
+        $this->audit->record($company->getKey(), 'journal_posted', 'journal_entry', $entry->getKey(), null,
+            ['number' => $entry->number, 'date' => $date, 'memo' => $memo, 'total' => $draft->totalDebit()->toDecimalString(), 'reverse_on' => $reverseOn],
+            userId: $request->user()->getKey());
         if ($reverseOn !== null) {
             $this->autoReverse($entry, $reverseOn, $request->user()->getKey());
         }

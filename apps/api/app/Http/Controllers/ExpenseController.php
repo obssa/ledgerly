@@ -59,6 +59,14 @@ final class ExpenseController extends Controller
         return $this->present($expense->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
     }
 
+    /** Who recorded the expense and when, who changed it last, and everything that happened to it. */
+    public function history(Document $expense, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('expenses.view');
+
+        return response()->json($history->document($expense));
+    }
+
     /** Saves and posts at once: the money has already been spent. */
     public function store(Request $request, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
     {

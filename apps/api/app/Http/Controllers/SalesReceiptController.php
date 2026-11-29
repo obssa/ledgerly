@@ -62,6 +62,14 @@ final class SalesReceiptController extends Controller
         return $this->present($salesReceipt->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name', 'einvoiceSubmissions']));
     }
 
+    /** Who made the cash sale and when, who changed it last, and everything that happened to it. */
+    public function history(Document $salesReceipt, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('invoices.view');
+
+        return response()->json($history->document($salesReceipt));
+    }
+
     /** Saves and posts at once: the money has already been received. */
     public function store(Request $request, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
     {

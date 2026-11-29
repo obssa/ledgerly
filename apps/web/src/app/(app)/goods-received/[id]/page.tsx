@@ -5,6 +5,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getGoodsReceipt } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { VoidGoodsReceipt } from "./VoidGoodsReceipt";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Goods received note" };
 
@@ -21,6 +22,7 @@ export default async function GoodsReceiptPage({ params }: PageProps<"/goods-rec
         crumbs={<><Link href="/goods-received" className="hover:underline">Goods received</Link> › {r.number}</>}
         title={<>Goods received <span className="num">{r.number}</span> {r.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Received</Pill>}</>}
       />
+      <RecordStamp kind="goods_receipt" id={id} />
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Goods received note">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
@@ -62,6 +64,7 @@ export default async function GoodsReceiptPage({ params }: PageProps<"/goods-rec
           {r.journal_entry_id && <Link href={`/journal/${encodeURIComponent(r.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
         </aside>
       </div>
+      <RecordHistory kind="goods_receipt" id={id} />
     </>
   );
 }

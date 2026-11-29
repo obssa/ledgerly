@@ -38,7 +38,7 @@ function cell(c: GlColumn, r: GlRow) {
   // A line with no number of its own (a manual journal, a transfer, a stock adjustment) still opens its entry.
   if (c === "number" && (v === null || v === "")) return <Link href={transactionHref(r) ?? `/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{r.entry}</Link>;
   if (v === null || v === "") return "";
-  if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} time={isMomentKey(c)} />;
+  if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
   if (c === "balance") return <Balance value={r.balance} />;
   if (MONEY.has(c)) return v === "0.00" && (c === "debit" || c === "credit") ? "" : formatAmount(v);
   if (c === "type") return typeLabel(v);

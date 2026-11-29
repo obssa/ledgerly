@@ -62,6 +62,15 @@ final class PaymentReceivedController extends Controller
                 'refund' => (bool) app(\App\Domain\Tenancy\Support\CurrentCompany::class)->membership()?->can('payments.pay')]]);
     }
 
+    /** Who received the payment and when, and everything since (applied, reversed, bounced). */
+    public function history(Payment $payment, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('payments.view');
+        $this->assertReceived($payment);
+
+        return response()->json($history->payment($payment));
+    }
+
     public function store(Request $request, ReceivePayment $receive): JsonResponse
     {
         $this->authorizeCompany('payments.receive');

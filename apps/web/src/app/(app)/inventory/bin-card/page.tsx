@@ -26,7 +26,7 @@ const def = (c: BinColumn) => BIN_COLUMNS.find((d) => d.key === c)!;
 function cell(c: BinColumn, r: BinRow) {
   const v = r[c];
   if (v === null || v === "") return "";
-  if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} time={isMomentKey(c)} />;
+  if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
   if (c === "kind") return KIND[v] ?? v;
   if ((c === "qty_in" || c === "qty_out") && v === "0.00") return "";
   if (def(c).kind === "money" || def(c).kind === "count") return formatAmount(v);

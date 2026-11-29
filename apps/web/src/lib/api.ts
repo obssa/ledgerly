@@ -1290,6 +1290,8 @@ export type LedgerLine = { line_id: string; date: string; entry_id: string; entr
   contact: string | null; debit: string; credit: string; balance: string; amount?: string; type?: string; number?: string | null; document_id?: string | null;
   payment_id?: string | null; due_date?: string | null; split?: string | null; foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null;
   location?: string | null; class?: string | null; project?: string | null; created_by?: string | null; posted_by?: string | null;
+  /** When the transaction was made, and who changed it last and when (ISO moments, UTC). */
+  created_at?: string | null; modified_by?: string | null; modified_at?: string | null;
   /** An account kept in another currency: its running balance in that currency. */
   foreign_balance?: string };
 
@@ -2048,6 +2050,8 @@ export const ledgerly = {
     api<BillDetail>(`bills/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   billHistory: (id: string, ctx: RequestOptions) => api<DocumentHistory>(`bills/${encodeURIComponent(id)}/history`, ctx),
   invoiceHistory: (id: string, ctx: RequestOptions) => api<DocumentHistory>(`invoices/${encodeURIComponent(id)}/history`, ctx),
+  /** Any transaction's history: `path` is its API collection ("payments-received", "journal-entries"…). */
+  recordHistory: (path: string, id: string, ctx: RequestOptions) => api<DocumentHistory>(`${path}/${encodeURIComponent(id)}/history`, ctx),
   createBill: (body: Record<string, unknown>, ctx: RequestOptions) => api<BillDetail>("bills", { ...ctx, method: "POST", body }),
   approveBill: (id: string, ctx: RequestOptions) => api<BillDetail>(`bills/${encodeURIComponent(id)}/approve`, { ...ctx, method: "POST" }),
   submitBill: (id: string, ctx: RequestOptions) => api<BillDetail>(`bills/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST" }),

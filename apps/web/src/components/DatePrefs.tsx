@@ -13,12 +13,12 @@ export function DatePrefsProvider({ prefs, children }: { prefs: DatePrefs & { ti
   return <Context.Provider value={prefs}>{children}</Context.Provider>;
 }
 
-/** `date("2026-11-27")` → "27/11/2026" in the company's format; `at(timestamp)` → its date and time. */
+/** `date("2026-11-27")` → "27/11/2026" in the company's format; `at(timestamp)` → its date and time (`seconds` too). */
 export function useDates() {
   const prefs = useContext(Context);
   return useMemo(() => ({
     prefs,
     date: (iso: string | null | undefined, empty?: string) => formatDate(iso, prefs, empty),
-    at: (ts: string | null | undefined) => formatDateTime(ts, prefs, prefs.timezone),
+    at: (ts: string | null | undefined, seconds = false) => formatDateTime(ts, prefs, prefs.timezone, "—", seconds),
   }), [prefs]);
 }

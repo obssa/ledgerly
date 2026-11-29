@@ -178,7 +178,7 @@ function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill";
   const cell = (c: AgeColumn, r: AgeRow) => {
     const v = r[c];
     if (v === null || v === "") return "";
-    if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} time={isMomentKey(c)} />;
+    if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
     if (c === "type") return r.type === "credit" ? k.credits : typeLabel(String(v));
     if (c === "age") return <Pill tone={tone(String(v), buckets)}>{bucketLabel(String(v))}</Pill>;
     if (c === "number") return <Link href={`${k.doc}/${encodeURIComponent(r.id)}`} className="font-semibold text-ink hover:underline">{String(v)}</Link>;

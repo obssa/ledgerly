@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Audit\RecordHistory;
 use App\Domain\Ledger\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -336,7 +337,8 @@ final class ReportService
 
     /** The fields of each general ledger line (Customize, Columns); also the list a saved report may keep. */
     public const LEDGER_COLUMNS = ['date', 'type', 'number', 'entry', 'name', 'memo', 'split', 'due_date', 'debit', 'credit', 'amount', 'balance',
-        'foreign_amount', 'foreign_balance', 'currency', 'exchange_rate', 'location', 'class', 'project', 'created_by', 'posted_by'];
+        'foreign_amount', 'foreign_balance', 'currency', 'exchange_rate', 'location', 'class', 'project', 'created_by', 'created_at', 'posted_by',
+        'modified_by', 'modified_at'];
 
     /**
      * The general ledger for a period: for each account (or the one asked for), the balance brought forward, every
@@ -367,13 +369,15 @@ final class ReportService
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(self::GL_MAX_LINES + 1)
             ->get();
         $truncated = $lines->count() > self::GL_MAX_LINES;
-        $lines = $lines->take(self::GL_MAX_LINES)->groupBy('account_id');
+        $lines = $lines->take(self::GL_MAX_LINES);
+        $changes = RecordHistory::lastChanges($companyId, $lines->map(fn ($l) => (string) ($l->document_id ?? $l->payment_id ?? $l->entry_id))->all());
+        $lines = $lines->groupBy('account_id');
 
         $ids = collect([...$opening->keys(), ...$lines->keys(), ...($accountId ? [$accountId] : [])])->unique()->values();
         $accounts = DB::table('accounts')->where('company_id', $companyId)->whereIn('id', $ids->all())->orderBy('code')->get(['id', 'code', 'name', 'type', 'currency']);
 
         return [
-            'accounts' => $accounts->map(function ($a) use ($opening, $foreignOpening, $lines, $base) {
+            'accounts' => $accounts->map(function ($a) use ($opening, $foreignOpening, $lines, $base, $changes) {
                 $balance = Money::of((string) ($opening[$a->id] ?? '0'), $base);
                 $start = $balance;
                 $debits = Money::zero($base);
@@ -381,7 +385,7 @@ final class ReportService
                 $foreign = $a->currency !== null && $a->currency !== $base;
                 $fx = Money::of((string) ($foreignOpening[$a->id] ?? '0'), $foreign ? $a->currency : $base);
                 $fxStart = $fx;
-                $rows = collect($lines[$a->id] ?? [])->map(function ($l) use (&$balance, &$debits, &$credits, &$fx, $foreign, $base) {
+                $rows = collect($lines[$a->id] ?? [])->map(function ($l) use (&$balance, &$debits, &$credits, &$fx, $foreign, $base, $changes) {
                     $d = Money::of((string) $l->debit, $base);
                     $c = Money::of((string) $l->credit, $base);
                     $balance = $balance->plus($d)->minus($c);
@@ -391,7 +395,7 @@ final class ReportService
                         $fx = $fx->plus(Money::of((string) $l->amount_txn, $fx->currency));
                     }
 
-                    return [...$this->lineFields($l, $d, $c), 'balance' => $balance->toDecimalString(), ...($foreign ? ['foreign_balance' => $fx->toDecimalString()] : [])];
+                    return [...$this->lineFields($l, $d, $c, $changes), 'balance' => $balance->toDecimalString(), ...($foreign ? ['foreign_balance' => $fx->toDecimalString()] : [])];
                 })->values()->all();
 
                 return ['account_id' => $a->id, 'code' => $a->code, 'name' => $a->name, 'type' => $a->type, 'opening' => $start->toDecimalString(),
@@ -428,13 +432,15 @@ final class ReportService
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(self::GL_MAX_LINES + 1)
             ->get();
         $truncated = $lines->count() > self::GL_MAX_LINES;
+        $lines = $lines->take(self::GL_MAX_LINES);
+        $changes = RecordHistory::lastChanges($companyId, $lines->map(fn ($l) => (string) ($l->document_id ?? $l->payment_id ?? $l->entry_id))->all());
 
         return [
-            'lines' => $lines->take(self::GL_MAX_LINES)->map(function ($l) use ($base) {
+            'lines' => $lines->map(function ($l) use ($base, $changes) {
                 $d = Money::of((string) $l->debit, $base);
                 $c = Money::of((string) $l->credit, $base);
 
-                return [...$this->lineFields($l, $d, $c), 'account_id' => $l->account_id, 'account_code' => $l->account_code, 'account_name' => $l->account_name];
+                return [...$this->lineFields($l, $d, $c, $changes), 'account_id' => $l->account_id, 'account_code' => $l->account_code, 'account_name' => $l->account_name];
             })->values()->all(),
             'truncated' => $truncated,
         ];
@@ -450,7 +456,7 @@ final class ReportService
         return $q
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->leftJoin('documents as d', fn ($j) => $j->on('d.company_id', '=', 'l.company_id')->on('d.id', '=', 'e.source_id')
-                ->whereIn('e.source_type', ['invoice', 'credit_note', 'bill', 'vendor_credit', 'sales_receipt']))
+                ->whereIn('e.source_type', ['invoice', 'credit_note', 'bill', 'vendor_credit', 'sales_receipt', 'expense']))
             ->leftJoin('payments as p', fn ($j) => $j->on('p.company_id', '=', 'l.company_id')->on('p.journal_entry_id', '=', 'e.id'))
             ->leftJoin('contacts as c', fn ($j) => $j->on('c.company_id', '=', 'l.company_id')->on('c.id', '=', DB::raw('coalesce(l.contact_id, d.contact_id, p.contact_id)')))
             ->leftJoin('users as cu', 'cu.id', '=', DB::raw('coalesce(d.created_by, e.posted_by)'))
@@ -464,6 +470,8 @@ final class ReportService
                 'loc.name as location', 'cls.name as class', 'prj.name as project'])
             ->selectRaw("coalesce(d.type, CASE p.direction WHEN 'in' THEN 'payment_received' WHEN 'out' THEN 'payment_made' END, e.source_type) AS type")
             ->selectRaw('coalesce(d.number, p.reference) AS number')
+            // When the transaction was made: its document, its payment, or the entry itself (fixed SQL).
+            ->selectRaw('coalesce(d.created_at, p.created_at, e.posted_at)::text AS created_at')
             // The foreign amount of a line, as QuickBooks shows it: on an account kept in another currency, in that
             // currency; on the company's own-currency bank, cash or wallet, none (a transfer from dollars is birr there);
             // on any other account, the transaction's own currency when it is not the company's.
@@ -489,14 +497,26 @@ final class ReportService
                 SQL);
     }
 
-    /** @return array<string, mixed> a line's fields, as the general ledger and the journal show them */
-    private function lineFields(object $l, Money $d, Money $c): array
+    /**
+     * A line's fields, as the general ledger and the journal show them. Last modified: the latest change to the line's
+     * transaction (its document, payment or entry), else when and by whom it was made (QuickBooks' "Last modified by").
+     *
+     * @param  array<string, array{by: ?string, at: string, system: bool}>  $changes
+     * @return array<string, mixed>
+     */
+    private function lineFields(object $l, Money $d, Money $c, array $changes = []): array
     {
+        $created = RecordHistory::iso($l->created_at ?? null);
+        $change = $changes[(string) ($l->document_id ?? $l->payment_id ?? $l->entry_id)] ?? null;
+
         return ['line_id' => $l->line_id, 'date' => $l->date, 'entry_id' => $l->entry_id, 'entry' => (int) $l->entry, 'source_type' => $l->source_type, 'status' => $l->status, 'memo' => $l->memo,
             'description' => $l->description, 'contact' => $l->contact, 'debit' => $d->toDecimalString(), 'credit' => $c->toDecimalString(),
             'amount' => $d->minus($c)->toDecimalString(),
             'type' => $l->type, 'number' => $l->number, 'document_id' => $l->document_id, 'payment_id' => $l->payment_id, 'due_date' => $l->due_date,
             'split' => $l->split, 'foreign_amount' => $l->foreign_amount, 'currency' => $l->currency, 'exchange_rate' => $l->exchange_rate,
-            'location' => $l->location, 'class' => $l->class, 'project' => $l->project, 'created_by' => $l->created_by, 'posted_by' => $l->posted_by];
+            'location' => $l->location, 'class' => $l->class, 'project' => $l->project, 'created_by' => $l->created_by, 'posted_by' => $l->posted_by,
+            'created_at' => $created,
+            'modified_by' => $change !== null ? ($change['by'] ?? ($change['system'] ? 'Evenbooks' : null)) : $l->created_by,
+            'modified_at' => $change['at'] ?? $created];
     }
 }

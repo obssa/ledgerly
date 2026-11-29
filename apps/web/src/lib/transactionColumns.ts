@@ -12,7 +12,7 @@ export type TxRow = {
   due_date: string | null; days_past_due: number | null; status: string | null; amount: string | null; open_balance: string | null;
   tax: string | null; amount_before_tax: string | null; foreign_amount: string | null; foreign_open_balance: string | null;
   currency: string | null; exchange_rate: string | null; location: string | null; account: string | null; method: string | null;
-  applied_to: string | null; created_by: string | null; created_at: string | null; posted_by: string | null;
+  applied_to: string | null; created_by: string | null; created_at: string | null; posted_by: string | null; modified_by: string | null; modified_at: string | null;
   reference: string | null; applied_to_reference: string | null;
 };
 export type TxColumn = keyof TxRow;
@@ -44,6 +44,8 @@ export const COLUMNS: ColumnDef<TxColumn>[] = [
   { key: "created_by", label: "Created by", group: "People and time", kind: "text" },
   { key: "created_at", label: "Create date", group: "People and time", kind: "date" },
   { key: "posted_by", label: "Posted by", group: "People and time", kind: "text" },
+  { key: "modified_by", label: "Last modified by", group: "People and time", kind: "text" },
+  { key: "modified_at", label: "Last modified", group: "People and time", kind: "date" },
 ];
 const KEYS = new Set<string>(COLUMNS.map((c) => c.key));
 export const FOREIGN: readonly TxColumn[] = ["foreign_amount", "foreign_open_balance", "currency", "exchange_rate"];

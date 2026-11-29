@@ -54,6 +54,15 @@ final class DeliveryNoteController extends Controller
         return $this->present($this->delivering->find($deliveryNote));
     }
 
+    /** Who delivered and when, and a void if there was one (written against its order, naming this note). */
+    public function history(string $deliveryNote, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('invoices.view');
+        $note = $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's
+
+        return response()->json($history->delivery($this->current->id(), 'delivery_notes', (string) $note['id'], (string) $note['sales_order_id']));
+    }
+
     /** 071: the goods that left (order line and quantity), on a delivery note. */
     public function deliver(Request $request, Document $document): JsonResponse
     {

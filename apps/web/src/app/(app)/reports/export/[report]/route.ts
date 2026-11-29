@@ -78,7 +78,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
     const prefs = { calendar: calendar.calendar, dateFormat: pickDateFormat(calendar.dateFormat) };
     const dated = rows.map((row) => row.map((v) => {
       if (typeof v !== "string") return v;
-      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return formatDateTime(v, prefs, settings?.timezone);
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return formatDateTime(v, prefs, settings?.timezone, "", true);
       if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return format === "xlsx" && prefs.calendar === "gregorian" ? v : formatDate(v, prefs);
       return v;
     }));

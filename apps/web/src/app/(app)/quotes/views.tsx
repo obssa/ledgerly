@@ -9,6 +9,7 @@ import { getInvoiceOptions, getQuote, getQuotes, getReportPeriod } from "@/lib/d
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { QuoteActions } from "./QuoteActions";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 /*
  * Module 2: the screens of quotes and sales orders (056), shared by /quotes and /sales-orders. Both are sales
@@ -126,6 +127,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
         title={<>{w.one} {doc.number ? <span className="num">{doc.number}</span> : "(draft)"} <Pill tone={s.tone}>{s.label}</Pill></>}
         actions={doc.can.edit ? <Link href={`${w.path}/${encodeURIComponent(doc.id)}/edit`} className="btn">{doc.status === "draft" ? "Edit draft" : "Revise"}</Link> : undefined}
       />
+      <RecordStamp kind={kind} id={doc.id} />
       {saved && doc.status === "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
           Saved as a draft. {kind === "quote" ? "Mark it as sent below to see why it could not be sent." : "Confirm it below to see why it could not be confirmed."}
@@ -174,6 +176,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
           {doc.versions > 0 && <p className="text-[13px] text-muted">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</p>}
         </aside>
       </div>
+      <RecordHistory kind={kind} id={doc.id} />
     </>
   );
 }

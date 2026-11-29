@@ -32,6 +32,9 @@ describe("formatDate: the company's date format", () => {
   it("writes a moment in the company's time zone, 24-hour", () => {
     expect(formatDateTime("2026-11-16T22:30:00Z", dmy, "Africa/Addis_Ababa")).toBe("17/11/2026 01:30");
     expect(formatDateTime("2026-11-16T22:30:00Z", mdy, "UTC")).toBe("11/16/2026 22:30");
+    // To the second, and from PostgreSQL's own way of writing a moment.
+    expect(formatDateTime("2026-11-16T22:30:09Z", dmy, "Africa/Addis_Ababa", "—", true)).toBe("17/11/2026 01:30:09");
+    expect(formatDateTime("2026-11-16 22:30:09.123456+00", dmy, "Africa/Addis_Ababa", "—", true)).toBe("17/11/2026 01:30:09");
   });
 });
 

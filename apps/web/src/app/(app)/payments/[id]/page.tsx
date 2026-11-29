@@ -8,6 +8,7 @@ import { RefundPanel } from "../../refunds/RefundPanel";
 import { AllocateLeft } from "./AllocateLeft";
 import { BounceCheque } from "./BounceCheque";
 import { ReversePayment } from "./ReversePayment";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Payment" };
 
@@ -26,6 +27,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
         crumbs={<>Payment</>}
         title={<>{formatMoney(payment.amount, payment.currency)} from {payment.contact?.name} {payment.bounced_on ? <Pill tone="bad">Bounced</Pill> : payment.status === "reversed" ? <Pill tone="bad">Reversed</Pill> : <Pill tone="good">Recorded</Pill>}</>}
       />
+      <RecordStamp kind="payment" id={id} />
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_520px]" label="Payment">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
@@ -61,6 +63,7 @@ export default async function PaymentPage({ params }: PageProps<"/payments/[id]"
           </aside>
         )}
       </div>
+      <RecordHistory kind="payment" id={id} />
     </>
   );
 }

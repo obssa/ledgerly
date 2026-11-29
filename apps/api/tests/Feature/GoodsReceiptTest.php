@@ -58,6 +58,10 @@ final class GoodsReceiptTest extends TestCase
         $first = $receive([['line_id' => $beans, 'quantity' => '6']])->assertCreated()->assertJsonPath('status', 'posted')
             ->assertJsonPath('order_number', $show($id)->json('number'))->assertJsonPath('lines.0.quantity', '6.00')->assertJsonPath('lines.0.amount', '240.00')->json();
         $this->assertSame('GRN-00001', $first['number']);
+        // Its history is its own: received, by whom and when (written against the order, naming this receipt).
+        $history = $this->getJson("/api/v1/goods-receipts/{$first['id']}/history", $h)->assertOk();
+        $this->assertSame(['goods_received'], array_column($history->json('audit'), 'action'));
+        $this->assertNotNull($history->json('created.by'));
         $this->assertSame(['26.00', '4.00'], [$item()['on_hand'], $item()['on_order']]);
         $this->assertSame(['-240.00', '1240.00'], [$balance('grni'), $balance('inventory')]);
         $show($id)->assertJsonPath("delivery.{$beans}.received", '6.00')->assertJsonPath("delivery.{$beans}.billable", '6.00')

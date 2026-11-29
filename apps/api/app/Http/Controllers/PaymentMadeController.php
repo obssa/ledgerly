@@ -63,6 +63,14 @@ final class PaymentMadeController extends Controller
         ]);
     }
 
+    /** Who made the payment and when, and everything since (applied, reversed). */
+    public function history(Payment $paymentMade, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('payments.view');
+
+        return response()->json($history->payment($paymentMade));
+    }
+
     /** What the country's rules say about withholding on a payment to this supplier. */
     public function withholding(Contact $supplier): JsonResponse
     {

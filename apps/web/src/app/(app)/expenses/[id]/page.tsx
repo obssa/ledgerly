@@ -8,6 +8,7 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidExpense } from "./VoidExpense";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Expense" };
 
@@ -25,6 +26,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
         crumbs={<>Expense</>}
         title={<>Expense <span className="num">{expense.number}</span> {voided ? <Pill>Void</Pill> : <Pill tone="good">Paid</Pill>}</>}
       />
+      <RecordStamp kind="expense" id={id} />
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Expense">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
@@ -68,6 +70,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
         </aside>
       </div>
       {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
+      <RecordHistory kind="expense" id={id} />
     </>
   );
 }
