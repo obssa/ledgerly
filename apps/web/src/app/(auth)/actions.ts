@@ -235,9 +235,9 @@ function draftFrom(form: FormData): Record<string, string> {
  * Keeps the company set-up form as typed so far (115), so confirming the email address from its link, or coming back
  * on another device, opens it as it was left. Quietly does nothing for the demo, which keeps no drafts.
  */
-export async function saveOnboardingDraft(form: FormData): Promise<boolean> {
+export async function saveOnboardingDraft(form: FormData): Promise<boolean | null> {
   const { token } = await getSession();
-  if (!token) return false;
+  if (!token) return null; // not signed in (the demo): nothing to keep it with
   try {
     await ledgerly.saveOnboardingDraft(draftFrom(form), token);
     return true;

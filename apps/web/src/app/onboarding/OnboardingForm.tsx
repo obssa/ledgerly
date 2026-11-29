@@ -33,10 +33,12 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
     timer.current = setTimeout(() => {
       if (!form.current) return;
       setSaved("saving");
-      saveOnboardingDraft(new FormData(form.current)).then((ok) => setSaved(ok ? "saved" : "failed"), () => setSaved("failed"));
+      saveOnboardingDraft(new FormData(form.current)).then((ok) => setSaved(ok === null ? null : ok ? "saved" : "failed"), () => setSaved("failed"));
     }, 800);
   };
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    return () => { if (timer.current) clearTimeout(timer.current); };
+  }, []);
 
   const d = (name: string): string | undefined => draft[name];
   const month = Number(d("fiscal_year_start_month") ?? 7);
