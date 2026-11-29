@@ -216,9 +216,41 @@ export async function switchCompany(form: FormData): Promise<void> {
   redirect("/");
 }
 
+/** The set-up form's fields kept as a draft (115): what OnboardingDraftController keeps. */
+const DRAFT_FIELDS = ["legal_name", "trading_name", "country_code", "base_currency", "industry", "tin", "phone", "email", "website",
+  "calendar", "date_format", "fiscal_year_start_month", "conversion_date", "vat_registered"] as const;
+
+/** The set-up form as typed so far, as the draft keeps it: strings only, a ticked box as "1". */
+function draftFrom(form: FormData): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of DRAFT_FIELDS) {
+    if (name === "vat_registered") { if (form.get(name) === "on") out[name] = "1"; continue; }
+    const v = name === "conversion_date" ? text(form, name) : form.get(name);
+    if (typeof v === "string" && v.trim() !== "") out[name] = v.trim().slice(0, 200);
+  }
+  return out;
+}
+
+/**
+ * Keeps the company set-up form as typed so far (115), so confirming the email address from its link, or coming back
+ * on another device, opens it as it was left. Quietly does nothing for the demo, which keeps no drafts.
+ */
+export async function saveOnboardingDraft(form: FormData): Promise<boolean> {
+  const { token } = await getSession();
+  if (!token) return false;
+  try {
+    await ledgerly.saveOnboardingDraft(draftFrom(form), token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function createCompany(_: FormState | undefined, form: FormData): Promise<FormState> {
   const { token } = await getSession();
   if (!token) redirect("/sign-in");
+  // Kept first, so nothing typed is lost if the company cannot be made yet (the email address is not confirmed).
+  if (!text(form, "organisation_id")) await ledgerly.saveOnboardingDraft(draftFrom(form), token).catch(() => undefined);
 
   const body: Record<string, unknown> = {
     legal_name: text(form, "legal_name") ?? "",

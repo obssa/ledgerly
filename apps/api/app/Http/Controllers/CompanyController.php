@@ -44,14 +44,6 @@ final class CompanyController extends Controller
      */
     public function store(Request $request, SetUpCompany $setUp): JsonResponse
     {
-        // A company's books are opened only for a person whose email address is confirmed (SECURITY.md S3).
-        if ($request->user()->email_verified_at === null) {
-            return response()->json([
-                'message' => 'Confirm your email address first: we sent you a link when you signed up.',
-                'type' => 'EmailNotVerified',
-            ], 403);
-        }
-
         $data = $request->validate([
             // Another company of an existing organisation (multi-company); without it a new organisation starts.
             'organisation_id' => ['nullable', 'uuid'],
@@ -100,6 +92,19 @@ final class CompanyController extends Controller
             return response()->json(['message' => "The {$pack->taxIdLabel} format is not valid for this country.", 'errors' => ['tin' => ['Invalid format']]], 422);
         }
 
-        return response()->json($setUp->handle($request->user(), $data), 201);
+        // A company's books are opened only for a person whose email address is confirmed (SECURITY.md S3). Asked after
+        // the form is checked, so the person fixes what they typed first, and their draft (115) waits for the link.
+        if ($request->user()->email_verified_at === null) {
+            return response()->json([
+                'message' => 'Confirm your email address first: we sent you a link when you signed up.',
+                'type' => 'EmailNotVerified',
+            ], 403);
+        }
+
+        $company = $setUp->handle($request->user(), $data);
+        // The set-up form is done: what was kept of it while it was being filled in goes.
+        $request->user()->forceFill(['onboarding_draft' => null])->save();
+
+        return response()->json($company, 201);
     }
 }

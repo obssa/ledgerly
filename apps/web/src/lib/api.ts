@@ -1850,6 +1850,10 @@ export const ledgerly = {
     api<{ token: string }>("auth/password", { method: "POST", body, token }),
   companies: (token: string) => api<{ data: Company[] }>("companies", { token }),
   createCompany: (body: Record<string, unknown>, token: string) => api<Company>("companies", { method: "POST", body, token }),
+  /** 115: the company set-up form as typed so far, kept until the company is made (each value a string). */
+  onboardingDraft: (token: string) => api<{ draft: Record<string, string> }>("auth/onboarding-draft", { token }),
+  saveOnboardingDraft: (draft: Record<string, string>, token: string) =>
+    api<{ draft: Record<string, string> }>("auth/onboarding-draft", { method: "PUT", body: draft, token }),
   /** Start fresh: archive the company being worked in (owner or admin; its name typed to confirm). */
   archiveCompany: (body: { confirm: string; reason?: string }, ctx: RequestOptions) => api<{ id: string; status: string }>("company/archive", { ...ctx, method: "POST", body }),
   /** The demo's owner only (101): a new, empty demo company, every demo account moved to it. */

@@ -22,7 +22,7 @@ class User extends Authenticatable
 
     protected $fillable = ['name', 'email', 'phone', 'password', 'locale'];
 
-    protected $hidden = ['password', 'remember_token', 'mfa_secret', 'mfa_confirmed_at', 'mfa_last_step'];
+    protected $hidden = ['password', 'remember_token', 'mfa_secret', 'mfa_confirmed_at', 'mfa_last_step', 'onboarding_draft'];
 
     protected $appends = ['mfa_enabled', 'email_verified'];
 
@@ -34,6 +34,7 @@ class User extends Authenticatable
             'mfa_secret' => 'encrypted', // never stored readable: a database leak must not leak sign-in codes
             'mfa_confirmed_at' => 'datetime',
             'mfa_last_step' => 'integer',
+            'onboarding_draft' => 'array', // 115: the company set-up form as typed so far
         ];
     }
 
