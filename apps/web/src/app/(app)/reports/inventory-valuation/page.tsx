@@ -33,7 +33,7 @@ export default async function InventoryValuationPage({ searchParams }: PageProps
 
   return (
     <>
-      <PageTitle title="Inventory valuation" actions={<ExportLink report="inventory-valuation" params={{ as_of: asOf, ...compareQuery(cmp.slots, diff) }} />} />
+      <PageTitle title="Inventory valuation" actions={<ExportLink report="inventory-valuation" params={{ as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, diff) }} />} />
       {v === null ? <Card><p className="text-sm text-muted">Not available in the demo.</p></Card> : (
         <>
           <AsOfFilter picked={at.picked} keep={q} fields={COMPARE_FIELDS}>
@@ -50,7 +50,7 @@ export default async function InventoryValuationPage({ searchParams }: PageProps
               <table className="tbl">
                 <thead><tr><th scope="col">Product</th><th scope="col">SKU</th><th scope="col">Warehouse</th><th scope="col" className="!text-right">Quantity</th><th scope="col" className="!text-right">Average cost</th><th scope="col" className="!text-right">Value</th></tr></thead>
                 <tbody>
-                  {v.rows.length === 0 && <tr><td colSpan={5} className="text-muted">No stock at this date.</td></tr>}
+                  {v.rows.length === 0 && <tr><td colSpan={6} className="text-muted">No stock at this date.</td></tr>}
                   {v.rows.map((r) => (
                     <tr key={`${r.item_id}-${r.warehouse}`}>
                       <td className="font-semibold"><Link href={`/products/${encodeURIComponent(r.item_id)}`} className="hover:underline">{r.name}</Link></td>
@@ -63,8 +63,8 @@ export default async function InventoryValuationPage({ searchParams }: PageProps
                   ))}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Stock</td><td className="num text-right">{formatAmount(v.stock_value)}</td></tr>
-                  <tr><td colSpan={4}>Inventory account in the ledger</td><td className="num text-right">{formatAmount(v.inventory_account)}</td></tr>
+                  <tr className="border-t-2 border-ink font-bold"><td colSpan={5}>Stock</td><td className="num text-right">{formatAmount(v.stock_value)}</td></tr>
+                  <tr><td colSpan={5}>Inventory account in the ledger</td><td className="num text-right">{formatAmount(v.inventory_account)}</td></tr>
                 </tfoot>
               </table>
             </div>)}

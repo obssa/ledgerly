@@ -14,13 +14,22 @@ export const metadata = { title: "Saved reports" };
 const OPTION = /^[a-z_,]{1,400}$|^[0-9]{1,3}$|^[0-9a-f-]{36}$|^\d{4}-\d{2}-\d{2}$/;
 
 /** Module 10: your saved reports, each opened for its period today, and the ones emailed to you weekly or monthly. */
+const AS_OF_TO_RANGE: Record<string, string> = {
+  today: "today", yesterday: "yesterday", end_of_last_week: "last_week", end_of_this_month: "this_month", end_of_last_month: "last_month",
+  end_of_this_quarter: "this_quarter", end_of_last_quarter: "last_quarter", end_of_this_year: "this_year", end_of_last_year: "last_year",
+  end_of_this_fiscal_year: "this_fiscal_year", end_of_last_fiscal_quarter: "last_fiscal_quarter", end_of_last_fiscal_year: "last_fiscal_year",
+};
+
 export default async function SavedReportsPage({ searchParams }: PageProps<"/reports/saved">) {
   const { date: fmtDate } = await getDateFormatter();
   const q = await searchParams;
   const one = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : undefined);
   const options = Object.fromEntries(OPTION_KEYS.map((k) => [k, one(k)]).filter(([, v]) => v && OPTION.test(v))) as Record<string, string>;
   const asOf = one("as_of");
-  const initial = { report: one("report"), range: one("range"), from: isDate(one("from")) ? one("from") : undefined, to: isDate(one("to")) ? one("to") : isDate(asOf) ? asOf : undefined, options };
+  // A report at a date keeps its rolling date: "As of today" is saved as today, "End of last month" as last month (its end).
+  const range = one("range");
+  const rolling = range && range in AS_OF_TO_RANGE ? AS_OF_TO_RANGE[range] : range;
+  const initial = { report: one("report"), range: rolling, from: isDate(one("from")) ? one("from") : undefined, to: isDate(one("to")) ? one("to") : isDate(asOf) ? asOf : undefined, options };
   const saved = await getSavedReports();
   const schedule = Object.fromEntries(SCHEDULES);
 

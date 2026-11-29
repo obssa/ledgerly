@@ -23,8 +23,8 @@ const day = (q: Query, k: string, ctx: PeriodContext) => parseDate(one(q, k), { 
 export function pickRange(q: Query, ctx: PeriodContext, fallback: RangePreset, allowed?: readonly RangePreset[]): PickedRange {
   const ok = (p: RangePreset) => !allowed || allowed.includes(p);
   const range = one(q, "range"), shown = one(q, "shown");
-  const from = day(q, "from", ctx);
-  const to = day(q, "to", ctx);
+  // Dates the wrong way round (a link edited by hand; the form itself refuses them): read the right way round.
+  const [from, to] = ((a, b) => (a && b && b < a ? [b, a] : [a, b]))(day(q, "from", ctx), day(q, "to", ctx));
   const typed = from !== null || to !== null;
 
   if (isRangePreset(range) && ok(range)) {
@@ -50,7 +50,9 @@ export function pickAsOf(q: Query, ctx: PeriodContext, fallback: AsOfPreset = "t
     return range === shown && typed && typed !== date ? { preset: "custom", asOf: typed } : { preset: range, asOf: date };
   }
   if (typed) {
-    const match = (["today", "yesterday", "end_of_last_week", "end_of_last_month", "end_of_last_quarter", "end_of_last_year", "end_of_last_fiscal_year"] as const)
+    // A shared link's date, named after the preset it is today ("End of last month" before "End of this quarter").
+    const match = (["today", "yesterday", "end_of_last_week", "end_of_last_month", "end_of_last_quarter", "end_of_last_fiscal_quarter", "end_of_last_year",
+      "end_of_last_fiscal_year", "end_of_this_month", "end_of_this_quarter", "end_of_this_year", "end_of_this_fiscal_year"] as const)
       .find((p) => resolveAsOf(p, ctx) === typed);
     return { preset: match ?? "custom", asOf: typed };
   }

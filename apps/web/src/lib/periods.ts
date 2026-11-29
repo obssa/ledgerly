@@ -81,9 +81,14 @@ export const AS_OF_PRESETS = [
   { key: "today", label: "Today" },
   { key: "yesterday", label: "Yesterday" },
   { key: "end_of_last_week", label: "End of last week" },
+  { key: "end_of_this_month", label: "End of this month" },
   { key: "end_of_last_month", label: "End of last month" },
+  { key: "end_of_this_quarter", label: "End of this quarter" },
   { key: "end_of_last_quarter", label: "End of last quarter" },
+  { key: "end_of_this_year", label: "End of this year" },
   { key: "end_of_last_year", label: "End of last year" },
+  { key: "end_of_this_fiscal_year", label: "End of this fiscal year" },
+  { key: "end_of_last_fiscal_quarter", label: "End of last fiscal quarter" },
   { key: "end_of_last_fiscal_year", label: "End of last fiscal year" },
   { key: "custom", label: "Custom" },
 ] as const;
@@ -235,9 +240,14 @@ export function resolveAsOf(preset: AsOfPreset, ctx: PeriodContext): string | nu
     case "today": return today;
     case "yesterday": return addDays(today, -1);
     case "end_of_last_week": return addDays(weekStart(today), -1);
+    case "end_of_this_month": return monthEnd(month, cal);
     case "end_of_last_month": return monthEnd(shiftMonth(month, -1), cal);
+    case "end_of_this_quarter": return monthEnd(shiftMonth(quarterFirst(month), 2), cal);
     case "end_of_last_quarter": return monthEnd(shiftMonth(quarterFirst(month), -1), cal);
+    case "end_of_this_year": return monthEnd({ y: month.y, m: 12 }, cal);
     case "end_of_last_year": return monthEnd({ y: month.y - 1, m: 12 }, cal);
+    case "end_of_this_fiscal_year": return fiscalYear(ctx, 0).to;
+    case "end_of_last_fiscal_quarter": return fiscalQuarter(ctx, -1).to;
     case "end_of_last_fiscal_year": return fiscalYear(ctx, -1).to;
     case "custom": return null;
   }

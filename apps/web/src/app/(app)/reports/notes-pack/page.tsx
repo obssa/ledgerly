@@ -1,7 +1,7 @@
 import { Card, PageTitle } from "@/components/ui";
 import { getBalanceSheet, getCashFlow, getChangesInEquity, getNotes, getProfitAndLoss, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { periodLabel } from "@/lib/reports";
+import { rangeLabel } from "@/lib/periods";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { PrintPack } from "./PrintPack";
 
@@ -41,7 +41,7 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
       <div className="flex max-w-[900px] flex-col gap-4">
         <Card label="Cover">
           <h2 className="text-[22px] font-extrabold">{notes.company}</h2>
-          <p className="mt-1 text-sm text-muted">Financial statements for {periodLabel(notes.from, notes.to)}, in {cur}, prepared from the books as they stand.</p>
+          <p className="mt-1 text-sm text-muted">Financial statements for {rangeLabel(period.picked, period.ctx).replace(/^./, (c) => c.toLowerCase())}, in {cur}, prepared from the books as they stand.</p>
         </Card>
 
         {pl && (

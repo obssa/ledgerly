@@ -38,7 +38,7 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   // Show foreign currency (QuickBooks' option): beside an account kept in another currency, its balance in that currency.
   const fx = q.fx === "1";
   const foreign = new Map((bs ? [...bs.sections.assets, ...bs.sections.liabilities, ...bs.sections.equity] : []).filter((r) => r.currency).map((r) => [r.code, r]));
-  const params = { as_of: asOf, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims };
+  const params = { as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims };
 
   return (
     <>

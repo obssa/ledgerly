@@ -47,7 +47,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
     <>
       <PageTitle
         title={<>Trial balance {rows && (totals[0]?.balanced ? <Pill tone="good">Balanced</Pill> : <Pill tone="bad">Out of balance</Pill>)}</>}
-        actions={<ExportLink report="trial-balance" params={{ as_of: asOf, ...compareQuery(cmp.slots, null), ...(fx ? { fx: "1" } : {}), ...dims }} />} />
+        actions={<ExportLink report="trial-balance" params={{ as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, null), ...(fx ? { fx: "1" } : {}), ...dims }} />} />
       <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
         <DimensionFilter choices={choices} dims={dims} />
         <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>

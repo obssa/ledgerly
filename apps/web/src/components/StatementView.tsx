@@ -10,7 +10,7 @@ import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns
 import { getCustomerStatement, getReportPeriod, getSupplierStatement, getDateFormatter } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { STATEMENT_FOREIGN, statementColumns, statementDefaults, statementRow, transactionHref, type StatementColumn, type StatementRow } from "@/lib/ledgerColumns";
-import { exportPeriod, periodQuery } from "@/lib/periodParams";
+import { exportPeriod, periodQuery, OPEN_FROM, OPEN_TO } from "@/lib/periodParams";
 import { ExportLink } from "@/app/(app)/reports/ReportsNav";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
@@ -59,7 +59,8 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
   return (
     <>
       <PageTitle crumbs={[<Link key="who" href={base} className="hover:underline">{who.name}</Link>, "Statement"]}
-        title={<>Statement · <span className="num"><Dt v={data.from} /></span> to <span className="num"><Dt v={data.to} /></span></>}
+        title={data.from <= OPEN_FROM && data.to >= OPEN_TO ? <>Statement · All dates</>
+          : <>Statement · {data.from <= OPEN_FROM ? "from the beginning" : <span className="num"><Dt v={data.from} /></span>} to {data.to >= OPEN_TO ? "now" : <span className="num"><Dt v={data.to} /></span>}</>}
         actions={<ExportLink report={payable ? "supplier-statement" : "customer-statement"} params={{ ...exportPeriod(period.picked), contact_id: id }} />} />
       <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={[]} />
       <ColumnCustomizer defs={defs} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
@@ -70,14 +71,14 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
             <thead><tr>{cols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{def(c).label}</th>)}</tr></thead>
             <tbody>
               <tr className="font-semibold">{cols.map((c, i) => (
-                <td key={c} className={align(c)}>{c === "balance" ? formatAmount(data.opening) : i === 0 ? `Balance brought forward at ${fmtDate(data.from)}` : ""}</td>
+                <td key={c} className={align(c)}>{c === "balance" ? formatAmount(data.opening) : i === 0 ? (data.from <= OPEN_FROM ? "Balance brought forward" : `Balance brought forward at ${fmtDate(data.from)}`) : ""}</td>
               ))}</tr>
               {rows.length === 0 && <tr><td colSpan={cols.length} className="py-6 text-center text-muted">Nothing in this period.</td></tr>}
               {rows.map((r) => <tr key={r.id}>{cols.map((c) => <td key={c} className={align(c)}>{cell(c, r)}</td>)}</tr>)}
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-ink font-bold">{cols.map((c, i) => (
-                <td key={c} className={align(c)}>{c === "balance" ? formatMoney(data.closing, data.currency) : i === 0 ? `${payable ? "We owe" : "Owes"} at ${fmtDate(data.to)}` : ""}</td>
+                <td key={c} className={align(c)}>{c === "balance" ? formatMoney(data.closing, data.currency) : i === 0 ? `${payable ? "We owe" : "Owes"}${data.to >= OPEN_TO ? " now" : ` at ${fmtDate(data.to)}`}` : ""}</td>
               ))}</tr>
             </tfoot>
           </table>
