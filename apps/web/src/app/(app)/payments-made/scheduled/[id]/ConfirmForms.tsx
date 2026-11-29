@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
@@ -100,7 +101,7 @@ export function CancelForm({ id }: { id: string }) {
   if (!open) return <button type="button" className="btn" onClick={() => setOpen(true)}>Cancel this payment</button>;
 
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2.5">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2.5">
       <input type="hidden" name="id" value={id} />
       <div className="min-w-[260px] flex-1">
         <label className="field-label" htmlFor="reason">Why is it cancelled?</label>
@@ -109,6 +110,6 @@ export function CancelForm({ id }: { id: string }) {
       <button type="submit" className="btn" disabled={pending}>{pending ? "Cancelling…" : "Cancel payment"}</button>
       <button type="button" className="btn" onClick={() => setOpen(false)}>Keep it</button>
       {state?.error && <p role="alert" className="w-full text-[13px] font-semibold text-bad">{state.error}</p>}
-    </form>
+    </ActionForm>
   );
 }

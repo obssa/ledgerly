@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { importSummary, type ImportKind } from "@/lib/imports";
 import { runImport } from "./actions";
@@ -9,7 +10,7 @@ export function ImportForm({ kind, example }: { kind: ImportKind; example: strin
   const [state, action, pending] = useActionState(runImport, undefined);
   const r = state?.result;
   return (
-    <form action={action} className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <input type="hidden" name="kind" value={kind} />
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {r && (
@@ -47,6 +48,6 @@ export function ImportForm({ kind, example }: { kind: ImportKind; example: strin
         <button type="submit" name="mode" value="check" className="btn" disabled={pending}>{pending ? "Working…" : "Check"}</button>
         <button type="submit" name="mode" value="import" className="btn btn-primary" disabled={pending}>Import</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

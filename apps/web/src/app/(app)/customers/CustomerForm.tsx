@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useId } from "react";
 import { TermsSelect } from "@/components/TermsSelect";
 import type { Customer, PaymentTerm } from "@/lib/api";
@@ -23,7 +24,7 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
   const v = (name: keyof Customer) => (customer?.[name] as string | null | undefined) ?? "";
 
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       {customer && <input type="hidden" name="id" value={customer.id} />}
       <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
@@ -78,7 +79,7 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
           {pending ? "Saving…" : customer ? "Save customer" : "Add customer"}
         </button>
       )}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -86,12 +87,12 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
 export function ArchiveCustomer({ customer }: { customer: Customer }) {
   const [state, action, pending] = useActionState(setCustomerActive, undefined);
   return (
-    <form action={action}>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="id" value={customer.id} />
       <input type="hidden" name="is_active" value={customer.is_active ? "false" : "true"} />
       <button type="submit" className="btn" disabled={pending}>{customer.is_active ? "Archive customer" : "Restore customer"}</button>
-    </form>
+    </ActionForm>
   );
 }
 

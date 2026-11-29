@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { answerQuote } from "./actions";
 
@@ -8,7 +9,7 @@ export function AnswerQuote({ token }: { token: string }) {
   const [state, action, pending] = useActionState(answerQuote, undefined);
   if (state?.notice) return <p role="status" className="mt-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>;
   return (
-    <form action={action} className="mt-4 grid gap-2.5">
+    <ActionForm action={action} state={state} pending={pending} className="mt-4 grid gap-2.5">
       <input type="hidden" name="token" value={token} />
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       <div>
@@ -23,6 +24,6 @@ export function AnswerQuote({ token }: { token: string }) {
         <button type="submit" name="answer" value="accepted" className="btn btn-primary flex-1 justify-center" disabled={pending}>Accept the quote</button>
         <button type="submit" name="answer" value="declined" className="btn flex-1 justify-center" disabled={pending}>Decline</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { voidDeliveryNote } from "../../quotes/actions";
 
@@ -7,7 +8,7 @@ import { voidDeliveryNote } from "../../quotes/actions";
 export function VoidDeliveryNote({ id }: { id: string }) {
   const [state, action, pending] = useActionState(voidDeliveryNote, undefined);
   return (
-    <form action={action} className="rounded-xl border border-line p-3">
+    <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
       <input type="hidden" name="id" value={id} />
       {state?.error && <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="mb-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
@@ -16,6 +17,6 @@ export function VoidDeliveryNote({ id }: { id: string }) {
       <label className="field-label mt-2" htmlFor="void-reason">Reason (optional)</label>
       <input className="field" id="void-reason" name="reason" maxLength={500} />
       <button type="submit" className="btn mt-2" disabled={pending}>Void the note</button>
-    </form>
+    </ActionForm>
   );
 }

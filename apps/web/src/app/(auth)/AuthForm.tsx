@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { FormState } from "@/lib/forms";
 
@@ -9,6 +10,8 @@ interface Field {
   type: string;
   autoComplete: string;
   hint?: string;
+  /** false for a field the API lets a person leave empty; every other field is required. */
+  required?: boolean;
 }
 
 /**
@@ -29,7 +32,7 @@ export function AuthForm({
   const [state, formAction, pending] = useActionState(action, undefined);
 
   return (
-    <form action={formAction} className="mt-5 grid gap-4" noValidate>
+    <ActionForm action={formAction} state={state} pending={pending} className="mt-5 grid gap-4">
       {state?.error && (
         <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">
           {state.error}
@@ -52,7 +55,7 @@ export function AuthForm({
               name={f.name}
               type={f.type}
               autoComplete={f.autoComplete}
-              required
+              required={f.required ?? true}
               aria-invalid={invalid || undefined}
               aria-describedby={f.hint ? `${f.name}_hint` : undefined}
             />
@@ -63,6 +66,6 @@ export function AuthForm({
       <button type="submit" className="btn btn-primary mt-1 justify-center" disabled={pending}>
         {pending ? "Please wait…" : submit}
       </button>
-    </form>
+    </ActionForm>
   );
 }

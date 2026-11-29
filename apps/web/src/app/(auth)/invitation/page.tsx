@@ -46,7 +46,7 @@ async function Invitation({ searchParams }: Pick<PageProps<"/invitation">, "sear
         submit="Accept and join"
         hidden={{ token }}
         fields={invitation.new_account ? [
-          { name: "name", label: "Your name", type: "text", autoComplete: "name", hint: `As your colleagues see it. Now: ${invitation.name}` },
+          { name: "name", label: "Your name", type: "text", autoComplete: "name", hint: `As your colleagues see it. Now: ${invitation.name}`, required: false },
           { name: "password", label: "Password", type: "password", autoComplete: "new-password", hint: "At least 10 characters. Passwords found in known data leaks are refused." },
         ] : []}
       />

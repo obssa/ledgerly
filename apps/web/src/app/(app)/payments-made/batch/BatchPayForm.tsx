@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -34,7 +35,7 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
   });
 
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       {state?.error && <p role="alert" className="mb-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       <input type="hidden" name="currency" value={currency} />
       <input type="hidden" name="suppliers" value={JSON.stringify(Object.fromEntries(bills.map((b) => [b.id, b.contact.id])))} />
@@ -45,14 +46,14 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
           </select>
         </div>
-        <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} /></div>
+        <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} required /></div>
         <div>
           <label className="field-label" htmlFor="method">Method</label>
-          <select className="field" id="method" name="method" defaultValue="bank_transfer">
+          <select className="field" id="method" name="method" defaultValue="bank_transfer" required>
             {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
-        <div><label className="field-label" htmlFor="reference">Reference (optional)</label><input className="field" id="reference" name="reference" maxLength={100} placeholder="RUN-11" /></div>
+        <div><label className="field-label" htmlFor="reference">Reference</label><input className="field" id="reference" name="reference" maxLength={100} placeholder="RUN-11" /></div>
       </div>
 
       {suppliers.length === 0 ? (
@@ -79,7 +80,7 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
             </tbody>
           </table>
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <div><label className="field-label" htmlFor={`wh-${s.id}`}>Tax withheld (optional)</label><input className="field num w-[120px]" id={`wh-${s.id}`} name={`wh.${s.id}`} inputMode="decimal" /></div>
+            <div><label className="field-label" htmlFor={`wh-${s.id}`}>Tax withheld</label><input className="field num w-[120px]" id={`wh-${s.id}`} name={`wh.${s.id}`} inputMode="decimal" /></div>
             <div><label className="field-label" htmlFor={`whcert-${s.id}`}>Withholding receipt</label><input className="field w-[160px]" id={`whcert-${s.id}`} name={`whcert.${s.id}`} maxLength={60} /></div>
           </div>
         </fieldset>
@@ -91,6 +92,6 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
           <button type="submit" className="btn btn-primary" disabled={pending || ticked.size === 0}>{pending ? "Paying…" : "Pay the bills ticked"}</button>
         </div>
       )}
-    </form>
+    </ActionForm>
   );
 }

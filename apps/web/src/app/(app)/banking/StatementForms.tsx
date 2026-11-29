@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { Dt } from "@/components/Dt";
 
 import { useActionState, useState } from "react";
@@ -23,7 +24,7 @@ const SOURCE: Record<string, string> = {
 export function ImportStatement({ accountId }: { accountId: string }) {
   const [state, action, pending] = useActionState(importStatement, undefined);
   return (
-    <form action={action} className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="account_id" value={accountId} />
       <div>
@@ -41,7 +42,7 @@ export function ImportStatement({ accountId }: { accountId: string }) {
         <textarea className="field min-h-[120px] font-mono text-[13px]" id="csv" name="csv" placeholder={"Date,Description,Reference,Debit,Credit,Balance\n05/11/2026,Service charge,,15.00,,14987.45"} />
       </details>
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Importing…" : "Import statement"}</button></div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -57,7 +58,7 @@ function SplitLine({ line, accounts, action, pending, hidden, foreign }: {
   return (
     <details>
       <summary className="cursor-pointer text-[13px] font-semibold text-brand">Split over several accounts</summary>
-      <form action={action} className="mt-2 grid gap-2">
+      <ActionForm action={action} pending={pending} className="mt-2 grid gap-2">
         {hidden}
         {rows.map((r, i) => (
           <div key={r} className="flex flex-wrap items-end gap-2">
@@ -91,7 +92,7 @@ function SplitLine({ line, accounts, action, pending, hidden, foreign }: {
           <button type="button" className="btn" disabled={rows.length >= 20} onClick={() => setRows((rs) => [...rs, Math.max(...rs) + 1])}>+ Add a part</button>
           <button type="submit" className="btn btn-primary" disabled={pending}>Post the split</button>
         </div>
-      </form>
+      </ActionForm>
     </details>
   );
 }
@@ -100,12 +101,12 @@ function SplitLine({ line, accounts, action, pending, hidden, foreign }: {
 export function ApplyRules({ accountId }: { accountId: string }) {
   const [state, action, pending] = useActionState(applyBankRules, undefined);
   return (
-    <form action={action} className="flex flex-wrap items-center gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="account_id" value={accountId} />
       <button type="submit" className="btn" disabled={pending}>{pending ? "Applying…" : "Apply the rules"}</button>
       <Link href="/banking/rules" className="text-[13px] text-brand underline">Bank rules</Link>
       <Message state={state} />
-    </form>
+    </ActionForm>
   );
 }
 
@@ -132,14 +133,14 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
         )}
         {line.note && <p className="text-[13px] text-muted">{line.status === "excluded" ? "Excluded: " : ""}{line.note}</p>}
         {canReview && line.status !== "reconciled" && (
-          <form action={action} className="flex flex-wrap items-end gap-2">
+          <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
             {hidden("undo")}
             <div className="min-w-[200px] flex-1">
               <label className="sr-only" htmlFor={`undo-${line.id}`}>Why undo</label>
               <input className="field" id={`undo-${line.id}`} name="reason" placeholder={line.status === "categorised" ? "Why (the entry is reversed)" : "Why (optional)"} maxLength={300} />
             </div>
             <button type="submit" className="btn" disabled={pending}>Undo</button>
-          </form>
+          </ActionForm>
         )}
       </div>
     );
@@ -154,7 +155,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
       <Message state={state} />
       {line.rule && (
         // 076: the bank rule that fits, one press to categorise by it.
-        <form action={action} className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-tint px-2 py-1.5 text-[13px]">
+        <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-tint px-2 py-1.5 text-[13px]">
           {hidden("categorise")}
           <input type="hidden" name="account_id" value={line.rule.account.id} />
           {line.rule.contact && <input type="hidden" name="contact_id" value={line.rule.contact.id} />}
@@ -162,10 +163,10 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
           {line.rule.class_id && <input type="hidden" name="class_id" value={line.rule.class_id} />}
           <span className="min-w-0 flex-1">Rule <span className="font-semibold">{line.rule.name}</span>: to <span className="num">{line.rule.account.code}</span> {line.rule.account.name}{line.rule.contact ? ` · ${line.rule.contact.name}` : ""}</span>
           <button type="submit" className="btn !py-1" disabled={pending}>Categorise by the rule</button>
-        </form>
+        </ActionForm>
       )}
       {(line.suggestions ?? []).length > 0 ? (
-        <form action={action} className="grid gap-1.5">
+        <ActionForm action={action} state={state} pending={pending} className="grid gap-1.5">
           {hidden("match")}
           {(line.suggestions ?? []).map((s) => (
             <button key={s.journal_line_id} type="submit" name="journal_line_id" value={s.journal_line_id} className="btn justify-start text-left" disabled={pending}>
@@ -173,17 +174,17 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
               {s.contact ? ` · ${s.contact}` : ""}{s.days_apart > 0 ? ` (${s.days_apart} day${s.days_apart === 1 ? "" : "s"} apart)` : ""}
             </button>
           ))}
-        </form>
+        </ActionForm>
       ) : (
         <p className="text-[13px] text-muted">Nothing in the books for this amount within a week. Categorise it, or record the payment first.</p>
       )}
       <details>
         <summary className="cursor-pointer text-[13px] font-semibold text-brand">Categorise</summary>
-        <form action={action} className="mt-2 flex flex-wrap items-end gap-2">
+        <ActionForm action={action} state={state} pending={pending} className="mt-2 flex flex-wrap items-end gap-2">
           {hidden("categorise")}
           <div className="min-w-[200px] flex-1">
             <label className="field-label" htmlFor={`account-${line.id}`}>Account</label>
-            <select className="field" id={`account-${line.id}`} name="account_id" defaultValue="">
+            <select className="field" id={`account-${line.id}`} name="account_id" defaultValue="" required>
               <option value="" disabled>Choose…</option>
               {accounts.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
             </select>
@@ -208,7 +209,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
             </div>
           )}
           <button type="submit" className="btn btn-primary" disabled={pending}>Post</button>
-        </form>
+        </ActionForm>
         {!line.rule && (
           <Link href={`/banking/rules?contains=${encodeURIComponent(line.description.slice(0, 120))}&account=${encodeURIComponent(line.account_id)}&direction=${line.amount.startsWith("-") ? "out" : "in"}`}
             className="mt-1 inline-block text-[13px] text-brand underline">Make a rule for lines like this</Link>
@@ -217,14 +218,14 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
       <SplitLine line={line} accounts={accounts} action={action} pending={pending} hidden={hidden("split")} foreign={foreign} />
       <details>
         <summary className="cursor-pointer text-[13px] font-semibold text-brand">Exclude</summary>
-        <form action={action} className="mt-2 flex flex-wrap items-end gap-2">
+        <ActionForm action={action} state={state} pending={pending} className="mt-2 flex flex-wrap items-end gap-2">
           {hidden("exclude")}
           <div className="min-w-[200px] flex-1">
             <label className="field-label" htmlFor={`reason-${line.id}`}>Why it stays out of the books</label>
             <input className="field" id={`reason-${line.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Duplicate, another account's line…" />
           </div>
           <button type="submit" className="btn" disabled={pending}>Exclude</button>
-        </form>
+        </ActionForm>
       </details>
     </div>
   );

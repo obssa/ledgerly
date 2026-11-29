@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -34,7 +35,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
       {accounts.length === 0 ? (
         <p className="mt-2 text-[13px] text-muted">No bank, cash or mobile-money account in {currency} or the company&apos;s currency.</p>
       ) : (
-        <form action={action} className="mt-3 flex flex-col gap-3" noValidate>
+        <ActionForm action={action} state={state} pending={pending} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="side" value={side} />
           <input type="hidden" name="contact_id" value={contactId} />
           <input type="hidden" name="currency" value={currency} />
@@ -42,11 +43,11 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {paymentId && <input type="hidden" name="payment_id" value={paymentId} />}
           <div>
             <label className="field-label" htmlFor="refund_amount">Amount</label>
-            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" defaultValue={left} />
+            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" defaultValue={left} required />
           </div>
           <div>
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
-            <select className="field" id="refund_account" name="account_id" value={account?.id ?? ""} onChange={(e) => setAccountId(e.target.value)}>
+            <select className="field" id="refund_account" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}{a.currency && a.currency !== currency ? ` (${a.currency})` : ""}</option>)}
             </select>
           </div>
@@ -59,13 +60,13 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           )}
           <div>
             <label className="field-label" htmlFor="refund_method">Method</label>
-            <select className="field" id="refund_method" name="method" defaultValue="bank_transfer">
+            <select className="field" id="refund_method" name="method" defaultValue="bank_transfer" required>
               {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           <div>
             <label className="field-label" htmlFor="refund_date">Date</label>
-            <DateInput className="field" id="refund_date" name="payment_date" defaultValue={today} />
+            <DateInput className="field" id="refund_date" name="payment_date" defaultValue={today} required />
           </div>
           <div>
             <label className="field-label" htmlFor="refund_cheque">Cheque number (cheques only)</label>
@@ -76,7 +77,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             <input className="field" id="refund_reference" name="reference" maxLength={100} />
           </div>
           <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
-        </form>
+        </ActionForm>
       )}
     </Card>
   );

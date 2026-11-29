@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { Item } from "@/lib/api";
 import { setBundleParts } from "../actions";
@@ -37,7 +38,7 @@ export function BundleParts({ item, choices }: { item: Item; choices: { id: stri
   }
 
   return (
-    <form action={action}>
+    <ActionForm action={action} state={state} pending={pending}>
       <input type="hidden" name="id" value={item.id} />
       <h2 className="text-[15px] font-bold">Parts</h2>
       <p className="mt-1 text-[13px] text-muted">What one {item.name} is made of. Selling it takes its stock parts out at their cost.</p>
@@ -66,6 +67,6 @@ export function BundleParts({ item, choices }: { item: Item; choices: { id: stri
           onClick={() => setRows((rs) => [...rs, { key: Math.max(0, ...rs.map((x) => x.key)) + 1, itemId: "", quantity: "1" }])}>+ Add part</button>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save parts"}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

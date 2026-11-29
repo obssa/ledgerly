@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -25,20 +26,20 @@ const grouped = (v: string) => {
 export function StartReconciliation({ accountId, opening, today }: { accountId: string; opening: string; today: string }) {
   const [state, action, pending] = useActionState(startReconciliation, undefined);
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-end gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-end gap-4">
       <div className="col-span-full"><Message state={state} /></div>
       <input type="hidden" name="account_id" value={accountId} />
       <div>
         <label className="field-label" htmlFor="statement_date">Statement ends on</label>
-        <DateInput className="field" id="statement_date" name="statement_date" max={today} defaultValue={today} />
+        <DateInput className="field" id="statement_date" name="statement_date" max={today} defaultValue={today} required />
       </div>
       <div>
         <label className="field-label" htmlFor="ending_balance">Ending balance on the statement</label>
-        <input className="field num" id="ending_balance" name="ending_balance" inputMode="decimal" placeholder="0.00" aria-describedby="opening-hint" />
+        <input className="field num" id="ending_balance" name="ending_balance" inputMode="decimal" required placeholder="0.00" aria-describedby="opening-hint" />
       </div>
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Starting…" : "Start reconciling"}</button></div>
       <p id="opening-hint" className="col-span-full text-[13px] text-muted">Starts from <span className="num">{grouped(opening)}</span>, where the last reconciliation ended. Entries already matched to statement lines are ticked for you.</p>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -53,7 +54,7 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
   const all = lines.length > 0 && lines.every((l) => ticked[l.journal_line_id ?? ""]);
 
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="id" value={r.id} />
       <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-4">
@@ -109,14 +110,14 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
           {!balanced && <span className="text-[13px] text-muted">Finishing needs a difference of 0.00.</span>}
         </div>
       )}
-    </form>
+    </ActionForm>
   );
 }
 
 export function DiscardReconciliation({ id, accountId }: { id: string; accountId: string }) {
   const [state, action, pending] = useActionState(discardReconciliation, undefined);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
       <Message state={state} />
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="account_id" value={accountId} />
@@ -125,14 +126,14 @@ export function DiscardReconciliation({ id, accountId }: { id: string; accountId
         <input className="field" id="discard-reason" name="reason" required minLength={3} maxLength={300} placeholder="Started with the wrong statement" />
       </div>
       <button type="submit" className="btn" disabled={pending}>Discard</button>
-    </form>
+    </ActionForm>
   );
 }
 
 export function UndoReconciliation({ id }: { id: string }) {
   const [state, action, pending] = useActionState(undoReconciliation, undefined);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
       <div className="col-span-full w-full"><Message state={state} /></div>
       <input type="hidden" name="id" value={id} />
       <div className="min-w-[240px] flex-1">
@@ -140,6 +141,6 @@ export function UndoReconciliation({ id }: { id: string }) {
         <input className="field" id="undo-reason" name="reason" required minLength={3} maxLength={300} placeholder="The bank sent a corrected statement" />
       </div>
       <button type="submit" className="btn" disabled={pending}>Undo reconciliation</button>
-    </form>
+    </ActionForm>
   );
 }

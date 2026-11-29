@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useId } from "react";
 import { AccountSelect } from "@/components/QuickAdd";
 import { TermsSelect } from "@/components/TermsSelect";
@@ -29,7 +30,7 @@ export function SupplierForm({ supplier, accounts, readOnly = false, terms = [],
   const payout = supplier?.payout ?? {};
 
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
@@ -87,7 +88,7 @@ export function SupplierForm({ supplier, accounts, readOnly = false, terms = [],
           {pending ? "Saving…" : supplier ? "Save supplier" : "Add supplier"}
         </button>
       )}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -95,12 +96,12 @@ export function SupplierForm({ supplier, accounts, readOnly = false, terms = [],
 export function ArchiveSupplier({ supplier }: { supplier: Supplier }) {
   const [state, action, pending] = useActionState(setSupplierActive, undefined);
   return (
-    <form action={action}>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="id" value={supplier.id} />
       <input type="hidden" name="is_active" value={supplier.is_active ? "false" : "true"} />
       <button type="submit" className="btn" disabled={pending}>{supplier.is_active ? "Archive supplier" : "Restore supplier"}</button>
-    </form>
+    </ActionForm>
   );
 }
 

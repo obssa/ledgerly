@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { Bin } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
@@ -15,18 +16,18 @@ function Message({ state }: { state: FormState | undefined }) {
 export function AddBin({ warehouses }: { warehouses: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(addBin, undefined);
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <label className="field-label" htmlFor="bin-warehouse">Warehouse</label>
-          <select className="field" id="bin-warehouse" name="warehouse_id">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+          <select className="field" id="bin-warehouse" name="warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
         </div>
-        <div><label className="field-label" htmlFor="bin-code">Code</label><input className="field w-[130px]" id="bin-code" name="code" maxLength={30} placeholder="A-01" /></div>
-        <div className="min-w-[180px] flex-1"><label className="field-label" htmlFor="bin-name">Description (optional)</label><input className="field" id="bin-name" name="name" maxLength={120} placeholder="Top shelf, first aisle" /></div>
+        <div><label className="field-label" htmlFor="bin-code">Code</label><input className="field w-[130px]" id="bin-code" name="code" maxLength={30} required placeholder="A-01" /></div>
+        <div className="min-w-[180px] flex-1"><label className="field-label" htmlFor="bin-name">Description</label><input className="field" id="bin-name" name="name" maxLength={120} placeholder="Top shelf, first aisle" /></div>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add bin"}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -50,14 +51,14 @@ export function BinRow({ bin, stock, manage }: { bin: Bin; stock: { id: string; 
         <details className="mt-1.5">
           <summary className="cursor-pointer text-[13px] font-semibold text-brand">Change</summary>
           <div className="mt-2 grid gap-3">
-            <form action={rename} noValidate className="flex flex-wrap items-end gap-2">
+            <ActionForm action={rename} state={state} pending={renaming} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="id" value={bin.id} />
-              <input className="field w-[130px]" name="code" maxLength={30} defaultValue={bin.code} aria-label={`Code of bin ${bin.code}`} />
+              <input className="field w-[130px]" name="code" maxLength={30} defaultValue={bin.code} required aria-label={`Code of bin ${bin.code}`} />
               <input className="field min-w-[180px] flex-1" name="name" maxLength={120} defaultValue={bin.name ?? ""} aria-label={`Description of bin ${bin.code}`} />
               <button type="submit" className="btn" disabled={renaming}>Save</button>
-            </form>
+            </ActionForm>
             {bin.is_active && stock.length > 0 && (
-              <form action={keep} noValidate className="grid gap-2">
+              <ActionForm action={keep} state={itemsState} pending={keeping} className="grid gap-2">
                 <input type="hidden" name="id" value={bin.id} />
                 <fieldset>
                   <legend className="field-label">Kept in {bin.code} (an item ticked here leaves its other bin in this warehouse)</legend>
@@ -68,13 +69,13 @@ export function BinRow({ bin, stock, manage }: { bin: Bin; stock: { id: string; 
                   </div>
                 </fieldset>
                 <div><button type="submit" className="btn" disabled={keeping}>{keeping ? "Saving…" : "Save products"}</button></div>
-              </form>
+              </ActionForm>
             )}
-            <form action={toggle}>
+            <ActionForm action={toggle} state={toggleState} pending={toggling}>
               <input type="hidden" name="id" value={bin.id} />
               <input type="hidden" name="is_active" value={bin.is_active ? "0" : "1"} />
               <button type="submit" className="btn" disabled={toggling}>{bin.is_active ? "Archive" : "Bring back"}</button>
-            </form>
+            </ActionForm>
           </div>
         </details>
       )}

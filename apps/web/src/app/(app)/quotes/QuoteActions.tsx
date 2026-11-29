@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
@@ -41,7 +42,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
       {flash(delivered)}
 
       {doc.can.deliver && (
-        <form action={deliver} className="rounded-xl border border-line p-3">
+        <ActionForm action={deliver} state={delivered} pending={delivering} className="rounded-xl border border-line p-3">
           {hidden()}
           <h2 className="text-[15px] font-bold">Goods leaving?</h2>
           <p className="mt-1 text-[13px] text-muted">
@@ -71,11 +72,11 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
           <label className="field-label mt-2" htmlFor="delivered-note">Note (optional)</label>
           <input className="field" id="delivered-note" name="note" maxLength={500} />
           <button type="submit" className="btn btn-primary mt-2" disabled={delivering}>{delivering ? "Recording…" : "Record the delivery note"}</button>
-        </form>
+        </ActionForm>
       )}
 
       {doc.can.convert && (
-        <form action={convert} className="rounded-xl border border-line p-3">
+        <ActionForm action={convert} state={converted} pending={converting} className="rounded-xl border border-line p-3">
           {hidden()}
           <h2 className="text-[15px] font-bold">{quote ? "The customer agreed?" : "Delivered?"}</h2>
           <p className="mt-1 text-[13px] text-muted">
@@ -111,24 +112,24 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
             {quote && <button type="submit" name="to" value="sales_order" className="btn" disabled={converting}>Make a sales order</button>}
             <button type="submit" name="to" value="invoice" className="btn btn-primary" disabled={converting}>{converting ? "Making…" : quote ? "Make an invoice" : "Make the invoice"}</button>
           </div>
-        </form>
+        </ActionForm>
       )}
 
       {doc.can.send && (
-        <form action={action}>
+        <ActionForm action={action} state={state} pending={pending}>
           {hidden("send")}
           <button type="submit" className="btn w-full justify-center" disabled={pending}>Mark as sent</button>
-        </form>
+        </ActionForm>
       )}
       {doc.can.accept && (
-        <form action={action}>
+        <ActionForm action={action} state={state} pending={pending}>
           {hidden("accept")}
           <button type="submit" className={`btn w-full justify-center ${quote ? "" : "btn-primary"}`} disabled={pending}>{quote ? "The customer accepted" : "Confirm the order"}</button>
-        </form>
+        </ActionForm>
       )}
 
       {doc.can.email && (
-        <form action={mail} className="rounded-xl border border-line p-3">
+        <ActionForm action={mail} state={mailed} pending={mailing} className="rounded-xl border border-line p-3">
           {hidden()}
           <h2 className="text-[15px] font-bold">Email to the customer</h2>
           {flash(mailed)}
@@ -139,7 +140,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
           <label className="field-label mt-2" htmlFor="quote-note">Message (optional)</label>
           <input className="field" id="quote-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={mailing || !doc.contact.email}>{mailing ? "Sending…" : "Send"}</button>
-        </form>
+        </ActionForm>
       )}
 
       {doc.can.email && quote && ["draft", "sent"].includes(doc.status) && (
@@ -147,38 +148,38 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
       )}
 
       {doc.can.extend && (
-        <form action={action} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("extend")}
           <label className="field-label" htmlFor="valid_until">Offer it again until</label>
-          <DateInput className="field" id="valid_until" name="valid_until" min={todayIn()} />
+          <DateInput className="field" id="valid_until" name="valid_until" min={todayIn()} required />
           <button type="submit" className="btn mt-2" disabled={pending}>Extend</button>
-        </form>
+        </ActionForm>
       )}
       {doc.can.decline && (
-        <form action={action} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("decline")}
           <label className="field-label" htmlFor="decline-note">The customer declined: why (optional)</label>
           <input className="field" id="decline-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Mark as declined</button>
-        </form>
+        </ActionForm>
       )}
       {doc.can.close && (
-        <form action={action} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("close")}
           <h2 className="text-[15px] font-bold">Nothing more to deliver?</h2>
           <p className="mt-1 text-[13px] text-muted">Close the order: what is left is no longer owed to the customer, nor reserved in stock.</p>
           <label className="field-label mt-2" htmlFor="close-note">Reason (optional)</label>
           <input className="field" id="close-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Close the order</button>
-        </form>
+        </ActionForm>
       )}
       {doc.can.cancel && (
-        <form action={action} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("cancel")}
           <label className="field-label" htmlFor="cancel-note">Cancel: reason (optional)</label>
           <input className="field" id="cancel-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>{quote ? "Cancel the quote" : "Cancel the order"}</button>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

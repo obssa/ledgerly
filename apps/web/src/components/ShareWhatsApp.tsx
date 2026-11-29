@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { shareOnWhatsApp, type ShareState } from "@/app/(app)/share-actions";
 
@@ -22,7 +23,7 @@ export function ShareWhatsApp({ kind, id, phone, draft }: { kind: "invoice" | "q
           <input className="field text-[12px]" id={`share-${id}`} readOnly value={state.url} onFocus={(e) => e.currentTarget.select()} />
         </div>
       ) : (
-        <form action={action} className="mt-1.5 grid gap-2">
+        <ActionForm action={action} state={state} pending={pending} className="mt-1.5 grid gap-2">
           <input type="hidden" name="kind" value={kind} />
           <input type="hidden" name="id" value={id} />
           <p className="text-[13px] text-muted">
@@ -30,7 +31,7 @@ export function ShareWhatsApp({ kind, id, phone, draft }: { kind: "invoice" | "q
             {draft ? " Sharing marks the quote as sent and numbers it." : ""}
           </p>
           <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Preparing…" : "Write the WhatsApp message"}</button>
-        </form>
+        </ActionForm>
       )}
     </div>
   );

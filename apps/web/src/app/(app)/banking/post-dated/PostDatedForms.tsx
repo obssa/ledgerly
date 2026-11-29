@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -24,7 +25,7 @@ export function RecordPostDatedCheque({ customers, suppliers, banks, currencies,
   const people = direction === "in" ? customers : suppliers;
   const today = todayIn();
   return (
-    <form action={action} className="grid gap-2.5">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-2.5">
       <Message state={state} />
       <fieldset className="flex flex-wrap gap-4 text-sm">
         <legend className="field-label">The cheque</legend>
@@ -33,36 +34,36 @@ export function RecordPostDatedCheque({ customers, suppliers, banks, currencies,
       </fieldset>
       <div>
         <label className="field-label" htmlFor="pdc_contact">{direction === "in" ? "Customer" : "Supplier"}</label>
-        <select className="field" id="pdc_contact" name="contact_id" key={direction}>
+        <select className="field" id="pdc_contact" name="contact_id" key={direction} required>
           <option value="">Choose…</option>
           {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </div>
       <div>
         <label className="field-label" htmlFor="pdc_account">{direction === "in" ? "To be banked in" : "Drawn on"}</label>
-        <select className="field" id="pdc_account" name="account_id">
+        <select className="field" id="pdc_account" name="account_id" required>
           {banks.map((b) => <option key={b.id} value={b.id}>{b.code} {b.name}</option>)}
         </select>
       </div>
       <div className="flex flex-wrap gap-2">
-        <div><label className="field-label" htmlFor="pdc_number">Cheque number</label><input className="field num w-[140px]" id="pdc_number" name="cheque_number" maxLength={20} /></div>
+        <div><label className="field-label" htmlFor="pdc_number">Cheque number</label><input className="field num w-[140px]" id="pdc_number" name="cheque_number" maxLength={20} required /></div>
         {direction === "in" && <div className="min-w-[150px] flex-1"><label className="field-label" htmlFor="pdc_bank">Their bank</label><input className="field" id="pdc_bank" name="drawn_on" maxLength={80} /></div>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <div><label className="field-label" htmlFor="pdc_handed">{direction === "in" ? "Received on" : "Written on"}</label><DateInput className="field" id="pdc_handed" name="handed_on" defaultValue={today} max={today} /></div>
-        <div><label className="field-label" htmlFor="pdc_date">Dated</label><DateInput className="field" id="pdc_date" name="cheque_date" min={today} /></div>
+        <div><label className="field-label" htmlFor="pdc_handed">{direction === "in" ? "Received on" : "Written on"}</label><DateInput className="field" id="pdc_handed" name="handed_on" defaultValue={today} max={today} required /></div>
+        <div><label className="field-label" htmlFor="pdc_date">Dated</label><DateInput className="field" id="pdc_date" name="cheque_date" min={today} required /></div>
       </div>
       <div className="flex flex-wrap gap-2">
         <div>
           <label className="field-label" htmlFor="pdc_currency">Currency</label>
-          <select className="field" id="pdc_currency" name="currency" defaultValue={currencies[0]}>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <select className="field" id="pdc_currency" name="currency" defaultValue={currencies[0]} required>{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         </div>
-        <div><label className="field-label" htmlFor="pdc_amount">Amount</label><input className="field num w-[140px]" id="pdc_amount" name="amount" inputMode="decimal" /></div>
+        <div><label className="field-label" htmlFor="pdc_amount">Amount</label><input className="field num w-[140px]" id="pdc_amount" name="amount" inputMode="decimal" required /></div>
       </div>
       <div><label className="field-label" htmlFor="pdc_note">Note</label><input className="field" id="pdc_note" name="note" maxLength={300} /></div>
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the cheque"}</button></div>
       <p className="text-[13px] text-muted">It is held, not booked, until its date. A cheque dated today or earlier is recorded as a payment received or made.</p>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -75,15 +76,15 @@ export function ChequeStep({ id, due }: { id: string; due: boolean }) {
       <Message state={presented} />
       <Message state={cancelled} />
       {due && (
-        <form action={present}><input type="hidden" name="id" value={id} /><button type="submit" className="btn btn-primary !py-1 text-[13px]" disabled={presenting}>{presenting ? "Presenting…" : "Present"}</button></form>
+        <ActionForm action={present} state={presented} pending={presenting}><input type="hidden" name="id" value={id} /><button type="submit" className="btn btn-primary !py-1 text-[13px]" disabled={presenting}>{presenting ? "Presenting…" : "Present"}</button></ActionForm>
       )}
       <details>
         <summary className="cursor-pointer text-[12px] text-muted">Cancel</summary>
-        <form action={cancel} className="mt-1 grid gap-1">
+        <ActionForm action={cancel} state={cancelled} pending={cancelling} className="mt-1 grid gap-1">
           <input type="hidden" name="id" value={id} />
-          <input className="field text-[13px]" name="reason" placeholder="Returned to the customer" maxLength={300} aria-label="Why it is cancelled" />
+          <input className="field text-[13px]" name="reason" placeholder="Returned to the customer" maxLength={300} required aria-label="Why it is cancelled" />
           <button type="submit" className="btn !py-1 text-[13px]" disabled={cancelling}>Cancel the cheque</button>
-        </form>
+        </ActionForm>
       </details>
     </div>
   );

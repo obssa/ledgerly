@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { Dt } from "@/components/Dt";
 
 import { useActionState } from "react";
@@ -23,7 +24,7 @@ export function RecurringRow({ row, manage }: { row: RecurringInvoice; manage: b
       <td className="num text-right">{row.made_count}</td>
       <td>
         {manage && (
-          <form action={action} className="flex flex-wrap gap-1">
+          <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap gap-1">
             <input type="hidden" name="id" value={row.id} />
             {row.is_active ? (
               <>
@@ -33,7 +34,7 @@ export function RecurringRow({ row, manage }: { row: RecurringInvoice; manage: b
             ) : (
               <button type="submit" name="step" value="resume" className="btn !px-2 !py-1 text-[13px]" disabled={pending}>Resume</button>
             )}
-          </form>
+          </ActionForm>
         )}
         {state?.error && <p role="alert" className="mt-1 text-[12px] text-bad">{state.error}</p>}
         {state?.notice && <p role="status" className="mt-1 text-[12px] text-good">{state.notice}</p>}

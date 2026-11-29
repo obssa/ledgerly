@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -13,12 +14,12 @@ function Message({ state }: { state: FormState | undefined }) {
   return null;
 }
 
-function Field({ name, label, type = "text", defaultValue = "", hint, invalid }: { name: string; label: string; type?: string; defaultValue?: string; hint?: string; invalid?: boolean }) {
+function Field({ name, label, type = "text", defaultValue = "", hint, required, invalid }: { name: string; label: string; type?: string; defaultValue?: string; hint?: string; required?: boolean; invalid?: boolean }) {
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
-      {type === "date" ? <DateInput className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} defaultValue={defaultValue} aria-describedby={hint ? `${name}-hint` : undefined} /> : (
-        <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} type={type} defaultValue={defaultValue} aria-describedby={hint ? `${name}-hint` : undefined} />)}
+      {type === "date" ? <DateInput className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} defaultValue={defaultValue} required={required} aria-describedby={hint ? `${name}-hint` : undefined} /> : (
+        <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} type={type} defaultValue={defaultValue} required={required} aria-describedby={hint ? `${name}-hint` : undefined} />)}
       {hint && <p id={`${name}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>
   );
@@ -30,12 +31,12 @@ export function NewBankAccount({ currencies }: { currencies: string[] }) {
   const [state, action, pending] = useActionState(createBankAccount, undefined);
   const bad = (n: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === n || k.startsWith(`${n}.`)));
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
       <div className="col-span-full"><Message state={state} /></div>
-      <Field name="name" label="Name" invalid={bad("name")} hint="For example: CBE Bole current account" />
+      <Field name="name" label="Name" required invalid={bad("name")} hint="For example: CBE Bole current account" />
       <div>
         <label className="field-label" htmlFor="kind">Kind</label>
-        <select className="field" id="kind" name="kind">{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select className="field" id="kind" name="kind" required>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="currency">Currency</label>
@@ -47,7 +48,7 @@ export function NewBankAccount({ currencies }: { currencies: string[] }) {
       <Field name="bank_details.provider" label="Wallet provider" hint="telebirr, M-PESA, CBE Birr" />
       <Field name="bank_details.wallet_number" label="Wallet number" />
       <div className="col-span-full"><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Opening…" : "Open account"}</button></div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -55,10 +56,10 @@ export function EditBankAccount({ account }: { account: BankAccount }) {
   const [state, action, pending] = useActionState(saveBankAccount, undefined);
   const d = account.bank_details ?? {};
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
       <div className="col-span-full"><Message state={state} /></div>
       <input type="hidden" name="id" value={account.id} />
-      <Field name="name" label="Name" defaultValue={account.name} />
+      <Field name="name" label="Name" defaultValue={account.name} required />
       <Field name="bank_details.bank_name" label="Bank" defaultValue={d.bank_name ?? ""} />
       <Field name="bank_details.account_number" label="Account number" defaultValue={d.account_number ?? ""} />
       <Field name="bank_details.branch" label="Branch" defaultValue={d.branch ?? ""} />
@@ -66,19 +67,19 @@ export function EditBankAccount({ account }: { account: BankAccount }) {
       <Field name="bank_details.wallet_number" label="Wallet number" defaultValue={d.wallet_number ?? ""} />
       <p className="col-span-full text-[13px] text-muted">A change of bank details is recorded in the audit log with the old and new details.</p>
       <div className="col-span-full"><button type="submit" className="btn" disabled={pending}>Save</button></div>
-    </form>
+    </ActionForm>
   );
 }
 
 export function ArchiveBankAccount({ account }: { account: BankAccount }) {
   const [state, action, pending] = useActionState(saveBankAccount, undefined);
   return (
-    <form action={action}>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="id" value={account.id} />
       <input type="hidden" name="is_active" value={account.is_active ? "false" : "true"} />
       <button type="submit" className="btn" disabled={pending}>{account.is_active ? "Archive account" : "Restore account"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -97,30 +98,30 @@ export function TransferMoney({ accounts, base }: { accounts: BankAccount[]; bas
   const twoForeign = Boolean(from && to && from.currency !== base && to.currency !== base && from.currency !== to.currency);
   const label = (a: BankAccount) => `${a.code} ${a.name}${a.currency !== base ? ` (${a.currency})` : ""}`;
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="from_account_id">From</label>
-        <select className={`field ${bad("from_account_id") ? "!border-bad" : ""}`} id="from_account_id" name="from_account_id" value={fromId} onChange={(e) => setFromId(e.target.value)}>
+        <select className={`field ${bad("from_account_id") ? "!border-bad" : ""}`} id="from_account_id" name="from_account_id" value={fromId} required onChange={(e) => setFromId(e.target.value)}>
           {accounts.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
         </select>
       </div>
       <div>
         <label className="field-label" htmlFor="to_account_id">To</label>
-        <select className={`field ${bad("to_account_id") ? "!border-bad" : ""}`} id="to_account_id" name="to_account_id" value={toId} onChange={(e) => setToId(e.target.value)}>
+        <select className={`field ${bad("to_account_id") ? "!border-bad" : ""}`} id="to_account_id" name="to_account_id" value={toId} required onChange={(e) => setToId(e.target.value)}>
           {accounts.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
         </select>
       </div>
-      <Field name="amount" label={`Amount sent${from ? ` (${from.currency})` : ""}`} invalid={bad("amount")} />
+      <Field name="amount" label={`Amount sent${from ? ` (${from.currency})` : ""}`} required invalid={bad("amount")} />
       {across && <Field name="amount_received" label={`Amount received${to ? ` (${to.currency})` : ""}`} invalid={bad("amount_received")} />}
       {(across || foreign) && <Field name="fx_rate" label={`Rate (${base} per ${twoForeign ? from?.currency : foreign ?? ""})`} invalid={bad("fx_rate")} hint="Leave empty for the day's rate" />}
       {twoForeign && <Field name="fx_rate_to" label={`Rate (${base} per ${to?.currency})`} invalid={bad("fx_rate_to")} hint="Leave empty for the day's rate" />}
       <Field name="fee" label={`Fee${from ? ` (${from.currency})` : ""}`} />
-      <Field name="date" label="Date" type="date" defaultValue={today} invalid={bad("date")} />
+      <Field name="date" label="Date" type="date" defaultValue={today} required invalid={bad("date")} />
       <Field name="memo" label="Memo" />
       {across && <p className="col-span-full text-[13px] text-muted">Both sides are valued at the rate of the day; what the bank kept in its rate is booked as an exchange gain or loss.</p>}
       <button type="submit" className="btn" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -128,20 +129,20 @@ export function DepositReceipts({ banks }: { banks: BankAccount[] }) {
   const [state, action, pending] = useActionState(depositReceipts, undefined);
   const today = todayIn();
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="bank_account_id">Into</label>
-        <select className="field" id="bank_account_id" name="bank_account_id">{banks.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+        <select className="field" id="bank_account_id" name="bank_account_id" required>{banks.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="receipts">Receipts on the slip</label>
-        <textarea className="field min-h-[42px]" id="receipts" name="receipts" placeholder={"1,200.00\n350.00"} />
+        <textarea className="field min-h-[42px]" id="receipts" name="receipts" required placeholder={"1,200.00\n350.00"} />
       </div>
       <Field name="slip_number" label="Deposit slip" />
       <Field name="fee" label="Bank fee" />
-      <Field name="date" label="Date" type="date" defaultValue={today} />
+      <Field name="date" label="Date" type="date" defaultValue={today} required />
       <button type="submit" className="btn" disabled={pending}>{pending ? "Posting…" : "Deposit"}</button>
-    </form>
+    </ActionForm>
   );
 }

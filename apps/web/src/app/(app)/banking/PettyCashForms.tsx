@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -18,7 +19,7 @@ function Message({ state }: { state: FormState | undefined }) {
 export function FloatForm({ account }: { account: BankAccount }) {
   const [state, action, pending] = useActionState(saveBankAccount, undefined);
   return (
-    <form action={action} noValidate className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
       <div className="w-full"><Message state={state} /></div>
       <input type="hidden" name="id" value={account.id} />
       <div>
@@ -26,7 +27,7 @@ export function FloatForm({ account }: { account: BankAccount }) {
         <input className="field num" id="float_amount" name="float_amount" inputMode="decimal" defaultValue={account.float_amount ?? ""} placeholder="Not kept at a float" />
       </div>
       <button type="submit" className="btn" disabled={pending}>Save float</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -35,24 +36,24 @@ export function TopUpForm({ account, sources }: { account: BankAccount; sources:
   const [state, action, pending] = useActionState(transferMoney, undefined);
   const today = todayIn();
   return (
-    <form action={action} noValidate className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
       <div className="w-full"><Message state={state} /></div>
       <input type="hidden" name="to_account_id" value={account.id} />
       <div>
         <label className="field-label" htmlFor="topup_from">From</label>
-        <select className="field" id="topup_from" name="from_account_id">{sources.map((s) => <option key={s.id} value={s.id}>{`${s.code} ${s.name}`}</option>)}</select>
+        <select className="field" id="topup_from" name="from_account_id" required>{sources.map((s) => <option key={s.id} value={s.id}>{`${s.code} ${s.name}`}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="topup_amount">Amount</label>
-        <input className="field num" id="topup_amount" name="amount" inputMode="decimal" defaultValue={account.top_up && account.top_up !== "0.00" ? account.top_up : ""} />
+        <input className="field num" id="topup_amount" name="amount" inputMode="decimal" required defaultValue={account.top_up && account.top_up !== "0.00" ? account.top_up : ""} />
       </div>
       <div>
         <label className="field-label" htmlFor="topup_date">Date</label>
-        <DateInput className="field" id="topup_date" name="date" defaultValue={today} />
+        <DateInput className="field" id="topup_date" name="date" defaultValue={today} required />
       </div>
       <input type="hidden" name="memo" value={`Top-up of ${account.name}`} />
       <button type="submit" className="btn" disabled={pending}>{pending ? "Posting…" : "Top up"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -64,17 +65,17 @@ export function CashCountForm({ account }: { account: BankAccount }) {
   const [pieces, setPieces] = useState<Record<string, string>>({});
   const total = countTotal(pieces);
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="account_id" value={account.id} />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
         <div>
           <label className="field-label" htmlFor="counted_on">Counted on</label>
-          <DateInput className="field" id="counted_on" name="counted_on" max={today} defaultValue={today} />
+          <DateInput className="field" id="counted_on" name="counted_on" max={today} defaultValue={today} required />
         </div>
         <div>
           <label className="field-label" htmlFor="counted_by_name">Counted by</label>
-          <input className="field" id="counted_by_name" name="counted_by_name" maxLength={120} placeholder="Full name" />
+          <input className="field" id="counted_by_name" name="counted_by_name" maxLength={120} required placeholder="Full name" />
         </div>
         <div>
           <label className="field-label" htmlFor="counted">{values.length > 0 ? "Or the total counted" : "Total counted"}</label>
@@ -99,6 +100,6 @@ export function CashCountForm({ account }: { account: BankAccount }) {
       </div>
       <p className="text-[13px] text-muted">Anything different from the books is posted to cash over and short on the day of the count. A count is kept as made: to correct it, count again.</p>
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record count"}</button></div>
-    </form>
+    </ActionForm>
   );
 }

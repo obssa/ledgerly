@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { emailStatements } from "@/app/(app)/customers/statements/actions";
 import type { StatementType } from "@/lib/api";
@@ -8,7 +9,7 @@ import type { StatementType } from "@/lib/api";
 export function EmailStatements({ ids, type, from, to, withEmail }: { ids: string[]; type: StatementType; from: string; to: string; withEmail: number }) {
   const [state, action, pending] = useActionState(emailStatements, undefined);
   return (
-    <form action={action} className="mb-4 flex flex-wrap items-end gap-3 rounded-[14px] border border-line bg-surface p-4 print:hidden">
+    <ActionForm action={action} state={state} pending={pending} className="mb-4 flex flex-wrap items-end gap-3 rounded-[14px] border border-line bg-surface p-4 print:hidden">
       {ids.map((id) => <input key={id} type="hidden" name="contact_ids" value={id} />)}
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="from" value={from} />
@@ -23,6 +24,6 @@ export function EmailStatements({ ids, type, from, to, withEmail }: { ids: strin
       {withEmail < ids.length && <p className="w-full text-[13px] text-muted">{ids.length - withEmail} without an email address on file are not sent.</p>}
       {state?.error && <p role="alert" className="w-full text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="w-full text-[13px] font-semibold text-good">{state.notice}</p>}
-    </form>
+    </ActionForm>
   );
 }

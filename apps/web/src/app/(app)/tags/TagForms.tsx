@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { Tag, TagKind } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
@@ -15,13 +16,13 @@ function Message({ state }: { state: FormState | undefined }) {
 export function AddTag() {
   const [state, action, pending] = useActionState(addTag, undefined);
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <div className="flex flex-wrap items-end gap-2">
-        <div><label className="field-label" htmlFor="tag-name">New tag</label><input className="field" id="tag-name" name="name" maxLength={40} placeholder="Trade fair 2027" /></div>
+        <div><label className="field-label" htmlFor="tag-name">New tag</label><input className="field" id="tag-name" name="name" maxLength={40} required placeholder="Trade fair 2027" /></div>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -33,16 +34,16 @@ export function TagRow({ tag }: { tag: Tag }) {
     <li className="border-t border-line py-2">
       <Message state={state ?? toggleState} />
       <div className="flex flex-wrap items-end gap-2">
-        <form action={rename} noValidate className="flex flex-wrap items-end gap-2">
+        <ActionForm action={rename} state={state} pending={renaming} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="id" value={tag.id} />
-          <input className="field" name="name" maxLength={40} defaultValue={tag.name} aria-label={`Name of ${tag.name}`} />
+          <input className="field" name="name" maxLength={40} defaultValue={tag.name} required aria-label={`Name of ${tag.name}`} />
           <button type="submit" className="btn" disabled={renaming}>Rename</button>
-        </form>
-        <form action={toggle}>
+        </ActionForm>
+        <ActionForm action={toggle} state={toggleState} pending={toggling}>
           <input type="hidden" name="id" value={tag.id} />
           <input type="hidden" name="is_active" value={tag.is_active ? "0" : "1"} />
           <button type="submit" className="btn" disabled={toggling}>{tag.is_active ? "Turn off" : "Turn on"}</button>
-        </form>
+        </ActionForm>
         <span className="text-[13px] text-muted">{tag.used} transaction{tag.used === 1 ? "" : "s"}{tag.is_active ? "" : " · off"}</span>
       </div>
     </li>
@@ -55,7 +56,7 @@ export function TagPicker({ kind, id, chosen, tags }: { kind: TagKind; id: strin
   const on = new Set(chosen.map((t) => t.id));
   const choices = [...tags, ...chosen.filter((t) => !tags.some((x) => x.id === t.id))];
   return (
-    <form action={action} noValidate className="grid gap-2">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-2">
       <Message state={state} />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="id" value={id} />
@@ -65,6 +66,6 @@ export function TagPicker({ kind, id, chosen, tags }: { kind: TagKind; id: strin
         ))}
       </div>
       <div><button type="submit" className="btn" disabled={pending}>{pending ? "Saving…" : "Save tags"}</button></div>
-    </form>
+    </ActionForm>
   );
 }

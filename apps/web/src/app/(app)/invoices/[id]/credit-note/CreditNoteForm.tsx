@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useMemo, useState } from "react";
@@ -59,7 +60,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   const withItems = lines.some((l) => l.itemId !== "");
 
   return (
-    <form action={action} noValidate className="flex flex-col gap-4">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-col gap-4">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       <input type="hidden" name="invoice_id" value={invoice.id} />
       {invoice.type === "sales_receipt" && <input type="hidden" name="from" value="sales_receipt" />}
@@ -74,7 +75,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           )}
           <div>
             <label className="field-label" htmlFor="issue_date">Date</label>
-            <DateInput className="field" id="issue_date" name="issue_date" defaultValue={today} min={invoice.issue_date} />
+            <DateInput className="field" id="issue_date" name="issue_date" defaultValue={today} min={invoice.issue_date} required />
           </div>
           {locationsBy === "transaction" && (
             <DimensionSelect id="location_id" name="location_id" kind="location" options={locations} defaultValue={invoice.location_id ?? ""} canAdd={canAdd}
@@ -86,7 +87,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           )}
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="notes">{bill ? "Reason" : "Reason (printed on the credit note)"}</label>
-            <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000}
+            <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required
               placeholder={bill ? "For example: 200 bags returned, misprinted" : "For example: two bags returned, damaged in transit"} />
           </div>
           {withItems && (
@@ -156,6 +157,6 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </dl>
       </Card>
       <div><button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : bill ? "Save supplier credit" : "Save credit note"}</button></div>
-    </form>
+    </ActionForm>
   );
 }

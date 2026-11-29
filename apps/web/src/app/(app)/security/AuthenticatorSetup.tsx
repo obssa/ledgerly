@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import Link from "@/components/Link";
 import { useActionState } from "react";
 import { beginAuthenticator, confirmAuthenticator } from "@/app/(auth)/actions";
@@ -33,7 +34,7 @@ export function AuthenticatorSetup() {
 
   if (!setup?.qr) {
     return (
-      <form action={begin}>
+      <ActionForm action={begin} state={setup} pending={starting}>
         {setup?.error && <p role="alert" className="mb-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{setup.error}</p>}
         <p className="text-sm text-muted">
           You need an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or
@@ -42,7 +43,7 @@ export function AuthenticatorSetup() {
         <button type="submit" className="btn btn-primary mt-4" disabled={starting}>
           {starting ? "Please wait…" : "Set up authenticator app"}
         </button>
-      </form>
+      </ActionForm>
     );
   }
 
@@ -58,7 +59,7 @@ export function AuthenticatorSetup() {
           <span className="num mt-1 block break-all font-semibold text-ink">{setup.secret?.match(/.{1,4}/g)?.join(" ")}</span>
         </p>
       </div>
-      <form action={confirm} className="min-w-[260px] flex-1" noValidate>
+      <ActionForm action={confirm} state={result} pending={confirming} className="min-w-[260px] flex-1">
         <h2 className="text-[17px] font-bold">2. Type the code it shows</h2>
         {result?.error && <p role="alert" className="mt-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{result.error}</p>}
         <label className="field-label mt-3" htmlFor="code">Six-digit code</label>
@@ -68,7 +69,7 @@ export function AuthenticatorSetup() {
             {confirming ? "Checking…" : "Turn on"}
           </button>
         </div>
-      </form>
+      </ActionForm>
     </div>
   );
 }

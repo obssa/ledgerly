@@ -1,4 +1,5 @@
 "use client";
+import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
@@ -30,17 +31,17 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
   const [state, action, pending] = useActionState(item ? saveItem : createItem, undefined);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       {item && <input type="hidden" name="id" value={item.id} />}
       <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[18px]">
         <legend className="sr-only">Product or service</legend>
-        <Field name="name" label="Name" defaultValue={item?.name} invalid={bad("name")} />
+        <Field name="name" label="Name" defaultValue={item?.name} required invalid={bad("name")} />
         <Field name="sku" label="SKU or code" defaultValue={item?.sku ?? ""} invalid={bad("sku")} />
-        <Field name="barcode" label="Barcode (optional)" defaultValue={item?.barcode ?? ""} invalid={bad("barcode")} />
+        <Field name="barcode" label="Barcode" defaultValue={item?.barcode ?? ""} invalid={bad("barcode")} />
         <div>
           <label className="field-label" htmlFor="type">Type</label>
-          <select className={`field ${bad("type") ? "!border-bad" : ""}`} id="type" name="type" defaultValue={item?.type ?? "inventory"}>
+          <select className={`field ${bad("type") ? "!border-bad" : ""}`} id="type" name="type" defaultValue={item?.type ?? "inventory"} required>
             {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
@@ -88,7 +89,7 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
         </div>
       </fieldset>
       {!readOnly && <button type="submit" className="btn btn-primary mt-6" disabled={pending}>{pending ? "Saving…" : item ? "Save" : "Add product or service"}</button>}
-    </form>
+    </ActionForm>
   );
 }
 
@@ -98,14 +99,14 @@ export function AdjustStock({ item, warehouses }: { item: Item; warehouses: { id
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="flex flex-col gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-col gap-3">
       <Message state={state} />
       <input type="hidden" name="item_id" value={item.id} />
       <div>
         <label className="field-label" htmlFor="warehouse_id">Warehouse</label>
-        <select className="field" id="warehouse_id" name="warehouse_id">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+        <select className="field" id="warehouse_id" name="warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
       </div>
-      <Field name="quantity" label="Quantity (minus to take out)" invalid={bad("quantity")} />
+      <Field name="quantity" label="Quantity (minus to take out)" required invalid={bad("quantity")} />
       <Field name="unit_cost" label="Unit cost (stock coming in)" invalid={bad("unit_cost")} hint="Stock going out is valued at the average cost" />
       {item.tracking === "serial" && (
         <Field name="batch" label="Serial numbers" invalid={bad("batch")} hint="One per unit, separated by commas. Going out: empty takes the oldest in stock" />
@@ -116,25 +117,25 @@ export function AdjustStock({ item, warehouses }: { item: Item; warehouses: { id
           <Field name="expires_on" label="Expires on (coming in)" type="date" invalid={bad("expires_on")} />
         </>
       )}
-      <Field name="date" label="Date" type="date" defaultValue={today} invalid={bad("date")} />
-      <Field name="reason" label="Reason" invalid={bad("reason")} hint="For example: count on 30 Nov, bags torn" />
+      <Field name="date" label="Date" type="date" defaultValue={today} required invalid={bad("date")} />
+      <Field name="reason" label="Reason" required invalid={bad("reason")} hint="For example: count on 30 Nov, bags torn" />
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="opening" className="size-4" /> Opening stock (against opening balance equity)</label>
       <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Recording…" : "Record"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
 export function NewWarehouse() {
   const [state, action, pending] = useActionState(createWarehouse, undefined);
   return (
-    <form action={action} noValidate className="flex flex-wrap items-end gap-2.5">
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2.5">
       <div className="min-w-[200px] flex-1">
         <Message state={state} />
         <label className="field-label" htmlFor="wh_name">New warehouse, shop or van</label>
-        <input className="field" id="wh_name" name="name" maxLength={120} />
+        <input className="field" id="wh_name" name="name" maxLength={120} required />
       </div>
       <button type="submit" className="btn" disabled={pending}>Add</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -144,26 +145,26 @@ export function TransferStock({ items, warehouses }: { items: { id: string; name
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="t_item">Product</label>
-        <select className="field" id="t_item" name="item_id">{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
+        <select className="field" id="t_item" name="item_id" required>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="t_from">From</label>
-        <select className="field" id="t_from" name="from_warehouse_id">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+        <select className="field" id="t_from" name="from_warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="t_to">To</label>
-        <select className={`field ${bad("to_warehouse_id") ? "!border-bad" : ""}`} id="t_to" name="to_warehouse_id" defaultValue={warehouses[1]?.id}>
+        <select className={`field ${bad("to_warehouse_id") ? "!border-bad" : ""}`} id="t_to" name="to_warehouse_id" defaultValue={warehouses[1]?.id} required>
           {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
       </div>
-      <Field name="quantity" label="Quantity" invalid={bad("quantity")} />
-      <Field name="date" label="Date" type="date" defaultValue={today} />
+      <Field name="quantity" label="Quantity" required invalid={bad("quantity")} />
+      <Field name="date" label="Date" type="date" defaultValue={today} required />
       <button type="submit" className="btn" disabled={pending}>{pending ? "Moving…" : "Move stock"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -176,37 +177,37 @@ export function IssueToProject({ items, warehouses, projects, costAccounts }: {
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
-    <form action={action} noValidate className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="i_item">Product</label>
-        <select className="field" id="i_item" name="item_id">{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
+        <select className="field" id="i_item" name="item_id" required>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="i_from">From</label>
-        <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="i_from" name="warehouse_id">{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+        <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="i_from" name="warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="i_project">Project</label>
-        <select className={`field ${bad("project_id") ? "!border-bad" : ""}`} id="i_project" name="project_id">{projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}</select>
+        <select className={`field ${bad("project_id") ? "!border-bad" : ""}`} id="i_project" name="project_id" required>{projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="i_account">Cost account</label>
-        <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="i_account" name="account_id">{costAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+        <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="i_account" name="account_id" required>{costAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
       </div>
-      <Field name="quantity" label="Quantity" invalid={bad("quantity")} />
-      <Field name="date" label="Date" type="date" defaultValue={today} />
+      <Field name="quantity" label="Quantity" required invalid={bad("quantity")} />
+      <Field name="date" label="Date" type="date" defaultValue={today} required />
       <button type="submit" className="btn" disabled={pending}>{pending ? "Issuing…" : "Issue to project"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
-function Field({ name, label, type = "text", defaultValue = "", invalid, hint }: { name: string; label: string; type?: string; defaultValue?: string; invalid?: boolean; hint?: string }) {
+function Field({ name, label, type = "text", defaultValue = "", required, invalid, hint }: { name: string; label: string; type?: string; defaultValue?: string; required?: boolean; invalid?: boolean; hint?: string }) {
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
-      {type === "date" ? <DateInput className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} defaultValue={defaultValue} aria-invalid={invalid || undefined} aria-describedby={hint ? `${name}-hint` : undefined} /> : (
-        <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} type={type} defaultValue={defaultValue} aria-invalid={invalid || undefined}
+      {type === "date" ? <DateInput className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} defaultValue={defaultValue} required={required} aria-invalid={invalid || undefined} aria-describedby={hint ? `${name}-hint` : undefined} /> : (
+        <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} type={type} defaultValue={defaultValue} required={required} aria-invalid={invalid || undefined}
         aria-describedby={hint ? `${name}-hint` : undefined} />)}
       {hint && <p id={`${name}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>

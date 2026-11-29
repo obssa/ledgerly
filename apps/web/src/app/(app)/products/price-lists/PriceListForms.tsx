@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { PriceListDetail } from "@/lib/api";
 import { CURRENCIES } from "@/lib/decimal";
@@ -16,7 +17,7 @@ function Message({ state }: { state: FormState | undefined }) {
 export function NewPriceList({ baseCurrency }: { baseCurrency: string }) {
   const [state, action, pending] = useActionState(createPriceList, undefined);
   return (
-    <form action={action} noValidate className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <div><label className="field-label" htmlFor="pl-name">Name</label><input className="field" id="pl-name" name="name" required minLength={2} maxLength={120} placeholder="Wholesale" /></div>
       <div>
@@ -25,16 +26,16 @@ export function NewPriceList({ baseCurrency }: { baseCurrency: string }) {
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
-      <div><label className="field-label" htmlFor="pl-notes">Notes (optional)</label><input className="field" id="pl-notes" name="notes" maxLength={500} placeholder="Cafes and hotels" /></div>
+      <div><label className="field-label" htmlFor="pl-notes">Notes</label><input className="field" id="pl-notes" name="notes" maxLength={500} placeholder="Cafes and hotels" /></div>
       <button type="submit" className="btn btn-primary justify-center" disabled={pending}>{pending ? "Saving…" : "Add price list"}</button>
-    </form>
+    </ActionForm>
   );
 }
 
 export function PriceListDetails({ list, readOnly }: { list: PriceListDetail; readOnly: boolean }) {
   const [state, action, pending] = useActionState(savePriceList, undefined);
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="id" value={list.id} />
       <fieldset disabled={readOnly} className="grid gap-3">
@@ -42,7 +43,7 @@ export function PriceListDetails({ list, readOnly }: { list: PriceListDetail; re
         <div><label className="field-label" htmlFor="pl-name">Name</label><input className="field" id="pl-name" name="name" defaultValue={list.name} required minLength={2} maxLength={120} /></div>
         <div>
           <label className="field-label" htmlFor="pl-currency">Currency</label>
-          <select className="field" id="pl-currency" name="currency" defaultValue={list.currency}>
+          <select className="field" id="pl-currency" name="currency" defaultValue={list.currency} required>
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
@@ -52,7 +53,7 @@ export function PriceListDetails({ list, readOnly }: { list: PriceListDetail; re
         </label>
         {!readOnly && <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
       </fieldset>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -61,7 +62,7 @@ export function PricesEditor({ list, items, readOnly }: { list: PriceListDetail;
   const [state, action, pending] = useActionState(savePrices, undefined);
   const listed = new Map(list.prices.map((p) => [p.item_id, p.unit_price]));
   return (
-    <form action={action} noValidate>
+    <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="id" value={list.id} />
       <div className="overflow-x-auto">
@@ -84,6 +85,6 @@ export function PricesEditor({ list, items, readOnly }: { list: PriceListDetail;
         </table>
       </div>
       {!readOnly && <button type="submit" className="btn btn-primary mt-4" disabled={pending}>{pending ? "Saving…" : "Save prices"}</button>}
-    </form>
+    </ActionForm>
   );
 }

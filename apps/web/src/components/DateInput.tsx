@@ -89,6 +89,7 @@ export function DateInput({ name, id, className = "field", defaultValue, value, 
           type="text"
           inputMode="numeric"
           autoComplete="off"
+          data-validate="self"
           className={`${className} pr-9 ${problem ? "!border-bad" : ""}`}
           id={fieldId}
           name={plain ? name : name ? `${name}${TYPED}` : undefined}
