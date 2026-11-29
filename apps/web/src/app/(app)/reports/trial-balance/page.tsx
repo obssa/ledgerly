@@ -8,9 +8,11 @@ import { asOfLabel, resolveRange } from "@/lib/periods";
 import { COMPARE_FIELDS, compareQuery, pickAsOfComparisons } from "@/lib/compare";
 import { trialBalanceLines } from "@/lib/compareLines";
 import { formatDate } from "@/lib/dates";
-import { getTrialBalance, getReportAsOf } from "@/lib/data";
+import { getTrialBalance, getReportAsOf, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { ExportLink } from "../ReportsNav";
+import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
+import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { trialTotals } from "@/lib/ledger";
 
 export const metadata = { title: "Trial balance" };
@@ -25,7 +27,9 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
   const asOf = at.asOf;
   const cmp = pickAsOfComparisons(q, asOf, at.ctx);
   const dates = [asOf, ...cmp.dates.map((d) => d.asOf)];
-  const results = await Promise.all(dates.map((d) => getTrialBalance(d)));
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const results = await Promise.all(dates.map((d) => getTrialBalance(d, dims)));
   const rows = results[0];
   const all = results.every(Boolean) ? (results as NonNullable<(typeof results)[number]>[]) : null;
   const totals = (all ?? []).map((r) => trialTotals(r));
@@ -43,15 +47,16 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
     <>
       <PageTitle
         title={<>Trial balance {rows && (totals[0]?.balanced ? <Pill tone="good">Balanced</Pill> : <Pill tone="bad">Out of balance</Pill>)}</>}
-        actions={<ExportLink report="trial-balance" params={{ as_of: asOf, ...compareQuery(cmp.slots, null), ...(fx ? { fx: "1" } : {}) }} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", ...COMPARE_FIELDS]}>
+        actions={<ExportLink report="trial-balance" params={{ as_of: asOf, ...compareQuery(cmp.slots, null), ...(fx ? { fx: "1" } : {}), ...dims }} />} />
+      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+        <DimensionFilter choices={choices} dims={dims} />
         <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
         <CompareFilter slots={cmp.slots} diff="none" asOf />
       </AsOfFilter>
       {!rows || !all ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <Card className="!p-2" label="Trial balance">
           <div className="px-3 pt-3"><ReportHeader title="Trial balance" period={asOfLabel(asOf, at.ctx)}
-            filters={[compared ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null]} /></div>
+            filters={[compared ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null, ...dimLabels]} /><FilteredNote dims={dims} /></div>
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>

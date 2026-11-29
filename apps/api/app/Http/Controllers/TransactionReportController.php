@@ -60,7 +60,8 @@ final class TransactionReportController extends Controller
         }
 
         $result = $this->report->run((string) $company->getKey(), (string) $company->base_currency, $this->current->today(), $q['report'],
-            ['from' => $from, 'to' => $to, 'contact_id' => $q['contact_id'] ?? null, 'status' => $q['status'] ?? null, 'created_by' => $q['created_by'] ?? null]);
+            ['from' => $from, 'to' => $to, 'contact_id' => $q['contact_id'] ?? null, 'status' => $q['status'] ?? null, 'created_by' => $q['created_by'] ?? null,
+                ...\App\Domain\Reports\DimensionFilter::from($request)]);
 
         return response()->json(['report' => $q['report'], 'from' => $from, 'to' => $to, 'currency' => $company->base_currency, ...$result]);
     }

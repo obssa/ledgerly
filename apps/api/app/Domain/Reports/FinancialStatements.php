@@ -27,9 +27,16 @@ final class FinancialStatements
      *
      * @return list<object{id: string, code: string, name: string, type: string, subtype: ?string, system_key: ?string, amount: string}>
      */
-    private function movements(string $companyId, ?string $from, string $to, bool $withoutRevaluations = false): array
+    private function movements(string $companyId, ?string $from, string $to, bool $withoutRevaluations = false, array $dims = []): array
     {
         return DB::table('journal_lines as l')
+            ->where(function ($w) use ($dims) {
+                foreach (DimensionFilter::COLUMNS as $column) {   // QuickBooks' filter: fixed column names, bound ids
+                    if (isset($dims[$column])) {
+                        $w->where("l.{$column}", $dims[$column]);
+                    }
+                }
+            })
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->where('l.company_id', $companyId)->where('l.entry_date', '<=', $to)
@@ -61,12 +68,12 @@ final class FinancialStatements
      *
      * @return array<string, mixed>
      */
-    public function cashFlow(string $companyId, string $from, string $to): array
+    public function cashFlow(string $companyId, string $from, string $to, array $dims = []): array
     {
         // 092: a revaluation moves no cash: its entries are left out, and what it put through profit or loss is added
         // back as not cash, so the profit shown is still the period's.
-        $rows = $this->movements($companyId, $from, $to, true);
-        $revaluedProfit = BigDecimal::of((string) DB::table('asset_revaluations')->where('company_id', $companyId)
+        $rows = $this->movements($companyId, $from, $to, true, $dims);
+        $revaluedProfit = $dims !== [] ? BigDecimal::zero() : BigDecimal::of((string) DB::table('asset_revaluations')->where('company_id', $companyId)
             ->whereBetween('revalued_on', [$from, $to])->sum('to_profit'));
         $profit = $revaluedProfit;
         $cashChange = BigDecimal::zero();
@@ -102,7 +109,7 @@ final class FinancialStatements
             $totals[$key] = array_reduce($lines, fn (BigDecimal $t, array $l) => $t->plus($l['amount']), $key === 'operating' ? $profit : BigDecimal::zero());
         }
         $net = $totals['operating']->plus($totals['investing'])->plus($totals['financing']);
-        $opening = array_reduce($this->movements($companyId, null, (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d')),
+        $opening = array_reduce($this->movements($companyId, null, (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d'), false, $dims),
             fn (BigDecimal $t, object $a) => self::isCash($a) ? $t->plus($a->amount) : $t, BigDecimal::zero());
 
         return [
@@ -113,6 +120,7 @@ final class FinancialStatements
             'opening_cash' => (string) $opening->toScale(2), 'closing_cash' => (string) $opening->plus($cashChange)->toScale(2),
             'cash_change' => (string) $cashChange->toScale(2),
             'balanced' => $net->isEqualTo($cashChange),
+            'filtered' => $dims !== [],
         ];
     }
 

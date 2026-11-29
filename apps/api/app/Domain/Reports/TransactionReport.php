@@ -58,6 +58,22 @@ final class TransactionReport
             $bind['contact'] = $f['contact_id'];
         }
 
+        // QuickBooks' filter by class or location (fixed column names, bound ids): an entry with a line that carries it; a
+        // document that has it or has a line with it. Payments carry none, so a filtered payment list is empty.
+        foreach (DimensionFilter::COLUMNS as $column) {
+            if (empty($f[$column])) {
+                continue;
+            }
+            $bind[$column] = $f[$column];
+            $where[] = match ($def['source']) {
+                'ledger' => "EXISTS (SELECT 1 FROM journal_lines fl WHERE fl.company_id = je.company_id AND fl.journal_entry_id = je.id AND fl.{$column} = CAST(:{$column} AS uuid))",
+                'documents' => "(d.{$column} = CAST(:{$column} AS uuid) OR EXISTS (SELECT 1 FROM document_lines fl WHERE fl.company_id = d.company_id AND fl.document_id = d.id AND fl.{$column} = CAST(:{$column} AS uuid)))",
+                default => 'false',
+            };
+            if ($def['source'] === 'payments') {
+                unset($bind[$column]);
+            }
+        }
         if ($def['source'] === 'ledger') {
             if (! empty($f['created_by'])) {
                 $where[] = 'coalesce(d.created_by, je.posted_by) = :created_by';

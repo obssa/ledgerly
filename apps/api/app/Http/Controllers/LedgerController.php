@@ -35,7 +35,7 @@ final class LedgerController extends Controller
         $this->authorizeCompany('reports.view');
         $asOf = $request->validate(['as_of' => ['required', 'date_format:Y-m-d']])['as_of'];
 
-        return response()->json(['data' => $reports->trialBalance($this->current->id(), $asOf)]);
+        return response()->json(['data' => $reports->trialBalance($this->current->id(), $asOf, \App\Domain\Reports\DimensionFilter::from($request))]);
     }
 
     /**
@@ -86,7 +86,7 @@ final class LedgerController extends Controller
         $company = $this->current->get();
 
         return response()->json(['from' => $q['from'] ?? null, 'to' => $q['to'] ?? null, 'currency' => $company->base_currency,
-            ...$reports->journal($company->getKey(), $company->base_currency, $q['from'] ?? null, $q['to'] ?? null, $q['source'] ?? null)]);
+            ...$reports->journal($company->getKey(), $company->base_currency, $q['from'] ?? null, $q['to'] ?? null, $q['source'] ?? null, \App\Domain\Reports\DimensionFilter::from($request))]);
     }
 
     /** Balance sheet; `equation.balanced` reports whether Assets = Liabilities + Equity holds. */
@@ -96,7 +96,7 @@ final class LedgerController extends Controller
         $asOf = $request->validate(['as_of' => ['required', 'date_format:Y-m-d']])['as_of'];
         $company = $this->current->get();
 
-        return response()->json($reports->balanceSheet($company->getKey(), $company->base_currency, $asOf));
+        return response()->json($reports->balanceSheet($company->getKey(), $company->base_currency, $asOf, \App\Domain\Reports\DimensionFilter::from($request)));
     }
 
     /** What customers owe today by age, with credit not yet used; each customer's total is their receivable balance. */
@@ -106,7 +106,8 @@ final class LedgerController extends Controller
         [$asOf, $interval, $periods] = $this->ageingOptions($request);
         $company = $this->current->get();
 
-        return response()->json($receivables->ageing($company->getKey(), Account::system('accounts_receivable')->getKey(), $company->base_currency, $asOf, 'invoice', $interval, $periods));
+        return response()->json($receivables->ageing($company->getKey(), Account::system('accounts_receivable')->getKey(), $company->base_currency, $asOf, 'invoice', $interval, $periods,
+            \App\Domain\Reports\DimensionFilter::from($request)));
     }
 
     /** AP ageing: open bills by days overdue; each total is what the company owes that supplier on accounts payable. */
@@ -116,7 +117,8 @@ final class LedgerController extends Controller
         [$asOf, $interval, $periods] = $this->ageingOptions($request);
         $company = $this->current->get();
 
-        return response()->json($report->ageing($company->getKey(), Account::system('accounts_payable')->getKey(), $company->base_currency, $asOf, 'bill', $interval, $periods));
+        return response()->json($report->ageing($company->getKey(), Account::system('accounts_payable')->getKey(), $company->base_currency, $asOf, 'bill', $interval, $periods,
+            \App\Domain\Reports\DimensionFilter::from($request)));
     }
 
     /**
@@ -210,7 +212,7 @@ final class LedgerController extends Controller
         }
         try {
             return response()->json(['from' => $q['from'], 'to' => $q['to'], 'by' => $q['by'], 'currency' => $this->current->get()->base_currency,
-                ...$report->run($this->current->id(), $q['from'], $q['to'], $q['by'], $starts)]);
+                ...$report->run($this->current->id(), $q['from'], $q['to'], $q['by'], $starts, \App\Domain\Reports\DimensionFilter::from($request))]);
         } catch (\LengthException) {
             throw ValidationException::withMessages(['by' => ['More than 60 columns: choose a shorter period or fewer columns.']]);
         }
@@ -231,6 +233,7 @@ final class LedgerController extends Controller
 
         return response()->json($reports->profitAndLoss(
             $company->getKey(), $company->base_currency, $q['from'], $q['to'], $q['compare_from'] ?? null, $q['compare_to'] ?? null, $q['basis'] ?? 'accrual',
+            \App\Domain\Reports\DimensionFilter::from($request),
         ));
     }
 }

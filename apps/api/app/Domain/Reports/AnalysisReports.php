@@ -56,7 +56,7 @@ final class AnalysisReports
      *
      * @return array{rows: list<array<string, mixed>>, totals: array<string, string>}
      */
-    public function documents(string $companyId, string $side, string $group, string $from, string $to): array
+    public function documents(string $companyId, string $side, string $group, string $from, string $to, array $dims = []): array
     {
         $types = $side === 'sales' ? ['invoice' => 1, 'sales_receipt' => 1, 'credit_note' => -1] : ['bill' => 1, 'expense' => 1, 'vendor_credit' => -1];
         $sign = 'CASE d.type ' . implode(' ', array_map(fn ($t, $s) => "WHEN '{$t}' THEN {$s}", array_keys($types), $types)) . ' END';   // fixed names, not input
@@ -64,6 +64,12 @@ final class AnalysisReports
             ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'dl.company_id')->on('d.id', '=', 'dl.document_id'))
             ->where('dl.company_id', $companyId)->whereIn('d.type', array_keys($types))->whereIn('d.status', self::POSTED)
             ->whereBetween('d.issue_date', [$from, $to]);
+        // QuickBooks' filter by class or location: each line's own, else its document's (fixed columns, bound ids).
+        foreach (DimensionFilter::COLUMNS as $column) {
+            if (isset($dims[$column])) {
+                $query->whereRaw("coalesce(dl.{$column}, d.{$column}) = ?::uuid", [$dims[$column]]);
+            }
+        }
         [$key, $label] = match ($group) {
             'contact' => ['c.id', 'c.name'],
             'item' => ['i.id', 'i.name'],

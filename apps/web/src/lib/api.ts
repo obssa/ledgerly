@@ -2,6 +2,7 @@
  * Typed client for the Evenbooks API (apps/api/routes/api.php). Amounts are decimal strings, never numbers.
  * Without LEDGERLY_API_URL the app runs in demo mode on sample data (src/lib/demo.ts).
  */
+import type { Dims } from "./dims";
 
 export interface Company {
   id: string;
@@ -1990,8 +1991,8 @@ export const ledgerly = {
   reversePaymentMade: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-made/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   withholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`payments-made/withholding/${encodeURIComponent(supplierId)}`, ctx),
-  apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}) =>
-    api<ArAgeing>("reports/ap-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods) } }),
+  apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
+    api<ArAgeing>("reports/ap-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
   supplierStatement: (id: string, q: { from?: string; to?: string }, ctx: RequestOptions) =>
     api<Omit<CustomerStatement, "customer"> & { supplier: CustomerStatement["customer"] }>(`suppliers/${encodeURIComponent(id)}/statement`, { ...ctx, query: q }),
   allocatePayment: (id: string, body: { allocations: { invoice_id: string; amount: string }[] }, ctx: RequestOptions) =>
@@ -2018,10 +2019,10 @@ export const ledgerly = {
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/bounce`, { ...ctx, method: "POST", body }),
   reversePayment: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
-  transactionReport: (q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string }, ctx: RequestOptions) =>
+  transactionReport: (q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string } & Dims, ctx: RequestOptions) =>
     api<TransactionReportData>("reports/transactions", { ...ctx, query: q }),
-  arAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}) =>
-    api<ArAgeing>("reports/ar-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods) } }),
+  arAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
+    api<ArAgeing>("reports/ar-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
   /** QuickBooks' Create statements: customers' or suppliers' statements for a period. */
   contactStatements: (side: "customer" | "supplier", q: StatementsQuery, ctx: RequestOptions) =>
     api<ContactStatements>(`${side}-statements`, { ...ctx, query: { ...q } as Record<string, string | undefined> }),
@@ -2294,10 +2295,10 @@ export const ledgerly = {
   reopenYear: (id: string, reason: string, ctx: RequestOptions) => api<{ reversal: { number: number } }>(`fiscal-years/${encodeURIComponent(id)}/reopen`, { ...ctx, method: "POST", body: { reason } }),
   closeChecklist: (periodEnd: string | undefined, ctx: RequestOptions) => api<CloseChecklist>("close-checklist", { ...ctx, query: { period_end: periodEnd } }),
   generalLedger: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<GeneralLedger>("reports/general-ledger", { ...ctx, query: q }),
-  journalReport: (q: { from?: string; to?: string; source?: string }, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
-  trialBalance: (asOf: string, ctx: RequestOptions) => api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf } }),
-  balanceSheet: (asOf: string, ctx: RequestOptions) => api<BalanceSheet>("reports/balance-sheet", { ...ctx, query: { as_of: asOf } }),
-  cashFlow: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<CashFlowStatement>("reports/cash-flow", { ...ctx, query: q }),
+  journalReport: (q: { from?: string; to?: string; source?: string } & Dims, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
+  trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}) => api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf, ...dims } }),
+  balanceSheet: (asOf: string, ctx: RequestOptions, dims: Dims = {}) => api<BalanceSheet>("reports/balance-sheet", { ...ctx, query: { as_of: asOf, ...dims } }),
+  cashFlow: (q: { from?: string; to?: string } & Dims, ctx: RequestOptions) => api<CashFlowStatement>("reports/cash-flow", { ...ctx, query: q }),
   notes: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<FinancialNotes>("reports/notes", { ...ctx, query: q }),
   directCashFlow: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<DirectCashFlow>("reports/cash-flow", { ...ctx, query: { ...q, method: "direct" } }),
   kpis: (ctx: RequestOptions) => api<Kpis>("reports/kpis", ctx),
@@ -2315,11 +2316,11 @@ export const ledgerly = {
   profitByDimension: (q: { kind: string; from?: string; to?: string }, ctx: RequestOptions) => api<ProfitByDimension>("reports/profit-by-dimension", { ...ctx, query: q }),
   customReport: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<CustomReport>("reports/custom", { ...ctx, query: q }),
   subscription: (ctx: RequestOptions) => api<Subscription>("subscription", ctx),
-  documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string }, ctx: RequestOptions) =>
+  documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string } & Dims, ctx: RequestOptions) =>
     api<DocumentAnalysis>(`reports/${side}`, { ...ctx, query: q }),
-  profitAndLossColumns: (q: { from: string; to: string; by: PnlColumnsBy; starts?: string }, ctx: RequestOptions) =>
+  profitAndLossColumns: (q: { from: string; to: string; by: PnlColumnsBy; starts?: string } & Dims, ctx: RequestOptions) =>
     api<ProfitAndLossColumns>("reports/profit-and-loss/columns", { ...ctx, query: q }),
-  profitAndLoss: (q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash" }, ctx: RequestOptions) =>
+  profitAndLoss: (q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash" } & Dims, ctx: RequestOptions) =>
     api<ProfitAndLoss>("reports/profit-and-loss", { ...ctx, query: q }),
 };
 

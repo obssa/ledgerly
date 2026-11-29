@@ -48,11 +48,13 @@ final class ReceivablesReport
      *
      * @return array{as_of: string, rows: list<array<string, mixed>>, totals: array<string, string>}
      */
-    public function ageing(string $companyId, string $receivableAccountId, string $currency, string $asOf, string $documentType = 'invoice', int $interval = 30, int $periods = 4): array
+    public function ageing(string $companyId, string $receivableAccountId, string $currency, string $asOf, string $documentType = 'invoice', int $interval = 30, int $periods = 4, array $dims = []): array
     {
         $payable = $documentType === 'bill';
         $buckets = self::buckets($interval, $periods);
-        $open = DB::select(<<<'SQL'
+        // QuickBooks' filter by class or location: the open documents that have it (or a line with it).
+        [$and, $bind] = DimensionFilter::documentSql($dims);
+        $open = DB::select(<<<SQL
             SELECT d.contact_id, d.id, d.type, d.number, d.reference, d.notes, d.issue_date::text AS issue_date, d.due_date::text AS due_date,
                    d.currency, d.fx_rate::text AS fx_rate, d.amount_due::text AS amount_due, d.total::text AS total,
                    greatest(?::date - coalesce(d.due_date, d.issue_date), 0) AS days,
@@ -64,11 +66,12 @@ final class ReceivablesReport
               LEFT JOIN users pu ON pu.id = je.posted_by
               LEFT JOIN dimensions loc ON loc.company_id = d.company_id AND loc.id = d.location_id
              WHERE d.company_id = ?::uuid AND d.type = ?
-               AND d.status IN ('posted', 'part_paid') AND d.amount_due > 0 AND d.issue_date <= ?::date
+               AND d.status IN ('posted', 'part_paid') AND d.amount_due > 0 AND d.issue_date <= ?::date{$and}
              ORDER BY coalesce(d.due_date, d.issue_date), d.number
-            SQL, [$asOf, $companyId, $payable ? 'bill' : 'invoice', $asOf]);
+            SQL, [$asOf, $companyId, $payable ? 'bill' : 'invoice', $asOf, ...$bind]);
 
-        $ledger = collect(DB::select(<<<'SQL'
+        // Filtered, a customer's total is what its open documents of that class owe (the receivable line carries no class).
+        $ledger = $dims !== [] ? collect() : collect(DB::select(<<<'SQL'
             SELECT l.contact_id, sum(l.debit - l.credit)::text AS balance
               FROM journal_lines l
              WHERE l.company_id = ?::uuid AND l.account_id = ?::uuid AND l.contact_id IS NOT NULL AND l.entry_date <= ?::date
@@ -104,6 +107,9 @@ final class ReceivablesReport
                 $total = $total->negated(); // what is owed to the supplier is a credit balance
             }
             $openSum = array_reduce($r['buckets'], fn (Money $s, Money $m) => $s->plus($m), $zero());
+            if ($dims !== []) {
+                $total = $openSum;
+            }
             // Credit not yet used (credit notes left, payments not allocated) is the ledger balance less the open invoices.
             $credits = $total->minus($openSum);
             if ($openSum->isZero() && $total->isZero()) {
