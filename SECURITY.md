@@ -71,6 +71,8 @@ exists but has not been executed anywhere (Laravel could not be installed in the
 | Lockout: 5 failures per email or 20 per address locks sign-in for 15 minutes | Written |
 | Same answer and same timing whether or not the email exists | Written |
 | Tokens stored as hashes, expire after 12 hours, deleted at sign-out | Written |
+| Idle sign-out (30 Nov 2026, `SessionIdleTest`): a token not used for `SESSION_IDLE_MINUTES` (60, as QuickBooks) is refused and deleted. The web warns five minutes before, counts activity in every tab, tells the API while the person types (so a long unsaved form never times out), and signs out cleanly with a reason on the sign-in page; the 12-hour end is warned too. Unsaved forms stay in the browser and come back after signing in (forgotten on an explicit sign-out) | Tested |
+| Caching: every API response and every signed-in page is `no-store` (never kept by Cloudflare, a proxy or the browser's history); only the built scripts, styles and fonts are cached (`public, immutable`, a year, their names change with every build); lookups are shared only within one page request (React `cache()`), never across people or companies; the session itself is never cached | Written |
 | Authenticator secret encrypted in the database | Written |
 | **Authenticator code at sign-in** | **Not built** |
 | **Email verification, password reset, sign out everywhere** | **Not built** |

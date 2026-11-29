@@ -33,10 +33,25 @@ async function DemoSignIn({ searchParams }: { searchParams: PageProps<"/sign-in"
   );
 }
 
+/** Why the person is here again: signed out after an hour without activity, or the session's time was up. */
+async function SignedOutReason({ searchParams }: { searchParams: PageProps<"/sign-in">["searchParams"] }) {
+  const { reason } = await searchParams;
+  if (reason !== "idle" && reason !== "ended") return null;
+  return (
+    <p role="status" className="mt-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
+      {reason === "idle" ? "You were signed out after an hour without activity, to keep your books safe." : "Your session ended. Sign in again to go on."}
+      {" "}Anything you typed and did not save is still there.
+    </p>
+  );
+}
+
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   return (
     <>
       <h1 className="text-[24px] font-extrabold tracking-tight">Sign in to Evenbooks</h1>
+      <Suspense fallback={null}>
+        <SignedOutReason searchParams={searchParams} />
+      </Suspense>
       <AuthForm
         action={signIn}
         submit="Sign in"

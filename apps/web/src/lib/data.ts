@@ -43,7 +43,7 @@ async function withApi<T>(call: (ctx: { token: string; companyId: string }) => P
   try {
     return await call({ token, companyId });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) redirect("/sign-in"); // token expired or signed out elsewhere
+    if (error instanceof ApiError && error.status === 401) redirect("/sign-in?reason=ended"); // token expired, idle or signed out elsewhere
     // Owners and admins work in a company only with an authenticator app set up (SECURITY.md S2).
     if (error instanceof ApiError && error.status === 403 && (error.body as { type?: string } | null)?.type === "MfaEnrolmentRequired") {
       redirect("/security");

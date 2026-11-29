@@ -9,6 +9,19 @@ import { isDemoMode } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import { getDateFormatter, getSubscription } from "@/lib/data";
 import { subscriptionNotice } from "@/lib/subscription";
+import { SessionTimer } from "@/components/SessionTimer";
+
+/**
+ * Signs a person out after an hour without activity, and when the session's 12 hours are up, warning first. The hour
+ * is the API's SESSION_IDLE_MINUTES (the web server is given the same value); only for a signed-in session.
+ */
+async function SessionEnd() {
+  await connection();
+  const { token } = await getSession();
+  if (!token) return null;
+  const minutes = Number(process.env.SESSION_IDLE_MINUTES ?? 60);
+  return <SessionTimer idleMinutes={Number.isFinite(minutes) && minutes >= 0 ? minutes : 60} />;
+}
 
 /** The subscription's notice: read-only books, an overdue payment, a trial ending soon (src/lib/subscription.ts). */
 async function SubscriptionBanner() {
@@ -79,6 +92,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
           {/* Pages read the session and call the API per request (src/lib/data.ts). */}
           <Suspense fallback={<PageLoading />}><DatePrefsBoundary>{children}</DatePrefsBoundary></Suspense>
+          <Suspense fallback={null}><SessionEnd /></Suspense>
         </main>
       </div>
     </div>
