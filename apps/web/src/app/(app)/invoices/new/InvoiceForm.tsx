@@ -3,6 +3,7 @@ import { DateInput } from "@/components/DateInput";
 
 import Link from "@/components/Link";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { DraftNotice, useFormDraft, useStateDraft } from "@/components/FormDrafts";
 import { useRouter } from "next/navigation";
 import { addressText } from "@/lib/address";
 import { Card } from "@/components/ui";
@@ -74,6 +75,10 @@ export interface TaxRateOption {
   name: string;
   rate: string;
 }
+
+/** The fields typed straight into the form (the rest is the form's state, kept with useStateDraft). */
+const KEPT_FIELDS = ["email_cc", "email_bcc", "ship_via", "ship_date", "ship_date__typed", "tracking_number", "reference", "number", "notes",
+  "message_on_statement", "paid_from_account_id", "payment_method", "salesperson_id", "warehouse_id", "deposit_account_id"] as const;
 
 interface Line {
   key: number;
@@ -302,6 +307,23 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
     [lines, mode, currency, discountable, discountType, discountValue],
   );
 
+  // Kept in this browser until saved (components/FormDrafts.tsx): the document's state (customer, dates, lines…)
+  // and the fields typed straight into the form. A half-filled invoice opens again as it was left.
+  const formRef = useRef<HTMLFormElement>(null);
+  const keptState = useStateDraft("state",
+    { customerId, issueDate, termId, due, currency, rate, rateTyped, mode, emailTo, billTo, shipTo, discountType, discountValue, deposit, lines },
+    (v) => {
+      setCustomerId(v.customerId); setIssueDate(v.issueDate); setTermId(v.termId); setDue(v.due); setCurrency(v.currency);
+      setRate(v.rate); setRateTyped(v.rateTyped); setMode(v.mode); setEmailTo(v.emailTo); setBillTo(v.billTo); setShipTo(v.shipTo);
+      setDiscountType(v.discountType); setDiscountValue(v.discountValue); setDeposit(v.deposit); setLines(v.lines);
+    });
+  const keptFields = useFormDraft(formRef, { id: "fields", only: KEPT_FIELDS });
+  const keptAt = keptState.restoredAt ?? keptFields.restoredAt;
+  useEffect(() => {
+    if (state?.error) { keptState.sending(false); keptFields.sending(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+
   const next = state?.next;
   useEffect(() => {
     if (!next) return;
@@ -421,8 +443,10 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   return (
     // Submitted by hand, not as a form action: React resets a form after its action, which cleared the chosen
     // customer and the typed fields whenever a save was refused, so the corrected retry was refused again.
-    <form onSubmit={(e: FormEvent<HTMLFormElement>) => {
+    <form ref={formRef} onSubmit={(e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      keptState.sending(true);
+      keptFields.sending(true);
       const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
       // Files are not sent with the save: they go to the upload route once the document exists (112).
       files.current = data.getAll("new_files").filter((f): f is File => f instanceof File && f.size > 0);
@@ -475,6 +499,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
       {quote && <input type="hidden" name="doc_kind" value={kind} />}
       <div className="flex min-w-0 flex-[2_1_560px] flex-col gap-4">
         {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
+        <DraftNotice at={keptAt} onDiscard={() => { keptState.discard(); keptFields.discard(); }} />
         <div className="flex justify-end">
           {/* QuickBooks' Customize: which fields the form shows, in Settings. */}
           <Link href="/settings#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>

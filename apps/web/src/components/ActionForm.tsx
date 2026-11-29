@@ -2,6 +2,7 @@
 
 import { startTransition, useEffect, useRef, type FormHTMLAttributes, type Ref } from "react";
 import type { FormState } from "@/lib/forms";
+import { DraftNotice, useFormDraft, type Draft } from "./FormDrafts";
 import { showServerProblems } from "./LiveValidation";
 
 type Props = Omit<FormHTMLAttributes<HTMLFormElement>, "action"> & {
@@ -13,6 +14,10 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, "action"> & {
   pending?: boolean;
   /** Clear the form after a save that went through, as a plain form does (default). */
   resetOnSuccess?: boolean;
+  /** Keep what is typed in this browser until it is saved (default), or not (false). */
+  draft?: boolean;
+  /** Drafts of the form's own state (useStateDraft, such as its lines): one note, one discard, gone when saved. */
+  drafts?: Draft[];
   ref?: Ref<HTMLFormElement>;
 };
 
@@ -21,12 +26,23 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, "action"> & {
  * a <form action={…}> after every action, refused or not, so a refused save used to come back with the fields empty
  * and only the error showing. This form is sent by hand instead (as InvoiceForm always was), clears itself only after
  * a save that went through, and puts the API's messages under the fields they are about.
+ *
+ * What is typed is also kept in this browser until it is saved (components/FormDrafts.tsx): a form left half filled
+ * opens again as it was left, with a note and a way to discard it.
  */
-export function ActionForm({ action, state, pending, resetOnSuccess = true, onSubmit, ref, children, ...rest }: Props) {
+export function ActionForm({ action, state, pending, resetOnSuccess = true, draft = true, drafts = [], onSubmit, ref, children, ...rest }: Props) {
   const form = useRef<HTMLFormElement | null>(null);
   const sent = useRef(false);
   const latest = useRef<unknown>(state);
   const wasPending = useRef(false);
+  const fields = useFormDraft(form, { enabled: draft });
+  const all = [fields, ...drafts];
+  const kept = {
+    restoredAt: all.find((d) => d.restoredAt !== null)?.restoredAt ?? null,
+    discard: () => all.forEach((d) => d.discard()),
+    forget: () => all.forEach((d) => d.forget()),
+    sending: (on: boolean) => all.forEach((d) => d.sending(on)),
+  };
 
   useEffect(() => {
     latest.current = state;
@@ -37,6 +53,7 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, onSu
     if (pending !== undefined) wasPending.current = pending;
     if (!done || !sent.current) return;
     sent.current = false;
+    kept.sending(false);
     const el = form.current;
     if (!el) return;
     const s = latest.current as FormState | undefined;
@@ -45,6 +62,8 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, onSu
       return;
     }
     if (resetOnSuccess) el.reset();
+    kept.forget(); // saved: nothing is unfinished any more
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending, state, resetOnSuccess]);
 
   const setRef = (el: HTMLFormElement | null) => {
@@ -57,6 +76,7 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, onSu
     <form
       {...rest}
       ref={setRef}
+      data-action-form=""
       // Kept on the form so it is sent the plain way before the page's JavaScript has loaded. Once it has, onSubmit
       // sends it and prevents the default, and React then starts no reset of its own.
       action={action}
@@ -67,9 +87,11 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, onSu
         e.preventDefault();
         const data = new FormData(e.currentTarget, (e.nativeEvent as unknown as SubmitEvent).submitter);
         sent.current = true;
+        kept.sending(true);
         startTransition(() => action(data));
       }}
     >
+      <DraftNotice at={kept.restoredAt} onDiscard={kept.discard} />
       {children}
     </form>
   );
