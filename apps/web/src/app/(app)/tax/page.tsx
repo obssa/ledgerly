@@ -1,3 +1,4 @@
+import { periodQuery } from "@/lib/periodParams";
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { CLOSED_RANGE_PRESETS } from "@/lib/periods";
@@ -26,7 +27,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
   return (
     <>
       <PageTitle title="Tax centre" />
-      <Segmented label="Return" items={KINDS.map(([v, l]) => ({ key: v, href: v === "vat" ? "/tax" : `/tax?kind=${v}`, label: l, active: kind === v }))} />
+      <Segmented label="Return" items={KINDS.map(([v, l]) => ({ key: v, href: `/tax?${new URLSearchParams({ ...(v === "vat" ? {} : { kind: v }), ...periodQuery(period.picked) })}`, label: l, active: kind === v }))} />
       {!centre ? (
         <p className="text-[14px] text-muted">
           {kind === "tot" ? <>This company has no turnover tax: add a TOT rate under Tax rates if your country has one (your tax adviser confirms the rate). <a href="/tax" className="font-semibold text-brand hover:underline">Back to VAT</a></> : "Not available in the demo, or for your role."}

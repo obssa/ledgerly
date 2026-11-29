@@ -69,7 +69,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   const group = pickAgeGroup(q);
   const custom = q.cols || q.customize === "1";
   const keep: Record<string, string | undefined> = {
-    as_of: at.asOf, view: detail ? "detail" : undefined,
+    as_of: at.asOf, range: at.picked.preset, view: detail ? "detail" : undefined,
     interval: periods.interval !== 30 ? String(periods.interval) : undefined, periods: periods.periods !== 4 ? String(periods.periods) : undefined,
     ...(detail ? { group: group !== "age" ? group : undefined, cols: custom ? cols.join(",") : undefined } : compareQuery(cmp.slots, diff)),
     ...dims,

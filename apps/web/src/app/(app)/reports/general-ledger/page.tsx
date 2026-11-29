@@ -4,7 +4,7 @@ import { rangeLabel } from "@/lib/periods";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
-import { exportPeriod } from "@/lib/periodParams";
+import { exportPeriod, OPEN_FROM, OPEN_TO } from "@/lib/periodParams";
 import { Card, PageTitle } from "@/components/ui";
 import { getChart, getDimensions, getGeneralLedger, getReportPeriod, getDateFormatter } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
@@ -115,7 +115,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
               <thead><tr>{cols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{def(c).label}</th>)}</tr></thead>
               <tbody>
                 <tr className="font-semibold">{cols.map((c, i) => (
-                  <td key={c} className={align(c)}>{c === "balance" ? <Balance value={a.opening} /> : c === "foreign_balance" && a.foreign_opening ? formatAmount(a.foreign_opening) : c === "currency" && a.currency ? a.currency : i === 0 ? `Brought forward at ${fmtDate(gl.from)}` : ""}</td>
+                  <td key={c} className={align(c)}>{c === "balance" ? <Balance value={a.opening} /> : c === "foreign_balance" && a.foreign_opening ? formatAmount(a.foreign_opening) : c === "currency" && a.currency ? a.currency : i === 0 ? (gl.from <= OPEN_FROM ? "Brought forward" : `Brought forward at ${fmtDate(gl.from)}`) : ""}</td>
                 ))}</tr>
                 {a.lines.map((l) => {
                   const r = glRow(l);
@@ -126,7 +126,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
                 <tr className="border-t-2 border-ink font-bold">{cols.map((c, i) => (
                   <td key={c} className={align(c)}>
                     {c === "balance" ? <Balance value={a.closing} /> : c === "debit" ? formatAmount(a.debits) : c === "credit" ? formatAmount(a.credits)
-                      : c === "amount" ? formatAmount(net(a.debits, a.credits)) : c === "foreign_balance" && a.foreign_closing ? formatAmount(a.foreign_closing) : c === "currency" && a.currency ? a.currency : i === 0 ? `Balance at ${fmtDate(gl.to)}` : ""}
+                      : c === "amount" ? formatAmount(net(a.debits, a.credits)) : c === "foreign_balance" && a.foreign_closing ? formatAmount(a.foreign_closing) : c === "currency" && a.currency ? a.currency : i === 0 ? (gl.to >= OPEN_TO ? "Balance" : `Balance at ${fmtDate(gl.to)}`) : ""}
                   </td>
                 ))}</tr>
               </tfoot>

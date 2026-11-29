@@ -1622,7 +1622,8 @@ export async function getTrialBalance(asOf: string, dims: Dims = {}): Promise<Tr
  * What report periods are worked out from: the company's today (its time zone), its calendar, its fiscal year start
  * and fiscal years. One settings request; a role that may not read the settings gets the fiscal years alone.
  */
-export async function getPeriodContext(): Promise<PeriodContext> {
+/** The company's today, calendar, fiscal year and date format; read once per request (the page and its filters). */
+export const getPeriodContext = cache(async (): Promise<PeriodContext> => {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, fiscalStartMonth: demoCompanySettings.fiscal_year_start_month, fiscalYears: demoCompanySettings.fiscal_years, dateFormat: pickDateFormat(demoCompanySettings.date_format) };
   try {
@@ -1634,7 +1635,7 @@ export async function getPeriodContext(): Promise<PeriodContext> {
     const first = years.data[0]?.starts_on;
     return { today: todayIn(), calendar: "gregorian", fiscalStartMonth: first ? Number(first.slice(5, 7)) : 1, fiscalYears: years.data, dateFormat: DEFAULT_DATE_PREFS.dateFormat };
   }
-}
+});
 
 type Query = Record<string, string | string[] | undefined>;
 

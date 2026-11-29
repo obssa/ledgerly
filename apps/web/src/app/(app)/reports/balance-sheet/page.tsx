@@ -37,7 +37,7 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   const foreign = new Map((bs ? [...bs.sections.assets, ...bs.sections.liabilities, ...bs.sections.equity] : []).filter((r) => r.currency).map((r) => [r.code, r]));
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
-  const params = { as_of: asOf, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims };
+  const params = { as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims };
 
   return (
     <>

@@ -148,3 +148,13 @@ describe("words for a period", () => {
     expect(matchRange({ from: "2026-10-02", to: "2026-10-31" }, greg)).toBe("custom");
   });
 });
+
+describe("the dates at the end of this period (As of)", () => {
+  it("end of this month, quarter, year and fiscal year, and of the last fiscal quarter", () => {
+    expect(resolveAsOf("end_of_this_month", greg)).toBe("2026-11-30");
+    expect(resolveAsOf("end_of_this_quarter", greg)).toBe("2026-12-31");
+    expect(resolveAsOf("end_of_this_year", greg)).toBe("2026-12-31");
+    expect(resolveAsOf("end_of_this_fiscal_year", greg)).toBe("2027-06-30");
+    expect(resolveAsOf("end_of_last_fiscal_quarter", greg)).toBe("2026-09-30");
+  });
+});

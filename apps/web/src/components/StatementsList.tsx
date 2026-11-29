@@ -33,8 +33,10 @@ export async function StatementsList({ side, q }: { side: "customer" | "supplier
   const type = (STATEMENT_TYPES.find((t) => t.value === one(q.type))?.value ?? "balance_forward") as StatementType;
   const who = (["balance", "overdue", "all"] as const).find((w) => w === one(q.who)) ?? "balance";
   const contactId = one(q.contact_id) && /^[0-9a-f-]{36}$/i.test(one(q.contact_id)!) ? one(q.contact_id) : undefined;
+  // A period with no end (All dates, Since 30 days ago) ends today: the statement ages what is owed now, not in 2999.
+  const to = period.picked.to ?? period.ctx.today;
   const [data, choices] = await Promise.all([
-    getContactStatements(side, { type, from: period.from, to: period.to, who, ...(contactId ? { contact_id: contactId } : {}) }),
+    getContactStatements(side, { type, from: period.from, to, who, ...(contactId ? { contact_id: contactId } : {}) }),
     payable ? getSupplierChoices() : getCustomerChoices(),
   ]);
   const party = payable ? "supplier" : "customer";
@@ -72,7 +74,7 @@ export async function StatementsList({ side, q }: { side: "customer" | "supplier
       </DateRangeFilter>
 
       {!payable && statements.length > 0 && (
-        <EmailStatements ids={statements.map((s) => s.contact.id)} type={type} from={period.from} to={period.to}
+        <EmailStatements ids={statements.map((s) => s.contact.id)} type={type} from={period.from} to={to}
           withEmail={statements.filter((s) => s.contact.email).length} />
       )}
       {data?.more && <p role="status" className="mb-3 text-[13px] text-muted">The first 100 are shown: choose a {party}, or overdue only, to see the rest.</p>}

@@ -58,3 +58,12 @@ describe("which date an as-of report shows", () => {
     expect(pickAsOf({ as_of: "2026-09-30" }, ethiopian).asOf).toBe("2026-09-30");
   });
 });
+
+describe("a period typed the wrong way round", () => {
+  it("is read the right way round, never sent to the API backwards", () => {
+    expect(pickRange({ range: "custom", from: "2026-11-30", to: "2026-11-01" }, ctx, "this_month")).toEqual({ preset: "custom", from: "2026-11-01", to: "2026-11-30" });
+  });
+  it("a date of a new As-of preset in a link is named after it", () => {
+    expect(pickAsOf({ as_of: "2026-11-30" }, ctx).preset).toBe("end_of_this_month");
+  });
+});

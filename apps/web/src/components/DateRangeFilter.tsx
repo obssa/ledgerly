@@ -1,5 +1,6 @@
-import { DateInput } from "./DateInput";
 import { AS_OF_PRESETS, RANGE_PRESETS, type AsOfPreset, type RangePreset } from "@/lib/periods";
+import { getPeriodContext } from "@/lib/data";
+import { PeriodForm } from "./PeriodForm";
 
 type Keep = Record<string, string | string[] | undefined>;
 
@@ -17,10 +18,11 @@ function Kept({ keep, fields = [] }: { keep?: Keep; fields?: string[] }) {
 
 /**
  * The report period, as QuickBooks offers it: a preset (All dates, This month to date, Last fiscal year, Since 30
- * days ago …) or Custom dates. A plain GET form, so it works without JavaScript; `shown` tells the server which preset
- * the page was showing, so typed dates count as Custom and a newly picked preset wins (lib/periodParams.ts).
+ * days ago …) or Custom dates. Picking a preset fills its dates, typing a date makes it Custom (components/PeriodForm);
+ * underneath a plain GET form, so it works without JavaScript; `shown` tells the server which preset the page was
+ * showing, so typed dates count as Custom and a newly picked preset wins (lib/periodParams.ts).
  */
-export function DateRangeFilter({ picked, keep, fields, allowed, label = "Report period", button = "Run report", children }: {
+export async function DateRangeFilter({ picked, keep, fields, allowed, label = "Report period", button = "Run report", children }: {
   picked: { preset: RangePreset; from: string | null; to: string | null };
   keep?: Keep;
   /** Names of the fields passed as children, so they are not also kept as hidden inputs. */
@@ -30,31 +32,17 @@ export function DateRangeFilter({ picked, keep, fields, allowed, label = "Report
   button?: string;
   children?: React.ReactNode;
 }) {
-  const presets = RANGE_PRESETS.filter((p) => !allowed || allowed.includes(p.key));
-  const groups = [...new Set(presets.map((p) => p.group))];
+  const ctx = await getPeriodContext();
+  const options = RANGE_PRESETS.filter((p) => !allowed || allowed.includes(p.key)).map((p) => ({ key: p.key, label: p.label, group: p.group }));
   return (
-    <form className="mb-4 flex flex-wrap items-end gap-2.5 print:hidden" aria-label={label}>
-      <Kept keep={keep} fields={fields} />
-      <input type="hidden" name="shown" value={picked.preset} />
-      <div>
-        <label className="field-label" htmlFor="range">{label}</label>
-        <select className="field" id="range" name="range" defaultValue={picked.preset}>
-          {groups.map((g) => {
-            const options = presets.filter((p) => p.group === g).map((p) => <option key={p.key} value={p.key}>{p.label}</option>);
-            return g ? <optgroup key={g} label={g}>{options}</optgroup> : options;
-          })}
-        </select>
-      </div>
-      <div><label className="field-label" htmlFor="from">From</label><DateInput plain className="field !w-[150px]" id="from" name="from" defaultValue={picked.from ?? ""} /></div>
-      <div><label className="field-label" htmlFor="to">To</label><DateInput plain className="field !w-[150px]" id="to" name="to" defaultValue={picked.to ?? ""} /></div>
+    <PeriodForm kind="range" options={options} picked={picked} ctx={ctx} label={label} button={button} kept={<Kept keep={keep} fields={fields} />}>
       {children}
-      <button type="submit" className="btn">{button}</button>
-    </form>
+    </PeriodForm>
   );
 }
 
-/** A report at one date: Today, End of last month, End of last fiscal year … or a date of your own. */
-export function AsOfFilter({ picked, keep, fields, label = "As of", button = "Run report", children }: {
+/** A report at one date: Today, End of last month, End of this quarter … or a date of your own. */
+export async function AsOfFilter({ picked, keep, fields, label = "As of", button = "Run report", children }: {
   picked: { preset: AsOfPreset; asOf: string };
   keep?: Keep;
   fields?: string[];
@@ -62,19 +50,11 @@ export function AsOfFilter({ picked, keep, fields, label = "As of", button = "Ru
   button?: string;
   children?: React.ReactNode;
 }) {
+  const ctx = await getPeriodContext();
   return (
-    <form className="mb-4 flex flex-wrap items-end gap-2.5 print:hidden" aria-label={label}>
-      <Kept keep={keep} fields={fields} />
-      <input type="hidden" name="shown" value={picked.preset} />
-      <div>
-        <label className="field-label" htmlFor="range">{label}</label>
-        <select className="field" id="range" name="range" defaultValue={picked.preset}>
-          {AS_OF_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
-        </select>
-      </div>
-      <div><label className="field-label" htmlFor="as_of">Date</label><DateInput plain className="field !w-[150px]" id="as_of" name="as_of" defaultValue={picked.asOf} /></div>
+    <PeriodForm kind="as_of" options={AS_OF_PRESETS.map((p) => ({ key: p.key, label: p.label }))} picked={{ preset: picked.preset, asOf: picked.asOf }} ctx={ctx}
+      label={label} button={button} kept={<Kept keep={keep} fields={fields} />}>
       {children}
-      <button type="submit" className="btn">{button}</button>
-    </form>
+    </PeriodForm>
   );
 }
