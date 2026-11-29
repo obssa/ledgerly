@@ -46,7 +46,7 @@ export function NewBankAccount({ currencies }: { currencies: string[] }) {
       <Field name="bank_details.account_number" label="Account number" invalid={bad("bank_details")} />
       <Field name="bank_details.branch" label="Branch" />
       <Field name="bank_details.provider" label="Wallet provider" hint="telebirr, M-PESA, CBE Birr" />
-      <Field name="bank_details.wallet_number" label="Wallet number" />
+      <Field name="bank_details.wallet_number" label="Wallet number" type="tel" />
       <div className="col-span-full"><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Opening…" : "Open account"}</button></div>
     </ActionForm>
   );
@@ -64,7 +64,7 @@ export function EditBankAccount({ account }: { account: BankAccount }) {
       <Field name="bank_details.account_number" label="Account number" defaultValue={d.account_number ?? ""} />
       <Field name="bank_details.branch" label="Branch" defaultValue={d.branch ?? ""} />
       <Field name="bank_details.provider" label="Wallet provider" defaultValue={d.provider ?? ""} />
-      <Field name="bank_details.wallet_number" label="Wallet number" defaultValue={d.wallet_number ?? ""} />
+      <Field name="bank_details.wallet_number" label="Wallet number" type="tel" defaultValue={d.wallet_number ?? ""} />
       <p className="col-span-full text-[13px] text-muted">A change of bank details is recorded in the audit log with the old and new details.</p>
       <div className="col-span-full"><button type="submit" className="btn" disabled={pending}>Save</button></div>
     </ActionForm>

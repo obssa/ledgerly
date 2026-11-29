@@ -456,7 +456,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
     }} noValidate className="flex flex-wrap items-start gap-4">
       <input type="hidden" name="lines" value={linesJson} />
       {adding?.what === "contact" && (
-        <AddContact side={words.who} terms={terms} currencies={options.currencies} baseCurrency={options.baseCurrency} onClose={() => setAdding(null)}
+        <AddContact side={words.who} terms={terms} currencies={options.currencies} baseCurrency={options.baseCurrency} country={options.country} onClose={() => setAdding(null)}
           onAdded={(c) => {
             setContacts((cs) => [...cs, c].sort((a, b) => a.name.localeCompare(b.name)));
             chooseContact(c);

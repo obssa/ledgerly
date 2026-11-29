@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Support\Website;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Models\Account;
@@ -132,7 +133,7 @@ final class CustomerController extends Controller
             'tax_id' => ['sometimes', 'nullable', 'string', 'max:30'],
             'email' => ['sometimes', 'nullable', 'email', 'max:190'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
-            'website' => ['sometimes', 'nullable', 'url', 'max:200'],
+            'website' => Website::rules(), // optional; "example.com" is fine
             'currency' => ['sometimes', 'nullable', Rule::in(Currency::all())],
             'payment_terms_days' => ['sometimes', 'integer', 'between:0,365'],
             ...self::termsRules(),

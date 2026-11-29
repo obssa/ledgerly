@@ -1,4 +1,5 @@
 "use client";
+import { PhoneInput } from "@/components/PhoneInput";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 import { formatDate, todayIn } from "@/lib/dates";
@@ -9,7 +10,7 @@ import { useActionState, useId, useState, type ReactNode } from "react";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
 import type { CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
-import { INDUSTRIES } from "@/lib/countries";
+import { INDUSTRIES, dialOf } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN } from "@/lib/settings";
@@ -43,7 +44,7 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
   const locked = (name: string) => !editable || settings.locked_fields.includes(name);
   const bad = (name: string) => Boolean(state?.fields?.[name]);
 
-  const field = (name: keyof CompanySettings, label: string, opts: { type?: string; required?: boolean; hint?: string } = {}) => (
+  const field = (name: keyof CompanySettings, label: string, opts: { type?: string; required?: boolean; hint?: string; dial?: string } = {}) => (
     <TextField key={name} name={name} label={label} defaultValue={(settings[name] as string | null) ?? ""} disabled={locked(name)} invalid={bad(name)} {...opts} />
   );
 
@@ -66,9 +67,9 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
         </Select>
         {field("tin", settings.options.tax_id_label)}
         {field("vat_number", "VAT registration number")}
-        {field("phone", "Phone", { type: "tel" })}
+        {field("phone", "Phone", { type: "tel", dial: dialOf(settings.country_code) })}
         {field("email", "Company email", { type: "email" })}
-        {field("website", "Website", { type: "url" })}
+        {field("website", "Website", { type: "url", hint: "For example example.com" })}
         {field("address_line1", "Address")}
         {field("address_line2", "Address, second line")}
         {field("city", "City")}
@@ -562,14 +563,16 @@ function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
   );
 }
 
-function TextField({ name, label, type = "text", defaultValue = "", required, disabled, invalid, hint }: {
+function TextField({ name, label, type = "text", defaultValue = "", required, disabled, invalid, hint, dial }: {
   name: string; label: string; type?: string; defaultValue?: string; required?: boolean; disabled?: boolean; invalid?: boolean; hint?: string;
+  /** A phone's country calling code ("251"): the field starts with it. */
+  dial?: string;
 }) {
   const id = useId();
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
-      {type === "date" ? <DateInput className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} defaultValue={defaultValue} required={required} disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} /> : (
+      {type === "tel" && !disabled ? <PhoneInput id={id} name={name} dial={dial} defaultValue={defaultValue} required={required} invalid={invalid} /> : type === "date" ? <DateInput className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} defaultValue={defaultValue} required={required} disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} /> : (
         <input
         className={`field ${invalid ? "!border-bad" : ""}`}
         id={id}

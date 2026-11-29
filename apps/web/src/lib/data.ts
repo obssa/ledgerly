@@ -439,6 +439,8 @@ export interface InvoiceOptions {
   taxRates: { id: string; code: string; name: string; rate: string }[];
   currencies: string[];
   baseCurrency: string;
+  /** The company's country (ISO code): a contact added on the form is from there until another is picked. */
+  country?: string;
   /** Manual numbering: the number is typed from the invoice book. */
   manualNumbers: boolean;
   /** Each kind's numbering: the next number in the sequence, and whether a person may type their own (108). */
@@ -513,6 +515,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
+      country: await getCompanyCountry(),
       manualNumbers: numbering.data.find((n) => n.doc_type === numberedAs)?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(saleItemOption),
@@ -550,6 +553,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
+      country: await getCompanyCountry(),
       manualNumbers: numbering.data.find((n) => n.doc_type === "bill")?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(purchaseItemOption),
@@ -1248,6 +1252,7 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
         .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
+      country: await getCompanyCountry(),
       demo: false,
     };
   });
@@ -1286,6 +1291,7 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
         .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
+      country: await getCompanyCountry(),
       advice,
       demo: false,
     };
@@ -1821,6 +1827,22 @@ export interface ShellContext {
 
 /** The company being worked on, and who is signed in, for the app shell. */
 /** Today in the company's time zone: the same date the API takes as today (CurrentCompany::today()). */
+/**
+ * The company's country (ISO code), for forms: a new customer's or supplier's country until another is picked, and the
+ * phone's calling code. From the company list every member can read; undefined when it cannot be had.
+ */
+export async function getCompanyCountry(): Promise<string | undefined> {
+  await connection();
+  if (isDemoMode()) return demoCompanySettings.country_code;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return undefined;
+  try {
+    return (await companiesOf(token)).data.find((c) => c.id === companyId)?.country_code;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getCompanyToday(): Promise<string> {
   return (await getCompanyDay()).today;
 }

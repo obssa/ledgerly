@@ -41,11 +41,13 @@ final class ImportController extends Controller
         'customers' => ['customer' => 'name', 'customer_name' => 'name', 'display_name' => 'name', 'full_name' => 'name', 'company_name' => 'name', 'ledger_name' => 'name', 'phone_number' => 'phone', 'telephone' => 'phone', 'mobile' => 'phone', 'e_mail' => 'email', 'email_address' => 'email', 'tax_registration_number' => 'tax_id', 'tax_number' => 'tax_id', 'vat_reg_no' => 'tax_id', 'vat_registration_number' => 'tax_id', 'vat_number' => 'tax_id', 'billing_address' => 'address.line1', 'billing_street' => 'address.line1', 'billing_city' => 'address.city', 'billing_state' => 'address.region', 'billing_zip' => 'address.postal_code', 'street1' => 'address.line1', 'street2' => 'address.line2', 'town' => 'address.city', 'county' => 'address.region', 'state' => 'address.region', 'post_code' => 'address.postal_code', 'postcode' => 'address.postal_code', 'pin_code' => 'address.postal_code', 'payment_terms' => 'payment_terms_days', 'credit_terms' => 'payment_terms_days', 'name' => 'name', 'tax_id' => 'tax_id', 'tin' => 'tax_id', 'email' => 'email', 'phone' => 'phone', 'website' => 'website',
             'currency' => 'currency', 'payment_terms_days' => 'payment_terms_days', 'terms' => 'payment_terms_days', 'credit_limit' => 'credit_limit',
             'notes' => 'notes', 'address' => 'address.line1', 'address_line1' => 'address.line1', 'address_line2' => 'address.line2',
-            'city' => 'address.city', 'region' => 'address.region', 'postal_code' => 'address.postal_code'],
+            'city' => 'address.city', 'region' => 'address.region', 'postal_code' => 'address.postal_code',
+            'country' => 'address.country', 'country_code' => 'address.country', 'billing_country' => 'address.country'],
         'suppliers' => ['vendor' => 'name', 'vendor_name' => 'name', 'supplier' => 'name', 'supplier_name' => 'name', 'display_name' => 'name', 'full_name' => 'name', 'company_name' => 'name', 'ledger_name' => 'name', 'phone_number' => 'phone', 'telephone' => 'phone', 'mobile' => 'phone', 'e_mail' => 'email', 'email_address' => 'email', 'tax_registration_number' => 'tax_id', 'tax_number' => 'tax_id', 'vat_reg_no' => 'tax_id', 'vat_registration_number' => 'tax_id', 'vat_number' => 'tax_id', 'billing_address' => 'address.line1', 'billing_street' => 'address.line1', 'billing_city' => 'address.city', 'billing_state' => 'address.region', 'billing_zip' => 'address.postal_code', 'street1' => 'address.line1', 'street2' => 'address.line2', 'town' => 'address.city', 'county' => 'address.region', 'state' => 'address.region', 'post_code' => 'address.postal_code', 'postcode' => 'address.postal_code', 'pin_code' => 'address.postal_code', 'payment_terms' => 'payment_terms_days', 'credit_terms' => 'payment_terms_days', 'name' => 'name', 'tax_id' => 'tax_id', 'tin' => 'tax_id', 'email' => 'email', 'phone' => 'phone', 'website' => 'website',
             'currency' => 'currency', 'payment_terms_days' => 'payment_terms_days', 'terms' => 'payment_terms_days', 'notes' => 'notes',
             'address' => 'address.line1', 'address_line1' => 'address.line1', 'address_line2' => 'address.line2', 'city' => 'address.city',
-            'region' => 'address.region', 'postal_code' => 'address.postal_code'],
+            'region' => 'address.region', 'postal_code' => 'address.postal_code',
+            'country' => 'address.country', 'country_code' => 'address.country', 'billing_country' => 'address.country'],
         'items' => ['product/service_name' => 'name', 'product/service' => 'name', 'item_name' => 'name', 'item' => 'name', 'stock_item' => 'name', 'item_code' => 'sku', 'stock_code' => 'sku', 'sales_price_/_rate' => 'sale_price', 'sales_price' => 'sale_price', 'selling_price' => 'sale_price', 'rate' => 'sale_price', 'purchase_cost' => 'purchase_price', 'cost_price' => 'purchase_price', 'item_type' => 'type', 'name' => 'name', 'sku' => 'sku', 'code' => 'sku', 'type' => 'type', 'unit' => 'unit', 'sale_price' => 'sale_price', 'price' => 'sale_price',
             'purchase_price' => 'purchase_price', 'cost' => 'purchase_price', 'reorder_point' => 'reorder_point', 'authority_item_code' => 'authority_item_code'],
         // The chart: a parent is named by its code, above its accounts in the file.
@@ -153,6 +155,10 @@ final class ImportController extends Controller
                     if ($field === 'payment_terms_days' && ! ctype_digit($value)) {
                         // 096: terms as other books write them: "Net 30", "30 days", "Due on receipt".
                         $value = preg_match('/(\d+)/', $value, $m) ? $m[1] : (preg_match('/receipt|immediate|cash/i', $value) ? '0' : $value);
+                    }
+                    if ($field === 'address.country') {
+                        // A country by its code or its English name ("KE", "Kenya"); anything else is refused by the row's check.
+                        $value = \App\Support\Countries::find($value) ?? $value;
                     }
                     if (in_array($field, self::NUMERIC, true)) {
                         $value = str_replace([',', ' '], '', $value);

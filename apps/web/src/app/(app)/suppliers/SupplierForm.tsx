@@ -1,7 +1,10 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
-import { useActionState, useId } from "react";
+import { useActionState, useId, useState } from "react";
+import { CountrySelect } from "@/components/CountrySelect";
+import { PhoneInput } from "@/components/PhoneInput";
+import { dialOf } from "@/lib/countries";
 import { AccountSelect } from "@/components/QuickAdd";
 import { TermsSelect } from "@/components/TermsSelect";
 import type { PaymentTerm, Supplier } from "@/lib/api";
@@ -18,16 +21,21 @@ function Message({ state }: { state: FormState | undefined }) {
 }
 
 /** New supplier (no `supplier`) or edit. Read-only when the role cannot edit; the API checks again. */
-export function SupplierForm({ supplier, accounts, readOnly = false, terms = [], canAddAccount = false }: {
+export function SupplierForm({ supplier, accounts, readOnly = false, terms = [], canAddAccount = false, companyCountry }: {
   supplier?: Supplier; accounts: { id: string; code: string; name: string }[]; readOnly?: boolean;
   terms?: PaymentTerm[];
   /** QuickBooks' "+ Add new" in the account list (not in the demo). */
   canAddAccount?: boolean;
+  /** The company's own country: a new supplier's, until another is picked, and the phone's code without one. */
+  companyCountry?: string;
 }) {
   const [state, action, pending] = useActionState(supplier ? saveSupplier : createSupplier, undefined);
   const bad = (name: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === name || k.startsWith(`${name}.`)));
   const v = (name: keyof Supplier) => (supplier?.[name] as string | null | undefined) ?? "";
   const payout = supplier?.payout ?? {};
+  const [country, setCountry] = useState(supplier ? (supplier.address?.country ?? "") : (companyCountry ?? ""));
+  const dial = dialOf(country || companyCountry);
+  const phoneId = useId(), walletId = useId();
 
   return (
     <ActionForm action={action} state={state} pending={pending}>
@@ -38,7 +46,11 @@ export function SupplierForm({ supplier, accounts, readOnly = false, terms = [],
         <Field name="name" label="Name" defaultValue={v("name")} required invalid={bad("name")} />
         <Field name="tax_id" label="Tax ID (TIN)" defaultValue={v("tax_id")} invalid={bad("tax_id")} />
         <Field name="email" label="Email" type="email" defaultValue={v("email")} invalid={bad("email")} />
-        <Field name="phone" label="Phone" type="tel" defaultValue={v("phone")} invalid={bad("phone")} />
+        <div>
+          <label className="field-label" htmlFor={phoneId}>Phone</label>
+          <PhoneInput id={phoneId} name="phone" dial={dial} defaultValue={v("phone")} invalid={bad("phone")} />
+        </div>
+        <Field name="website" label="Website" type="url" defaultValue={v("website")} invalid={bad("website")} placeholder="example.com" />
         <TermsSelect terms={terms} value={supplier?.payment_terms_id} days={supplier?.payment_terms_days} invalid={bad("payment_terms_id")} />
         <div>
           <label className="field-label" htmlFor="currency">Bill currency</label>
@@ -59,16 +71,25 @@ export function SupplierForm({ supplier, accounts, readOnly = false, terms = [],
         <Field name="payout.account_name" label="Account name" defaultValue={payout.account_name ?? ""} invalid={bad("payout.account_name")} />
         <Field name="payout.account_number" label="Account number" defaultValue={payout.account_number ?? ""} invalid={bad("payout.account_number")} />
         <Field name="payout.mobile_money_provider" label="Mobile money" defaultValue={payout.mobile_money_provider ?? ""} hint="For example telebirr or M-PESA" />
-        <Field name="payout.mobile_money_number" label="Wallet number" type="tel" defaultValue={payout.mobile_money_number ?? ""} invalid={bad("payout.mobile_money_number")} />
+        <div>
+          <label className="field-label" htmlFor={walletId}>Wallet number</label>
+          <PhoneInput id={walletId} name="payout.mobile_money_number" dial={dial} defaultValue={payout.mobile_money_number ?? ""} invalid={bad("payout.mobile_money_number")} />
+        </div>
       </fieldset>
       <p className="mt-2 text-[13px] text-muted">A change here is recorded in the audit log with the old and new details.</p>
 
       <h3 className="mb-3 mt-6 text-[15px] font-bold">Address</h3>
       <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-[18px]">
         <legend className="sr-only">Address</legend>
-        <Field name="address.line1" label="Address" defaultValue={supplier?.address?.line1 ?? ""} />
-        <Field name="address.city" label="City" defaultValue={supplier?.address?.city ?? ""} />
-        <Field name="address.country" label="Country code" defaultValue={supplier?.address?.country ?? ""} hint="Two letters, e.g. ET" invalid={bad("address")} />
+        <Field name="address.line1" label="Address" defaultValue={supplier?.address?.line1 ?? ""} invalid={bad("address.line1")} />
+        <Field name="address.line2" label="Address line 2" defaultValue={supplier?.address?.line2 ?? ""} invalid={bad("address.line2")} />
+        <Field name="address.city" label="City" defaultValue={supplier?.address?.city ?? ""} invalid={bad("address.city")} />
+        <Field name="address.region" label="Region" defaultValue={supplier?.address?.region ?? ""} invalid={bad("address.region")} />
+        <Field name="address.postal_code" label="Postal code" defaultValue={supplier?.address?.postal_code ?? ""} invalid={bad("address.postal_code")} />
+        <div>
+          <label className="field-label" htmlFor="address_country">Country</label>
+          <CountrySelect id="address_country" name="address.country" value={country} onChange={setCountry} invalid={bad("address.country")} />
+        </div>
       </fieldset>
 
       <fieldset disabled={readOnly} className="mt-6">
@@ -105,14 +126,14 @@ export function ArchiveSupplier({ supplier }: { supplier: Supplier }) {
   );
 }
 
-function Field({ name, label, type = "text", defaultValue = "", required, invalid, hint }: {
-  name: string; label: string; type?: string; defaultValue?: string; required?: boolean; invalid?: boolean; hint?: string;
+function Field({ name, label, type = "text", defaultValue = "", required, invalid, hint, placeholder }: {
+  name: string; label: string; type?: string; defaultValue?: string; required?: boolean; invalid?: boolean; hint?: string; placeholder?: string;
 }) {
   const id = useId();
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
-      <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} type={type} defaultValue={defaultValue} required={required}
+      <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} type={type} defaultValue={defaultValue} required={required} placeholder={placeholder}
         aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} />
       {hint && <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>

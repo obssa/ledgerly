@@ -4,7 +4,9 @@ import { DateInput } from "@/components/DateInput";
 import { useActionState, useEffect, useRef, useState, startTransition } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { createCompany, resendVerification, saveOnboardingDraft } from "@/app/(auth)/actions";
-import { COUNTRIES, INDUSTRIES } from "@/lib/countries";
+import { INDUSTRIES, countryOf, dialOf, taxIdOf } from "@/lib/countries";
+import { CountrySelect } from "@/components/CountrySelect";
+import { PhoneInput } from "@/components/PhoneInput";
 import { CURRENCIES } from "@/lib/decimal";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
 
@@ -42,6 +44,16 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
 
   const d = (name: string): string | undefined => draft[name];
   const month = Number(d("fiscal_year_start_month") ?? 7);
+  // The currency, the phone's code and the tax ID's name follow the country, until the person picks a currency.
+  const [country, setCountry] = useState(d("country_code") ?? "ET");
+  const [currency, setCurrency] = useState(d("base_currency") ?? countryOf(country)?.currency ?? "ETB");
+  const [currencyPicked, setCurrencyPicked] = useState(d("base_currency") !== undefined);
+  const taxId = taxIdOf(country);
+  const pickCountry = (code: string) => {
+    setCountry(code);
+    const own = countryOf(code)?.currency;
+    if (!currencyPicked && own && (CURRENCIES as readonly string[]).includes(own)) setCurrency(own);
+  };
 
   return (
     <ActionForm ref={form} action={formAction} state={state} pending={pending} resetOnSuccess={false} className="max-w-[760px]" onChange={keep}>
@@ -72,24 +84,21 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
         <Field id="trading_name" label="Trading name" invalid={bad("trading_name")} defaultValue={d("trading_name")} />
         <div>
           <label className="field-label" htmlFor="country_code">Country</label>
-          <select className="field" id="country_code" name="country_code" defaultValue={d("country_code") ?? "ET"} required aria-describedby="country_help">
-            <optgroup label="With local taxes and e-invoicing">
-              {COUNTRIES.filter((c) => c.localised).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-            </optgroup>
-            <optgroup label="All other countries (you enter your own tax rates)">
-              {COUNTRIES.filter((c) => !c.localised).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-            </optgroup>
-          </select>
+          <CountrySelect id="country_code" name="country_code" value={country} onChange={pickCountry} required grouped empty={null} invalid={bad("country_code")} />
           <p id="country_help" className="mt-1.5 text-[13px] text-muted">Books follow IFRS for SMEs in every country.</p>
         </div>
         <div>
           <label className="field-label" htmlFor="base_currency">Currency of your books</label>
-          <select className="field" id="base_currency" name="base_currency" defaultValue={d("base_currency") ?? "ETB"} required>
+          <select className="field" id="base_currency" name="base_currency" value={currency} required
+            onChange={(e) => { setCurrency(e.target.value); setCurrencyPicked(true); }}>
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <Field id="tin" label="Tax ID (TIN)" invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} />
-        <Field id="phone" label="Phone" type="tel" invalid={bad("phone")} defaultValue={d("phone")} maxLength={30} />
+        <Field id="tin" label={taxId.label} invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} pattern={taxId.pattern} message={taxId.message} />
+        <div>
+          <label className="field-label" htmlFor="phone">Phone</label>
+          <PhoneInput id="phone" name="phone" dial={dialOf(country)} defaultValue={d("phone")} invalid={bad("phone")} />
+        </div>
         <Field id="email" label="Company email" type="email" invalid={bad("email")} defaultValue={d("email")} maxLength={190} />
         <Field id="website" label="Website" type="url" invalid={bad("website")} defaultValue={d("website")} placeholder="example.com" maxLength={200} />
         <FiscalStartFields calendars={["gregorian", "ethiopian"]} defaultCalendar={d("calendar") === "ethiopian" ? "ethiopian" : "gregorian"}
@@ -140,14 +149,16 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
   );
 }
 
-function Field({ id, label, type = "text", required, invalid, defaultValue, placeholder, maxLength = 200 }: {
+function Field({ id, label, type = "text", required, invalid, defaultValue, placeholder, maxLength = 200, pattern, message }: {
   id: string; label: string; type?: string; required?: boolean; invalid?: boolean; defaultValue?: string; placeholder?: string; maxLength?: number;
+  /** A format the live check holds the field to, and what it says when the field is not in it. */
+  pattern?: string; message?: string;
 }) {
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
       <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={id} type={type} required={required} aria-invalid={invalid || undefined}
-        defaultValue={defaultValue} placeholder={placeholder} maxLength={maxLength} />
+        defaultValue={defaultValue} placeholder={placeholder} maxLength={maxLength} pattern={pattern} data-message={message} />
     </div>
   );
 }

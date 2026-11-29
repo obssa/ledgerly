@@ -1,7 +1,10 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
-import { useActionState, useId } from "react";
+import { useActionState, useId, useState } from "react";
+import { CountrySelect } from "@/components/CountrySelect";
+import { PhoneInput } from "@/components/PhoneInput";
+import { dialOf } from "@/lib/countries";
 import { TermsSelect } from "@/components/TermsSelect";
 import type { Customer, PaymentTerm } from "@/lib/api";
 import { EXEMPT_SHOWN } from "@/lib/customers";
@@ -16,12 +19,16 @@ function Message({ state }: { state: FormState | undefined }) {
 }
 
 /** New customer (no `customer`) or edit. Read-only when the role cannot edit; the API checks again. */
-export function CustomerForm({ customer, readOnly = false, priceLists = [], terms = [] }: {
+export function CustomerForm({ customer, readOnly = false, priceLists = [], terms = [], companyCountry }: {
   customer?: Customer; readOnly?: boolean; priceLists?: { id: string; name: string; currency: string }[]; terms?: PaymentTerm[];
+  /** The company's own country: a new customer's, until another is picked, and the phone's code without one. */
+  companyCountry?: string;
 }) {
   const [state, action, pending] = useActionState(customer ? saveCustomer : createCustomer, undefined);
   const bad = (name: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === name || k.startsWith(`${name}.`)));
   const v = (name: keyof Customer) => (customer?.[name] as string | null | undefined) ?? "";
+  const [country, setCountry] = useState(customer ? (customer.address?.country ?? "") : (companyCountry ?? ""));
+  const phoneId = useId();
 
   return (
     <ActionForm action={action} state={state} pending={pending}>
@@ -32,7 +39,11 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
         <Field name="name" label="Name" defaultValue={v("name")} required invalid={bad("name")} />
         <Field name="tax_id" label="Tax ID (TIN)" defaultValue={v("tax_id")} invalid={bad("tax_id")} />
         <Field name="email" label="Email" type="email" defaultValue={v("email")} invalid={bad("email")} />
-        <Field name="phone" label="Phone" type="tel" defaultValue={v("phone")} invalid={bad("phone")} />
+        <div>
+          <label className="field-label" htmlFor={phoneId}>Phone</label>
+          <PhoneInput id={phoneId} name="phone" dial={dialOf(country || companyCountry)} defaultValue={v("phone")} invalid={bad("phone")} />
+        </div>
+        <Field name="website" label="Website" type="url" defaultValue={v("website")} invalid={bad("website")} placeholder="example.com" />
         <TermsSelect terms={terms} value={customer?.payment_terms_id} days={customer?.payment_terms_days} invalid={bad("payment_terms_id")} />
         <Field name="credit_limit" label="Credit limit" defaultValue={customer?.credit_limit ?? ""} hint="Empty means no limit. Going over it warns, it does not block." invalid={bad("credit_limit")} />
         <div>
@@ -57,10 +68,15 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
       <h3 className="mb-3 mt-6 text-[15px] font-bold">Billing address</h3>
       <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-[18px]">
         <legend className="sr-only">Billing address</legend>
-        <Field name="address.line1" label="Address" defaultValue={customer?.address?.line1 ?? ""} />
-        <Field name="address.city" label="City" defaultValue={customer?.address?.city ?? ""} />
-        <Field name="address.region" label="Region" defaultValue={customer?.address?.region ?? ""} />
-        <Field name="address.country" label="Country code" defaultValue={customer?.address?.country ?? ""} hint="Two letters, e.g. ET" invalid={bad("address")} />
+        <Field name="address.line1" label="Address" defaultValue={customer?.address?.line1 ?? ""} invalid={bad("address.line1")} />
+        <Field name="address.line2" label="Address line 2" defaultValue={customer?.address?.line2 ?? ""} invalid={bad("address.line2")} />
+        <Field name="address.city" label="City" defaultValue={customer?.address?.city ?? ""} invalid={bad("address.city")} />
+        <Field name="address.region" label="Region" defaultValue={customer?.address?.region ?? ""} invalid={bad("address.region")} />
+        <Field name="address.postal_code" label="Postal code" defaultValue={customer?.address?.postal_code ?? ""} invalid={bad("address.postal_code")} />
+        <div>
+          <SelectLabel id="address_country" label="Country" />
+          <CountrySelect id="address_country" name="address.country" value={country} onChange={setCountry} invalid={bad("address.country")} />
+        </div>
       </fieldset>
 
       <fieldset disabled={readOnly} className="mt-6">
@@ -100,14 +116,14 @@ function SelectLabel({ id, label }: { id: string; label: string }) {
   return <label className="field-label" htmlFor={id}>{label}</label>;
 }
 
-function Field({ name, label, type = "text", defaultValue = "", required, invalid, hint }: {
-  name: string; label: string; type?: string; defaultValue?: string; required?: boolean; invalid?: boolean; hint?: string;
+function Field({ name, label, type = "text", defaultValue = "", required, invalid, hint, placeholder }: {
+  name: string; label: string; type?: string; defaultValue?: string; required?: boolean; invalid?: boolean; hint?: string; placeholder?: string;
 }) {
   const id = useId();
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
-      <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} type={type} defaultValue={defaultValue} required={required}
+      <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} type={type} defaultValue={defaultValue} required={required} placeholder={placeholder}
         aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} />
       {hint && <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>

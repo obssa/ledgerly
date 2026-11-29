@@ -1,5 +1,8 @@
 "use client";
 
+import { CountrySelect } from "@/components/CountrySelect";
+import { PhoneInput } from "@/components/PhoneInput";
+import { dialOf } from "@/lib/countries";
 import Link from "@/components/Link";
 import { useEffect, useId, useRef, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -75,10 +78,13 @@ function Text({ id, name, label, state, wide, ...rest }: { id: string; name: str
 }
 
 /** A new customer (sales forms) or supplier (purchase forms): the details a document needs; the rest on their page. */
-export function AddContact({ side, terms, currencies, baseCurrency, onAdded, onClose }: {
+export function AddContact({ side, terms, currencies, baseCurrency, country: home, onAdded, onClose }: {
   side: "customer" | "supplier"; terms: PaymentTerm[]; currencies: string[]; baseCurrency: string;
+  /** The company's country: the new contact's until another is picked, and the phone's calling code. */
+  country?: string;
   onAdded: (contact: ContactOption) => void; onClose: () => void;
 }) {
+  const [country, setCountry] = useState(home ?? "");
   const [state, setState] = useState<Added<ContactOption>>();
   const [pending, start] = useTransition();
   const id = useId();
@@ -95,7 +101,11 @@ export function AddContact({ side, terms, currencies, baseCurrency, onAdded, onC
       })}>
       <Text id={`${id}-name`} name="name" label={side === "customer" ? "Customer display name" : "Supplier display name"} state={state} wide required maxLength={200} />
       <Text id={`${id}-email`} name="email" label="Email" state={state} type="email" inputMode="email" maxLength={190} />
-      <Text id={`${id}-phone`} name="phone" label="Phone" state={state} type="tel" maxLength={30} />
+      <div>
+        <label className="field-label" htmlFor={`${id}-phone`}>Phone</label>
+        <PhoneInput id={`${id}-phone`} name="phone" dial={dialOf(country || home)} invalid={Boolean(state?.fields?.phone)} />
+        {state?.fields?.phone?.[0] && <span className="mt-1 block text-[12px] text-bad">{state.fields.phone[0]}</span>}
+      </div>
       <Text id={`${id}-tin`} name="tax_id" label="TIN" state={state} maxLength={30} />
       {active.length > 0 && (
         <div>
@@ -108,6 +118,10 @@ export function AddContact({ side, terms, currencies, baseCurrency, onAdded, onC
       )}
       <Text id={`${id}-line1`} name="address.line1" label={side === "customer" ? "Billing address" : "Address"} state={state} maxLength={200} />
       <Text id={`${id}-city`} name="address.city" label="City" state={state} maxLength={100} />
+      <div>
+        <label className="field-label" htmlFor={`${id}-country`}>Country</label>
+        <CountrySelect id={`${id}-country`} name="address.country" value={country} onChange={setCountry} invalid={Boolean(state?.fields?.["address.country"])} />
+      </div>
       {currencies.length > 1 && (
         <div>
           <label className="field-label" htmlFor={`${id}-currency`}>{side === "customer" ? "Invoice currency" : "Bill currency"}</label>

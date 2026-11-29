@@ -6,9 +6,11 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Domain\Tenancy\Support\CountryPack;
 use App\Domain\Tenancy\Support\CurrentCompany;
+use App\Support\Countries;
+use App\Support\Website;
 use Illuminate\Validation\ValidationException;
 
-/** What customers and suppliers share: an address shape and a tax ID checked against the company's country. */
+/** What customers and suppliers share: an address shape, a website, and a tax ID checked against their own country. */
 trait ContactRules
 {
     /** @return array<string, list<string>> rules for one address field */
@@ -21,15 +23,33 @@ trait ContactRules
             "{$field}.city" => ['nullable', 'string', 'max:100'],
             "{$field}.region" => ['nullable', 'string', 'max:100'],
             "{$field}.postal_code" => ['nullable', 'string', 'max:20'],
-            "{$field}.country" => ['nullable', 'string', 'size:2', 'alpha'],
+            // One of the ISO countries (Countries), by its two-letter code in any case: kept upper-case (tidyContact).
+            "{$field}.country" => ['nullable', 'string', 'size:2', function (string $attribute, mixed $value, \Closure $fail): void {
+                if ($value !== null && ! Countries::isCountry((string) $value)) {
+                    $fail('Choose a country from the list.');
+                }
+            }],
         ];
     }
 
-    /** Drops empty parts of the given object fields and checks the tax ID format for the company's country. */
+    /**
+     * Drops empty parts of the given object fields, writes the website in full ("example.com" -> "https://example.com")
+     * and checks the tax ID's format for the contact's own country: a Kenyan supplier has a KRA PIN, not an Ethiopian
+     * TIN. Without an address country, the company's country is meant.
+     */
     protected static function tidyContact(array $data, CurrentCompany $current, array $objectFields): array
     {
+        foreach (['address', 'delivery_address'] as $f) {
+            if (isset($data[$f]['country']) && is_string($data[$f]['country'])) {
+                $data[$f]['country'] = strtoupper(trim($data[$f]['country']));
+            }
+        }
+        if (array_key_exists('website', $data)) {
+            $data['website'] = Website::normalise($data['website']);
+        }
         if (! empty($data['tax_id'])) {
-            $pack = CountryPack::load($current->get()->country_code);
+            $country = $data['address']['country'] ?? null;
+            $pack = CountryPack::load(is_string($country) && $country !== '' ? $country : $current->get()->country_code);
             if (! $pack->isValidTaxId($data['tax_id'])) {
                 throw ValidationException::withMessages(['tax_id' => ["The {$pack->taxIdLabel} format is not valid for this country."]]);
             }
