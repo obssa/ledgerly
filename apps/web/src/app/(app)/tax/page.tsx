@@ -4,6 +4,7 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { CLOSED_RANGE_PRESETS } from "@/lib/periods";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill, Segmented } from "@/components/ui";
+import { ReportFooter } from "@/components/ReportHeader";
 import { getTaxCentre, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { FileReturn } from "./TaxForms";
@@ -110,6 +111,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
           </Card>
         </>
       )}
+      <ReportFooter basis={null} />
     </>
   );
 }
