@@ -287,7 +287,7 @@ export interface StatementLine {
   entry: { id: string; number: number; date: string; memo: string | null; source_type: string; status: string } | null;
   suggestions?: { journal_line_id: string; entry: number; date: string; memo: string | null; description: string | null; contact: string | null; source_type: string; days_apart: number }[];
   /** 076: the bank rule that fits a line to review: where it would categorise it. */
-  rule?: { rule_id: string; name: string; account: { id: string; code: string; name: string }; contact: { id: string; name: string } | null; memo: string | null } | null;
+  rule?: { rule_id: string; name: string; account: { id: string; code: string; name: string }; contact: { id: string; name: string } | null; memo: string | null; class_id?: string | null } | null;
 }
 
 /** GET /reports/cash-forecast: from the cash held today, what is due in and out week by week. */
@@ -319,6 +319,8 @@ export interface BankRule {
   id: string; name: string; bank_account_id: string | null; bank_account: string | null; direction: "in" | "out" | "any"; contains: string;
   amount_min: string | null; amount_max: string | null; target_account_id: string; target_code: string; target_name: string;
   contact_id: string | null; contact_name: string | null; memo: string | null; priority: number; is_active: boolean;
+  /** 114: the class the lines it categorises go to. */
+  class_id?: string | null; class_name?: string | null;
 }
 
 export interface StatementLines {

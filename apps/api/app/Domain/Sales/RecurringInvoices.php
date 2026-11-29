@@ -68,6 +68,7 @@ final class RecurringInvoices
                         'payment_terms_id' => $termId,
                         'currency' => $t->currency, 'prices_include_tax' => (bool) $t->prices_include_tax, 'tax_mode' => $t->out_of_scope ? 'out_of_scope' : null, 'warehouse_id' => $t->warehouse_id,
                         'notes' => $t->notes, 'lines' => $lines,
+                        'class_id' => $t->class_id ?? null, 'location_id' => $t->location_id ?? null,   // 114
                     ], null, $userId);
                     $draft->forceFill(['recurring_invoice_id' => $t->id])->save();
 

@@ -6,7 +6,7 @@ import { startTransition, useActionState, useEffect, useMemo, useRef, useState, 
 import { useRouter } from "next/navigation";
 import { addressText } from "@/lib/address";
 import { Card } from "@/components/ui";
-import { ADD_NEW, AddAccount, AddContact, AddItem, withAccount } from "@/components/QuickAdd";
+import { ADD_NEW, AddAccount, AddContact, AddDimension, AddItem, DimensionSelect, withAccount, withDimension } from "@/components/QuickAdd";
 import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
@@ -133,7 +133,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   // QuickBooks' "+ Add new": customers (or suppliers), products or services and accounts added from the form join its lists.
   const [contacts, setContacts] = useState(options.customers);
   const [accounts, setAccounts] = useState(options.accounts);
-  const [adding, setAdding] = useState<null | { what: "contact" } | { what: "item" | "account"; line: number }>(null);
+  const [adding, setAdding] = useState<null | { what: "contact" } | { what: "item" | "account"; line: number } | { what: "class" | "location"; line: number }>(null);
   const [issueDate, setIssueDate] = useState(draft?.issue_date ?? today);
   // QuickBooks' Terms (109), on invoices and bills: the term sets the due date from the date, in the company's calendar;
   // changing the customer brings their usual term, changing the date or the term sets it again; a date typed stands.
@@ -170,10 +170,11 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   const purchase_ = kind === "bill" || kind === "expense" || kind === "purchase_order";
   const content = options.formContent;
   const show = (purchase_ ? content?.purchases : content?.sales) ?? ({} as Partial<Record<FormField, boolean>>);
-  const classes = options.classes ?? [];
-  const locations = options.locations ?? [];
-  const classesBy = classes.length > 0 ? content?.track_classes ?? "off" : "off";
-  const locationsBy = locations.length > 0 ? content?.track_locations ?? "off" : "off";
+  // QuickBooks' class and location tracking: shown whenever it is on, with "+ Add new", so the first class is added here.
+  const [classes, setClasses] = useState(options.classes ?? []);
+  const [locations, setLocations] = useState(options.locations ?? []);
+  const classesBy = options.demo && classes.length === 0 ? "off" : content?.track_classes ?? "off";
+  const locationsBy = options.demo && locations.length === 0 ? "off" : content?.track_locations ?? "off";
   const customFields = (content?.custom_fields ?? []).filter((f) => (purchase_ ? f.purchases : f.sales));
   // 112: who it goes to and where, filled from the customer (or supplier) and changed per document, as QuickBooks does.
   const sale = !purchase_;
@@ -448,6 +449,19 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
             setAdding(null);
           }} />
       )}
+      {(adding?.what === "class" || adding?.what === "location") && (
+        <AddDimension kind={adding.what} onClose={() => setAdding(null)}
+          onAdded={(d) => {
+            if (adding.what === "class") {
+              setClasses((cs) => withDimension(cs, d));
+              update(adding.line, { classId: d.id });
+            } else {
+              setLocations((ls) => withDimension(ls, d));
+              update(adding.line, { locationId: d.id });
+            }
+            setAdding(null);
+          }} />
+      )}
       {adding?.what === "account" && (
         <AddAccount choices={purchase_ ? COST_ACCOUNT_CHOICES : SALE_ACCOUNT_CHOICES} onClose={() => setAdding(null)}
           onAdded={(a) => {
@@ -633,22 +647,12 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
               {untaxed && <p className="mt-1.5 text-[13px] text-muted">No tax on any line, and left off the VAT return. Zero-rated or exempt sales take their tax rate instead.</p>}
             </div>
             {locationsBy === "transaction" && (
-              <div>
-                <label className="field-label" htmlFor="location_id">Location</label>
-                <select className={`field ${bad("location_id") ? "!border-bad" : ""}`} id="location_id" name="location_id" defaultValue={draft?.location_id ?? ""}>
-                  <option value="">—</option>
-                  {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                </select>
-              </div>
+              <DimensionSelect id="location_id" name="location_id" kind="location" options={locations} defaultValue={draft?.location_id ?? ""}
+                canAdd={!options.demo} invalid={bad("location_id")} onAdded={(d) => setLocations((ls) => withDimension(ls, d))} />
             )}
             {classesBy === "transaction" && (
-              <div>
-                <label className="field-label" htmlFor="class_id">Class</label>
-                <select className={`field ${bad("class_id") ? "!border-bad" : ""}`} id="class_id" name="class_id" defaultValue={draft?.class_id ?? ""}>
-                  <option value="">—</option>
-                  {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                </select>
-              </div>
+              <DimensionSelect id="class_id" name="class_id" kind="class" options={classes} defaultValue={draft?.class_id ?? ""}
+                canAdd={!options.demo} invalid={bad("class_id")} onAdded={(d) => setClasses((cs) => withDimension(cs, d))} />
             )}
             {customFields.map((f, i) => (
               <div key={f.name}>
@@ -777,16 +781,20 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                         )}
                         {classesBy === "line" && (
                           <td>
-                            <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""} onChange={(e) => update(l.key, { classId: e.target.value })}>
+                            <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""}
+                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
                               <option value="">—</option>
+                              {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
                               {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
                           </td>
                         )}
                         {locationsBy === "line" && (
                           <td>
-                            <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""} onChange={(e) => update(l.key, { locationId: e.target.value })}>
+                            <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""}
+                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
                               <option value="">—</option>
+                              {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
                               {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
                           </td>

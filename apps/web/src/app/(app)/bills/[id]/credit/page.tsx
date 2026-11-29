@@ -19,7 +19,8 @@ export default async function NewSupplierCreditPage({ params }: PageProps<"/bill
         title={<>Supplier credit for <span className="num">{bill.number}</span></>}
       />
       {["posted", "part_paid", "paid"].includes(bill.status) ? (
-        <CreditNoteForm invoice={bill} taxRates={options.taxRates} />
+        <CreditNoteForm invoice={bill} taxRates={options.taxRates} tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
+          classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo} />
       ) : (
         <p className="text-sm text-muted">Only a posted bill is credited. Change the draft instead.</p>
       )}

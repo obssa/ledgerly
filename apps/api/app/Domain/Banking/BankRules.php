@@ -22,7 +22,7 @@ final class BankRules
         return DB::table('bank_rules as r')->join('accounts as a', 'a.id', '=', 'r.target_account_id')->leftJoin('contacts as c', 'c.id', '=', 'r.contact_id')
             ->where('r.is_active', true)->orderBy('r.priority')->orderBy('r.created_at')->orderBy('r.id')
             ->get(['r.id', 'r.name', 'r.bank_account_id', 'r.direction', 'r.contains', 'r.amount_min', 'r.amount_max', 'r.target_account_id',
-                'a.code as target_code', 'a.name as target_name', 'r.contact_id', 'c.name as contact_name', 'r.memo']);
+                'a.code as target_code', 'a.name as target_name', 'r.contact_id', 'c.name as contact_name', 'r.memo', 'r.class_id']);
     }
 
     /** @param Collection<int, object> $rules */
@@ -55,7 +55,7 @@ final class BankRules
         return null;
     }
 
-    /** @return array{rule_id: string, name: string, account: array{id: string, code: string, name: string}, contact: ?array{id: string, name: string}, memo: ?string} */
+    /** @return array{rule_id: string, name: string, account: array{id: string, code: string, name: string}, contact: ?array{id: string, name: string}, memo: ?string, class_id: ?string} */
     public static function present(object $r): array
     {
         return [
@@ -63,6 +63,7 @@ final class BankRules
             'account' => ['id' => (string) $r->target_account_id, 'code' => (string) $r->target_code, 'name' => (string) $r->target_name],
             'contact' => $r->contact_id ? ['id' => (string) $r->contact_id, 'name' => (string) $r->contact_name] : null,
             'memo' => $r->memo,
+            'class_id' => $r->class_id ?? null,   // 114
         ];
     }
 }

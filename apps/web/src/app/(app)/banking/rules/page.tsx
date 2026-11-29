@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { Card, PageTitle } from "@/components/ui";
-import { getBankRules } from "@/lib/data";
+import { getBankRules, getDimensions } from "@/lib/data";
 import { categorisable } from "@/lib/statements";
 import { BankRuleForm, BankRuleRow } from "./RuleForms";
 
@@ -15,6 +15,7 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
   const targets = categorisable(data.accounts, "");
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
+  const classes = (await getDimensions()).filter((d) => d.kind === "class" && d.is_active);
   return (
     <>
       <PageTitle title="Bank rules" />
@@ -40,7 +41,7 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
       {data.can.manage && (
         <Card className="mt-4 max-w-[900px]" label="New rule">
           <h2 className="mb-2 text-[15px] font-bold">New rule</h2>
-          <BankRuleForm money={money.map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }))} targets={targets.map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }))}
+          <BankRuleForm classes={classes.map((c) => ({ id: c.id, label: `${c.code} ${c.name}` }))} money={money.map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }))} targets={targets.map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }))}
             contains={one(q.contains)} account={one(q.account)} direction={one(q.direction)} />
         </Card>
       )}

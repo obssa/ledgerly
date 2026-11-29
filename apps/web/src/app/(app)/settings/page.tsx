@@ -64,8 +64,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
           </Card>
 
           <Card label="Locations and dimensions">
-            <h2 className="text-[19px] font-bold">Locations and dimensions</h2>
-            <p className="mt-1.5 text-sm text-muted">Tag transactions with a branch, department or project to see reports for each.</p>
+            <h2 id="dimensions" className="scroll-mt-20 text-[19px] font-bold">Locations and dimensions</h2>
+            <p className="mt-1.5 text-sm text-muted">
+              Tag transactions with a branch, department or project to see reports for each. Classes and locations show on invoices, bills,
+              credit notes and the other forms once tracking is on under <a href="#form-content" className="font-semibold text-primary hover:underline">Form content</a> (Track
+              classes, Track locations); a new one can also be added there, from the form.
+            </p>
             <DimensionsPanel settings={settings} dimensions={dimensions} />
           </Card>
 

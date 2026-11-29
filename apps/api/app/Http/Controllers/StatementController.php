@@ -156,7 +156,8 @@ final class StatementController extends Controller
             'contact_id' => ['nullable', 'uuid'],
             'memo' => ['nullable', 'string', 'max:255'],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],   // a foreign-currency account's line: base per unit; else the day's rate
-        ]);
+            'class_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'class')->where('is_active', true)],   // QuickBooks' class on the line categorised
+        ], ['class_id.exists' => 'Choose an active class of this company.']);
         $this->assertToReview($statementLine);
         $target = Account::query()->where('is_active', true)->find($data['account_id'])
             ?? throw ValidationException::withMessages(['account_id' => ['Choose another active account of this company.']]);
@@ -164,7 +165,7 @@ final class StatementController extends Controller
         if (isset($data['contact_id']) && $contact === null) {
             throw ValidationException::withMessages(['contact_id' => ['Choose a customer or supplier of this company.']]);
         }
-        $this->categoriseLine($statementLine, $target, $contact, $data['memo'] ?? null, $data['fx_rate'] ?? null, $request->user()->getKey());
+        $this->categoriseLine($statementLine, $target, $contact, $data['memo'] ?? null, $data['fx_rate'] ?? null, $request->user()->getKey(), null, $data['class_id'] ?? null);
 
         return $this->show($statementLine);
     }
@@ -192,7 +193,7 @@ final class StatementController extends Controller
                 if ($target === null) {
                     throw ValidationException::withMessages(['account_id' => ["{$r->target_name} is no longer an active account."]]);
                 }
-                $this->categoriseLine($line, $target, $contact, $r->memo, null, $request->user()->getKey(), (string) $r->name);
+                $this->categoriseLine($line, $target, $contact, $r->memo, null, $request->user()->getKey(), (string) $r->name, $r->class_id);
                 $done++;
             } catch (ValidationException $e) {
                 $skipped[] = ['line_id' => $line->getKey(), 'rule' => $r->name, 'reason' => collect($e->errors())->flatten()->first()];
@@ -205,9 +206,9 @@ final class StatementController extends Controller
     }
 
     /** One line categorised: a new entry, Dr or Cr the bank, the other side to the account given (027). */
-    private function categoriseLine(BankTransaction $statementLine, Account $target, ?Contact $contact, ?string $memoGiven, ?string $fxRate, string $userId, ?string $rule = null): void
+    private function categoriseLine(BankTransaction $statementLine, Account $target, ?Contact $contact, ?string $memoGiven, ?string $fxRate, string $userId, ?string $rule = null, ?string $classId = null): void
     {
-        $this->categoriseParts($statementLine, [['account' => $target, 'contact' => $contact, 'memo' => $memoGiven, 'amount' => null]], $fxRate, $userId, $rule);
+        $this->categoriseParts($statementLine, [['account' => $target, 'contact' => $contact, 'memo' => $memoGiven, 'amount' => null, 'class_id' => $classId]], $fxRate, $userId, $rule);
     }
 
     /**
@@ -263,8 +264,10 @@ final class StatementController extends Controller
             $partBase = $n === count($parts) - 1 ? $left : ($currency === $base ? $partTxn : $partTxn->convertTo($base, $rate)->roundToCurrency());
             $left = $left->minus($partBase);
             $contact = $p['contact']?->getKey();
-            $draft->add($in ? JournalLineDraft::credit($p['account']->getKey(), $partBase, $partTxn, $memoOf($p), $contact)
-                : JournalLineDraft::debit($p['account']->getKey(), $partBase, $partTxn, $memoOf($p), $contact));
+            // QuickBooks' class on the categorised side (the bank side has none, as on a document's control line).
+            $dims = empty($p['class_id']) ? [] : ['class_id' => (string) $p['class_id']];
+            $draft->add($in ? JournalLineDraft::credit($p['account']->getKey(), $partBase, $partTxn, $memoOf($p), $contact, $dims)
+                : JournalLineDraft::debit($p['account']->getKey(), $partBase, $partTxn, $memoOf($p), $contact, $dims));
             $audit[] = ['account' => "{$p['account']->code} {$p['account']->name}", 'amount' => $partTxn->toDecimalString()];
         }
 
@@ -288,8 +291,9 @@ final class StatementController extends Controller
             'parts.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
             'parts.*.contact_id' => ['nullable', 'uuid'],
             'parts.*.memo' => ['nullable', 'string', 'max:255'],
+            'parts.*.class_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'class')->where('is_active', true)],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
-        ]);
+        ], ['parts.*.class_id.exists' => 'Choose an active class of this company.']);
         $this->assertToReview($statementLine);
         $parts = [];
         foreach ($data['parts'] as $n => $p) {
@@ -298,7 +302,7 @@ final class StatementController extends Controller
                 ?? throw ValidationException::withMessages(["parts.{$n}.account_id" => ['Choose an active account of this company.']]);
             $contact = isset($p['contact_id']) ? (Contact::query()->find($p['contact_id'])
                 ?? throw ValidationException::withMessages(["parts.{$n}.contact_id" => ['Choose a customer or supplier of this company.']])) : null;
-            $parts[] = ['account' => $account, 'contact' => $contact, 'memo' => $p['memo'] ?? null, 'amount' => (string) $p['amount']];
+            $parts[] = ['account' => $account, 'contact' => $contact, 'memo' => $p['memo'] ?? null, 'amount' => (string) $p['amount'], 'class_id' => $p['class_id'] ?? null];
         }
         $this->categoriseParts($statementLine, $parts, $data['fx_rate'] ?? null, $request->user()->getKey());
 

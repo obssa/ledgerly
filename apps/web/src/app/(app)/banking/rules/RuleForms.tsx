@@ -8,8 +8,10 @@ import { bankRuleStep, saveBankRule } from "../actions";
 const DIRECTION = { any: "Money in or out", in: "Money in", out: "Money out" } as const;
 
 /** 076: a new bank rule; from a statement line, its words, account and direction come filled in. */
-export function BankRuleForm({ money, targets, contains, account, direction }: {
+export function BankRuleForm({ money, targets, contains, account, direction, classes = [] }: {
   money: { id: string; label: string }[]; targets: { id: string; label: string }[]; contains?: string; account?: string; direction?: string;
+  /** 114: QuickBooks' class on the lines the rule categorises, when the company has classes. */
+  classes?: { id: string; label: string }[];
 }) {
   const [state, action, pending] = useActionState(saveBankRule, undefined);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
@@ -57,6 +59,15 @@ export function BankRuleForm({ money, targets, contains, account, direction }: {
         <label className="field-label" htmlFor="rule-memo">Memo (optional)</label>
         <input className="field" id="rule-memo" name="memo" maxLength={255} placeholder="The line's own words" />
       </div>
+      {classes.length > 0 && (
+        <div>
+          <label className="field-label" htmlFor="rule-class">Class (optional)</label>
+          <select className={`field ${bad("class_id") ? "!border-bad" : ""}`} id="rule-class" name="class_id" defaultValue="">
+            <option value="">—</option>
+            {classes.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </div>
+      )}
       <div>
         <label className="field-label" htmlFor="rule-priority">Priority</label>
         <input className="field num" id="rule-priority" name="priority" inputMode="numeric" defaultValue="100" />
@@ -77,7 +88,7 @@ export function BankRuleRow({ rule, manage }: { rule: BankRule; manage: boolean 
       <td className="num">&ldquo;{rule.contains}&rdquo; <span className="text-muted">· {DIRECTION[rule.direction]}</span></td>
       <td>{rule.bank_account ?? "Any"}</td>
       <td className="num">{range}</td>
-      <td><span className="num">{rule.target_code}</span> {rule.target_name}{rule.contact_name ? ` · ${rule.contact_name}` : ""}</td>
+      <td><span className="num">{rule.target_code}</span> {rule.target_name}{rule.contact_name ? ` · ${rule.contact_name}` : ""}{rule.class_name ? <span className="text-muted"> · class {rule.class_name}</span> : null}</td>
       <td className="num text-right">{rule.priority}</td>
       <td>
         {manage && (

@@ -110,8 +110,10 @@ export function ApplyRules({ accountId }: { accountId: string }) {
 }
 
 /** What to do with one statement line: match it, categorise it, exclude it, or undo what was done. */
-export function ReviewLine({ line, accounts, canReview, foreign }: {
+export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }: {
   line: StatementLine; accounts: Account[]; canReview: boolean;
+  /** QuickBooks' class on a categorised line (114): offered when the company has classes. */
+  classes?: { id: string; code: string; name: string }[];
   /** A foreign-currency account: its lines are entered in that currency at the day's rate, or the one given. */
   foreign?: { currency: string; base: string };
 }) {
@@ -157,6 +159,7 @@ export function ReviewLine({ line, accounts, canReview, foreign }: {
           <input type="hidden" name="account_id" value={line.rule.account.id} />
           {line.rule.contact && <input type="hidden" name="contact_id" value={line.rule.contact.id} />}
           {line.rule.memo && <input type="hidden" name="memo" value={line.rule.memo} />}
+          {line.rule.class_id && <input type="hidden" name="class_id" value={line.rule.class_id} />}
           <span className="min-w-0 flex-1">Rule <span className="font-semibold">{line.rule.name}</span>: to <span className="num">{line.rule.account.code}</span> {line.rule.account.name}{line.rule.contact ? ` · ${line.rule.contact.name}` : ""}</span>
           <button type="submit" className="btn !py-1" disabled={pending}>Categorise by the rule</button>
         </form>
@@ -189,6 +192,15 @@ export function ReviewLine({ line, accounts, canReview, foreign }: {
             <label className="field-label" htmlFor={`memo-${line.id}`}>Memo</label>
             <input className="field" id={`memo-${line.id}`} name="memo" defaultValue={line.description} maxLength={255} />
           </div>
+          {classes.length > 0 && (
+            <div className="min-w-[160px]">
+              <label className="field-label" htmlFor={`class-${line.id}`}>Class</label>
+              <select className="field" id={`class-${line.id}`} name="class_id" defaultValue="">
+                <option value="">—</option>
+                {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+              </select>
+            </div>
+          )}
           {foreign && (
             <div className="w-[150px]">
               <label className="field-label" htmlFor={`rate-${line.id}`}>{`Rate (${foreign.base} per ${foreign.currency})`}</label>
