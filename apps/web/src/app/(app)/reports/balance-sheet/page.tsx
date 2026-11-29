@@ -27,6 +27,9 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   const cmp = pickAsOfComparisons(q, asOf, at.ctx);
   // Older links: pct=1 asked for % change.
   const diff = pickDiff(q, q.pct === "1" ? "pct" : "none");
+  // QuickBooks' Filter by class or location, read before the statements it filters.
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
   const [results, settings] = await Promise.all([Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => getBalanceSheet(d, dims))), getCompanySettings()]);
   const bs = results[0];
   const cur = settings.base_currency;
@@ -35,8 +38,6 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   // Show foreign currency (QuickBooks' option): beside an account kept in another currency, its balance in that currency.
   const fx = q.fx === "1";
   const foreign = new Map((bs ? [...bs.sections.assets, ...bs.sections.liabilities, ...bs.sections.equity] : []).filter((r) => r.currency).map((r) => [r.code, r]));
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(q, choices);
   const params = { as_of: asOf, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims };
 
   return (
