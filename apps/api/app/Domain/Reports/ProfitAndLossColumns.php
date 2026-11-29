@@ -26,7 +26,7 @@ final class ProfitAndLossColumns
      * @param  list<string>  $starts  for "period": the first day of each column, in order, the first being $from (the page names them)
      * @return array{columns: list<array{key: string, label: string}>, sections: array<string, list<array<string, mixed>>>, totals: array<string, list<string>>}
      */
-    public function run(string $companyId, string $from, string $to, string $by, array $starts = []): array
+    public function run(string $companyId, string $from, string $to, string $by, array $starts = [], array $dims = []): array
     {
         $by = in_array($by, self::BY, true) ? $by : throw new \InvalidArgumentException('by');
         $q = DB::table('journal_lines as l')
@@ -34,6 +34,13 @@ final class ProfitAndLossColumns
             ->join('accounts as a', fn ($j) => $j->on('a.company_id', '=', 'l.company_id')->on('a.id', '=', 'l.account_id'))
             ->where('l.company_id', $companyId)->whereBetween('l.entry_date', [$from, $to])
             ->whereIn('a.type', ['income', 'expense'])
+            ->where(function ($w) use ($dims) {
+                foreach (DimensionFilter::COLUMNS as $column) {   // QuickBooks' filter: fixed column names, bound ids
+                    if (isset($dims[$column])) {
+                        $w->where("l.{$column}", $dims[$column]);
+                    }
+                }
+            })
             ->where('e.source_type', '<>', 'closing')
             ->whereNotExists(fn ($w) => $w->from('journal_entries as c')->whereColumn('c.company_id', 'e.company_id')->whereColumn('c.id', 'e.source_id')
                 ->where('e.source_type', 'reversal')->where('c.source_type', 'closing'));

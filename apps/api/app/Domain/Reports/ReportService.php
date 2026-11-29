@@ -23,9 +23,27 @@ final class ReportService
      *
      * @return list<array{account_id: string, code: string, name: string, type: string, debit: string, credit: string, currency: ?string, foreign_balance: ?string}>
      */
-    public function trialBalance(string $companyId, string $asOf): array
+    public function trialBalance(string $companyId, string $asOf, array $dims = []): array
     {
         $base = (string) DB::table('companies')->where('id', $companyId)->value('base_currency');
+        if ($dims !== []) {
+            // QuickBooks' filter by class or location: only the lines that carry it, so the totals may not balance.
+            [$and, $bind] = DimensionFilter::sql($dims);
+
+            return DB::select(<<<SQL
+                SELECT a.id AS account_id, a.code, a.name, a.type,
+                       greatest(sum(l.debit) - sum(l.credit), 0)::numeric(20,2)::text AS debit,
+                       greatest(sum(l.credit) - sum(l.debit), 0)::numeric(20,2)::text AS credit,
+                       CASE WHEN a.currency <> ? THEN a.currency END AS currency,
+                       CASE WHEN a.currency <> ? THEN sum(l.amount_txn)::numeric(20,2)::text END AS foreign_balance
+                  FROM journal_lines l
+                  JOIN accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+                 WHERE l.company_id = ?::uuid AND l.entry_date <= ?::date{$and}
+                 GROUP BY a.id, a.code, a.name, a.type, a.currency
+                HAVING sum(l.debit) <> sum(l.credit)
+                 ORDER BY a.code
+                SQL, [$base, $base, $companyId, $asOf, ...$bind]);
+        }
 
         return DB::select(<<<'SQL'
             SELECT a.id AS account_id, a.code, a.name, a.type,
@@ -46,9 +64,10 @@ final class ReportService
      *
      * @return array{sections: array<string, list<array{code: string, name: string, current: string, previous: ?string}>>, totals: array<string, array{current: string, previous: ?string}>}
      */
-    public function profitAndLoss(string $companyId, string $currency, string $from, string $to, ?string $compareFrom = null, ?string $compareTo = null, string $basis = 'accrual'): array
+    public function profitAndLoss(string $companyId, string $currency, string $from, string $to, ?string $compareFrom = null, ?string $compareTo = null, string $basis = 'accrual', array $dims = []): array
     {
-        $rows = fn (string $f, string $t) => $basis === 'cash' ? $this->cashBasisRows($companyId, $f, $t) : $this->incomeStatementRows($companyId, $f, $t);
+        $rows = fn (string $f, string $t) => $basis === 'cash' ? $this->cashBasisRows($companyId, $f, $t, $dims)
+            : ($dims === [] ? $this->incomeStatementRows($companyId, $f, $t) : $this->filteredIncomeRows($companyId, $f, $t, $dims));
         $current = $rows($from, $to);
         $previous = $compareFrom ? $rows($compareFrom, $compareTo) : [];
 
@@ -82,7 +101,7 @@ final class ReportService
         ];
 
         // 092: other comprehensive income, what revaluations put in (or took from) the surplus; none on the cash basis.
-        $surplus = fn (?string $f, ?string $t) => Money::of($basis === 'cash' || $f === null ? '0'
+        $surplus = fn (?string $f, ?string $t) => Money::of($basis === 'cash' || $f === null || $dims !== [] ? '0'
             : (string) DB::table('asset_revaluations')->where('company_id', $companyId)->whereBetween('revalued_on', [$f, $t])->sum('to_surplus'), $currency);
         $oci = ['current' => $surplus($from, $to), 'previous' => $surplus($compareFrom, $compareTo)];
 
@@ -106,10 +125,22 @@ final class ReportService
      *
      * @return array{sections: array<string, list<array{code: string, name: string, amount: string}>>, equation: array<string, mixed>}
      */
-    public function balanceSheet(string $companyId, string $currency, string $asOf): array
+    public function balanceSheet(string $companyId, string $currency, string $asOf, array $dims = []): array
     {
         // Each account's balance in its natural sign: assets debit-positive, the rest credit-positive.
-        $rows = DB::select(<<<'SQL'
+        [$and, $bind] = DimensionFilter::sql($dims);
+        // QuickBooks' filter by class or location: only the lines that carry it (the equation may then not hold).
+        $rows = $dims !== [] ? DB::select(<<<SQL
+            SELECT a.code, a.name, a.type,
+                   (CASE WHEN a.type IN ('asset', 'expense') THEN sum(l.debit) - sum(l.credit) ELSE sum(l.credit) - sum(l.debit) END)::numeric(20,2)::text AS amount,
+                   CASE WHEN a.currency <> ? THEN a.currency END AS currency,
+                   CASE WHEN a.currency <> ? THEN (CASE WHEN a.type IN ('asset', 'expense') THEN 1 ELSE -1 END * sum(l.amount_txn))::numeric(20,2)::text END AS foreign_balance
+              FROM journal_lines l
+              JOIN accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+             WHERE l.company_id = ?::uuid AND l.entry_date <= ?::date{$and}
+             GROUP BY a.code, a.name, a.type, a.currency
+             ORDER BY a.code
+            SQL, [$currency, $currency, $companyId, $asOf, ...$bind]) : DB::select(<<<'SQL'
             SELECT a.code, a.name, a.type,
                    (CASE WHEN a.type IN ('asset', 'expense') THEN t.debit - t.credit ELSE t.credit - t.debit END)::numeric(20,2)::text AS amount,
                    CASE WHEN a.currency <> ? THEN a.currency END AS currency,
@@ -137,7 +168,7 @@ final class ReportService
 
         $equation = new AccountingEquation($sum['asset'], $sum['liability'], $sum['equity'], $sum['income']->minus($sum['expense']));
 
-        return ['sections' => $sections, 'equation' => $equation->toArray()];
+        return ['sections' => $sections, 'equation' => $equation->toArray(), 'filtered' => $dims !== []];
     }
 
     /**
@@ -178,6 +209,37 @@ final class ReportService
     }
 
     /** @return array<string, object{name: string, type: string, subtype: ?string, amount: string}> keyed by account code */
+    /**
+     * The income and expenses of a period from the lines that carry a class or location (QuickBooks' filter), leaving
+     * out the year-end closing entries and their reversals as the unfiltered statement does.
+     *
+     * @param array{class_id?: string, location_id?: string} $dims
+     * @return array<string, object>
+     */
+    private function filteredIncomeRows(string $companyId, string $from, string $to, array $dims): array
+    {
+        [$and, $bind] = DimensionFilter::sql($dims);
+        $rows = DB::select(<<<SQL
+            SELECT a.code, a.name, a.type, a.subtype,
+                   (CASE WHEN a.type = 'income' THEN sum(l.credit - l.debit) ELSE sum(l.debit - l.credit) END)::numeric(20,2)::text AS amount
+              FROM journal_lines l
+              JOIN journal_entries e ON e.company_id = l.company_id AND e.id = l.journal_entry_id
+              JOIN accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+             WHERE l.company_id = ?::uuid AND l.entry_date BETWEEN ?::date AND ?::date AND a.type IN ('income', 'expense'){$and}
+               AND e.source_type <> 'closing'
+               AND NOT (e.source_type = 'reversal' AND e.source_id IN (SELECT c.id FROM journal_entries c WHERE c.company_id = ?::uuid AND c.source_type = 'closing'))
+             GROUP BY a.code, a.name, a.type, a.subtype
+            HAVING sum(l.debit) <> sum(l.credit)
+             ORDER BY a.code
+            SQL, [$companyId, $from, $to, ...$bind, $companyId]);
+        $keyed = [];
+        foreach ($rows as $row) {
+            $keyed[$row->code] = $row;
+        }
+
+        return $keyed;
+    }
+
     private function incomeStatementRows(string $companyId, string $from, string $to): array
     {
         // Movement in a period = trial balance at its end minus trial balance the day before it starts, leaving out the
@@ -226,9 +288,10 @@ final class ReportService
      *
      * @return array<string, object> by account code
      */
-    private function cashBasisRows(string $companyId, string $from, string $to): array
+    private function cashBasisRows(string $companyId, string $from, string $to, array $dims = []): array
     {
-        $rows = DB::select(<<<'SQL'
+        [$and, $bind] = DimensionFilter::sql($dims);
+        $rows = DB::select(<<<SQL
             WITH money AS (
                 SELECT id FROM accounts WHERE company_id = ?::uuid AND subtype IN ('bank', 'cash', 'mobile_money')
             ), closing AS (
@@ -241,14 +304,14 @@ final class ReportService
                    AND e.source_type <> 'closing'
                    AND NOT (e.source_type = 'reversal' AND e.source_id IN (SELECT id FROM closing))
                    AND EXISTS (SELECT 1 FROM journal_lines m WHERE m.company_id = e.company_id AND m.journal_entry_id = e.id
-                                                               AND m.account_id IN (SELECT id FROM money))
+                                                               AND m.account_id IN (SELECT id FROM money)){$and}
             ), paid AS (
                 SELECT l.account_id, l.debit * (a.amount / d.total) AS debit, l.credit * (a.amount / d.total) AS credit
                   FROM payment_allocations a
                   JOIN payments p ON p.company_id = a.company_id AND p.id = a.payment_id
                   JOIN documents d ON d.company_id = a.company_id AND d.id = a.document_id
                   JOIN journal_lines l ON l.company_id = d.company_id AND l.journal_entry_id = d.journal_entry_id
-                 WHERE a.company_id = ?::uuid AND p.status = 'posted' AND p.payment_date BETWEEN ?::date AND ?::date AND d.total > 0
+                 WHERE a.company_id = ?::uuid AND p.status = 'posted' AND p.payment_date BETWEEN ?::date AND ?::date AND d.total > 0{$and}
             )
             SELECT a.code, a.name, a.type, a.subtype,
                    round(CASE WHEN a.type = 'income' THEN sum(x.credit - x.debit) ELSE sum(x.debit - x.credit) END, 2)::numeric(20,2)::text AS amount
@@ -258,7 +321,7 @@ final class ReportService
              GROUP BY a.code, a.name, a.type, a.subtype
             HAVING round(sum(x.debit - x.credit), 2) <> 0
              ORDER BY a.code
-            SQL, [$companyId, $companyId, $companyId, $from, $to, $companyId, $from, $to]);
+            SQL, [$companyId, $companyId, $companyId, $from, $to, ...$bind, $companyId, $from, $to, ...$bind]);
 
         $keyed = [];
         foreach ($rows as $row) {
@@ -347,9 +410,16 @@ final class ReportService
      *
      * @return array{lines: list<array<string, mixed>>, truncated: bool}
      */
-    public function journal(string $companyId, string $base, ?string $from, ?string $to, ?string $source = null): array
+    public function journal(string $companyId, string $base, ?string $from, ?string $to, ?string $source = null, array $dims = []): array
     {
         $lines = $this->withTransactions(DB::table('journal_lines as l')->where('l.company_id', $companyId), $base)
+            ->where(function ($q) use ($dims) {
+                foreach (DimensionFilter::COLUMNS as $column) {   // fixed column names; the ids are bound
+                    if (isset($dims[$column])) {
+                        $q->where("l.{$column}", $dims[$column]);
+                    }
+                }
+            })
             ->join('accounts as a', fn ($j) => $j->on('a.company_id', '=', 'l.company_id')->on('a.id', '=', 'l.account_id'))
             ->when($from, fn ($b, $v) => $b->where('l.entry_date', '>=', $v))
             ->when($to, fn ($b, $v) => $b->where('l.entry_date', '<=', $v))

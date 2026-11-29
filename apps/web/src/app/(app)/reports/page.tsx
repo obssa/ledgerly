@@ -1,7 +1,7 @@
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { Card, PageTitle, Segmented } from "@/components/ui";
 import { parse } from "@/lib/decimal";
-import { getCompanySettings, getProfitAndLoss, getProfitAndLossColumns, getReportPeriod } from "@/lib/data";
+import { getCompanySettings, getProfitAndLoss, getProfitAndLossColumns, getReportPeriod, getReportDimensions } from "@/lib/data";
 import { DISPLAY_BY, columnsRequest, percentOf, pickDisplayBy } from "@/lib/pnlColumns";
 import { ProfitAndLossColumnsView } from "./ProfitAndLossColumnsView";
 import { rangeLabel } from "@/lib/periods";
@@ -11,6 +11,8 @@ import { profitAndLossLines } from "@/lib/compareLines";
 import { CompareFilter } from "@/components/CompareFilter";
 import { CompareTable } from "@/components/CompareTable";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
+import { DimensionFilter } from "@/components/DimensionFilter";
+import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { ExportLink, ReportsNav } from "./ReportsNav";
 
 export const metadata = { title: "Profit and loss" };
@@ -35,12 +37,15 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const compared = by === "total" ? cmp.periods : [];
   const diff = pickDiff(q, "pct");
   const basis = cash ? { basis: "cash" as const } : {};
+  // QuickBooks' Filter: one class and one location of the company's own.
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
   const [results, settings, columns] = await Promise.all([
-    Promise.all([{ from: period.from, to: period.to }, ...compared].map((p) => getProfitAndLoss({ from: p.from, to: p.to, ...basis }))),
+    Promise.all([{ from: period.from, to: period.to }, ...compared].map((p) => getProfitAndLoss({ from: p.from, to: p.to, ...basis, ...dims }))),
     getCompanySettings(),
-    split ? getProfitAndLossColumns({ from: period.from, to: period.to, by: split.by, ...(split.starts ? { starts: split.starts } : {}) }) : Promise.resolve(null),
+    split ? getProfitAndLossColumns({ from: period.from, to: period.to, by: split.by, ...(split.starts ? { starts: split.starts } : {}), ...dims }) : Promise.resolve(null),
   ]);
-  const shown = { ...(by !== "total" ? { by } : {}), ...(pct ? { pct: "1" } : {}), ...compareQuery(cmp.slots, diff) };
+  const shown = { ...(by !== "total" ? { by } : {}), ...(pct ? { pct: "1" } : {}), ...compareQuery(cmp.slots, diff), ...dims };
   const link = (o: { cash?: boolean }) =>
     `/reports?${new URLSearchParams({ ...periodQuery(period.picked), ...((o.cash ?? cash) ? { basis: "cash" } : {}), ...shown })}`;
   const currency = settings.base_currency;
@@ -61,7 +66,8 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     <>
       <PageTitle title="Profit and loss"
         actions={<ExportLink report="profit-and-loss" params={{ ...exportPeriod(period.picked), ...shown, ...(cash ? { basis: "cash" } : {}) }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["by", "pct", "compare", ...COMPARE_FIELDS]}>
+      <DateRangeFilter picked={period.picked} keep={q} fields={["by", "pct", "compare", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+        <DimensionFilter choices={choices} dims={dims} />
         <div>
           <label className="field-label" htmlFor="by">Display columns by</label>
           <select className="field" id="by" name="by" defaultValue={by}>{DISPLAY_BY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -79,7 +85,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         <ReportsNav current="/reports" />
         <Card className="min-w-0 flex-[4_1_560px]" label="Profit and loss statement">
           <ReportHeader title={by !== "total" ? `Profit and loss by ${DISPLAY_BY.find(([k]) => k === by)![1].toLowerCase()}` : cash ? "Profit and loss (cash basis)" : "Profit and loss"}
-            period={rangeLabel(period.picked, period.ctx)} filters={[compared.length ? `Compared with ${compared.map((c) => c.label).join(", ")}` : null]} />
+            period={rangeLabel(period.picked, period.ctx)} filters={[compared.length ? `Compared with ${compared.map((c) => c.label).join(", ")}` : null, ...dimLabels]} />
           {by !== "total" && (columns ? <ProfitAndLossColumnsView data={columns} labels={split?.labels} pct={pct} />
             : <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">More than 60 columns: choose a shorter period or longer columns.</p>)}
           {by === "total" && <>

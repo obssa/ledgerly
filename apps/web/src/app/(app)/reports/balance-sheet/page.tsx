@@ -7,9 +7,11 @@ import { asOfLabel } from "@/lib/periods";
 import { COMPARE_FIELDS, compareQuery, pickAsOfComparisons, pickDiff } from "@/lib/compare";
 import { balanceSheetLines } from "@/lib/compareLines";
 import { formatDate } from "@/lib/dates";
-import { getBalanceSheet, getCompanySettings, getReportAsOf } from "@/lib/data";
+import { getBalanceSheet, getCompanySettings, getReportAsOf, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
+import { DIM_FIELDS, pickDims } from "@/lib/dims";
 
 export const metadata = { title: "Balance sheet" };
 
@@ -25,7 +27,10 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   const cmp = pickAsOfComparisons(q, asOf, at.ctx);
   // Older links: pct=1 asked for % change.
   const diff = pickDiff(q, q.pct === "1" ? "pct" : "none");
-  const [results, settings] = await Promise.all([Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => getBalanceSheet(d))), getCompanySettings()]);
+  // QuickBooks' Filter by class or location, read before the statements it filters.
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const [results, settings] = await Promise.all([Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => getBalanceSheet(d, dims))), getCompanySettings()]);
   const bs = results[0];
   const cur = settings.base_currency;
   const shown = results.every(Boolean) ? (results as NonNullable<(typeof results)[number]>[]) : null;
@@ -33,12 +38,13 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   // Show foreign currency (QuickBooks' option): beside an account kept in another currency, its balance in that currency.
   const fx = q.fx === "1";
   const foreign = new Map((bs ? [...bs.sections.assets, ...bs.sections.liabilities, ...bs.sections.equity] : []).filter((r) => r.currency).map((r) => [r.code, r]));
-  const params = { as_of: asOf, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}) };
+  const params = { as_of: asOf, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims };
 
   return (
     <>
       <PageTitle title="Balance sheet" actions={<ExportLink report="balance-sheet" params={params} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "pct", "fx", ...COMPARE_FIELDS]}>
+      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "pct", "fx", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+        <DimensionFilter choices={choices} dims={dims} />
         <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
         <CompareFilter slots={cmp.slots} diff={diff} asOf />
       </AsOfFilter>
@@ -48,7 +54,8 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
           <Card className="min-w-0 flex-[4_1_560px]" label="Balance sheet">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <ReportHeader title="Balance sheet" period={asOfLabel(asOf, at.ctx)}
-                filters={[cmp.dates.length ? `Compared with ${cmp.dates.map((d) => asOfLabel(d.asOf, at.ctx).replace(/^As of /, "")).join(", ")}` : null]} />
+                filters={[cmp.dates.length ? `Compared with ${cmp.dates.map((d) => asOfLabel(d.asOf, at.ctx).replace(/^As of /, "")).join(", ")}` : null, ...dimLabels]} />
+              <FilteredNote dims={dims} />
               {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference, cur)}</Pill>}
             </div>
             <CompareTable lines={balanceSheetLines(shown)} headers={headers} diff={diff} codes

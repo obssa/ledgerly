@@ -16,6 +16,9 @@ import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
 
+/** QuickBooks' Filter as the page had it: a class and a location (the export route checks each is an id). */
+const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.class_id ? { class_id: p.class_id } : {}), ...(p.location_id ? { location_id: p.location_id } : {}) });
+
 /*
  * Module 10: each report as rows for a CSV file, read from the same API the report page reads, under the same person's
  * session. Amounts stay decimal strings, as the API gives them.
@@ -105,7 +108,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         // Display columns by, as on screen: a column per period or per customer or tag, a Total, and % of income.
         const split = columnsRequest(by, { from: p.from ?? "", to: p.to ?? "" }, p.calendar ?? "gregorian");
         if (split) {
-          const c = await ledgerly.profitAndLossColumns({ from: p.from ?? "", to: p.to ?? "", by: split.by, ...(split.starts ? { starts: split.starts } : {}) }, ctx);
+          const c = await ledgerly.profitAndLossColumns({ from: p.from ?? "", to: p.to ?? "", by: split.by, ...(split.starts ? { starts: split.starts } : {}), ...dimsOf(p) }, ctx);
           const income = c.totals.income.total;
           const line = (l: { values: string[]; total: string }): Cell[] => [...l.values, l.total, ...(pct ? [percentOf(l.total, income)] : [])];
           const rows: Cell[][] = [["Section", "Code", "Account", ...c.columns.map((col, i) => split.labels?.[i] ?? col.label), "Total", ...(pct ? ["% of income"] : [])]];
@@ -123,7 +126,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const cmp = pickRangeComparisons(p.cq ?? {}, { from: p.open === "1" ? null : p.from ?? null, to: p.open === "1" ? null : p.to ?? null }, periodCtx(p), ["previous_period"]);
       const diff = pickDiff(p.cq ?? {}, "pct");
       const results = await Promise.all([{ from: p.from ?? "", to: p.to ?? "" }, ...cmp.periods].map((r) =>
-        ledgerly.profitAndLoss({ from: r.from, to: r.to, ...(p.basis === "cash" ? { basis: "cash" as const } : {}) }, ctx)));
+        ledgerly.profitAndLoss({ from: r.from, to: r.to, ...(p.basis === "cash" ? { basis: "cash" as const } : {}), ...dimsOf(p) }, ctx)));
       const own = p.from && p.to && p.open !== "1" ? periodColumnLabel({ from: p.from, to: p.to }, periodCtx(p)) : "This period";
       const income = results[0].totals.income.current;
       return { title: "profit-and-loss", rows: lineCells(profitAndLossLines(results), [cmp.periods.length ? own : "Amount", ...cmp.periods.map((c) => c.label)], diff,
@@ -134,7 +137,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const asOf = p.as_of ?? p.to ?? "";
       const cmp = pickAsOfComparisons(p.cq ?? {}, asOf, periodCtx(p));
       const diff = pickDiff(p.cq ?? {}, p.cq?.pct === "1" ? "pct" : "none");
-      const results = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => ledgerly.balanceSheet(d, ctx)));
+      const results = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => ledgerly.balanceSheet(d, ctx, dimsOf(p))));
       // Show foreign currency: an account kept in another currency, its balance in that currency.
       const foreign = new Map([...results[0].sections.assets, ...results[0].sections.liabilities, ...results[0].sections.equity].filter((r) => r.currency).map((r) => [r.code, r]));
       const fx = p.cq?.fx === "1" ? { header: "Foreign balance", value: (l: { code?: string }) => { const f = l.code ? foreign.get(l.code) : undefined; return f ? `${f.currency} ${f.foreign_balance}` : ""; } } : undefined;
@@ -145,7 +148,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const asOf = p.as_of ?? p.to ?? "";
       const cmp = pickAsOfComparisons(p.cq ?? {}, asOf, periodCtx(p));
       const dates = [asOf, ...cmp.dates.map((d) => d.asOf)];
-      const results = await Promise.all(dates.map((d) => ledgerly.trialBalance(d, ctx).then((r) => r.data)));
+      const results = await Promise.all(dates.map((d) => ledgerly.trialBalance(d, ctx, dimsOf(p)).then((r) => r.data)));
       const compared = dates.length > 1;
       const fx = p.cq?.fx === "1";
       const foreign = new Map(results[0].filter((r) => r.currency).map((r) => [r.code, r]));
@@ -174,7 +177,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     }
     case "journal": {
       // Every entry with its lines, in the columns chosen on screen, each entry followed by its totals.
-      const j = await ledgerly.journalReport({ from: p.from, to: p.to, ...(p.source ? { source: p.source } : {}) }, ctx);
+      const j = await ledgerly.journalReport({ from: p.from, to: p.to, ...(p.source ? { source: p.source } : {}), ...dimsOf(p) }, ctx);
       const q = { cols: p.cols };
       const cols = withoutUnusedForeign(chooseColumns(q, JOURNAL_COLUMNS, JOURNAL_DEFAULTS), j.lines.map((l) => ({ currency: l.currency ?? null })), q, JOURNAL_FOREIGN);
       const rows: Cell[][] = [cols.map((c) => JOURNAL_COLUMNS.find((d) => d.key === c)!.label)];
@@ -195,7 +198,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         const results = await Promise.all(ranges.map((r) => ledgerly.directCashFlow({ from: r.from, to: r.to }, ctx)));
         return { title: "cash-flow-direct", rows: lineCells(directCashFlowLines(results), headers, diff) };
       }
-      const results = await Promise.all(ranges.map((r) => ledgerly.cashFlow({ from: r.from, to: r.to }, ctx)));
+      const results = await Promise.all(ranges.map((r) => ledgerly.cashFlow({ from: r.from, to: r.to, ...dimsOf(p) }, ctx)));
       return { title: "cash-flow", rows: lineCells(cashFlowLines(results), headers, diff) };
     }
     case "changes-in-equity": {
@@ -219,7 +222,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     case "transaction-list": case "invoice-list": case "open-invoices": case "bill-list": case "unpaid-bills": case "payments-received": case "payments-made": {
       // The columns, order and sort chosen on screen (Customize), and a total of the amount columns.
       const def = TX_REPORTS[report];
-      const data = await ledgerly.transactionReport({ report: def.api, from: p.from, to: p.to, ...(p.status ? { status: p.status } : {}) }, ctx);
+      const data = await ledgerly.transactionReport({ report: def.api, from: p.from, to: p.to, ...(p.status ? { status: p.status } : {}), ...dimsOf(p) }, ctx);
       const cols = pickColumns({ cols: p.cols }, def.columns);
       const order = pickSort({ sort: p.sort, dir: p.dir }, cols);
       const list = sortRows(data.rows, order.sort, order.dir);
@@ -243,10 +246,10 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     case "purchases": {
       // Compared by customer, supplier, item or salesperson (months do not line up across periods).
       const group = p.group ?? "contact";
-      const compared = group === "month" ? null : await comparedRange(p, (from, to) => ledgerly.documentAnalysis(report, { group, from, to }, ctx), (x) => x.rows,
+      const compared = group === "month" ? null : await comparedRange(p, (from, to) => ledgerly.documentAnalysis(report, { group, from, to, ...dimsOf(p) }, ctx), (x) => x.rows,
         (x) => x.key ?? "none", (x) => x.amount, (x) => x.label, { label: "Total", value: (x) => x.totals.amount }, "Name");
       if (compared) return { title: `${report}-by-${group}`, rows: compared };
-      const r = await ledgerly.documentAnalysis(report, { group, from: p.from, to: p.to }, ctx);
+      const r = await ledgerly.documentAnalysis(report, { group, from: p.from, to: p.to, ...dimsOf(p) }, ctx);
       const heading = ({ contact: report === "sales" ? "Customer" : "Supplier", item: "Product/service", month: "Month", salesperson: "Salesperson" } as Record<string, string>)[r.group] ?? r.group;
       return { title: `${report}-by-${r.group}`, rows: [[heading, "Quantity", "Documents", "Amount", "Tax", "Share %"],
         ...r.rows.map((x) => [x.label, x.quantity, x.documents, x.amount, x.tax, x.share]), ["Total", null, null, r.totals.amount, r.totals.tax, null]] };
@@ -329,7 +332,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       // The periods asked for (days per period, how many); the detail when the page showed it.
       const periods = pickPeriods({ interval: p.interval, periods: p.periods });
       // The summary compared: what each customer (or supplier) owes at each date.
-      const owed = (d?: string) => (report === "ar-ageing" ? ledgerly.arAgeing(d, ctx, periods) : ledgerly.apAgeing(d, ctx, periods));
+      const owed = (d?: string) => (report === "ar-ageing" ? ledgerly.arAgeing(d, ctx, periods, dimsOf(p)) : ledgerly.apAgeing(d, ctx, periods, dimsOf(p)));
       const compared = p.view === "detail" ? null : await comparedAsOf(p, p.as_of ?? p.to ?? "", owed, (x) => x.rows, (x) => x.contact_id, (x) => x.total, (x) => x.name,
         { label: "Total", value: (x) => x.totals.total ?? "0.00" }, report === "ar-ageing" ? "Customer" : "Supplier");
       if (compared) return { title: report, rows: compared };

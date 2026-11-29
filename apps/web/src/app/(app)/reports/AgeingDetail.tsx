@@ -15,11 +15,13 @@ import {
   type AgeColumn, type AgeRow,
 } from "@/lib/ageing";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
-import { getApAgeing, getArAgeing, getReportAsOf } from "@/lib/data";
+import { getApAgeing, getArAgeing, getReportAsOf, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { asOfLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
 import { ExportLink } from "./ReportsNav";
+import { DimensionFilter } from "@/components/DimensionFilter";
+import { DIM_FIELDS, pickDims } from "@/lib/dims";
 
 type Query = Record<string, string | string[] | undefined>;
 const KIND = {
@@ -53,7 +55,10 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   const prefs = { calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" } as const;
   const headers = [formatDate(asOf, prefs), ...cmp.dates.map((d) => d.label)];
   const comparedWith = cmp.dates.length ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null;
-  const [ageing, ...others] = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => (kind === "bill" ? getApAgeing : getArAgeing)(d, periods)));
+  // QuickBooks' Filter: the open invoices (or bills) of one class or location.
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const [ageing, ...others] = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => (kind === "bill" ? getApAgeing : getArAgeing)(d, periods, dims)));
   // The summary compared: the total each customer (or supplier) owes at each date.
   const lines = !detail && cmp.dates.length && ageing && others.every(Boolean)
     ? measureLines([ageing, ...others] as NonNullable<typeof ageing>[], (x) => x.rows, (row) => row.contact_id, (row) => row.total, (row) => row.name,
@@ -67,6 +72,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
     as_of: at.asOf, view: detail ? "detail" : undefined,
     interval: periods.interval !== 30 ? String(periods.interval) : undefined, periods: periods.periods !== 4 ? String(periods.periods) : undefined,
     ...(detail ? { group: group !== "age" ? group : undefined, cols: custom ? cols.join(",") : undefined } : compareQuery(cmp.slots, diff)),
+    ...dims,
   };
   const href = (extra: Record<string, string | undefined>) =>
     `${k.path}?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
@@ -85,7 +91,8 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
             { key: "summary", href: href({ view: undefined, cols: undefined, group: undefined }), label: "Summary", active: !detail },
             { key: "detail", href: href({ view: "detail" }), label: "Detail", active: detail },
           ]} />
-          <AsOfFilter picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS]} label="Days late counted at">
+          <AsOfFilter picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS, ...DIM_FIELDS]} label="Days late counted at">
+            <DimensionFilter choices={choices} dims={dims} />
             <div><label className="field-label" htmlFor="interval">Days per ageing period</label>
               <input className="field w-[110px]" id="interval" name="interval" type="number" min={1} max={365} defaultValue={periods.interval} /></div>
             <div><label className="field-label" htmlFor="periods">Number of periods</label>
@@ -100,7 +107,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
             </ColumnCustomizer>
           )}
           <ReportHeader title={title} period={asOfLabel(at.asOf, at.ctx)}
-            filters={[periodsNote, detail ? `Grouped by ${group === "age" ? "ageing period" : k.partyWord.toLowerCase()}` : null, lines ? (kind === "bill" ? "What we owe" : "What each owes") : null, comparedWith]} />
+            filters={[periodsNote, detail ? `Grouped by ${group === "age" ? "ageing period" : k.partyWord.toLowerCase()}` : null, lines ? (kind === "bill" ? "What we owe" : "What each owes") : null, comparedWith, ...dimLabels]} />
           {detail ? <Detail kind={kind} rows={rows} cols={cols} group={group} ageing={ageing} />
             : lines ? <Card className="!p-2" label={`${k.short} ageing compared`}><CompareTable first={k.partyWord} lines={lines} headers={headers} diff={diff} /></Card>
             : <Summary kind={kind} ageing={ageing} />}

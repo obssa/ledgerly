@@ -78,7 +78,7 @@ final class AnalysisReportController extends Controller
         [$from, $to] = $this->period($request);
 
         return response()->json(['side' => $side, 'group' => $group, 'from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency,
-            ...$this->reports->documents($this->current->id(), $side, $group, $from, $to)]);
+            ...$this->reports->documents($this->current->id(), $side, $group, $from, $to, \App\Domain\Reports\DimensionFilter::from($request))]);
     }
 
     /** @return array{0: string, 1: string} the current fiscal year to today unless given; any span unless $maxDays */

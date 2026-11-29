@@ -27,7 +27,7 @@ final class FinancialStatementController extends Controller
         [$from, $to] = $this->period($request);
         // Indirect by default (from the profit); direct shows the cash received and paid by what it was for (Module 10).
         $method = $request->validate(['method' => ['nullable', 'in:indirect,direct']])['method'] ?? 'indirect';
-        $statement = $method === 'direct' ? $this->statements->directCashFlow($this->current->id(), $from, $to) : $this->statements->cashFlow($this->current->id(), $from, $to);
+        $statement = $method === 'direct' ? $this->statements->directCashFlow($this->current->id(), $from, $to) : $this->statements->cashFlow($this->current->id(), $from, $to, \App\Domain\Reports\DimensionFilter::from($request));
 
         return response()->json([...$statement, 'currency' => $this->current->get()->base_currency]);
     }

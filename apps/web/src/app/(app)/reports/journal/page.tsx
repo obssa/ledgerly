@@ -6,7 +6,7 @@ import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
-import { getJournalReport, getReportPeriod } from "@/lib/data";
+import { getJournalReport, getReportPeriod, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
 import { JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, journalEntries, transactionHref, type JournalColumn, type JournalRow } from "@/lib/ledgerColumns";
@@ -14,6 +14,8 @@ import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { DimensionFilter } from "@/components/DimensionFilter";
+import { DIM_FIELDS, pickDims } from "@/lib/dims";
 
 export const metadata = { title: "Journal report" };
 
@@ -46,7 +48,9 @@ export default async function JournalReportPage({ searchParams }: PageProps<"/re
   const q = await searchParams;
   const period = await getReportPeriod(q, "this_month");
   const source = typeof q.source === "string" && SOURCES.some(([s]) => s === q.source) ? q.source : "";
-  const report = await getJournalReport({ from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(source ? { source } : {}) });
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const report = await getJournalReport({ from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(source ? { source } : {}), ...dims });
   const entries = report ? journalEntries(report.lines) : [];
   const cols = withoutUnusedForeign(chooseColumns(q, JOURNAL_COLUMNS, JOURNAL_DEFAULTS), report?.lines.map((l) => ({ currency: l.currency ?? null })) ?? [], q, JOURNAL_FOREIGN);
   const custom = Boolean(q.cols) || q.customize === "1";
@@ -60,8 +64,9 @@ export default async function JournalReportPage({ searchParams }: PageProps<"/re
   return (
     <>
       <PageTitle crumbs={<>Ledger</>} title="Journal report"
-        actions={<ExportLink report="journal" params={{ ...exportPeriod(period.picked), source: source || undefined, cols: custom ? cols.join(",") : undefined }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={["source"]}>
+        actions={<ExportLink report="journal" params={{ ...exportPeriod(period.picked), source: source || undefined, cols: custom ? cols.join(",") : undefined, ...dims }} />} />
+      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={["source", ...DIM_FIELDS]}>
+        <DimensionFilter choices={choices} dims={dims} />
         <div>
           <label className="field-label" htmlFor="source">Entries</label>
           <select className="field" id="source" name="source" defaultValue={source}>{SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -74,7 +79,7 @@ export default async function JournalReportPage({ searchParams }: PageProps<"/re
           {!report ? <p className="p-3 text-[14px] text-muted">Not available in the demo, or the period ends before it starts.</p> : (
             <>
               <div className="px-3 pt-3">
-                <ReportHeader title="Journal" period={rangeLabel(period.picked, period.ctx)} filters={[source ? SOURCES.find(([s]) => s === source)?.[1] : null]} />
+                <ReportHeader title="Journal" period={rangeLabel(period.picked, period.ctx)} filters={[source ? SOURCES.find(([s]) => s === source)?.[1] : null, ...dimLabels]} />
               </div>
               {report.truncated && <p role="status" className="mx-3 mb-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Only the first 5,000 lines are shown: choose a shorter period or one kind of entry.</p>}
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Journal">

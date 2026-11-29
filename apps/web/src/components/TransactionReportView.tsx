@@ -7,7 +7,9 @@ import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { isDateKey, isMomentKey, withoutUnusedForeign } from "@/lib/columns";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { ExportLink, ReportsNav } from "@/app/(app)/reports/ReportsNav";
-import { getReportPeriod, getTransactionReport } from "@/lib/data";
+import { DimensionFilter } from "@/components/DimensionFilter";
+import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { getReportPeriod, getTransactionReport, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel, type RangePreset } from "@/lib/periods";
@@ -45,13 +47,16 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
   const def = TX_REPORTS[report];
   const period = await getReportPeriod(q, def.fallback as RangePreset);
   const status = def.statuses && typeof q.status === "string" && STATUSES.some(([s]) => s === q.status) ? q.status : "";
-  const data = await getTransactionReport({ report: def.api, from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(status ? { status } : {}) });
+  // QuickBooks' Filter: the transactions of one class or location.
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const data = await getTransactionReport({ report: def.api, from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(status ? { status } : {}), ...dims });
   const cols = withoutUnusedForeign(pickColumns(q, def.columns), data?.rows ?? [], q, FOREIGN);
   const sort = pickSort(q, cols);
   const group = pickGroup(q, def.group);
   const rows = data ? sortRows(data.rows, sort.sort, sort.dir) : [];
   const groups = groupRows(rows, group);
-  const chosen = customQuery(cols, sort, group, { status: status || undefined });
+  const chosen = { ...customQuery(cols, sort, group, { status: status || undefined }), ...dims };
   const here = (extra: Record<string, string>) => `/reports/${report}?${new URLSearchParams({ ...periodQuery(period.picked), ...chosen, ...extra })}`;
   const sortLink = (key: TxColumn) => here({ sort: key, dir: sort.sort === key && sort.dir === "asc" ? "desc" : "asc" });
   const total = (rs: TxRow[]) => totals(rs, cols);
@@ -59,7 +64,8 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
   return (
     <>
       <PageTitle title={def.title} actions={<ExportLink report={report} params={{ ...exportPeriod(period.picked), ...chosen }} />} />
-      <DateRangeFilter picked={period.picked} keep={{ ...chosen }} fields={["status"]}>
+      <DateRangeFilter picked={period.picked} keep={{ ...chosen }} fields={["status", ...DIM_FIELDS]}>
+        <DimensionFilter choices={choices} dims={dims} />
         {def.statuses && (
           <div><label className="field-label" htmlFor="status">Status</label>
             <select className="field" id="status" name="status" defaultValue={status}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
@@ -84,7 +90,7 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
             <>
               <div className="px-3 pt-3">
                 <ReportHeader title={def.title} period={rangeLabel(period.picked, period.ctx)}
-                  filters={[status ? `Status: ${STATUSES.find(([s]) => s === status)?.[1]}` : null, group !== "none" ? `Grouped by ${GROUPS.find(([g]) => g === group)?.[1].toLowerCase()}` : null]} />
+                  filters={[status ? `Status: ${STATUSES.find(([s]) => s === status)?.[1]}` : null, group !== "none" ? `Grouped by ${GROUPS.find(([g]) => g === group)?.[1].toLowerCase()}` : null, ...dimLabels]} />
               </div>
               {data.truncated && <p role="status" className="mx-3 mb-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">The first 5,000 transactions are shown: choose a shorter period.</p>}
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={def.title}>

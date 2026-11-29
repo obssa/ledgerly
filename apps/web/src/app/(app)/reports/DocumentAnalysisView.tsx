@@ -7,10 +7,12 @@ import { exportPeriod } from "@/lib/periodParams";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { rangeLabel } from "@/lib/periods";
 import { Card, PageTitle } from "@/components/ui";
-import { getDocumentAnalysis, getReportPeriod } from "@/lib/data";
+import { getDocumentAnalysis, getReportPeriod, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { perUnit } from "@/lib/decimal";
 import { ExportLink, ReportsNav } from "./ReportsNav";
+import { DimensionFilter } from "@/components/DimensionFilter";
+import { DIM_FIELDS, pickDims } from "@/lib/dims";
 
 /** Sales or purchases in a period by customer or supplier, item or month (credits taken off, base currency). */
 export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purchases"; q: Record<string, string | string[] | undefined> }) {
@@ -23,7 +25,10 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
   const own = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const headers = [own, ...cmp.periods.map((p) => p.label)];
   const comparedWith = cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null;
-  const [r, ...others] = await Promise.all([{ from: period.from, to: period.to }, ...cmp.periods].map((x) => getDocumentAnalysis(side, { group, from: x.from, to: x.to })));
+  // QuickBooks' Filter: the lines of one class or location (a line's own, else its document's).
+  const choices = await getReportDimensions();
+  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const [r, ...others] = await Promise.all([{ from: period.from, to: period.to }, ...cmp.periods].map((x) => getDocumentAnalysis(side, { group, from: x.from, to: x.to, ...dims })));
   const lines = cmp.periods.length && r && others.every(Boolean)
     ? measureLines([r, ...others] as NonNullable<typeof r>[], (x) => x.rows, (row) => row.key ?? "none", (row) => row.amount, (row) => row.label, { label: "Total", value: (x) => x.totals.amount })
     : null;
@@ -32,8 +37,9 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
 
   return (
     <>
-      <PageTitle title={side === "sales" ? "Sales analysis" : "Purchases analysis"} actions={<ExportLink report={side} params={{ group, ...exportPeriod(period.picked), ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}) }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["group", ...COMPARE_FIELDS]}>
+      <PageTitle title={side === "sales" ? "Sales analysis" : "Purchases analysis"} actions={<ExportLink report={side} params={{ group, ...exportPeriod(period.picked), ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}), ...dims }} />} />
+      <DateRangeFilter picked={period.picked} keep={q} fields={["group", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+        <DimensionFilter choices={choices} dims={dims} />
         <div><label className="field-label" htmlFor="group">By</label>
           <select className="field" id="group" name="group" defaultValue={group}>{groups.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         {group !== "month" && <CompareFilter slots={cmp.slots} diff={diff} />}
@@ -43,7 +49,7 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label={side === "sales" ? "Sales" : "Purchases"}>
             <div className="px-3 pt-3"><ReportHeader title={`${side === "sales" ? "Sales" : "Purchases"} by ${label.toLowerCase()}`} period={rangeLabel(period.picked, period.ctx)}
-              filters={[`Before tax, ${side === "sales" ? "credit notes" : "supplier credits"} taken off`, comparedWith]} /></div>
+              filters={[`Before tax, ${side === "sales" ? "credit notes" : "supplier credits"} taken off`, comparedWith, ...dimLabels]} /></div>
             {lines ? <CompareTable first={label} lines={lines} headers={headers} diff={diff} /> : (<div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">{label}</th>{group === "item" && <><th scope="col" className="!text-right">Quantity</th><th scope="col" className="!text-right">Average price</th></>}<th scope="col" className="!text-right">Documents</th>
