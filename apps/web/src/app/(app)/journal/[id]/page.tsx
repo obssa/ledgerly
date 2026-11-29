@@ -9,6 +9,7 @@ import { formatAmount } from "@/lib/format";
 import { ReverseJournal } from "../JournalForms";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Journal entry" };
 
@@ -41,6 +42,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
     <>
       <PageTitle crumbs={<>Entry</>}
         title={<>Entry <span className="num">#{e.number}</span> {e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}</>} />
+      <RecordStamp kind="journal_entry" id={id} />
       <Card className="mb-4" label="Entry">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={e.date} /></dd></div>
@@ -87,6 +89,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       {!e.can.reverse && e.status === "posted" && e.source_type !== "manual" && (
         <p className="text-[13px] text-muted">This entry was made by a {e.source_label}: correct it there (void, reverse or credit it), so the document and the books agree.</p>
       )}
+      <RecordHistory kind="journal_entry" id={id} />
     </>
   );
 }

@@ -13,6 +13,8 @@ export interface HistoryAuditRow {
   after: unknown;
   reason: string | null;
   created_at: string;
+  /** A payment or credit applied to this record: its own record, shown in this one's history. */
+  via?: { type: "payment" | "payment_made" | "refund" | "credit_note" | "vendor_credit"; id: string };
 }
 
 export interface HistoryVersion {
@@ -25,9 +27,30 @@ export interface HistoryVersion {
   snapshot: Record<string, unknown>;
 }
 
+/** Who and when: the person's name (null for a former member), their id, and the moment (ISO, UTC). */
+export interface Stamp {
+  by: string | null;
+  by_id: string | null;
+  at: string | null;
+}
+
 export interface DocumentHistory {
+  /** Who made it and when; last modified: who changed it last and when (sending it is not a change). */
+  created?: Stamp;
+  modified?: Stamp & { action: string; system: boolean };
   versions: HistoryVersion[];
   audit: HistoryAuditRow[];
+}
+
+/** Where a payment or credit applied to a record opens. */
+export function viaHref(via: NonNullable<HistoryAuditRow["via"]>): string {
+  const id = encodeURIComponent(via.id);
+  return { payment: `/payments/${id}`, payment_made: `/payments-made/${id}`, refund: `/refunds/${id}`, credit_note: `/invoices/${id}`, vendor_credit: `/bills/${id}` }[via.type];
+}
+
+/** "the payment", "the supplier credit"… for the link under a record that came from another. */
+export function viaLabel(via: NonNullable<HistoryAuditRow["via"]>): string {
+  return { payment: "Open the payment", payment_made: "Open the payment", refund: "Open the refund", credit_note: "Open the credit note", vendor_credit: "Open the supplier credit" }[via.type];
 }
 
 export type Change =
@@ -56,7 +79,56 @@ const ACTIONS: Record<string, string> = {
   bad_debt_reversed: "Bad-debt write-off reversed",
   late_interest_charged: "Late interest charged",
   tags_set: "Tags changed",
+  attachment_added: "Attachment added",
   attachment_removed: "Attachment removed",
+  payment_received: "Payment received",
+  payment_made: "Payment made",
+  payment_reversed: "Payment reversed",
+  cheque_bounced: "Cheque bounced",
+  refund_paid: "Refund paid",
+  refund_received: "Refund received",
+  journal_posted: "Posted",
+  journal_reversed: "Reversed",
+  journal_reviewed: "Reviewed",
+  journal_requested: "Sent for approval",
+  journal_approved: "Approved and posted",
+  journal_rejected: "Sent back from approval",
+  journal_withdrawn: "Request withdrawn",
+  goods_delivered: "Delivered",
+  delivery_note_voided: "Delivery voided",
+  goods_received: "Goods received",
+  goods_receipt_voided: "Receipt voided",
+  expense_claimed: "Claimed",
+  quote_saved: "Saved",
+  quote_revised: "Revised",
+  quote_sent: "Sent to the customer",
+  quote_emailed: "Emailed to the customer",
+  quote_shared: "Shared by WhatsApp",
+  quote_accepted: "Accepted",
+  quote_accepted_online: "Accepted online by the customer",
+  quote_declined: "Declined",
+  quote_declined_online: "Declined online by the customer",
+  quote_extended: "Expiry extended",
+  quote_cancelled: "Cancelled",
+  quote_expired: "Expired",
+  quote_converted: "Converted",
+  sales_order_saved: "Saved",
+  sales_order_revised: "Revised",
+  sales_order_confirmed: "Confirmed",
+  sales_order_cancelled: "Cancelled",
+  sales_order_closed: "Closed",
+  sales_order_delivered: "Delivered",
+  sales_order_converted: "Invoiced",
+  purchase_order_saved: "Saved",
+  purchase_order_revised: "Revised",
+  purchase_order_issued: "Sent to the supplier",
+  purchase_order_cancelled: "Cancelled",
+  purchase_order_closed: "Closed",
+  purchase_order_billed: "Billed",
+  purchase_order_converted: "Billed",
+  landed_cost_applied: "Landed cost applied",
+  opening_document_entered: "Entered as an opening balance",
+  batch_invoiced: "Made in a batch",
 };
 
 /** "edited_after_posting" → "Edited"; anything unknown in plain words. */

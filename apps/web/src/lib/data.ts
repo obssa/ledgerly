@@ -1168,15 +1168,32 @@ export async function getLandedCosts(billId: string): Promise<LandedCosts | null
 
 /** Who created, changed, posted and corrected a document, and what changed; null where the role cannot see it. */
 export async function getDocumentHistory(kind: "invoice" | "bill", id: string): Promise<DocumentHistory | null> {
+  return getRecordHistory(kind, id);
+}
+
+/** Each kind of transaction and the API collection its history is under. */
+export const HISTORY_PATHS = {
+  invoice: "invoices", bill: "bills", quote: "quotes", sales_order: "sales-orders", purchase_order: "purchase-orders",
+  sales_receipt: "sales-receipts", expense: "expenses", expense_claim: "expense-claims", payment: "payments-received",
+  payment_made: "payments-made", refund: "refunds", journal_entry: "journal-entries", delivery_note: "delivery-notes",
+  goods_receipt: "goods-receipts",
+} as const;
+export type HistoryKind = keyof typeof HISTORY_PATHS;
+
+/**
+ * Any transaction's history (created by, last modified by, every change), once per request however many parts of
+ * the page show it; null in the demo or where the role cannot see it.
+ */
+export const getRecordHistory = cache(async (kind: HistoryKind, id: string): Promise<DocumentHistory | null> => {
   await connection();
   if (isDemoMode()) return null;
   try {
-    return await withApi((ctx) => (kind === "bill" ? ledgerly.billHistory(id, ctx) : ledgerly.invoiceHistory(id, ctx)));
+    return await withApi((ctx) => ledgerly.recordHistory(HISTORY_PATHS[kind], id, ctx));
   } catch (error) {
     if (error instanceof ApiError && [403, 404].includes(error.status)) return null;
     throw error;
   }
-}
+});
 
 export async function getBill(id: string): Promise<(BillDetail & { demo: boolean }) | null> {
   await connection();

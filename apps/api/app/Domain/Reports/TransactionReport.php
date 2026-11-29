@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Audit\RecordHistory;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,7 +41,7 @@ final class TransactionReport
     /** The fields every row has: the columns a saved report may keep (Customize, Columns). */
     public const COLUMNS = ['date', 'type', 'number', 'status', 'memo', 'name', 'tin', 'due_date', 'days_past_due', 'amount', 'open_balance',
         'amount_before_tax', 'tax', 'foreign_amount', 'foreign_open_balance', 'currency', 'exchange_rate', 'location', 'account', 'method',
-        'applied_to', 'created_by', 'created_at', 'posted_by', 'reference', 'applied_to_reference'];
+        'applied_to', 'created_by', 'created_at', 'posted_by', 'reference', 'applied_to_reference', 'modified_by', 'modified_at'];
 
     public const MAX_ROWS = 5000;
 
@@ -108,9 +109,17 @@ final class TransactionReport
         }
 
         $truncated = count($rows) > self::MAX_ROWS;
+        $rows = array_slice($rows, 0, self::MAX_ROWS);
+        // Last modified (QuickBooks' "Last modified by"): the latest change to each row's record, else its making.
+        $changes = RecordHistory::lastChanges($companyId, array_map(fn ($r) => (string) $r->subject_id, $rows));
         $out = [];
-        foreach (array_slice($rows, 0, self::MAX_ROWS) as $r) {
+        foreach ($rows as $r) {
             $row = (array) $r;
+            $change = $changes[(string) $row['subject_id']] ?? null;
+            unset($row['subject_id']);
+            $row['created_at'] = RecordHistory::iso($row['created_at']);
+            $row['modified_by'] = $change !== null ? ($change['by'] ?? ($change['system'] ? 'Evenbooks' : null)) : $row['created_by'];
+            $row['modified_at'] = $change['at'] ?? $row['created_at'];
             $open = $row['open_balance'] ?? null;
             $row['days_past_due'] = $row['due_date'] && $open !== null && (float) $open > 0 && $row['due_date'] < $today
                 ? (int) (new \DateTimeImmutable($row['due_date']))->diff(new \DateTimeImmutable($today))->days : null;
@@ -121,7 +130,8 @@ final class TransactionReport
     }
 
     private const FIELDS = 'id, date, type, number, name, tin, memo, due_date, status, amount, open_balance, tax, amount_before_tax,
-        foreign_amount, foreign_open_balance, currency, exchange_rate, location, account, method, applied_to, created_by, created_at, posted_by, reference, applied_to_reference';
+        foreign_amount, foreign_open_balance, currency, exchange_rate, location, account, method, applied_to, created_by, created_at, posted_by, reference, applied_to_reference,
+        subject_id';
 
     /** Every posted entry of the books in the period, with its invoice, bill or payment when it has one. */
     private function ledgerSql(array $where): string
@@ -147,14 +157,14 @@ final class TransactionReport
                    JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL) AS applied_to_reference,
                 cu.name AS created_by, coalesce(d.created_at, p.created_at, je.posted_at)::text AS created_at, pu.name AS posted_by,
-                je.number AS sort_number
+                je.number AS sort_number, coalesce(d.id, p.id, je.id)::text AS subject_id
             FROM journal_entries je
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k
             JOIN LATERAL (SELECT sum(l.debit) AS base, sum(l.amount_txn) FILTER (WHERE l.amount_txn > 0) AS txn,
                     (array_agg(l.contact_id) FILTER (WHERE l.contact_id IS NOT NULL))[1] AS contact_id
                   FROM journal_lines l WHERE l.company_id = je.company_id AND l.journal_entry_id = je.id) t ON true
             LEFT JOIN documents d ON d.company_id = je.company_id AND je.source_id = d.id
-                AND je.source_type IN ('invoice', 'credit_note', 'bill', 'vendor_credit', 'sales_receipt')
+                AND je.source_type IN ('invoice', 'credit_note', 'bill', 'vendor_credit', 'sales_receipt', 'expense')
             LEFT JOIN payments p ON p.company_id = je.company_id AND p.journal_entry_id = je.id
             LEFT JOIN contacts c ON c.company_id = je.company_id AND c.id = coalesce(d.contact_id, p.contact_id, t.contact_id)
             LEFT JOIN users cu ON cu.id = coalesce(d.created_by, je.posted_by)
@@ -179,7 +189,7 @@ final class TransactionReport
                 CASE WHEN d.currency <> k.base THEN d.fx_rate::text END AS exchange_rate,
                 loc.name AS location, NULL::text AS account, NULL::text AS method, NULL::text AS applied_to,
                 d.reference AS reference, NULL::text AS applied_to_reference,
-                cu.name AS created_by, d.created_at::text AS created_at, pu.name AS posted_by
+                cu.name AS created_by, d.created_at::text AS created_at, pu.name AS posted_by, d.id::text AS subject_id
             FROM documents d
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k
             JOIN contacts c ON c.company_id = d.company_id AND c.id = d.contact_id
@@ -210,7 +220,7 @@ final class TransactionReport
                 (SELECT string_agg(ad.reference, ', ' ORDER BY ad.reference) FROM payment_allocations a
                    JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL) AS applied_to_reference,
-                pu.name AS created_by, p.created_at::text AS created_at, pu.name AS posted_by
+                pu.name AS created_by, p.created_at::text AS created_at, pu.name AS posted_by, p.id::text AS subject_id
             FROM payments p
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k
             LEFT JOIN contacts c ON c.company_id = p.company_id AND c.id = p.contact_id

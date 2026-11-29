@@ -1,7 +1,7 @@
 import Link from "@/components/Link";
 import { Dt } from "@/components/Dt";
 import { Card } from "@/components/ui";
-import { actionLabel, changesOf, type DocumentHistory } from "@/lib/history";
+import { actionLabel, changesOf, viaHref, viaLabel, type DocumentHistory } from "@/lib/history";
 
 /**
  * Who did what to a document, newest first: created, changed, posted, corrected (with the reason and every field and
@@ -10,8 +10,8 @@ import { actionLabel, changesOf, type DocumentHistory } from "@/lib/history";
  */
 export function DocumentHistoryPanel({ history, auditHref }: { history: DocumentHistory | null; timeZone?: string; auditHref?: string }) {
   if (!history) return null;
-  // In the company's date format and time zone (DatePrefsProvider has both).
-  const when = (iso: string) => <Dt v={iso} time />;
+  // In the company's date format and time zone (DatePrefsProvider has both), to the second.
+  const when = (iso: string) => <Dt v={iso} seconds />;
   const versionFor = (after: unknown) => {
     try {
       const v = (typeof after === "string" ? JSON.parse(after) : after) as { version_saved?: number } | null;
@@ -23,11 +23,23 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
 
   return (
     <Card label="History">
-      <div className="flex items-center justify-between gap-2">
+      <div id="history" className="flex scroll-mt-20 items-center justify-between gap-2">
         <h2 className="text-[17px] font-bold">History</h2>
         {auditHref && <Link href={auditHref} className="text-[12.5px] font-semibold text-brand no-underline hover:underline">In the audit log</Link>}
       </div>
-      <p className="mt-0.5 text-[12.5px] text-muted">Who did what and when. Kept for good: nothing here can be changed or deleted.</p>
+      <p className="mt-0.5 text-[12.5px] text-muted">Who did what and when, to the second, in the company&rsquo;s time zone. Kept for good: nothing here can be changed or deleted.</p>
+      {history.created?.at && (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12.5px]">
+          <dt className="text-muted">Created by</dt>
+          <dd>{history.created.by ?? "A former member"} · <span className="num">{when(history.created.at)}</span></dd>
+          {history.modified?.at && (
+            <>
+              <dt className="text-muted">Last modified by</dt>
+              <dd>{history.modified.by ?? (history.modified.system ? "Evenbooks" : "A former member")} · <span className="num">{when(history.modified.at)}</span></dd>
+            </>
+          )}
+        </dl>
+      )}
       {history.audit.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Nothing recorded yet.</p>
       ) : (
@@ -43,6 +55,7 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
                 <div className="text-[12.5px] text-muted">
                   {row.user_name ?? (row.actor_type === "system" || !row.user_id ? "Evenbooks" : "A former member")} · <time dateTime={row.created_at}>{when(row.created_at)}</time>
                 </div>
+                {row.via && <a href={viaHref(row.via)} className="text-[12.5px] font-semibold text-brand no-underline hover:underline">{viaLabel(row.via)}</a>}
                 {row.reason && <p className="mt-1 rounded-md bg-canvas px-2 py-1 text-[12.5px]"><span className="text-muted">Why: </span>{row.reason}</p>}
                 {changes.length > 0 && (
                   <ul className="mt-1.5 grid gap-0.5 text-[12.5px]">

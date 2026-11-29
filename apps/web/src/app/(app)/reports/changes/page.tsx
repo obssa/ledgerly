@@ -24,7 +24,7 @@ export default async function ChangesReport({ searchParams }: PageProps<"/report
   const filters = { from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, user_id: typeof q.user_id === "string" && /^[0-9a-f-]{36}$/.test(q.user_id) ? q.user_id : undefined,
     before_id: typeof q.before_id === "string" && /^\d{1,18}$/.test(q.before_id) ? q.before_id : undefined };
   const log = await getAuditLog({ ...filters, group: "document_changes" });
-  const when = (iso: string) => <Dt v={iso} time />;
+  const when = (iso: string) => <Dt v={iso} seconds />;
   const more = (id: number) => `/reports/changes?${new URLSearchParams(Object.entries({ ...filters, before_id: String(id) }).filter(([, v]) => v) as [string, string][]).toString()}`;
 
   return (

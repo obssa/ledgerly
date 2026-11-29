@@ -16,6 +16,7 @@ import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { FixMistake } from "@/components/FixMistake";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
+import { StampLine } from "@/components/RecordStamp";
 
 export const metadata = { title: "Bill" };
 
@@ -54,6 +55,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           : ["draft", "awaiting_approval"].includes(bill.status) && bill.can.edit ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit draft</Link>
           : bill.can.correct ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit</Link> : undefined}
       />
+      <StampLine history={history} />
       {corrected === "1" && (
         <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
           Changes saved. The history below shows what changed, and the version before.

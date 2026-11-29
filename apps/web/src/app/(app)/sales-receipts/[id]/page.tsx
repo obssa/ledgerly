@@ -6,6 +6,7 @@ import { getDocumentBooks, getSalesReceipt } from "@/lib/data";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidSalesReceipt } from "./VoidSalesReceipt";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Cash sale" };
 
@@ -26,6 +27,7 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
         crumbs={<>Cash sale</>}
         title={<>Cash sale <span className="num">{receipt.number}</span> {voided ? <Pill>Void</Pill> : <Pill tone="good">Paid</Pill>}</>}
       />
+      <RecordStamp kind="sales_receipt" id={id} />
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Cash sale">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
@@ -81,6 +83,7 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
         </aside>
       </div>
       {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
+      <RecordHistory kind="sales_receipt" id={id} />
     </>
   );
 }

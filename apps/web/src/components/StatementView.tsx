@@ -45,7 +45,7 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
   const cell = (c: StatementColumn, r: StatementRow) => {
     const v = r[c];
     if (v === null || v === "") return "";
-    if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} time={isMomentKey(c)} />;
+    if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
     if (c === "type") return typeLabel(v);
     if (MONEY.has(c)) return v === "0.00" && (c === "charge" || c === "payment") ? "" : formatAmount(v);
     if (c === "number" || c === "entry") {

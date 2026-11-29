@@ -9,6 +9,7 @@ import { getBillOptions, getCompanyToday, getPurchaseOrder, getPurchaseOrders, g
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { PurchaseOrderActions } from "./PurchaseOrderActions";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 /* Module 3: the screens of purchase orders (068). An order posts nothing; the bills made from it do. */
 
@@ -111,6 +112,7 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
         title={<>Purchase order {doc.number ? <span className="num">{doc.number}</span> : "(draft)"} <Pill tone={s.tone}>{s.label}</Pill></>}
         actions={doc.can.edit ? <Link href={`/purchase-orders/${encodeURIComponent(doc.id)}/edit`} className="btn">{doc.status === "draft" ? "Edit draft" : "Revise"}</Link> : undefined}
       />
+      <RecordStamp kind="purchase_order" id={doc.id} />
       {saved && doc.status === "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Saved as a draft. Issue it below to see why it could not be issued.</p>
       )}
@@ -197,6 +199,7 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
           {doc.versions > 0 && <p className="text-[13px] text-muted">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</p>}
         </aside>
       </div>
+      <RecordHistory kind="purchase_order" id={doc.id} />
     </>
   );
 }

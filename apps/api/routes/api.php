@@ -270,6 +270,7 @@ Route::prefix('v1')->group(function () {
             Route::post('journal-entries/reclassify', [JournalController::class, 'reclassify']);
             Route::get('journal-entries/review', [ReviewQueueController::class, 'index']);
             Route::get('journal-entries/{entry}', [JournalController::class, 'show']);
+            Route::get('journal-entries/{entry}/history', [JournalController::class, 'history']);
             Route::post('journal-entries/{entry}/review', [ReviewQueueController::class, 'review']);
             Route::post('journal-entries/{entry}/reverse', [JournalController::class, 'reverse']);
             Route::get('journal-requests', [JournalRequestController::class, 'index']);
@@ -385,6 +386,7 @@ Route::prefix('v1')->group(function () {
             Route::get('delivery-notes', [DeliveryNoteController::class, 'index']);
             Route::get('delivery-notes/uninvoiced', [DeliveryNoteController::class, 'uninvoiced']);   // before {deliveryNote}
             Route::get('delivery-notes/{deliveryNote}', [DeliveryNoteController::class, 'show'])->whereUuid('deliveryNote');
+            Route::get('delivery-notes/{deliveryNote}/history', [DeliveryNoteController::class, 'history'])->whereUuid('deliveryNote');
             Route::post('delivery-notes/{deliveryNote}/void', [DeliveryNoteController::class, 'void'])->whereUuid('deliveryNote');
             foreach (['invoices' => ['invoice', 'invoice'], 'bills' => ['bill', 'bill'], 'expenses' => ['expense', 'expense'], 'expense-claims' => ['expenseClaim', 'expense_claim']] as $path => [$param, $kind]) {
                 Route::get("{$path}/{{$param}}/attachments", [AttachmentController::class, 'index'])->defaults('kind', $kind);
@@ -421,6 +423,7 @@ Route::prefix('v1')->group(function () {
             Route::get('goods-receipts', [GoodsReceiptController::class, 'index']);
             Route::get('goods-receipts/unbilled', [GoodsReceiptController::class, 'unbilled']);   // before {goodsReceipt}
             Route::get('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'show'])->whereUuid('goodsReceipt');
+            Route::get('goods-receipts/{goodsReceipt}/history', [GoodsReceiptController::class, 'history'])->whereUuid('goodsReceipt');
             Route::post('goods-receipts/{goodsReceipt}/void', [GoodsReceiptController::class, 'void'])->whereUuid('goodsReceipt');
             Route::get('purchase-orders/{purchaseOrder}/history', [PurchaseOrderController::class, 'history']);
             Route::get('bills', [BillController::class, 'index']);
@@ -442,12 +445,14 @@ Route::prefix('v1')->group(function () {
             Route::get('sales-receipts', [SalesReceiptController::class, 'index']);
             Route::post('sales-receipts', [SalesReceiptController::class, 'store']);
             Route::get('sales-receipts/{salesReceipt}', [SalesReceiptController::class, 'show']);
+            Route::get('sales-receipts/{salesReceipt}/history', [SalesReceiptController::class, 'history']);
             Route::post('sales-receipts/{salesReceipt}/void', [SalesReceiptController::class, 'void']);
             Route::post('sales-receipts/{salesReceipt}/credit-notes', [CreditNoteController::class, 'storeForCashSale']);   // 082
 
             Route::get('expenses', [ExpenseController::class, 'index']);
             Route::post('expenses', [ExpenseController::class, 'store']);
             Route::get('expenses/{expense}', [ExpenseController::class, 'show']);
+            Route::get('expenses/{expense}/history', [ExpenseController::class, 'history']);
             Route::post('expenses/{expense}/void', [ExpenseController::class, 'void']);
 
             Route::get('payments-made', [PaymentMadeController::class, 'index']);
@@ -464,9 +469,11 @@ Route::prefix('v1')->group(function () {
             Route::get('expense-claims', [ExpenseClaimController::class, 'index']);   // 083
             Route::post('expense-claims', [ExpenseClaimController::class, 'store']);
             Route::get('expense-claims/{expenseClaim}', [ExpenseClaimController::class, 'show'])->whereUuid('expenseClaim');
+            Route::get('expense-claims/{expenseClaim}/history', [ExpenseClaimController::class, 'history'])->whereUuid('expenseClaim');
             Route::post('expense-claims/{expenseClaim}/submit', [ExpenseClaimController::class, 'submit'])->whereUuid('expenseClaim');
             Route::get('payments-made/withholding/{supplier}', [PaymentMadeController::class, 'withholding']);
             Route::get('payments-made/{paymentMade}', [PaymentMadeController::class, 'show']);
+            Route::get('payments-made/{paymentMade}/history', [PaymentMadeController::class, 'history']);
             Route::post('payments-made/{paymentMade}/reverse', [PaymentMadeController::class, 'reverse']);
             Route::post('payments-made/{paymentMade}/allocate', [PaymentMadeController::class, 'allocate']);
             // Module 3: scheduled payments (103). A plan for a later day; confirmed by hand once the money went out.
@@ -481,11 +488,13 @@ Route::prefix('v1')->group(function () {
             Route::post('refunds/customer', [RefundController::class, 'storeCustomer']);
             Route::post('refunds/supplier', [RefundController::class, 'storeSupplier']);
             Route::get('refunds/{refund}', [RefundController::class, 'show']);
+            Route::get('refunds/{refund}/history', [RefundController::class, 'history']);
             Route::post('refunds/{refund}/reverse', [RefundController::class, 'reverse']);
 
             Route::get('payments-received', [PaymentReceivedController::class, 'index']);
             Route::post('payments-received', [PaymentReceivedController::class, 'store']);
             Route::get('payments-received/{payment}', [PaymentReceivedController::class, 'show']);
+            Route::get('payments-received/{payment}/history', [PaymentReceivedController::class, 'history']);
             Route::post('payments-received/{payment}/reverse', [PaymentReceivedController::class, 'reverse']);
             Route::post('payments-received/{payment}/bounce', [PaymentReceivedController::class, 'bounce']);
             Route::post('payments-received/{payment}/allocate', [PaymentReceivedController::class, 'allocate']);

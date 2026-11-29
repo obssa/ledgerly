@@ -31,7 +31,7 @@ function href(report: TxReport, r: TxRow): string | null {
 function cell(key: TxColumn, r: TxRow): ReactNode {
   const v = r[key];
   if (v === null || v === "") return "";
-  if (isDateKey(key) || isMomentKey(key)) return <Dt v={String(v)} time={isMomentKey(key)} />;
+  if (isDateKey(key) || isMomentKey(key)) return <Dt v={String(v)} seconds={isMomentKey(key)} />;
   if (key === "type") return typeLabel(String(v));
   if (key === "status") return statusLabel(String(v));
   if (isMoney(key)) return formatAmount(String(v));

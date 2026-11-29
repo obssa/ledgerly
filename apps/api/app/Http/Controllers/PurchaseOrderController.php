@@ -152,15 +152,11 @@ final class PurchaseOrderController extends Controller
     }
 
     /** Every earlier version and the audit trail, newest first. */
-    public function history(Document $document): JsonResponse
+    public function history(Document $document, \App\Domain\Audit\RecordHistory $history): JsonResponse
     {
         $this->authorizeCompany('bills.view');
 
-        return response()->json([
-            'versions' => DocumentVersion::query()->where('document_id', $document->getKey())->orderByDesc('version')->get(),
-            'audit' => DB::table('audit_log')->where('company_id', $document->company_id)->where('subject_id', $document->getKey())
-                ->orderByDesc('id')->get(['id', 'action', 'user_id', 'actor_type', 'before', 'after', 'reason', 'ip', 'created_at']),
-        ]);
+        return response()->json($history->document($document));
     }
 
     private function present(Document $document, int $status = 200): JsonResponse

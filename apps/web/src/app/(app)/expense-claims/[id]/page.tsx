@@ -6,6 +6,7 @@ import { getExpenseClaim } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { SubmitClaim } from "../ClaimForms";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Expense claim" };
 
@@ -18,6 +19,7 @@ export default async function ExpenseClaimPage({ params, searchParams }: PagePro
   return (
     <>
       <PageTitle crumbs={<>{claim.contact.name}</>} title={<>Expense claim of <span className="num"><Dt v={claim.issue_date} /></span></>} />
+      <RecordStamp kind="expense_claim" id={id} />
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Receipts">
           {claim.notes && <p className="mb-3 text-sm">{claim.notes}</p>}
@@ -39,6 +41,7 @@ export default async function ExpenseClaimPage({ params, searchParams }: PagePro
           {claim.can?.attach && <AttachmentsPanel kind="expense_claim" documentId={claim.id} flag={typeof attachment === "string" ? attachment : undefined} />}
         </aside>
       </div>
+      <RecordHistory kind="expense_claim" id={id} />
     </>
   );
 }

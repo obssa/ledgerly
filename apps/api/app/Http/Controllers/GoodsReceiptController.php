@@ -56,6 +56,15 @@ final class GoodsReceiptController extends Controller
         return $this->present($this->receiving->find($goodsReceipt));
     }
 
+    /** Who received the goods and when, and a void if there was one (written against its order, naming this receipt). */
+    public function history(string $goodsReceipt, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('bills.view');
+        $receipt = $this->receiving->find($goodsReceipt);   // 404 for an id that is not the company's
+
+        return response()->json($history->delivery($this->current->id(), 'goods_receipts', (string) $receipt['id'], (string) $receipt['purchase_order_id']));
+    }
+
     /** Voids a note: the goods go out again and its entry is reversed. Refused while its goods are billed. */
     public function void(Request $request, string $goodsReceipt): JsonResponse
     {

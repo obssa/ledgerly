@@ -5,6 +5,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getDeliveryNote } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { VoidDeliveryNote } from "./VoidDeliveryNote";
+import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Delivery note" };
 
@@ -20,6 +21,7 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
         crumbs={<><Link href="/delivery-notes" className="hover:underline">Delivery notes</Link> › {n.number}</>}
         title={<>Delivery note <span className="num">{n.number}</span> {n.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Delivered</Pill>}</>}
       />
+      <RecordStamp kind="delivery_note" id={id} />
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Delivery note">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
@@ -60,6 +62,7 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
           {n.journal_entry_id && <Link href={`/journal/${encodeURIComponent(n.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
         </aside>
       </div>
+      <RecordHistory kind="delivery_note" id={id} />
     </>
   );
 }

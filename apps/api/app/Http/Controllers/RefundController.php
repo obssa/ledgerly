@@ -49,6 +49,14 @@ final class RefundController extends Controller
         ]);
     }
 
+    /** Who recorded the refund and when, and everything since. */
+    public function history(Payment $refund, \App\Domain\Audit\RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('payments.view');
+
+        return response()->json($history->payment($refund));
+    }
+
     /** Pays a customer back: from a credit note's credit left (credit_id) or the unused part of their payment (payment_id). */
     public function storeCustomer(Request $request, RecordRefund $refund): JsonResponse
     {
