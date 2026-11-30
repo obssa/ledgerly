@@ -172,7 +172,9 @@ final class SavedReportTest extends TestCase
         Notification::assertSentToTimes($accountant, SavedReportReady::class, 1);
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $weekly, 'action' => 'saved_report_sent'])->count());
 
-        // The owner's monthly profit and loss (the fixtures) goes on the 1st, covering last month.
+        // The owner's monthly profit and loss (the fixtures) goes on the 1st, covering last month. The fixture is made
+        // on the real date, so its first send is set to 1 Dec here, as it is for one made in November.
+        $this->owner()->table('saved_reports')->where('id', $this->c['saved_report'])->update(['next_send_on' => '2026-12-01']);
         Carbon::setTestNow(Carbon::parse('2026-12-01 09:00:00', 'UTC'));
         $this->artisan('ledgerly:send-saved-reports')->assertSuccessful();
         Notification::assertSentTo($this->me, SavedReportReady::class, fn (SavedReportReady $n) => $n->savedReportId === $this->c['saved_report']

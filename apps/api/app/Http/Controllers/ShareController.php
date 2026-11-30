@@ -56,7 +56,7 @@ final class ShareController extends Controller
         $token = bin2hex(random_bytes(32));
         $company = $this->current->get();
         $until = $quote->due_date !== null ? \Illuminate\Support\Carbon::parse($quote->due_date->format('Y-m-d') . ' 23:59:59', $company->timezone ?: 'UTC') : now()->addDays(30);
-        $expires = $until->max(now()->addDay())->min(now()->addDays(90));
+        $expires = \App\Support\LinkExpiry::clamp($until);   // a day to 90 days, by the database's clock
         DB::select('SELECT quote_link_issue(?, ?, ?)', [$quote->getKey(), hash('sha256', $token), $expires->toIso8601String()]);   // replaces its unanswered links (065)
         $url = rtrim((string) config('security.frontend_url'), '/') . '/quote?token=' . $token;
         $text = "{$this->company()}: quote {$quote->number}, {$quote->currency} " . number_format((float) $quote->total, 2)
