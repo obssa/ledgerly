@@ -414,6 +414,12 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   // QuickBooks: a sales form has no account column (the product says where its income goes); Customize brings it back.
   const accountColumn = !sale || Boolean(show.line_account);
   /** The amounts before tax by the account they post to (a stock product on a purchase: inventory), largest first. */
+  // Line columns for project, class and location: one stacked column when more than one is shown.
+  const dimHeads = [projects.length > 0 && "Project", classesBy === "line" && "Class", locationsBy === "line" && "Location"].filter((h): h is string => Boolean(h));
+  // What the bar at the bottom shows: the balance due after a deposit, otherwise the total.
+  const owing = depositable && isDecimal(deposit) && Number(plain(deposit)) > 0;
+  const footerLabel = owing ? "Balance due" : "Total";
+  const footerAmount = owing ? totals.total - parse(plain(deposit)) : totals.total;
   const byAccount: [string, string][] = (() => {
     const sums = new Map<string, bigint>();
     for (const l of valid) {
@@ -454,7 +460,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
       data.delete("new_files");
       if (files.current.length > 0) data.set("attach_pending", "1");
       startTransition(() => action(data));
-    }} noValidate className="flex flex-wrap items-start gap-4">
+    }} noValidate className="flex flex-col gap-4">
       <input type="hidden" name="lines" value={linesJson} />
       {adding?.what === "contact" && (
         <AddContact side={words.who} terms={terms} currencies={options.currencies} baseCurrency={options.baseCurrency} country={options.country} onClose={() => setAdding(null)}
@@ -498,9 +504,29 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
       {draft && <input type="hidden" name="id" value={draft.id} />}
       {draft?.lock_version && <input type="hidden" name="lock_version" value={String(draft.lock_version)} />}
       {quote && <input type="hidden" name="doc_kind" value={kind} />}
-      <div className="flex min-w-0 flex-[2_1_560px] flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
         <DraftNotice at={keptAt} onDiscard={() => { keptState.discard(); keptFields.discard(); }} />
+        {correcting && (
+          <Card label="Editing a posted document" className="border-brand/40 bg-brand-tint/40">
+            <h2 className="text-[17px] font-bold">Editing a posted {words.noun}</h2>
+            <p className="mt-1.5 max-w-[760px] text-[13px] text-muted">
+              Change what is wrong and save: the books and every report show the new figures. The {words.noun} keeps its number, and its
+              history keeps the version before this change with your name, the time and the reason.
+            </p>
+            <div className="mt-3 max-w-[640px]">
+              <label className="field-label" htmlFor="reason">Reason for the change</label>
+              <textarea className={`field min-h-[64px] ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
+                placeholder={kind === "bill" ? "The supplier corrected the price on their invoice" : "Customer returned 40 kg before delivery"} aria-invalid={bad("reason") || undefined} />
+            </div>
+          </Card>
+        )}
+        {revision && (
+          <Card label="What changed">
+            <label className="field-label" htmlFor="reason">What changed (kept with the earlier version)</label>
+            <input className="field max-w-[640px]" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
+          </Card>
+        )}
         <div className="flex justify-end">
           {/* QuickBooks' Customize: which fields the form shows, in Settings. */}
           <Link href="/settings/forms#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>
@@ -701,16 +727,14 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                     {t.mode === "category" && <th scope="col">Category</th>}
                     {t.mode !== "category" && itemsShown && <th scope="col">Product/service</th>}
                     {t.mode !== "category" && show.sku && itemsShown && <th scope="col">SKU</th>}
-                    <th scope="col">Description</th>
+                    <th scope="col" className="w-[34%]">Description</th>
                     {t.mode !== "category" && <th scope="col">Qty</th>}
                     {t.mode !== "category" && withUnits && <th scope="col">Unit</th>}
                     {t.mode !== "category" && <th scope="col">{t.mode === "item" ? "Rate" : "Unit price"}</th>}
                     {t.mode === "category" && <th scope="col" className="!text-right">Amount</th>}
                     {!untaxed && <th scope="col">Tax</th>}
                     {t.mode === "sale" && accountColumn && <th scope="col">{words.account}</th>}
-                    {projects.length > 0 && <th scope="col">Project</th>}
-                    {classesBy === "line" && <th scope="col">Class</th>}
-                    {locationsBy === "line" && <th scope="col">Location</th>}
+                    {dimHeads.length > 1 ? <th scope="col">{dimHeads.join(" · ")}</th> : dimHeads.map((h) => <th key={h} scope="col">{h}</th>)}
                     {t.mode !== "category" && <th scope="col" className="!text-right">Amount</th>}
                     <th scope="col"><span className="sr-only">Remove</span></th>
                   </tr>
@@ -750,7 +774,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                           </>
                         )}
                         <td>
-                          <input aria-label="Description" className="field min-w-[180px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
+                          <input aria-label="Description" className="field w-full min-w-[160px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
                           {t.mode === "item" && l.itemId && <span className="mt-1 block text-[12px] text-muted">Posts to {postsTo(l)}</span>}
                           {t.mode === "sale" && !accountColumn && l.itemId && <span className="mt-1 block text-[12px] text-muted">{accountName(l.accountId)}</span>}
                           {items.find((it) => it.id === l.itemId)?.tracking === "serial" && (
@@ -798,32 +822,55 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
-                        {projects.length > 0 && (
-                          <td>
+                        {dimHeads.length > 1 ? (
+                          <td><div className="flex flex-col gap-1.5">
+                          {projects.length > 0 && (
                             <select aria-label="Project" className="field w-[150px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                               <option value="">—</option>
                               {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
                             </select>
-                          </td>
-                        )}
-                        {classesBy === "line" && (
-                          <td>
+                          )}
+                          {classesBy === "line" && (
                             <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
                               <option value="">—</option>
                               {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
                               {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
-                          </td>
-                        )}
-                        {locationsBy === "line" && (
-                          <td>
+                          )}
+                          {locationsBy === "line" && (
                             <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
                               <option value="">—</option>
                               {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
                               {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
+                          )}
+                          </div></td>
+                        ) : dimHeads.length === 1 && (
+                          <td>
+                          {projects.length > 0 && (
+                            <select aria-label="Project" className="field w-[150px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                              <option value="">—</option>
+                              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
+                            </select>
+                          )}
+                          {classesBy === "line" && (
+                            <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""}
+                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
+                              <option value="">—</option>
+                              {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                              {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                            </select>
+                          )}
+                          {locationsBy === "line" && (
+                            <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""}
+                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
+                              <option value="">—</option>
+                              {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                              {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                            </select>
+                          )}
                           </td>
                         )}
                         {t.mode !== "category" && <td className="num text-right font-semibold">{amt ? formatAmount(amt.subtotal, currency) : <span className="text-muted">—</span>}</td>}
@@ -841,19 +888,99 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
           </Card>
         ))}
 
-        <Card className="!p-2" label="Totals">
-          <div className="flex flex-wrap justify-between gap-4 px-3 pb-2 pt-4">
-            <div className="flex flex-col gap-2 self-start">
-              {items.some((i) => i.barcode || (i.units ?? []).some((u) => u.barcode)) && (
-                <div>
-                  <label className="field-label" htmlFor="scan">Scan or type a barcode</label>
-                  <input className="field num w-[220px]" id="scan" inputMode="numeric" autoComplete="off"
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scan(e.currentTarget.value); e.currentTarget.value = ""; } }} />
-                  {scanned && <p role="alert" className="mt-1 text-[13px] text-bad">{scanned}</p>}
-                </div>
-              )}
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+        <div className="flex min-w-0 flex-col gap-4">
+        {items.some((i) => i.barcode || (i.units ?? []).some((u) => u.barcode)) && (
+          <Card label="Scan">
+            <div>
+              <label className="field-label" htmlFor="scan">Scan or type a barcode</label>
+              <input className="field num w-[220px]" id="scan" inputMode="numeric" autoComplete="off"
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); scan(e.currentTarget.value); e.currentTarget.value = ""; } }} />
+              {scanned && <p role="alert" className="mt-1 text-[13px] text-bad">{scanned}</p>}
             </div>
-            <dl className="flex-[0_1_320px] text-sm">
+          </Card>
+        )}
+        <Card label="Notes">
+          <label className="field-label" htmlFor="notes">{sale && kind !== "sales_receipt" ? `Message on ${words.noun}` : words.notes}</label>
+          <textarea className="field min-h-[72px]" id="notes" name="notes" maxLength={2000} defaultValue={draft?.notes ?? ""} />
+          {sale && show.message_on_statement && (
+            <>
+              <label className="field-label mt-3" htmlFor="message_on_statement">Message on statement</label>
+              <textarea className="field min-h-[56px]" id="message_on_statement" name="message_on_statement" maxLength={500} defaultValue={draft?.message_on_statement ?? ""}
+                aria-describedby="message_on_statement_hint" />
+              <p id="message_on_statement_hint" className="mt-1.5 text-[13px] text-muted">What the customer&apos;s statement says for this {words.noun}.</p>
+            </>
+          )}
+          {tags.length > 0 && (
+            <fieldset className="mt-3">
+              <legend className="field-label">Tags</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                {tags.map((t) => <label key={t.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="tag_ids" value={t.id} className="size-4" />{t.name}</label>)}
+              </div>
+            </fieldset>
+          )}
+          {attachable && show.attachments !== false && (
+            <div className="mt-3">
+              <label className="field-label" htmlFor="new_files">Attachments</label>
+              <input className="field" id="new_files" name="new_files" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp" aria-describedby="new_files_hint" />
+              <p id="new_files_hint" className="mt-1.5 text-[13px] text-muted">PDF, PNG, JPEG or WebP, up to 10 MB each. Sent once the {words.noun} is saved.</p>
+            </div>
+          )}
+          {sending && <p role="status" className="mt-3 text-[13px] font-semibold text-muted">Saved. Sending the files…</p>}
+        </Card>
+        {quote ? (
+          <Card label="What happens next">
+            <h2 className="text-[15px] font-bold">{kind === "quote" ? "A quote posts nothing" : "An order posts nothing"}</h2>
+            <p className="mt-1.5 text-[13px] text-muted">
+              {kind === "quote"
+                ? "Send it to the customer (it is numbered then). When they accept, turn it into a sales order or an invoice. Unanswered after its date, it expires."
+                : purchase
+                  ? "Issue it to the supplier (it is numbered then), and turn it into a bill as their invoices come in, in as many bills as it takes."
+                  : "Confirm it (it is numbered then), and turn it into an invoice when the goods or the work are delivered."}
+            </p>
+          </Card>
+        ) : (
+          <Card label="Posting preview" className="!p-0">
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                <span>
+                  <span className="block text-[15px] font-bold">{correcting ? "The books after this change" : "What this posts to the books"}</span>
+                  <span className="block text-[13px] text-muted">{correcting ? "The entry as it will read once saved." : onTheSpot ? "Recorded and posted at once." : "Nothing posts until it is approved."}</span>
+                </span>
+                <span className="shrink-0 text-[13px] font-semibold text-primary"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span></span>
+              </summary>
+              <div className="border-t border-line px-5 pb-4 pt-3">
+                <dl className="num text-[13px]">
+                  {words.posting.map(([label, amount]) => (
+                    <div key={label} className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(totals[amount], currency)}{inBased(totals[amount])}</dd></div>
+                  ))}
+                </dl>
+                {byAccount.length > 0 && (
+                  <>
+                    <h3 className="mt-3 text-[13px] font-semibold text-muted">{sale ? "Income by account" : "Cost by account"}</h3>
+                    <dl className="num mt-1 text-[13px]">
+                      {byAccount.map(([name, amount]) => (
+                        <div key={name} className="flex justify-between gap-3 py-0.5"><dt className="font-sans">{name}</dt><dd className="text-right">{formatAmount(amount, currency)}</dd></div>
+                      ))}
+                    </dl>
+                  </>
+                )}
+                <p className="mt-3 text-[13px] text-muted">
+                  {kind === "bill" ? "The Bill no. is the supplier's; our reference is given when it is saved."
+                    : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
+                  {kind === "invoice"
+                    ? "Where e-invoicing applies, posting also sends it to the tax authority."
+                    : kind === "sales_receipt"
+                      ? "Recorded and posted at once: the money is already in. Stock products leave at their cost."
+                      : "VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost."}
+                </p>
+              </div>
+            </details>
+          </Card>
+        )}
+        </div>
+        <Card className="order-first lg:order-none" label="Totals">
+            <dl className="text-sm">
               <div className="flex justify-between py-1.5"><dt>Subtotal</dt><dd className="num">{formatAmount(totals.subtotal, currency)}</dd></div>
               {discountable && (
                 <div className="flex items-center justify-between gap-2 py-1.5">
@@ -907,131 +1034,45 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                 </>
               )}
             </dl>
-          </div>
         </Card>
-        <Card label="Notes">
-          <label className="field-label" htmlFor="notes">{sale && kind !== "sales_receipt" ? `Message on ${words.noun}` : words.notes}</label>
-          <textarea className="field min-h-[72px]" id="notes" name="notes" maxLength={2000} defaultValue={draft?.notes ?? ""} />
-          {sale && show.message_on_statement && (
-            <>
-              <label className="field-label mt-3" htmlFor="message_on_statement">Message on statement</label>
-              <textarea className="field min-h-[56px]" id="message_on_statement" name="message_on_statement" maxLength={500} defaultValue={draft?.message_on_statement ?? ""}
-                aria-describedby="message_on_statement_hint" />
-              <p id="message_on_statement_hint" className="mt-1.5 text-[13px] text-muted">What the customer&apos;s statement says for this {words.noun}.</p>
-            </>
-          )}
-          {tags.length > 0 && (
-            <fieldset className="mt-3">
-              <legend className="field-label">Tags</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {tags.map((t) => <label key={t.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="tag_ids" value={t.id} className="size-4" />{t.name}</label>)}
-              </div>
-            </fieldset>
-          )}
-          {attachable && show.attachments !== false && (
-            <div className="mt-3">
-              <label className="field-label" htmlFor="new_files">Attachments</label>
-              <input className="field" id="new_files" name="new_files" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp" aria-describedby="new_files_hint" />
-              <p id="new_files_hint" className="mt-1.5 text-[13px] text-muted">PDF, PNG, JPEG or WebP, up to 10 MB each. Sent once the {words.noun} is saved.</p>
-            </div>
-          )}
-          {sending && <p role="status" className="mt-3 text-[13px] font-semibold text-muted">Saved. Sending the files…</p>}
-        </Card>
+        </div>
       </div>
 
-      <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-        {quote ? (
-          <Card label="What happens next">
-            <h2 className="text-[17px] font-bold">{kind === "quote" ? "A quote posts nothing" : "An order posts nothing"}</h2>
-            <p className="mt-1.5 text-[13px] text-muted">
-              {kind === "quote"
-                ? "Send it to the customer (it is numbered then). When they accept, turn it into a sales order or an invoice. Unanswered after its date, it expires."
-                : purchase
-                  ? "Issue it to the supplier (it is numbered then), and turn it into a bill as their invoices come in, in as many bills as it takes."
-                  : "Confirm it (it is numbered then), and turn it into an invoice when the goods or the work are delivered."}
-            </p>
-            {revision && (
-              <div className="mt-3">
-                <label className="field-label" htmlFor="reason">What changed (kept with the earlier version)</label>
-                <input className="field" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
-              </div>
-            )}
-          </Card>
-        ) : correcting ? (
-          <Card label="Editing a posted document" className="border-brand/40 bg-brand-tint/40">
-            <h2 className="text-[17px] font-bold">Editing a posted {words.noun}</h2>
-            <p className="mt-1.5 text-[13px] text-muted">
-              Change what is wrong and save: the books and every report show the new figures. The {words.noun} keeps its number, and its
-              history keeps the version before this change with your name, the time and the reason.
-            </p>
-            <dl className="num mt-3 text-[13px]">
-              {words.posting.map(([label, amount]) => (
-                <div key={label} className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(totals[amount], currency)}{inBased(totals[amount])}</dd></div>
-              ))}
-            </dl>
-            <div className="mt-3">
-              <label className="field-label" htmlFor="reason">Reason for the change</label>
-              <textarea className={`field min-h-[64px] ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
-                placeholder={kind === "bill" ? "The supplier corrected the price on their invoice" : "Customer returned 40 kg before delivery"} aria-invalid={bad("reason") || undefined} />
-            </div>
-          </Card>
-        ) : (
-        <Card label="Posting preview">
-          <h2 className="text-[17px] font-bold">On approval this posts</h2>
-          <dl className="num mt-2 text-[13px]">
-            {words.posting.map(([label, amount]) => (
-              <div key={label} className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(totals[amount], currency)}{inBased(totals[amount])}</dd></div>
-            ))}
-          </dl>
-          {byAccount.length > 0 && (
-            <>
-              <h3 className="mt-3 text-[13px] font-semibold text-muted">{sale ? "Income by account" : "Cost by account"}</h3>
-              <dl className="num mt-1 text-[13px]">
-                {byAccount.map(([name, amount]) => (
-                  <div key={name} className="flex justify-between gap-3 py-0.5"><dt className="font-sans">{name}</dt><dd className="text-right">{formatAmount(amount, currency)}</dd></div>
-                ))}
-              </dl>
-            </>
-          )}
-          <p className="mt-3 text-[13px] text-muted">
-            {kind === "bill" ? "The Bill no. is the supplier's; our reference is given when it is saved."
-              : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
-            {kind === "invoice"
-              ? "Where e-invoicing applies, posting also sends it to the tax authority."
-              : kind === "sales_receipt"
-                ? "Recorded and posted at once: the money is already in. Stock products leave at their cost."
-                : "VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost."}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(12,36,32,0.35)] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            <span className="text-muted">{footerLabel}</span>{" "}
+            <strong className="num text-[18px]">{formatMoney(footerAmount, currency)}</strong>
           </p>
-        </Card>
-        )}
         {options.demo ? (
-          <p className="text-sm text-muted">Saving is not available in the demo.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {onTheSpot ? (
-              <button type="submit" className="btn btn-primary" disabled={pending || (options.moneyAccounts ?? []).length === 0}>
-                {pending ? "Recording…" : kind === "expense" ? "Record expense" : "Record cash sale"}
-              </button>
-            ) : revision ? (
-              <button type="submit" name="intent" value="draft" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
-            ) : correcting ? (
-              <button type="submit" name="intent" value="correct" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
-            ) : quote ? (
-              <>
-                <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
-                <button type="submit" name="intent" value={kind === "quote" ? "send" : "accept"} className="btn btn-primary" disabled={pending}>
-                  {pending ? "Saving…" : kind === "quote" ? "Save and mark as sent" : purchase ? "Save and issue" : "Save and confirm"}
+            <p className="text-sm text-muted">Saving is not available in the demo.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {onTheSpot ? (
+                <button type="submit" className="btn btn-primary" disabled={pending || (options.moneyAccounts ?? []).length === 0}>
+                  {pending ? "Recording…" : kind === "expense" ? "Record expense" : "Record cash sale"}
                 </button>
-              </>
-            ) : (
-              <>
-                <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
-                <button type="submit" name="intent" value="approve" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
-              </>
-            )}
-          </div>
-        )}
-      </aside>
+              ) : revision ? (
+                <button type="submit" name="intent" value="draft" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
+              ) : correcting ? (
+                <button type="submit" name="intent" value="correct" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+              ) : quote ? (
+                <>
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
+                  <button type="submit" name="intent" value={kind === "quote" ? "send" : "accept"} className="btn btn-primary" disabled={pending}>
+                    {pending ? "Saving…" : kind === "quote" ? "Save and mark as sent" : purchase ? "Save and issue" : "Save and confirm"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
+                  <button type="submit" name="intent" value="approve" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </form>
   );
 }
