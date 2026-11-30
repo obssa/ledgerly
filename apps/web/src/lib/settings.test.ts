@@ -8,6 +8,17 @@ const form = (entries: [string, string][]) => {
 };
 
 describe("settingsBody", () => {
+  it("saves one settings tab without touching another's fields", () => {
+    // The Sales tab's form: invoice template, reminders, interest. Nothing of the Company or Accounting tabs is sent.
+    const sales = settingsBody(form([
+      ["version", "v1"], [TEMPLATE_SHOWN, "1"], ["invoice_template.footer", "Thanks"], [REMINDERS_SHOWN, "1"], ["reminders.days", "7"],
+      [INTEREST_SHOWN, "1"], ["late_interest.rate", ""],
+    ]));
+    expect(Object.keys(sales).sort()).toEqual(["invoice_template", "late_interest", "reminders", "version"]);
+    // The Team tab's authenticator rule sends that alone.
+    expect(settingsBody(form([["version", "v1"], ["authenticator", "everyone"]]))).toEqual({ version: "v1", authenticator: "everyone" });
+  });
+
   it("sends only the fields on the form, so locked (disabled) fields are left alone", () => {
     const body = settingsBody(form([["version", "v1"], ["legal_name", " Abyssinia Coffee "], ["city", "Addis Ababa"]]));
     expect(body).toEqual({ version: "v1", legal_name: "Abyssinia Coffee", city: "Addis Ababa" });

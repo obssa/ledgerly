@@ -77,7 +77,7 @@ final class MfaController extends Controller
         if ($requiring !== []) {
             return response()->json([
                 'message' => 'You cannot turn it off: ' . implode(', ', $requiring) . ' '
-                    . (count($requiring) === 1 ? 'requires' : 'require') . ' an authenticator app for your role. An owner or admin can change that in Settings.',
+                    . (count($requiring) === 1 ? 'requires' : 'require') . ' an authenticator app for your role. An owner or admin can change that under Settings, Team.',
                 'type' => 'AuthenticatorRequired',
                 'companies' => $requiring,
             ], 409);

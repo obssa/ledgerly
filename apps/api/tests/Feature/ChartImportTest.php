@@ -73,7 +73,7 @@ final class ChartImportTest extends TestCase
         $csv = "Code,Name,Debit,Credit\n{$bank},Bank,\"50,000.00\",\n{$vat},VAT payable,,5000\n";
 
         $this->postJson('/api/v1/imports/opening-balances', ['csv' => $csv], $this->h)->assertOk()->assertJsonPath('added', 0)
-            ->assertJsonPath('errors.0.messages.0', 'Set the conversion date under Company settings first: opening balances are as at that date.');
+            ->assertJsonPath('errors.0.messages.0', 'Set the conversion date under Settings, Accounting first: opening balances are as at that date.');
         $version = $this->getJson('/api/v1/company', $this->h)->json('version');
         $this->putJson('/api/v1/company', ['version' => $version, 'conversion_date' => '2026-07-07'], $this->h)->assertOk();
 

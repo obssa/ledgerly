@@ -41,7 +41,7 @@ export default async function OpeningBalancesPage() {
         {opening.conversion_date === null ? (
           <p className="text-sm">
             Set the conversion date first: it is the date of your last bank statement before Evenbooks, and opening balances are as at that
-            date. <Link href="/settings" className="font-bold text-brand">Company settings</Link>
+            date. <Link href="/settings/accounting" className="font-bold text-brand">Settings, Accounting</Link>
           </p>
         ) : (
           <>

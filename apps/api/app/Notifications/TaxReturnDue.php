@@ -44,6 +44,6 @@ final class TaxReturnDue extends Notification
                 ? "The {$name} return of {$this->company} for {$period} was due on {$due} and is not recorded as filed."
                 : "The {$name} return of {$this->company} for {$period} is due on {$due}.")
             ->action('Open the tax centre', $url)
-            ->line('You get this because you can file tax returns for the company. An owner or admin can turn these reminders off in Settings.');
+            ->line('You get this because you can file tax returns for the company. An owner or admin can turn these reminders off under Settings, Accounting.');
     }
 }

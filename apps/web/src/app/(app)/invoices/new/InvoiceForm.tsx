@@ -503,7 +503,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
         <DraftNotice at={keptAt} onDiscard={() => { keptState.discard(); keptFields.discard(); }} />
         <div className="flex justify-end">
           {/* QuickBooks' Customize: which fields the form shows, in Settings. */}
-          <Link href="/settings#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>
+          <Link href="/settings/forms#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>
         </div>
         <Card label={`${words.party} and terms`}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
@@ -604,7 +604,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                   {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
                 <p id="payment_terms_hint" className="mt-1.5 text-[13px] text-muted">
-                  {term ? describeTerm(term) : "Sets the due date"} · <Link href="/settings#terms" className="font-semibold text-primary hover:underline">Terms list</Link>
+                  {term ? describeTerm(term) : "Sets the due date"} · <Link href="/settings/sales#terms" className="font-semibold text-primary hover:underline">Terms list</Link>
                 </p>
               </div>
             )}

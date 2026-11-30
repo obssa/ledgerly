@@ -32,7 +32,7 @@ final class ExchangeRates
         }
         if (! $this->isEnabled($company->getKey(), $currency)) {
             throw ValidationException::withMessages(['currency' => [
-                "{$currency} is not one of this company's currencies. An owner or admin can add it under Company settings.",
+                "{$currency} is not one of this company's currencies. An owner or admin can add it under Settings, Accounting.",
             ]]);
         }
         if ($given !== null && $given !== '') {

@@ -37,24 +37,52 @@ function Message({ state }: { state: FormState | undefined }) {
   return null;
 }
 
-/** Profile and the foundation of the books. Fields the role cannot change, or that are fixed, are disabled and not sent. */
-export function CompanyProfileForm({ settings }: { settings: Settings }) {
+/**
+ * One save of the company's settings (PUT /company). Each settings tab has its own form that sends only its own
+ * fields with the version it read (settingsBody leaves out what is not on the form), so saving one tab never
+ * touches another's. Fields the role cannot change, or that are fixed, are disabled and not sent.
+ */
+function useSettingsSave(settings: Settings) {
   const [state, action, pending] = useActionState(saveCompanySettings, undefined);
   const editable = settings.can.manage && !settings.demo;
   const locked = (name: string) => !editable || settings.locked_fields.includes(name);
   const bad = (name: string) => Boolean(state?.fields?.[name]);
-
   const field = (name: keyof CompanySettings, label: string, opts: { type?: string; required?: boolean; hint?: string; dial?: string } = {}) => (
     <TextField key={name} name={name} label={label} defaultValue={(settings[name] as string | null) ?? ""} disabled={locked(name)} invalid={bad(name)} {...opts} />
   );
+  return { state, action, pending, editable, locked, field };
+}
 
+function SettingsForm({ id, settings, save, submit, children }: {
+  id: string; settings: Settings; save: ReturnType<typeof useSettingsSave>; submit: string; children: ReactNode;
+}) {
+  const { state, action, pending, editable } = save;
   return (
-    <ActionForm action={action} state={state} pending={pending}>
+    <ActionForm id={id} action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="version" value={settings.version} />
+      {children}
+      {editable && (
+        <button type="submit" className="btn btn-primary mt-7 min-w-[180px] justify-center" disabled={pending}>
+          {pending ? "Saving…" : submit}
+        </button>
+      )}
+      {!editable && !settings.demo && <p className="mt-6 text-sm text-muted">Only an owner or admin can change these settings.</p>}
+      {settings.demo && <p className="mt-6 text-sm text-muted">Not available in the demo.</p>}
+    </ActionForm>
+  );
+}
 
-      <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
-        <legend className="sr-only">Company profile</legend>
+const GRID = "grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]";
+
+/** Company tab: who the company is and how to reach it (QuickBooks: Company name, Legal name, Contact info, Address). */
+export function CompanyProfileForm({ settings }: { settings: Settings }) {
+  const save = useSettingsSave(settings);
+  const { editable, locked, field } = save;
+  return (
+    <SettingsForm id="settings-profile" settings={settings} save={save} submit="Save company details">
+      <fieldset disabled={!editable} className={GRID}>
+        <legend className="sr-only">Company name and registration</legend>
         {field("legal_name", "Legal name", { required: true })}
         {field("trading_name", "Trading name")}
         <Select name="legal_form" label="Legal form" defaultValue={settings.legal_form ?? ""} disabled={locked("legal_form")}>
@@ -67,39 +95,40 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
         </Select>
         {field("tin", settings.options.tax_id_label)}
         {field("vat_number", "VAT registration number")}
+      </fieldset>
+
+      <h3 className="mb-3 mt-7 text-[15px] font-bold">Contact details</h3>
+      <fieldset disabled={!editable} className={GRID}>
+        <legend className="sr-only">Contact details</legend>
         {field("phone", "Phone", { type: "tel", dial: dialOf(settings.country_code) })}
         {field("email", "Company email", { type: "email" })}
         {field("website", "Website", { type: "url", hint: "For example example.com" })}
+      </fieldset>
+
+      <h3 className="mb-3 mt-7 text-[15px] font-bold">Address</h3>
+      <fieldset disabled={!editable} className={GRID}>
+        <legend className="sr-only">Address</legend>
         {field("address_line1", "Address")}
         {field("address_line2", "Address, second line")}
         {field("city", "City")}
         {field("region", "Region")}
         {field("postal_code", "Postal code")}
-        {field("timezone", "Time zone", { required: true, hint: "For example Africa/Addis_Ababa" })}
-        {/* How every date is written: lists, reports, documents, emails and exports (QuickBooks: Date format). */}
-        <Select name="date_format" label="Date format" defaultValue={settings.date_format ?? "DD/MM/YYYY"} required>
-          {DATE_FORMAT_CHOICES.map((f) => <option key={f} value={f}>{f} (today: {formatDate(todayIn(settings.timezone), { calendar: settings.calendar, dateFormat: f })})</option>)}
-        </Select>
-        {/* QuickBooks' default Amounts are (110): how new invoices, bills and receipts start. */}
-        <Select name="amounts_are" label="New documents: amounts are" defaultValue={settings.amounts_are ?? "exclusive"} required>
-          <option value="exclusive">Exclusive of tax</option>
-          <option value="inclusive">Inclusive of tax</option>
-          <option value="out_of_scope">Out of scope of tax</option>
-        </Select>
-        <Select name="accounting_basis" label="Reports default to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
-          <option value="accrual">Accrual basis</option>
-          <option value="cash">Cash basis (a view of the same books)</option>
-        </Select>
       </fieldset>
+    </SettingsForm>
+  );
+}
 
-      <label className="mt-5 flex items-center gap-2.5 text-sm font-semibold">
-        <input type="hidden" name={VAT_SHOWN} value="1" disabled={!editable} />
-        <input type="checkbox" name="vat_registered" defaultChecked={settings.vat_registered} disabled={!editable} className="size-4" />
-        The company is registered for VAT
-      </label>
-
-      <h3 className="mb-3 mt-7 text-[15px] font-bold">Foundation of the books</h3>
-      <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
+/**
+ * Accounting tab: the foundation of the books (fixed once something is posted), dates, tax defaults and approval
+ * limits (QuickBooks: Advanced, Accounting and Other preferences).
+ */
+export function BooksForm({ settings }: { settings: Settings }) {
+  const save = useSettingsSave(settings);
+  const { editable, locked, field } = save;
+  return (
+    <SettingsForm id="settings-books" settings={settings} save={save} submit="Save accounting settings">
+      <h3 className="mb-3 text-[15px] font-bold">Foundation of the books</h3>
+      <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Foundation of the books</legend>
         <Select name="base_currency" label="Currency of the books" defaultValue={settings.base_currency} disabled={locked("base_currency")} required>
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -107,11 +136,49 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
         <FiscalStartFields calendars={settings.options.calendars} defaultCalendar={settings.calendar} defaultMonth={settings.fiscal_year_start_month}
           calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} calendarRequired monthRequired />
         {field("conversion_date", "Conversion date", { type: "date", hint: "Last bank statement date before Evenbooks" })}
+        <Select name="accounting_basis" label="Reports default to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
+          <option value="accrual">Accrual basis</option>
+          <option value="cash">Cash basis (a view of the same books)</option>
+        </Select>
+      </fieldset>
+
+      <h3 className="mb-3 mt-7 text-[15px] font-bold">Dates</h3>
+      <fieldset disabled={!editable} className={GRID}>
+        <legend className="sr-only">Dates</legend>
+        {field("timezone", "Time zone", { required: true, hint: "For example Africa/Addis_Ababa" })}
+        {/* How every date is written: lists, reports, documents, emails and exports (QuickBooks: Date format). */}
+        <Select name="date_format" label="Date format" defaultValue={settings.date_format ?? "DD/MM/YYYY"} required>
+          {DATE_FORMAT_CHOICES.map((f) => <option key={f} value={f}>{f} (today: {formatDate(todayIn(settings.timezone), { calendar: settings.calendar, dateFormat: f })})</option>)}
+        </Select>
+      </fieldset>
+
+      <h3 className="mb-3 mt-7 text-[15px] font-bold">Tax</h3>
+      <fieldset disabled={!editable} className={GRID}>
+        <legend className="sr-only">Tax</legend>
+        {/* QuickBooks' default Amounts are (110): how new invoices, bills and receipts start. */}
+        <Select name="amounts_are" label="New documents: amounts are" defaultValue={settings.amounts_are ?? "exclusive"} required>
+          <option value="exclusive">Exclusive of tax</option>
+          <option value="inclusive">Inclusive of tax</option>
+          <option value="out_of_scope">Out of scope of tax</option>
+        </Select>
+      </fieldset>
+      <fieldset disabled={!editable} className="mt-4 flex flex-col gap-3">
+        <legend className="sr-only">VAT and tax return reminders</legend>
+        <label className="flex items-center gap-2.5 text-sm font-semibold">
+          <input type="hidden" name={VAT_SHOWN} value="1" />
+          <input type="checkbox" name="vat_registered" defaultChecked={settings.vat_registered} className="size-4" />
+          The company is registered for VAT
+        </label>
+        <label className="flex items-center gap-2.5 text-sm" htmlFor="tax-reminders">
+          <input type="hidden" name={TAX_REMINDERS_SHOWN} value="1" />
+          <input type="checkbox" id="tax-reminders" name="tax_reminders" defaultChecked={settings.tax_reminders ?? true} className="size-4" />
+          Email the people who file tax when a return is due within ten days, and when it is overdue
+        </label>
       </fieldset>
 
       <h3 className="mb-1 mt-7 text-[15px] font-bold">Approval</h3>
       <p className="mb-3 text-[13px] text-muted">Above these amounts ({settings.base_currency}), someone other than the person who made it approves an invoice, a bill or a manual journal. Leave empty for no limit.</p>
-      <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
+      <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Approval limits</legend>
         {([["invoice_above", "Invoices above"], ["bill_above", "Bills above"], ["journal_above", "Manual journals above"]] as const).map(([key, label]) => (
           <div key={key}>
@@ -120,67 +187,19 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
           </div>
         ))}
       </fieldset>
+    </SettingsForm>
+  );
+}
 
-      <h3 className="mb-1 mt-7 text-[15px] font-bold">Payment reminders</h3>
-      <p className="mb-3 text-[13px] text-muted">An email to the customer so many days after an invoice falls due, while something is still owed. Up to three steps; each goes once.</p>
-      <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] items-end gap-[18px]">
-        <legend className="sr-only">Payment reminders</legend>
-        <input type="hidden" name={REMINDERS_SHOWN} value="1" />
-        <label className="flex items-center gap-2 text-sm" htmlFor="reminders-enabled">
-          <input type="checkbox" id="reminders-enabled" name="reminders.enabled" defaultChecked={settings.reminders?.enabled ?? false} />
-          Send reminders automatically
-        </label>
-        <div>
-          <label className="field-label" htmlFor="reminders-days">Days after the due date</label>
-          <input className="field num" id="reminders-days" name="reminders.days" inputMode="numeric" defaultValue={(settings.reminders?.days ?? [7, 30]).join(", ")} placeholder="7, 30" />
-        </div>
-      </fieldset>
-
-      <fieldset disabled={!editable} className="mt-4">
-        <legend className="sr-only">Tax return reminders</legend>
-        <input type="hidden" name={TAX_REMINDERS_SHOWN} value="1" />
-        <label className="flex items-center gap-2 text-sm" htmlFor="tax-reminders">
-          <input type="checkbox" id="tax-reminders" name="tax_reminders" defaultChecked={settings.tax_reminders ?? true} />
-          Email the people who file tax when a return is due within ten days, and when it is overdue
-        </label>
-      </fieldset>
-
-      <h3 className="mb-1 mt-7 text-[15px] font-bold">Authenticator app</h3>
-      <p className="mb-3 text-[13px] text-muted">
-        Who needs a code from an authenticator app on their phone to sign in to this company. Whoever is not required
-        can still turn one on, or off, under Sign-in security.
-      </p>
-      <fieldset disabled={!editable} className="max-w-[420px]">
-        <legend className="sr-only">Authenticator app</legend>
-        <label className="field-label" htmlFor="authenticator">Required for</label>
-        <select className="field" id="authenticator" name="authenticator" defaultValue={settings.authenticator ?? "owners_admins"}>
-          <option value="owners_admins">Owners and admins (recommended)</option>
-          <option value="everyone">Everyone in the company</option>
-          <option value="optional">Nobody: each person chooses</option>
-        </select>
-      </fieldset>
-
-      <h3 className="mb-1 mt-7 text-[15px] font-bold">Interest on late payment</h3>
-      <p className="mb-3 text-[13px] text-muted">Simple interest a year on what an overdue invoice still owes, charged by hand on a draft invoice to the customer. Leave the rate empty to charge none.</p>
-      <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
-        <legend className="sr-only">Interest on late payment</legend>
-        <input type="hidden" name={INTEREST_SHOWN} value="1" />
-        <div>
-          <label className="field-label" htmlFor="interest-rate">Rate, % a year</label>
-          <input className="field num" id="interest-rate" name="late_interest.rate" inputMode="decimal" defaultValue={settings.late_interest?.rate ?? ""} placeholder="None" />
-        </div>
-        <div>
-          <label className="field-label" htmlFor="interest-account">Income account</label>
-          <select className="field" id="interest-account" name="late_interest.account_id" defaultValue={settings.late_interest?.account_id ?? ""}>
-            <option value="">Choose…</option>
-            {(settings.options.income_accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
-          </select>
-        </div>
-      </fieldset>
-
-      <h3 className="mb-1 mt-7 text-[15px] font-bold">Invoices on paper and as PDF files</h3>
+/** Sales tab: how invoices look on paper, reminders to customers, and interest on late payment (QuickBooks: Sales). */
+export function SalesSettingsForm({ settings }: { settings: Settings }) {
+  const save = useSettingsSave(settings);
+  const { editable } = save;
+  return (
+    <SettingsForm id="settings-sales" settings={settings} save={save} submit="Save sales settings">
+      <h3 className="mb-1 text-[15px] font-bold">Invoices on paper and as PDF files</h3>
       <p className="mb-3 text-[13px] text-muted">An accent colour for the headings, how customers pay you (printed on invoices), and a line at the foot of the page.</p>
-      <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
+      <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Invoice template</legend>
         <input type="hidden" name={TEMPLATE_SHOWN} value="1" />
         <div>
@@ -198,14 +217,57 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
         </div>
       </fieldset>
 
-      {editable && (
-        <button type="submit" className="btn btn-primary mt-7 min-w-[180px] justify-center" disabled={pending}>
-          {pending ? "Saving…" : "Save settings"}
-        </button>
-      )}
-      {!editable && !settings.demo && <p className="mt-6 text-sm text-muted">Only an owner or admin can change these settings.</p>}
-      {settings.demo && <p className="mt-6 text-sm text-muted">Not available in the demo.</p>}
-    </ActionForm>
+      <h3 className="mb-1 mt-7 text-[15px] font-bold">Payment reminders</h3>
+      <p className="mb-3 text-[13px] text-muted">An email to the customer so many days after an invoice falls due, while something is still owed. Up to three steps; each goes once.</p>
+      <fieldset disabled={!editable} className={`${GRID} items-end`}>
+        <legend className="sr-only">Payment reminders</legend>
+        <input type="hidden" name={REMINDERS_SHOWN} value="1" />
+        <label className="flex items-center gap-2 text-sm" htmlFor="reminders-enabled">
+          <input type="checkbox" id="reminders-enabled" name="reminders.enabled" defaultChecked={settings.reminders?.enabled ?? false} />
+          Send reminders automatically
+        </label>
+        <div>
+          <label className="field-label" htmlFor="reminders-days">Days after the due date</label>
+          <input className="field num" id="reminders-days" name="reminders.days" inputMode="numeric" defaultValue={(settings.reminders?.days ?? [7, 30]).join(", ")} placeholder="7, 30" />
+        </div>
+      </fieldset>
+
+      <h3 className="mb-1 mt-7 text-[15px] font-bold">Interest on late payment</h3>
+      <p className="mb-3 text-[13px] text-muted">Simple interest a year on what an overdue invoice still owes, charged by hand on a draft invoice to the customer. Leave the rate empty to charge none.</p>
+      <fieldset disabled={!editable} className={GRID}>
+        <legend className="sr-only">Interest on late payment</legend>
+        <input type="hidden" name={INTEREST_SHOWN} value="1" />
+        <div>
+          <label className="field-label" htmlFor="interest-rate">Rate, % a year</label>
+          <input className="field num" id="interest-rate" name="late_interest.rate" inputMode="decimal" defaultValue={settings.late_interest?.rate ?? ""} placeholder="None" />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="interest-account">Income account</label>
+          <select className="field" id="interest-account" name="late_interest.account_id" defaultValue={settings.late_interest?.account_id ?? ""}>
+            <option value="">Choose…</option>
+            {(settings.options.income_accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+          </select>
+        </div>
+      </fieldset>
+    </SettingsForm>
+  );
+}
+
+/** Team tab: who must sign in with an authenticator app (SECURITY.md S2). Whoever is not required chooses for themselves. */
+export function AuthenticatorPolicyForm({ settings }: { settings: Settings }) {
+  const save = useSettingsSave(settings);
+  return (
+    <SettingsForm id="settings-authenticator" settings={settings} save={save} submit="Save">
+      <fieldset disabled={!save.editable} className="max-w-[420px]">
+        <legend className="sr-only">Authenticator app</legend>
+        <label className="field-label" htmlFor="authenticator">Required for</label>
+        <select className="field" id="authenticator" name="authenticator" defaultValue={settings.authenticator ?? "owners_admins"}>
+          <option value="owners_admins">Owners and admins (recommended)</option>
+          <option value="everyone">Everyone in the company</option>
+          <option value="optional">Nobody: each person chooses</option>
+        </select>
+      </fieldset>
+    </SettingsForm>
   );
 }
 
@@ -529,7 +591,7 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
 export function NumberingPanel({ settings, numbering }: { settings: Settings; numbering: Numbering[] }) {
   const manage = settings.can.manage && !settings.demo;
   return (
-    <div className="mt-3 flex flex-col gap-4">
+    <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-6 gap-y-4">
       {numbering.map((n) => <NumberingRow key={n.doc_type} n={n} manage={manage} />)}
     </div>
   );
