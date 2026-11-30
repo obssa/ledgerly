@@ -327,7 +327,7 @@ export interface BankRule {
 }
 
 export interface StatementLines {
-  account: { id: string; code: string; name: string; currency: string };
+  account: { id: string; code: string; name: string; currency: string; kind?: string };
   status: StatementLine["status"] | "all";
   counts: Record<StatementLine["status"], number>;
   data: StatementLine[];
@@ -378,7 +378,7 @@ export interface Reconciliation extends ReconciliationSummary {
 }
 
 export interface Reconciliations {
-  account: { id: string; code: string; name: string; currency: string };
+  account: { id: string; code: string; name: string; currency: string; kind?: string };
   data: ReconciliationSummary[];
   draft_id: string | null;
   reconciled_through: string | null;

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "@/components/Link";
 import { PageCrumbs } from "@/components/app-shell/PageCrumbs";
+import { tabHref, type PageTab } from "@/lib/tabs";
 
 export function Card({ children, className = "", label }: { children: ReactNode; className?: string; label?: string }) {
   return (
@@ -48,6 +49,18 @@ export function Segmented({ items, label, size = "md", className = "" }: { items
         ))}
       </div>
     </nav>
+  );
+}
+
+/** A page's own tabs (lib/tabs.ts): each part of a project, asset or item on its own, under the title. */
+export function PageTabs({ label, path, query, tabs, open }: {
+  label: string; path: string; query: Record<string, string | string[] | undefined>; tabs: readonly PageTab[]; open: string;
+}) {
+  if (tabs.length < 2) return null;
+  return (
+    <Segmented label={label} items={tabs.map((t) => ({
+      key: t.key, label: t.label, count: t.count, active: t.key === open, href: tabHref(path, query, t.key, tabs[0].key),
+    }))} />
   );
 }
 

@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, PageTabs, PageTitle } from "@/components/ui";
+import { pickTab, type PageTab } from "@/lib/tabs";
 import { getIssueOptions, getReorder, getStock, getWarehouses } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { IssueToProject, NewWarehouse, TransferStock } from "../products/ItemForms";
@@ -7,23 +8,40 @@ import { RunningLow } from "./RunningLow";
 
 export const metadata = { title: "Stock on hand" };
 
-/** Module 4: what is on hand in each warehouse, valued at weighted average cost. The total is the inventory account. */
-export default async function InventoryPage() {
+type Tab = "stock" | "move" | "issue" | "warehouses";
+
+/**
+ * Module 4: what is on hand in each warehouse, valued at weighted average cost (the total is the inventory account);
+ * moving stock between warehouses, issuing materials to a project, and the warehouses, each in its own tab.
+ */
+export default async function InventoryPage({ searchParams }: PageProps<"/inventory">) {
+  const q = await searchParams;
   const [stock, warehouses, low, issue] = await Promise.all([getStock(), getWarehouses(), getReorder(), getIssueOptions()]);
   const active = warehouses.filter((w) => w.is_active);
   const stockItems = stock ? [...new Map(stock.data.map((r) => [r.item.id, { id: r.item.id, name: r.item.name }])).values()] : [];
+  const canMove = stockItems.length > 0 && active.length > 1;
+  const canIssue = stockItems.length > 0 && active.length > 0 && Boolean(issue && issue.projects.length > 0 && issue.costAccounts.length > 0);
+  const tabs: PageTab<Tab>[] = stock === null ? [] : [
+    { key: "stock", label: "Stock on hand" },
+    ...(canMove ? [{ key: "move" as const, label: "Move stock" }] : []),
+    ...(canIssue ? [{ key: "issue" as const, label: "Issue to a project" }] : []),
+    { key: "warehouses", label: "Warehouses", count: warehouses.length },
+  ];
+  const tab = tabs.length ? pickTab(tabs, q.tab) : "stock";
 
   return (
     <>
       <PageTitle title="Stock on hand"
         actions={<Link href="/reports/inventory-valuation" className="btn">Valuation</Link>} />
-      {low.length > 0 && (
+      <PageTabs label="Stock" path="/inventory" query={q} tabs={tabs} open={tab} />
+      {tab === "stock" && low.length > 0 && (
         <Card className="mb-4" label="Running low">
           <RunningLow rows={low} warehouses={active.map((w) => ({ id: w.id, name: w.name }))} />
         </Card>
       )}
       {stock === null ? <Card><p className="text-sm text-muted">Not available in the demo.</p></Card> : (
         <>
+          {tab === "stock" && (<>
           <Card className="!p-2" label="Stock on hand">
             <div className="overflow-x-auto">
               <table className="tbl">
@@ -45,27 +63,30 @@ export default async function InventoryPage() {
               </table>
             </div>
           </Card>
-          {stockItems.length > 0 && active.length > 1 && (
-            <Card className="mt-4" label="Move stock">
+          {active.length > 0 && (
+            <p className="mt-3 text-[13px]"><Link href="/inventory/count" className="font-semibold text-brand hover:underline">Count stock</Link> <span className="text-muted">: enter what was counted in a warehouse; differences are adjusted at cost.</span></p>
+          )}
+          </>)}
+          {tab === "move" && (
+            <Card className="max-w-[1000px]" label="Move stock">
               <h2 className="mb-2 text-[15px] font-bold">Move stock between warehouses</h2>
               <TransferStock items={stockItems} warehouses={active} />
             </Card>
           )}
-          {active.length > 0 && (
-            <p className="mt-3 text-[13px]"><Link href="/inventory/count" className="font-semibold text-brand hover:underline">Count stock</Link> <span className="text-muted">: enter what was counted in a warehouse; differences are adjusted at cost.</span></p>
-          )}
-          {stockItems.length > 0 && active.length > 0 && issue && issue.projects.length > 0 && issue.costAccounts.length > 0 && (
-            <Card className="mt-4" label="Issue to a project">
+          {tab === "issue" && issue && (
+            <Card className="max-w-[1000px]" label="Issue to a project">
               <h2 className="mb-1 text-[15px] font-bold">Issue materials to a project</h2>
               <p className="mb-3 text-[13px] text-muted">They leave the warehouse at its average cost and post to the cost account, tagged with the project, so they count in its profit.</p>
               <IssueToProject items={stockItems} warehouses={active} projects={issue.projects} costAccounts={issue.costAccounts} />
             </Card>
           )}
-          <Card className="mt-4 max-w-[620px]" label="Warehouses">
+          {tab === "warehouses" && (
+          <Card className="max-w-[620px]" label="Warehouses">
             <h2 className="mb-2 text-[15px] font-bold">Warehouses</h2>
             <ul className="mb-3 text-sm">{warehouses.map((w) => <li key={w.id} className="border-t border-line py-1.5">{w.name}{!w.is_active && <span className="ml-2 text-muted">archived</span>}</li>)}</ul>
             <NewWarehouse />
           </Card>
+          )}
         </>
       )}
     </>

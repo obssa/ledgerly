@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { Card, PageTitle, Pill } from "@/components/ui";
+import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
+import { pickTab, type PageTab } from "@/lib/tabs";
 import { getCustomers, getExpenseAccounts, getProject, getTimeOptions, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { milestoneTotal, PROJECT_BILLING, PROJECT_STATUSES } from "@/lib/projects";
@@ -27,9 +28,14 @@ function Against({ label, actual, budget }: { label: string; actual: string; bud
   return <div><dt className="text-muted">{label}</dt><dd className="num">{formatAmount(budget)} <span className={`text-[13px] ${share > 100 ? "text-bad" : "text-muted"}`}>({share}% used)</span></dd></div>;
 }
 
-/** Module 9a: one project, its income, costs and profit (all time or a period), account by account, and its documents. */
 const MILESTONE = { planned: "Planned", drafted: "On a draft invoice", invoiced: "Invoiced", paid: "Paid" } as const;
 
+type Tab = "overview" | "transactions" | "milestones" | "time" | "grant" | "edit";
+
+/**
+ * Module 9a: one project, in tabs as QuickBooks' project page: its income, costs and profit (all time or a period),
+ * account by account; the documents tagged with it; milestones; time; a donor's grant; editing it.
+ */
 export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {
   const { id } = await params;
   const q = await searchParams;
@@ -37,14 +43,28 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   const period = { from: range.picked.from ?? undefined, to: range.picked.to ?? undefined };
   const [p, customers, timeOptions, expenseAccounts] = await Promise.all([getProject(id, period), getCustomers({}), getTimeOptions(), getExpenseAccounts()]);
   if (!p) notFound();
+  const tabs: PageTab<Tab>[] = [
+    { key: "overview", label: "Overview" },
+    { key: "transactions", label: "Transactions", count: p.documents.length },
+    ...(p.billing === "fixed_fee" || (p.milestones ?? []).length > 0 ? [{ key: "milestones" as const, label: "Milestones", count: (p.milestones ?? []).length }] : []),
+    { key: "time", label: "Time" },
+    ...(p.grant || p.can.manage ? [{ key: "grant" as const, label: "Grant" }] : []),
+    ...(p.can.manage ? [{ key: "edit" as const, label: "Edit" }] : []),
+  ];
+  const tab = pickTab(tabs, q.tab);
+  const path = `/projects/${encodeURIComponent(p.id)}`;
 
   return (
     <>
       <PageTitle crumbs={<><span className="num">{p.code}</span></>}
         title={<>{p.name} <Pill tone={p.status === "active" ? "good" : p.status === "on_hold" ? "warn" : "neutral"}>{STATUS[p.status] ?? p.status}</Pill></>} />
-      <DateRangeFilter picked={range.picked} keep={q} fields={[]}>
-        {(period.from || period.to) && <Link href={`/projects/${encodeURIComponent(p.id)}`} className="btn">All time</Link>}
-      </DateRangeFilter>
+      <PageTabs label="This project" path={path} query={q} tabs={tabs} open={tab} />
+      {(tab === "overview" || tab === "transactions") && (
+        <DateRangeFilter picked={range.picked} keep={q} fields={[]}>
+          {(period.from || period.to) && <Link href={tab === "overview" ? path : `${path}?tab=${tab}`} className="btn">All time</Link>}
+        </DateRangeFilter>
+      )}
+      {tab === "overview" && (<>
       <Card className="mb-4" label="Profit">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Income</dt><dd className="num text-[18px] font-bold">{formatAmount(p.income)}</dd></div>
@@ -60,7 +80,25 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           {" "}Read from the ledger lines tagged with the project{period.from || period.to ? ", for the period above" : ""}.
         </p>
       </Card>
-      {(p.billing === "fixed_fee" || (p.milestones ?? []).length > 0) && (
+      <Card className="mb-4 !p-2" label="By account">
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead><tr><th scope="col">Account</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+            <tbody>
+              {p.accounts.length === 0 && <tr><td colSpan={2} className="text-muted">Nothing tagged with this project yet.</td></tr>}
+              {p.accounts.map((a) => (
+                <tr key={a.account_id}>
+                  <td><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(a.account_id)}&project_id=${encodeURIComponent(p.id)}`} className="hover:underline"><span className="num">{a.code}</span> {a.name}</Link>
+                    <span className="ml-2 text-[12px] text-muted">{a.type}</span></td>
+                  <td className="num text-right">{formatAmount(a.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      </>)}
+      {tab === "milestones" && (
         <Card className="mb-4 !p-2" label="Milestones">
           <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 pt-2">
             <h2 className="text-[15px] font-bold">Milestones</h2>
@@ -94,6 +132,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           {p.can.manage && <div className="border-t border-line px-3 py-3"><AddMilestone projectId={p.id} hasContractValue={Boolean(p.contract_value)} /></div>}
         </Card>
       )}
+      {tab === "time" && (
       <Card className="mb-4" label="Time">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[15px] font-bold">Time</h2>
@@ -105,28 +144,13 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           <div><dt className="text-muted">Their value</dt><dd className="num font-semibold">{formatAmount(p.time.unbilled_value)}</dd></div>
           {p.hourly_rate && <div><dt className="text-muted">Hourly rate</dt><dd className="num">{formatAmount(p.hourly_rate)}</dd></div>}
         </dl>
-        {p.time.unpriced && <p className="mt-2 text-[13px] text-warn">Some hours have no rate and the project has none: give it an hourly rate below before billing.</p>}
+        {p.time.unpriced && <p className="mt-2 text-[13px] text-warn">Some hours have no rate and the project has none: give it an hourly rate under Edit before billing.</p>}
         {p.can.manage && p.customer && p.time.unbilled_hours !== "0.00" && timeOptions && (
           <div className="mt-4 border-t border-line pt-4"><BillTime projectId={p.id} incomeAccounts={timeOptions.incomeAccounts} /></div>
         )}
       </Card>
-      <Card className="mb-4 !p-2" label="By account">
-        <div className="overflow-x-auto">
-          <table className="tbl">
-            <thead><tr><th scope="col">Account</th><th scope="col" className="!text-right">Amount</th></tr></thead>
-            <tbody>
-              {p.accounts.length === 0 && <tr><td colSpan={2} className="text-muted">Nothing tagged with this project yet.</td></tr>}
-              {p.accounts.map((a) => (
-                <tr key={a.account_id}>
-                  <td><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(a.account_id)}&project_id=${encodeURIComponent(p.id)}`} className="hover:underline"><span className="num">{a.code}</span> {a.name}</Link>
-                    <span className="ml-2 text-[12px] text-muted">{a.type}</span></td>
-                  <td className="num text-right">{formatAmount(a.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      )}
+      {tab === "transactions" && (
       <Card className="mb-4 !p-2" label="Documents">
         <h2 className="px-3 pt-2 text-[15px] font-bold">Documents tagged with it</h2>
         <div className="overflow-x-auto">
@@ -146,7 +170,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </table>
         </div>
       </Card>
-      {p.grant && (
+      )}
+      {tab === "grant" && p.grant && (
         <Card className="mb-4" label="Grant">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold">Grant{p.grant.donor ? ` from ${p.grant.donor.name}` : ""}{p.grant.reference ? ` · ${p.grant.reference}` : ""}</h2>
@@ -159,13 +184,13 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
           </dl>
         </Card>
       )}
-      {p.can.manage && (
+      {tab === "grant" && p.can.manage && (
         <Card className="mb-4" label="Grant setup">
           <h2 className="mb-3 text-[15px] font-bold">{p.grant ? "Grant and budget" : "Funded by a donor?"}</h2>
           <GrantForm projectId={p.id} grant={p.grant ?? null} donors={customers.data.map((c) => ({ id: c.id, name: c.name }))} accounts={expenseAccounts} />
         </Card>
       )}
-      {p.can.manage && (
+      {tab === "edit" && p.can.manage && (
         <Card label="Edit">
           <h2 className="mb-3 text-[15px] font-bold">Edit</h2>
           <ProjectForm project={p} customers={customers.data.map((c) => ({ id: c.id, name: c.name }))} />

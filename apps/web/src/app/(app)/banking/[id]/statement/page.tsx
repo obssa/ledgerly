@@ -31,7 +31,7 @@ export default async function StatementPage({ params, searchParams }: PageProps<
           <span className="num">{lines.account.code}</span> {lines.account.name}</Link> › Statement</>}
         title="Statement"
       />
-      <AccountTabs id={id} current="statement" />
+      <AccountTabs id={id} current="statement" kind={lines.account.kind} />
       <Segmented label="Statement lines" items={STATEMENT_TABS.map((t) => ({
         key: t.status, href: href(t.status), label: t.label, active: tab === t.status,
         count: t.status === "all" ? total : lines.counts[t.status],
