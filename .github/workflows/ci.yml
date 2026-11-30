@@ -142,6 +142,7 @@ jobs:
         working-directory: apps/api
         run: |
           composer install --no-interaction --prefer-dist --no-progress
+          mkdir -p storage/framework/views storage/framework/cache/data storage/framework/sessions storage/logs bootstrap/cache
           cp .env.example .env && php artisan key:generate
           php artisan migrate --database=owner --force
           PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8000 -t public > /tmp/api.log 2>&1 &
