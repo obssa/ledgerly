@@ -85,7 +85,7 @@ export default async function ClosePage({ searchParams }: PageProps<"/close">) {
               ))}
             </Card>
           )}
-          <p className="mt-3 text-[13px] text-muted">Reopening a closed period is done under <Link href="/settings" className="font-semibold text-brand hover:underline">Company settings</Link>, by an owner or admin, with a reason.</p>
+          <p className="mt-3 text-[13px] text-muted">Reopening a closed period is done under <Link href="/settings/accounting#closed-periods" className="font-semibold text-brand hover:underline">Settings, Accounting</Link>, by an owner or admin, with a reason.</p>
         </>
       )}
     </>

@@ -18,7 +18,7 @@ export function TermsSelect({ terms, value, days, invalid }: { terms: PaymentTer
         {shown.map((t) => <option key={t.id} value={t.id} title={describeTerm(t)}>{t.name}{t.is_active ? "" : " (turned off)"}</option>)}
       </select>
       <p id="payment_terms_hint" className="mt-1.5 text-[13px] text-muted">
-        Sets the due date on their documents · <Link href="/settings#terms" className="font-semibold text-primary hover:underline">Terms list</Link>
+        Sets the due date on their documents · <Link href="/settings/sales#terms" className="font-semibold text-primary hover:underline">Terms list</Link>
       </p>
     </div>
   );

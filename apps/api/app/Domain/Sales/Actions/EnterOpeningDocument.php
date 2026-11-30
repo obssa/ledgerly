@@ -45,7 +45,7 @@ final class EnterOpeningDocument
         $company = $this->current->get();
         $conversion = $company->conversion_date?->format('Y-m-d');
         if ($conversion === null) {
-            throw ValidationException::withMessages(['conversion_date' => ['Set the conversion date under Company settings first: open invoices and bills are as at that date.']]);
+            throw ValidationException::withMessages(['conversion_date' => ['Set the conversion date under Settings, Accounting first: open invoices and bills are as at that date.']]);
         }
         if ($data['issue_date'] > $conversion) {
             throw ValidationException::withMessages(['issue_date' => ["Dated on or before the conversion date ({$conversion}): later ones are entered as usual."]]);

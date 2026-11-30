@@ -148,11 +148,16 @@ export const SECTIONS: NavSection[] = [
 export const ADMIN: NavSection = {
   id: "admin", label: "Settings", icon: "settings", hint: "Company and team",
   items: [
-    { href: "/settings", label: "Company settings", keywords: "profile logo currencies numbering period lock template" },
+    { href: "/settings", label: "Company", keywords: "company settings profile name address tin logo contact export data" },
+    { href: "/settings/accounting", label: "Accounting", keywords: "books currency calendar fiscal year conversion date time zone date format vat tax approval period lock close exchange rates" },
+    { href: "/settings/sales", label: "Sales", keywords: "invoice template pdf payment reminders late interest terms net 30" },
+    { href: "/settings/forms", label: "Forms", keywords: "customize form content custom fields numbering prefix track classes locations" },
+    { href: "/settings/tracking", label: "Tracking", keywords: "locations branches classes departments projects dimensions" },
+    { href: "/settings/billing", label: "Plan and billing", keywords: "subscription plan pay trial" },
     { href: "/settings/team", label: "Team", keywords: "users roles invite permissions" },
+    { href: "/security", label: "Sign-in security", keywords: "authenticator 2fa mfa sessions password" },
     { href: "/import", label: "Import", keywords: "quickbooks sage tally csv migrate" },
     { href: "/audit", label: "Audit log", keywords: "history who changed" },
-    { href: "/security", label: "Sign-in security", keywords: "authenticator 2fa mfa sessions password" },
   ],
 };
 

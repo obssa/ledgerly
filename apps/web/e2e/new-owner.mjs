@@ -99,7 +99,7 @@ try {
   await settled("overview");
   step("authenticator on, the overview opens");
 
-  for (const to of ["/invoices", "/customers", "/bills", "/banking", "/products", "/accounts", "/reports", "/settings", "/security"]) {
+  for (const to of ["/invoices", "/customers", "/bills", "/banking", "/products", "/accounts", "/reports", "/settings", "/settings/accounting", "/settings/sales", "/settings/forms", "/settings/tracking", "/settings/billing", "/settings/team", "/security"]) {
     await page.goto(`${base}${to}`);
     await settled(to);
     if (path() !== to) problems.push(`${to} went to ${path()}`);

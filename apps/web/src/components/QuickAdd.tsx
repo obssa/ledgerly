@@ -257,7 +257,7 @@ export function AddDimension({ kind, onAdded, onClose }: { kind: DimensionKind; 
   const word = kind === "class" ? "class" : "location";
   return (
     <QuickDialog title={`New ${word}`} intro={`Added to your ${word === "class" ? "classes" : "locations"} and chosen here.`} submit={`Save ${word}`} pending={pending} state={state} onClose={onClose}
-      more={<Link href="/settings#dimensions" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">All {word === "class" ? "classes" : "locations"} ↗</Link>}
+      more={<Link href="/settings/tracking" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">All {word === "class" ? "classes" : "locations"} ↗</Link>}
       onSave={(form) => start(async () => {
         const result = await quickAddDimension(kind, form);
         if (result.added) onAdded(result.added);

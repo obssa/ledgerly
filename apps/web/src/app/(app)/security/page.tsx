@@ -40,7 +40,7 @@ export default async function SecurityPage() {
           <>
             <p className="text-sm">Signing in asks for a code from your authenticator app, or one of your recovery codes.</p>
             {requiredBy.length > 0 ? (
-              <p className="mt-2 text-[13px] text-muted">It stays on while your company requires it. An owner or admin can change that in Settings.</p>
+              <p className="mt-2 text-[13px] text-muted">It stays on while your company requires it. An owner or admin can change that under Settings, Team.</p>
             ) : (
               <details className="mt-4">
                 <summary className="cursor-pointer text-sm font-semibold text-primary">Turn it off</summary>

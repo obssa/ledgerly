@@ -65,7 +65,7 @@ final class OpeningBalanceController extends Controller
 
         $date = $company->conversion_date?->format('Y-m-d');
         if ($date === null) {
-            throw ValidationException::withMessages(['conversion_date' => ['Set the conversion date under Company settings first: opening balances are as at that date.']]);
+            throw ValidationException::withMessages(['conversion_date' => ['Set the conversion date under Settings, Accounting first: opening balances are as at that date.']]);
         }
 
         // Loaded through the company-scoped model: an id from another company is simply not found.

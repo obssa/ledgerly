@@ -21,6 +21,12 @@ describe("navigation", () => {
     for (const s of [...SECTIONS, ADMIN].filter((s) => s.items.some((i) => !i.soon))) expect(pageExists(firstPage(s).href), s.id).toBe(true);
   });
 
+  it("splits the settings into tabs, company first and the audit log last", () => {
+    expect(ADMIN.items.map((i) => i.label)).toEqual([
+      "Company", "Accounting", "Sales", "Forms", "Tracking", "Plan and billing", "Team", "Sign-in security", "Import", "Audit log",
+    ]);
+  });
+
   it("lists each page once", () => {
     const hrefs = [...SECTIONS, ADMIN].flatMap((s) => s.items.map((i) => i.href));
     expect(new Set(hrefs).size).toBe(hrefs.length);
@@ -35,6 +41,8 @@ describe("navigation", () => {
     expect(locate("/reports/balance-sheet")?.item.label).toBe("Balance sheet");
     expect(locate("/reports/export/pnl")?.item.label).toBe("Profit and loss");
     expect(locate("/settings/team")?.item.label).toBe("Team");
+    expect(locate("/settings/accounting")?.item.label).toBe("Accounting");
+    expect(locate("/settings/export")?.item.label).toBe("Company");
     expect(locate("/payments-made/new")?.item.label).toBe("Payments made");
     // A prefix of a word is not a match: /payments is not under /payments-made.
     expect(locate("/payments")?.item.label).toBe("Payments received");

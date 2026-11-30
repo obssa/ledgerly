@@ -1,16 +1,20 @@
 import { Dt } from "@/components/Dt";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getMembers } from "@/lib/data";
+import { getCompanySettings, getMembers } from "@/lib/data";
 import { roleSummary } from "@/lib/team";
 import { InviteForm, MemberControls } from "./TeamForms";
+import { AuthenticatorPolicyForm } from "../SettingsForms";
 
 export const metadata = { title: "Team" };
 
 const TONE = { active: "good", invited: "warn", deactivated: "neutral" } as const;
 
-/** Module 11: the people of the company, their roles, and invitations (owners and admins). */
+/**
+ * Module 11: the people of the company, their roles, and invitations (owners and admins); and who must sign in with an
+ * authenticator app (SECURITY.md S2), beside the column that shows who has one.
+ */
 export default async function TeamPage() {
-  const team = await getMembers();
+  const [team, settings] = await Promise.all([getMembers(), getCompanySettings()]);
 
   return (
     <>
@@ -51,8 +55,15 @@ export default async function TeamPage() {
           </Card>
           <p className="mt-3 text-[13px] text-muted">
             Someone deactivated keeps everything they did in the books and the audit log, and can be reactivated. Only an owner grants the owner role, and a company always keeps one.
-            Owners and admins sign in with an authenticator app.
           </p>
+          <Card className="mt-4 max-w-[760px]" label="Authenticator app">
+            <h2 id="authenticator-rule" className="scroll-mt-20 text-[19px] font-bold">Authenticator app</h2>
+            <p className="mb-4 mt-1.5 text-sm text-muted">
+              Who needs a code from an authenticator app on their phone to sign in to this company. Whoever is not required
+              can still turn one on, or off, under Sign-in security.
+            </p>
+            <AuthenticatorPolicyForm settings={settings} />
+          </Card>
         </>
       )}
     </>

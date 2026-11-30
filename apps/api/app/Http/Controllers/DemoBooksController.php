@@ -83,7 +83,7 @@ final class DemoBooksController extends Controller
         }
         // The sample's opening balances are dated at the conversion date: refused here, not later in the background.
         if ($this->current->get()->conversion_date === null) {
-            return response()->json(['message' => 'Set the conversion date under Company settings first: the sample books start from it.',
+            return response()->json(['message' => 'Set the conversion date under Settings, Accounting first: the sample books start from it.',
                 'type' => 'NoConversionDate', 'errors' => ['conversion_date' => ['Required before filling with sample data.']]], 422);
         }
         FillDemoData::dispatch($company, (string) $request->user()->getKey())->afterCommit();
