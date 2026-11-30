@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, PageTabs, PageTitle } from "@/components/ui";
+import { pickTab, type PageTab } from "@/lib/tabs";
 import { getBankAccounts, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
@@ -9,18 +10,35 @@ export const metadata = { title: "Banking and cash" };
 
 const KIND: Record<string, string> = { bank: "Bank", mobile_money: "Mobile money", cash: "Cash", undeposited_funds: "Not yet banked" };
 
-/** Module 5: every place the company keeps money, with its balance; transfers between them and bank deposits. */
-export default async function BankingPage() {
+type Tab = "accounts" | "transfer" | "deposit" | "new";
+
+/**
+ * Module 5: every place the company keeps money, with its balance; then, each in its own tab, a transfer between
+ * them, a bank deposit, and a new account.
+ */
+export default async function BankingPage({ searchParams }: PageProps<"/banking">) {
+  const q = await searchParams;
   const [{ data, can, demo }, currencies] = await Promise.all([getBankAccounts(), getCurrencies()]);
   const money = data.filter((a) => a.kind !== "undeposited_funds");
   const sameCurrency = money.filter((a) => a.currency === currencies.base_currency);
   // Accounts in more than one currency: each also in the company's currency, and the total held (QuickBooks' home-currency balance).
   const multi = data.some((a) => a.currency !== currencies.base_currency);
   const held = toString(data.reduce((t, a) => t + parse(a.balance_base), 0n));
+  const canTransfer = !demo && can.transfer && money.filter((a) => a.is_active).length > 1;
+  const canDeposit = !demo && can.deposit && sameCurrency.some((a) => a.kind !== "cash");
+  const tabs: PageTab<Tab>[] = [
+    { key: "accounts", label: "Accounts", count: data.length || undefined },
+    ...(canTransfer ? [{ key: "transfer" as const, label: "Transfer" }] : []),
+    ...(canDeposit ? [{ key: "deposit" as const, label: "Bank deposit" }] : []),
+    ...(!demo && can.manage ? [{ key: "new" as const, label: "New account" }] : []),
+  ];
+  const tab = pickTab(tabs, q.tab);
 
   return (
     <>
       <PageTitle title="Banking and cash" />
+      <PageTabs label="Banking" path="/banking" query={q} tabs={tabs} open={tab} />
+      {tab === "accounts" && (
       <Card className="!p-2" label="Accounts">
         <div className="overflow-x-auto">
           <table className="tbl">
@@ -42,18 +60,19 @@ export default async function BankingPage() {
           </table>
         </div>
       </Card>
-      {!demo && can.transfer && money.filter((a) => a.is_active).length > 1 && (
-        <Card className="mt-4" label="Transfer"><h2 className="mb-2 text-[15px] font-bold">Move money between accounts</h2><TransferMoney accounts={money.filter((a) => a.is_active)} base={currencies.base_currency} /></Card>
       )}
-      {!demo && can.deposit && sameCurrency.some((a) => a.kind !== "cash") && (
-        <Card className="mt-4" label="Deposit">
+      {tab === "transfer" && (
+        <Card className="max-w-[1000px]" label="Transfer"><h2 className="mb-2 text-[15px] font-bold">Move money between accounts</h2><TransferMoney accounts={money.filter((a) => a.is_active)} base={currencies.base_currency} /></Card>
+      )}
+      {tab === "deposit" && (
+        <Card className="max-w-[1000px]" label="Deposit">
           <h2 className="mb-1 text-[15px] font-bold">Bank the cash and cheques not yet deposited</h2>
           <p className="mb-2 text-[13px] text-muted">One amount per line, as on the deposit slip. The bank&apos;s fee comes off the deposit.</p>
           <DepositReceipts banks={sameCurrency.filter((a) => a.kind !== "cash")} />
         </Card>
       )}
-      {!demo && can.manage && (
-        <Card className="mt-4" label="New account">
+      {tab === "new" && (
+        <Card className="max-w-[1000px]" label="New account">
           <h2 className="mb-2 text-[15px] font-bold">Open a bank, wallet or cash account</h2>
           <NewBankAccount currencies={[currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)]} />
         </Card>

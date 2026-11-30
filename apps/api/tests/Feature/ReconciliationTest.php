@@ -65,7 +65,8 @@ final class ReconciliationTest extends TestCase
             ->assertJsonPath('ending', $balance)->assertJsonCount($lines->count(), 'cleared')->assertJsonCount(0, 'outstanding');
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $this->c['bank'], 'action' => 'reconciliation_completed'])->count());
         $this->getJson("/api/v1/bank-accounts/{$this->c['bank']}/reconciliations", $this->h)->assertOk()
-            ->assertJsonPath('reconciled_through', '2026-11-08')->assertJsonPath('next_opening', $balance)->assertJsonPath('draft_id', null);
+            ->assertJsonPath('reconciled_through', '2026-11-08')->assertJsonPath('next_opening', $balance)->assertJsonPath('draft_id', null)
+            ->assertJsonPath('account.kind', 'bank');   // the web app's account tabs
         $this->assertSame('reconciled', $this->owner()->table('bank_transactions')->where('id', $this->c['statement_fuel'])->value('status'));
 
         // Locked: nothing new on the bank on or before 8 Nov, no reversal of what was reconciled, no undo of its statement match.

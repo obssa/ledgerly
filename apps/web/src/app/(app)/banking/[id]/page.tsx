@@ -1,7 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
-import { AccountTabs } from "./AccountTabs";
+import { AccountTabs, type AccountView } from "./AccountTabs";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getBankAccounts, getBankRegister, getCashCounts, getReportPeriod } from "@/lib/data";
@@ -24,12 +24,16 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
   const fx = register.base_currency !== undefined;
   const [counts, accounts] = isCash ? await Promise.all([getCashCounts(id), getBankAccounts()]) : [null, null];
   const sources = (accounts?.data ?? []).filter((x) => x.id !== a.id && x.kind !== "undeposited_funds" && x.currency === a.currency && x.is_active);
+  // The register, or one of the account's other views on this page (AccountTabs); anything else opens the register.
+  const views: AccountView[] = a.kind === "undeposited_funds" ? ["register"] : ["register", "details", ...(isCash ? ["petty", "counts"] as const : [])];
+  const view: AccountView = views.find((v) => v === q.tab) ?? "register";
 
   return (
     <>
       <PageTitle crumbs={<>Account</>}
         title={<><span className="num">{a.code}</span> {a.name} {!a.is_active && <Pill>Archived</Pill>}</>} />
-      <AccountTabs id={a.id} current="register" kind={a.kind} />
+      <AccountTabs id={a.id} current={view} kind={a.kind} />
+      {view === "register" && (<>
       <DateRangeFilter picked={period.picked} keep={q} fields={[]}>
 
       </DateRangeFilter>
@@ -56,8 +60,9 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
           </table>
         </div>
       </Card>
-      {isCash && (
-        <Card className="mt-4 max-w-[900px]" label="Petty cash">
+      </>)}
+      {view === "petty" && (
+        <Card className="max-w-[900px]" label="Petty cash">
           <h2 className="mb-1 text-[15px] font-bold">Petty cash</h2>
           <p className="mb-3 text-[14px] text-muted">
             {a.float_amount ? <>Kept at a float of <span className="num font-semibold text-ink">{formatAmount(a.float_amount)}</span>; {a.top_up === "0.00" ? "it is full." : <>it takes <span className="num font-semibold text-ink">{formatAmount(a.top_up ?? "0")}</span> to top it up.</>}</> : "No float set."}
@@ -67,8 +72,8 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
           {accounts?.can.transfer && sources.length > 0 && <div className="mb-2"><h3 className="mb-1 text-[14px] font-bold">Top up</h3><TopUpForm account={a} sources={sources} /></div>}
         </Card>
       )}
-      {isCash && counts && (
-        <Card className="mt-4 max-w-[900px]" label="Cash counts">
+      {view === "counts" && counts && (
+        <Card className="max-w-[900px]" label="Cash counts">
           <h2 className="mb-2 text-[15px] font-bold">Cash counts</h2>
           {counts.can.count && <div className="mb-4"><CashCountForm account={a} /></div>}
           <div className="overflow-x-auto">
@@ -89,8 +94,8 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
           </div>
         </Card>
       )}
-      {a.kind !== "undeposited_funds" && (
-        <Card className="mt-4 max-w-[900px]" label="Details">
+      {view === "details" && (
+        <Card className="max-w-[900px]" label="Details">
           <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-[15px] font-bold">Details</h2><ArchiveBankAccount account={a} /></div>
           <EditBankAccount account={a} />
         </Card>

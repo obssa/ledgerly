@@ -310,7 +310,8 @@ final class ReconciliationController extends Controller
     /** @return array<string, string> */
     private function accountOf(Account $a): array
     {
-        return ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'currency' => $this->currencyOf($a)];
+        // kind: the web app's account tabs (petty cash and cash counts for cash, cheques for a bank).
+        return ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'currency' => $this->currencyOf($a), 'kind' => $a->system_key === 'undeposited_funds' ? 'undeposited_funds' : $a->subtype];
     }
 
     private function amountOn(Account $account, object $line): string

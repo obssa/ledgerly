@@ -67,7 +67,8 @@ final class StatementController extends Controller
         $rules = $this->rules->active();   // 076: the bank rule that fits each line to review
 
         return response()->json([
-            'account' => ['id' => $bankAccount->getKey(), 'code' => $bankAccount->code, 'name' => $bankAccount->name, 'currency' => $this->currencyOf($bankAccount)],
+            'account' => ['id' => $bankAccount->getKey(), 'code' => $bankAccount->code, 'name' => $bankAccount->name, 'currency' => $this->currencyOf($bankAccount),
+                'kind' => $bankAccount->system_key === 'undeposited_funds' ? 'undeposited_funds' : $bankAccount->subtype],
             'status' => $status,
             'counts' => collect(BankTransaction::STATUSES)->mapWithKeys(fn ($s) => [$s => (int) ($counts[$s] ?? 0)]),
             'data' => $lines->map(fn (BankTransaction $t) => [
