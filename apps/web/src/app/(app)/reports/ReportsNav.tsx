@@ -23,19 +23,35 @@ const CYCLE: { stage: string; reports: [string, string][] }[] = [
     ["Project profitability", "/projects"], ["Review queue", "/journal/review"]] },
 ];
 
+/**
+ * Every report, grouped by the accounting cycle, as a row above the report that opens into the list: the report
+ * keeps the whole width of the page (as QuickBooks, whose report list is a page of its own). Closed, it says where
+ * this report sits.
+ */
 export function ReportsNav({ current }: { current: string }) {
+  const group = CYCLE.find((g) => g.reports.some(([, href]) => href === current));
+  const here = group?.reports.find(([, href]) => href === current)?.[0];
   return (
-    <nav aria-label="Reports by accounting cycle" className="min-w-0 flex-[1_1_220px] rounded-[14px] border border-line bg-surface p-3 print:hidden">
-      {CYCLE.map((g) => (
-        <div key={g.stage} className="mb-2">
-          <div className="px-3 pb-1 pt-2 text-[13px] font-bold text-muted">{g.stage}</div>
-          {g.reports.map(([label, href]) => (
-            <Link key={label} href={href} aria-current={href === current ? "page" : undefined}
-              className={`block rounded-lg px-3 py-2 text-sm font-semibold ${href === current ? "bg-[#f0faf7] text-brand" : "hover:bg-[#f0faf7]"}`}>{label}</Link>
-          ))}
-        </div>
-      ))}
-    </nav>
+    <details className="group w-full basis-full rounded-[14px] border border-line bg-surface print:hidden">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="font-semibold">All reports</span>
+          {group && here && <span className="text-muted"> · {group.stage} › {here}</span>}
+        </span>
+        <span className="shrink-0 text-[13px] font-semibold text-primary"><span className="group-open:hidden">Show</span><span className="hidden group-open:inline">Hide</span></span>
+      </summary>
+      <nav aria-label="Reports by accounting cycle" className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-4 border-t border-line p-3">
+        {CYCLE.map((g) => (
+          <div key={g.stage} className="mb-2">
+            <div className="px-3 pb-1 pt-2 text-[13px] font-bold text-muted">{g.stage}</div>
+            {g.reports.map(([label, href]) => (
+              <Link key={label} href={href} aria-current={href === current ? "page" : undefined}
+                className={`block rounded-lg px-3 py-1.5 text-sm font-semibold ${href === current ? "bg-[#f0faf7] text-brand" : "hover:bg-[#f0faf7]"}`}>{label}</Link>
+            ))}
+          </div>
+        ))}
+      </nav>
+    </details>
   );
 }
 

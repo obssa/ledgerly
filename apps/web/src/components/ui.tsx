@@ -24,7 +24,7 @@ const pillDots = { neutral: "bg-[#8a9a93]", good: "bg-good", warn: "bg-[#d97706]
 /** A status. The dot repeats the tone so it never rests on colour alone: the words say it. */
 export function Pill({ tone = "neutral", children }: { tone?: keyof typeof pillTones; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${pillTones[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${pillTones[tone]}`}>
       <span aria-hidden="true" className={`size-1.5 rounded-full ${pillDots[tone]}`} />
       {children}
     </span>

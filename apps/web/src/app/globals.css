@@ -92,7 +92,7 @@ fieldset {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[10px] border border-[#d3dbd7] bg-surface px-3.5 text-sm font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(14,26,23,0.05)] transition-colors hover:border-[#aab8b2] hover:bg-[#fbfcfb] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-10 whitespace-nowrap items-center justify-center gap-1.5 rounded-[10px] border border-[#d3dbd7] bg-surface px-3.5 text-sm font-semibold text-ink no-underline shadow-[0_1px_2px_rgba(14,26,23,0.05)] transition-colors hover:border-[#aab8b2] hover:bg-[#fbfcfb] disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-primary {
     @apply border-brand bg-brand text-white shadow-[0_1px_2px_rgba(15,118,110,0.25),inset_0_1px_0_rgba(255,255,255,0.12)] hover:border-brand-dark hover:bg-brand-dark;
@@ -116,11 +116,20 @@ fieldset {
   .tbl {
     @apply w-full border-collapse text-sm;
   }
+  /* Words wrap, so a table fits the page instead of scrolling sideways; a figure, a date, a code, a status or a
+     button stays on one line (.num, pills, buttons, form fields). */
   .tbl th {
-    @apply whitespace-nowrap border-b border-line bg-[#f8faf9] px-3 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.04em] text-muted;
+    @apply border-b border-line bg-[#f8faf9] px-3 py-2.5 text-left align-bottom text-[11.5px] font-semibold uppercase leading-snug tracking-[0.04em] text-muted;
   }
   .tbl td {
-    @apply whitespace-nowrap border-b border-line-soft px-3 py-3;
+    @apply border-b border-line-soft px-3 py-3;
+  }
+  .tbl .num, .tbl td.num, .tbl th.num, .tbl .btn, .tbl select, .tbl input {
+    @apply whitespace-nowrap;
+  }
+  /* A table of form fields (a document's lines): tighter, so every column fits. */
+  .tbl-tight th, .tbl-tight td {
+    @apply px-1.5;
   }
   .tbl tbody tr {
     @apply transition-colors hover:bg-[#f7fbfa];

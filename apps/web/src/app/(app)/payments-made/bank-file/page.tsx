@@ -3,8 +3,8 @@ import { DateInput } from "@/components/DateInput";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
-import { getBankAccounts, getBankPaymentFile, getDatePrefs } from "@/lib/data";
-import { todayIn } from "@/lib/dates";
+import { getBankAccounts, getBankPaymentFile, getCompanyToday, getDatePrefs } from "@/lib/data";
+
 import { formatAmount } from "@/lib/format";
 
 export const metadata = { title: "Bank payment file" };
@@ -18,7 +18,7 @@ export const metadata = { title: "Bank payment file" };
 export default async function BankPaymentFilePage({ searchParams }: PageProps<"/payments-made/bank-file">) {
   const q = await searchParams;
   // As stored, or typed the company's way (the form works without JavaScript).
-  const date = (typeof q.date === "string" ? parseDate(q.date, await getDatePrefs()) : null) ?? todayIn();
+  const date = (typeof q.date === "string" ? parseDate(q.date, await getDatePrefs()) : null) ?? await getCompanyToday();   // the company's today, in its time zone
   const method = q.method === "mobile_money" ? "mobile_money" : "bank_transfer";
   const accounts = await getBankAccounts();
   const money = accounts.data.filter((a) => a.is_active && (method === "mobile_money" ? a.kind === "mobile_money" : a.kind === "bank"));
