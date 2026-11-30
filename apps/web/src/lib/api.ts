@@ -219,6 +219,8 @@ export interface Customer {
   notes?: string | null;
   is_active: boolean;
   open_balance: string;
+  /** What is open in other currencies, in them (the open balance above is all of it, in the company's currency). */
+  open_foreign?: { currency: string; amount: string }[];
   recent_invoices?: { id: string; number: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
   can?: { create: boolean; edit: boolean };
 }
@@ -839,6 +841,8 @@ export interface Supplier {
   is_active: boolean;
   is_customer?: boolean;
   open_balance: string;
+  /** What is open in other currencies, in them (the open balance above is all of it, in the company's currency). */
+  open_foreign?: { currency: string; amount: string }[];
   recent_bills?: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
   can?: { create: boolean; edit: boolean; bill?: boolean };
 }

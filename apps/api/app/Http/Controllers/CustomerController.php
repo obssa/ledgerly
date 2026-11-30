@@ -53,9 +53,11 @@ final class CustomerController extends Controller
             ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'credit_limit', 'is_active', 'price_list_id', 'address', 'delivery_address']);   // 112: the addresses a new invoice is filled from
 
         $balances = $this->balances($customers->pluck('id')->all());
+        $foreign = \App\Support\ForeignBalances::of($customers->pluck('id')->all(), 'invoice', (string) app(CurrentCompany::class)->get()->base_currency);
 
         return response()->json([
-            'data' => $customers->map(fn (Contact $c) => [...$c->toArray(), 'open_balance' => $balances[$c->getKey()] ?? '0.00']),
+            // open_balance is in the company's currency; open_foreign, what is open in other currencies, in them.
+            'data' => $customers->map(fn (Contact $c) => [...$c->toArray(), 'open_balance' => $balances[$c->getKey()] ?? '0.00', 'open_foreign' => $foreign[$c->getKey()] ?? []]),
             'can' => $this->can(),
         ]);
     }
@@ -163,6 +165,7 @@ final class CustomerController extends Controller
         return [
             ...$customer->only(['id', ...self::FIELDS]),
             'open_balance' => $this->balances([$customer->getKey()])[$customer->getKey()] ?? '0.00',
+            'open_foreign' => \App\Support\ForeignBalances::of([$customer->getKey()], 'invoice', (string) app(CurrentCompany::class)->get()->base_currency)[$customer->getKey()] ?? [],
             'recent_invoices' => $invoices,
             'can' => $this->can(),
         ];
