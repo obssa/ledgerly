@@ -37,6 +37,7 @@ describe("no page sends a signed-in person straight to company setup", () => {
   it("the data layer sends a missing company to /company/resume", () => {
     const data = readFileSync(join(__dirname, "data.ts"), "utf8");
     expect(data).not.toMatch(/redirect\(\s*["'`]\/onboarding/);
-    expect(data.match(/redirect\("\/company\/resume"\)/g)?.length).toBeGreaterThanOrEqual(3);
+    // go() is redirect() that refuses to send a page to itself (data.ts).
+    expect(data.match(/(?:redirect|go)\("\/company\/resume"\)/g)?.length).toBeGreaterThanOrEqual(3);
   });
 });

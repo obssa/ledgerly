@@ -1,0 +1,117 @@
+// The first minutes of a new customer, in a real browser against the real API (CI job "journey"):
+// sign up → step 2 of onboarding → "confirm your email" → the link from the email → create the company →
+// Sign-in security (owners need an authenticator app) → set it up → the overview → a walk through the menu.
+//
+// On 30 Nov 2026 a new owner was stuck here: the security page sent itself to itself without end (a flickering page,
+// then "This page didn't load"). This fails on that and on any page error, error page or redirect loop.
+//
+//   BASE      the web app, e.g. http://localhost:3000
+//   MAIL_LOG  the API's log file (MAIL_MAILER=log), where the confirmation email's link is read from
+//   WAIT_MS   how long one step may take (default 60000; a slow local machine needs more)
+import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { chromium } from "playwright";
+
+const base = process.env.BASE ?? "http://localhost:3000";
+const mailLog = process.env.MAIL_LOG;
+if (!mailLog) throw new Error("Set MAIL_LOG to the API's log file");
+
+const email = `owner${Date.now()}@example.test`;
+const password = `pw-${Math.random().toString(36).slice(2)}-journey`;
+const problems = [];
+const steps = [];
+const step = (what) => { steps.push(what); console.log(`· ${what}`); };
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
+page.setDefaultTimeout(Number(process.env.WAIT_MS ?? 60_000));
+page.on("pageerror", (e) => problems.push(`page error on ${path()}: ${String(e).slice(0, 200)}`));
+// Every page load and in-app navigation, by address: a loop shows as the same address over and over.
+const loads = [];
+page.on("request", (r) => {
+  const u = new URL(r.url());
+  if (u.origin !== new URL(base).origin || u.pathname.startsWith("/_next/")) return;
+  if (r.resourceType() === "document" || r.headers()["rsc"]) loads.push({ at: Date.now(), path: u.pathname });
+});
+const path = () => new URL(page.url()).pathname;
+
+/** Fails when the page shows an error page, or reloaded one address more than `most` times in the last 15 seconds. */
+async function settled(label, most = 3) {
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1500);
+  const recent = loads.filter((l) => l.at > Date.now() - 15_000 && l.path === path()).length;
+  if (recent > most) problems.push(`${label}: ${path()} loaded ${recent} times in 15 seconds (a redirect loop)`);
+  if (await page.getByText("This page didn't load").count()) problems.push(`${label}: error page on ${path()}`);
+}
+
+/** The six-digit code an authenticator app shows now (RFC 6238: SHA-1, 30 seconds). */
+function totp(secret) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const c of secret.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const h = createHmac("sha1", key).update(counter).digest();
+  const o = h[h.length - 1] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+try {
+  await page.goto(`${base}/sign-up`);
+  await page.fill("#name", "Yabu Lema");
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/\/onboarding/);
+  await settled("after sign-up");
+  step("signed up, on onboarding");
+
+  await page.fill("#legal_name", "Abyssinia Journey Traders PLC");
+  await page.locator("form button[type=submit].btn-primary").last().click();
+  await page.getByText("I have confirmed it, create my company").waitFor();
+  step("asked to confirm the email, the form kept");
+
+  const links = [...readFileSync(mailLog, "utf8").matchAll(/\/verify-email\?token=([A-Za-z0-9_-]+)/g)];
+  if (!links.length) throw new Error("No confirmation link in the mail log");
+  await page.goto(`${base}/verify-email?token=${links[links.length - 1][1]}`);
+  await page.getByRole("link", { name: /Continue to Evenbooks|Go to Evenbooks/ }).click();
+  await page.waitForURL(/\/onboarding/);
+  if ((await page.inputValue("#legal_name")) !== "Abyssinia Journey Traders PLC") problems.push("onboarding lost the legal name after the email link");
+  step("email confirmed, back on onboarding with the details kept");
+
+  await page.locator("form button[type=submit].btn-primary").last().click();
+  await page.waitForURL(/\/security/);
+  await page.waitForTimeout(8000);   // long enough for a loop to show
+  await settled("after creating the company", 3);
+  await page.getByText("One more step: set up your authenticator app").waitFor();
+  step("company created, on Sign-in security with the reason shown");
+
+  await page.getByRole("button", { name: "Set up authenticator app" }).click();
+  const secret = (await page.locator("img[alt^='QR code'] ~ p span").innerText()).replace(/\s/g, "");
+  await page.fill("#code", totp(secret));
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByText("Save your recovery codes").waitFor();
+  await page.getByRole("link", { name: "I have saved them" }).click();
+  await page.waitForURL((u) => new URL(u).pathname === "/");
+  await settled("overview");
+  step("authenticator on, the overview opens");
+
+  for (const to of ["/invoices", "/customers", "/bills", "/banking", "/products", "/accounts", "/reports", "/settings", "/security"]) {
+    await page.goto(`${base}${to}`);
+    await settled(to);
+    if (path() !== to) problems.push(`${to} went to ${path()}`);
+  }
+  step("walked the menu");
+} catch (error) {
+  const shown = await page.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
+  problems.push(`stopped on ${path()} after "${steps.at(-1) ?? "start"}": ${String(error).split("\n")[0]}${shown.length ? ` (the page says: ${shown.join(" | ").slice(0, 300)})` : ""}`);
+} finally {
+  await browser.close();
+}
+
+if (problems.length) {
+  console.error(`\n${problems.length} problem(s):\n- ${problems.join("\n- ")}`);
+  process.exit(1);
+}
+console.log("\nA new owner gets from sign-up to the overview.");

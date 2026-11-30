@@ -6,9 +6,22 @@ import { NextResponse, type NextRequest } from "next/server";
  * sign-in too (src/lib/data.ts). In demo mode (no LEDGERLY_API_URL) every page is open.
  */
 export function proxy(request: NextRequest) {
-  if (!process.env.LEDGERLY_API_URL) return NextResponse.next();
-  if (request.cookies.has("ledgerly_token")) return NextResponse.next();
-  return NextResponse.redirect(new URL("/sign-in", publicOrigin(request)));
+  if (process.env.LEDGERLY_API_URL && !request.cookies.has("ledgerly_token")) {
+    return NextResponse.redirect(new URL("/sign-in", publicOrigin(request)));
+  }
+  return NextResponse.next({ request: { headers: withPath(request) } });
+}
+
+/**
+ * The address being shown, for src/lib/data.ts, which never redirects a page to itself. Set here and only here
+ * (whatever a browser sent under that name is replaced), and only for page loads: a form's action may come back to
+ * its own page on purpose.
+ */
+export function withPath(request: NextRequest): Headers {
+  const headers = new Headers(request.headers);
+  headers.delete("x-evenbooks-path");
+  if (request.method === "GET" && !request.headers.has("next-action")) headers.set("x-evenbooks-path", request.nextUrl.pathname);
+  return headers;
 }
 
 /**

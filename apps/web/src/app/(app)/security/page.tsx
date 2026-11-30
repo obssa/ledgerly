@@ -1,5 +1,5 @@
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getDeviceSessions, getSecurityStatus } from "@/lib/data";
+import { getDeviceSessions, getMfaRequired, getSecurityStatus } from "@/lib/data";
 import { sessionTime } from "@/lib/sessions";
 import { changePassword, endDeviceSession, signOutEverywhere } from "@/app/(auth)/actions";
 import { AuthForm } from "@/app/(auth)/AuthForm";
@@ -12,11 +12,17 @@ export const metadata = { title: "Sign-in security" };
  * app (src/lib/data.ts); anyone else can turn it on for themselves.
  */
 export default async function SecurityPage() {
-  const [{ mfaEnabled, demo }, sessions] = await Promise.all([getSecurityStatus(), getDeviceSessions()]);
+  const [{ mfaEnabled, demo }, sessions, waiting] = await Promise.all([getSecurityStatus(), getDeviceSessions(), getMfaRequired()]);
 
   return (
     <>
       <PageTitle title="Sign-in security" />
+      {waiting && !mfaEnabled && (
+        <p role="status" className="mb-4 max-w-[820px] rounded-lg bg-warn-tint px-3 py-2.5 text-[13.5px] font-semibold text-warn">
+          One more step: set up your authenticator app to open your company. Owners and admins need one. It takes about
+          a minute.
+        </p>
+      )}
       <Card className="max-w-[820px]" label="Authenticator app">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[19px] font-bold">Authenticator app</h2>

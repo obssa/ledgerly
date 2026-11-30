@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/Link";
 import { isStaleBuild, reloadOnceForStaleBuild, staleReloadAllowed } from "@/lib/stale";
+import { signOut } from "@/app/(auth)/actions";
 
 /**
  * A page that failed, inside the app (the menu stays). A tab left open across a release reloads itself once to
@@ -33,6 +34,10 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
         <button type="button" className="btn" onClick={() => window.location.reload()}>Reload the page</button>
         <Link href="/" className="btn">Overview</Link>
       </div>
+      {/* Never trapped: when a page keeps failing, signing out and in again starts afresh. */}
+      <form action={signOut} data-signout="" className="mt-3">
+        <button type="submit" className="text-[13px] font-semibold text-muted underline">Sign out</button>
+      </form>
       {error.digest ? (
         <p className="num mt-4 text-[12px] text-faint">Reference {error.digest}</p>
       ) : (

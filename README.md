@@ -159,7 +159,7 @@ touches 1 of 16 partitions).
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `ci.yml` | every pull request and push to `main` | database guards on PG 16 + 18; API unit and feature tests on PG 18; `composer audit`; web tests, lint, build; `npm audit`; both production images build |
+| `ci.yml` | every pull request and push to `main` | database guards on PG 16 + 18; API unit and feature tests on PG 18; `composer audit`; web tests, lint, build; `npm audit`; a new owner from sign-up through the email link, the company and the authenticator to the overview, in Chromium against the real API and production build (`apps/web/e2e/new-owner.mjs`); both production images build |
 | `deploy.yml` | after `ci` passes on `main` (or by hand) | builds `ghcr.io/<owner>/ledgerly-api` and `ledgerly-web`, tagged with the tested commit and `main`, with provenance and SBOM |
 | `deploy.yml` → `cpanel` | same, once `DEPLOY_ENABLED=true` | deploys to the cPanel account (docs/runbook/cpanel.md) |
 | Dependabot | weekly | grouped updates for actions, composer, npm and base images |
