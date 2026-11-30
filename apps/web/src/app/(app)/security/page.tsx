@@ -1,7 +1,7 @@
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getDeviceSessions, getMfaRequired, getSecurityStatus } from "@/lib/data";
 import { sessionTime } from "@/lib/sessions";
-import { changePassword, endDeviceSession, signOutEverywhere } from "@/app/(auth)/actions";
+import { changePassword, disableAuthenticator, endDeviceSession, signOutEverywhere } from "@/app/(auth)/actions";
 import { AuthForm } from "@/app/(auth)/AuthForm";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
 
@@ -12,30 +12,54 @@ export const metadata = { title: "Sign-in security" };
  * app (src/lib/data.ts); anyone else can turn it on for themselves.
  */
 export default async function SecurityPage() {
-  const [{ mfaEnabled, demo }, sessions, waiting] = await Promise.all([getSecurityStatus(), getDeviceSessions(), getMfaRequired()]);
+  const [{ mfaEnabled, demo, requiredBy }, sessions, waiting] = await Promise.all([getSecurityStatus(), getDeviceSessions(), getMfaRequired()]);
 
   return (
     <>
       <PageTitle title="Sign-in security" />
       {waiting && !mfaEnabled && (
         <p role="status" className="mb-4 max-w-[820px] rounded-lg bg-warn-tint px-3 py-2.5 text-[13.5px] font-semibold text-warn">
-          One more step: set up your authenticator app to open your company. Owners and admins need one. It takes about
-          a minute.
+          One more step: your company requires an authenticator app for your account. Set it up to open the books. It
+          takes about a minute.
         </p>
       )}
       <Card className="max-w-[820px]" label="Authenticator app">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[19px] font-bold">Authenticator app</h2>
-          <Pill tone={mfaEnabled ? "good" : "warn"}>{mfaEnabled ? "On" : "Not set up"}</Pill>
+          <Pill tone={mfaEnabled ? "good" : requiredBy.length > 0 ? "warn" : "neutral"}>{mfaEnabled ? "On" : "Off"}</Pill>
         </div>
         <p className="mb-5 mt-1.5 max-w-[640px] text-sm text-muted">
           A password can be guessed or stolen. With an authenticator app, signing in also needs a code from your
-          phone. Owners and admins must have one before they can work in a company.
+          phone. {requiredBy.length > 0
+            ? `Required for you by ${requiredBy.join(", ")}.`
+            : "Your company leaves it to you: turn it on or off whenever you like."}
         </p>
         {demo ? (
           <p className="text-sm text-muted">Not available in the demo.</p>
         ) : mfaEnabled ? (
-          <p className="text-sm">Signing in asks for a code from your authenticator app, or one of your recovery codes.</p>
+          <>
+            <p className="text-sm">Signing in asks for a code from your authenticator app, or one of your recovery codes.</p>
+            {requiredBy.length > 0 ? (
+              <p className="mt-2 text-[13px] text-muted">It stays on while your company requires it. An owner or admin can change that in Settings.</p>
+            ) : (
+              <details className="mt-4">
+                <summary className="cursor-pointer text-sm font-semibold text-primary">Turn it off</summary>
+                <p className="mt-2 max-w-[520px] text-[13px] text-muted">
+                  Signing in will ask only for your password. Confirm with your password and a code from the app.
+                </p>
+                <div className="max-w-[360px]">
+                  <AuthForm
+                    action={disableAuthenticator}
+                    submit="Turn off"
+                    fields={[
+                      { name: "password", label: "Password", type: "password", autoComplete: "current-password" },
+                      { name: "code", label: "Code from the app", type: "text", autoComplete: "one-time-code" },
+                    ]}
+                  />
+                </div>
+              </details>
+            )}
+          </>
         ) : (
           <AuthenticatorSetup />
         )}

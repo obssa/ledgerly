@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Identity\AuthenticatorPolicy;
 use App\Domain\Identity\Mfa;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -70,6 +71,17 @@ final class MfaController extends Controller
 
     public function disable(Request $request): JsonResponse
     {
+        // Not while a company this person works in requires it for them: they would be locked out of it at once.
+        // Asked before the password and code, so a refused attempt uses up no tries.
+        $requiring = AuthenticatorPolicy::companiesRequiring($request->user());
+        if ($requiring !== []) {
+            return response()->json([
+                'message' => 'You cannot turn it off: ' . implode(', ', $requiring) . ' '
+                    . (count($requiring) === 1 ? 'requires' : 'require') . ' an authenticator app for your role. An owner or admin can change that in Settings.',
+                'type' => 'AuthenticatorRequired',
+                'companies' => $requiring,
+            ], 409);
+        }
         $user = $this->reauthenticate($request);
         $this->mfa->disable($user);
         Log::info('mfa.disabled', ['user_id' => $user->getKey()]);

@@ -86,7 +86,7 @@ try {
   await page.waitForURL(/\/security/);
   await page.waitForTimeout(8000);   // long enough for a loop to show
   await settled("after creating the company", 3);
-  await page.getByText("One more step: set up your authenticator app").waitFor();
+  await page.getByText("One more step: your company requires an authenticator app").waitFor();
   step("company created, on Sign-in security with the reason shown");
 
   await page.getByRole("button", { name: "Set up authenticator app" }).click();

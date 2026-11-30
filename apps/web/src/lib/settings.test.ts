@@ -74,6 +74,15 @@ describe("tax return reminders", () => {
   });
 });
 
+describe("authenticator app", () => {
+  it("sends one of the three choices, nothing else", () => {
+    expect(settingsBody(form([["version", "v1"], ["authenticator", "everyone"]])).authenticator).toBe("everyone");
+    expect(settingsBody(form([["version", "v1"], ["authenticator", "optional"]])).authenticator).toBe("optional");
+    expect(settingsBody(form([["version", "v1"], ["authenticator", "nobody"]]))).not.toHaveProperty("authenticator");
+    expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("authenticator");
+  });
+});
+
 describe("interest on late payment", () => {
   it("sends the rate and account only when the form showed them, an empty rate as none", () => {
     expect(settingsBody(form([["version", "v1"], [INTEREST_SHOWN, "1"], ["late_interest.rate", " 18 % "], ["late_interest.account_id", "acc-1"]])).late_interest)

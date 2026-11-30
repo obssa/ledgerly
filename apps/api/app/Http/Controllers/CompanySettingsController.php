@@ -134,6 +134,8 @@ final class CompanySettingsController extends Controller
             'late_interest.account_id' => ['nullable', 'uuid', 'required_with:late_interest.rate'],
             // Reminders of tax returns due (054): on unless turned off.
             'tax_reminders' => ['sometimes', 'boolean'],
+            // Who must use an authenticator app to work here (SECURITY.md S2): owners and admins, everyone, or nobody.
+            'authenticator' => ['sometimes', 'required', Rule::in(\App\Domain\Identity\AuthenticatorPolicy::POLICIES)],
             // How dates are written everywhere (QuickBooks: Date format); day first unless chosen otherwise.
             'date_format' => ['sometimes', 'required', Rule::in(\App\Support\DateFormat::FORMATS)],
             // 110: QuickBooks' default "Amounts are" for new sales and purchase documents.
@@ -195,6 +197,10 @@ final class CompanySettingsController extends Controller
         if (array_key_exists('amounts_are', $data)) {
             $company->settings = [...($company->settings ?? []), 'amounts_are' => (string) $data['amounts_are']];
             unset($data['amounts_are']);
+        }
+        if (array_key_exists('authenticator', $data)) {
+            $company->settings = [...($company->settings ?? []), 'authenticator' => (string) $data['authenticator']];
+            unset($data['authenticator']);
         }
         if (array_key_exists('tax_reminders', $data)) {
             $company->settings = [...($company->settings ?? []), 'tax_reminders' => (bool) $data['tax_reminders']];
@@ -339,6 +345,7 @@ final class CompanySettingsController extends Controller
         $fields['approval'] = array_intersect_key($company->settings['approval'] ?? [], array_flip(self::APPROVAL_LIMITS));
         $fields['reminders'] = \App\Domain\Sales\InvoiceReminders::settingsOf($company);
         $fields['tax_reminders'] = (bool) ($company->settings['tax_reminders'] ?? true);
+        $fields['authenticator'] = \App\Domain\Identity\AuthenticatorPolicy::forCompany($company);
         $fields['date_format'] = \App\Support\DateFormat::of($company);
         $fields['amounts_are'] = (string) ($company->settings['amounts_are'] ?? 'exclusive');
         $fields['form_content'] = \App\Domain\Sales\FormContent::of($company);

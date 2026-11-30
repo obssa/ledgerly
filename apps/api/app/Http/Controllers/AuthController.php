@@ -153,7 +153,11 @@ final class AuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json(['user' => $request->user()]);
+        // The companies where this person must keep an authenticator app: while there are any, it cannot be turned off.
+        return response()->json([
+            'user' => $request->user(),
+            'authenticator_required_by' => \App\Domain\Identity\AuthenticatorPolicy::companiesRequiring($request->user()),
+        ]);
     }
 
     /** Stored under a hash, so reading the cache does not give usable challenges. */
