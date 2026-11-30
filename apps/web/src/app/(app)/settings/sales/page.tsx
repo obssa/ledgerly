@@ -15,8 +15,8 @@ export default async function SalesSettingsPage() {
     <>
       <PageTitle title="Sales" />
 
-      <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Invoices and reminders">
+      <div className="flex max-w-[1100px] flex-col gap-4">
+        <Card label="Invoices and reminders">
           <h2 className="text-[19px] font-bold">Invoices and reminders</h2>
           <p className="mb-5 mt-1.5 max-w-[640px] text-sm text-muted">
             What customers see on an invoice, and what happens when one is paid late.
@@ -24,7 +24,7 @@ export default async function SalesSettingsPage() {
           <SalesSettingsForm settings={settings} />
         </Card>
 
-        <div id="terms" className="min-w-0 flex-[1_1_300px] scroll-mt-20">
+        <div id="terms" className="scroll-mt-20">
           <Card label="Terms">
             <h2 className="text-[19px] font-bold">Terms</h2>
             <p className="mt-1.5 text-sm text-muted">

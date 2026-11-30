@@ -534,7 +534,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
 export function TermsPanel({ settings, terms }: { settings: Settings; terms: PaymentTerm[] }) {
   const manage = settings.can.manage && !settings.demo;
   return (
-    <div className="mt-3 flex flex-col gap-4">
+    <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-6 gap-y-4">
       {terms.map((t) => <TermRow key={t.id} term={t} manage={manage} />)}
       {manage && <TermRow manage />}
     </div>

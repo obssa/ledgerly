@@ -57,7 +57,7 @@ export default async function TeamPage() {
             Someone deactivated keeps everything they did in the books and the audit log, and can be reactivated. Only an owner grants the owner role, and a company always keeps one.
           </p>
           <Card className="mt-4 max-w-[760px]" label="Authenticator app">
-            <h2 id="authenticator" className="scroll-mt-20 text-[19px] font-bold">Authenticator app</h2>
+            <h2 id="authenticator-rule" className="scroll-mt-20 text-[19px] font-bold">Authenticator app</h2>
             <p className="mb-4 mt-1.5 text-sm text-muted">
               Who needs a code from an authenticator app on their phone to sign in to this company. Whoever is not required
               can still turn one on, or off, under Sign-in security.
