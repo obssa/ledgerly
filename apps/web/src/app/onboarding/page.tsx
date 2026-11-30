@@ -69,6 +69,24 @@ async function Form({ searchParams }: Pick<PageProps<"/onboarding">, "searchPara
   return <OnboardingForm organisation={org} draft={org ? {} : draft} email={user?.email ?? null} />;
 }
 
+function FormLoading() {
+  return (
+    <div role="status" aria-live="polite" className="max-w-[760px]">
+      <div className="text-[13px] font-bold text-muted">Step 2 of 6</div>
+      <h2 className="mb-6 mt-1.5 text-[26px] font-extrabold tracking-tight">Tell us about your business</h2>
+      <p className="text-sm text-muted">Loading your details…</p>
+      <div aria-hidden="true" className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-[18px]">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i}>
+            <div className="h-3.5 w-28 rounded bg-line-soft" />
+            <div className="mt-2 h-11 rounded-xl border border-line bg-surface" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {
   return (
     <div className="flex min-h-screen flex-wrap">
@@ -82,7 +100,10 @@ export default function OnboardingPage({ searchParams }: PageProps<"/onboarding"
       </aside>
 
       <main className="min-w-0 flex-[999_1_560px] px-12 py-10">
-        <Suspense fallback={<OnboardingForm />}>
+        {/* While what was typed before is fetched: a placeholder, never a working form. An empty form here could be
+            typed into on a slow connection and was then replaced by the real one, losing the typing; its own autosave
+            also wrote the empty form over the kept one (30 Nov 2026). */}
+        <Suspense fallback={<FormLoading />}>
           <Form searchParams={searchParams} />
         </Suspense>
       </main>

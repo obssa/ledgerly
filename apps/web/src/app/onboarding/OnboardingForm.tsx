@@ -28,9 +28,13 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
   const unconfirmed = state?.code === "EmailNotVerified";
   const keeps = organisation === null; // a further company of an organisation is not a first set-up: no draft
 
-  // Kept as typed, a moment after the last change.
+  // Kept as typed, a moment after the last change, once the person has typed or clicked in this form. Changes the form
+  // makes by itself (the phone's "+251 " filled in as it opens) never save: they would write the form as it was opened
+  // over a newer copy kept from another tab or a moment earlier (30 Nov 2026).
+  const touched = useRef(false);
+  const touch = () => { touched.current = true; };
   const keep = () => {
-    if (!keeps || !form.current) return;
+    if (!keeps || !form.current || !touched.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       if (!form.current) return;
@@ -56,7 +60,12 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
   };
 
   return (
-    <ActionForm ref={form} action={formAction} state={state} pending={pending} resetOnSuccess={false} className="max-w-[760px]" onChange={keep}>
+    <ActionForm ref={form} action={formAction} state={state} pending={pending} resetOnSuccess={false} className="max-w-[760px]"
+      // A real input (typing, autofill, a paste) is the person's own; one a script dispatched is not.
+      onChange={(e) => { if (e.nativeEvent.isTrusted) touch(); keep(); }}
+      onKeyDownCapture={touch} onPointerDownCapture={touch} onPasteCapture={touch}
+      // Sending saves the form itself (createCompany): a save still waiting would only repeat it.
+      onSubmitCapture={() => { if (timer.current) clearTimeout(timer.current); }}>
       {unconfirmed ? (
         // The company is made once the email address is confirmed (SECURITY.md S3). The form stays as it is.
         <div role="status" className="mb-5 rounded-xl border border-[#f3d38a] bg-[#fffaeb] px-4 py-3.5 text-[14px] leading-relaxed text-ink">

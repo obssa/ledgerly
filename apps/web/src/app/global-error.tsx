@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { isStaleBuild, reloadOnceForStaleBuild } from "@/lib/stale";
+import { signOut } from "@/app/(auth)/actions";
 
 /**
  * The last resort, when even the app's frame failed. A tab left open across a release reloads itself once;
@@ -25,6 +26,11 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
             style={{ marginTop: 8, padding: "10px 16px", borderRadius: 10, border: "1px solid #0f766e", background: "#0f766e", color: "#fff", fontWeight: 600, cursor: "pointer" }}>
             Reload the page
           </button>
+          <form action={signOut} data-signout="" style={{ marginTop: 10 }}>
+            <button type="submit" style={{ border: 0, background: "none", color: "#56665f", fontSize: 13, fontWeight: 600, textDecoration: "underline", cursor: "pointer" }}>
+              Sign out
+            </button>
+          </form>
           {error.digest ? (
             <p style={{ fontSize: 12, color: "#627069" }}>Reference {error.digest}</p>
           ) : (

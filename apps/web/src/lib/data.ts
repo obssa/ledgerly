@@ -6,6 +6,7 @@ import type { DimChoice, Dims } from "./dims";
 import { parse, toBase, toString } from "./decimal";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
 import { paged, type ListQuery, type Paged } from "./lists";
 import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail } from "./api";
@@ -35,26 +36,65 @@ const settingsOf = cache((token: string, companyId: string) => ledgerly.companyS
 const fiscalYearsOf = cache((token: string, companyId: string) => ledgerly.fiscalYears({ token, companyId }));
 const subscriptionOf = cache((token: string, companyId: string) => ledgerly.subscription({ token, companyId }));
 
-async function withApi<T>(call: (ctx: { token: string; companyId: string }) => Promise<T>): Promise<T> {
+/** The API's answer for an owner or admin who has not set up an authenticator app yet (SECURITY.md S2). */
+export function isMfaEnrolment(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403 && (error.body as { type?: string } | null)?.type === "MfaEnrolmentRequired";
+}
+
+/**
+ * Sends the person to another page, never to the one being shown: the address of a page request is passed on by
+ * src/proxy.ts. A page whose own data sent it back to itself reloaded without end (a new owner on Sign-in security,
+ * 30 Nov 2026, seen as a flickering page); now it fails once, with a reference, and the error page offers a way out.
+ */
+async function go(to: string): Promise<never> {
+  const here = (await headers()).get(PATH_HEADER);
+  if (here !== null && here === to.split("?")[0]) throw new Error(`This page sends to itself (${to})`);
+  redirect(to);
+}
+const PATH_HEADER = "x-evenbooks-path";
+
+/**
+ * Calls the API for the chosen company and turns its refusals into the right page: sign-in, choosing a company,
+ * the authenticator set-up, or "not in your role". `frame` is for what the app's frame shows around every page
+ * (date format, notices): it never sends anyone to the security page or "not in your role", which are pages in
+ * that same frame; the refusal comes back as an error for the caller to fall back on.
+ */
+async function withApi<T>(call: (ctx: { token: string; companyId: string }) => Promise<T>, { frame = false }: { frame?: boolean } = {}): Promise<T> {
   const { token, companyId } = await getSession();
-  if (!token) redirect("/sign-in");
+  if (!token) return go("/sign-in");
   // No company chosen (its cookie expired or was cleared): pick one again, never company setup (app/company/resume).
-  if (!companyId) redirect("/company/resume");
+  if (!companyId) return go("/company/resume");
   try {
     return await call({ token, companyId });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) redirect("/sign-in?reason=ended"); // token expired, idle or signed out elsewhere
-    // Owners and admins work in a company only with an authenticator app set up (SECURITY.md S2).
-    if (error instanceof ApiError && error.status === 403 && (error.body as { type?: string } | null)?.type === "MfaEnrolmentRequired") {
-      redirect("/security");
-    }
+    if (error instanceof ApiError && error.status === 401) return go("/sign-in?reason=ended"); // token expired, idle or signed out elsewhere
     // No usable company: not chosen, or not a member (any more). Another of the person's companies is chosen, or
     // company setup if they have none (app/company/resume).
     if (error instanceof ApiError && (error.status === 400 || (error.status === 403 && (error.body as { type?: string } | null)?.type === "NotAMember"))) {
-      redirect("/company/resume");
+      return go("/company/resume");
     }
+    if (frame) throw error;
+    // Owners and admins work in a company only with an authenticator app set up (SECURITY.md S2).
+    if (isMfaEnrolment(error)) return go("/security");
     // A member whose role does not include this page.
-    if (error instanceof ApiError && error.status === 403) redirect("/no-access");
+    if (error instanceof ApiError && error.status === 403) return go("/no-access");
+    throw error;
+  }
+}
+
+/**
+ * Whether the chosen company is waiting for this person to set up an authenticator app (an owner or admin without
+ * one). The same request as the frame's date settings, so it costs nothing extra.
+ */
+export async function getMfaRequired(): Promise<boolean> {
+  await connection();
+  if (isDemoMode()) return false;
+  try {
+    await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
+    return false;
+  } catch (error) {
+    if (isMfaEnrolment(error)) return true;
+    if (error instanceof ApiError) return false;
     throw error;
   }
 }
@@ -1852,10 +1892,12 @@ export async function getCompanyDay(): Promise<{ today: string; calendar: Compan
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone };
   try {
-    const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId));
+    // As part of the frame: this runs on every page, the security page included, so it must never send there.
+    const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content };
   } catch (error) {
-    // A role without company.view still gets a date (Gregorian, DD/MM/YYYY, the defaults); redirects pass through.
+    // Refused (a role without company.view, an owner still to set up an authenticator): the defaults (Gregorian,
+    // DD/MM/YYYY); sign-in and company redirects pass through. A page's own data still sends where it must.
     if (error instanceof ApiError) return { today: todayIn(), calendar: "gregorian", dateFormat: DEFAULT_DATE_PREFS.dateFormat, timezone: "" };
     throw error;
   }

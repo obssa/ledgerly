@@ -147,6 +147,11 @@ final class MfaTest extends TestCase
 
         $this->getJson('/api/v1/invoices', $headers)->assertForbidden()->assertJsonPath('type', 'MfaEnrolmentRequired');
         $this->getJson('/api/v1/companies')->assertOk(); // choosing a company and setting up the authenticator stay open
+        // What the Sign-in security page shows such an owner: themselves and their devices are open, while the
+        // company's settings (read on every page for its date format) are refused like everything else. The web app
+        // falls back to defaults there rather than sending the person to that same page again (30 Nov 2026).
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('user.mfa_enabled', false);
+        $this->getJson('/api/v1/company', $headers)->assertForbidden()->assertJsonPath('type', 'MfaEnrolmentRequired');
 
         // A bookkeeper is not required to have one.
         $bookkeeper = $this->createUser('Abebe', 'abebe@example.test', withAuthenticator: false);
