@@ -1,7 +1,7 @@
 import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
 import { termsLabel } from "@/components/TermsSelect";
-import { getCustomers, getPaymentTerms } from "@/lib/data";
+import { getBaseCurrency, getCustomers, getPaymentTerms } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 
 export const metadata = { title: "Customers" };
@@ -10,7 +10,7 @@ export const metadata = { title: "Customers" };
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
   const { q, archived } = await searchParams;
   const search = typeof q === "string" ? q.slice(0, 100) : "";
-  const [{ data, can, demo }, terms] = await Promise.all([getCustomers({ search, archived: archived === "1" }), getPaymentTerms(true)]);
+  const [{ data, can, demo }, terms, base] = await Promise.all([getCustomers({ search, archived: archived === "1" }), getPaymentTerms(true), getBaseCurrency()]);
 
   return (
     <>
@@ -33,7 +33,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             <thead>
               <tr>
                 <th scope="col">Name</th><th scope="col">TIN</th><th scope="col">Terms</th>
-                <th scope="col" className="!text-right">Credit limit</th><th scope="col" className="!text-right">Owes</th>
+                <th scope="col" className="!text-right">Credit limit</th><th scope="col" className="!text-right">Owes{base && ` (${base})`}</th>
               </tr>
             </thead>
             <tbody>
@@ -49,7 +49,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                   <td className="num">{c.tax_id ?? "—"}</td>
                   <td>{termsLabel(terms, c.payment_terms_id, c.payment_terms_days)}</td>
                   <td className="num text-right">{c.credit_limit ? formatAmount(c.credit_limit) : "—"}</td>
-                  <td className="num text-right font-semibold">{formatAmount(c.open_balance)}</td>
+                  <td className="num text-right font-semibold">{formatAmount(c.open_balance)}{(c.open_foreign ?? []).map((f) => <span key={f.currency} className="block text-[12px] font-normal text-muted">{f.currency} {formatAmount(f.amount)}</span>)}</td>
                 </tr>
               ))}
             </tbody>

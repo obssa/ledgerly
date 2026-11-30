@@ -56,9 +56,11 @@ final class SupplierController extends Controller
             ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'default_expense_account_id', 'is_active', 'address']);   // 112: the mailing address a new bill shows
 
         $balances = $this->balances($suppliers->pluck('id')->all());
+        $foreign = \App\Support\ForeignBalances::of($suppliers->pluck('id')->all(), 'bill', (string) app(CurrentCompany::class)->get()->base_currency);
 
         return response()->json([
-            'data' => $suppliers->map(fn (Contact $c) => [...$c->toArray(), 'open_balance' => $balances[$c->getKey()] ?? '0.00']),
+            // open_balance is in the company's currency; open_foreign, what is open in other currencies, in them.
+            'data' => $suppliers->map(fn (Contact $c) => [...$c->toArray(), 'open_balance' => $balances[$c->getKey()] ?? '0.00', 'open_foreign' => $foreign[$c->getKey()] ?? []]),
             'can' => $this->can(),
         ]);
     }
@@ -170,6 +172,7 @@ final class SupplierController extends Controller
         return [
             ...$supplier->only(['id', 'is_customer', ...self::FIELDS]),
             'open_balance' => $this->balances([$supplier->getKey()])[$supplier->getKey()] ?? '0.00',
+            'open_foreign' => \App\Support\ForeignBalances::of([$supplier->getKey()], 'bill', (string) app(CurrentCompany::class)->get()->base_currency)[$supplier->getKey()] ?? [],
             'recent_bills' => $bills,
             'can' => $this->can(),
         ];

@@ -90,6 +90,13 @@ final class CurrencyTest extends TestCase
         // 2 x 500 USD + 5% levy = 1,050 USD; x 134.523333 = 141,249.49965 -> 141,249.50 ETB receivable.
         $this->assertSame('141249.50', (string) $this->owner()->table('journal_lines')->where('journal_entry_id', $entry->id)->max('debit'));
 
+        // The customer's open balance is in ETB (each document at its rate); what is open in USD is also given in USD.
+        $this->getJson("/api/v1/customers/{$this->c['contact']}", $this->h)->assertOk()
+            ->assertJsonPath('open_foreign', [['currency' => 'USD', 'amount' => '1050.00']]);
+        $listed = collect($this->getJson('/api/v1/customers', $this->h)->assertOk()->json('data'))->firstWhere('id', $this->c['contact']);
+        $this->assertSame([['currency' => 'USD', 'amount' => '1050.00']], $listed['open_foreign']);
+        $this->assertGreaterThanOrEqual(141249.50, (float) $listed['open_balance']);
+
         // Correcting the day's rate later leaves the posted invoice as it was.
         $this->rate('2026-11-02', '140')->assertOk();
         $this->assertSame('134.523333', (string) $this->owner()->table('documents')->where('id', $id)->value('fx_rate'));

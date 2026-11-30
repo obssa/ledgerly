@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { isDemoMode } from "@/lib/api";
-import { getCompanyCountry, getCostAccounts, getPaymentTerms, getSupplier } from "@/lib/data";
+import { getBaseCurrency, getCompanyCountry, getCostAccounts, getPaymentTerms, getSupplier } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ArchiveSupplier, SupplierForm } from "../SupplierForm";
 
@@ -11,7 +11,7 @@ export const metadata = { title: "Supplier" };
 /** One supplier: what the company owes them, their recent posted bills, and their details. */
 export default async function SupplierPage({ params }: PageProps<"/suppliers/[id]">) {
   const { id } = await params;
-  const [supplier, accounts, terms, country] = await Promise.all([getSupplier(id), getCostAccounts(), getPaymentTerms(true), getCompanyCountry()]);
+  const [supplier, accounts, terms, country, base] = await Promise.all([getSupplier(id), getCostAccounts(), getPaymentTerms(true), getCompanyCountry(), getBaseCurrency()]);
   if (!supplier) notFound();
   const editable = Boolean(supplier.can?.edit) && !supplier.demo;
 
@@ -25,7 +25,13 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
       <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[1_1_280px]" label="Balance">
           <div className="text-[13px] text-muted">We owe on posted bills</div>
-          <div className="num mt-1 text-[28px] font-extrabold">{formatAmount(supplier.open_balance)}</div>
+          <div className="num mt-1 text-[28px] font-extrabold">{formatAmount(supplier.open_balance)}{base && <span className="ml-1.5 text-[15px] font-semibold text-muted">{base}</span>}</div>
+          {(supplier.open_foreign ?? []).length > 0 && (
+            <p className="mt-1 text-[13px] text-muted">
+              Of it, open in {(supplier.open_foreign ?? []).map((f, i) => <span key={f.currency}>{i > 0 && ", "}<span className="num font-semibold text-ink">{f.currency} {formatAmount(f.amount)}</span></span>)}
+              {" "}(in {base || "the company's currency"} at each document&apos;s own rate)
+            </p>
+          )}
           {supplier.withholding_exempt && <p className="mt-1 text-sm text-muted">Exempt from withholding · {supplier.withholding_exempt_reason}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href={`/suppliers/${encodeURIComponent(supplier.id)}/statement`} className="btn">Statement</Link>
