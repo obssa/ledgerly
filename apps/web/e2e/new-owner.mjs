@@ -86,7 +86,7 @@ try {
   await page.waitForURL(/\/security/);
   await page.waitForTimeout(8000);   // long enough for a loop to show
   await settled("after creating the company", 3);
-  await page.getByText("One more step: your company requires an authenticator app").waitFor();
+  await page.getByText(/One more step: .* requires an authenticator app for your account/).waitFor();
   step("company created, on Sign-in security with the reason shown");
 
   await page.getByRole("button", { name: "Set up authenticator app" }).click();
@@ -105,6 +105,20 @@ try {
     if (path() !== to) problems.push(`${to} went to ${path()}`);
   }
   step("walked the menu");
+
+  // A saved choice stays on screen after the save (a reset used to put the old choice back), and the Team page says
+  // who a stricter choice would send to set up an authenticator app before it is saved.
+  await page.goto(`${base}/settings/team`);
+  await settled("/settings/team");
+  await page.selectOption("#authenticator", "optional");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByText("Company settings saved.").waitFor();
+  if ((await page.inputValue("#authenticator")) !== "optional") problems.push("the saved authenticator choice did not stay on screen");
+  await page.reload();
+  if ((await page.inputValue("#authenticator")) !== "optional") problems.push("the authenticator choice was not saved");
+  await page.selectOption("#authenticator", "everyone");
+  await page.getByText("Everyone this applies to already signs in with an authenticator app.").waitFor();
+  step("settings choices stay as saved");
 } catch (error) {
   const shown = await page.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
   problems.push(`stopped on ${path()} after "${steps.at(-1) ?? "start"}": ${String(error).split("\n")[0]}${shown.length ? ` (the page says: ${shown.join(" | ").slice(0, 300)})` : ""}`);

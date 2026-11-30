@@ -11,16 +11,28 @@ export const metadata = { title: "Sign-in security" };
  * The second factor (SECURITY.md S2). Owners and admins are sent here until they have set up an authenticator
  * app (src/lib/data.ts); anyone else can turn it on for themselves.
  */
-export default async function SecurityPage() {
+export default async function SecurityPage({ searchParams }: PageProps<"/security">) {
+  const turnedOff = (await searchParams).authenticator === "off";
   const [{ mfaEnabled, demo, requiredBy }, sessions, waiting] = await Promise.all([getSecurityStatus(), getDeviceSessions(), getMfaRequired()]);
 
   return (
     <>
       <PageTitle title="Sign-in security" />
       {waiting && !mfaEnabled && (
-        <p role="status" className="mb-4 max-w-[820px] rounded-lg bg-warn-tint px-3 py-2.5 text-[13.5px] font-semibold text-warn">
-          One more step: your company requires an authenticator app for your account. Set it up to open the books. It
-          takes about a minute.
+        <div role="status" className="mb-4 max-w-[820px] rounded-lg bg-warn-tint px-3 py-2.5 text-[13.5px] text-warn">
+          <p className="font-semibold">
+            One more step: {requiredBy.length > 0 ? requiredBy.join(", ") : "your company"} requires an authenticator app for your
+            account. Until it is set up, the company&apos;s books stay closed to you.
+          </p>
+          <p className="mt-1">
+            Set it up below: it takes about a minute. Your password stays the same. An owner or admin chooses who needs one, under
+            Settings, Team.
+          </p>
+        </div>
+      )}
+      {turnedOff && !mfaEnabled && !waiting && (
+        <p role="status" className="mb-4 max-w-[820px] rounded-lg bg-good-tint px-3 py-2.5 text-[13.5px] font-semibold text-good">
+          Your authenticator app is off. Signing in now asks only for your password. You can turn it on again below at any time.
         </p>
       )}
       <Card className="max-w-[820px]" label="Authenticator app">

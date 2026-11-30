@@ -23,6 +23,24 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, "action"> & {
 };
 
 /**
+ * After a save: what was typed goes back to each field's starting value, as form.reset() does, but every choice in a
+ * list (a <select>) stays as picked. React moves a text field's or a checkbox's starting value when the page is
+ * refreshed with the saved values, but never a select's: it keeps the one from when the page first drew it. A plain
+ * reset therefore showed the choice from before the save (a saved "Nobody" came back as "Owners and admins"), and a
+ * second save would have sent that old choice. What was picked is what was saved, so it stays.
+ */
+export function clearTyped(form: HTMLFormElement): void {
+  for (const el of Array.from(form.elements)) {
+    if (el instanceof HTMLTextAreaElement) el.value = el.defaultValue;
+    else if (el instanceof HTMLInputElement) {
+      if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
+      else if (el.type === "file") el.value = "";
+      else if (!["hidden", "submit", "button", "reset", "image"].includes(el.type)) el.value = el.defaultValue;
+    }
+  }
+}
+
+/**
  * A form sent through its useActionState action, which keeps what was typed when the save is refused. React resets
  * a <form action={…}> after every action, refused or not, so a refused save used to come back with the fields empty
  * and only the error showing. This form is sent by hand instead (as InvoiceForm always was), clears itself only after
@@ -62,7 +80,7 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, draf
       if (s.fields) showServerProblems(el, s.fields);
       return;
     }
-    if (resetOnSuccess) el.reset();
+    if (resetOnSuccess) clearTyped(el);
     kept.forget(); // saved: nothing is unfinished any more
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending, state, resetOnSuccess]);

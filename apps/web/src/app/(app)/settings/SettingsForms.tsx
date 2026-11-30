@@ -5,14 +5,16 @@ import { DateInput } from "@/components/DateInput";
 import { formatDate, todayIn } from "@/lib/dates";
 
 import { Dt } from "@/components/Dt";
+import { Pill } from "@/components/ui";
 
 import { useActionState, useId, useState, type ReactNode } from "react";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
-import type { CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
+import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
 import { INDUSTRIES, dialOf } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
+import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
@@ -253,20 +255,42 @@ export function SalesSettingsForm({ settings }: { settings: Settings }) {
   );
 }
 
-/** Team tab: who must sign in with an authenticator app (SECURITY.md S2). Whoever is not required chooses for themselves. */
-export function AuthenticatorPolicyForm({ settings }: { settings: Settings }) {
+/**
+ * Team tab: who must sign in with an authenticator app (SECURITY.md S2). Whoever is not required chooses for
+ * themselves. Before saving, it says who the choice would send to set one up, so nobody is shut out by surprise:
+ * until they have, the books stay closed to them.
+ */
+export function AuthenticatorPolicyForm({ settings, without }: { settings: Settings; without: WithoutApp[] }) {
   const save = useSettingsSave(settings);
+  const saved = settings.authenticator ?? "owners_admins";
+  const [policy, setPolicy] = useState<AuthenticatorPolicy>(saved);
+  const asked = requiredUnder(policy, without);
+  const name = (p: WithoutApp) => `${p.name}${p.me ? " (you)" : ""}`;
   return (
     <SettingsForm id="settings-authenticator" settings={settings} save={save} submit="Save">
       <fieldset disabled={!save.editable} className="max-w-[420px]">
         <legend className="sr-only">Authenticator app</legend>
         <label className="field-label" htmlFor="authenticator">Required for</label>
-        <select className="field" id="authenticator" name="authenticator" defaultValue={settings.authenticator ?? "owners_admins"}>
+        <select className="field" id="authenticator" name="authenticator" defaultValue={saved}
+          onChange={(e) => setPolicy(e.target.value as AuthenticatorPolicy)}>
           <option value="owners_admins">Owners and admins (recommended)</option>
           <option value="everyone">Everyone in the company</option>
           <option value="optional">Nobody: each person chooses</option>
         </select>
       </fieldset>
+      <div aria-live="polite" className="mt-3 max-w-[640px] text-[13px]">
+        {policy === "optional" ? (
+          <p className="text-muted">Nobody is required. Whoever already uses one keeps it until they turn it off under Sign-in security.</p>
+        ) : asked.length === 0 ? (
+          <p className="text-muted">Everyone this applies to already signs in with an authenticator app.</p>
+        ) : (
+          <p className="rounded-lg bg-warn-tint px-3 py-2 text-warn">
+            <strong>{asked.length === 1 ? "1 person" : `${asked.length} people`} without an authenticator app</strong>{" "}
+            {policy === saved ? "must" : "will have to"} set one up before they can open the books: {asked.map(name).join(", ")}.
+            {asked.some((p) => p.me) && " You will be taken to Sign-in security to set up yours; it takes about a minute."}
+          </p>
+        )}
+      </div>
     </SettingsForm>
   );
 }
@@ -317,43 +341,52 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
       {currencies.data.length === 0 ? (
         <p className="mt-3 text-sm text-muted">Only {currencies.base_currency}. Add a currency to invoice or pay in it.</p>
       ) : (
-        <table className="mt-3 w-full text-sm">
-          <thead>
-            <tr className="text-left text-[12px] uppercase tracking-wide text-muted">
-              <th className="py-1.5 font-bold">Currency</th>
-              <th className="py-1.5 font-bold">Accounts held in it</th>
-              <th className="py-1.5 text-right font-bold">Latest rate ({currencies.base_currency})</th>
-              <th className="py-1.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {currencies.data.map((c) => (
-              <tr key={c.currency} className="border-t border-line">
-                <td className="py-2 font-semibold">{c.currency}{!c.is_enabled && <span className="ml-2 text-[12px] font-normal text-muted">off</span>}</td>
-                <td className="py-2 text-[13px]">{c.accounts && c.accounts.length > 0
-                  ? c.accounts.map((a) => <a key={a.id} href={`/banking/${encodeURIComponent(a.id)}`} className="block hover:underline"><span className="num text-muted">{a.code}</span> {a.name}</a>)
-                  : <span className="text-muted">—</span>}</td>
-                <td className="num py-2 text-right">
-                  {c.latest_rate ? <>{c.latest_rate}<span className="block text-[12px] text-muted"><Dt v={c.latest_rate_date} /></span></> : <span className="text-muted">none yet</span>}
-                  {c.is_enabled && stale(c.latest_rate_date) && (
-                    <span role="status" className="mt-1 block text-[12px] font-semibold text-warn">
-                      {c.latest_rate ? `Older than ${maxAge} days` : "Enter a rate"}: new {c.currency} documents need a rate of the day
-                    </span>
-                  )}
-                </td>
-                <td className="py-2 text-right">
-                  {manage && (
-                    <ActionForm action={toggle} state={toggled} pending={toggling}>
-                      <input type="hidden" name="currency" value={c.currency} />
-                      <input type="hidden" name="enabled" value={c.is_enabled ? "false" : "true"} />
-                      <button type="submit" className="text-[13px] font-bold text-brand" disabled={toggling}>{c.is_enabled ? "Turn off" : "Turn on"}</button>
-                    </ActionForm>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        // A list, not a table: the card is a narrow column, where four table columns crushed their headings.
+        <ul className="mt-3 border-y border-line" aria-label="Currencies">
+          {currencies.data.map((c) => (
+            <li key={c.currency} className="border-t border-line py-3 first:border-t-0">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-bold">
+                    {c.currency}
+                    {!c.is_enabled && <span className="ml-2 align-middle"><Pill tone="neutral">Off</Pill></span>}
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] text-muted">
+                    {c.accounts && c.accounts.length > 0 ? (
+                      <>Held in{" "}
+                        {c.accounts.map((a, i) => (
+                          <span key={a.id}>{i > 0 && ", "}<a href={`/banking/${encodeURIComponent(a.id)}`} className="font-semibold text-ink hover:underline"><span className="num">{a.code}</span> {a.name}</a></span>
+                        ))}
+                      </>
+                    ) : "No bank or cash account in it"}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  {c.latest_rate ? (
+                    <>
+                      <p className="num text-sm font-semibold">{c.latest_rate} <span className="font-normal text-muted">{currencies.base_currency}</span></p>
+                      <p className="num text-[12px] text-muted"><Dt v={c.latest_rate_date} /></p>
+                    </>
+                  ) : <p className="text-[13px] text-muted">No rate yet</p>}
+                </div>
+              </div>
+              {c.is_enabled && stale(c.latest_rate_date) && (
+                <p role="status" className="mt-1.5 text-[12px] font-semibold text-warn">
+                  {c.latest_rate ? `Older than ${maxAge} days` : "Enter a rate"}: new {c.currency} documents need a rate of the day.
+                </p>
+              )}
+              {manage && (
+                <ActionForm action={toggle} state={toggled} pending={toggling} className="mt-1.5">
+                  <input type="hidden" name="currency" value={c.currency} />
+                  <input type="hidden" name="enabled" value={c.is_enabled ? "false" : "true"} />
+                  <button type="submit" className="text-[13px] font-semibold text-brand hover:underline" disabled={toggling}>
+                    {c.is_enabled ? `Turn ${c.currency} off` : `Turn ${c.currency} on`}
+                  </button>
+                </ActionForm>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
 
       {manage && (
@@ -591,51 +624,81 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
 export function NumberingPanel({ settings, numbering }: { settings: Settings; numbering: Numbering[] }) {
   const manage = settings.can.manage && !settings.demo;
   return (
-    <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-6 gap-y-4">
+    <div className="mt-4">
+      {/* One row per document, in columns, as a table; on a phone each row stacks. Each row is its own form. */}
+      <div aria-hidden="true" className={`hidden border-b border-line pb-2 text-[11.5px] font-bold uppercase tracking-wide text-muted lg:grid ${NUMBERING_COLS}`}>
+        <span>Document</span><span>Numbers</span><span>Prefix</span><span>Digits</span><span>Options</span><span />
+      </div>
       {numbering.map((n) => <NumberingRow key={n.doc_type} n={n} manage={manage} />)}
+      <p className="mt-3 text-[12.5px] text-muted">
+        <strong className="font-semibold text-ink">Fiscal year in it</strong>: INV-2027-0001, back to 1 each year.{" "}
+        <strong className="font-semibold text-ink">Typed by hand</strong>: a person may type their own number, each number once.
+        A bill shows the supplier&apos;s own number as its Bill no., as QuickBooks does; ours is a reference in the background.
+      </p>
     </div>
   );
 }
 
+const NUMBERING_COLS = "lg:grid-cols-[minmax(150px,1.4fr)_minmax(150px,1.1fr)_minmax(90px,0.8fr)_80px_minmax(190px,1.5fr)_72px] lg:items-center lg:gap-x-3";
+
 function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
   const [state, action, pending] = useActionState(saveNumbering, undefined);
+  const id = useId();
+  const label = DOC_TYPES[n.doc_type] ?? n.doc_type;
+  const bill = n.doc_type === "bill";
   return (
-    <ActionForm action={action} state={state} pending={pending} className="border-t border-line pt-3">
+    <ActionForm action={action} state={state} pending={pending} className="border-b border-line py-3 last:border-b-0" aria-label={`${label} numbering`}>
       <input type="hidden" name="doc_type" value={n.doc_type} />
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-[15px] font-bold">{DOC_TYPES[n.doc_type] ?? n.doc_type}</h3>
-        <span className="text-[13px] text-muted">
-          {n.mode === "manual" ? "Typed from the invoice book" : <>Next: <strong className="num text-ink">{n.next_number}</strong></>}
-        </span>
-      </div>
-      <Message state={state} />
-      <fieldset disabled={!manage} className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2.5">
-        <legend className="sr-only">{DOC_TYPES[n.doc_type] ?? n.doc_type} numbering</legend>
-        {/* A bill shows the supplier's number (its Bill no.); ours is a reference in the background, always in sequence. */}
-        {n.doc_type === "bill" ? <input type="hidden" name="mode" value="automatic" /> : (
-          <Select name="mode" label="Numbers" defaultValue={n.mode} required>
-            <option value="automatic">Automatic</option>
-            <option value="manual">From a printed book</option>
-          </Select>
-        )}
-        <TextField name="prefix" label="Prefix" defaultValue={n.prefix} invalid={Boolean(state?.fields?.prefix)} />
-        <Select name="padding" label="Digits" defaultValue={String(n.padding)} required>
-          {[3, 4, 5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
-        </Select>
+      <fieldset disabled={!manage} className={`grid grid-cols-2 gap-3 lg:gap-y-0 ${NUMBERING_COLS}`}>
+        <legend className="sr-only">{label} numbering</legend>
+        <div className="col-span-2 lg:col-span-1">
+          <p className="text-[14px] font-semibold">{label}</p>
+          <p className="text-[12.5px] text-muted">
+            {n.mode === "manual" ? "Typed from the invoice book" : <>Next <strong className="num font-semibold text-ink">{n.next_number}</strong></>}
+          </p>
+        </div>
+        <div>
+          <label className="field-label lg:sr-only" htmlFor={`${id}-mode`}>Numbers</label>
+          {/* A bill shows the supplier's number (its Bill no.); ours is a reference in the background, always in sequence. */}
+          {bill ? (
+            <><input type="hidden" name="mode" value="automatic" /><p id={`${id}-mode`} className="py-2 text-[13.5px] text-muted">Automatic</p></>
+          ) : (
+            <select className="field" id={`${id}-mode`} name="mode" defaultValue={n.mode} required>
+              <option value="automatic">Automatic</option>
+              <option value="manual">From a printed book</option>
+            </select>
+          )}
+        </div>
+        <div>
+          <label className="field-label lg:sr-only" htmlFor={`${id}-prefix`}>Prefix</label>
+          <input className={`field ${state?.fields?.prefix ? "!border-bad" : ""}`} id={`${id}-prefix`} name="prefix" defaultValue={n.prefix}
+            aria-invalid={Boolean(state?.fields?.prefix) || undefined} />
+        </div>
+        <div>
+          <label className="field-label lg:sr-only" htmlFor={`${id}-padding`}>Digits</label>
+          <select className="field" id={`${id}-padding`} name="padding" defaultValue={String(n.padding)} required>
+            {[3, 4, 5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </div>
+        <div className="col-span-2 flex flex-col gap-1.5 text-[13.5px] lg:col-span-1">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="include_year" defaultChecked={n.include_year} className="size-4 shrink-0" />
+            Fiscal year in it
+          </label>
+          {bill ? (
+            <span className="text-[12.5px] text-muted">Bill no. is the supplier&apos;s</span>
+          ) : (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="allow_custom" defaultChecked={n.allow_custom ?? true} className="size-4 shrink-0" />
+              Typed by hand
+            </label>
+          )}
+        </div>
+        <div className="col-span-2 lg:col-span-1 lg:text-right">
+          {manage && <button type="submit" className="btn" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
+        </div>
       </fieldset>
-      <label className="mt-2 flex items-center gap-2.5 text-sm">
-        <input type="checkbox" name="include_year" defaultChecked={n.include_year} disabled={!manage} className="size-4" />
-        Fiscal year in the number (restarts at 1 each year)
-      </label>
-      {n.doc_type === "bill" ? (
-        <p className="mt-1.5 text-[13px] text-muted">A bill shows the supplier&apos;s own number as its Bill no., as QuickBooks does; this reference is given in the background.</p>
-      ) : (
-        <label className="mt-1.5 flex items-center gap-2.5 text-sm">
-          <input type="checkbox" name="allow_custom" defaultChecked={n.allow_custom ?? true} disabled={!manage} className="size-4" />
-          Custom numbers: a person may type their own number (each number once)
-        </label>
-      )}
-      {manage && <button type="submit" className="btn mt-3" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
+      {(state?.error || state?.notice) && <div className="mt-2 [&>p]:mb-0"><Message state={state} /></div>}
     </ActionForm>
   );
 }

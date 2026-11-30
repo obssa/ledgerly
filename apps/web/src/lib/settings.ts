@@ -1,4 +1,4 @@
-import type { FormField } from "./api";
+import type { AuthenticatorPolicy, FormField } from "./api";
 /**
  * Turns the company settings form into the body of PUT /company. Only fields that are on the form are sent: a field
  * that is locked (disabled once anything is posted) is not submitted, so it is left as it is. An emptied optional
@@ -103,4 +103,13 @@ export function formContentBody(form: FormData): Record<string, unknown> {
     track_locations: pick(form.get("track_locations"), ["off", "transaction", "line"]),
     custom_fields: custom,
   };
+}
+
+/** Someone working in the company who signs in without an authenticator app (the Team list). */
+export type WithoutApp = { name: string; role: string; me: boolean };
+
+/** Whom a choice would require: everyone, owners and admins (config security.mfa.required_roles), or nobody. */
+export function requiredUnder(policy: AuthenticatorPolicy, people: WithoutApp[]): WithoutApp[] {
+  if (policy === "optional") return [];
+  return policy === "everyone" ? people : people.filter((p) => p.role === "owner" || p.role === "admin");
 }

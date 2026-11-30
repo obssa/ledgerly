@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN } from "./settings";
+import { requiredUnder, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN } from "./settings";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -101,5 +101,14 @@ describe("interest on late payment", () => {
     expect(settingsBody(form([["version", "v1"], [INTEREST_SHOWN, "1"], ["late_interest.rate", ""], ["late_interest.account_id", "acc-1"]])).late_interest)
       .toEqual({ rate: null, account_id: null });
     expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("late_interest");
+  });
+});
+
+describe("requiredUnder", () => {
+  const people = [{ name: "Abebe", role: "owner", me: true }, { name: "Sara", role: "admin", me: false }, { name: "Dawit", role: "bookkeeper", me: false }];
+  it("names who a choice would send to set up an authenticator app", () => {
+    expect(requiredUnder("owners_admins", people).map((p) => p.name)).toEqual(["Abebe", "Sara"]);
+    expect(requiredUnder("everyone", people).map((p) => p.name)).toEqual(["Abebe", "Sara", "Dawit"]);
+    expect(requiredUnder("optional", people)).toEqual([]);
   });
 });
