@@ -68,8 +68,10 @@ try {
   step("signed up, on onboarding");
 
   await page.fill("#legal_name", "Abyssinia Journey Traders PLC");
-  await page.locator("form button[type=submit].btn-primary").last().click();
+  await page.getByRole("button", { name: "Create company" }).click();
   await page.getByText("I have confirmed it, create my company").waitFor();
+  await page.waitForTimeout(3000);   // any save the page makes by itself would land by now
+  if ((await page.inputValue("#legal_name")) !== "Abyssinia Journey Traders PLC") problems.push("the form emptied after asking to confirm the email");
   step("asked to confirm the email, the form kept");
 
   const links = [...readFileSync(mailLog, "utf8").matchAll(/\/verify-email\?token=([A-Za-z0-9_-]+)/g)];
@@ -80,7 +82,7 @@ try {
   if ((await page.inputValue("#legal_name")) !== "Abyssinia Journey Traders PLC") problems.push("onboarding lost the legal name after the email link");
   step("email confirmed, back on onboarding with the details kept");
 
-  await page.locator("form button[type=submit].btn-primary").last().click();
+  await page.getByRole("button", { name: "Create company" }).click();
   await page.waitForURL(/\/security/);
   await page.waitForTimeout(8000);   // long enough for a loop to show
   await settled("after creating the company", 3);
