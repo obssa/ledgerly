@@ -62,7 +62,8 @@ export default async function TeamPage() {
               Who needs a code from an authenticator app on their phone to sign in to this company. Whoever is not required
               can still turn one on, or off, under Sign-in security.
             </p>
-            <AuthenticatorPolicyForm settings={settings} />
+            <AuthenticatorPolicyForm settings={settings}
+              without={team.data.filter((m) => m.status === "active" && !m.authenticator).map((m) => ({ name: m.user.name, role: m.role, me: Boolean(m.me) }))} />
           </Card>
         </>
       )}

@@ -123,8 +123,9 @@ export async function disableAuthenticator(_: FormState | undefined, form: FormD
   } catch (error) {
     return formStateFromError(error);
   }
-  refresh();
-  return { notice: "Your authenticator app is turned off. Signing in asks only for your password." };
+  // The form goes with the app (the page then offers to set one up), so its own notice would never be seen: the
+  // page says it instead, from the address.
+  redirect("/security?authenticator=off");
 }
 
 export async function signUp(_: FormState | undefined, form: FormData): Promise<FormState> {
