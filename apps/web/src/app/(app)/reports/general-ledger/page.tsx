@@ -125,7 +125,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
               <thead><tr>{acols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{def(c).label}</th>)}</tr></thead>
               <tbody>
                 <tr className="font-semibold">{acols.map((c, i) => (
-                  <td key={c} className={align(c)}>{c === "balance" ? <Balance value={a.opening} /> : c === "foreign_balance" && a.foreign_opening ? `${formatAmount(a.foreign_opening)} ${a.currency ?? ""}` : c === "currency" && a.currency ? a.currency : i === 0 ? (gl.from <= OPEN_FROM ? "Brought forward" : `Brought forward at ${fmtDate(gl.from)}`) : ""}</td>
+                  <td key={c} className={align(c)}>{c === "balance" ? <Balance value={a.opening} /> : c === "foreign_balance" && a.foreign_opening ? `${formatAmount(a.foreign_opening)} ${a.currency ?? ""}` : c === "currency" && a.currency ? a.currency : i === 0 ? <span className="whitespace-normal">{gl.from <= OPEN_FROM ? "Brought forward" : `Brought forward at ${fmtDate(gl.from)}`}</span> : ""}</td>
                 ))}</tr>
                 {a.lines.map((l) => {
                   const r = glRow(l);
@@ -136,7 +136,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
                 <tr className="border-t-2 border-ink font-bold">{acols.map((c, i) => (
                   <td key={c} className={align(c)}>
                     {c === "balance" ? <Balance value={a.closing} /> : c === "debit" ? formatAmount(a.debits) : c === "credit" ? formatAmount(a.credits)
-                      : c === "amount" ? formatAmount(net(a.debits, a.credits)) : c === "foreign_balance" && a.foreign_closing ? `${formatAmount(a.foreign_closing)} ${a.currency ?? ""}` : c === "currency" && a.currency ? a.currency : i === 0 ? (gl.to >= OPEN_TO ? "Balance" : `Balance at ${fmtDate(gl.to)}`) : ""}
+                      : c === "amount" ? formatAmount(net(a.debits, a.credits)) : c === "foreign_balance" && a.foreign_closing ? `${formatAmount(a.foreign_closing)} ${a.currency ?? ""}` : c === "currency" && a.currency ? a.currency : i === 0 ? <span className="whitespace-normal">{gl.to >= OPEN_TO ? "Balance" : `Balance at ${fmtDate(gl.to)}`}</span> : ""}
                   </td>
                 ))}</tr>
               </tfoot>
