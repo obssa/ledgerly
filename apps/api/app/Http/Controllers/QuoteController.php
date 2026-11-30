@@ -195,7 +195,7 @@ final class QuoteController extends Controller
         if ($document->type === 'quote' && $document->status === 'sent') {
             $token = bin2hex(random_bytes(32));
             $until = $document->due_date !== null ? \Illuminate\Support\Carbon::parse($document->due_date->format('Y-m-d') . ' 23:59:59', $company->timezone ?: 'UTC') : now()->addDays(30);
-            $expires = $until->max(now()->addDay())->min(now()->addDays(90));
+            $expires = \App\Support\LinkExpiry::clamp($until);   // a day to 90 days, by the database's clock
             DB::select('SELECT quote_link_issue(?, ?, ?)', [$document->getKey(), hash('sha256', $token), $expires->toIso8601String()]);
             $link = rtrim((string) config('security.frontend_url'), '/') . '/quote?token=' . $token;
         }
