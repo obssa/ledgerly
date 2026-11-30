@@ -145,6 +145,21 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
         </label>
       </fieldset>
 
+      <h3 className="mb-1 mt-7 text-[15px] font-bold">Authenticator app</h3>
+      <p className="mb-3 text-[13px] text-muted">
+        Who needs a code from an authenticator app on their phone to sign in to this company. Whoever is not required
+        can still turn one on, or off, under Sign-in security.
+      </p>
+      <fieldset disabled={!editable} className="max-w-[420px]">
+        <legend className="sr-only">Authenticator app</legend>
+        <label className="field-label" htmlFor="authenticator">Required for</label>
+        <select className="field" id="authenticator" name="authenticator" defaultValue={settings.authenticator ?? "owners_admins"}>
+          <option value="owners_admins">Owners and admins (recommended)</option>
+          <option value="everyone">Everyone in the company</option>
+          <option value="optional">Nobody: each person chooses</option>
+        </select>
+      </fieldset>
+
       <h3 className="mb-1 mt-7 text-[15px] font-bold">Interest on late payment</h3>
       <p className="mb-3 text-[13px] text-muted">Simple interest a year on what an overdue invoice still owes, charged by hand on a draft invoice to the customer. Leave the rate empty to charge none.</p>
       <fieldset disabled={!editable} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">

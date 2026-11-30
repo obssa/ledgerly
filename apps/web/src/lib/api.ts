@@ -61,6 +61,8 @@ export interface CompanySettings {
   reminders?: { enabled: boolean; days: number[] };
   /** Email reminders of tax returns due (054): on unless turned off. */
   tax_reminders?: boolean;
+  /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
+  authenticator?: AuthenticatorPolicy;
   /** 110: the default Amounts are of new documents. */
   amounts_are?: TaxMode;
   /** 111: QuickBooks' Customize. */
@@ -1559,7 +1561,11 @@ export interface Member {
   me?: boolean;
   /** May correct posted invoices and bills (transactions.edit), by role or a custom role's own choice. */
   can_correct?: boolean;
+  /** Signs in with an authenticator app. */
+  authenticator?: boolean;
 }
+
+export type AuthenticatorPolicy = "owners_admins" | "everyone" | "optional";
 
 /** Module 10: the custom report (rows by one grouping, columns by period). */
 export interface CustomReport {
@@ -1823,11 +1829,13 @@ export const ledgerly = {
   login: (body: { email: string; password: string }) => api<AuthResult | MfaChallenge>("auth/login", { method: "POST", body }),
   loginWithCode: (body: { challenge: string; code?: string; recovery_code?: string }) =>
     api<AuthResult>("auth/login/mfa", { method: "POST", body }),
-  me: (token: string) => api<{ user: User }>("auth/me", { token }),
+  /** authenticator_required_by: the companies where this person must keep an authenticator app (it cannot be turned off). */
+  me: (token: string) => api<{ user: User; authenticator_required_by?: string[] }>("auth/me", { token }),
   demoOptions: () => api<DemoOptions>("auth/demo"),
   demoLogin: (role: string) => api<AuthResult & { role: string }>("auth/demo", { method: "POST", body: { role } }),
   mfaEnrol: (token: string) => api<{ secret: string; otpauth_uri: string }>("auth/mfa/enrol", { method: "POST", token }),
   mfaConfirm: (code: string, token: string) => api<{ recovery_codes: string[] }>("auth/mfa/confirm", { method: "POST", body: { code }, token }),
+  mfaDisable: (body: { password: string; code: string }, token: string) => api<null>("auth/mfa", { method: "DELETE", body, token }),
   register: (body: { name: string; email: string; password: string }) => api<AuthResult>("auth/register", { method: "POST", body }),
   logout: (token: string) => api<null>("auth/logout", { method: "POST", token }),
   logoutEverywhere: (token: string) => api<null>("auth/logout-everywhere", { method: "POST", token }),

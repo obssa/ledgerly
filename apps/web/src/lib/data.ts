@@ -100,11 +100,12 @@ export async function getMfaRequired(): Promise<boolean> {
 }
 
 /** Whether the signed-in person has an authenticator app set up. */
-export async function getSecurityStatus(): Promise<{ mfaEnabled: boolean; demo: boolean }> {
+export async function getSecurityStatus(): Promise<{ mfaEnabled: boolean; demo: boolean; requiredBy: string[] }> {
   await connection();
-  if (isDemoMode()) return { mfaEnabled: false, demo: true };
-  const { user } = await withApi(({ token }) => ledgerly.me(token));
-  return { mfaEnabled: user.mfa_enabled, demo: false };
+  if (isDemoMode()) return { mfaEnabled: false, demo: true, requiredBy: [] };
+  const { user, authenticator_required_by } = await withApi(({ token }) => ledgerly.me(token));
+  // The companies where it must stay on (their choice in Settings); while there are any it cannot be turned off.
+  return { mfaEnabled: user.mfa_enabled, demo: false, requiredBy: authenticator_required_by ?? [] };
 }
 
 /**

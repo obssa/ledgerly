@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Tenancy\Http;
 
 use App\Domain\Tenancy\Models\Company;
+use App\Domain\Identity\AuthenticatorPolicy;
 use App\Domain\Identity\DemoAccounts;
 use App\Domain\Tenancy\Models\Membership;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -51,13 +52,17 @@ final class ResolveCompany
             return response()->json(['message' => 'You do not have access to this company.', 'type' => 'NotAMember'], 403);
         }
 
-        // Owners and admins can change everything, so they work only with a second factor (SECURITY.md S2).
-        // Not the shared demo accounts: every visitor uses them, so a second factor would protect nothing, and the
-        // database keeps them in the demo company only (018_demo_accounts.sql), so this never opens a real company.
-        if (in_array($membership->role, (array) config('security.mfa.required_roles'), true) && ! $user->mfa_enabled
-            && ! DemoAccounts::isDemo($user)) {
+        // Who works here only with a second factor is the company's choice (SECURITY.md S2, AuthenticatorPolicy):
+        // owners and admins by default, everyone, or nobody. The company is read with the person's own rights so far
+        // (an active member may read it). Not the shared demo accounts: every visitor uses them, so a second factor
+        // would protect nothing, and the database keeps them in the demo company only (018_demo_accounts.sql).
+        $settings = Company::query()->whereKey($companyId)->value('settings');
+        $policy = AuthenticatorPolicy::of(is_string($settings) ? json_decode($settings, true) : (is_array($settings) ? $settings : null));
+        if (AuthenticatorPolicy::requires($policy, (string) $membership->role) && ! $user->mfa_enabled && ! DemoAccounts::isDemo($user)) {
             return response()->json([
-                'message' => 'Set up an authenticator app to work in this company: it is required for owners and admins.',
+                'message' => $policy === AuthenticatorPolicy::EVERYONE
+                    ? 'Set up an authenticator app to work in this company: it asks everyone to use one.'
+                    : 'Set up an authenticator app to work in this company: it is required for owners and admins.',
                 'type' => 'MfaEnrolmentRequired',
             ], 403);
         }

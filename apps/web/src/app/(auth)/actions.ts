@@ -111,6 +111,22 @@ export async function confirmAuthenticator(_: AuthenticatorState | undefined, fo
   }
 }
 
+/**
+ * Turns the authenticator app off, with the password and a current code (SECURITY.md S2). The API refuses while a
+ * company of this person's requires one for their role.
+ */
+export async function disableAuthenticator(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const { token } = await getSession();
+  if (!token) redirect("/sign-in");
+  try {
+    await ledgerly.mfaDisable({ password: String(form.get("password") ?? ""), code: text(form, "code") ?? "" }, token);
+  } catch (error) {
+    return formStateFromError(error);
+  }
+  refresh();
+  return { notice: "Your authenticator app is turned off. Signing in asks only for your password." };
+}
+
 export async function signUp(_: FormState | undefined, form: FormData): Promise<FormState> {
   try {
     const { token, user } = await ledgerly.register({

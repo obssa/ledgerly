@@ -3,8 +3,10 @@
 /*
 | Sign-in security (SECURITY.md S2, S16).
 |
-| mfa.required_roles  members with these roles cannot work in a company until they have set up an
-|                     authenticator app. Everyone else may set one up, and is then asked for a code too.
+| mfa.required_roles  the roles that must have an authenticator app under a company's default choice,
+|                     "owners_admins". A company may instead require it of everyone, or of nobody
+|                     (Settings; App\Domain\Identity\AuthenticatorPolicy). Whoever is not required may set
+|                     one up, and is then asked for a code too.
 | mfa.issuer          the name the authenticator app shows next to the account.
 | web_server_key      shared with the web app (its LEDGERLY_WEB_KEY). A request carrying it may say which
 |                     visitor it acts for, so sign-in limits count people, not the web server

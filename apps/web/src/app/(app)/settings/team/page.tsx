@@ -31,7 +31,7 @@ export default async function TeamPage() {
           <Card className="!p-2" label="People">
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Can edit posted documents</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Can edit posted documents</th><th scope="col">Authenticator app</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {team.data.map((m) => (
                     <tr key={m.id} className="align-top">
@@ -39,6 +39,7 @@ export default async function TeamPage() {
                         <span className="block text-[12px] text-muted">{m.user.email}</span></td>
                       <td className="text-[13px]">{roleSummary(m.role, m.permissions)}</td>
                       <td className="text-[13px]">{m.can_correct ? <Pill tone="good">Yes</Pill> : <span className="text-muted">No</span>}</td>
+                      <td className="text-[13px]">{m.status === "invited" ? <span className="text-muted">Not signed in yet</span> : m.authenticator ? <Pill tone="good">On</Pill> : <span className="text-muted">Off</span>}</td>
                       <td><Pill tone={TONE[m.status]}>{m.status}</Pill>
                         {m.status === "invited" && m.invited_at && <span className="block text-[11px] text-muted">since <Dt v={m.invited_at} /></span>}</td>
                       <td className="text-right"><MemberControls member={m} roles={team.roles} grantable={team.grantable} /></td>

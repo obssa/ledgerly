@@ -37,12 +37,14 @@ final class TeamController extends Controller
         $this->authorizeCompany('users.manage');
         $rows = DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.company_id', $this->current->id())
             ->orderByRaw("CASE m.status WHEN 'active' THEN 0 WHEN 'invited' THEN 1 ELSE 2 END")->orderBy('u.name')->limit(500)
-            ->get(['m.id', 'm.role', 'm.permissions', 'm.status', 'm.invited_at', 'm.created_at', 'u.id as user_id', 'u.name', 'u.email']);
+            ->get(['m.id', 'm.role', 'm.permissions', 'm.status', 'm.invited_at', 'm.created_at', 'u.id as user_id', 'u.name', 'u.email', 'u.mfa_confirmed_at']);
 
         return response()->json([
             'data' => $rows->map(fn ($r) => ['id' => $r->id, 'user' => ['id' => $r->user_id, 'name' => $r->name, 'email' => $r->email], 'role' => $r->role,
                 'permissions' => self::permissionsOf($r), 'status' => $r->status, 'invited_at' => $r->invited_at, 'joined_at' => $r->created_at,
                 'me' => $r->user_id === $request->user()->getKey(),
+                // Whether they sign in with an authenticator app (yes or no only; nothing about it is shown).
+                'authenticator' => $r->mfa_confirmed_at !== null,
                 // Whether this person may correct posted invoices and bills (transactions.edit), from their role.
                 'can_correct' => (new \App\Domain\Tenancy\Models\Membership(['role' => $r->role, 'permissions' => self::permissionsOf($r)]))->can('transactions.edit')]),
             'roles' => $this->rolesICanGive(),
