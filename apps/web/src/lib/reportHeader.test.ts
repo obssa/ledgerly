@@ -3,7 +3,7 @@ import { exportFileName, footerLine, footerRows, headerRows, preparedLabel, zone
 
 const h: ReportIdentity = {
   company: "Abyssinia Coffee", legalName: "Abyssinia Coffee Export PLC", title: "Profit and loss", period: "1 July 2026 – 26 November 2026",
-  filters: ["Location: Head office"], basis: "accrual", currency: "ETB", prepared: "Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00) by Obssa Test 1",
+  filters: ["Location: Head office"], basis: "accrual", currency: "ETB", prepared: "Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00)",
 };
 
 describe("the report header and footer", () => {
@@ -12,15 +12,15 @@ describe("the report header and footer", () => {
     expect(headerRows({ ...h, legalName: "Abyssinia Coffee", filters: [] })).toEqual([["Abyssinia Coffee"], ["Profit and loss"], ["1 July 2026 – 26 November 2026"], []]);
   });
 
-  it("ends it with the basis, the currency and when and by whom it was prepared", () => {
-    expect(footerLine(h)).toBe("Accrual basis · Amounts in ETB · Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00) by Obssa Test 1");
-    expect(footerLine({ ...h, basis: "cash", currency: null })).toBe("Cash basis · Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00) by Obssa Test 1");
+  it("ends it with the basis, the currency and when it was prepared, never by whom", () => {
+    expect(footerLine(h)).toBe("Accrual basis · Amounts in ETB · Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00)");
+    expect(footerLine({ ...h, basis: "cash", currency: null })).toBe("Cash basis · Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00)");
     expect(footerRows(h)).toEqual([[], [footerLine(h)]]);
   });
 
   it("says when, in the company's time zone and calendar", () => {
     const at = new Date("2026-11-26T07:15:09Z");
-    expect(preparedLabel(at, "Africa/Addis_Ababa", "gregorian", "Obssa Test 1")).toBe("Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00) by Obssa Test 1");
+    expect(preparedLabel(at, "Africa/Addis_Ababa", "gregorian")).toBe("Prepared Thursday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00)");
     expect(preparedLabel(at, "Africa/Addis_Ababa", "ethiopian")).toBe("Prepared Thursday, Hidar 17, 2019, 10:15:09 East Africa Time (GMT+03:00)");
     expect(preparedLabel(new Date("2026-11-26T22:30:00Z"), "Africa/Addis_Ababa", "gregorian")).toBe("Prepared Friday, 27 November 2026, 01:30:00 East Africa Time (GMT+03:00)");
   });

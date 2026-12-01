@@ -14,14 +14,14 @@ import { toXlsx } from "@/lib/xlsx";
  * Module 10: a report as a CSV file, or with ?format=xlsx as an Excel workbook (src/lib/xlsx.ts). The report is read from
  * the API under the person's own session (so their role decides what they get), and the export is recorded in the audit
  * log before the file is handed over (who, when, which report, which period, how many rows). The file opens with the
- * report's header (company, report, period, filters) and ends with its footer (basis, currency, prepared when and by
- * whom), as on screen and on paper (lib/reportHeader.ts). A UTF-8 byte order mark lets spreadsheets read Amharic names.
+ * report's header (company, report, period, filters) and ends with its footer (basis, currency, when it was prepared;
+ * who exported it is in the audit log, not on the file), as on screen and on paper (lib/reportHeader.ts). A UTF-8 byte order mark lets spreadsheets read Amharic names.
  */
 
 export async function GET(request: Request, { params }: { params: Promise<{ report: string }> }): Promise<Response> {
   const { report } = await params;
   if (!(EXPORTABLE as readonly string[]).includes(report)) return new Response("No such report.", { status: 404 });
-  const { token, companyId, name: person } = await getSession();
+  const { token, companyId } = await getSession();
   if (!token || !companyId) return new Response("Sign in to export reports.", { status: 401 });
   const ctx = { token, companyId };
   const q = new URL(request.url).searchParams;
@@ -69,7 +69,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       period: periodText ?? (pointInTime ? asOfLabel(asOf, calendar) : rangeLabel(period.picked, calendar)),
       basis: ON_A_BASIS.includes(report as ExportableReport) ? (q.get("basis") === "cash" ? "cash" : settings?.accounting_basis ?? "accrual") : null,
       currency: settings?.base_currency ?? null,
-      prepared: preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", calendar, person),
+      prepared: preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", calendar),
     };
     const top = headerRows(identity);
     // Dates the company's way (Settings, Date format): a moment as its date and time in the company's time zone; a
