@@ -58,7 +58,7 @@ async function DemoBanner() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     // From a laptop up the menu's colour runs the full height of a long page, behind the sticky menu.
-    <div className="flex min-h-screen lg:bg-[linear-gradient(to_right,var(--color-side)_272px,transparent_272px)]">
+    <div className="flex min-h-screen lg:bg-[linear-gradient(to_right,var(--color-side)_88px,transparent_88px)]">
       <Sidebar
         company={
           <Suspense fallback={<div className="h-[54px] rounded-xl border border-[#23493f] bg-[#102e28]" />}>
@@ -70,6 +70,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <div className="z-30 border-b border-line/70 bg-canvas px-4 py-3 sm:px-6 md:sticky md:top-0 lg:px-8 print:hidden">
           <div className="mx-auto max-w-[1440px]">
             <Topbar
+              company={
+                <Suspense fallback={<div className="h-[42px] w-[220px] rounded-xl border border-line bg-surface" />}>
+                  <CompanyBadge variant="bar" />
+                </Suspense>
+              }
               user={
                 <Suspense fallback={<div className="h-10 w-[84px] rounded-full bg-line-soft" />}>
                   <UserMenu />
