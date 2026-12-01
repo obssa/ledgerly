@@ -101,35 +101,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 /*
-| Invoices and bills share one table. Each route finds only its own kind, so a bill's id on an invoice route is not
-| found, and the other way round. Resolved inside the request's tenant transaction, through the company-scoped model.
+| Route-model bindings ({invoice}, {quote}, {payment}…) are registered in App\Http\RouteBindings, from
+| AppServiceProvider: production caches these routes, and a cached app never runs this file.
 */
-$documentOf = fn (array $types) => fn (string $id) => Str::isUuid($id)
-    ? Document::query()->whereIn('type', $types)->findOrFail($id)
-    : abort(404);
-Route::bind('invoice', $documentOf(['invoice', 'credit_note']));
-Route::bind('bill', $documentOf(['bill', 'vendor_credit']));
-Route::bind('expense', $documentOf(['expense']));
-Route::bind('salesReceipt', $documentOf(['sales_receipt']));
-Route::bind('expenseClaim', $documentOf(['bill']));   // 083: the controller checks it is a claim, and whose
-Route::bind('supplierCredit', $documentOf(['vendor_credit']));
-Route::bind('quote', $documentOf(['quote']));
-Route::bind('salesOrder', $documentOf(['sales_order']));
-Route::bind('purchaseOrder', $documentOf(['purchase_order']));
-// Payments received and payments made share one table too.
-$paymentOf = fn (array $where) => fn (string $id) => Str::isUuid($id)
-    ? Payment::query()->where($where)->findOrFail($id)
-    : abort(404);
-Route::bind('payment', $paymentOf(['direction' => 'in', 'kind' => 'payment']));
-Route::bind('paymentMade', $paymentOf(['direction' => 'out', 'kind' => 'payment']));
-Route::bind('refund', $paymentOf(['kind' => 'refund']));
-// A money account: bank, wallet, cash, or undeposited funds; any other account is not found on these routes.
-Route::bind('bankAccount', fn (string $id) => Str::isUuid($id)
-    ? Account::query()->where(fn ($q) => $q->whereIn('subtype', BankAccountController::KINDS)->orWhere('system_key', 'undeposited_funds'))->findOrFail($id)
-    : abort(404));
-Route::bind('statementLine', fn (string $id) => Str::isUuid($id) ? BankTransaction::query()->findOrFail($id) : abort(404));
-Route::bind('reconciliation', fn (string $id) => Str::isUuid($id) ? Reconciliation::query()->findOrFail($id) : abort(404));
-Route::bind('account', fn (string $id) => Str::isUuid($id) ? Account::query()->findOrFail($id) : abort(404));
 
 Route::prefix('v1')->group(function () {
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:auth');

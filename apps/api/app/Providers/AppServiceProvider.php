@@ -39,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
             ProductionChecks::assert($this->app);   // S9: no debug, no owner password, an app key
         }
         Model::shouldBeStrict(! $this->app->isProduction());
+        // Here, not in routes/api.php: production caches its routes and then never reads that file.
+        \App\Http\RouteBindings::register($this->app->make('router'));
 
         // A session left unused ends (config/security.php idle_minutes): a token not used for that long is refused and
         // deleted, so a computer left signed in does not stay open to whoever sits down at it. Every request uses the
