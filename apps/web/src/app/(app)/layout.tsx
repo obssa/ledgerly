@@ -58,7 +58,7 @@ async function DemoBanner() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     // From a laptop up the menu's colour runs the full height of a long page, behind the sticky menu.
-    <div className="flex min-h-screen lg:bg-[linear-gradient(to_right,var(--color-side)_88px,transparent_88px)]">
+    <div className="flex min-h-screen lg:bg-[linear-gradient(to_right,var(--color-side)_80px,transparent_80px)]">
       <Sidebar
         company={
           <Suspense fallback={<div className="h-[54px] rounded-xl border border-[#23493f] bg-[#102e28]" />}>
