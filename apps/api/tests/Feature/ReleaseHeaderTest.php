@@ -18,7 +18,9 @@ final class ReleaseHeaderTest extends TestCase
         $this->assertFileDoesNotExist($this->file, 'a RELEASE file is written only by the deploy');
         // /up renders Laravel's health page, compiled into storage/framework/views: there on a server (release.sh
         // makes it), not in a fresh checkout.
+        // The config read the folder's real path when the app booted, before it existed: point it there again.
         is_dir(storage_path('framework/views')) || mkdir(storage_path('framework/views'), 0775, true);
+        config(['view.compiled' => storage_path('framework/views')]);
     }
 
     protected function tearDown(): void
