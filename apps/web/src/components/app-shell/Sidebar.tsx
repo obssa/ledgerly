@@ -171,6 +171,9 @@ function Sections({ pathname, search = "", onNavigate }: { pathname: string | nu
 const OPEN_AFTER_MS = 80;
 const CLOSE_AFTER_MS = 200;
 
+/** A section shows a card when pointed at if it has pages to pick from, or is still to come (the card says so). */
+const hasCard = (s: NavSection) => s.items.length > 1 || s.items.every((i) => i.soon);
+
 /** The rail, from a laptop up. The page in use is known only per request, so it shows unhighlighted until then. */
 function Rail() {
   return (
@@ -207,7 +210,7 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
     timer.current = window.setTimeout(then, ms);
   };
   const point = (s: NavSection) => {
-    if (s.items.length < 2) return after(OPEN_AFTER_MS, () => setOpen(null));
+    if (!hasCard(s)) return after(OPEN_AFTER_MS, () => setOpen(null));
     if (open !== null) {
       window.clearTimeout(timer.current);   // one already out: switch straight away, as the pointer runs down the rail
       setOpen(s.id);
@@ -227,24 +230,31 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
     requestAnimationFrame(() => flyout.current?.querySelector<HTMLElement>("a[href]:not([aria-disabled])")?.focus());
   };
 
-  const shown = [...SECTIONS, ADMIN].find((s) => s.id === open && s.items.length > 1) ?? null;
+  const shown = [...SECTIONS, ADMIN].find((s) => s.id === open && hasCard(s)) ?? null;
 
   const railItem = (s: NavSection) => {
     const current = here?.section.id === s.id;
+    const showing = open === s.id;
     const single = s.items.length === 1 ? s.items[0] : null;
-    const look = `flex w-full flex-col items-center gap-0.5 rounded-xl px-1 pb-1 pt-1.5 text-center text-[11px] font-semibold leading-tight no-underline transition-colors ${
-      current ? "text-white" : open === s.id ? "bg-white/[0.07] text-white" : "text-side-text hover:bg-white/[0.07] hover:text-white"
+    // One highlight per state: a tinted pill and a mint edge for the section in use, a faint pill while pointed at or
+    // while its pages are out, and a ring for the keyboard only (a mouse click leaves no outline behind).
+    const look = `group relative flex w-full flex-col items-center gap-[3px] py-[5px] text-center no-underline own-focus-ring ${
+      current ? "before:absolute before:left-0 before:top-[7px] before:h-6 before:w-[3px] before:rounded-r-full before:bg-mint" : ""
     }`;
-    const icon = (
-      <span className={`grid h-7 w-11 place-items-center rounded-full transition-colors ${current ? "bg-mint text-side" : ""}`}>
-        <Icon name={s.icon} className="size-[19px]" />
-      </span>
-    );
+    const pill = `grid h-7 w-12 place-items-center rounded-full transition-colors duration-150 group-focus-visible:ring-2 group-focus-visible:ring-mint/80 ${
+      current ? "bg-mint/[0.16] text-mint" : showing ? "bg-white/[0.09] text-white" : "text-side-label group-hover:bg-white/[0.07] group-hover:text-white"
+    }`;
+    const name = `max-w-full truncate px-1 text-[11px] leading-[14px] tracking-[0.01em] transition-colors duration-150 ${
+      current ? "font-semibold text-white" : showing ? "font-medium text-white" : "font-medium text-side-text/85 group-hover:text-white"
+    }`;
     if (single?.soon) {
       return (
-        <div className={`${look} cursor-default opacity-55`} title={`${s.label}: coming later`} onMouseEnter={() => point(s)}>
-          {icon}
-          <span className="max-w-full truncate">{s.label}</span>
+        // Not a link yet: pointing at it shows a small card saying it is coming.
+        <div className={`${look} cursor-default`} onMouseEnter={() => point(s)}>
+          <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${showing ? "bg-white/[0.06] text-side-label" : "text-side-label/55"}`}>
+            <Icon name={s.icon} className="size-[19px]" />
+          </span>
+          <span className="max-w-full truncate px-1 text-[11px] font-medium leading-[14px] text-side-label/65">{s.label}</span>
         </div>
       );
     }
@@ -265,15 +275,19 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
         }}
         aria-current={current ? "true" : undefined}
         aria-haspopup={s.items.length > 1 ? "true" : undefined}
-        aria-expanded={s.items.length > 1 ? open === s.id : undefined}
-        aria-controls={s.items.length > 1 && open === s.id ? "rail-pages" : undefined}
+        aria-expanded={s.items.length > 1 ? showing : undefined}
+        aria-controls={s.items.length > 1 && showing ? "rail-pages" : undefined}
         className={look}
       >
-        {icon}
-        <span className="max-w-full truncate">{s.label}</span>
+        <span className={pill}>
+          <Icon name={s.icon} className="size-[19px]" />
+        </span>
+        <span className={name}>{s.label}</span>
       </Link>
     );
   };
+
+  const divider = <div aria-hidden="true" className="mx-5 my-1.5 h-px shrink-0 bg-white/[0.07]" />;
 
   return (
     <div
@@ -284,79 +298,107 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
       }}
     >
-      <nav aria-label="Main" className="flex h-full w-[88px] flex-col bg-side">
-        <Link href="/" aria-label="Evenbooks, the overview" className="mx-auto mb-0.5 mt-3 grid size-10 place-items-center rounded-xl no-underline hover:bg-white/[0.07]" onMouseEnter={() => after(OPEN_AFTER_MS, () => setOpen(null))}>
-          <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
+      <nav aria-label="Main" className="flex h-full w-[80px] flex-col border-r border-white/[0.05] bg-[linear-gradient(180deg,#0e2b26_0%,var(--color-side)_38%,#091f1b_100%)]">
+        <Link href="/" aria-label="Evenbooks, the overview" className="group mx-auto mb-2 mt-4 grid size-10 shrink-0 place-items-center rounded-xl no-underline own-focus-ring focus-visible:ring-2 focus-visible:ring-mint/80" onMouseEnter={() => after(OPEN_AFTER_MS, () => setOpen(null))}>
+          <svg width="32" height="32" viewBox="0 0 28 28" aria-hidden="true" className="transition-transform duration-200 group-hover:scale-105">
             <rect width="28" height="28" rx="8" fill="#34D399" />
             <path d="M8 19V9M8 19h12M13 15l3-4 4 3" stroke="#0C2420" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </Link>
-        <ul className="side-scroll grid min-h-0 flex-1 content-start gap-px overflow-y-auto px-2 py-1.5">
-          {SECTIONS.map((s) => <li key={s.id}>{railItem(s)}</li>)}
-        </ul>
-        <div className="border-t border-[#23493f] px-2 py-1.5">{railItem(ADMIN)}</div>
+        <div className="side-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-2">
+          {RAIL_GROUPS.map((group, i) => (
+            <div key={group[0].id}>
+              {i > 0 && divider}
+              <ul className="grid">{group.map((s) => <li key={s.id}>{railItem(s)}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+        {divider}
+        <div className="pb-2.5">{railItem(ADMIN)}</div>
       </nav>
 
       {shown && (
-        <div
-          ref={flyout}
-          id="rail-pages"
-          role="region"
-          aria-label={`${shown.label} pages`}
-          onKeyDown={(e) => {
-            const links = [...e.currentTarget.querySelectorAll<HTMLElement>("a[href]:not([aria-disabled])")];
-            const at = links.indexOf(document.activeElement as HTMLElement);
-            if (e.key === "Escape" || e.key === "ArrowLeft") {
-              e.preventDefault();
-              close(shown.id);
-            } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              links[(at + (e.key === "ArrowDown" ? 1 : links.length - 1)) % links.length]?.focus();
-            }
-          }}
-          className="absolute left-full top-0 flex h-full w-[264px] flex-col border-r border-line bg-surface shadow-[16px_0_48px_rgba(12,36,32,0.16)] motion-safe:animate-[flyout_160ms_ease-out]"
-        >
-          <div className="border-b border-line-soft px-5 pb-3.5 pt-5">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-8 place-items-center rounded-lg bg-brand-tint text-brand"><Icon name={shown.icon} className="size-[18px]" /></span>
-              <span className="text-[16px] font-extrabold tracking-[-0.01em] text-ink">{shown.label}</span>
+        // The padding is a bridge: the pointer crossing from the rail to the card never leaves the menu.
+        <div className="absolute left-full top-0 h-full py-2 pl-1.5 pr-2">
+          <div
+            ref={flyout}
+            id="rail-pages"
+            role="region"
+            aria-label={`${shown.label} pages`}
+            onKeyDown={(e) => {
+              const links = [...e.currentTarget.querySelectorAll<HTMLElement>("a[href]:not([aria-disabled])")];
+              const at = links.indexOf(document.activeElement as HTMLElement);
+              if (e.key === "Escape" || e.key === "ArrowLeft") {
+                e.preventDefault();
+                close(shown.id);
+              } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                links[(at + (e.key === "ArrowDown" ? 1 : links.length - 1)) % links.length]?.focus();
+              }
+            }}
+            className="flex max-h-full w-[268px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-16px_rgba(12,36,32,0.32),0_4px_12px_-4px_rgba(12,36,32,0.10)] motion-safe:animate-[flyout_160ms_ease-out]"
+          >
+            <div className="flex items-center gap-3 px-4 pb-3 pt-4">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand"><Icon name={shown.icon} className="size-[19px]" /></span>
+              <span className="min-w-0">
+                <span className="block truncate text-[15px] font-bold leading-5 tracking-[-0.01em] text-ink">{shown.label}</span>
+                <span className="block truncate text-[12px] leading-4 text-muted">{shown.hint}</span>
+              </span>
             </div>
-            <p className="mt-1.5 text-[12.5px] text-muted">{shown.hint}</p>
+            <FlyoutPages section={shown} pathname={pathname} search={search} current={here?.section.id === shown.id} onPick={() => close()} />
           </div>
-          <FlyoutPages section={shown} pathname={pathname} search={search} current={here?.section.id === shown.id} onPick={() => close()} />
         </div>
       )}
     </div>
   );
 }
 
+/**
+ * The rail's sections in the groups an accountant thinks in: where things stand; money in, out and held; the books
+ * and what comes out of them. A section added to navigation.ts but to no group here still shows, in the last group.
+ */
+const RAIL_GROUPS: NavSection[][] = (() => {
+  const ids = [["home"], ["sales", "purchases", "banking", "inventory", "projects"], ["books", "tax", "reports", "payroll"]];
+  const groups = ids.map((g) => SECTIONS.filter((s) => g.includes(s.id))).filter((g) => g.length > 0);
+  const rest = SECTIONS.filter((s) => !ids.flat().includes(s.id));
+  return rest.length > 0 ? [...groups, rest] : groups;
+})();
+
 /** A section's pages in the flyout: the everyday ones first, then the rest under "More". */
 function FlyoutPages({ section, pathname, search, current, onPick }: { section: NavSection; pathname: string | null; search: string; current: boolean; onPick: () => void }) {
   const active = current && pathname !== null ? activeHref(section.items, pathname, search) : null;
   const main = section.items.filter((i) => !i.tabHidden);
   const more = section.items.filter((i) => i.tabHidden);
-  const row = (item: NavItem) => (
-    <li key={item.href}>
-      <Link
-        href={item.soon ? "#" : item.href}
-        onClick={onPick}
-        aria-current={active === item.href ? "page" : undefined}
-        aria-disabled={item.soon || undefined}
-        className={`flex items-center justify-between gap-2 rounded-lg px-3 py-[7px] text-[14px] no-underline transition-colors ${
-          active === item.href ? "bg-brand-tint font-semibold text-brand" : "text-ink hover:bg-canvas focus-visible:bg-canvas"
-        } ${item.soon ? "pointer-events-none opacity-55" : ""}`}
-      >
-        {item.label}
-        {item.soon && <span className="text-[10px] font-bold uppercase tracking-wide text-faint">Soon</span>}
-      </Link>
-    </li>
-  );
+  const row = (item: NavItem) => {
+    const on = active === item.href;
+    return (
+      <li key={item.href}>
+        <Link
+          href={item.soon ? "#" : item.href}
+          onClick={onPick}
+          aria-current={on ? "page" : undefined}
+          aria-disabled={item.soon || undefined}
+          className={`group/page flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] no-underline own-focus-ring transition-colors focus-visible:ring-2 focus-visible:ring-brand/40 ${
+            on ? "bg-brand-tint font-semibold text-brand" : "text-ink hover:bg-canvas focus-visible:bg-canvas"
+          } ${item.soon ? "pointer-events-none opacity-55" : ""}`}
+        >
+          <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-transparent group-hover/page:bg-line"}`} />
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {item.soon ? (
+            <span className="rounded-full bg-canvas px-1.5 py-px text-[9.5px] font-bold uppercase tracking-[0.06em] text-faint">Soon</span>
+          ) : (
+            <Icon name="chevron" className={`size-3.5 text-faint transition-[opacity,transform] duration-150 ${on ? "opacity-0" : "-translate-x-1 opacity-0 group-hover/page:translate-x-0 group-hover/page:opacity-100 group-focus-visible/page:translate-x-0 group-focus-visible/page:opacity-100"}`} />
+          )}
+        </Link>
+      </li>
+    );
+  };
   return (
-    <div className="side-scroll min-h-0 flex-1 overflow-y-auto px-2.5 py-2.5">
+    <div className="side-scroll min-h-0 flex-1 overflow-y-auto border-t border-line-soft px-2 pb-2.5 pt-2">
       <ul className="grid gap-px">{main.map(row)}</ul>
       {more.length > 0 && (
         <>
-          <p className="mt-3 border-t border-line-soft px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.08em] text-faint">More</p>
+          <p className="mx-2.5 mt-2.5 border-t border-line-soft pb-1 pt-2.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-faint">More</p>
           <ul className="grid gap-px">{more.map(row)}</ul>
         </>
       )}

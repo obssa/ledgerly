@@ -67,6 +67,10 @@ body {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
+/* Draws its own focus ring on an inner part (the menu rail's icon pill, a page in its card): no second outline. */
+.own-focus-ring:focus-visible {
+  outline: none;
+}
 
 a {
   text-underline-offset: 3px;
