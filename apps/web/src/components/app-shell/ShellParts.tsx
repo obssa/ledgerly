@@ -12,40 +12,59 @@ export async function PrintedCompany() {
   return <p className="printed-company hidden text-[13px] font-bold print:block">{companyName}</p>;
 }
 
-export async function CompanyBadge() {
+/**
+ * `side`: in the phone menu, on the dark drawer. `bar`: in the top bar from a laptop up, beside the search, where the
+ * list of companies drops down over the page.
+ */
+export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "bar" }) {
   const { companyName, companyNote, companies, companyId, organisationId, demo } = await getShellContext();
   const others = companies.filter((c) => c.id !== companyId && !c.archived);
   const archived = companies.filter((c) => c.id !== companyId && c.archived);
+  const bar = variant === "bar";
+  const row = bar ? "hover:bg-canvas" : "hover:bg-side";
+  const quiet = bar ? "text-muted" : "text-[#a9bdb7]";
+  const rule = bar ? "border-line-soft" : "border-[#23493f]";
 
   return (
-    <details className="group w-full rounded-xl border border-[#23493f] bg-[#102e28] text-white">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+    <details data-menu={bar ? "" : undefined} className={bar ? "group relative" : "group w-full rounded-xl border border-[#23493f] bg-[#102e28] text-white"}>
+      <summary
+        className={bar
+          ? "flex max-w-[340px] cursor-pointer list-none items-center gap-2.5 rounded-xl border border-line bg-surface py-1 pl-1 pr-2.5 shadow-[0_1px_2px_rgba(14,26,23,0.04)] hover:border-[#c5cec9] [&::-webkit-details-marker]:hidden"
+          : "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden"}
+      >
         <span className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#1d4a40] text-[12px] font-extrabold text-mint">{initials(companyName)}</span>
+          <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-lg text-[12px] font-extrabold text-mint ${bar ? "bg-side" : "bg-[#1d4a40]"}`}>{initials(companyName)}</span>
           <span className="min-w-0">
             <span className="block truncate text-[13.5px] font-bold">{companyName}</span>
-            <span className="mt-0.5 block truncate text-[11.5px] text-[#a9bdb7]">{companyNote}</span>
+            <span className={`mt-0.5 block truncate text-[11.5px] ${quiet}`}>{companyNote}</span>
           </span>
         </span>
-        <span aria-hidden="true" className="text-xs text-[#a9bdb7] group-open:rotate-180">▾</span>
+        {bar
+          ? <Icon name="chevron" className="size-3.5 shrink-0 rotate-90 text-muted group-open:-rotate-90" />
+          : <span aria-hidden="true" className="text-xs text-[#a9bdb7] group-open:rotate-180">▾</span>}
         <span className="sr-only">Switch company</span>
       </summary>
-      <div className="border-t border-[#23493f] px-1.5 py-1.5">
+      <div className={bar
+        ? "absolute left-0 top-[calc(100%+6px)] z-40 w-72 rounded-2xl border border-line bg-surface p-2 shadow-[0_16px_48px_rgba(12,36,32,0.18)] motion-safe:animate-[pop-in_140ms_ease-out]"
+        : "border-t border-[#23493f] px-1.5 py-1.5"}
+      >
+        {bar && <p className="px-2 pb-1 pt-1 text-[11px] font-bold uppercase tracking-[0.08em] text-faint">{others.length > 0 ? "Switch to" : "Companies"}</p>}
         {others.map((c) => (
           <form key={c.id} action={switchCompany}>
             <input type="hidden" name="company_id" value={c.id} />
-            <button type="submit" className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-side">{c.name}</button>
+            <button type="submit" className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${row}`}>{c.name}</button>
           </form>
         ))}
+        {bar && others.length === 0 && <p className="px-2 py-1.5 text-sm text-muted">This is your only company.</p>}
         {archived.length > 0 && (
-          <details className="mt-1 border-t border-[#23493f] pt-1">
-            <summary className="cursor-pointer list-none rounded-md px-2 py-1.5 text-xs font-semibold text-[#a9bdb7] hover:bg-side [&::-webkit-details-marker]:hidden">
+          <details className={`mt-1 border-t ${rule} pt-1`}>
+            <summary className={`cursor-pointer list-none rounded-md px-2 py-1.5 text-xs font-semibold ${quiet} ${row} [&::-webkit-details-marker]:hidden`}>
               Archived ({archived.length})
             </summary>
             {archived.map((c) => (
               <form key={c.id} action={switchCompany}>
                 <input type="hidden" name="company_id" value={c.id} />
-                <button type="submit" className="block w-full rounded-md px-2 py-1.5 text-left text-sm text-[#a9bdb7] hover:bg-side">{c.name} <span className="text-[11px]">· read-only</span></button>
+                <button type="submit" className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${quiet} ${row}`}>{c.name} <span className="text-[11px]">· read-only</span></button>
               </form>
             ))}
           </details>
@@ -53,7 +72,7 @@ export async function CompanyBadge() {
         {!demo && (
           <Link
             href={organisationId ? `/onboarding?organisation=${encodeURIComponent(organisationId)}` : "/onboarding"}
-            className="block rounded-md px-2 py-1.5 text-sm font-semibold text-mint hover:bg-side"
+            className={`block rounded-md px-2 py-1.5 text-sm font-semibold ${bar ? "mt-1 border-t border-line-soft pt-2 text-brand hover:bg-canvas" : "text-mint hover:bg-side"}`}
           >
             + Add a company
           </Link>
@@ -71,7 +90,7 @@ function initials(name: string): string {
 export async function UserMenu() {
   const { userName, companyName, demo } = await getShellContext();
   return (
-    <details className="group relative">
+    <details data-menu="" className="group relative">
       <summary aria-label={userName ? `Signed in as ${userName}` : "Signed in"}
         className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 shadow-[0_1px_2px_rgba(14,26,23,0.04)] hover:border-[#c5cec9] [&::-webkit-details-marker]:hidden">
         <span className="grid size-8 place-items-center rounded-full bg-brand text-[13px] font-bold text-white">{initials(userName)}</span>
