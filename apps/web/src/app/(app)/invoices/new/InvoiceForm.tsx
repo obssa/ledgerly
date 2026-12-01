@@ -720,7 +720,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
           <Card key={t.key} className="!p-2" label={t.title}>
             {t.heading && <h2 className="px-3 pb-1 pt-2 text-[15px] font-bold">{t.heading}</h2>}
             <div className="overflow-x-auto">
-              <table className="tbl">
+              <table className="tbl tbl-tight">
                 <thead>
                   <tr>
                     {show.service_date && <th scope="col">Service date</th>}
@@ -762,7 +762,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                           <>
                             {itemsShown && (
                               <td>
-                                <select aria-label="Product/service" className="field w-[170px]" value={l.itemId}
+                                <select aria-label="Product/service" className="field w-[160px]" value={l.itemId}
                                   onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "item", line: l.key }) : pickItem(l.key, e.target.value))}>
                                   <option value="">—</option>
                                   {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
@@ -815,7 +815,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                         )}
                         {!untaxed && (
                           <td>
-                            <select aria-label="Tax" className="field w-[130px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
+                            <select aria-label="Tax" className="field w-[118px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
                               <option value="">No tax</option>
                               {options.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                             </select>
@@ -825,7 +825,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                         {dimHeads.length > 1 ? (
                           <td><div className="flex flex-col gap-1.5">
                           {projects.length > 0 && (
-                            <select aria-label="Project" className="field w-[150px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                            <select aria-label="Project" className="field w-[140px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                               <option value="">—</option>
                               {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
                             </select>
@@ -850,7 +850,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                         ) : dimHeads.length === 1 && (
                           <td>
                           {projects.length > 0 && (
-                            <select aria-label="Project" className="field w-[150px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                            <select aria-label="Project" className="field w-[140px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                               <option value="">—</option>
                               {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
                             </select>

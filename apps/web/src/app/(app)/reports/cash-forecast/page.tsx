@@ -9,6 +9,13 @@ export const metadata = { title: "Cash forecast" };
 
 const SPANS = [4, 8, 13, 26] as const;
 
+type Week = NonNullable<Awaited<ReturnType<typeof getCashForecast>>>["data"][number];
+const IN_COLUMNS = ["From customers", "Cheques in", "Recurring", "Sales orders"] as const;
+const OUT_COLUMNS = ["To suppliers", "Cheques out", "Recurring", "Purchase orders", "Scheduled payments"] as const;
+/** A week's money coming in and going out, in the order of the columns above. */
+const moneyIn = (w: Week): string[] => [w.receivables, w.cheques_in, w.recurring_in ?? "0", w.orders_in ?? "0"];
+const moneyOut = (w: Week): string[] => [w.payables, w.cheques_out, w.recurring_out ?? "0", w.orders_out ?? "0", w.scheduled_out ?? "0"];
+
 /**
  * Module 5: the cash forecast, week by week from today: what the bank, cash and wallet accounts hold, what customers
  * owe and what is owed to suppliers by due date (overdue in the first week), the post-dated cheques held, and what the
@@ -42,30 +49,20 @@ export default async function CashForecastPage({ searchParams }: PageProps<"/rep
                 <span className="num">{formatAmount(f.overdue.payables)}</span> to suppliers.
               </p>
             )}
-            {/* Wider than a laptop screen: a keyboard stop, so it can be scrolled sideways without a mouse. */}
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Cash forecast by week">
+            {/* Twelve columns do not fit a laptop screen: the weeks in a summary, then where the money comes from and
+                where it goes, each in a table that fits. */}
+            <div className="overflow-x-auto">
               <table className="tbl">
                 <thead>
-                  <tr><th scope="col">Week</th><th scope="col" className="!text-right">From customers</th><th scope="col" className="!text-right">Cheques in</th>
-                    <th scope="col" className="!text-right">Recurring in</th><th scope="col" className="!text-right">Sales orders</th>
-                    <th scope="col" className="!text-right">To suppliers</th><th scope="col" className="!text-right">Cheques out</th>
-                    <th scope="col" className="!text-right">Recurring out</th><th scope="col" className="!text-right">Purchase orders</th>
-                    <th scope="col" className="!text-right">Scheduled payments</th>
+                  <tr><th scope="col">Week</th><th scope="col" className="!text-right">Money in</th><th scope="col" className="!text-right">Money out</th>
                     <th scope="col" className="!text-right">Net</th><th scope="col" className="!text-right">Cash at the end</th></tr>
                 </thead>
                 <tbody>
                   {f.data.map((w) => (
                     <tr key={w.week}>
                       <td className="num"><Dt v={w.from} /> – <Dt v={w.to} /></td>
-                      <td className="num text-right">{formatAmount(w.receivables)}</td>
-                      <td className="num text-right">{formatAmount(w.cheques_in)}</td>
-                      <td className="num text-right">{formatAmount(w.recurring_in ?? "0")}</td>
-                      <td className="num text-right">{formatAmount(w.orders_in ?? "0")}</td>
-                      <td className="num text-right">{formatAmount(w.payables)}</td>
-                      <td className="num text-right">{formatAmount(w.cheques_out)}</td>
-                      <td className="num text-right">{formatAmount(w.recurring_out ?? "0")}</td>
-                      <td className="num text-right">{formatAmount(w.orders_out ?? "0")}</td>
-                      <td className="num text-right">{formatAmount(w.scheduled_out ?? "0")}</td>
+                      <td className="num text-right">{formatAmount(w.in)}</td>
+                      <td className="num text-right">{formatAmount(w.out)}</td>
                       <td className={`num text-right ${Number(w.net) < 0 ? "text-bad" : ""}`}>{formatAmount(w.net)}</td>
                       <td className={`num text-right font-semibold ${Number(w.closing) < 0 ? "text-bad" : ""}`}>{formatAmount(w.closing)}</td>
                     </tr>
@@ -73,6 +70,27 @@ export default async function CashForecastPage({ searchParams }: PageProps<"/rep
                 </tbody>
               </table>
             </div>
+            {([["Money in, by week", IN_COLUMNS, moneyIn, "in"], ["Money out, by week", OUT_COLUMNS, moneyOut, "out"]] as const).map(([title, columns, of, total]) => (
+              <section key={title} aria-label={title} className="mt-6">
+                <h2 className="mb-2 text-[15px] font-bold">{title}</h2>
+                <div className="overflow-x-auto">
+                  <table className="tbl">
+                    <thead>
+                      <tr><th scope="col">Week</th>{columns.map((c) => <th key={c} scope="col" className="!text-right">{c}</th>)}<th scope="col" className="!text-right">Total</th></tr>
+                    </thead>
+                    <tbody>
+                      {f.data.map((w) => (
+                        <tr key={w.week}>
+                          <td className="num"><Dt v={w.from} /> – <Dt v={w.to} /></td>
+                          {of(w).map((v, i) => <td key={columns[i]} className="num text-right">{formatAmount(v)}</td>)}
+                          <td className="num text-right font-semibold">{formatAmount(w[total])}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ))}
             <p className="mt-3 text-[13px] text-muted">Read from the books as they stand: posted invoices and bills still owed, by due date, post-dated cheques held, and active recurring entries: a recurring journal&rsquo;s bank and cash lines on each date, a recurring invoice&rsquo;s total by the customer&rsquo;s terms after each date; and confirmed sales and purchase orders, for what is not yet on a posted invoice or bill, by the date wanted plus the contact&rsquo;s terms. A bill with a supplier payment scheduled goes out on the planned day instead of its due date. Drafts are not counted.</p>
             <ReportFooter basis={null} />
           </Card>

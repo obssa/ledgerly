@@ -66,6 +66,11 @@ export const GL_COLUMNS: ColumnDef<GlColumn>[] = [
   { key: "modified_at", label: "Last modified", group: "People", kind: "date" },
 ];
 export const GL_DEFAULTS: GlColumn[] = ["date", "type", "number", "name", "memo", "split", "debit", "credit", "balance", "foreign_debit", "foreign_credit", "foreign_balance", "currency"];
+/**
+ * On screen: the foreign amount and balance, each with its currency ("USD 1,000.00"), instead of foreign debit,
+ * foreign credit and a currency column: an account in another currency fits the page. Downloads keep GL_DEFAULTS.
+ */
+export const GL_SCREEN_DEFAULTS: GlColumn[] = ["date", "type", "number", "name", "memo", "split", "debit", "credit", "balance", "foreign_amount", "foreign_balance"];
 export const GL_FOREIGN: GlColumn[] = ["foreign_debit", "foreign_credit", "foreign_amount", "foreign_balance", "currency", "exchange_rate"];
 
 export function glRow(l: LedgerLine): GlRow {
