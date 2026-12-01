@@ -18,6 +18,9 @@ ln -sfn "$PREVIOUS" "$ROOT/current.next" && mv -Tf "$ROOT/current.next" "$ROOT/c
 # The startup file the previous release ran with (release.sh keeps it).
 [ -f "$ROOT/shared/app.js.previous" ] && cp "$ROOT/shared/app.js.previous" "$WEB_APP_ROOT/app.js"
 mkdir -p "$WEB_APP_ROOT/tmp" && touch "$WEB_APP_ROOT/tmp/restart.txt"
+# PHP workers still hold the failed release's code (see release.sh, "Switch"): restart this account's.
+touch "$HOME/.lsphp_restart.txt" || true
+pkill -TERM -u "$(id -u)" -x lsphp || true
 (cd "$ROOT/current/api" && "$PHP" artisan queue:restart --no-interaction) || true
 
 echo "Rolled back: $(basename "$FAILED") -> $(basename "$PREVIOUS")"

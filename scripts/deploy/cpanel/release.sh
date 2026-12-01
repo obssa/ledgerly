@@ -46,6 +46,7 @@ mkdir -p "$ROOT/shared/storage/framework/cache" "$ROOT/shared/storage/framework/
 ln -sfn "$ROOT/shared/api.env" "$REL/api/.env"
 rm -rf "$REL/api/storage" && ln -sfn "$ROOT/shared/storage" "$REL/api/storage"
 mkdir -p "$REL/api/bootstrap/cache"
+printf '%s\n' "$SHA" > "$REL/api/RELEASE"   # the API's /up names it (X-Release); smoke.sh waits for it
 # Server-specific lines for the API's .htaccess (on cPanel: which PHP serves the folder), kept out of the repo.
 if [ -f "$ROOT/shared/api.htaccess" ]; then
   { cat "$ROOT/shared/api.htaccess"; echo; cat "$REL/api/public/.htaccess"; } > "$REL/api/public/.htaccess.new"
@@ -124,6 +125,12 @@ echo "== Switch"
 ln -sfn "$REL" "$ROOT/current.next" && mv -Tf "$ROOT/current.next" "$ROOT/current"
 [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$REL" ] && printf '%s\n' "$PREVIOUS" > "$ROOT/shared/previous-release"
 mkdir -p "$WEB_APP_ROOT/tmp" && touch "$WEB_APP_ROOT/tmp/restart.txt"   # the Node.js app restarts on its next request
+# The API's PHP workers restart too. PHP keeps the code it compiled through the `current` link (opcache), so a worker
+# that started before the switch goes on running the previous release until LiteSpeed happens to retire it, which
+# on a busy day is hours: on 1 Dec 2026 quotes stayed broken for seven hours after their fix went live. TERM lets
+# each worker finish the request in hand; LiteSpeed starts a fresh one on the next request. This account's only.
+touch "$HOME/.lsphp_restart.txt" || true
+pkill -TERM -u "$(id -u)" -x lsphp || true
 "$PHP" artisan queue:restart --no-interaction || true                    # cron workers pick up the new code
 
 echo "== Cron jobs"

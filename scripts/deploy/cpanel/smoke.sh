@@ -4,6 +4,7 @@
 set -euo pipefail
 WEB="${1:?web url}"
 API="${2:?api url}"
+SHA="${3:-}"
 
 wait_for() {   # url, expected status
   local code=000
@@ -18,6 +19,18 @@ wait_for() {   # url, expected status
 
 wait_for "$API/up" 200
 echo "ok  API health"
+
+# The code answering must be the release just switched to: PHP can go on running the previous one (release.sh).
+if [ -n "$SHA" ]; then
+  running=""
+  for _ in $(seq 1 30); do
+    running="$(curl -sI --max-time 20 "$API/up" | tr -d '\r' | sed -n 's/^[Xx]-[Rr]elease: *//p' || true)"
+    [ "$running" = "$SHA" ] && break
+    sleep 4
+  done
+  [ "$running" = "$SHA" ] || { echo "FAIL the API is still running release '${running:-unknown}', expected $SHA"; exit 1; }
+  echo "ok  API runs $SHA"
+fi
 
 body="$(curl -s --max-time 20 "$API/api/v1/companies")"
 [ "$body" = '{"message":"Unauthenticated."}' ] || { echo "FAIL API without a token answered: $body"; exit 1; }

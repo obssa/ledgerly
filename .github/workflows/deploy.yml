@@ -177,7 +177,7 @@ jobs:
           # The owner password goes over stdin only: never into a file or a command line on the server.
           printf '%s\n' "$OWNER_PASSWORD" | ssh target "PHP_BIN='$PHP_BIN' DEMO_LOGINS='$DEMO_LOGINS' bash ~/ledgerly/deploy/release.sh '$SHA'"
       - name: Smoke test the live site
-        run: bash scripts/deploy/cpanel/smoke.sh "$WEB_URL" "$API_URL"
+        run: bash scripts/deploy/cpanel/smoke.sh "$WEB_URL" "$API_URL" "$SHA"
       - name: Roll back
         if: failure() && steps.switch.outcome == 'success'
         run: ssh target "PHP_BIN='$PHP_BIN' bash ~/ledgerly/deploy/rollback.sh"

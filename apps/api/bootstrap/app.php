@@ -5,6 +5,7 @@ use App\Domain\Ledger\Exceptions\StaleDocument;
 use App\Domain\Tenancy\Http\ResolveCompany;
 use App\Http\Middleware\EnsureNotDemo;
 use App\Http\Middleware\Idempotency;
+use App\Http\Middleware\ReleaseHeader;
 use App\Http\Middleware\RunInTenantTransaction;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\IllegalTransition;
@@ -44,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
         }
         $middleware->throttleApi('api'); // named limiters: AppServiceProvider::boot
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(ReleaseHeader::class);   // /up names the release that answered (smoke.sh)
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Every API error is JSON (401, 403, 422 ...), whatever Accept header the client sent: no redirects.
