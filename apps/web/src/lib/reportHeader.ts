@@ -4,7 +4,8 @@ import { formatDay, type DateWords } from "./periods";
 /**
  * What every report says about itself, as QuickBooks' report header and footer do: whose books (company name, and the
  * legal name when it differs), which report, which period or date, any filter narrowing it; and at the foot the basis,
- * the currency, and when and by whom it was prepared. The screen, the printout and the CSV/Excel files say the same.
+ * the currency, and when it was prepared. Not by whom: who ran or exported a report is in the audit log, and a
+ * printout passed around should not carry a person's name. The screen, the printout and the CSV/Excel files say the same.
  */
 export interface ReportIdentity {
   company: string;
@@ -32,12 +33,12 @@ export function zoneLabel(now: Date, timeZone: string): string {
  * calendar, to the second, with the zone named so a printout read elsewhere is not misread (QuickBooks puts the same
  * at the foot of its reports).
  */
-export function preparedLabel(now: Date, timeZone: string, calendar: DateWords, by?: string | null): string {
+export function preparedLabel(now: Date, timeZone: string, calendar: DateWords): string {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "long", hour12: false })
     .formatToParts(now).map((p) => [p.type, p.value]));
   const iso = `${parts.year}-${parts.month}-${parts.day}`;
   const hour = parts.hour === "24" ? "00" : parts.hour;
-  return `Prepared ${parts.weekday}, ${formatDay(iso, calendar)}, ${hour}:${parts.minute}:${parts.second} ${zoneLabel(now, timeZone)}${by ? ` by ${by}` : ""}`;
+  return `Prepared ${parts.weekday}, ${formatDay(iso, calendar)}, ${hour}:${parts.minute}:${parts.second} ${zoneLabel(now, timeZone)}`;
 }
 
 /** The line under the report: basis and currency, then when it was prepared. */

@@ -1,6 +1,5 @@
 import { getCompanySettings, getShellContext } from "@/lib/data";
 import { footerLine, preparedLabel } from "@/lib/reportHeader";
-import { getSession } from "@/lib/session";
 
 /**
  * The top of every report, on screen and on paper, as QuickBooks heads its reports: the company's logo and name (and
@@ -27,10 +26,10 @@ export async function ReportHeader({ title, period, filters }: { title: string; 
   );
 }
 
-/** The foot of every report: the basis it is kept on, its currency, and when and by whom it was prepared. */
+/** The foot of every report: the basis it is kept on, its currency, and when it was prepared (not by whom). */
 export async function ReportFooter({ basis, currency }: { basis?: "accrual" | "cash" | null; currency?: string | null }) {
-  const [settings, session] = await Promise.all([getCompanySettings().catch(() => null), getSession()]);
-  const prepared = preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", { calendar: settings?.calendar ?? "gregorian", dateFormat: settings?.date_format }, session.name);
+  const settings = await getCompanySettings().catch(() => null);
+  const prepared = preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", { calendar: settings?.calendar ?? "gregorian", dateFormat: settings?.date_format });
   const line = footerLine({
     company: "", title: "", period: "", prepared,
     basis: basis === null ? null : basis ?? settings?.accounting_basis ?? "accrual",

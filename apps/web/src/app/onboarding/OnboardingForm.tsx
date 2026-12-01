@@ -3,7 +3,8 @@ import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useEffect, useRef, useState, startTransition } from "react";
 import { ActionForm } from "@/components/ActionForm";
-import { createCompany, resendVerification, saveOnboardingDraft } from "@/app/(auth)/actions";
+import { createCompany, resendVerification } from "@/app/(auth)/actions";
+import { DRAFT_MESSAGES, draftResult, type DraftResult } from "@/lib/onboardingDraftStatus";
 import { INDUSTRIES, countryOf, dialOf, taxIdOf } from "@/lib/countries";
 import { CountrySelect } from "@/components/CountrySelect";
 import { PhoneInput } from "@/components/PhoneInput";
@@ -21,7 +22,7 @@ type Draft = Record<string, string>;
 export function OnboardingForm({ organisation = null, draft = {}, email = null }: { organisation?: string | null; draft?: Draft; email?: string | null }) {
   const [state, formAction, pending] = useActionState(createCompany, undefined);
   const [resent, resend, resending] = useActionState(async () => resendVerification(), undefined);
-  const [saved, setSaved] = useState<"saving" | "saved" | "failed" | null>(null);
+  const [saved, setSaved] = useState<"saving" | DraftResult | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bad = (name: string) => Boolean(state?.fields?.[name]);
@@ -31,15 +32,22 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
   // Kept as typed, a moment after the last change, once the person has typed or clicked in this form. Changes the form
   // makes by itself (the phone's "+251 " filled in as it opens) never save: they would write the form as it was opened
   // over a newer copy kept from another tab or a moment earlier (30 Nov 2026).
+  // Once Create company is pressed nothing more is kept: that saves the form itself, and a save landing after it
+  // would put back the draft the new company has just cleared.
   const touched = useRef(false);
+  const sent = useRef(false);
   const touch = () => { touched.current = true; };
   const keep = () => {
-    if (!keeps || !form.current || !touched.current) return;
+    if (!keeps || !form.current || !touched.current || sent.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      if (!form.current) return;
+      if (!form.current || sent.current) return;
       setSaved("saving");
-      saveOnboardingDraft(new FormData(form.current)).then((ok) => setSaved(ok === null ? null : ok ? "saved" : "failed"), () => setSaved("failed"));
+      // A route, not a Server Function, so a tab open across a release still saves. Each answer is said as it is:
+      // only a request that never got through is called a connection problem.
+      fetch("/onboarding/draft", { method: "PUT", body: new FormData(form.current), credentials: "same-origin" })
+        .then((res) => draftResult(res.status), () => "offline" as const)
+        .then((result) => { if (!sent.current) setSaved(result === "signed_out" ? null : result); });
     }, 800);
   };
   useEffect(() => {
@@ -65,7 +73,7 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
       onChange={(e) => { if (e.nativeEvent.isTrusted) touch(); keep(); }}
       onKeyDownCapture={touch} onPointerDownCapture={touch} onPasteCapture={touch}
       // Sending saves the form itself (createCompany): a save still waiting would only repeat it.
-      onSubmitCapture={() => { if (timer.current) clearTimeout(timer.current); }}>
+      onSubmitCapture={() => { sent.current = true; if (timer.current) clearTimeout(timer.current); setSaved(null); }}>
       {unconfirmed ? (
         // The company is made once the email address is confirmed (SECURITY.md S3). The form stays as it is.
         <div role="status" className="mb-5 rounded-xl border border-[#f3d38a] bg-[#fffaeb] px-4 py-3.5 text-[14px] leading-relaxed text-ink">
@@ -148,9 +156,9 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
         <button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>
           {pending ? "Setting up your books…" : "Create company"}
         </button>
-        {keeps && saved && (
-          <span role="status" className={`text-[13px] ${saved === "failed" ? "text-bad" : "text-muted"}`}>
-            {saved === "saving" ? "Saving…" : saved === "saved" ? "Saved. You can come back to it any time." : "Not saved: check your connection."}
+        {keeps && saved && saved !== "signed_out" && !pending && (
+          <span role="status" className={`text-[13px] ${saved === "saving" || saved === "saved" ? "text-muted" : "text-bad"}`}>
+            {saved === "saving" ? "Saving…" : DRAFT_MESSAGES[saved]}
           </span>
         )}
       </div>
