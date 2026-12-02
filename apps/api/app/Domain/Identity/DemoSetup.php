@@ -85,6 +85,7 @@ final class DemoSetup
         $this->addSupplierCredit($db, $company, $say);
         $this->addInventory($db, $company, $say);
         $this->addStatement($db, $company, $say);
+        $this->addPlans($db, $company, $say);
     }
 
     /**
@@ -399,6 +400,80 @@ final class DemoSetup
     }
 
     /** Sample books inside the current fiscal year: opening balances, customers, invoices in every state, payments. */
+    /**
+     * What a business plans before it posts, as QuickBooks' sample company has it: a quote and a sales order, a
+     * purchase order, a cash sale, a wholesale price list, a monthly recurring journal, a supplier payment scheduled for
+     * next week, an expense claim, a purchase request, and a budget for the year. Added once, to a demo company with no
+     * budget yet.
+     */
+    private function addPlans(ConnectionInterface $owner, string $company, callable $say): void
+    {
+        if ($owner->table('budgets')->where('company_id', $company)->exists()) {
+            return;
+        }
+        $user = $this->sampleUser($owner);
+        $this->token = $user->createToken('demo-setup', ['*'], now()->addMinutes(30))->plainTextToken;
+        $this->company = $company;
+
+        try {
+            $today = new DateTimeImmutable('today');
+            $day = $this->dayIn($today, (new FiscalCalendar('gregorian', 7))->yearContaining($today)['start']);
+            $accounts = collect($this->call('GET', 'accounts')['data']);
+            $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
+            $vat = collect($this->call('GET', 'tax-rates')['data'])->firstWhere('code', 'VAT15')['id'];
+            $customers = collect($this->call('GET', 'customers')['data']);
+            $suppliers = collect($this->call('GET', 'suppliers')['data']);
+            $customer = fn (string $name): string => $customers->firstWhere('name', $name)['id'];
+            $supplier = fn (string $name): string => $suppliers->firstWhere('name', $name)['id'];
+            $line = fn (string $what, string $qty, string $price, string $acc) => [
+                'description' => $what, 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $account($acc), 'tax_rate_id' => $vat,
+            ];
+
+            // Sales: a quote for a new hotel order, an order from the supermarket, and a cash sale over the counter.
+            $this->call('POST', 'quotes', ['contact_id' => $customer('Sheger Grand Hotel'), 'issue_date' => $day(0.85), 'currency' => 'ETB',
+                'lines' => [$line('Roasted coffee, Yirgacheffe 1 kg (monthly supply)', '50', '1100', '4000')]]);
+            $this->call('POST', 'sales-orders', ['contact_id' => $customer('Ethio Retail Supermarkets'), 'issue_date' => $day(0.9), 'currency' => 'ETB',
+                'lines' => [$line('Ground coffee 500 g', '200', '320', '4000')]]);
+            $this->call('POST', 'sales-receipts', ['contact_id' => $customer('Tomoca Café Bole'), 'paid_from_account_id' => $account('1100'), 'payment_method' => 'cash',
+                'issue_date' => $day(0.92), 'currency' => 'ETB', 'lines' => [$line('Roasted coffee, Yirgacheffe 1 kg', '5', '1150', '4000')]]);
+            $this->call('POST', 'price-lists', ['name' => 'Wholesale', 'notes' => 'Cafes and hotels buying 20 kg or more a month']);
+
+            // Purchases: an order for packaging, a request for cups from the shop, and the telephone bill paid next week.
+            $this->call('POST', 'purchase-orders', ['contact_id' => $supplier('Addis Packaging PLC'), 'issue_date' => $day(0.88), 'currency' => 'ETB', 'reference' => 'PO-REQ-88',
+                'lines' => [$line('Coffee bags, 500 g, printed', '3000', '9', '6800')]]);
+            $this->call('POST', 'purchase-requisitions', ['reason' => 'Takeaway cups for the Hawassa shop',
+                'lines' => [['description' => 'Paper cups, box of 1,000', 'quantity' => '4', 'estimated_price' => '350'], ['description' => 'Napkins, pack of 500', 'quantity' => '10']]]);
+            $issued = $day(0.93);
+            $bill = $this->call('POST', 'bills', ['contact_id' => $supplier('Ethio Telecom'), 'issue_date' => $issued, 'reference' => 'ET-8901177', 'currency' => 'ETB',
+                'due_date' => (new DateTimeImmutable($issued))->modify('+15 days')->format('Y-m-d'), 'lines' => [$line('Internet and phone lines', '1', '3200', '6300')]])['id'];
+            $this->call('POST', "bills/{$bill}/approve");
+            $this->call('POST', 'scheduled-payments', ['contact_id' => $supplier('Ethio Telecom'), 'account_id' => $account('1100'), 'currency' => 'ETB',
+                'pay_on' => $today->modify('+7 days')->format('Y-m-d'), 'method' => 'bank_transfer', 'bills' => [['bill_id' => $bill, 'amount' => '3680.00']]]);
+            $this->call('POST', 'expense-claims', ['issue_date' => $day(0.94), 'notes' => 'Visit to the Sidama washing stations', 'lines' => [
+                ['description' => 'Bus to Hawassa and back', 'amount' => '900', 'account_id' => $account('6400')],
+                ['description' => 'Lunch with the cooperative', 'amount' => '640', 'account_id' => $account('6400')],
+            ]]);
+
+            // The books: warehouse rent accrued each month, and a budget for the year.
+            $this->call('POST', 'recurring-journals', ['name' => 'Warehouse rent', 'memo' => 'Warehouse rent for the month', 'frequency' => 'monthly',
+                'next_on' => $today->modify('first day of next month')->format('Y-m-d'), 'ends_on' => null,
+                'lines' => [['account_id' => $account('6100'), 'debit' => '25000.00'], ['account_id' => $account('1100'), 'credit' => '25000.00']]]);
+            $year = $this->call('GET', 'budgets')['years'][1];
+            $budget = $this->call('POST', 'budgets', ['name' => "Budget {$year['label']}", 'fiscal_year_start' => $year['start']])['id'];
+            $every = fn (string $amount) => array_fill(0, 12, $amount);
+            $this->call('PUT', "budgets/{$budget}", ['lines' => [
+                ['account_id' => $account('4000'), 'amounts' => $every('150000.00')],
+                ['account_id' => $account('4100'), 'amounts' => $every('12000.00')],
+                ['account_id' => $account('5000'), 'amounts' => $every('70000.00')],
+                ['account_id' => $account('6100'), 'amounts' => $every('25000.00')],
+                ['account_id' => $account('6300'), 'amounts' => $every('3500.00')],
+            ]]);
+        } finally {
+            $user->tokens()->where('name', 'demo-setup')->delete();
+        }
+        $say('Added the demo quote, orders, cash sale, plans and budget.');
+    }
+
     private function books(DateTimeImmutable $today, DateTimeImmutable $fiscalStart): void
     {
         $day = $this->dayIn($today, $fiscalStart);
