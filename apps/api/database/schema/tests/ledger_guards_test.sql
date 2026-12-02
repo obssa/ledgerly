@@ -6187,6 +6187,90 @@ BEGIN
   RAISE NOTICE 'PASS T153 a supplier''s bill number is one of a kind per supplier';
 END $$;
 
+-- T154: budgets (119). A budget's lines are income or expense accounts of the company, periods 1 to 12, one amount
+-- each; a subdivided budget's lines name a dimension of its kind, an undivided one's none; a budget keeps its year and
+-- subdivision, and its name is one of a kind in any case. Company B sees none of A's and cannot add lines to it. Rolled back.
+DO $$
+DECLARE
+  bud uuid;
+  by_class uuid;
+  rent uuid;
+  cls uuid;
+  loc uuid;
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO accounts (company_id, code, name, type) VALUES (app_company_id(), '6154', 'Rent T154', 'expense') RETURNING id INTO rent;
+    INSERT INTO dimensions (company_id, kind, code, name) VALUES (app_company_id(), 'class', 'T154C', 'Class T154') RETURNING id INTO cls;
+    INSERT INTO dimensions (company_id, kind, code, name) VALUES (app_company_id(), 'location', 'T154L', 'Location T154') RETURNING id INTO loc;
+    INSERT INTO budgets (company_id, name, fiscal_year_start) VALUES (app_company_id(), 'Plan T154', '2027-07-01') RETURNING id INTO bud;
+    INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES
+      (app_company_id(), bud, '00000000-0000-0000-0000-000000000a40', 1, 1000), (app_company_id(), bud, rent, 1, 400), (app_company_id(), bud, rent, 12, 400);
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES (app_company_id(), bud, '00000000-0000-0000-0000-000000000a11', 1, 5);
+      RAISE EXCEPTION 'FAIL T154a: a budget took a balance sheet account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES (app_company_id(), bud, rent, 13, 5);
+      RAISE EXCEPTION 'FAIL T154b: a budget took a thirteenth period';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES (app_company_id(), bud, rent, 1, 5);
+      RAISE EXCEPTION 'FAIL T154c: an account had two amounts for one period';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES (app_company_id(), bud, rent, 2, 0);
+      RAISE EXCEPTION 'FAIL T154d: a zero was stored';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, dimension_id, period, amount) VALUES (app_company_id(), bud, rent, cls, 2, 5);
+      RAISE EXCEPTION 'FAIL T154e: a line of an undivided budget named a class';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO budgets (company_id, name, fiscal_year_start, subdivide) VALUES (app_company_id(), 'By class T154', '2027-07-01', 'class') RETURNING id INTO by_class;
+    INSERT INTO budget_lines (company_id, budget_id, account_id, dimension_id, period, amount) VALUES (app_company_id(), by_class, rent, cls, 1, 300);
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES (app_company_id(), by_class, rent, 2, 5);
+      RAISE EXCEPTION 'FAIL T154f: a line of a budget by class named no class';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, dimension_id, period, amount) VALUES (app_company_id(), by_class, rent, loc, 2, 5);
+      RAISE EXCEPTION 'FAIL T154g: a line of a budget by class named a location';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE budgets SET subdivide = 'location' WHERE id = by_class;
+      RAISE EXCEPTION 'FAIL T154h: a budget changed its subdivision';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE budgets SET fiscal_year_start = '2028-07-01' WHERE id = bud;
+      RAISE EXCEPTION 'FAIL T154i: a budget changed its fiscal year';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE budgets SET name = 'Plan T154 (revised)' WHERE id = bud;
+    BEGIN
+      INSERT INTO budgets (company_id, name, fiscal_year_start) VALUES (app_company_id(), ' plan t154 (REVISED) ', '2028-07-01');
+      RAISE EXCEPTION 'FAIL T154j: two budgets took one name';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    -- Company B sees none of it and cannot add a line to A's budget.
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+    SELECT count(*) INTO n FROM budgets;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T154k: company B sees company A''s budgets'; END IF;
+    SELECT count(*) INTO n FROM budget_lines;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T154l: company B sees company A''s budget lines'; END IF;
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES (app_company_id(), bud, rent, 3, 5);
+      RAISE EXCEPTION 'FAIL T154m: company B added a line to company A''s budget';
+    EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO budget_lines (company_id, budget_id, account_id, period, amount) VALUES ('00000000-0000-0000-0000-00000000000a', bud, rent, 3, 5);
+      RAISE EXCEPTION 'FAIL T154n: company B wrote a line as company A';
+    EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+    RAISE EXCEPTION 'T154 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T154 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T154 budgets are of the company''s income and expense accounts, one amount per period, kept to their year and subdivision';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

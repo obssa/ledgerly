@@ -566,6 +566,12 @@ Route::prefix('v1')->group(function () {
             Route::get('reports/ap-ageing', [LedgerController::class, 'apAgeing']);
             Route::get('reports/profit-and-loss', [LedgerController::class, 'profitAndLoss']);
             Route::get('reports/profit-and-loss/columns', [LedgerController::class, 'profitAndLossColumns']);   // Display columns by
+            Route::get('reports/budget-vs-actuals', [\App\Http\Controllers\BudgetController::class, 'vsActuals']);   // 119
+            Route::get('budgets', [\App\Http\Controllers\BudgetController::class, 'index']);   // 119: QuickBooks' Budgeting
+            Route::post('budgets', [\App\Http\Controllers\BudgetController::class, 'store']);
+            Route::get('budgets/{budget}', [\App\Http\Controllers\BudgetController::class, 'show'])->whereUuid('budget');
+            Route::put('budgets/{budget}', [\App\Http\Controllers\BudgetController::class, 'update'])->whereUuid('budget');
+            Route::delete('budgets/{budget}', [\App\Http\Controllers\BudgetController::class, 'destroy'])->whereUuid('budget');
             Route::get('reports/cash-flow', [FinancialStatementController::class, 'cashFlow']);
             Route::get('reports/cash-forecast', [FinancialStatementController::class, 'cashForecast']);
             Route::get('reports/kpis', [FinancialStatementController::class, 'kpis']);
