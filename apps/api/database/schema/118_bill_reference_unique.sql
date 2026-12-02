@@ -34,6 +34,7 @@ END $$;
 CREATE TRIGGER documents_bill_reference BEFORE INSERT OR UPDATE OF reference, contact_id ON documents
     FOR EACH ROW EXECUTE FUNCTION bills_reference_one_of_a_kind();
 
--- The lookup above, and the bill form's check as the number is typed.
-CREATE INDEX documents_bill_reference_idx ON documents (company_id, contact_id, lower(btrim(reference)))
+-- The lookup above, and the bill form's check as the number is typed, case-blind (019's documents_bill_reference_idx
+-- compares the exact text).
+CREATE INDEX documents_bill_reference_ci_idx ON documents (company_id, contact_id, lower(btrim(reference)))
     WHERE type = 'bill' AND status <> 'void' AND reference IS NOT NULL;
