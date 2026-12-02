@@ -29,7 +29,7 @@ final class StockReportTest extends TestCase
 
         // Roasted coffee: 20 at 50.00 (2 Nov, the fixtures), 10 bought at 60.00 (8 Nov), 12 sold (9 Nov) at the average 53.33,
         // 3 moved to the van (10 Nov). Green beans: 5 at 100.00 (2 Nov), never sold.
-        $bill = $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-08', 'currency' => 'ETB', 'warehouse_id' => $this->c['store'],
+        $bill = $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-08', 'currency' => 'ETB', 'reference' => 'RC-10', 'warehouse_id' => $this->c['store'],
             'lines' => [['description' => 'Roasted coffee', 'quantity' => '10', 'unit_price' => '60', 'account_id' => $this->c['rent'], 'item_id' => $this->c['stock_item']]]], $this->h)
             ->assertCreated()->json('id');
         $this->postJson("/api/v1/bills/{$bill}/approve", [], $this->h)->assertOk();

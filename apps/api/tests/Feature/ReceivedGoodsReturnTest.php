@@ -37,6 +37,7 @@ final class ReceivedGoodsReturnTest extends TestCase
         $this->postJson("/api/v1/purchase-orders/{$po['id']}/receive", ['received_on' => '2026-11-12', 'lines' => [['line_id' => $po['lines'][0]['id'], 'quantity' => '6']]], $h)
             ->assertCreated();
         $bill = $this->postJson("/api/v1/purchase-orders/{$po['id']}/bill", [], $h)->assertCreated()->json('id');
+        $this->owner()->table('documents')->where('id', $bill)->update(['reference' => 'BAGS-12']);   // the supplier's bill no., required to post (118)
         $this->postJson("/api/v1/bills/{$bill}/approve", [], $h)->assertOk();
         $this->assertSame('26.00', $bags());
 

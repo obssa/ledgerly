@@ -313,6 +313,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/goods-receipts/{goodsReceipt}/void' => 'inventory.receive',
         'GET api/v1/bills' => 'bills.view',
         'POST api/v1/bills' => 'bills.create',
+        'GET api/v1/bills/reference-check' => 'bills.create',
         'GET api/v1/bills/{bill}' => 'bills.view',
         'PUT api/v1/bills/{bill}' => 'bills.create',   // a draft, as here; a posted bill asks for transactions.edit
         'POST api/v1/bills/{bill}/submit' => 'bills.create',

@@ -81,6 +81,11 @@ final class RenumberDocument
             }
         }
 
+        if ($document->type === 'bill') {
+            // One of a kind per supplier, as when the bill was entered.
+            app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $document->contact_id, $to, $document->getKey(), field: 'number');
+        }
+
         $company = $this->current->get();
         $closedUntil = $company->books_closed_until?->format('Y-m-d');
         if ($closedUntil !== null && $document->issue_date->format('Y-m-d') <= $closedUntil && ! $membership->can('periods.reopen')) {

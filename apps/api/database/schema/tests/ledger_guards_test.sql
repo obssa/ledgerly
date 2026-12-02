@@ -6144,6 +6144,49 @@ BEGIN
   RAISE NOTICE 'PASS T152 a posted number changes only with its version saved, and nothing else with it';
 END $$;
 
+-- T153: no two live bills of one supplier share the supplier's bill number, case and spaces aside; another supplier
+-- may use it (118). Company A's suppliers c7 and c8, as f1. Rolled back.
+DO $$
+DECLARE
+  c7 constant uuid := '00000000-0000-0000-0000-0000000000c7';
+  c8 constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  other_bill uuid;
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, reference) VALUES (app_company_id(), 'bill', c8, '2027-06-30', 'ETB', 'T153-A');
+    -- The same number again, in other case and with spaces: refused.
+    BEGIN
+      INSERT INTO documents (company_id, type, contact_id, issue_date, currency, reference) VALUES (app_company_id(), 'bill', c8, '2027-06-30', 'ETB', ' t153-a ');
+      RAISE EXCEPTION 'FAIL T153a: a second bill of the supplier took the same bill number';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    -- Another supplier may have its own bill T153-A.
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, reference) VALUES (app_company_id(), 'bill', c7, '2027-06-30', 'ETB', 'T153-A');
+    -- A bill changed to a number the supplier already has: refused; the suggested suffix is free.
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, reference) VALUES (app_company_id(), 'bill', c8, '2027-06-30', 'ETB', 'T153-B')
+      RETURNING id INTO other_bill;
+    BEGIN
+      UPDATE documents SET reference = 'T153-A' WHERE id = other_bill;
+      RAISE EXCEPTION 'FAIL T153b: a bill was changed to a bill number the supplier already has';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    UPDATE documents SET reference = 'T153-A-2' WHERE id = other_bill;
+    -- Moved to the supplier that already has the number: refused.
+    BEGIN
+      UPDATE documents SET contact_id = c7, reference = 'T153-A' WHERE id = other_bill;
+      RAISE EXCEPTION 'FAIL T153c: a bill moved to a supplier that already has its number';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    -- Company B does not see company A's bills.
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+    SELECT count(*) INTO n FROM documents WHERE reference ILIKE 'T153-%';
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T153d: company B sees company A''s bills'; END IF;
+    RAISE EXCEPTION 'T153 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T153 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T153 a supplier''s bill number is one of a kind per supplier';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

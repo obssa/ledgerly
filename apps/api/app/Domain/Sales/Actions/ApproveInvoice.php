@@ -81,6 +81,12 @@ final class ApproveInvoice
                 app(SaveInvoiceDraft::class)->assertCreditable($original, (string) $invoice->total, $invoice);
             }
 
+            // A supplier bill posts with the supplier's bill number, one of a kind per supplier: a bill made from a
+            // purchase order, or saved before 118, may not have one yet.
+            if ($invoice->type === 'bill') {
+                app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $invoice->contact_id, $invoice->reference, $invoice->getKey(), $invoice->claimed_by === null);
+            }
+
             // Saved before 108 without a number (numbers were given at posting then): it takes the next one now.
             if ($invoice->number === null) {
                 if (! $this->numbers->isAutomatic($company->getKey(), $invoice->type)) {

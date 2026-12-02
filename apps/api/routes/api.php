@@ -409,6 +409,7 @@ Route::prefix('v1')->group(function () {
             Route::get('purchase-orders/{purchaseOrder}/history', [PurchaseOrderController::class, 'history']);
             Route::get('bills', [BillController::class, 'index']);
             Route::post('bills', [BillController::class, 'store']);
+            Route::get('bills/reference-check', [BillController::class, 'referenceCheck']);
             Route::get('bills/{bill}', [BillController::class, 'show']);
             Route::put('bills/{bill}', [BillController::class, 'update']);
             Route::post('bills/{bill}/submit', [BillController::class, 'submit']);

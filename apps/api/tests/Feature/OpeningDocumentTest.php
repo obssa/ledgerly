@@ -64,6 +64,9 @@ final class OpeningDocumentTest extends TestCase
         $this->assertSame('4000.00', (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $bill['journal_entry_id'], 'account_id' => $account('accounts_payable')])->value('credit'));
         $this->getJson('/api/v1/opening-balances', $h)->assertOk()->assertJsonCount(2, 'documents')
             ->assertJsonPath('documents.0.type', 'bill')->assertJsonPath('documents.1.number', 'OLD-17')->assertJsonPath('documents.1.contact.name', 'Kaldi Cafe');
+        // The supplier's bill number once per supplier, as on any bill (118).
+        $this->postJson('/api/v1/opening-balances/bills', ['contact_id' => $supplier, 'reference' => 'ap-55', 'issue_date' => '2026-06-21', 'currency' => 'ETB', 'amount' => '10'], $h)
+            ->assertUnprocessable()->assertJsonValidationErrors('reference');
 
         // Paid like any other invoice; corrected by voiding, never by an edit.
         $this->putJson("/api/v1/invoices/{$made['id']}", ['contact_id' => $customer, 'issue_date' => '2026-06-10', 'currency' => 'ETB', 'reason' => 'Wrong amount',

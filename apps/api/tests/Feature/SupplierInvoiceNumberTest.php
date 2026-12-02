@@ -75,11 +75,14 @@ final class SupplierInvoiceNumberTest extends TestCase
         $this->assertSame('EEU-77', $bill->json('reference'));
         $this->assertMatchesRegularExpression('/^BILL-/', (string) $bill->json('number'));
 
-        // Even a company that numbered bills from a book: no number is asked for, ours is still given in sequence.
+        // Even a company that numbered bills from a book: no number of ours is asked for, it is still given in sequence.
         $this->putJson('/api/v1/numbering', ['doc_type' => 'bill', 'mode' => 'manual', 'prefix' => 'BILL-', 'include_year' => true, 'padding' => 4], $h)->assertOk();
-        $next = $this->postJson('/api/v1/bills', $body(null), $h)->assertCreated();
+        $next = $this->postJson('/api/v1/bills', $body('EEU-78'), $h)->assertCreated();
         $this->assertNotNull($next->json('number'));
         $this->assertNotSame($bill->json('number'), $next->json('number'));
-        $this->assertNull($next->json('reference'));
+        $this->assertSame('EEU-78', $next->json('reference'));
+
+        // The supplier's Bill no. itself is required (118).
+        $this->postJson('/api/v1/bills', $body(null), $h)->assertUnprocessable()->assertJsonValidationErrors('reference');
     }
 }

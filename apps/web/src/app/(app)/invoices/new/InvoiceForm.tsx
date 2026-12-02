@@ -15,7 +15,7 @@ import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
 import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase, toString } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { createBill } from "../../bills/actions";
+import { checkBillNumber, createBill } from "../../bills/actions";
 import { createExpense } from "../../expenses/actions";
 import { createSalesReceipt } from "../../sales-receipts/actions";
 import { createInvoice } from "../actions";
@@ -577,7 +577,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                 <Field name="tracking_number" label="Tracking no." defaultValue={draft?.tracking_number ?? ""} invalid={bad("tracking_number")} />
               </>
             )}
-            {kind === "bill" && <Field name="reference" label="Bill no." hint="The supplier's invoice number, as printed on it (optional)" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
+            {kind === "bill" && <BillNumberField supplierId={customerId} billId={draft?.id} defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
             {onTheSpot && (
               <>
                 {kind === "expense"
@@ -1051,6 +1051,52 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
         </div>
       </div>
     </form>
+  );
+}
+
+/**
+ * The supplier's bill number (QuickBooks' Bill no.): required, and used once per supplier (118). Checked as it is
+ * typed; when the supplier already has a bill with it, the number to use instead ("1234-2") is one click away. Kept
+ * uncontrolled, so the browser's saved draft (useFormDraft) can put it back; saving checks again on the server.
+ */
+function BillNumberField({ supplierId, billId, defaultValue, invalid }: { supplierId: string; billId?: string; defaultValue: string; invalid?: boolean }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(defaultValue);
+  const [answer, setAnswer] = useState<{ key: string; message: string; suggestion: string } | null>(null);
+  const key = `${supplierId}|${typed.trim().toLowerCase()}`;
+  useEffect(() => {
+    const reference = typed.trim();
+    if (!supplierId || reference === "") return;
+    let gone = false;
+    const timer = setTimeout(async () => {
+      const check = await checkBillNumber(supplierId, reference, billId);
+      if (gone) return;
+      setAnswer(check && !check.free && check.suggestion ? { key, message: check.message ?? "", suggestion: check.suggestion } : null);
+    }, 400);
+    return () => { gone = true; clearTimeout(timer); };
+  }, [supplierId, typed, billId, key]);
+  const clash = answer?.key === key ? answer : null;
+  const use = (n: string) => {
+    if (input.current) { input.current.value = n; input.current.focus(); }
+    setTyped(n);
+  };
+  const flagged = invalid || clash !== null;
+
+  return (
+    <div>
+      <label className="field-label" htmlFor="reference">Bill no. <span className="text-bad">*</span></label>
+      <input ref={input} className={`field ${flagged ? "!border-bad" : ""}`} id="reference" name="reference" defaultValue={defaultValue} required maxLength={60}
+        aria-invalid={flagged || undefined} aria-describedby="reference-hint"
+        onInput={(e) => setTyped(e.currentTarget.value)} onBlur={(e) => setTyped(e.currentTarget.value)} />
+      {clash ? (
+        <div id="reference-hint" role="alert" className="mt-1.5 text-[13px] text-bad">
+          <p>{clash.message}</p>
+          <button type="button" className="btn mt-1.5" onClick={() => use(clash.suggestion)}>Use {clash.suggestion}</button>
+        </div>
+      ) : (
+        <p id="reference-hint" className="mt-1.5 text-[13px] text-muted">The supplier&apos;s invoice number, as printed on it. Each is entered once per supplier.</p>
+      )}
+    </div>
   );
 }
 

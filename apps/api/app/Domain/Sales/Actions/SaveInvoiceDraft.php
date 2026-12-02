@@ -93,6 +93,11 @@ final class SaveInvoiceDraft
 
             $document ??= new Document(['type' => $type, 'created_by' => $userId, 'original_document_id' => $original?->getKey()]);
             $document->fill($calc['header']);
+            if ($type === 'bill') {
+                // The supplier's bill number, one of a kind per supplier; required on the form (SaveBillRequest) and at
+                // approval, not here, so a bill made from a purchase order or a staff claim can be saved first.
+                app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $document->contact_id, $document->reference, $document->getKey(), required: false);
+            }
             if (in_array($type, ['credit_note', 'vendor_credit'], true) && array_key_exists('restock', $data)) {
                 $document->restock = (bool) $data['restock'];   // the goods came back into stock (058), or went back to the supplier (059)
             }

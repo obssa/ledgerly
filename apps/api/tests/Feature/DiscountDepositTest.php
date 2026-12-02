@@ -64,7 +64,7 @@ final class DiscountDepositTest extends TestCase
         $this->assertSame('900.00', collect($sheet->json('sales.documents'))->firstWhere('id', $saved->json('id'))['taxable']);
 
         // A bill takes no discount.
-        $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-12', 'currency' => 'ETB', 'discount_type' => 'percent', 'discount_value' => '10',
+        $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-12', 'currency' => 'ETB', 'reference' => 'SACK-1', 'discount_type' => 'percent', 'discount_value' => '10',
             'lines' => [['description' => 'Sacks', 'quantity' => '1', 'unit_price' => '100', 'account_id' => $this->c['rent']]]], $this->h)
             ->assertCreated()->assertJsonPath('discount_total', '0.00')->assertJsonPath('total', '100.00');
     }
