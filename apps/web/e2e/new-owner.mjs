@@ -28,10 +28,21 @@ page.setDefaultTimeout(Number(process.env.WAIT_MS ?? 60_000));
 page.on("pageerror", (e) => problems.push(`page error on ${path()}: ${String(e).slice(0, 200)}`));
 // Every page load and in-app navigation, by address: a loop shows as the same address over and over.
 const loads = [];
+const started = Date.now();
 page.on("request", (r) => {
   const u = new URL(r.url());
   if (u.origin !== new URL(base).origin || u.pathname.startsWith("/_next/")) return;
-  if (r.resourceType() === "document" || r.headers()["rsc"]) loads.push({ at: Date.now(), path: u.pathname });
+  const kind = r.resourceType() === "document" ? "page" : r.headers()["next-router-prefetch"] ? "prefetch" : r.headers()["rsc"] ? "rsc" : r.method() === "POST" ? "action" : null;
+  if (kind) loads.push({ at: Date.now(), path: u.pathname, kind, method: r.method() });
+});
+// What the browser said and where it went, for the report when a step fails (an intermittent stop after "I have
+// saved them", 2 Dec 2026, left no trace in the server logs).
+const said = [];
+page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") said.push(`${m.type()}: ${m.text().slice(0, 200)}`); });
+page.on("framenavigated", (f) => { if (f === page.mainFrame()) said.push(`at ${((Date.now() - started) / 1000).toFixed(1)}s now on ${new URL(f.url()).pathname}`); });
+page.on("response", (r) => {
+  const u = new URL(r.url());
+  if (u.origin === new URL(base).origin && !u.pathname.startsWith("/_next/static") && (r.status() >= 300)) said.push(`${r.status()} ${r.request().method()} ${u.pathname}${r.headers()["location"] ? ` -> ${r.headers()["location"]}` : ""}`);
 });
 const path = () => new URL(page.url()).pathname;
 
@@ -39,7 +50,7 @@ const path = () => new URL(page.url()).pathname;
 async function settled(label, most = 3) {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1500);
-  const recent = loads.filter((l) => l.at > Date.now() - 15_000 && l.path === path()).length;
+  const recent = loads.filter((l) => l.at > Date.now() - 15_000 && l.path === path() && l.kind !== "action").length;
   if (recent > most) problems.push(`${label}: ${path()} loaded ${recent} times in 15 seconds (a redirect loop)`);
   if (await page.getByText("This page didn't load").count()) problems.push(`${label}: error page on ${path()}`);
 }
@@ -122,6 +133,10 @@ try {
 } catch (error) {
   const shown = await page.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
   problems.push(`stopped on ${path()} after "${steps.at(-1) ?? "start"}": ${String(error).split("\n")[0]}${shown.length ? ` (the page says: ${shown.join(" | ").slice(0, 300)})` : ""}`);
+  const last = loads.filter((l) => l.at > Date.now() - 90_000).map((l) => `${((l.at - started) / 1000).toFixed(1)}s ${l.kind} ${l.method} ${l.path}`);
+  console.error(`\nRequests in the last 90 seconds:\n  ${last.join("\n  ") || "none"}`);
+  console.error(`\nThe browser said, and where it went:\n  ${said.slice(-40).join("\n  ") || "nothing"}`);
+  await page.screenshot({ path: "journey-failure.png", fullPage: true }).catch(() => {});
 } finally {
   await browser.close();
 }
