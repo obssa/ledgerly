@@ -68,7 +68,8 @@ final class DemoLoginTest extends TestCase
         $this->assertCount(7, $invoices, 'six posted invoices and a draft');
         $this->withToken($token)->getJson('/api/v1/credit-notes', $h)->assertOk()->assertJsonCount(1, 'data');
         $bills = collect($this->withToken($token)->getJson('/api/v1/bills', $h)->assertOk()->json('data'));
-        $this->assertSame(['awaiting_approval', 'paid', 'part_paid', 'part_paid'], $bills->pluck('status')->sort()->values()->all(), 'suppliers, bills, payments made and a credit too');
+        // The bills of the sample, a telephone bill to be paid next week (scheduled), and an expense claim being written (083: a claim is a bill).
+        $this->assertSame(['awaiting_approval', 'draft', 'paid', 'part_paid', 'part_paid', 'posted'], $bills->pluck('status')->sort()->values()->all(), 'suppliers, bills, payments made and a credit too');
         $this->withToken($token)->getJson('/api/v1/payments-made', $h)->assertOk()->assertJsonCount(2, 'data');
         $this->withToken($token)->getJson('/api/v1/expenses', $h)->assertOk()->assertJsonCount(2, 'data');
         $this->withToken($token)->getJson('/api/v1/supplier-credits', $h)->assertOk()->assertJsonPath('data.0.status', 'paid');
