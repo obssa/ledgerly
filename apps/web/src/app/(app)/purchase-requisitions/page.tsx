@@ -26,6 +26,7 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/pur
           {list.can.see_all ? " You see every request." : " You see your own requests."}
         </p>
         {list.data.length === 0 ? <p className="text-sm text-muted">No requests yet.</p> : (
+          <div className="relative overflow-x-auto">
           <table className="tbl">
             <thead><tr><th scope="col">Date</th><th scope="col">Requested by</th><th scope="col">Description</th><th scope="col">Needed by</th><th scope="col">Status</th></tr></thead>
             <tbody>
@@ -40,6 +41,7 @@ export default async function RequisitionsPage({ searchParams }: PageProps<"/pur
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </Card>
     </>

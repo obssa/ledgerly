@@ -33,6 +33,7 @@ export default async function ExpenseClaimsPage({ searchParams }: PageProps<"/ex
         {claims.data.length === 0 ? (
           <p className="text-sm text-muted">No claims yet.</p>
         ) : (
+          <div className="relative overflow-x-auto">
           <table className="tbl">
             <thead><tr><th scope="col">Date</th><th scope="col">Employee</th><th scope="col">Description</th><th scope="col">Status</th><th scope="col" className="!text-right">Amount</th></tr></thead>
             <tbody>
@@ -47,6 +48,7 @@ export default async function ExpenseClaimsPage({ searchParams }: PageProps<"/ex
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </Card>
     </>
