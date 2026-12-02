@@ -133,7 +133,10 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   const onTheSpot = kind === "expense" || kind === "sales_receipt";   // paid at once, from or into a money account
   const today = todayIn();
   const firstRate = options.taxRates[0]?.id ?? "";
-  const firstAccount = options.accounts[0]?.id ?? "";
+  const anyAccount = options.accounts[0]?.id ?? "";
+  // What a bill, expense or purchase order is for starts blank, as QuickBooks' category lines do (the first of the
+  // chart was "1400 Prepaid expenses"); the supplier's usual expense account fills it when one is chosen.
+  const firstAccount = kind === "bill" || kind === "expense" || purchase ? "" : anyAccount;
 
   const [customerId, setCustomerId] = useState(draft?.contact.id ?? "");
   // QuickBooks' "+ Add new": customers (or suppliers), products or services and accounts added from the form join its lists.
@@ -388,7 +391,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
     setScanned(null);
     const item = items.find((i) => i.id === hit.itemId)!;
     const price = priceIn(item, hit.unitId ?? "") ?? "";
-    const account = item.account_id && accounts.some((a) => a.id === item.account_id) ? item.account_id : firstAccount;
+    const account = item.account_id && accounts.some((a) => a.id === item.account_id) ? item.account_id : firstAccount || anyAccount;
     setLines((ls) => {
       const same = ls.find((l) => l.itemId === hit.itemId && (l.unitId || "") === (hit.unitId ?? ""));
       if (same) return ls.map((l) => (l.key === same.key ? { ...l, quantity: String(Number(plain(l.quantity) || "0") + 1) } : l));
@@ -611,7 +614,8 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
               </div>
             )}
             <div>
-              <label className="field-label" htmlFor="issue_date">Issue date</label>
+              <label className="field-label" htmlFor="issue_date">{({ invoice: "Invoice date", bill: "Bill date", expense: "Payment date", sales_receipt: "Sale date", quote: "Quote date",
+                sales_order: "Order date", purchase_order: "Order date" } as Record<string, string>)[kind] ?? "Date"}</label>
               <DateInput className={`field ${bad("issue_date") ? "!border-bad" : ""}`} id="issue_date" name="issue_date" value={issueDate} required onValue={(v) => {
                 setIssueDate(v);
                 if (termed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(v)) setDue(dueBy(v, termId, customerId));
@@ -642,7 +646,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
               </div>
             )}
             {!onTheSpot && !termed && (
-              <Field key={`${customerId}-${issueDate}`} name="due_date" label={kind === "quote" ? "Valid until" : kind === "sales_order" ? "Deliver by" : purchase ? "Expected by" : "Due date"} type="date"
+              <Field key={`${customerId}-${issueDate}`} name="due_date" label={kind === "quote" ? "Expiration date" : kind === "sales_order" ? "Deliver by" : purchase ? "Expected by" : "Due date"} type="date"
                 defaultValue={draft?.due_date && customerId === draft.contact.id && issueDate === draft.issue_date ? draft.due_date
                   : kind === "quote" ? addDays(issueDate, 30) : kind === "sales_order" || purchase ? "" : customer ? addDays(issueDate, customer.payment_terms_days) : ""} invalid={bad("due_date")} />
             )}

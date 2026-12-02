@@ -158,6 +158,10 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         </Card>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 print:hidden">
+          {/* QuickBooks' Receive payment, first on an invoice that is still owed. */}
+          {!invoice.demo && !creditNote && ["posted", "part_paid"].includes(invoice.status) && (
+            <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}`} className="btn btn-primary justify-center">Receive payment</Link>
+          )}
           {!invoice.demo && invoice.can.email && ["posted", "part_paid", "paid"].includes(invoice.status) && (
             <SendInvoice invoiceId={invoice.id} email={invoice.contact.email ?? null} label={kind} />
           )}
