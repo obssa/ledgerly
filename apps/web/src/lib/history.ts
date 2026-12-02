@@ -62,6 +62,7 @@ const ACTIONS: Record<string, string> = {
   credit_note_created: "Credit note created",
   supplier_credit_created: "Supplier credit created",
   draft_saved: "Draft changed",
+  document_renumbered: "Number changed",
   submitted: "Sent for approval",
   submitted_for_approval: "Sent for approval",
   approval_rejected: "Sent back from approval",
@@ -215,6 +216,6 @@ export function changesOf(row: HistoryAuditRow): Change[] {
     }
     return diffStates(before, next);
   }
-  if (row.action === "draft_saved") return diffStates(parse(row.before), after);
+  if (row.action === "draft_saved" || row.action === "document_renumbered") return diffStates(parse(row.before), after);
   return [];
 }

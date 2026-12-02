@@ -53,6 +53,8 @@ final class BillController extends Controller
                 'edit' => (bool) $membership?->can($bill->isPosted() ? 'transactions.edit' : 'bills.create'),
                 // A posted bill corrected in place (EditPostedInvoice): allowed for this member, and nothing in the way.
                 'correct' => $bill->isPosted() && $bill->type === 'bill' && (bool) $membership?->can('transactions.edit') && $blocked === null,
+                // The supplier's number (Bill no.) changed after posting, kept in its history (117).
+                'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($bill),
                 'approve' => (bool) $membership?->can('bills.approve'),
                 'void' => (bool) $membership?->can('transactions.edit'),
                 'credit' => (bool) $membership?->can('bills.create'),

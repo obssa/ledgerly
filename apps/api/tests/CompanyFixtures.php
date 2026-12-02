@@ -239,6 +239,7 @@ trait CompanyFixtures
             'customer' => $ids['contact'],
             'payment' => $ids['payment'],
             'creditNote' => $ids['credit_note'],
+            'document' => $ids['invoice'],   // a posted invoice: the one a renumber is for
             'supplier' => $ids['supplier'],
             'bill' => $ids['bill'],         // a draft, like the invoice
             'paymentMade' => $ids['payment_made'],

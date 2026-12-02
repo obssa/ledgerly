@@ -12,6 +12,14 @@ describe("document history", () => {
     expect(actionLabel("something_new")).toBe("Something new");
   });
 
+  it("shows a renumber as the number before and after", () => {
+    expect(actionLabel("document_renumbered")).toBe("Number changed");
+    expect(changesOf(row("document_renumbered", JSON.stringify({ number: "INV-11-2026-0001" }), JSON.stringify({ number: "INV-11-2026-0100" }))))
+      .toEqual([{ kind: "field", label: "Number", from: "INV-11-2026-0001", to: "INV-11-2026-0100" }]);
+    expect(changesOf(row("document_renumbered", { reference: "R-100" }, { reference: "ET-55821-A" })))
+      .toEqual([{ kind: "field", label: "Bill no. (supplier's number)", from: "R-100", to: "ET-55821-A" }]);
+  });
+
   it("lists a draft's changed fields and lines", () => {
     const changes = changesOf(row("draft_saved",
       JSON.stringify({ total: "2000.00", due_date: null, lines: ["Roasting service × 2.0000 @ 1000.00"] }),

@@ -6094,6 +6094,56 @@ BEGIN
   RAISE NOTICE 'PASS T151 a set-up draft is the person''s own, and small';
 END $$;
 
+-- T152: a posted document takes another number only after the document as it stood is saved to history in the same
+-- transaction, and only its number and supplier's number change with it (117). T40's posted invoice INV-T40 in
+-- company A, as f1. Rolled back.
+DO $$
+DECLARE
+  posted constant uuid := '00000000-0000-0000-0000-0000000000d4';
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    -- No version saved in this transaction: refused, whatever versions older edits left.
+    BEGIN
+      UPDATE documents SET number = 'INV-T152' WHERE id = posted;
+      RAISE EXCEPTION 'FAIL T152a: a posted number changed without its version saved';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    -- The version as it stands, then the new number: allowed, and nothing else moved.
+    INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+    SELECT app_company_id(), d.id, 152, d.journal_entry_id, to_jsonb(d), 'T152 renumber', app_user_id() FROM documents d WHERE d.id = posted;
+    UPDATE documents SET number = 'INV-T152', reference = 'PRINTED-152' WHERE id = posted;
+    IF (SELECT number FROM documents WHERE id = posted) <> 'INV-T152' THEN
+      RAISE EXCEPTION 'FAIL T152b: a renumber with its version saved did not take';
+    END IF;
+    -- A renumber that also changes an amount is an edit, not a renumber: refused (even with a version saved).
+    INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+    SELECT app_company_id(), d.id, 153, d.journal_entry_id, to_jsonb(d), 'T152 with an amount', app_user_id() FROM documents d WHERE d.id = posted;
+    BEGIN
+      UPDATE documents SET number = 'INV-T152-B', total = total + 1 WHERE id = posted;
+      RAISE EXCEPTION 'FAIL T152c: a renumber changed the amount too';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    -- A version holding another number does not cover this one: the snapshot must hold the number being replaced.
+    INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+    SELECT app_company_id(), d.id, 154, d.journal_entry_id, to_jsonb(d) || '{"number": "NOT-THIS"}', 'T152 wrong snapshot', app_user_id()
+      FROM documents d WHERE d.id = posted;
+    UPDATE documents SET number = 'INV-T152-C' WHERE id = posted;   -- covered by version 153 (number INV-T152)
+    BEGIN
+      UPDATE documents SET number = 'INV-T152-D' WHERE id = posted;   -- only "NOT-THIS" and older numbers saved
+      RAISE EXCEPTION 'FAIL T152d: a renumber went through on a snapshot of another number';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    -- Another company cannot renumber it: it does not see the row.
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+    UPDATE documents SET number = 'THEIRS' WHERE id = posted;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T152e: company B renumbered company A''s invoice'; END IF;
+    RAISE EXCEPTION 'T152 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T152 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T152 a posted number changes only with its version saved, and nothing else with it';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
