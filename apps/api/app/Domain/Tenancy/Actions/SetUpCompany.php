@@ -86,9 +86,12 @@ final class SetUpCompany
 
             Membership::query()->create(['company_id' => $companyId, 'user_id' => $owner->getKey(), 'role' => 'owner', 'status' => 'active']);
 
-            // First fiscal year: the one containing the conversion date (or today).
+            // First fiscal year: the one containing the conversion date, or the company's today (in its own time zone,
+            // not the server's, which is a day behind Addis Ababa for three hours every night).
             $fiscal = new FiscalCalendar($calendar, (int) $company->fiscal_year_start_month);
-            $year = $fiscal->yearContaining(new DateTimeImmutable($data['conversion_date'] ?? 'today'));
+            $year = $fiscal->yearContaining(isset($data['conversion_date'])
+                ? new DateTimeImmutable($data['conversion_date'])
+                : new DateTimeImmutable('now', new \DateTimeZone($company->timezone ?: 'Africa/Addis_Ababa')));
             DB::table('fiscal_years')->insert([
                 'id' => (string) Str::uuid7(),
                 'company_id' => $companyId,

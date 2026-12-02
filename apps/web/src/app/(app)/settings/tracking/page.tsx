@@ -24,6 +24,7 @@ export default async function TrackingSettingsPage() {
           <Link href="/settings/forms#form-content" className="font-semibold text-primary hover:underline">Forms</Link> (Track classes,
           Track locations); a new one can also be added there, from the form.
         </p>
+        <p className="mt-2 text-[13px] font-semibold text-muted">Each change here is saved as you make it: Add, and Turn on or off, need no other save.</p>
         <DimensionsPanel settings={settings} dimensions={dimensions} />
       </Card>
     </>

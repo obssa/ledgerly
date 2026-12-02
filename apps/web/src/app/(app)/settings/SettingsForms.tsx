@@ -1,6 +1,7 @@
 "use client";
 import { PhoneInput } from "@/components/PhoneInput";
 import { ActionForm } from "@/components/ActionForm";
+import Link from "@/components/Link";
 import { DateInput } from "@/components/DateInput";
 import { formatDate, todayIn } from "@/lib/dates";
 
@@ -40,6 +41,41 @@ function Message({ state }: { state: FormState | undefined }) {
 }
 
 /**
+ * Whether a form was changed since it was last saved or opened: set by any change in it, cleared when a save comes
+ * back (the state from the previous render, not an effect).
+ */
+function useDirty(state: FormState | undefined) {
+  const [dirty, setDirty] = useState(false);
+  const [seen, setSeen] = useState(state);
+  if (seen !== state) {
+    setSeen(state);
+    if (state?.notice) setDirty(false);
+  }
+  return { dirty, onChange: () => setDirty(true) };
+}
+
+/**
+ * The save of a settings form, always in view: it stays at the foot of the screen while the form is scrolled, with what
+ * happened beside the button ("Saved", a refusal, or changes not saved yet), so a long tab never hides its save or its
+ * answer (1 Dec 2026: the button sat below the fold and "saved" showed at the top, off screen).
+ */
+function SaveBar({ label, pending, state, dirty }: { label: string; pending: boolean; state: FormState | undefined; dirty: boolean }) {
+  const said = pending ? null
+    : dirty ? <span className="text-[13px] font-semibold text-warn">Changes not saved yet</span>
+    : state?.error ? <span className="text-[13px] font-semibold text-bad">Not saved: see the message above</span>
+    : state?.notice ? <span className="text-[13px] font-semibold text-good">✓ {state.notice}</span>
+    : null;
+  return (
+    <div className="sticky bottom-0 z-10 -mx-5 mt-7 flex flex-wrap items-center gap-3 border-t border-line bg-surface px-5 py-3 shadow-[0_-6px_12px_-10px_rgba(0,0,0,0.25)]">
+      <button type="submit" className="btn btn-primary min-w-[180px] justify-center" disabled={pending}>
+        {pending ? "Saving…" : label}
+      </button>
+      <span aria-live="polite">{said}</span>
+    </div>
+  );
+}
+
+/**
  * One save of the company's settings (PUT /company). Each settings tab has its own form that sends only its own
  * fields with the version it read (settingsBody leaves out what is not on the form), so saving one tab never
  * touches another's. Fields the role cannot change, or that are fixed, are disabled and not sent.
@@ -59,16 +95,13 @@ function SettingsForm({ id, settings, save, submit, children }: {
   id: string; settings: Settings; save: ReturnType<typeof useSettingsSave>; submit: string; children: ReactNode;
 }) {
   const { state, action, pending, editable } = save;
+  const { dirty, onChange } = useDirty(state);
   return (
-    <ActionForm id={id} action={action} state={state} pending={pending}>
-      <Message state={state} />
+    <ActionForm id={id} action={action} state={state} pending={pending} onChange={onChange}>
+      {state?.error && <Message state={state} />}
       <input type="hidden" name="version" value={settings.version} />
       {children}
-      {editable && (
-        <button type="submit" className="btn btn-primary mt-7 min-w-[180px] justify-center" disabled={pending}>
-          {pending ? "Saving…" : submit}
-        </button>
-      )}
+      {editable && <SaveBar label={submit} pending={pending} state={state} dirty={dirty} />}
       {!editable && !settings.demo && <p className="mt-6 text-sm text-muted">Only an owner or admin can change these settings.</p>}
       {settings.demo && <p className="mt-6 text-sm text-muted">Not available in the demo.</p>}
     </ActionForm>
@@ -124,7 +157,7 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
  * Accounting tab: the foundation of the books (fixed once something is posted), dates, tax defaults and approval
  * limits (QuickBooks: Advanced, Accounting and Other preferences).
  */
-export function BooksForm({ settings }: { settings: Settings }) {
+export function BooksForm({ settings, today }: { settings: Settings; today?: string }) {
   const save = useSettingsSave(settings);
   const { editable, locked, field } = save;
   return (
@@ -136,7 +169,7 @@ export function BooksForm({ settings }: { settings: Settings }) {
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </Select>
         <FiscalStartFields calendars={settings.options.calendars} defaultCalendar={settings.calendar} defaultMonth={settings.fiscal_year_start_month}
-          calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} calendarRequired monthRequired />
+          calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} calendarRequired monthRequired today={today} />
         {field("conversion_date", "Conversion date", { type: "date", hint: "Last bank statement date before Evenbooks" })}
         <Select name="accounting_basis" label="Reports default to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
           <option value="accrual">Accrual basis</option>
@@ -194,7 +227,51 @@ export function BooksForm({ settings }: { settings: Settings }) {
 }
 
 /** Sales tab: how invoices look on paper, reminders to customers, and interest on late payment (QuickBooks: Sales). */
-export function SalesSettingsForm({ settings }: { settings: Settings }) {
+/** A way to be paid, from the company's own bank and mobile money accounts (Banking), as the invoice prints it. */
+export interface PayWay { id: string; label: string; text: string }
+
+/**
+ * How customers pay, printed on invoices. Never sample data in the box: it starts empty with a neutral hint, and the
+ * company's own bank and wallet accounts fill it in one click (and stay editable); with none yet, a link to add one.
+ */
+function PaymentDetailsField({ defaultValue, ways, disabled }: { defaultValue: string; ways: PayWay[]; disabled: boolean }) {
+  const id = useId();
+  const fill = (text: string) => {
+    const box = document.getElementById(id) as HTMLTextAreaElement | null;
+    if (!box) return;
+    box.value = text;
+    box.dispatchEvent(new Event("input", { bubbles: true })); // the form sees the change (unsaved, kept as a draft)
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    box.focus();
+  };
+  return (
+    <div className="sm:col-span-2">
+      <label className="field-label" htmlFor={id}>How to pay (bank, account, reference)</label>
+      <textarea className="field min-h-[72px]" id={id} name="invoice_template.payment_details" maxLength={600} defaultValue={defaultValue}
+        placeholder="Your bank, account number and account name, and what to quote with the payment" />
+      {!disabled && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
+          {ways.length > 0 ? (
+            <>
+              <span className="text-muted">Use an account of yours:</span>
+              {ways.map((w) => (
+                <button key={w.id} type="button" className="rounded-full border border-line bg-surface px-2.5 py-1 font-semibold text-brand hover:border-brand" onClick={() => fill(w.text)}>
+                  {w.label}
+                </button>
+              ))}
+            </>
+          ) : (
+            <span className="text-muted">
+              No bank or mobile money account with its details yet. <Link href="/banking" className="font-semibold text-brand">Add one in Banking</Link> to fill this in one click, or type it here.
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings; ways?: PayWay[] }) {
   const save = useSettingsSave(settings);
   const { editable } = save;
   return (
@@ -208,11 +285,7 @@ export function SalesSettingsForm({ settings }: { settings: Settings }) {
           <label className="field-label" htmlFor="template-accent">Accent colour</label>
           <input className="field h-[42px] w-[90px] p-1" id="template-accent" name="invoice_template.accent" type="color" defaultValue={settings.invoice_template?.accent ?? "#111111"} />
         </div>
-        <div className="sm:col-span-2">
-          <label className="field-label" htmlFor="template-payment">How to pay (bank, account, reference)</label>
-          <textarea className="field min-h-[72px]" id="template-payment" name="invoice_template.payment_details" maxLength={600}
-            defaultValue={settings.invoice_template?.payment_details ?? ""} placeholder="CBE 1000123456789, Abyssinia Coffee PLC. Quote the invoice number." />
-        </div>
+        <PaymentDetailsField defaultValue={settings.invoice_template?.payment_details ?? ""} ways={ways} disabled={!editable} />
         <div className="sm:col-span-2">
           <label className="field-label" htmlFor="template-footer">Footer line</label>
           <input className="field" id="template-footer" name="invoice_template.footer" maxLength={300} defaultValue={settings.invoice_template?.footer ?? ""} placeholder="Thank you for your business" />
@@ -267,7 +340,7 @@ export function AuthenticatorPolicyForm({ settings, without }: { settings: Setti
   const asked = requiredUnder(policy, without);
   const name = (p: WithoutApp) => `${p.name}${p.me ? " (you)" : ""}`;
   return (
-    <SettingsForm id="settings-authenticator" settings={settings} save={save} submit="Save">
+    <SettingsForm id="settings-authenticator" settings={settings} save={save} submit="Save the sign-in rule">
       <fieldset disabled={!save.editable} className="max-w-[420px]">
         <legend className="sr-only">Authenticator app</legend>
         <label className="field-label" htmlFor="authenticator">Required for</label>
@@ -499,14 +572,15 @@ const DOC_TYPES: Record<string, string> = {
  */
 export function FormContentPanel({ settings }: { settings: Settings }) {
   const [state, action, pending] = useActionState(saveFormContent, undefined);
+  const { dirty, onChange } = useDirty(state);
   const manage = settings.can.manage && !settings.demo;
   const c: FormContent = settings.form_content ?? {
     sales: {} as FormContent["sales"], purchases: {} as FormContent["purchases"], track_classes: "off", track_locations: "off", custom_fields: [],
   };
   return (
-    <ActionForm action={action} state={state} pending={pending} className="mt-3">
+    <ActionForm action={action} state={state} pending={pending} className="mt-3" onChange={onChange}>
       <input type="hidden" name="version" value={settings.version} />
-      <Message state={state} />
+      {state?.error && <Message state={state} />}
       <fieldset disabled={!manage}>
         <legend className="sr-only">Form content</legend>
         <div className="overflow-x-auto">
@@ -554,7 +628,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
           );
         })}
       </fieldset>
-      {manage && <button type="submit" className="btn mt-4" disabled={pending}>{pending ? "Saving…" : "Save form content"}</button>}
+      {manage && <SaveBar label="Save form content" pending={pending} state={state} dirty={dirty} />}
     </ActionForm>
   );
 }
