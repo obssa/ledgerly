@@ -34,8 +34,8 @@ export default async function ScheduledPaymentPage({ params, searchParams }: Pag
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {open && plan.can.pay && context && (
             <ConfirmForm id={plan.id} planned={plan.amount} currency={plan.currency} baseCurrency={context.baseCurrency} method={plan.method}
               throughBase={plan.currency !== context.baseCurrency && !plan.account.currency}
