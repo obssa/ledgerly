@@ -40,7 +40,7 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
         <input type="hidden" name="id" value={id} />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4">
           <div>
-            <label className="field-label" htmlFor="payment_date">Day it went out</label>
+            <label className="field-label" htmlFor="payment_date">Payment date</label>
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" max={today} defaultValue={today} />
           </div>
           <div>

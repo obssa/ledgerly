@@ -40,7 +40,7 @@ export function NewRequisition() {
       </table>
       <div className="flex flex-wrap gap-2">
         {rows < 30 && <button type="button" className="btn" onClick={() => setRows((r) => r + 1)}>+ Another line</button>}
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Sending…" : "Ask for it"}</button>
+        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Sending…" : "Submit request"}</button>
       </div>
     </ActionForm>
   );

@@ -51,7 +51,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
       )}
       <DateRangeFilter picked={period.picked} keep={q} fields={["earlier", "search", "source"]}>
         <div>
-          <label className="field-label" htmlFor="source">Made by</label>
+          <label className="field-label" htmlFor="source">Source</label>
           <select className="field" id="source" name="source" defaultValue={filters.source ?? ""}>{SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </div>
         <div><label className="field-label" htmlFor="search">Memo contains</label><input className="field" id="search" name="search" defaultValue={filters.search} /></div>
@@ -62,7 +62,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
       <Card className="!p-2" label="Entries">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Made by</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+            <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Source</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
             <tbody>
               {journal.data.length === 0 && <tr><td colSpan={6} className="text-muted">{journal.demo ? "Not available in the demo." : "No entries."}</td></tr>}
               {journal.data.map((e) => (
