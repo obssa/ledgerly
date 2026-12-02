@@ -91,8 +91,8 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
 
       {suppliers.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">Ticked: <span className="num font-bold">{formatMoney(total.toFixed(2), currency)}</span> before tax withheld. One payment per supplier; all are made, or none.</p>
-          <button type="submit" className="btn btn-primary" disabled={pending || ticked.size === 0}>{pending ? "Paying…" : "Pay the bills ticked"}</button>
+          <p className="text-sm">Selected: <span className="num font-bold">{formatMoney(total.toFixed(2), currency)}</span> before tax withheld. One payment per supplier; all are made, or none.</p>
+          <button type="submit" className="btn btn-primary" disabled={pending || ticked.size === 0}>{pending ? "Paying…" : "Pay selected bills"}</button>
         </div>
       )}
     </ActionForm>

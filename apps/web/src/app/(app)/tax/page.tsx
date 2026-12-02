@@ -63,7 +63,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
               {KINDS.filter(([k]) => centre.calendar.kinds[k]).map(([k, label]) => (
                 <table key={k} className="tbl">
                   <caption className="px-3 pt-2 text-left text-[14px] font-bold">{label}</caption>
-                  <thead><tr><th scope="col">Period</th><th scope="col">Due</th><th scope="col">Where it stands</th></tr></thead>
+                  <thead><tr><th scope="col">Period</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
                   <tbody>
                     {(centre.calendar.kinds[k]?.periods ?? []).slice(0, 6).map((p) => (
                       <tr key={p.period_start}>
