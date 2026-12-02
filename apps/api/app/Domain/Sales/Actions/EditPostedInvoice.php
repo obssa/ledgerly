@@ -161,6 +161,9 @@ final class EditPostedInvoice
             // 3. Apply the corrected lines and post the corrected entry.
             SaveInvoiceDraft::writeLines($invoice, $calc['lines']);
             $invoice->fill($calc['header']);
+            if ($invoice->type === 'bill') {
+                app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $invoice->contact_id, $invoice->reference, $invoice->getKey(), $invoice->claimed_by === null);
+            }
             $invoice->setRelation('lines', $invoice->lines()->get());
             $draft = $this->approver->journalDraftFor($invoice);
             $stock->onPosting($invoice, $draft, $company, $userId);

@@ -102,6 +102,27 @@ final class BillController extends Controller
         return $this->present($bill->load(['lines', 'contact:id,name,tax_id,email,payout', 'original:id,number,reference']));
     }
 
+    /**
+     * Whether the supplier's bill number is free for this supplier, and the number to use when it is not ("1234-2"):
+     * the bill form asks as the number is typed. The same check refuses the bill when it is saved.
+     */
+    public function referenceCheck(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('bills.create');
+        $data = $request->validate([
+            'contact_id' => ['required', 'uuid'],
+            'reference' => ['required', 'string', 'max:60'],
+            'bill_id' => ['nullable', 'uuid'],   // the bill being edited, which may keep its own number
+        ]);
+        $other = $this->duplicates->clash($data['contact_id'], $data['reference'], $data['bill_id'] ?? null);
+        if ($other === null) {
+            return response()->json(['free' => true, 'suggestion' => null, 'message' => null]);
+        }
+        $suggestion = $this->duplicates->suggestion($data['contact_id'], $data['reference'], $data['bill_id'] ?? null);
+
+        return response()->json(['free' => false, 'suggestion' => $suggestion, 'message' => DuplicateBills::clashMessage($other, $suggestion)]);
+    }
+
     public function store(SaveBillRequest $request, SaveInvoiceDraft $save): JsonResponse
     {
         $this->authorizeCompany('bills.create');

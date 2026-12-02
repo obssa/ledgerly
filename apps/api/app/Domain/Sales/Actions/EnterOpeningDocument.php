@@ -66,6 +66,10 @@ final class EnterOpeningDocument
             throw ValidationException::withMessages(['number' => ["{$number} is already used by another {$type}."]]);
         }
 
+        if ($type === 'bill') {
+            app(\App\Domain\Purchases\DuplicateBills::class)->assertUsable((string) $data['contact_id'], $data['reference'] ?? null);
+        }
+
         return DB::transaction(function () use ($type, $data, $userId, $company, $conversion, $number) {
             $equity = Account::system('opening_balance_equity')->getKey();
             $currency = (string) $data['currency'];

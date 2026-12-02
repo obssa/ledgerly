@@ -2091,6 +2091,9 @@ export const ledgerly = {
   expenses: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Expense[] } & ListCursor>("expenses", { ...ctx, query }),
   expense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}`, ctx),
   createExpense: (body: Record<string, unknown>, ctx: RequestOptions) => api<Expense>("expenses", { ...ctx, method: "POST", body }),
+  /** Whether a supplier's bill number is free for that supplier, and the one to use when it is not ("1234-2"; 118). */
+  checkBillReference: (q: { contact_id: string; reference: string; bill_id?: string }, ctx: RequestOptions) =>
+    api<BillReferenceCheck>("bills/reference-check", { ...ctx, query: q }),
   /** Another number for a posted invoice, credit note, bill or supplier credit (117); a bill's is the supplier's number. */
   renumberDocument: (id: string, body: { number: string; reason: string }, ctx: RequestOptions) =>
     api<{ id: string; type: string; number: string; reference: string | null }>(`documents/${encodeURIComponent(id)}/number`, { ...ctx, method: "POST", body }),
@@ -2364,3 +2367,6 @@ export interface UnrealizedGains {
   lines: { kind: string; label: string; name: string | null; document_id: string | null; payment_id?: string | null; account_id: string; currency: string;
     amount: string; booked: string; rate: string | null; restated: string | null; difference: string | null }[];
 }
+
+/** A supplier's bill number checked as it is typed: free, or taken by another of the supplier's bills (118). */
+export type BillReferenceCheck = { free: boolean; suggestion: string | null; message: string | null };

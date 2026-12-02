@@ -36,6 +36,7 @@ final class LandedReceivedTest extends TestCase
         $this->postJson("/api/v1/purchase-orders/{$po['id']}/issue", [], $h)->assertOk();
         $this->postJson("/api/v1/purchase-orders/{$po['id']}/receive", ['received_on' => '2026-11-12', 'lines' => [['line_id' => $po['lines'][0]['id'], 'quantity' => '6']]], $h)->assertCreated();
         $goods = $this->postJson("/api/v1/purchase-orders/{$po['id']}/bill", [], $h)->assertCreated()->json('id');
+        $this->owner()->table('documents')->where('id', $goods)->update(['reference' => 'GB-77']);   // the supplier's bill no., required to post (118)
         $this->postJson("/api/v1/bills/{$goods}/approve", [], $h)->assertOk();
         $freight = $this->postJson('/api/v1/bills', ['contact_id' => $c['supplier'], 'issue_date' => '2026-11-12', 'reference' => 'FR-9', 'currency' => 'ETB',
             'lines' => [['description' => 'Freight from Djibouti', 'quantity' => '1', 'unit_price' => '120', 'account_id' => $expense]]], $h)->assertCreated()->json('id');

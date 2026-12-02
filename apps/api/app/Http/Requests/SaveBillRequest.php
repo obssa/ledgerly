@@ -43,7 +43,9 @@ final class SaveBillRequest extends FormRequest
     {
         return [
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where('is_vendor', true)],
-            'reference' => ['nullable', 'string', 'max:60'],   // the supplier's own invoice number
+            // The supplier's own invoice number (QuickBooks' "Bill no."): every supplier bill has one, and DuplicateBills
+            // keeps it one of a kind per supplier. Purchase orders, supplier credits and staff claims may leave it out.
+            'reference' => [$this->supplierBill() ? 'required' : 'nullable', 'string', 'max:60'],
             'number' => ['nullable', 'string', 'max:40'],      // automatic numbering: none until posted
             'issue_date' => ['required', 'date_format:Y-m-d'],
             'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:issue_date'],
@@ -76,8 +78,22 @@ final class SaveBillRequest extends FormRequest
         ];
     }
 
+    /** A new bill, or a saved one that is not a staff expense claim (083): not a purchase order or a supplier credit. */
+    private function supplierBill(): bool
+    {
+        $bill = $this->route('bill');
+        if ($bill instanceof Document) {
+            return $bill->type === 'bill' && $bill->claimed_by === null;
+        }
+
+        return $this->isMethod('POST') && str_ends_with((string) $this->route()?->uri(), '/bills');
+    }
+
     public function messages(): array
     {
-        return ['lines.*.account_id.exists' => 'Choose an expense account, or a fixed asset or prepayment account.'];
+        return [
+            'lines.*.account_id.exists' => 'Choose an expense account, or a fixed asset or prepayment account.',
+            'reference.required' => \App\Domain\Purchases\DuplicateBills::MISSING,
+        ];
     }
 }

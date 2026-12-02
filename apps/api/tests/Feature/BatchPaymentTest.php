@@ -27,7 +27,7 @@ final class BatchPaymentTest extends TestCase
         $h = ['X-Company-Id' => $c['company']];
         $expense = (string) $this->owner()->table('accounts')->where(['company_id' => $c['company'], 'code' => '6800'])->value('id');
         $bill = function (string $supplier, string $amount) use ($h, $expense) {
-            $id = $this->postJson('/api/v1/bills', ['contact_id' => $supplier, 'issue_date' => '2026-11-10', 'due_date' => '2026-11-25', 'currency' => 'ETB',
+            $id = $this->postJson('/api/v1/bills', ['contact_id' => $supplier, 'issue_date' => '2026-11-10', 'due_date' => '2026-11-25', 'currency' => 'ETB', 'reference' => 'SUP-' . \Illuminate\Support\Str::random(8), 
                 'lines' => [['description' => 'Supplies', 'quantity' => '1', 'unit_price' => $amount, 'account_id' => $expense]]], $h)->assertCreated()->json('id');
             $this->postJson("/api/v1/bills/{$id}/approve", [], $h)->assertOk();
 

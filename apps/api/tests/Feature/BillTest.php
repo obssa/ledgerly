@@ -87,17 +87,83 @@ final class BillTest extends TestCase
         $this->assertArrayNotHasKey($this->account('1350'), $lines->all());
     }
 
-    public function test_a_likely_duplicate_is_flagged_but_not_blocked(): void
+    public function test_the_suppliers_bill_number_is_required_and_one_of_a_kind_per_supplier(): void
     {
-        $this->postJson('/api/v1/bills', $this->bill(), $this->h)->assertCreated();
-        $second = $this->postJson('/api/v1/bills', $this->bill(['reference' => 'et-55821']), $this->h)->assertCreated()
-            ->assertJsonPath('warnings.0.type', 'possible_duplicate');
-        $this->assertStringContainsString('same reference', $second->json('warnings.0.message'));
+        $check = fn (string $reference, array $more = []) => $this->getJson('/api/v1/bills/reference-check?'
+            . http_build_query(['contact_id' => $this->supplier, 'reference' => $reference, ...$more]), $this->h)->assertOk();
 
-        // No reference, but the same total on the same date.
-        $this->postJson('/api/v1/bills', $this->bill(['reference' => null]), $this->h)->assertCreated()
+        // Required, as it is on the supplier's invoice.
+        $this->postJson('/api/v1/bills', $this->bill(['reference' => null]), $this->h)->assertUnprocessable()
+            ->assertJsonPath('errors.reference.0', \App\Domain\Purchases\DuplicateBills::MISSING);
+        $first = $this->postJson('/api/v1/bills', $this->bill(), $this->h)->assertCreated()->json('id');
+        $check('ET-99999')->assertJsonPath('free', true)->assertJsonPath('suggestion', null);
+
+        // The same number again, in any letter case or with spaces: refused, with the number to use if the supplier
+        // really did reuse it. The form asks as it is typed, and gets the same answer.
+        $check('et-55821')->assertJsonPath('free', false)->assertJsonPath('suggestion', 'et-55821-2');
+        $refused = $this->postJson('/api/v1/bills', $this->bill(['reference' => ' et-55821 ']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('reference');
+        $this->assertStringContainsString('enter it as et-55821-2', $refused->json('errors.reference.0'));
+        $second = $this->postJson('/api/v1/bills', $this->bill(['reference' => 'ET-55821-2']), $this->h)->assertCreated()->json('id');
+        $check('ET-55821')->assertJsonPath('suggestion', 'ET-55821-3');
+
+        // The bill being edited keeps its own number, and may be saved with it.
+        $check('ET-55821', ['bill_id' => $first])->assertJsonPath('free', true);
+        $this->putJson("/api/v1/bills/{$first}", $this->bill(['notes' => 'Checked']), $this->h)->assertOk();
+        // Nor may a draft take another bill's number.
+        $this->putJson("/api/v1/bills/{$second}", $this->bill(), $this->h)->assertUnprocessable()->assertJsonValidationErrors('reference');
+
+        // Another supplier has its own numbers.
+        $this->postJson('/api/v1/bills', $this->bill(['contact_id' => $this->c['supplier']]), $this->h)->assertCreated();
+
+        // Another number with the same total on the same date: still only a warning, since that happens.
+        $this->postJson('/api/v1/bills', $this->bill(['reference' => 'ET-60000']), $this->h)->assertCreated()
             ->assertJsonPath('warnings.0.type', 'possible_duplicate');
-        $this->postJson("/api/v1/bills/{$second->json('id')}/approve", [], $this->h)->assertOk();
+
+        // A void bill frees its number.
+        $this->postJson("/api/v1/bills/{$first}/approve", [], $this->h)->assertOk();
+        $this->postJson("/api/v1/bills/{$first}/void", ['reason' => 'Entered against the wrong supplier'], $this->h)->assertOk();
+        $check('ET-55821')->assertJsonPath('free', true);
+        $this->postJson('/api/v1/bills', $this->bill(), $this->h)->assertCreated();
+    }
+
+    public function test_a_bill_without_the_suppliers_number_is_not_posted(): void
+    {
+        // A bill saved before 118, or made from a purchase order, may have none yet: approval asks for it.
+        $draft = $this->c['bill'];
+        $this->owner()->table('documents')->where('id', $draft)->update(['reference' => null]);
+        $this->postJson("/api/v1/bills/{$draft}/approve", [], $this->h)->assertUnprocessable()
+            ->assertJsonPath('errors.reference.0', \App\Domain\Purchases\DuplicateBills::MISSING);
+        $this->assertSame('draft', $this->owner()->table('documents')->where('id', $draft)->value('status'));
+    }
+
+    public function test_a_bill_number_taken_by_another_bill_is_not_given_by_a_renumber_or_from_the_old_books(): void
+    {
+        // A posted bill renumbered to the supplier's other bill's number: refused, with the free one.
+        $bill = $this->postJson('/api/v1/bills', $this->bill(['contact_id' => $this->c['supplier'], 'reference' => 'R-102']), $this->h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/bills/{$bill}/approve", [], $this->h)->assertOk();
+        $refused = $this->postJson("/api/v1/documents/{$bill}/number", ['number' => 'r-100', 'reason' => 'Supplier reprinted it'], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('number');
+        $this->assertStringContainsString('r-100-2', $refused->json('errors.number.0'));
+        $this->postJson("/api/v1/documents/{$bill}/number", ['number' => 'R-100-2', 'reason' => 'Supplier reprinted it'], $this->h)->assertOk()
+            ->assertJsonPath('reference', 'R-100-2');
+    }
+
+    public function test_the_bill_number_check_is_for_purchasing_and_sees_one_company(): void
+    {
+        $query = '/api/v1/bills/reference-check?' . http_build_query(['contact_id' => $this->c['supplier'], 'reference' => 'R-100']);
+        $this->getJson($query, $this->h)->assertOk()->assertJsonPath('free', false);
+        $this->getJson('/api/v1/bills/reference-check?contact_id=x', $this->h)->assertUnprocessable()->assertJsonValidationErrors(['contact_id', 'reference']);
+
+        $this->actingAs($this->member('viewer'), 'sanctum');
+        $this->getJson($query, $this->h)->assertForbidden();
+
+        // Another company does not learn company A's bill numbers: to it, the number is free.
+        $b = $this->companyWithRecords('b@example.test', 'Other company');
+        $this->actingAs(\App\Models\User::query()->where('email', 'b@example.test')->firstOrFail(), 'sanctum');
+        $this->getJson($query, ['X-Company-Id' => $b['company']])->assertOk()->assertJsonPath('free', true);
+        // And its own supplier may have a bill R-100 of its own.
+        $this->getJson('/api/v1/bills/reference-check?' . http_build_query(['contact_id' => $b['supplier'], 'reference' => 'R-100']), ['X-Company-Id' => $b['company']])
+            ->assertOk()->assertJsonPath('free', false);
     }
 
     public function test_bills_name_suppliers_and_costs_and_stay_apart_from_invoices(): void
@@ -105,10 +171,10 @@ final class BillTest extends TestCase
         $this->postJson('/api/v1/bills', $this->bill(['contact_id' => $this->c['contact']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('contact_id');
         $this->postJson('/api/v1/bills', $this->bill([], ['account_id' => $this->c['sales']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
         $this->postJson('/api/v1/bills', $this->bill([], ['account_id' => $this->account('1200')]), $this->h)->assertUnprocessable();  // receivable
-        $this->postJson('/api/v1/bills', $this->bill([], ['item_id' => $this->c['item']]), $this->h)->assertCreated();   // a service item on a bill line
+        $this->postJson('/api/v1/bills', $this->bill(['reference' => 'ET-1'], ['item_id' => $this->c['item']]), $this->h)->assertCreated();   // a service item on a bill line
         // Our own number may be typed (QuickBooks' custom transaction numbers), once in any letter case.
-        $this->postJson('/api/v1/bills', $this->bill(['number' => 'B-1']), $this->h)->assertCreated()->assertJsonPath('number', 'B-1');
-        $this->postJson('/api/v1/bills', $this->bill(['number' => 'b-1']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('number');
+        $this->postJson('/api/v1/bills', $this->bill(['number' => 'B-1', 'reference' => 'ET-2']), $this->h)->assertCreated()->assertJsonPath('number', 'B-1');
+        $this->postJson('/api/v1/bills', $this->bill(['number' => 'b-1', 'reference' => 'ET-3']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('number');
 
         // One table, but each route finds only its own kind.
         $this->getJson("/api/v1/invoices/{$this->c['bill']}", $this->h)->assertNotFound();

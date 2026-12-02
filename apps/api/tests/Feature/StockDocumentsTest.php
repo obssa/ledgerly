@@ -33,7 +33,7 @@ final class StockDocumentsTest extends TestCase
 
     private function bill(string $qty, string $price, ?string $tax = null): string
     {
-        $id = $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-08', 'currency' => 'ETB', 'warehouse_id' => $this->c['store'],
+        $id = $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-08', 'currency' => 'ETB', 'reference' => 'SUP-' . \Illuminate\Support\Str::random(8), 'warehouse_id' => $this->c['store'],
             'lines' => [['description' => 'Roasted coffee', 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $this->c['rent'],
                 'item_id' => $this->c['stock_item'], 'tax_rate_id' => $tax]]], $this->h)->assertCreated()->json('id');
         $this->postJson("/api/v1/bills/{$id}/approve", [], $this->h)->assertOk();

@@ -67,7 +67,7 @@ final class PaymentAllocationTest extends TestCase
         $this->postJson("/api/v1/payments-made/{$this->c['payment_made']}/allocate", ['allocations' => [['bill_id' => $this->c['invoice'], 'amount' => '1']]], $this->h)
             ->assertUnprocessable()->assertJsonValidationErrors('allocations.0.bill_id');
         $other = $this->postJson('/api/v1/suppliers', ['name' => 'Other supplier'], $this->h)->json('id');
-        $otherBill = $this->postJson('/api/v1/bills', ['contact_id' => $other, 'issue_date' => '2026-11-10', 'currency' => 'ETB',
+        $otherBill = $this->postJson('/api/v1/bills', ['contact_id' => $other, 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'reference' => 'OS-1',
             'lines' => [['description' => 'x', 'quantity' => '1', 'unit_price' => '10', 'account_id' => $this->c['rent']]]], $this->h)->json('id');
         $this->postJson("/api/v1/bills/{$otherBill}/approve", [], $this->h)->assertOk();
         $this->postJson("/api/v1/payments-made/{$this->c['payment_made']}/allocate", ['allocations' => [['bill_id' => $otherBill, 'amount' => '1']]], $this->h)

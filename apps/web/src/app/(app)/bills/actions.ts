@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly } from "@/lib/api";
+import { ApiError, ledgerly, type BillReferenceCheck } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
 import { invoiceBody } from "@/lib/invoice";
@@ -30,6 +30,23 @@ function refusal(error: unknown): FormState {
     return { error: (error.body as { message?: string }).message ?? "Not possible right now." };
   }
   return formStateFromError(error);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Whether the supplier's bill number is free for that supplier, and the one to use when it is not: the bill form asks
+ * as the number is typed. Null when it could not be asked; saving checks again.
+ */
+export async function checkBillNumber(contactId: string, reference: string, billId?: string): Promise<BillReferenceCheck | null> {
+  const { token, companyId } = await getSession();
+  const typed = reference.trim();
+  if (!token || !companyId || !UUID.test(contactId) || typed === "" || typed.length > 60 || (billId && !UUID.test(billId))) return null;
+  try {
+    return await ledgerly.checkBillReference({ contact_id: contactId, reference: typed, ...(billId ? { bill_id: billId } : {}) }, { token, companyId });
+  } catch {
+    return null;
+  }
 }
 
 /**
