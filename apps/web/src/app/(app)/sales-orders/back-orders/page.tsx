@@ -17,7 +17,7 @@ export default async function BackOrdersPage() {
   return (
     <>
       <PageTitle
-        crumbs={<><Link href="/sales-orders" className="hover:underline">Sales orders</Link> › Back-orders</>}
+        crumbs="Back-orders"
         title="Back-orders"
         actions={<Link href="/products" className="btn">Products and services</Link>}
       />

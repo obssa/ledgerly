@@ -22,8 +22,8 @@ export default async function EditBillPage({ params }: PageProps<"/bills/[id]/ed
   return (
     <>
       <PageTitle
-        crumbs={<><Link href={back} className="hover:underline">{bill.number ?? "Draft"}</Link> › Edit</>}
-        title={draft ? <>Edit bill <Pill>Draft</Pill></> : <>Edit bill <span className="num">{bill.number}</span> <Pill tone="brand">Posted</Pill></>}
+        crumbs={[<Link key="up" href={back} className="hover:underline">{bill.reference ?? bill.number ?? "Draft"}</Link>, "Edit"]}
+        title={draft ? <>Edit bill <Pill>Draft</Pill></> : <>Edit bill <span className="num">{bill.reference ?? bill.number}</span> <Pill tone="brand">Posted</Pill></>}
       />
       <InvoiceForm options={options} kind="bill" draft={bill as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} />
     </>

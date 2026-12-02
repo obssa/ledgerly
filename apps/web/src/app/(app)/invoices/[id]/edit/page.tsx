@@ -23,7 +23,7 @@ export default async function EditInvoicePage({ params }: PageProps<"/invoices/[
   return (
     <>
       <PageTitle
-        crumbs={<><Link href={back} className="hover:underline">{invoice.number ?? "Draft"}</Link> › Edit</>}
+        crumbs={[<Link key="up" href={back} className="hover:underline">{invoice.number ?? "Draft"}</Link>, "Edit"]}
         title={draft ? <>Edit invoice <Pill>Draft</Pill></> : <>Edit invoice <span className="num">{invoice.number}</span> <Pill tone="brand">Posted</Pill></>}
       />
       <InvoiceForm options={options} draft={invoice} />
