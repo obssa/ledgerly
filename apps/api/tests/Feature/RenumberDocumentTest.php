@@ -90,7 +90,8 @@ final class RenumberDocumentTest extends TestCase
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $this->c['company'], 'action' => 'document_renumbered', 'subject_id' => $bill])->sole();
         $this->assertSame(['reference' => 'R-100'], json_decode($audit->before, true));
 
-        $credit = $this->c['supplier_credit'];
+        $credit = $this->c['supplier_credit'];   // the fixture's is a draft: posted first, as a supplier credit is
+        $this->postJson("/api/v1/bills/{$credit}/approve", [], $this->h)->assertOk();
         $this->renumber($credit, ['number' => 'RC-1-B', 'reason' => 'Supplier credit note renumbered'])->assertOk()->assertJsonPath('reference', 'RC-1-B');
     }
 
@@ -103,15 +104,16 @@ final class RenumberDocumentTest extends TestCase
         $this->renumber($this->c['draft'], ['number' => 'X-3', 'reason' => 'Try'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
     }
 
-    public function test_a_number_registered_with_the_tax_authority_does_not_change(): void
+    public function test_a_number_being_registered_with_the_tax_authority_does_not_change(): void
     {
-        config(['einvoicing.force_sandbox' => true]);   // the sandbox registers it at once
-        $id = $this->postJson('/api/v1/invoices', ['contact_id' => $this->c['contact'], 'issue_date' => '2026-11-06', 'currency' => 'ETB',
-            'lines' => [['description' => 'Coffee', 'quantity' => '1', 'unit_price' => '100', 'account_id' => $this->c['sales']]]], $this->h)->assertCreated()->json('id');
-        $this->postJson("/api/v1/invoices/{$id}/approve", [], $this->h)->assertOk();
-        $this->assertSame('cleared', $this->owner()->table('einvoice_submissions')->where('document_id', $id)->value('status'));
+        $id = $this->c['invoice'];   // queued for the tax authority (setUp): open to a renumber, as shown by can.renumber
+        $this->getJson("/api/v1/invoices/{$id}", $this->h)->assertOk()->assertJsonPath('can.renumber', true);
 
+        // Sent and waiting for the authority's answer: the number it was sent under stays.
+        $this->owner()->table('einvoice_submissions')->where('document_id', $id)->update(['status' => 'submitted']);
+        $this->getJson("/api/v1/invoices/{$id}", $this->h)->assertOk()->assertJsonPath('can.renumber', false);
         $this->renumber($id, ['number' => 'INV-REG-1', 'reason' => 'Try'])->assertUnprocessable()->assertJsonPath('type', 'LedgerException');
+        $this->assertNotSame('INV-REG-1', $this->number($id));
     }
 
     public function test_a_viewer_cannot_and_another_company_cannot_see_the_document(): void
