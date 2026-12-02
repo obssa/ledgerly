@@ -15,6 +15,7 @@ import { LandedCostPanel } from "./LandedCostPanel";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { FixMistake } from "@/components/FixMistake";
+import { ChangeNumber } from "@/components/ChangeNumber";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
 
@@ -168,6 +169,9 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
             )}
           </>)}
           {!credit && !bill.demo && <FixMistake kind="bill" doc={bill} />}
+          {!bill.demo && bill.can.renumber && (
+            <ChangeNumber id={bill.id} current={bill.reference ?? ""} field="reference" noun={credit ? "supplier credit" : "bill"} />
+          )}
           {landed && company && (landed.spread.length > 0 || landed.received.length > 0 || (landed.can.apply && Number(landed.left) > 0)) && (
             <LandedCostPanel billId={bill.id} landed={landed} base={company.base_currency} />
           )}

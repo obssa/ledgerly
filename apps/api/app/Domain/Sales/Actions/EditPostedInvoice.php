@@ -206,7 +206,7 @@ final class EditPostedInvoice
     /** The fields compared before and after an edit, lines included. */
     private function summary(array $doc): array
     {
-        $fields = ['contact_id', 'number', 'issue_date', 'due_date', 'currency', 'fx_rate', 'notes', 'salesperson_id', 'subtotal', 'tax_total', 'total', 'amount_due'];
+        $fields = ['contact_id', 'number', 'reference', 'issue_date', 'due_date', 'currency', 'fx_rate', 'notes', 'salesperson_id', 'subtotal', 'tax_total', 'total', 'amount_due'];
         $out = array_intersect_key($doc, array_flip($fields));
         $out['lines'] = array_map(
             fn (array $l) => array_intersect_key($l, array_flip(['line_no', 'description', 'quantity', 'unit_price', 'discount_rate', 'tax_rate_id', 'account_id', 'line_subtotal', 'line_tax'])),

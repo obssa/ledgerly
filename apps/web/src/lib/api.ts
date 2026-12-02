@@ -967,7 +967,7 @@ export interface BillDetail extends Bill {
   warnings: { type: string; message: string; bill_id?: string }[];
   /** 069: against its purchase order and the goods received, when it was made from an order. */
   match?: ThreeWayMatch | null;
-  can: { edit: boolean; approve: boolean; void: boolean; credit?: boolean; apply?: boolean; refund?: boolean; correct?: boolean };
+  can: { edit: boolean; approve: boolean; void: boolean; credit?: boolean; apply?: boolean; refund?: boolean; correct?: boolean; renumber?: boolean };
   /** Why a posted bill cannot be corrected in place (a payment, goods received…); null when it can. */
   correct_blocked?: string | null;
   /** 103: a payment scheduled for it and not confirmed yet. */
@@ -1020,7 +1020,7 @@ export interface InvoiceDetail extends Invoice {
   contact: Contact & { email?: string | null; phone?: string | null };
   lines: InvoiceLine[];
   warnings: { type: string; message: string }[];
-  can: { edit: boolean; approve: boolean; void: boolean; credit: boolean; apply: boolean; refund?: boolean; remind?: boolean; email?: boolean; retain?: boolean; correct?: boolean };
+  can: { edit: boolean; approve: boolean; void: boolean; credit: boolean; apply: boolean; refund?: boolean; remind?: boolean; email?: boolean; retain?: boolean; correct?: boolean; renumber?: boolean };
   /** Why a posted invoice cannot be corrected in place (a payment, the tax authority…); null when it can. */
   correct_blocked?: string | null;
   /** Retention the customer holds back until the work is complete (050). */
@@ -2091,6 +2091,9 @@ export const ledgerly = {
   expenses: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Expense[] } & ListCursor>("expenses", { ...ctx, query }),
   expense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}`, ctx),
   createExpense: (body: Record<string, unknown>, ctx: RequestOptions) => api<Expense>("expenses", { ...ctx, method: "POST", body }),
+  /** Another number for a posted invoice, credit note, bill or supplier credit (117); a bill's is the supplier's number. */
+  renumberDocument: (id: string, body: { number: string; reason: string }, ctx: RequestOptions) =>
+    api<{ id: string; type: string; number: string; reference: string | null }>(`documents/${encodeURIComponent(id)}/number`, { ...ctx, method: "POST", body }),
   voidExpense: (id: string, reason: string, ctx: RequestOptions) =>
     api<Expense>(`expenses/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
   items: (q: { search?: string; include_archived?: string; type?: string }, ctx: RequestOptions) =>
