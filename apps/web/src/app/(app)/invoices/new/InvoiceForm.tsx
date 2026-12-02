@@ -1084,7 +1084,7 @@ function BillNumberField({ supplierId, billId, defaultValue, invalid }: { suppli
 
   return (
     <div>
-      <label className="field-label" htmlFor="reference">Bill no. <span className="text-bad">*</span></label>
+      <label className="field-label" htmlFor="reference">Bill no.</label>
       <input ref={input} className={`field ${flagged ? "!border-bad" : ""}`} id="reference" name="reference" defaultValue={defaultValue} required maxLength={60}
         aria-invalid={flagged || undefined} aria-describedby="reference-hint"
         onInput={(e) => setTyped(e.currentTarget.value)} onBlur={(e) => setTyped(e.currentTarget.value)} />
