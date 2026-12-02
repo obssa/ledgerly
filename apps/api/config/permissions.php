@@ -40,6 +40,8 @@
 | accounting.dimensions  add, rename and turn off locations, classes and projects (accountant via 'accounting.*')
 | accounting.chart   add, rename, re-code, group and archive accounts of the chart (accountant via 'accounting.*')
 | accounting.revalue revalue foreign-currency balances at a month end (accountant via 'accounting.*')
+| accounting.budgets add, change and delete budgets (119; accountant via 'accounting.*'); whoever sees reports sees
+|                    budgets and budget vs actuals (reports.view)
 | journals.approve   approve or reject a manual journal above settings.approval.journal_above, not one you asked for
 |                    (accountant via 'journals.*', approver)
 | audit.view         the audit log, its export and the check of its hash chain (accountant; owner and admin)
@@ -117,6 +119,7 @@ return [
         'accounting.opening' => 'Accounting: enter opening balances',
         'accounting.rates' => 'Accounting: enter exchange rates',
         'accounting.revalue' => 'Accounting: revalue foreign currency balances',
+        'accounting.budgets' => 'Accounting: make and change budgets',
         'journals.create' => 'Journals: write manual journal entries',
         'journals.approve' => 'Journals: approve manual journal entries',
         'journals.review' => 'Journals: review unusual entries',

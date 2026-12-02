@@ -9,7 +9,7 @@ import { connection } from "next/server";
 import { headers } from "next/headers";
 import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
 import { paged, type ListQuery, type Paged } from "./lists";
-import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail } from "./api";
+import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { DEFAULT_DATE_PREFS, formatDate, formatDateTime, pickDateFormat, todayIn, type DatePrefs } from "@/lib/dates";
@@ -1804,6 +1804,9 @@ export async function getKpis(): Promise<Kpis | null> {
 export const getCashForecast = (weeks: number): Promise<CashForecast | null> => statement((ctx) => ledgerly.cashForecast(weeks, ctx));
 export const getChangesInEquity = (q: { from: string; to: string }): Promise<ChangesInEquity | null> => statement((ctx) => ledgerly.changesInEquity(q, ctx));
 export const getProfitByDimension = (q: { kind: string; from: string; to: string }): Promise<ProfitByDimension | null> => statement((ctx) => ledgerly.profitByDimension(q, ctx));
+/** 119: Budget vs Actuals; null in the demo, or when the choices are refused. */
+export const getBudgetVsActuals = (q: { budget_id?: string; from_period?: string; to_period?: string; dimension_id?: string; months?: string }): Promise<BudgetVsActuals | null> =>
+  statement((ctx) => ledgerly.budgetVsActuals(q, ctx));
 export const getCustomReport = (q: Record<string, string | undefined>) => statement((ctx) => ledgerly.customReport(q, ctx));
 
 /**
@@ -1958,4 +1961,31 @@ export async function getShellContext(): Promise<ShellContext> {
     companyId: company.id,
     organisationId: company.organisation_id,
   };
+}
+
+/** 119: the company's budgets and the fiscal years one may be made for; null in the demo, which keeps none. */
+export async function getBudgets(): Promise<{ data: BudgetSummary[]; years: FiscalYearOption[]; can: { manage: boolean } } | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  return withApi((ctx) => ledgerly.budgets(ctx));
+}
+
+/** 119: one budget with its amounts; null in the demo or when it is not the company's. */
+export async function getBudget(id: string): Promise<Budget | null> {
+  await connection();
+  if (isDemoMode() || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  try {
+    return await withApi((ctx) => ledgerly.budget(id, ctx));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/** 119: the income and expense accounts a budget is for, archived ones too (a budget may still name one), by code. */
+export async function getBudgetAccounts(): Promise<Account[]> {
+  await connection();
+  if (isDemoMode()) return [];
+  const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
+  return data.filter((a) => a.type === "income" || a.type === "expense").sort((a, b) => a.code.localeCompare(b.code));
 }

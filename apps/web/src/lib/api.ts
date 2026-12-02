@@ -2343,6 +2343,17 @@ export const ledgerly = {
   deleteSavedReport: (id: string, ctx: RequestOptions) => api<{ removed: boolean }>(`saved-reports/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
   recordExport: (body: Record<string, unknown>, ctx: RequestOptions) => api<{ recorded: boolean; at: string }>("reports/exports", { ...ctx, method: "POST", body }),
   profitByDimension: (q: { kind: string; from?: string; to?: string }, ctx: RequestOptions) => api<ProfitByDimension>("reports/profit-by-dimension", { ...ctx, query: q }),
+  /** QuickBooks' Budgeting (119): the budgets, the fiscal years one may be made for, and whether this person keeps them. */
+  budgets: (ctx: RequestOptions) => api<{ data: BudgetSummary[]; years: FiscalYearOption[]; can: { manage: boolean } }>("budgets", ctx),
+  budget: (id: string, ctx: RequestOptions) => api<Budget>(`budgets/${encodeURIComponent(id)}`, ctx),
+  createBudget: (body: { name: string; fiscal_year_start: string; subdivide?: BudgetSubdivide; prefill?: "none" | "actuals" | "budget"; from_budget_id?: string }, ctx: RequestOptions) =>
+    api<Budget>("budgets", { ...ctx, method: "POST", body }),
+  /** Renames, and/or replaces every account's twelve amounts (of one location, class or project of a subdivided budget). */
+  updateBudget: (id: string, body: { name?: string; dimension_id?: string | null; lines?: { account_id: string; amounts: (string | null)[] }[] }, ctx: RequestOptions) =>
+    api<Budget>(`budgets/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  deleteBudget: (id: string, ctx: RequestOptions) => api<{ deleted: boolean }>(`budgets/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
+  budgetVsActuals: (q: { budget_id?: string; from_period?: string; to_period?: string; dimension_id?: string; months?: string }, ctx: RequestOptions) =>
+    api<BudgetVsActuals>("reports/budget-vs-actuals", { ...ctx, query: q }),
   customReport: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<CustomReport>("reports/custom", { ...ctx, query: q }),
   subscription: (ctx: RequestOptions) => api<Subscription>("subscription", ctx),
   documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string } & Dims, ctx: RequestOptions) =>
@@ -2370,3 +2381,31 @@ export interface UnrealizedGains {
 
 /** A supplier's bill number checked as it is typed: free, or taken by another of the supplier's bills (118). */
 export type BillReferenceCheck = { free: boolean; suggestion: string | null; message: string | null };
+
+/** 119: how a budget is subdivided, as QuickBooks offers (one budget per location, class or project). */
+export type BudgetSubdivide = "none" | "location" | "class" | "project";
+/** A fiscal year a budget may be for: its first and last day, and its name in the company's calendar ("2026/27"). */
+export type FiscalYearOption = { start: string; end: string; label: string };
+export type BudgetPeriod = { number: number; start: string; end: string; label: string };
+export type BudgetSummary = { id: string; name: string; fiscal_year_start: string; year: string; subdivide: BudgetSubdivide; updated_at: string; income: string; expenses: string };
+/** A budget: twelve amounts (null for none) per account, and per location, class or project when subdivided. */
+export type Budget = {
+  id: string; name: string; fiscal_year_start: string; year: string; subdivide: BudgetSubdivide; updated_at: string;
+  periods: BudgetPeriod[];
+  lines: { account_id: string; dimension_id: string | null; amounts: (string | null)[] }[];
+  can: { manage: boolean };
+};
+/** QuickBooks' four figures: actual, budget, over budget (actual less budget) and % of budget (null without a budget). */
+export type BudgetCell = { actual: string; budget: string; over: string; pct: string | null };
+export type BudgetRow = { cells: BudgetCell[]; total: BudgetCell };
+export type BudgetVsActuals = {
+  budget: { id: string; name: string; year: string; subdivide: BudgetSubdivide } | null;
+  budgets: { id: string; name: string; year: string; subdivide: BudgetSubdivide }[];
+  currency: string;
+  periods?: BudgetPeriod[];
+  from_period?: number; to_period?: number; from?: string; to?: string; months?: boolean;
+  dimension?: { id: string; code: string; name: string } | null;
+  columns?: { period: number; label: string }[];
+  sections?: Record<"income" | "cost_of_sales" | "expenses", ({ account_id: string; code: string; name: string } & BudgetRow)[]>;
+  totals?: Record<"income" | "cost_of_sales" | "gross_profit" | "expenses" | "net_income", BudgetRow>;
+};

@@ -99,6 +99,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/opening-balances", label: "Opening balances", keywords: "conversion start" },
       { href: "/close", label: "Close the books", keywords: "period end year end lock checklist" },
       { href: "/tags", label: "Tags", keywords: "labels analysis" },
+      { href: "/budgets", label: "Budgets", keywords: "budgeting plan forecast targets" },
     ],
   },
   {
@@ -135,6 +136,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/reports/profit-by-dimension", label: "Profit by location or project", keywords: "class branch dimension", tabHidden: true },
       { href: "/reports/by-tag", label: "Profit by tag", keywords: "tags", tabHidden: true },
       { href: "/reports/custom", label: "Custom report", keywords: "build own", tabHidden: true },
+      { href: "/reports/budget-vs-actuals", label: "Budget vs actuals", keywords: "budget variance plan" },
       { href: "/reports/saved", label: "Saved reports", keywords: "scheduled email" },
     ],
   },

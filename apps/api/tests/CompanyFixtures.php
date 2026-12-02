@@ -118,6 +118,10 @@ trait CompanyFixtures
         $ids['bank_rule'] = (string) Str::uuid7();
         $this->owner()->table('bank_rules')->insert(['id' => $ids['bank_rule'], 'company_id' => $company, 'name' => 'Fixture rule', 'contains' => 'FIXTURE-NEVER-MATCHES',
             'direction' => 'out', 'target_account_id' => $ids['rent']]);
+        // A budget (119) for the fiscal year July 2026 to June 2027, with rent in its first period, for routes to find.
+        $ids['budget'] = (string) Str::uuid7();
+        $this->owner()->table('budgets')->insert(['id' => $ids['budget'], 'company_id' => $company, 'name' => 'Fixture budget', 'fiscal_year_start' => '2026-07-01']);
+        $this->owner()->table('budget_lines')->insert(['company_id' => $company, 'budget_id' => $ids['budget'], 'account_id' => $ids['rent'], 'period' => 1, 'amount' => '400']);
         // A paused recurring invoice (077), written as the owner, so no route's call makes an invoice on its own.
         $ids['recurring_invoice'] = (string) Str::uuid7();
         $this->owner()->table('recurring_invoices')->insert(['id' => $ids['recurring_invoice'], 'company_id' => $company, 'name' => 'Fixture retainer',
@@ -274,6 +278,7 @@ trait CompanyFixtures
             'deliveryNote' => $ids['delivery_note'],
             'unit' => $ids['item_unit'],
             'bankRule' => $ids['bank_rule'],
+            'budget' => $ids['budget'],
             'recurringInvoice' => $ids['recurring_invoice'],
             'priceList' => $ids['price_list'],
             'expenseClaim' => $ids['expense_claim'],
