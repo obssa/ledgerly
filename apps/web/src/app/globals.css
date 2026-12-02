@@ -215,6 +215,15 @@ fieldset {
   .report-header, .report-footer { break-inside: avoid; }
 }
 
+/* Text only for screen readers is placed absolutely; with no positioned box around it, it stayed where it stood in
+   a wide table (a line's "Remove", a row's "Actions") and made the whole page scroll sideways on a phone (the
+   walkthrough, 2 Dec 2026). Pinned to the left edge it cannot; it is still read where it is. Outside the layers, so
+   it holds over Tailwind's .sr-only; .not-sr-only (a skip link shown on focus) makes it static, where left does
+   nothing. */
+.sr-only {
+  left: 0;
+}
+
 /* Required fields: an asterisk after the label; in a form with required fields, the others say "(optional)".
    Set by components/LiveValidation.tsx from each field's own `required`. The asterisk is not read out: the field
    itself says it is required. */

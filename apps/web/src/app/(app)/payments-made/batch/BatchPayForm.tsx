@@ -59,8 +59,9 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
       {suppliers.length === 0 ? (
         <p className="text-sm text-muted">No bills are open for payment in {currency}.</p>
       ) : suppliers.map((s) => (
-        <fieldset key={s.id} className="mb-4 rounded-xl border border-line p-3">
+        <fieldset key={s.id} className="mb-4 min-w-0 rounded-xl border border-line p-3">
           <legend className="px-1 text-[15px] font-bold">{s.name}</legend>
+          <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[12px] text-muted"><th className="w-8 py-1"><span className="sr-only">Pay</span></th><th className="py-1">Bill</th><th className="py-1">Due</th><th className="py-1 text-right">Owed</th><th className="py-1 text-right">Pay</th></tr></thead>
             <tbody>
@@ -79,6 +80,7 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
               ))}
             </tbody>
           </table>
+          </div>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <div><label className="field-label" htmlFor={`wh-${s.id}`}>Tax withheld</label><input className="field num w-[120px]" id={`wh-${s.id}`} name={`wh.${s.id}`} inputMode="decimal" /></div>
             <div><label className="field-label" htmlFor={`whcert-${s.id}`}>Withholding receipt</label><input className="field w-[160px]" id={`whcert-${s.id}`} name={`whcert.${s.id}`} maxLength={60} /></div>

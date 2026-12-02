@@ -58,7 +58,8 @@ const visits = [];
 const note = (who, width, path, kind, detail) => {
   findings.push({ who, width, path, kind, detail: String(detail).slice(0, 400) });
 };
-const links = new Set();   // every in-app address seen in a link, for the pages with an id
+const links = new Set();
+let axeChecked = 0;   // pages the accessibility rules ran on, so a clean report is known to be one   // every in-app address seen in a link, for the pages with an id
 
 /** Waits until the page is quiet; the time it took. */
 async function settle(page) {
@@ -134,6 +135,7 @@ async function visit(page, who, width, path, { axe = false, shot = true, collect
   if (axe && landed === new URL(base + path).pathname) {
     try {
       const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      axeChecked++;
       for (const v of r.violations) {
         const where = v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ");
         note(who, width, path, `a11y-${v.impact ?? "minor"}`, `${v.id}: ${v.help} (${v.nodes.length}×) ${where}`);
@@ -236,7 +238,7 @@ const slowest = [...visits].sort((a, b) => b.ms - a.ms).slice(0, 15);
 const md = [
   "# Walkthrough",
   "",
-  `${visits.length} page visits (${all.length} pages; owner on laptop and phone, viewer, signed out). ${findings.length} findings.`,
+  `${visits.length} page visits (${all.length} pages; owner on laptop and phone, viewer, signed out). ${findings.length} findings. Accessibility rules (WCAG 2.2 A/AA) ran on ${axeChecked} pages.`,
   "",
   "| Kind | Count |", "| --- | --- |", ...byKind.map(([k, n]) => `| ${GATE.has(k) ? `**${k}**` : k} | ${n} |`),
   "",
