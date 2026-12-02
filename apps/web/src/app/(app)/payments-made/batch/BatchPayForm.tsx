@@ -13,7 +13,7 @@ import { payBatch } from "../actions";
 const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other" };
 
 /** The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number. */
-export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; accounts: { id: string; code: string; name: string }[]; currency: string }) {
+export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; accounts: { id: string; code: string; name: string; subtype?: string }[]; currency: string }) {
   const [state, action, pending] = useActionState(payBatch, undefined);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -42,7 +42,8 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
       <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[18px]">
         <div>
           <label className="field-label" htmlFor="account_id">Pay from</label>
-          <select className="field" id="account_id" name="account_id" required>
+          {/* A bank account first, as the method starts at bank transfer (it started at cash on hand). */}
+          <select className="field" id="account_id" name="account_id" required defaultValue={(accounts.find((a) => a.subtype === "bank") ?? accounts[0])?.id}>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
           </select>
         </div>

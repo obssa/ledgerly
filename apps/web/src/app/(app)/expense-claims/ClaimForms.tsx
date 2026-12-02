@@ -20,7 +20,7 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-[12px] text-muted"><th className="py-1 pr-2">Receipt</th><th className="py-1 pr-2">Amount paid</th><th className="py-1 pr-2">Expense</th><th className="py-1">Tax on it</th></tr></thead>
+          <thead><tr className="text-left text-[12px] text-muted"><th className="py-1 pr-2">Receipt</th><th className="py-1 pr-2">Amount paid</th><th className="py-1 pr-2">Expense</th><th className="py-1">Tax</th></tr></thead>
           <tbody>
             {Array.from({ length: rows }, (_, i) => (
               <tr key={i}>
@@ -28,7 +28,7 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
                 <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label><input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal" /></td>
                 <td className="py-1 pr-2">
                   <label className="sr-only" htmlFor={`account-${i}`}>Expense for receipt {i + 1}</label>
-                  <select className="field" id={`account-${i}`} name={`account.${i}`}>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+                  <select className="field" id={`account-${i}`} name={`account.${i}`} defaultValue=""><option value="">Choose an expense</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
                 </td>
                 <td className="py-1">
                   <label className="sr-only" htmlFor={`tax-${i}`}>Tax on receipt {i + 1}</label>
@@ -41,7 +41,7 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
       </div>
       <div className="flex flex-wrap gap-2">
         {rows < 20 && <button type="button" className="btn" onClick={() => setRows((r) => r + 1)}>+ Another receipt</button>}
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the claim"}</button>
+        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save claim"}</button>
       </div>
       <p className="text-[13px] text-muted">Saved as a draft: add photos of the receipts on the next page, then send it for approval.</p>
     </ActionForm>
