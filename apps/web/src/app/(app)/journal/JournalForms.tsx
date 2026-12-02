@@ -18,7 +18,8 @@ function Message({ state }: { state: FormState | undefined }) {
   return null;
 }
 
-const KINDS = [["location", "location_id", "Location"], ["class", "class_id", "Class"], ["project", "project_id", "Project"]] as const;
+/** Tracking columns, last on the line and in this order: class, project, location. */
+const KINDS = [["class", "class_id", "Class"], ["project", "project_id", "Project"], ["location", "location_id", "Location"]] as const;
 
 /** The lines of a journal: accounts, descriptions, dimensions when the company uses them, and the running balance. */
 export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
@@ -35,9 +36,10 @@ export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
         <table className="tbl">
           <thead>
             <tr>
-              <th scope="col" className="min-w-[220px]">Account</th><th scope="col">Description</th>
+              <th scope="col" className="min-w-[220px]">Account</th>
+              <th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th><th scope="col">Description</th>
               {used.map(([, , label]) => <th key={label} scope="col">{label}</th>)}
-              <th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th><th scope="col"><span className="sr-only">Remove</span></th>
+              <th scope="col"><span className="sr-only">Remove</span></th>
             </tr>
           </thead>
           <tbody>
@@ -49,6 +51,16 @@ export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
                     <option value="">Choose…</option>
                     {accounts.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
                   </select>
+                </td>
+                <td>
+                  <label className="sr-only" htmlFor={`debit-${i}`}>Debit, line {i + 1}</label>
+                  <input className={`field num text-right ${bad(`lines.${i}.debit`) ? "!border-bad" : ""}`} id={`debit-${i}`} inputMode="decimal" value={l.debit}
+                    onChange={(e) => set(i, { debit: e.target.value, credit: e.target.value ? "" : l.credit })} />
+                </td>
+                <td>
+                  <label className="sr-only" htmlFor={`credit-${i}`}>Credit, line {i + 1}</label>
+                  <input className="field num text-right" id={`credit-${i}`} inputMode="decimal" value={l.credit}
+                    onChange={(e) => set(i, { credit: e.target.value, debit: e.target.value ? "" : l.debit })} />
                 </td>
                 <td>
                   <label className="sr-only" htmlFor={`desc-${i}`}>Description, line {i + 1}</label>
@@ -63,24 +75,14 @@ export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
                     </select>
                   </td>
                 ))}
-                <td>
-                  <label className="sr-only" htmlFor={`debit-${i}`}>Debit, line {i + 1}</label>
-                  <input className={`field num text-right ${bad(`lines.${i}.debit`) ? "!border-bad" : ""}`} id={`debit-${i}`} inputMode="decimal" value={l.debit}
-                    onChange={(e) => set(i, { debit: e.target.value, credit: e.target.value ? "" : l.credit })} />
-                </td>
-                <td>
-                  <label className="sr-only" htmlFor={`credit-${i}`}>Credit, line {i + 1}</label>
-                  <input className="field num text-right" id={`credit-${i}`} inputMode="decimal" value={l.credit}
-                    onChange={(e) => set(i, { credit: e.target.value, debit: e.target.value ? "" : l.debit })} />
-                </td>
                 <td>{lines.length > 2 && <button type="button" className="btn" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>×</button>}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ink font-bold">
-              <td colSpan={2 + used.length}>{totals.balanced ? "Balanced" : totals.difference === "0.00" ? "Enter the amounts" : `Out by ${totals.difference.replace("-", "")}`}</td>
-              <td className="num text-right">{totals.debit}</td><td className="num text-right">{totals.credit}</td><td />
+              <td>{totals.balanced ? "Balanced" : totals.difference === "0.00" ? "Enter the amounts" : `Out by ${totals.difference.replace("-", "")}`}</td>
+              <td className="num text-right">{totals.debit}</td><td className="num text-right">{totals.credit}</td><td colSpan={2 + used.length} />
             </tr>
           </tfoot>
         </table>

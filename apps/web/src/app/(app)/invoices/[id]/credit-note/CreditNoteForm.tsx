@@ -77,14 +77,6 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
             <label className="field-label" htmlFor="issue_date">Date</label>
             <DateInput className="field" id="issue_date" name="issue_date" defaultValue={today} min={invoice.issue_date} required />
           </div>
-          {locationsBy === "transaction" && (
-            <DimensionSelect id="location_id" name="location_id" kind="location" options={locations} defaultValue={invoice.location_id ?? ""} canAdd={canAdd}
-              invalid={Boolean(state?.fields?.location_id)} onAdded={(d) => setLocations((ls) => withDimension(ls, d))} />
-          )}
-          {classesBy === "transaction" && (
-            <DimensionSelect id="class_id" name="class_id" kind="class" options={classes} defaultValue={invoice.class_id ?? ""} canAdd={canAdd}
-              invalid={Boolean(state?.fields?.class_id)} onAdded={(d) => setClasses((cs) => withDimension(cs, d))} />
-          )}
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="notes">{bill ? "Reason" : "Reason (printed on the credit note)"}</label>
             <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required
@@ -105,12 +97,21 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
               </label>
             </div>
           )}
+          {/* Tracking last: class, then location (as on the invoice and bill). */}
+          {classesBy === "transaction" && (
+            <DimensionSelect id="class_id" name="class_id" kind="class" options={classes} defaultValue={invoice.class_id ?? ""} canAdd={canAdd}
+              invalid={Boolean(state?.fields?.class_id)} onAdded={(d) => setClasses((cs) => withDimension(cs, d))} />
+          )}
+          {locationsBy === "transaction" && (
+            <DimensionSelect id="location_id" name="location_id" kind="location" options={locations} defaultValue={invoice.location_id ?? ""} canAdd={canAdd}
+              invalid={Boolean(state?.fields?.location_id)} onAdded={(d) => setLocations((ls) => withDimension(ls, d))} />
+          )}
         </div>
       </Card>
       <Card className="!p-2" label="Lines credited">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th>{batches && <th scope="col">Batch</th>}{projects.length > 0 && <th scope="col">Project</th>}{classesBy === "line" && <th scope="col">Class</th>}{locationsBy === "line" && <th scope="col">Location</th>}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
+            <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th>{batches && <th scope="col">Batch</th>}{classesBy === "line" && <th scope="col">Class</th>}{projects.length > 0 && <th scope="col">Project</th>}{locationsBy === "line" && <th scope="col">Location</th>}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
               {lines.map((l, i) => (
                 <tr key={l.key}>
@@ -118,19 +119,19 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                   <td><input aria-label="Quantity" inputMode="decimal" className="field num w-[80px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
                   <td><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></td>
                   {batches && <td><input aria-label="Batch" className="field num w-[110px]" value={l.batchNumber} maxLength={60} onChange={(e) => update(l.key, { batchNumber: e.target.value })} /></td>}
-                  {projects.length > 0 && (
-                    <td>
-                      <select aria-label="Project" className="field w-[150px]" value={l.projectId} onChange={(e) => update(l.key, { projectId: e.target.value })}>
-                        <option value="">No project</option>
-                        {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
-                      </select>
-                    </td>
-                  )}
                   {classesBy === "line" && (
                     <td>
                       <select aria-label="Class" className="field w-[140px]" value={l.classId} onChange={(e) => update(l.key, { classId: e.target.value })}>
                         <option value="">—</option>
                         {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                      </select>
+                    </td>
+                  )}
+                  {projects.length > 0 && (
+                    <td>
+                      <select aria-label="Project" className="field w-[150px]" value={l.projectId} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                        <option value="">No project</option>
+                        {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
                       </select>
                     </td>
                   )}

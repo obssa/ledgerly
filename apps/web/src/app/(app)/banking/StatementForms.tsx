@@ -193,6 +193,12 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
             <label className="field-label" htmlFor={`memo-${line.id}`}>Memo</label>
             <input className="field" id={`memo-${line.id}`} name="memo" defaultValue={line.description} maxLength={255} />
           </div>
+          {foreign && (
+            <div className="w-[150px]">
+              <label className="field-label" htmlFor={`rate-${line.id}`}>{`Rate (${foreign.base} per ${foreign.currency})`}</label>
+              <input className="field num" id={`rate-${line.id}`} name="fx_rate" inputMode="decimal" placeholder="The day's rate" />
+            </div>
+          )}
           {classes.length > 0 && (
             <div className="min-w-[160px]">
               <label className="field-label" htmlFor={`class-${line.id}`}>Class</label>
@@ -200,12 +206,6 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
                 <option value="">—</option>
                 {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
               </select>
-            </div>
-          )}
-          {foreign && (
-            <div className="w-[150px]">
-              <label className="field-label" htmlFor={`rate-${line.id}`}>{`Rate (${foreign.base} per ${foreign.currency})`}</label>
-              <input className="field num" id={`rate-${line.id}`} name="fx_rate" inputMode="decimal" placeholder="The day's rate" />
             </div>
           )}
           <button type="submit" className="btn btn-primary" disabled={pending}>Post</button>
