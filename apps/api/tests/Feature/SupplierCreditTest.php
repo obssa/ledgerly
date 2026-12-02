@@ -41,15 +41,15 @@ final class SupplierCreditTest extends TestCase
     {
         // The fixture's draft credit of 40.00 on the posted rent bill of 400.00.
         $credit = $this->getJson("/api/v1/bills/{$this->c['supplier_credit']}", $this->h)->assertOk()
-            ->assertJsonPath('type', 'vendor_credit')->assertJsonPath('original.number', 'BILL-2027-0001')->assertJsonPath('total', '40.00');
+            ->assertJsonPath('type', 'vendor_credit')->assertJsonPath('original.number', 'BILL-11-2026-0001')->assertJsonPath('total', '40.00');
         $posted = $this->postJson("/api/v1/bills/{$this->c['supplier_credit']}/approve", [], $this->h)->assertOk()
-            ->assertJsonPath('number', 'VC-2027-0001')->assertJsonPath('status', 'paid')->assertJsonPath('amount_due', '0.00');
+            ->assertJsonPath('number', 'VC-11-2026-0001')->assertJsonPath('status', 'paid')->assertJsonPath('amount_due', '0.00');
 
         $lines = $this->owner()->table('journal_lines')->where('journal_entry_id', $posted->json('journal_entry_id'))->get()->keyBy('account_id');
         $this->assertSame('40.00', $lines[$this->account('2000')]->debit);
         $this->assertSame('40.00', $lines[$this->c['rent']]->credit);
         $this->getJson("/api/v1/bills/{$this->c['posted_bill']}", $this->h)->assertJsonPath('status', 'part_paid')->assertJsonPath('amount_due', '360.00');
-        $this->getJson('/api/v1/supplier-credits', $this->h)->assertOk()->assertJsonPath('data.0.original.number', 'BILL-2027-0001');
+        $this->getJson('/api/v1/supplier-credits', $this->h)->assertOk()->assertJsonPath('data.0.original.number', 'BILL-11-2026-0001');
         $this->getJson('/api/v1/bills', $this->h)->assertOk()->assertJsonMissing(['id' => $credit->json('id')]);   // bills only
     }
 

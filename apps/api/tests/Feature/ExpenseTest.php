@@ -47,7 +47,7 @@ final class ExpenseTest extends TestCase
         $before = $this->apBalance();
 
         $expense = $this->postJson('/api/v1/expenses', $this->expense(), $this->h)->assertCreated()
-            ->assertJsonPath('type', 'expense')->assertJsonPath('status', 'posted')->assertJsonPath('number', 'EXP-2027-0002')
+            ->assertJsonPath('type', 'expense')->assertJsonPath('status', 'posted')->assertJsonPath('number', 'EXP-11-2026-0002')
             ->assertJsonPath('total', '2300.00')->assertJsonPath('amount_due', '0.00')->assertJsonPath('paid_from.code', '1000')
             ->assertJsonPath('issue_date', '2026-11-12');
 

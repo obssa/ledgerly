@@ -47,7 +47,7 @@ final class PaymentReceivedTest extends TestCase
         ], $lines);
 
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $this->c['company'], 'action' => 'payment_received', 'subject_id' => $id])->sole();
-        $this->assertEquals([['invoice' => 'INV-2027-0001', 'amount' => '1000.00']], json_decode($audit->after, true)['allocations']);   // jsonb: keys, not their order
+        $this->assertEquals([['invoice' => 'INV-11-2026-0001', 'amount' => '1000.00']], json_decode($audit->after, true)['allocations']);   // jsonb: keys, not their order
         $this->getJson("/api/v1/customers/{$this->c['contact']}", $this->h)->assertJsonPath('open_balance', '0.00');
     }
 

@@ -45,7 +45,7 @@ final class GeneralLedgerTest extends TestCase
         $lines = $this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$ar}", $this->h)->assertOk()->json('accounts.0.lines');
         $invoice = collect($lines)->firstWhere('type', 'invoice');
         $this->assertNotNull($invoice, 'the invoice is on the receivable account');
-        $this->assertSame('INV-2027-0001', $invoice['number']);
+        $this->assertSame('INV-11-2026-0001', $invoice['number']);
         $this->assertSame('Abyssinia Coffee customer', $invoice['contact']);
         $this->assertSame('-Split-', $invoice['split'], 'the invoice credits income and tax: more than one other account');
         $this->assertSame($invoice['debit'], $invoice['amount'], 'the amount is the debit less the credit');

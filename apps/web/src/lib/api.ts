@@ -172,6 +172,9 @@ export interface Numbering {
   doc_type: string;
   mode: "automatic" | "manual";
   prefix: string;
+  /** The date in the number (116): month and year of the document (default), its fiscal year, or none. */
+  date_part?: "month_year" | "fiscal_year" | "none";
+  /** Mirrors date_part: whether the counter restarts each fiscal year. */
   include_year: boolean;
   padding: number;
   /** QuickBooks' Custom transaction numbers: a person may type their own number instead of the next one. */
@@ -1974,7 +1977,7 @@ export const ledgerly = {
   paymentTerms: (ctx: RequestOptions, all = false) => api<{ data: PaymentTerm[] }>(all ? "payment-terms?include_inactive=1" : "payment-terms", ctx),
   createPaymentTerm: (body: Omit<PaymentTerm, "id" | "is_active">, ctx: RequestOptions) => api<PaymentTerm>("payment-terms", { ...ctx, method: "POST", body }),
   updatePaymentTerm: (id: string, body: Omit<PaymentTerm, "id">, ctx: RequestOptions) => api<PaymentTerm>(`payment-terms/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
-  saveNumbering: (body: Omit<Numbering, "next_number">, ctx: RequestOptions) => api<Numbering>("numbering", { ...ctx, method: "PUT", body }),
+  saveNumbering: (body: Omit<Numbering, "next_number" | "include_year">, ctx: RequestOptions) => api<Numbering>("numbering", { ...ctx, method: "PUT", body }),
   customers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
     api<{ data: Customer[]; can: { create: boolean; edit: boolean } }>("customers", { ...ctx, query: q }),
   customer: (id: string, ctx: RequestOptions) => api<Customer>(`customers/${encodeURIComponent(id)}`, ctx),
