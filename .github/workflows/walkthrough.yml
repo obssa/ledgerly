@@ -1,0 +1,101 @@
+name: walkthrough
+
+# Every page of the app opened as a customer would, with the demo company's books (apps/web/e2e/walkthrough.mjs).
+# A workflow of its own, so it never holds up "ci" and the deploy that follows it (it takes about 40 minutes): it runs
+# when the walkthrough itself changes, every night on main, and on demand for any branch:
+#   gh workflow run walkthrough.yml --ref <branch>
+# The report is in the run's summary; the report and screenshots are its artifact "walkthrough".
+
+on:
+  pull_request:
+    paths: ['apps/web/e2e/walkthrough.mjs', '.github/workflows/walkthrough.yml']
+  schedule:
+    - cron: '30 1 * * *'   # 04:30 in Addis Ababa
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walkthrough-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walkthrough:
+    # Every page as a customer sees it (apps/web/e2e/walkthrough.mjs): the demo company's books, its owner on a laptop
+    # and a phone, its viewer, and the pages before signing in. Notes page errors, error pages, HTTP errors, slow pages,
+    # pages wider than the screen and WCAG 2.2 A/AA problems (axe-core); report and screenshots are an artifact.
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: ledgerly_owner, POSTGRES_PASSWORD: ledgerly_owner, POSTGRES_DB: ledgerly }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U ledgerly_owner" --health-interval 5s --health-retries 20
+    env:
+      DB_HOST: localhost
+      PGHOST: localhost
+      PGUSER: ledgerly_owner
+      PGPASSWORD: ledgerly_owner
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
+      DEMO_LOGINS: 'true'
+      WEB_SERVER_KEY: ci-walkthrough-web-key-0123456789
+      FRONTEND_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Database roles, as in local development
+        run: psql -d ledgerly -v ON_ERROR_STOP=1 -f docker/postgres/init.sql
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: pdo_pgsql, bcmath, intl, gd, coverage: none }
+      - uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+      - name: API, with the demo company's books
+        working-directory: apps/api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          mkdir -p storage/framework/views storage/framework/cache/data storage/framework/sessions storage/logs bootstrap/cache
+          cp .env.example .env && php artisan key:generate
+          php artisan migrate --database=owner --force
+          php artisan ledgerly:demo-setup --no-interaction
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8000 -t public > /tmp/api.log 2>&1 &
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - name: Web, the production build
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+          cp -r .next/static .next/standalone/.next/static
+          cd .next/standalone
+          LEDGERLY_API_URL=http://127.0.0.1:8000 LEDGERLY_WEB_URL=http://localhost:3000 LEDGERLY_WEB_KEY=$WEB_SERVER_KEY             PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > /tmp/web.log 2>&1 &
+      - name: Both answer
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8000/up >/dev/null && curl -sf http://localhost:3000/sign-in >/dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Every page
+        working-directory: apps/web
+        run: |
+          npm install --no-save playwright@1.49.1 @axe-core/playwright@4.10.1
+          npx playwright install --with-deps chromium
+          BASE=http://localhost:3000 OUT=walkthrough node e2e/walkthrough.mjs
+      - name: Report
+        if: always()
+        run: cat apps/web/walkthrough/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Server logs, when it failed
+        if: failure()
+        run: tail -n 80 /tmp/api.log /tmp/web.log apps/api/storage/logs/laravel.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walkthrough
+          path: apps/web/walkthrough
+          if-no-files-found: ignore
+          retention-days: 14
