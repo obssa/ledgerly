@@ -27,14 +27,15 @@ const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.clas
 type Ctx = { token: string; companyId: string };
 type Params = { cq?: Record<string, string>; periodCtx?: PeriodContext; from?: string; to?: string; as_of?: string; kind?: string; group?: string; account_id?: string; action?: string; user_id?: string; warehouse_id?: string;
   rows?: string; columns?: string; measure?: string; account_type?: string; project_id?: string; location_id?: string; class_id?: string;
-  cols?: string; sort?: string; dir?: string; status?: string; view?: string; interval?: string; periods?: string; source?: string; by?: string; pct?: string; calendar?: Calendar; dateFormat?: string; compare?: string; basis?: string; open?: string; method?: string; weeks?: string; contact_id?: string };
+  cols?: string; sort?: string; dir?: string; status?: string; view?: string; interval?: string; periods?: string; source?: string; by?: string; pct?: string; calendar?: Calendar; dateFormat?: string; compare?: string; basis?: string; open?: string; method?: string; weeks?: string; contact_id?: string;
+  budget_id?: string; dimension_id?: string; from_period?: string; to_period?: string; months?: string };
 /** A report's rows; a heading or period line when the report names them itself (a statement's customer, a forecast's weeks). */
 export type Export = { title: string; rows: Cell[][]; heading?: string; period?: string };
 
 export const EXPORTABLE = ["profit-and-loss", "balance-sheet", "trial-balance", "general-ledger", "cash-flow", "changes-in-equity",
   "profit-by-dimension", "sales", "purchases", "ar-ageing", "ap-ageing", "audit-log", "stock-movement", "stock-ageing", "custom",
   "transaction-list", "invoice-list", "open-invoices", "bill-list", "unpaid-bills", "payments-received", "payments-made", "journal",
-  "cash-forecast", "inventory-valuation", "customer-statement", "supplier-statement", "realized-gains", "unrealized-gains"] as const;
+  "cash-forecast", "inventory-valuation", "customer-statement", "supplier-statement", "realized-gains", "unrealized-gains", "budget-vs-actuals"] as const;
 export type ExportableReport = (typeof EXPORTABLE)[number];
 
 type Ageing = Awaited<ReturnType<typeof ledgerly.arAgeing>>;
@@ -322,6 +323,27 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
           l.document_number ?? l.reference ?? `#${l.entry}`, l.name, l.currency, l.foreign_amount, l.exchange_rate, l.gain]),
         ["Total", null, null, null, null, null, null, r.total]] };
     }
+    case "budget-vs-actuals": {
+      // As on screen: the budget, its periods, one location, class or project or all, by month or in total.
+      const r = await ledgerly.budgetVsActuals(Object.fromEntries(Object.entries({ budget_id: p.budget_id, from_period: p.from_period, to_period: p.to_period,
+        dimension_id: p.dimension_id, months: p.months }).filter(([, v]) => v !== undefined)) as Record<string, string>, ctx);
+      if (!r.budget || !r.sections || !r.totals || !r.periods) return { title: "budget-vs-actuals", rows: [["No budget"]] };
+      const figures = ["Actual", "Budget", "Over budget", "% of budget"];
+      const cols = r.columns ?? [];
+      const cells = (row: { cells: { actual: string; budget: string; over: string; pct: string | null }[]; total: { actual: string; budget: string; over: string; pct: string | null } }): Cell[] =>
+        [...row.cells, row.total].flatMap((c) => [c.actual, c.budget, c.over, c.pct]);
+      const rows: Cell[][] = [["Section", "Code", "Account", ...[...cols.map((c) => c.label), "Total"].flatMap((l) => figures.map((f) => `${l}: ${f}`))]];
+      for (const [label, key] of [["Income", "income"], ["Cost of sales", "cost_of_sales"], ["Expenses", "expenses"]] as const) {
+        for (const a of r.sections[key]) rows.push([label, a.code, a.name, ...cells(a)]);
+        if (r.sections[key].length) rows.push([`Total ${label.toLowerCase()}`, null, null, ...cells(r.totals[key])]);
+        if (key === "cost_of_sales" && r.sections[key].length) rows.push(["Gross profit", null, null, ...cells(r.totals.gross_profit)]);
+      }
+      rows.push(["Net income", null, null, ...cells(r.totals.net_income)]);
+      const first = r.periods[(r.from_period ?? 1) - 1]?.label ?? "";
+      const last = r.periods[(r.to_period ?? 12) - 1]?.label ?? "";
+      const part = r.dimension ? ` · ${r.dimension.name}` : "";
+      return { title: "budget-vs-actuals", rows, period: `${first === last ? first : `${first} – ${last}`} · ${r.budget.name} (${r.budget.year})${part}` };
+    }
     case "unrealized-gains": {
       const r = await ledgerly.unrealizedGains(p.as_of ?? p.to ?? "", ctx);
       return { title: "unrealized-gains", rows: [["Item", "Reference", "Name", "Currency", "Foreign open balance", `In the books (${r.currency})`, "Rate", `At the rate (${r.currency})`, "Unrealized gain or loss"],
@@ -358,6 +380,7 @@ export function reportTitle(report: ExportableReport, o: { group?: string; kind?
     case "journal": return "Journal";
     case "realized-gains": return "Realized gains and losses";
     case "unrealized-gains": return "Unrealized gains and losses";
+    case "budget-vs-actuals": return "Budget vs actuals";
     case "cash-flow": return o.method === "direct" ? "Cash flow statement (direct method)" : "Cash flow statement";
     case "changes-in-equity": return "Statement of changes in equity";
     case "profit-by-dimension": return `Profit by ${GROUP_WORDS[o.kind ?? "location"] || "location"}`;
