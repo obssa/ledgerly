@@ -44,7 +44,7 @@ final class QuoteTest extends TestCase
 
         // Numbered when saved (108), kept when sent. Revised while the customer decides: the version they saw is kept, the number stays.
         $sent = $this->postJson("/api/v1/quotes/{$id}/send", [], $h)->assertOk()->assertJsonPath('status', 'sent')->json();
-        $this->assertMatchesRegularExpression('/^QT-\d{4}-\d{4}$/', $sent['number']);
+        $this->assertMatchesRegularExpression('/^QT-\d{2}-\d{4}-\d{4}$/', $sent['number']);
         $this->assertSame($quote['number'], $sent['number']);
         $this->putJson("/api/v1/quotes/{$id}", $this->quote($c, ['lock_version' => $quote['lock_version']]), $h)->assertStatus(409);
         $this->putJson("/api/v1/quotes/{$id}", $this->quote($c, ['lock_version' => $sent['lock_version'], 'reason' => 'Customer asked for 12 bags',
@@ -77,7 +77,7 @@ final class QuoteTest extends TestCase
         // Confirmed (numbered SO-), then invoiced: a draft invoice made from the order, for the customer to be billed.
         $this->postJson("/api/v1/sales-orders/{$order}/send", [], $h)->assertNotFound();   // orders are confirmed, not sent
         $confirmed = $this->postJson("/api/v1/sales-orders/{$order}/accept", [], $h)->assertOk()->assertJsonPath('status', 'accepted')->json('number');
-        $this->assertMatchesRegularExpression('/^SO-\d{4}-\d{4}$/', $confirmed);
+        $this->assertMatchesRegularExpression('/^SO-\d{2}-\d{4}-\d{4}$/', $confirmed);
         $invoice = $this->postJson("/api/v1/sales-orders/{$order}/convert", ['to' => 'invoice'], $h)->assertCreated()->assertJsonPath('type', 'invoice')
             ->assertJsonPath('status', 'draft')->json('id');
         $this->getJson("/api/v1/invoices/{$invoice}", $h)->assertOk()->assertJsonPath('source_document_id', $order)->assertJsonPath('total', '6300.00')
