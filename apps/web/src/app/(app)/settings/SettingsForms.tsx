@@ -12,6 +12,7 @@ import { useActionState, useId, useState, type ReactNode } from "react";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
 import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
+import { DATE_PARTS, exampleNumber, type DatePart } from "@/lib/numbering";
 import { INDUSTRIES, dialOf } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
@@ -695,17 +696,19 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
  * deleted later leaves a gap), and a person may type their own unless custom numbers are off; manual numbering is for
  * pre-printed, authority-approved invoice books. The counter is never set by hand: it skips numbers already used.
  */
-export function NumberingPanel({ settings, numbering }: { settings: Settings; numbering: Numbering[] }) {
+export function NumberingPanel({ settings, numbering, stems }: { settings: Settings; numbering: Numbering[]; stems: Record<DatePart, string> }) {
   const manage = settings.can.manage && !settings.demo;
   return (
     <div className="mt-4">
       {/* One row per document, in columns, as a table; on a phone each row stacks. Each row is its own form. */}
       <div aria-hidden="true" className={`hidden border-b border-line pb-2 text-[11.5px] font-bold uppercase tracking-wide text-muted lg:grid ${NUMBERING_COLS}`}>
-        <span>Document</span><span>Numbers</span><span>Prefix</span><span>Digits</span><span>Options</span><span />
+        <span>Document</span><span>Numbers</span><span>Prefix</span><span>Date in it</span><span>Digits</span><span>Options</span><span />
       </div>
-      {numbering.map((n) => <NumberingRow key={n.doc_type} n={n} manage={manage} />)}
+      {numbering.map((n) => <NumberingRow key={n.doc_type} n={n} manage={manage} stems={stems} />)}
       <p className="mt-3 text-[12.5px] text-muted">
-        <strong className="font-semibold text-ink">Fiscal year in it</strong>: INV-2027-0001, back to 1 each year.{" "}
+        <strong className="font-semibold text-ink">Month and year</strong>: {exampleNumber("INV-", stems.month_year, 4)}, the month and year of the
+        document{settings.calendar === "ethiopian" ? " in E.C." : ""}; the counter goes back to 1 each fiscal year.{" "}
+        <strong className="font-semibold text-ink">Fiscal year</strong>: {exampleNumber("INV-", stems.fiscal_year, 4)}.{" "}
         <strong className="font-semibold text-ink">Typed by hand</strong>: a person may type their own number, each number once.
         A bill shows the supplier&apos;s own number as its Bill no., as QuickBooks does; ours is a reference in the background.
       </p>
@@ -713,13 +716,18 @@ export function NumberingPanel({ settings, numbering }: { settings: Settings; nu
   );
 }
 
-const NUMBERING_COLS = "lg:grid-cols-[minmax(150px,1.4fr)_minmax(150px,1.1fr)_minmax(90px,0.8fr)_80px_minmax(190px,1.5fr)_72px] lg:items-center lg:gap-x-3";
+const NUMBERING_COLS = "lg:grid-cols-[minmax(140px,1.3fr)_minmax(140px,1fr)_minmax(80px,0.7fr)_minmax(140px,1fr)_72px_minmax(140px,1fr)_72px] lg:items-center lg:gap-x-3";
 
-function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
+function NumberingRow({ n, manage, stems }: { n: Numbering; manage: boolean; stems: Record<DatePart, string> }) {
   const [state, action, pending] = useActionState(saveNumbering, undefined);
   const id = useId();
   const label = DOC_TYPES[n.doc_type] ?? n.doc_type;
   const bill = n.doc_type === "bill";
+  // What the next number will look like as the row is changed, before it is saved (the API's own next number after).
+  const [prefix, setPrefix] = useState(n.prefix);
+  const [datePart, setDatePart] = useState<DatePart>(n.date_part ?? (n.include_year ? "fiscal_year" : "none"));
+  const [padding, setPadding] = useState(n.padding);
+  const changed = prefix !== n.prefix || datePart !== (n.date_part ?? (n.include_year ? "fiscal_year" : "none")) || padding !== n.padding;
   return (
     <ActionForm action={action} state={state} pending={pending} className="border-b border-line py-3 last:border-b-0" aria-label={`${label} numbering`}>
       <input type="hidden" name="doc_type" value={n.doc_type} />
@@ -728,7 +736,9 @@ function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
         <div className="col-span-2 lg:col-span-1">
           <p className="text-[14px] font-semibold">{label}</p>
           <p className="text-[12.5px] text-muted">
-            {n.mode === "manual" ? "Typed from the invoice book" : <>Next <strong className="num font-semibold text-ink">{n.next_number}</strong></>}
+            {n.mode === "manual" ? "Typed from the invoice book"
+              : changed ? <>Will look like <strong className="num font-semibold text-ink">{exampleNumber(prefix, stems[datePart], padding)}</strong></>
+              : <>Next <strong className="num font-semibold text-ink">{n.next_number}</strong></>}
           </p>
         </div>
         <div>
@@ -746,19 +756,22 @@ function NumberingRow({ n, manage }: { n: Numbering; manage: boolean }) {
         <div>
           <label className="field-label lg:sr-only" htmlFor={`${id}-prefix`}>Prefix</label>
           <input className={`field ${state?.fields?.prefix ? "!border-bad" : ""}`} id={`${id}-prefix`} name="prefix" defaultValue={n.prefix}
-            aria-invalid={Boolean(state?.fields?.prefix) || undefined} />
+            aria-invalid={Boolean(state?.fields?.prefix) || undefined} onChange={(e) => setPrefix(e.target.value)} />
+        </div>
+        <div>
+          <label className="field-label lg:sr-only" htmlFor={`${id}-date`}>Date in it</label>
+          <select className={`field ${state?.fields?.date_part ? "!border-bad" : ""}`} id={`${id}-date`} name="date_part" value={datePart}
+            onChange={(e) => setDatePart(e.target.value as DatePart)} required>
+            {DATE_PARTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </select>
         </div>
         <div>
           <label className="field-label lg:sr-only" htmlFor={`${id}-padding`}>Digits</label>
-          <select className="field" id={`${id}-padding`} name="padding" defaultValue={String(n.padding)} required>
-            {[3, 4, 5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
+          <select className="field" id={`${id}-padding`} name="padding" value={String(padding)} onChange={(e) => setPadding(Number(e.target.value))} required>
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((d) => <option key={d} value={d}>{d}</option>)}
           </select>
         </div>
         <div className="col-span-2 flex flex-col gap-1.5 text-[13.5px] lg:col-span-1">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="include_year" defaultChecked={n.include_year} className="size-4 shrink-0" />
-            Fiscal year in it
-          </label>
           {bill ? (
             <span className="text-[12.5px] text-muted">Bill no. is the supplier&apos;s</span>
           ) : (

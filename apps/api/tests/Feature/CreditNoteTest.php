@@ -39,7 +39,7 @@ final class CreditNoteTest extends TestCase
             ->assertJsonPath('type', 'credit_note')
             ->assertJsonPath('contact_id', $this->c['contact'])->assertJsonPath('original_document_id', $this->c['invoice']);
         $id = $saved->json('id');
-        $this->assertMatchesRegularExpression('/^CN-2027-\d{4}$/', $saved->json('number'));   // numbered when saved (108)
+        $this->assertMatchesRegularExpression('/^CN-11-2026-\d{4}$/', $saved->json('number'));   // numbered when saved (108)
 
         $this->postJson("/api/v1/invoices/{$id}/approve", [], $this->h)->assertOk()
             ->assertJsonPath('number', $saved->json('number'))->assertJsonPath('status', 'paid')->assertJsonPath('warnings', []);

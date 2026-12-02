@@ -178,6 +178,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/invoices/{invoice}/retention' => 'payments.receive',
         'POST api/v1/invoices/{invoice}/retention/release' => 'payments.receive',
         'POST api/v1/invoices/{invoice}/void' => 'transactions.edit',
+        'POST api/v1/documents/{document}/number' => 'transactions.edit',
         'GET api/v1/invoices/{invoice}/history' => 'invoices.view',
         'GET api/v1/invoices/{invoice}/pdf' => 'invoices.view',
 

@@ -58,7 +58,7 @@ final class BillTest extends TestCase
             ->assertJsonPath('reference', 'ET-55821')->assertJsonPath('warnings', [])
             ->assertJsonPath('issue_date', '2026-11-10')->assertJsonPath('due_date', '2026-11-25');   // plain dates, not timestamps
         $draft = $saved->json('id');
-        $this->assertMatchesRegularExpression('/^BILL-2027-\d{4}$/', $saved->json('number'));
+        $this->assertMatchesRegularExpression('/^BILL-11-2026-\d{4}$/', $saved->json('number'));
 
         $bill = $this->postJson("/api/v1/bills/{$draft}/approve", [], $this->h)->assertOk()
             ->assertJsonPath('status', 'posted')->assertJsonPath('number', $saved->json('number'))
@@ -127,7 +127,7 @@ final class BillTest extends TestCase
             ['unit_price' => '450', 'tax_rate_id' => null, 'account_id' => $this->c['rent']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('reason');
         $this->putJson("/api/v1/bills/{$id}", [...$this->bill(['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-05', 'reference' => 'R-100', 'lock_version' => $version],
             ['unit_price' => '450', 'tax_rate_id' => null, 'account_id' => $this->c['rent']]), 'reason' => 'Supplier corrected the amount'], $this->h)
-            ->assertOk()->assertJsonPath('total', '450.00')->assertJsonPath('number', 'BILL-2027-0001');
+            ->assertOk()->assertJsonPath('total', '450.00')->assertJsonPath('number', 'BILL-11-2026-0001');
         $this->getJson("/api/v1/bills/{$id}/history", $this->h)->assertOk()->assertJsonCount(1, 'versions');
 
         $this->postJson("/api/v1/bills/{$id}/void", ['reason' => 'Entered twice'], $this->h)->assertOk()->assertJsonPath('status', 'void');

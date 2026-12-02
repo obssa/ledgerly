@@ -15,8 +15,12 @@ use Illuminate\Support\Facades\DB;
  * when it is saved: the next in the sequence, from a counter row locked for that instant inside the saving transaction
  * (a save that fails takes none), or a number the person types ("Custom transaction numbers", allowed per type). A
  * draft deleted later leaves a gap. The sequence skips any number already used, so a typed number never collides with
- * it later. With the fiscal year in the number the counter restarts each fiscal year, e.g. INV-2019-0001 (2019 is the
- * fiscal year in the company's calendar, named by the calendar year it ends in).
+ * it later.
+ *
+ * What the number says about its date (date_part, 116): by default the month and year of the document's date, then the
+ * counter, INV-12-2026-0001 (in E.C. for an Ethiopian-calendar company: INV-03-2019-0001); or the fiscal year,
+ * INV-2027-0001 (named by the year, in the company's calendar, it ends in); or nothing, INV-0001. With a date in it the
+ * counter restarts each fiscal year, so a month and year never repeat a number.
  */
 final class DocumentNumbers
 {
@@ -26,16 +30,22 @@ final class DocumentNumbers
         'bill' => 'BILL-', 'vendor_credit' => 'VC-', 'purchase_order' => 'PO-', 'expense' => 'EXP-',
     ];
 
-    /** @return array{doc_type: string, mode: string, prefix: string, include_year: bool, padding: int, allow_custom: bool} */
+    /** How the date shows in a number: month and year of the document (the default), its fiscal year, or not at all. */
+    public const DATE_PARTS = ['month_year', 'fiscal_year', 'none'];
+
+    /** @return array{doc_type: string, mode: string, prefix: string, date_part: string, include_year: bool, padding: int, allow_custom: bool} */
     public function settings(string $companyId, string $type): array
     {
         $row = DB::table('document_numbering')->where(['company_id' => $companyId, 'doc_type' => $type])->first();
+
+        $datePart = $row->date_part ?? 'month_year';
 
         return [
             'doc_type' => $type,
             'mode' => $row->mode ?? 'automatic',
             'prefix' => $row->prefix ?? self::DEFAULTS[$type],
-            'include_year' => (bool) ($row->include_year ?? true),
+            'date_part' => $datePart,
+            'include_year' => $datePart !== 'none', // for older screens: whether the counter restarts each fiscal year
             'padding' => (int) ($row->padding ?? 4),
             'allow_custom' => (bool) ($row->allow_custom ?? true),
         ];
@@ -50,26 +60,26 @@ final class DocumentNumbers
     public function take(Company $company, string $type, DateTimeImmutable $date): string
     {
         $s = $this->settings($company->getKey(), $type);
-        $year = $s['include_year'] ? $this->fiscalYear($company, $date) : null;
-        $key = 'doc:' . $type . ($year === null ? '' : ':' . $year);
+        $key = $this->counterKey($company, $type, $s, $date);
+        $stem = $this->stem($company, $s, $date);
 
         DB::insert('insert into company_sequences (company_id, key, next_value) values (?, ?, 1) on conflict do nothing', [$company->getKey(), $key]);
         $next = (int) DB::table('company_sequences')->where(['company_id' => $company->getKey(), 'key' => $key])->lockForUpdate()->value('next_value');
-        $next = $this->firstUnused($company->getKey(), $type, $s, $year, $next);
+        $next = $this->firstUnused($company->getKey(), $type, $s, $stem, $next);
         DB::table('company_sequences')->where(['company_id' => $company->getKey(), 'key' => $key])->update(['next_value' => $next + 1]);
 
-        return $this->format($s, $year, $next);
+        return $this->format($s, $stem, $next);
     }
 
     /** The number the next document would get, without taking it (the field on a new document, the settings screen). */
     public function preview(Company $company, string $type, DateTimeImmutable $date): string
     {
         $s = $this->settings($company->getKey(), $type);
-        $year = $s['include_year'] ? $this->fiscalYear($company, $date) : null;
-        $next = (int) (DB::table('company_sequences')->where(['company_id' => $company->getKey(), 'key' => 'doc:' . $type . ($year === null ? '' : ':' . $year)])
+        $stem = $this->stem($company, $s, $date);
+        $next = (int) (DB::table('company_sequences')->where(['company_id' => $company->getKey(), 'key' => $this->counterKey($company, $type, $s, $date)])
             ->value('next_value') ?? 1);
 
-        return $this->format($s, $year, $this->firstUnused($company->getKey(), $type, $s, $year, $next));
+        return $this->format($s, $stem, $this->firstUnused($company->getKey(), $type, $s, $stem, $next));
     }
 
     /** Whether a number is free for a document of this kind, whatever its letter case (108); $except is the document itself. */
@@ -80,9 +90,9 @@ final class DocumentNumbers
     }
 
     /** From $next on, the first counter value whose number nobody typed already. */
-    private function firstUnused(string $companyId, string $type, array $s, ?int $year, int $next): int
+    private function firstUnused(string $companyId, string $type, array $s, string $stem, int $next): int
     {
-        for ($i = 0; $i < 100000 && ! $this->isFree($companyId, $type, $this->format($s, $year, $next)); $i++) {
+        for ($i = 0; $i < 100000 && ! $this->isFree($companyId, $type, $this->format($s, $stem, $next)); $i++) {
             $next++;
         }
 
@@ -90,9 +100,36 @@ final class DocumentNumbers
     }
 
     /** @param array{prefix: string, padding: int} $s */
-    public function format(array $s, ?int $year, int $n): string
+    public function format(array $s, string $stem, int $n): string
     {
-        return $s['prefix'] . ($year === null ? '' : $year . '-') . str_pad((string) $n, $s['padding'], '0', STR_PAD_LEFT);
+        return $s['prefix'] . $stem . str_pad((string) $n, $s['padding'], '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * The date between prefix and counter: "12-2026-" (month and year of the date, in the company's calendar), "2027-" (the
+     * fiscal year) or "".
+     *
+     * @param array{date_part: string} $s
+     */
+    public function stem(Company $company, array $s, DateTimeImmutable $date): string
+    {
+        return match ($s['date_part']) {
+            'month_year' => $company->calendar === 'ethiopian'
+                ? (function () use ($date) {
+                    $ec = EthiopianCalendar::fromGregorian($date);
+
+                    return sprintf('%02d-%d-', $ec['month'], $ec['year']);
+                })()
+                : $date->format('m-Y-'),
+            'fiscal_year' => $this->fiscalYear($company, $date) . '-',
+            default => '',
+        };
+    }
+
+    /** The counter a number is taken from: one per fiscal year when the number carries a date, else one for good. */
+    private function counterKey(Company $company, string $type, array $s, DateTimeImmutable $date): string
+    {
+        return 'doc:' . $type . ($s['date_part'] === 'none' ? '' : ':' . $this->fiscalYear($company, $date));
     }
 
     /** The fiscal year $date falls in, named by the year (in the company's calendar) in which it ends. */

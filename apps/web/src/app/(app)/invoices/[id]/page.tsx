@@ -22,6 +22,7 @@ import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { RepeatInvoice } from "./RepeatInvoice";
 import { FixMistake } from "@/components/FixMistake";
+import { ChangeNumber } from "@/components/ChangeNumber";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
@@ -164,6 +165,9 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             <ShareWhatsApp kind="invoice" id={invoice.id} phone={invoice.contact.phone ?? null} />
           )}
           {!invoice.demo && <InvoiceActions invoice={invoice} />}
+          {!invoice.demo && invoice.can.renumber && (
+            <ChangeNumber id={invoice.id} current={invoice.number ?? ""} field="number" noun={creditNote ? "credit note" : "invoice"} />
+          )}
           {!creditNote && !invoice.demo && <FixMistake kind="invoice" doc={invoice} />}
           {!creditNote && !invoice.demo && ["posted", "part_paid"].includes(invoice.status) && Number(invoice.amount_due) > 0 && (
             <Reminders invoiceId={invoice.id} sent={invoice.reminders ?? []} canSend={Boolean(invoice.can.remind)} />

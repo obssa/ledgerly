@@ -70,8 +70,8 @@ export const demoPaymentTerms: PaymentTerm[] = [
 ];
 
 export const demoNumbering: Numbering[] = [
-  { doc_type: "invoice", mode: "automatic", prefix: "INV-", include_year: true, padding: 4, next_number: "INV-2019-0420" },
-  { doc_type: "credit_note", mode: "automatic", prefix: "CN-", include_year: true, padding: 4, next_number: "CN-2019-0012" },
+  { doc_type: "invoice", mode: "automatic", prefix: "INV-", date_part: "fiscal_year", include_year: true, padding: 4, next_number: "INV-2019-0420" },
+  { doc_type: "credit_note", mode: "automatic", prefix: "CN-", date_part: "fiscal_year", include_year: true, padding: 4, next_number: "CN-2019-0012" },
 ];
 
 const c = (id: string, name: string, tin: string | null = null) => ({ id, name, tax_id: tin });

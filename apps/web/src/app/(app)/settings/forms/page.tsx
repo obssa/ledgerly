@@ -1,5 +1,7 @@
 import { Card, PageTitle } from "@/components/ui";
 import { getCompanySettings, getNumbering } from "@/lib/data";
+import { todayIn } from "@/lib/dates";
+import { numberStems } from "@/lib/numbering";
 import { FormContentPanel, NumberingPanel } from "../SettingsForms";
 
 export const metadata = { title: "Form settings" };
@@ -10,6 +12,8 @@ export const metadata = { title: "Form settings" };
  */
 export default async function FormSettingsPage() {
   const [settings, numbering] = await Promise.all([getCompanySettings(), getNumbering()]);
+  // A document dated today, numbered each way: the examples beside each row.
+  const stems = numberStems(todayIn(settings.timezone), settings.calendar, settings.fiscal_year_start_month);
 
   return (
     <>
@@ -30,7 +34,7 @@ export default async function FormSettingsPage() {
             A document is numbered when it is saved: the next in the sequence, or a number a person types (each number once).
             A draft deleted later leaves a gap.
           </p>
-          <NumberingPanel settings={settings} numbering={numbering} />
+          <NumberingPanel settings={settings} numbering={numbering} stems={stems} />
         </Card>
       </div>
     </>

@@ -48,6 +48,8 @@ final class InvoiceController extends Controller
                 'edit' => (bool) $membership?->can($invoice->isPosted() ? 'transactions.edit' : 'invoices.create'),
                 // A posted document corrected in place (EditPostedInvoice): allowed for this member, and nothing in the way.
                 'correct' => $invoice->isPosted() && (bool) $membership?->can('transactions.edit') && $blocked === null,
+                // Another number, kept in its history (117): paid ones too; not once registered with the tax authority.
+                'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($invoice),
                 'approve' => (bool) $membership?->can('invoices.approve'),
                 'void' => (bool) $membership?->can('transactions.edit'),
                 'credit' => (bool) $membership?->can('invoices.create'),

@@ -63,6 +63,7 @@ use App\Http\Controllers\DemoController;
 use App\Http\Controllers\DimensionController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\RenumberController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\LeaseController;
 use App\Http\Controllers\LogoController;
@@ -344,6 +345,8 @@ Route::prefix('v1')->group(function () {
             Route::post('invoices/{invoice}/retention', [InvoiceController::class, 'retain']);
             Route::post('invoices/{invoice}/retention/release', [InvoiceController::class, 'releaseRetention']);
             Route::get('invoices/{invoice}/history', [InvoiceController::class, 'history']);
+            // Another number for a posted invoice, credit note, bill or supplier credit, kept in its history (117).
+            Route::post('documents/{document}/number', [RenumberController::class, 'update'])->whereUuid('document');
             Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf']);
 
             // Quotes and sales orders (056): the same controller, each route finding only its own kind.

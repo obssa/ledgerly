@@ -172,6 +172,9 @@ export interface Numbering {
   doc_type: string;
   mode: "automatic" | "manual";
   prefix: string;
+  /** The date in the number (116): month and year of the document (default), its fiscal year, or none. */
+  date_part?: "month_year" | "fiscal_year" | "none";
+  /** Mirrors date_part: whether the counter restarts each fiscal year. */
   include_year: boolean;
   padding: number;
   /** QuickBooks' Custom transaction numbers: a person may type their own number instead of the next one. */
@@ -964,7 +967,7 @@ export interface BillDetail extends Bill {
   warnings: { type: string; message: string; bill_id?: string }[];
   /** 069: against its purchase order and the goods received, when it was made from an order. */
   match?: ThreeWayMatch | null;
-  can: { edit: boolean; approve: boolean; void: boolean; credit?: boolean; apply?: boolean; refund?: boolean; correct?: boolean };
+  can: { edit: boolean; approve: boolean; void: boolean; credit?: boolean; apply?: boolean; refund?: boolean; correct?: boolean; renumber?: boolean };
   /** Why a posted bill cannot be corrected in place (a payment, goods received…); null when it can. */
   correct_blocked?: string | null;
   /** 103: a payment scheduled for it and not confirmed yet. */
@@ -1017,7 +1020,7 @@ export interface InvoiceDetail extends Invoice {
   contact: Contact & { email?: string | null; phone?: string | null };
   lines: InvoiceLine[];
   warnings: { type: string; message: string }[];
-  can: { edit: boolean; approve: boolean; void: boolean; credit: boolean; apply: boolean; refund?: boolean; remind?: boolean; email?: boolean; retain?: boolean; correct?: boolean };
+  can: { edit: boolean; approve: boolean; void: boolean; credit: boolean; apply: boolean; refund?: boolean; remind?: boolean; email?: boolean; retain?: boolean; correct?: boolean; renumber?: boolean };
   /** Why a posted invoice cannot be corrected in place (a payment, the tax authority…); null when it can. */
   correct_blocked?: string | null;
   /** Retention the customer holds back until the work is complete (050). */
@@ -1974,7 +1977,7 @@ export const ledgerly = {
   paymentTerms: (ctx: RequestOptions, all = false) => api<{ data: PaymentTerm[] }>(all ? "payment-terms?include_inactive=1" : "payment-terms", ctx),
   createPaymentTerm: (body: Omit<PaymentTerm, "id" | "is_active">, ctx: RequestOptions) => api<PaymentTerm>("payment-terms", { ...ctx, method: "POST", body }),
   updatePaymentTerm: (id: string, body: Omit<PaymentTerm, "id">, ctx: RequestOptions) => api<PaymentTerm>(`payment-terms/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
-  saveNumbering: (body: Omit<Numbering, "next_number">, ctx: RequestOptions) => api<Numbering>("numbering", { ...ctx, method: "PUT", body }),
+  saveNumbering: (body: Omit<Numbering, "next_number" | "include_year">, ctx: RequestOptions) => api<Numbering>("numbering", { ...ctx, method: "PUT", body }),
   customers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
     api<{ data: Customer[]; can: { create: boolean; edit: boolean } }>("customers", { ...ctx, query: q }),
   customer: (id: string, ctx: RequestOptions) => api<Customer>(`customers/${encodeURIComponent(id)}`, ctx),
@@ -2088,6 +2091,9 @@ export const ledgerly = {
   expenses: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Expense[] } & ListCursor>("expenses", { ...ctx, query }),
   expense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}`, ctx),
   createExpense: (body: Record<string, unknown>, ctx: RequestOptions) => api<Expense>("expenses", { ...ctx, method: "POST", body }),
+  /** Another number for a posted invoice, credit note, bill or supplier credit (117); a bill's is the supplier's number. */
+  renumberDocument: (id: string, body: { number: string; reason: string }, ctx: RequestOptions) =>
+    api<{ id: string; type: string; number: string; reference: string | null }>(`documents/${encodeURIComponent(id)}/number`, { ...ctx, method: "POST", body }),
   voidExpense: (id: string, reason: string, ctx: RequestOptions) =>
     api<Expense>(`expenses/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
   items: (q: { search?: string; include_archived?: string; type?: string }, ctx: RequestOptions) =>
