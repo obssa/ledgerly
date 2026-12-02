@@ -17,7 +17,7 @@ export default async function BudgetsPage() {
       <PageTitle title="Budgets" actions={<Link href="/reports/budget-vs-actuals" className="btn">Budget vs actuals</Link>}
         description="What you plan to earn and spend, account by account and month by month, set beside what happened." />
       {!b ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {b.can.manage && (
             <Card className="max-w-[980px]" label="New budget">
               <h2 className="mb-3 text-[15px] font-bold">New budget</h2>

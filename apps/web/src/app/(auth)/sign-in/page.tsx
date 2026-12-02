@@ -23,7 +23,7 @@ async function DemoSignIn({ searchParams }: { searchParams: PageProps<"/sign-in"
       )}
       <form action={demoSignIn} className="mt-3 grid grid-cols-2 gap-2">
         {options.roles.map((r) => (
-          <button key={r.role} type="submit" name="role" value={r.role} className="btn flex-col !items-start !gap-0.5 py-2 text-left">
+          <button key={r.role} type="submit" name="role" value={r.role} className="btn min-w-0 flex-col !items-start !gap-0.5 whitespace-normal py-2 text-left">
             <span className="font-bold">{r.label}</span>
             <span className="text-[12px] font-normal text-muted">{r.about}</span>
           </button>

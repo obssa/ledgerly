@@ -30,7 +30,7 @@ export function NewBudget({ years, budgets }: { years: FiscalYearOption[]; budge
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-3">
         <div>
           <label className="field-label" htmlFor="budget-name">Name</label>
           <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="budget-name" name="name" maxLength={100} required placeholder={`Budget ${years[1]?.label ?? ""}`.trim()} />
