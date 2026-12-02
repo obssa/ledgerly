@@ -431,7 +431,7 @@ final class DemoSetup
 
             // Sales: a quote for a new hotel order, an order from the supermarket, and a cash sale over the counter.
             $this->call('POST', 'quotes', ['contact_id' => $customer('Sheger Grand Hotel'), 'issue_date' => $day(0.85), 'currency' => 'ETB',
-                'lines' => [$line('Roasted coffee, Yirgacheffe 1 kg (monthly supply)', '50', '1100', '4000')]]);
+                'due_date' => $today->modify('+14 days')->format('Y-m-d'), 'lines' => [$line('Roasted coffee, Yirgacheffe 1 kg (monthly supply)', '50', '1100', '4000')]]);
             $this->call('POST', 'sales-orders', ['contact_id' => $customer('Ethio Retail Supermarkets'), 'issue_date' => $day(0.9), 'currency' => 'ETB',
                 'lines' => [$line('Ground coffee 500 g', '200', '320', '4000')]]);
             $this->call('POST', 'sales-receipts', ['contact_id' => $customer('Tomoca Café Bole'), 'paid_from_account_id' => $account('1100'), 'payment_method' => 'cash',
@@ -439,8 +439,11 @@ final class DemoSetup
             $this->call('POST', 'price-lists', ['name' => 'Wholesale', 'notes' => 'Cafes and hotels buying 20 kg or more a month']);
 
             // Purchases: an order for packaging, a request for cups from the shop, and the telephone bill paid next week.
+            // The bags the roastery keeps in stock, to be received there: a line of the product, quantity and price kept.
+            $bags = collect($this->call('GET', 'items')['data'])->firstWhere('sku', 'PK-BAG-1K')['id'];
+            $roastery = collect($this->call('GET', 'warehouses')['data'])->firstWhere('name', 'Bole roastery')['id'];
             $this->call('POST', 'purchase-orders', ['contact_id' => $supplier('Addis Packaging PLC'), 'issue_date' => $day(0.88), 'currency' => 'ETB', 'reference' => 'PO-REQ-88',
-                'lines' => [$line('Coffee bags, 500 g, printed', '3000', '9', '6800')]]);
+                'warehouse_id' => $roastery, 'lines' => [[...$line('Coffee bags, 1 kg, printed', '3000', '12', '6800'), 'item_id' => $bags]]]);
             $this->call('POST', 'purchase-requisitions', ['reason' => 'Takeaway cups for the Hawassa shop',
                 'lines' => [['description' => 'Paper cups, box of 1,000', 'quantity' => '4', 'estimated_price' => '350'], ['description' => 'Napkins, pack of 500', 'quantity' => '10']]]);
             $issued = $day(0.93);
