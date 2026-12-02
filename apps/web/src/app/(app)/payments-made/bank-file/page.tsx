@@ -60,7 +60,7 @@ export default async function BankPaymentFilePage({ searchParams }: PageProps<"/
               {file.recently_changed} supplier{file.recently_changed === 1 ? "'s" : "s'"} account details changed in the last 30 days. Call them on a number you already had and confirm before uploading.
             </p>
           )}
-          {file.rows.length === 0 ? <p className="text-sm text-muted">No {method === "mobile_money" ? "mobile money" : "bank transfer"} payments to suppliers from {account.name} on {date}.</p> : (
+          {file.rows.length === 0 ? <p className="text-sm text-muted">No {method === "mobile_money" ? "mobile money" : "bank transfer"} payments to suppliers from {account.name} on <Dt v={date} />.</p> : (
             <div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">Supplier</th><th scope="col">{method === "mobile_money" ? "Provider" : "Bank"}</th><th scope="col">Account</th><th scope="col">Reference</th><th scope="col" className="!text-right">Amount</th></tr></thead>

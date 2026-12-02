@@ -28,7 +28,7 @@ export default async function RecurringJournalPage({ params }: PageProps<"/journ
       <Card className="mb-4" label="Schedule">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Repeats</dt><dd>{REPEATS[t.frequency] ?? t.frequency}</dd></div>
-          <div><dt className="text-muted">Next entry</dt><dd className="num">{t.is_active ? t.next_on : "—"}</dd></div>
+          <div><dt className="text-muted">Next entry</dt><dd className="num">{t.is_active ? <Dt v={t.next_on} /> : "—"}</dd></div>
           <div><dt className="text-muted">Last entry by</dt><dd className="num"><Dt v={t.ends_on} empty="No end" /></dd></div>
           <div><dt className="text-muted">Amount</dt><dd className="num font-semibold">{formatAmount(t.total)}</dd></div>
           <div><dt className="text-muted">Posted</dt><dd className="num">{t.posted_count}{t.last_posted_on ? `, last for ${fmtDate(t.last_posted_on)}` : ""}</dd></div>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Ledger;
 
 use App\Domain\Tenancy\Models\Company;
+use App\Support\DateFormat;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,8 +16,12 @@ use Illuminate\Support\Facades\DB;
 final class CloseChecklist
 {
     /** @return array{period_end: string, items: list<array<string, mixed>>, warnings: int} */
+    /** The company the checklist is for: its dates are written its way (Settings, Date format). */
+    private ?Company $company = null;
+
     public function run(Company $company, string $periodEnd): array
     {
+        $this->company = $company;
         $id = $company->getKey();
         $base = $company->base_currency;
         $items = [
@@ -33,6 +38,21 @@ final class CloseChecklist
         return ['period_end' => $periodEnd, 'items' => $items, 'warnings' => count(array_filter($items, fn ($i) => $i['status'] !== 'ok'))];
     }
 
+    /** A day as the company writes it (27/11/2026), for the sentences below. */
+    private function day(?string $day): string
+    {
+        return $day === null || $this->company === null ? (string) $day : (string) DateFormat::format($day, $this->company);
+    }
+
+    /** An amount with its thousands grouped: "557000.00" as "557,000.00", without going through a float. */
+    private static function amount(string $value): string
+    {
+        $negative = str_starts_with($value, '-');
+        [$whole, $cents] = array_pad(explode('.', ltrim($value, '-')), 2, '00');
+
+        return ($negative ? '-' : '') . preg_replace('/\B(?=(\d{3})+(?!\d))/', ',', $whole) . '.' . str_pad(substr($cents, 0, 2), 2, '0');
+    }
+
     /** Every bank and wallet account with entries up to the date is reconciled through it. */
     private function banksReconciled(string $company, string $end): array
     {
@@ -44,8 +64,8 @@ final class CloseChecklist
         $behind = $accounts->filter(fn ($a) => ($through[$a->id] ?? '') < $end)->values();
 
         return ['key' => 'banks_reconciled', 'label' => 'Bank and wallet accounts reconciled', 'status' => $behind->isEmpty() ? 'ok' : 'warn',
-            'detail' => $behind->isEmpty() ? "Every bank and wallet account is reconciled through {$end}." : "{$behind->count()} not reconciled through {$end}.",
-            'items' => $behind->map(fn ($a) => ['id' => $a->id, 'label' => "{$a->code} {$a->name}", 'note' => isset($through[$a->id]) ? "reconciled through {$through[$a->id]}" : 'never reconciled',
+            'detail' => $behind->isEmpty() ? "Every bank and wallet account is reconciled through {$this->day($end)}." : "{$behind->count()} not reconciled through {$this->day($end)}.",
+            'items' => $behind->map(fn ($a) => ['id' => $a->id, 'label' => "{$a->code} {$a->name}", 'note' => isset($through[$a->id]) ? "reconciled through {$this->day($through[$a->id])}" : 'never reconciled',
                 'link' => "/banking/{$a->id}/reconcile"])->all()];
     }
 
@@ -72,8 +92,8 @@ final class CloseChecklist
         $difference = $ledger->minus($stock);
 
         return ['key' => 'stock_valued', 'label' => 'Stock valued', 'status' => $difference->isZero() ? 'ok' : 'warn',
-            'detail' => $difference->isZero() ? "Stock on hand ({$stock->toDecimalString()}) agrees with the inventory account."
-                : "The inventory account ({$ledger->toDecimalString()}) and the stock on hand ({$stock->toDecimalString()}) differ by {$difference->toDecimalString()}.",
+            'detail' => $difference->isZero() ? 'Stock on hand (' . self::amount($stock->toDecimalString()) . ') agrees with the inventory account.'
+                : 'The inventory account (' . self::amount($ledger->toDecimalString()) . ') and the stock on hand (' . self::amount($stock->toDecimalString()) . ') differ by ' . self::amount($difference->toDecimalString()) . '.',
             'items' => [], 'link' => "/reports/inventory-valuation?as_of={$end}"];
     }
 
@@ -83,11 +103,12 @@ final class CloseChecklist
         $rows = DB::table('documents')->where('company_id', $company)->whereIn('status', ['draft', 'awaiting_approval'])->where('issue_date', '<=', $end)
             ->groupBy('type', 'status')->select('type', 'status')->selectRaw('count(*) AS n')->get();
         $n = (int) $rows->sum('n');
-        $label = fn ($r) => str_replace('_', ' ', $r->type) . ($r->n > 1 ? 's' : '') . ' ' . str_replace('_', ' ', $r->status);
+        $noun = fn ($r) => ['vendor_credit' => 'supplier credit', 'sales_receipt' => 'cash sale'][$r->type] ?? str_replace('_', ' ', $r->type);
+        $label = fn ($r) => $r->status === 'draft' ? "{$r->n} draft {$noun($r)}" . ($r->n > 1 ? 's' : '') : "{$r->n} {$noun($r)}" . ($r->n > 1 ? 's' : '') . ' awaiting approval';
 
         return ['key' => 'open_documents', 'label' => 'Documents of the period posted', 'status' => $n === 0 ? 'ok' : 'warn',
             'detail' => $n === 0 ? 'No draft or unapproved document is dated in the period.' : "{$n} document" . ($n === 1 ? ' is' : 's are') . ' dated in the period and not posted.',
-            'items' => $rows->map(fn ($r) => ['id' => null, 'label' => $label($r), 'note' => (string) $r->n,
+            'items' => $rows->map(fn ($r) => ['id' => null, 'label' => $label($r), 'note' => '',
                 'link' => in_array($r->type, ['bill', 'vendor_credit'], true) ? '/bills' : ($r->type === 'expense' ? '/expenses' : '/invoices')])->all()];
     }
 
@@ -110,8 +131,8 @@ final class CloseChecklist
         $ok = $due === 0 || ($latest !== null && $latest >= $monthEnd);
 
         return ['key' => 'depreciation', 'label' => 'Depreciation posted', 'status' => $ok ? 'ok' : 'warn',
-            'detail' => $due === 0 ? 'No fixed asset is depreciated by then.' : ($ok ? "Depreciation is posted through {$latest}."
-                : 'Depreciation is posted ' . ($latest ? "through {$latest}" : 'for no month yet') . ": run it through {$monthEnd}."),
+            'detail' => $due === 0 ? 'No fixed asset is depreciated by then.' : ($ok ? "Depreciation is posted through {$this->day($latest)}."
+                : 'Depreciation is posted ' . ($latest ? "through {$this->day($latest)}" : 'for no month yet') . ": run it through {$this->day($monthEnd)}."),
             'items' => [], 'link' => '/fixed-assets'];
     }
 
@@ -123,7 +144,7 @@ final class CloseChecklist
             ->where('entry_date', '<=', $end)->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS v')->value('v') : '0'), $base);
 
         return ['key' => 'undeposited', 'label' => 'Receipts banked', 'status' => $balance->isZero() ? 'ok' : 'warn',
-            'detail' => $balance->isZero() ? 'Nothing is waiting to be banked.' : "{$balance->toDecimalString()} of receipts was not yet banked at {$end}.",
+            'detail' => $balance->isZero() ? 'Nothing is waiting to be banked.' : self::amount($balance->toDecimalString()) . " of receipts was not yet banked at {$this->day($end)}.",
             'items' => [], 'link' => '/banking'];
     }
 
@@ -135,6 +156,6 @@ final class CloseChecklist
         $ok = Money::of((string) $row->d, $base)->equals(Money::of((string) $row->c, $base));
 
         return ['key' => 'balanced', 'label' => 'Books balance', 'status' => $ok ? 'ok' : 'warn',
-            'detail' => $ok ? "Debits and credits agree ({$row->d})." : "Debits ({$row->d}) and credits ({$row->c}) differ.", 'items' => [], 'link' => "/reports/trial-balance?as_of={$end}"];
+            'detail' => $ok ? 'Debits and credits agree (' . self::amount((string) $row->d) . ').' : 'Debits (' . self::amount((string) $row->d) . ') and credits (' . self::amount((string) $row->c) . ') differ.', 'items' => [], 'link' => "/reports/trial-balance?as_of={$end}"];
     }
 }

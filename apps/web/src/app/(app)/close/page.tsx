@@ -30,7 +30,7 @@ export default async function ClosePage({ searchParams }: PageProps<"/close">) {
             </p>
           </form>
           <Card className="mb-4" label="Checklist">
-            <h2 className="mb-3 text-[15px] font-bold">Before closing through <span className="num">{checklist.period_end}</span></h2>
+            <h2 className="mb-3 text-[15px] font-bold">Before closing through <span className="num"><Dt v={checklist.period_end} /></span></h2>
             <ul className="grid gap-3">
               {checklist.items.map((i) => (
                 <li key={i.key} className="border-t border-line pt-3 first:border-0 first:pt-0">
@@ -42,7 +42,7 @@ export default async function ClosePage({ searchParams }: PageProps<"/close">) {
                   <p className="mt-1 text-[13px] text-muted">{i.detail}</p>
                   {i.items.length > 0 && (
                     <ul className="mt-1.5 grid gap-1 text-[13px]">
-                      {i.items.map((x, n) => <li key={`${i.key}-${n}`}><Link href={x.link} className="hover:underline">{x.label}</Link> <span className="text-muted">— {x.note}</span></li>)}
+                      {i.items.map((x, n) => <li key={`${i.key}-${n}`}><Link href={x.link} className="hover:underline">{x.label}</Link> {x.note && <span className="text-muted">— {x.note}</span>}</li>)}
                     </ul>
                   )}
                 </li>
