@@ -25,11 +25,12 @@ export async function DocumentFields({ doc }: { doc: Doc }) {
   };
   return (
     <>
-      {name(doc.location_id) && <div><span className="text-muted">Location</span> {name(doc.location_id)}</div>}
-      {name(doc.class_id) && <div><span className="text-muted">Class</span> {name(doc.class_id)}</div>}
       {custom.map(([k, v]) => <div key={k}><span className="text-muted">{k}</span> {v}</div>)}
       {shown.map(([k, v]) => <div key={k}><span className="text-muted">{k}</span> <span className="whitespace-pre-line">{v}</span></div>)}
       {doc.ship_date && <div><span className="text-muted">Shipping date</span> <span className="num"><Dt v={doc.ship_date} /></span></div>}
+      {/* Tracking last, as on the form: class, then location. */}
+      {name(doc.class_id) && <div><span className="text-muted">Class</span> {name(doc.class_id)}</div>}
+      {name(doc.location_id) && <div><span className="text-muted">Location</span> {name(doc.location_id)}</div>}
     </>
   );
 }
