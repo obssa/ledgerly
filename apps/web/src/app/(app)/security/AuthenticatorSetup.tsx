@@ -1,7 +1,6 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
-import Link from "@/components/Link";
 import { useActionState } from "react";
 import { beginAuthenticator, confirmAuthenticator } from "@/app/(auth)/actions";
 
@@ -27,7 +26,11 @@ export function AuthenticatorSetup() {
         <ul className="num mt-4 grid max-w-[360px] grid-cols-2 gap-x-8 gap-y-1.5 rounded-xl border border-line bg-[#f7faf8] p-4 text-[15px] font-semibold">
           {result.recoveryCodes.map((code) => <li key={code}>{code}</li>)}
         </ul>
-        <Link href="/" className="btn btn-primary mt-5">I have saved them</Link>
+        {/* A whole page load, not a move inside the app: the app's router may still hold the overview from before, when
+            it sent this person here to set up the app (the journey test stayed on this page, 2 and 3 Dec 2026, while
+            the server had already drawn the overview). Loading afresh reads the session as it is now. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/" className="btn btn-primary mt-5">I have saved them</a>
       </div>
     );
   }
