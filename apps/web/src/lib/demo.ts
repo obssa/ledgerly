@@ -38,7 +38,7 @@ export const demoCompanySettings: CompanySettings = {
   books_closed_until: "2026-09-30",
   books_started: true,
   locked_fields: ["base_currency", "calendar", "fiscal_year_start_month", "conversion_date"],
-  fiscal_years: [{ starts_on: "2026-07-08", ends_on: "2027-07-07", status: "open" }],
+  fiscal_years: [{ starts_on: "2026-07-01", ends_on: "2027-06-30", status: "open" }], // Gregorian, from July: as the settings above say
   can: { manage: false, close_periods: false, reopen_periods: false, enter_rates: false, manage_dimensions: false },
   options: { tax_id_label: "TIN", calendars: ["gregorian", "ethiopian"], legal_forms: ["sole_proprietor", "private_limited", "share_company"] },
 };

@@ -119,7 +119,7 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
         <Field id="email" label="Company email" type="email" invalid={bad("email")} defaultValue={d("email")} maxLength={190} />
         <Field id="website" label="Website" type="url" invalid={bad("website")} defaultValue={d("website")} placeholder="example.com" maxLength={200} />
         <FiscalStartFields calendars={["gregorian", "ethiopian"]} defaultCalendar={d("calendar") === "ethiopian" ? "ethiopian" : "gregorian"}
-          defaultMonth={Number.isInteger(month) && month >= 1 && month <= 12 ? month : 7} monthRequired ethiopianLabel="Ethiopian (tax year from Hamle)" />
+          defaultMonth={Number.isInteger(month) && month >= 1 && month <= 12 ? month : 7} monthRequired ethiopianLabel="Ethiopian calendar (E.C., tax year from Hamle)" />
         <div>
           <label className="field-label" htmlFor="date_format">Date format</label>
           <select className="field" id="date_format" name="date_format" defaultValue={d("date_format") ?? "DD/MM/YYYY"}>

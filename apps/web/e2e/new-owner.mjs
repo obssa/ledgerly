@@ -111,7 +111,7 @@ try {
   await page.goto(`${base}/settings/team`);
   await settled("/settings/team");
   await page.selectOption("#authenticator", "optional");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save the sign-in rule" }).click();
   await page.getByText("Company settings saved.").waitFor();
   if ((await page.inputValue("#authenticator")) !== "optional") problems.push("the saved authenticator choice did not stay on screen");
   await page.reload();

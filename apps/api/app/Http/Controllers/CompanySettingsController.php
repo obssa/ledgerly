@@ -383,7 +383,10 @@ final class CompanySettingsController extends Controller
     private function reopenFirstFiscalYear(Company $company): void
     {
         $fiscal = new FiscalCalendar($company->calendar, (int) $company->fiscal_year_start_month);
-        $year = $fiscal->yearContaining(new DateTimeImmutable($company->conversion_date?->format('Y-m-d') ?? 'today'));
+        // The conversion date's year, or the year of the company's today (its time zone, not the server's).
+        $year = $fiscal->yearContaining($company->conversion_date !== null
+            ? new DateTimeImmutable($company->conversion_date->format('Y-m-d'))
+            : new DateTimeImmutable('now', new \DateTimeZone($company->timezone ?: 'Africa/Addis_Ababa')));
 
         DB::table('fiscal_years')->where('company_id', $company->getKey())->delete();
         DB::table('fiscal_years')->insert([

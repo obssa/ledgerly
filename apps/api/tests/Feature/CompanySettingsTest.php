@@ -79,6 +79,41 @@ final class CompanySettingsTest extends TestCase
             ->assertJsonPath('fiscal_years', [['starts_on' => '2026-01-01', 'ends_on' => '2026-12-31', 'status' => 'open']]);
     }
 
+    public function test_an_ethiopian_calendar_year_opens_on_1_hamle_and_closes_on_30_sene(): void
+    {
+        // Switched to the Ethiopian calendar, the tax year (Hamle, month 11): 1 Hamle 2018 E.C. is 8 July 2026, and the
+        // year runs to 30 Sene 2019 E.C., 7 July 2027. The year stored is exactly what the settings say.
+        $this->save([
+            'version' => $this->settings()->json('version'),
+            'calendar' => 'ethiopian', 'fiscal_year_start_month' => 11, 'conversion_date' => '2026-11-30',
+        ])->assertOk()
+            ->assertJsonPath('calendar', 'ethiopian')
+            ->assertJsonPath('fiscal_year_start_month', 11)
+            ->assertJsonPath('fiscal_years', [['starts_on' => '2026-07-08', 'ends_on' => '2027-07-07', 'status' => 'open']]);
+
+        // Back to Gregorian July: the year follows again.
+        $this->save([
+            'version' => $this->settings()->json('version'),
+            'calendar' => 'gregorian', 'fiscal_year_start_month' => 7,
+        ])->assertOk()
+            ->assertJsonPath('fiscal_years', [['starts_on' => '2026-07-01', 'ends_on' => '2027-06-30', 'status' => 'open']]);
+    }
+
+    public function test_a_new_ethiopian_calendar_company_starts_in_its_own_year(): void
+    {
+        $id = $this->postJson('/api/v1/companies', [
+            'legal_name' => 'Yegara Trading', 'country_code' => 'ET', 'calendar' => 'ethiopian', 'fiscal_year_start_month' => 11,
+            'conversion_date' => '2026-07-07',
+        ])->assertCreated()->json('id');
+
+        // 7 July 2026 is 30 Sene 2018 E.C., the last day of the year that opened on 1 Hamle 2017 E.C. (8 July 2025).
+        $this->assertEquals(
+            [['starts_on' => '2025-07-08', 'ends_on' => '2026-07-07']],
+            $this->owner()->table('fiscal_years')->where('company_id', $id)->get(['starts_on', 'ends_on'])
+                ->map(fn ($y) => ['starts_on' => substr((string) $y->starts_on, 0, 10), 'ends_on' => substr((string) $y->ends_on, 0, 10)])->all(),
+        );
+    }
+
     public function test_once_anything_is_posted_the_foundation_is_fixed(): void
     {
         $this->post_an_entry();

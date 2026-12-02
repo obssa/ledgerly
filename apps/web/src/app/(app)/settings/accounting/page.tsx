@@ -1,4 +1,7 @@
 import { Dt } from "@/components/Dt";
+import { todayIn } from "@/lib/dates";
+import { ETHIOPIAN_MONTHS } from "@/lib/ethiopian";
+import { fiscalYearWords } from "@/lib/fiscalYear";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getCompanySettings, getCurrencies } from "@/lib/data";
 import { BooksForm, CurrenciesPanel, PeriodLockForm } from "../SettingsForms";
@@ -11,7 +14,15 @@ export const metadata = { title: "Accounting settings" };
  */
 export default async function AccountingSettingsPage() {
   const [settings, currencies] = await Promise.all([getCompanySettings(), getCurrencies()]);
-  const year = settings.fiscal_years.at(-1);
+  // The year the company is in now (its own today), not simply the latest row: after a year-end close the next year
+  // is already there, and shows as "Next".
+  const today = todayIn(settings.timezone);
+  const year = settings.fiscal_years.find((y) => y.starts_on <= today && today <= y.ends_on) ?? settings.fiscal_years.at(-1);
+  const next = year ? settings.fiscal_years.find((y) => y.starts_on > year.ends_on) : undefined;
+  const ethiopian = settings.calendar === "ethiopian";
+  const opens = ethiopian
+    ? `1 ${ETHIOPIAN_MONTHS[settings.fiscal_year_start_month - 1]}`
+    : `1 ${new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2000, settings.fiscal_year_start_month - 1, 1)))}`;
 
   return (
     <>
@@ -28,22 +39,33 @@ export default async function AccountingSettingsPage() {
               ? "Something is posted, so the currency, calendar, fiscal year and conversion date are fixed. A company that needs other ones starts new books."
               : "The currency, calendar, fiscal year and conversion date can change until the first entry is posted. After that they are fixed."}
           </p>
-          <BooksForm settings={settings} />
+          <BooksForm settings={settings} today={today} />
         </Card>
 
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           <Card label="Fiscal year">
             <h2 className="text-[19px] font-bold">Fiscal year</h2>
             {year ? (
-              <p className="mt-1.5 text-sm">
-                <span className="num"><Dt v={year.starts_on} /></span> to <span className="num"><Dt v={year.ends_on} /></span>{" "}
-                <Pill tone={year.status === "open" ? "good" : "neutral"}>{year.status}</Pill>
-              </p>
+              <>
+                <p className="mt-1.5 text-sm">
+                  <span className="num font-semibold">{fiscalYearWords({ start: year.starts_on, end: year.ends_on }, settings.calendar)}</span>{" "}
+                  <Pill tone={year.status === "open" ? "good" : "neutral"}>{year.status}</Pill>
+                </p>
+                {next && (
+                  <p className="mt-1.5 text-[13px] text-muted">
+                    Next: <span className="num"><Dt v={next.starts_on} /> to <Dt v={next.ends_on} /></span> ({next.status})
+                  </p>
+                )}
+              </>
             ) : (
               <p className="mt-1.5 text-sm text-muted">No fiscal year is open.</p>
             )}
+            {/* What the year was set up as, so the card and the setting can be checked against each other at a glance. */}
             <p className="mt-3 text-[13px] text-muted">
-              Framework: IFRS for SMEs · Country: {settings.country_code}
+              {ethiopian ? "Ethiopian calendar (E.C.)" : "Gregorian calendar"} · each year opens on {opens}
+            </p>
+            <p className="mt-1 text-[13px] text-muted">
+              Framework: {settings.framework === "ifrs_sme" ? "IFRS for SMEs" : settings.framework} · Country: {settings.country_code}
             </p>
           </Card>
 
