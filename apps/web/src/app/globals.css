@@ -215,6 +215,50 @@ fieldset {
   .report-header, .report-footer { break-inside: avoid; }
 }
 
+/* A document's lines on a phone (below 640px): each line a card of labelled fields, two to a row, instead of a table
+   wider than the screen, as QuickBooks' mobile app has them. The table stays a table for screen readers and on
+   wider screens; each cell names itself (data-label), and .line-wide cells take the whole row. */
+@media (max-width: 639.98px) {
+  .line-cards thead {
+    display: none;
+  }
+  .line-cards, .line-cards tbody, .line-cards tfoot {
+    display: block;
+    width: 100%;
+  }
+  .line-cards tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 14px 8px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .line-cards td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .line-cards td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+  .line-cards td.line-wide, .line-cards td.line-remove {
+    grid-column: 1 / -1;
+  }
+  .line-cards td.line-remove {
+    justify-self: end;
+  }
+  .line-cards .field {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 /* Text only for screen readers is placed absolutely; with no positioned box around it, it stayed where it stood in
    a wide table (a line's "Remove", a row's "Actions") and made the whole page scroll sideways on a phone (the
    walkthrough, 2 Dec 2026). Pinned to the left edge it cannot; it is still read where it is. Outside the layers, so

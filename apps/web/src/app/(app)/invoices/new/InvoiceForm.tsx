@@ -721,7 +721,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
           <Card key={t.key} className="!p-2" label={t.title}>
             {t.heading && <h2 className="px-3 pb-1 pt-2 text-[15px] font-bold">{t.heading}</h2>}
             <div className="overflow-x-auto">
-              <table className="tbl tbl-tight">
+              <table className="tbl tbl-tight line-cards">
                 <thead>
                   <tr>
                     {show.service_date && <th scope="col">Service date</th>}
@@ -745,7 +745,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                     const ok = isDecimal(l.quantity) && isDecimal(l.unitPrice);
                     const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive) : null;
                     const accountCell = (
-                      <td>
+                      <td data-label={t.mode === "category" ? "Category" : words.account} className="line-wide">
                         <select aria-label={t.mode === "category" ? "Category" : words.account} className={`field ${t.mode === "category" ? "w-[200px]" : "w-[160px]"}`} value={l.accountId}
                           onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "account", line: l.key }) : update(l.key, { accountId: e.target.value }))}>
                           {l.accountId === "" && <option value="">—</option>}
@@ -757,12 +757,12 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                     return (
                       <tr key={l.key} className={lineError(l) ? "bg-bad-tint" : ""}>
                         {show.service_date && (
-                          <td><DateInput className="field w-[140px]" aria-label="Service date" value={l.serviceDate ?? ""} onValue={(v) => update(l.key, { serviceDate: v })} /></td>
+                          <td data-label="Service date"><DateInput className="field w-[140px]" aria-label="Service date" value={l.serviceDate ?? ""} onValue={(v) => update(l.key, { serviceDate: v })} /></td>
                         )}
                         {t.mode === "category" ? accountCell : (
                           <>
                             {itemsShown && (
-                              <td>
+                              <td data-label="Product/service" className="line-wide">
                                 <select aria-label="Product/service" className="field w-[160px]" value={l.itemId}
                                   onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "item", line: l.key }) : pickItem(l.key, e.target.value))}>
                                   <option value="">—</option>
@@ -771,10 +771,10 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                                 </select>
                               </td>
                             )}
-                            {show.sku && itemsShown && <td className="num text-[13px] text-muted">{items.find((it) => it.id === l.itemId)?.sku ?? "—"}</td>}
+                            {show.sku && itemsShown && <td data-label="SKU" className="num text-[13px] text-muted">{items.find((it) => it.id === l.itemId)?.sku ?? "—"}</td>}
                           </>
                         )}
-                        <td>
+                        <td data-label="Description" className="line-wide">
                           <input aria-label="Description" className="field w-full min-w-[160px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
                           {t.mode === "item" && l.itemId && <span className="mt-1 block text-[12px] text-muted">Posts to {postsTo(l)}</span>}
                           {t.mode === "sale" && !accountColumn && l.itemId && <span className="mt-1 block text-[12px] text-muted">{accountName(l.accountId)}</span>}
@@ -792,16 +792,16 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                           )}
                         </td>
                         {t.mode === "category" ? (
-                          <td><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} /></td>
+                          <td data-label="Amount"><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} /></td>
                         ) : (
                           <>
-                            <td><input aria-label="Quantity" inputMode="decimal" className="field num w-[72px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
+                            <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[72px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
                             {withUnits && (() => {
                               const item = items.find((it) => it.id === l.itemId);
                               const units = item?.units ?? [];
                               // A line made from an order line stays in that line's unit (072): no choice then.
                               return (
-                                <td>
+                                <td data-label="Unit">
                                   {item && units.length > 0 && !l.sourceLineId ? (
                                     <select aria-label="Unit" className="field w-[120px]" value={l.unitId ?? ""} onChange={(e) => pickUnit(l.key, e.target.value)}>
                                       <option value="">{item.unit}</option>
@@ -811,11 +811,11 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                                 </td>
                               );
                             })()}
-                            <td><input aria-label={t.mode === "item" ? "Rate" : "Unit price"} inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, auto: false })} /></td>
+                            <td data-label={t.mode === "item" ? "Rate" : "Unit price"}><input aria-label={t.mode === "item" ? "Rate" : "Unit price"} inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, auto: false })} /></td>
                           </>
                         )}
                         {!untaxed && (
-                          <td>
+                          <td data-label="Tax">
                             <select aria-label="Tax" className="field w-[118px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
                               <option value="">No tax</option>
                               {options.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -823,10 +823,10 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
-                        {t.mode !== "category" && <td className="num text-right font-semibold">{amt ? formatAmount(amt.subtotal, currency) : <span className="text-muted">—</span>}</td>}
+                        {t.mode !== "category" && <td data-label="Amount" className="num text-right font-semibold">{amt ? formatAmount(amt.subtotal, currency) : <span className="text-muted">—</span>}</td>}
                         {dimHeads.length > 0 && (
                           // Tracking (class, project, location) comes last on the line, after the amount, as QuickBooks has it.
-                          <td><div className={dimHeads.length > 1 ? "flex flex-col gap-1.5" : undefined}>
+                          <td data-label={dimHeads.join(" · ")} className="line-wide"><div className={dimHeads.length > 1 ? "flex flex-col gap-1.5" : undefined}>
                           {classesBy === "line" && (
                             <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
@@ -851,7 +851,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                           )}
                           </div></td>
                         )}
-                        <td className="!pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
+                        <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
                       </tr>
                     );
                   })}
