@@ -41,8 +41,9 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
           <table className="tbl">
             <thead>
               <tr>
-                <th scope="col">Date</th><th scope="col">Bill no.</th><th scope="col">Supplier</th><th scope="col">Ref</th><th scope="col">Due date</th>
-                <th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col">Status</th>
+                {/* On a phone, as QuickBooks' app: the bill no. (with its date under it), supplier, and what is open (with the status under it). */}
+                <th scope="col" className="max-sm:hidden">Date</th><th scope="col">Bill no.</th><th scope="col">Supplier</th><th scope="col" className="max-sm:hidden">Ref</th><th scope="col" className="max-sm:hidden">Due date</th>
+                <th scope="col" className="!text-right max-sm:hidden">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="max-sm:hidden">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -51,16 +52,19 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
                 const s = paymentStatus(b, today);
                 return (
                   <tr key={b.id}>
-                    <td className="num"><Dt v={b.issue_date} /></td>
+                    <td className="num max-sm:hidden"><Dt v={b.issue_date} /></td>
                     <td className="num font-semibold">
                       <Link href={`/bills/${encodeURIComponent(b.id)}`} className="hover:underline">{b.reference ?? (b.number ? <span className="font-normal text-muted">(none)</span> : <span className="text-muted">Draft</span>)}</Link>
+                      <span className="block text-[12px] font-normal text-muted sm:hidden"><Dt v={b.issue_date} /></span>
                     </td>
                     <td>{b.contact.name}</td>
-                    <td className="num text-[13px] text-muted">{b.number ?? "—"}</td>
-                    <td className="num"><Dt v={b.due_date} /></td>
-                    <td className="num text-right">{formatMoney(b.total, b.currency)}</td>
-                    <td className="num text-right font-semibold">{formatMoney(b.status === "void" ? "0.00" : b.amount_due, b.currency)}</td>
-                    <td><Pill tone={s.tone}>{s.label}</Pill></td>
+                    <td className="num text-[13px] text-muted max-sm:hidden">{b.number ?? "—"}</td>
+                    <td className="num max-sm:hidden"><Dt v={b.due_date} /></td>
+                    <td className="num text-right max-sm:hidden">{formatMoney(b.total, b.currency)}</td>
+                    <td className="num text-right font-semibold">{formatMoney(b.status === "void" ? "0.00" : b.amount_due, b.currency)}
+                      <span className="mt-1 block font-normal sm:hidden"><Pill tone={s.tone}>{s.label}</Pill></span>
+                    </td>
+                    <td className="max-sm:hidden"><Pill tone={s.tone}>{s.label}</Pill></td>
                   </tr>
                 );
               })}

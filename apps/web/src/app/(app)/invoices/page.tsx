@@ -43,9 +43,10 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
           <table className="tbl">
             <thead>
               <tr>
-                <th scope="col">Date</th><th scope="col">No.</th><th scope="col">Customer</th><th scope="col">Due date</th>
-                <th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col">Status</th>
-                {einvoicing && <th scope="col">E-invoice</th>}
+                {/* On a phone, as QuickBooks' app: the number (with its date under it), customer, and what is open (with the status under it). */}
+                <th scope="col" className="max-sm:hidden">Date</th><th scope="col">No.</th><th scope="col">Customer</th><th scope="col" className="max-sm:hidden">Due date</th>
+                <th scope="col" className="!text-right max-sm:hidden">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="max-sm:hidden">Status</th>
+                {einvoicing && <th scope="col" className="max-sm:hidden">E-invoice</th>}
               </tr>
             </thead>
             <tbody>
@@ -54,16 +55,19 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
                 const s = paymentStatus(inv, today);
                 return (
                   <tr key={inv.id}>
-                    <td className="num"><Dt v={inv.issue_date} /></td>
+                    <td className="num max-sm:hidden"><Dt v={inv.issue_date} /></td>
                     <td className="num font-semibold">
                       <Link href={`/invoices/${encodeURIComponent(inv.id)}`} className="hover:underline">{inv.number ?? <span className="text-muted">Draft</span>}</Link>
+                      <span className="block text-[12px] font-normal text-muted sm:hidden"><Dt v={inv.issue_date} /></span>
                     </td>
                     <td>{inv.contact.name}</td>
-                    <td className="num"><Dt v={inv.due_date} /></td>
-                    <td className="num text-right">{formatMoney(inv.total, inv.currency)}</td>
-                    <td className="num text-right font-semibold">{formatMoney(inv.status === "void" ? "0.00" : inv.amount_due, inv.currency)}</td>
-                    <td><Pill tone={s.tone}>{s.label}</Pill></td>
-                    {einvoicing && <td>{einvoiceBadge(inv)}</td>}
+                    <td className="num max-sm:hidden"><Dt v={inv.due_date} /></td>
+                    <td className="num text-right max-sm:hidden">{formatMoney(inv.total, inv.currency)}</td>
+                    <td className="num text-right font-semibold">{formatMoney(inv.status === "void" ? "0.00" : inv.amount_due, inv.currency)}
+                      <span className="mt-1 block font-normal sm:hidden"><Pill tone={s.tone}>{s.label}</Pill></span>
+                    </td>
+                    <td className="max-sm:hidden"><Pill tone={s.tone}>{s.label}</Pill></td>
+                    {einvoicing && <td className="max-sm:hidden">{einvoiceBadge(inv)}</td>}
                   </tr>
                 );
               })}
