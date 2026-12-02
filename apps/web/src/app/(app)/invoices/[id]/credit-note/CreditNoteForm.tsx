@@ -110,17 +110,17 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
       </Card>
       <Card className="!p-2" label="Lines credited">
         <div className="overflow-x-auto">
-          <table className="tbl">
+          <table className="tbl line-cards">
             <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th>{batches && <th scope="col">Batch</th>}{classesBy === "line" && <th scope="col">Class</th>}{projects.length > 0 && <th scope="col">Project</th>}{locationsBy === "line" && <th scope="col">Location</th>}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
               {lines.map((l, i) => (
                 <tr key={l.key}>
-                  <td><input aria-label="Description" className="field min-w-[200px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>
-                  <td><input aria-label="Quantity" inputMode="decimal" className="field num w-[80px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
-                  <td><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></td>
-                  {batches && <td><input aria-label="Batch" className="field num w-[110px]" value={l.batchNumber} maxLength={60} onChange={(e) => update(l.key, { batchNumber: e.target.value })} /></td>}
+                  <td data-label="Description" className="line-wide"><input aria-label="Description" className="field min-w-[200px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>
+                  <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[80px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
+                  <td data-label="Unit price"><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></td>
+                  {batches && <td data-label="Batch"><input aria-label="Batch" className="field num w-[110px]" value={l.batchNumber} maxLength={60} onChange={(e) => update(l.key, { batchNumber: e.target.value })} /></td>}
                   {classesBy === "line" && (
-                    <td>
+                    <td data-label="Class">
                       <select aria-label="Class" className="field w-[140px]" value={l.classId} onChange={(e) => update(l.key, { classId: e.target.value })}>
                         <option value="">—</option>
                         {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
@@ -128,7 +128,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                     </td>
                   )}
                   {projects.length > 0 && (
-                    <td>
+                    <td data-label="Project">
                       <select aria-label="Project" className="field w-[150px]" value={l.projectId} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                         <option value="">No project</option>
                         {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
@@ -136,14 +136,14 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                     </td>
                   )}
                   {locationsBy === "line" && (
-                    <td>
+                    <td data-label="Location">
                       <select aria-label="Location" className="field w-[140px]" value={l.locationId} onChange={(e) => update(l.key, { locationId: e.target.value })}>
                         <option value="">—</option>
                         {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                       </select>
                     </td>
                   )}
-                  <td className="!pl-0">
+                  <td className="line-remove !pl-0">
                     <button type="button" className="btn !px-3" aria-label={`Remove line ${i + 1}`} onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : ls))}>×</button>
                   </td>
                 </tr>
