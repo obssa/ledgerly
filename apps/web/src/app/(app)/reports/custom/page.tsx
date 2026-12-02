@@ -9,7 +9,7 @@ import { rangeLabel } from "@/lib/periods";
 import { Card, PageTitle } from "@/components/ui";
 import { getCustomReport, getDimensions, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { CUSTOM_COLUMNS, CUSTOM_MEASURES, CUSTOM_ROWS, CUSTOM_TYPES, columnLabel, customOptions } from "@/lib/reports";
+import { CUSTOM_COLUMNS, CUSTOM_MEASURES, CUSTOM_ROWS, CUSTOM_TYPES, columnLabel, customOptions, customTotalMeans } from "@/lib/reports";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 
 export const metadata = { title: "Custom report" };
@@ -32,7 +32,7 @@ export default async function CustomReportPage({ searchParams }: PageProps<"/rep
     ...cmp.periods.map((x) => getCustomReport({ ...o, from: x.from, to: x.to }))]);
   const lines = cmp.periods.length && r && others.every(Boolean)
     ? measureLines([r, ...others] as NonNullable<typeof r>[], (x) => x.rows, (row) => row.key ?? "none", (row) => row.total,
-      (row) => `${row.code ? `${row.code} ` : ""}${row.label}`, { label: "Total", value: (x) => x.total })
+      (row) => `${row.code ? `${row.code} ` : ""}${row.label}`, customTotalMeans(o) ? { label: "Total", value: (x) => x.total } : undefined)
     : null;
   const ofKind = (kind: string) => (dims ?? []).filter((d) => d.kind === kind && d.is_active);
   const rowLabel = CUSTOM_ROWS.find(([v]) => v === o.rows)?.[1] ?? "Account";
@@ -77,12 +77,12 @@ export default async function CustomReportPage({ searchParams }: PageProps<"/rep
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="border-t-2 border-ink font-bold"><td>Total</td>
+                {customTotalMeans(o) && <tfoot><tr className="border-t-2 border-ink font-bold"><td>Total</td>
                   {r.columns.length > 1 && r.totals.map((t, i) => <td key={i} className="num text-right">{formatAmount(t)}</td>)}
-                  <td className="num text-right">{formatAmount(r.total)}</td></tr></tfoot>
+                  <td className="num text-right">{formatAmount(r.total)}</td></tr></tfoot>}
               </table>
             </div>)}
-            <p className="px-3 pb-2 text-[13px] text-muted">From the ledger lines of the period, year-end closing left out. &quot;By its own side&quot; shows assets and expenses as debits less credits, and liabilities, equity and income as credits less debits.</p>
+            <p className="px-3 pb-2 text-[13px] text-muted">From the ledger lines of the period, year-end closing left out. &quot;Normal balance&quot; shows assets and expenses as debits less credits, and liabilities, equity and income as credits less debits; it has a total only for one account type, since adding different types means nothing.</p>
             <ReportFooter currency={r.currency} />
           </Card>
         )}
