@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getBaseCurrency, getCompanyCountry, getCustomer, getPaymentTerms, getPriceListChoices } from "@/lib/data";
+import { getBaseCurrency, getCompanyCountry, getCompanyToday, getCustomer, getPaymentTerms, getPriceListChoices } from "@/lib/data";
+import { paymentStatus } from "@/lib/docStatus";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ArchiveCustomer, CustomerForm } from "../CustomerForm";
 
@@ -11,7 +12,7 @@ export const metadata = { title: "Customer" };
 /** One customer: what they owe, their recent posted invoices, and their details. */
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const { id } = await params;
-  const [customer, priceLists, terms, country, base] = await Promise.all([getCustomer(id), getPriceListChoices(), getPaymentTerms(true), getCompanyCountry(), getBaseCurrency()]);
+  const [customer, priceLists, terms, country, base, today] = await Promise.all([getCustomer(id), getPriceListChoices(), getPaymentTerms(true), getCompanyCountry(), getBaseCurrency(), getCompanyToday()]);
   if (!customer) notFound();
   const editable = Boolean(customer.can?.edit) && !customer.demo;
   const over = customer.credit_limit !== null && Number(customer.open_balance) > Number(customer.credit_limit);
@@ -21,7 +22,15 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
       <PageTitle
        
         title={<>{customer.name} {!customer.is_active && <Pill>Archived</Pill>}</>}
-        actions={editable ? <ArchiveCustomer customer={customer} /> : undefined}
+        actions={<>
+          {/* QuickBooks' New transaction, on the customer: the forms open with this customer chosen. */}
+          {!customer.demo && customer.is_active && <>
+            <Link href={`/invoices/new?customer=${encodeURIComponent(customer.id)}`} className="btn btn-primary">New invoice</Link>
+            <Link href={`/payments/new?customer=${encodeURIComponent(customer.id)}`} className="btn">Receive payment</Link>
+          </>}
+          <Link href={`/customers/${encodeURIComponent(customer.id)}/statement`} className="btn">Statement</Link>
+          {editable && <ArchiveCustomer customer={customer} />}
+        </>}
       />
       <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[1_1_280px]" label="Balance">
@@ -38,16 +47,18 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
               Credit limit {formatAmount(customer.credit_limit)}{over ? ": over the limit" : ""}
             </p>
           )}
-          <Link href={`/customers/${encodeURIComponent(customer.id)}/statement`} className="btn mt-4">Statement</Link>
           <h2 className="mb-2 mt-5 text-[15px] font-bold">Recent invoices</h2>
           {(customer.recent_invoices ?? []).length === 0 ? (
             <p className="text-sm text-muted">No posted invoices yet.</p>
           ) : (
             <ul className="text-sm">
               {customer.recent_invoices!.map((inv) => (
-                <li key={inv.id} className="flex justify-between gap-2 border-t border-line py-1.5">
-                  <span className="num">{inv.number ?? "Draft"} · <Dt v={inv.issue_date} /></span>
-                  <span className="num font-semibold">{formatMoney(inv.amount_due, inv.currency)}</span>
+                <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-1.5">
+                  <span className="num"><Link href={`/invoices/${encodeURIComponent(inv.id)}`} className="font-semibold hover:underline">{inv.number ?? "Draft"}</Link> · <Dt v={inv.issue_date} /></span>
+                  <span className="flex items-center gap-2">
+                    <span className="num font-semibold">{formatMoney(inv.amount_due, inv.currency)}</span>
+                    {(() => { const st = paymentStatus(inv, today); return <Pill tone={st.tone}>{st.label}</Pill>; })()}
+                  </span>
                 </li>
               ))}
             </ul>
