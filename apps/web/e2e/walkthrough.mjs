@@ -144,8 +144,8 @@ async function visit(page, who, width, path, { axe = false, shot = true, collect
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
       if (!el || el.closest("script,style,input,textarea,select,option,.sr-only,[hidden]") || !el.getClientRects().length) continue;
-      for (const m of n.textContent.matchAll(/(?:19|20)\d\d-\d\d-\d\d/g)) dates.add(m[0]);
-      for (const m of n.textContent.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi)) ids.add(m[0]);
+      for (const m of n.textContent.matchAll(/\b(?:19|20)\d\d-\d\d-\d\d\b/g)) dates.add(m[0]);
+      for (const m of n.textContent.matchAll(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi)) ids.add(m[0]);
     }
     return { dates: [...dates].slice(0, 3), ids: [...ids].slice(0, 2) };
   }).catch(() => ({ dates: [], ids: [] }));
