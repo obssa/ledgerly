@@ -378,7 +378,7 @@ final class DemoSetup
             $rows = ['Txn Date,Particulars,Reference,Debit,Credit'];
             $n = 0;
             foreach ($register['lines'] as $line) {
-                $what = strtoupper(trim(($line['contact'] ? "TRF {$line['contact']} " : '') . ($line['memo'] ?? $line['description'] ?? '')));
+                $what = mb_strtoupper(trim(($line['contact'] ? "TRF {$line['contact']} " : '') . ($line['memo'] ?? $line['description'] ?? '')));
                 $rows[] = implode(',', [(new DateTimeImmutable($line['date']))->format('d/m/Y'), '"' . str_replace('"', "'", Str::limit($what, 60, '')) . '"',
                     'FT' . $today->format('y') . sprintf('%06d', 310000 + ++$n), $line['out'] === '0.00' ? '' : $line['out'], $line['in'] === '0.00' ? '' : $line['in']]);
             }

@@ -78,7 +78,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
   const keep = { ...periodQuery(period.picked), account_id: filters.account_id, location_id: filters.location_id, class_id: filters.class_id, project_id: filters.project_id };
   const href = (extra: Record<string, string | undefined>) =>
     `/reports/general-ledger?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
-  const align = (c: GlColumn) => (rightAligned(def(c).kind) || c === "balance" ? "num text-right" : c === "date" || c === "due_date" ? "num" : "");
+  const align = (c: GlColumn) => (rightAligned(def(c).kind) || c === "balance" ? "num text-right" : c === "date" || c === "due_date" || c === "number" ? "num" : "");
 
   return (
     <>
