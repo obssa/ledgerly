@@ -60,7 +60,7 @@ export function NewBudget({ years, budgets }: { years: FiscalYearOption[]; budge
           <div>
             <label className="field-label" htmlFor="budget-from">Budget to copy</label>
             <select className={`field ${bad("from_budget_id") ? "!border-bad" : ""}`} id="budget-from" name="from_budget_id" required>
-              {budgets.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.year})</option>)}
+              {budgets.map((b) => <option key={b.id} value={b.id}>{b.name.includes(b.year) ? b.name : `${b.name} (${b.year})`}</option>)}
             </select>
           </div>
         )}
@@ -120,18 +120,23 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
   const [rows, setRows] = useState<Record<string, string[]>>(start);
   const kept = useStateDraft(`budget-${budget.id}-${dimensionId ?? "all"}`, rows, setRows, budget.can.manage);
   const [onlyFilled, setOnlyFilled] = useState(false);
+  const [lastEdited, setLastEdited] = useState<Record<string, number>>({});
   const manage = budget.can.manage;
 
-  const set = (accountId: string, i: number, value: string) => setRows((r) => {
-    const next = [...(r[accountId] ?? twelve())];
-    next[i] = value;
-    return { ...r, [accountId]: next };
-  });
+  const set = (accountId: string, i: number, value: string) => {
+    setLastEdited((e) => ({ ...e, [accountId]: i }));
+    setRows((r) => {
+      const next = [...(r[accountId] ?? twelve())];
+      next[i] = value;
+      return { ...r, [accountId]: next };
+    });
+  };
+  // QuickBooks' Copy across: the amount last typed in the row (else its first) into every later period.
   const copyAcross = (accountId: string) => setRows((r) => {
     const cur = r[accountId] ?? twelve();
-    const first = cur.findIndex((v) => v.trim() !== "");
-    if (first < 0) return r;
-    return { ...r, [accountId]: cur.map((v, i) => (i > first ? cur[first] : v)) };
+    const from = lastEdited[accountId] ?? cur.findIndex((v) => v.trim() !== "");
+    if (from < 0 || cur[from].trim() === "") return r;
+    return { ...r, [accountId]: cur.map((v, i) => (i > from ? cur[from] : v)) };
   });
 
   const bySection = SECTIONS.map(([key, label]) => ({
@@ -150,7 +155,7 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
   const short = (label: string) => label.replace(/ and Pagume/, "+P").replace(/^(\S{3})\S*\s(\d{2})?(\d{2})$/, "$1 $3");
 
   return (
-    <ActionForm action={action} state={state} pending={pending} drafts={[kept]} resetOnSuccess={false} className="grid gap-3">
+    <ActionForm action={action} state={state} pending={pending} drafts={[kept]} resetOnSuccess={false} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <Message state={state?.error ? state : undefined} />
       <input type="hidden" name="id" value={budget.id} />
       {dimensionId && <input type="hidden" name="dimension_id" value={dimensionId} />}
@@ -164,11 +169,11 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
           <input type="checkbox" checked={onlyFilled} onChange={(e) => setOnlyFilled(e.target.checked)} /> Only accounts with amounts
         </label>
       </div>
-      <div className="overflow-x-auto rounded-[10px] border border-line">
-        <table className="tbl min-w-[1500px] text-[13px]" aria-label={`Budget amounts${dimensionName ? ` for ${dimensionName}` : ""}`}>
+      <div className="relative overflow-x-auto rounded-[10px] border border-line">
+        <table className="tbl min-w-[1720px] text-[13px]" aria-label={`Budget amounts${dimensionName ? ` for ${dimensionName}` : ""}`}>
           <thead>
             <tr>
-              <th scope="col" className="sticky left-0 z-10 min-w-[220px] bg-surface">Account</th>
+              <th scope="col" className="min-w-[220px]">Account</th>
               {budget.periods.map((p) => <th key={p.number} scope="col" className="!text-right" title={p.label}>{short(p.label)}</th>)}
               <th scope="col" className="!text-right">Total</th>
               {manage && <th scope="col"><span className="sr-only">Row tools</span></th>}
@@ -176,13 +181,13 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
           </thead>
           {bySection.map((s) => (
             <tbody key={s.key}>
-              <tr><th scope="rowgroup" colSpan={15} className="sticky left-0 bg-surface pt-3 text-left font-bold">{s.label}</th></tr>
+              <tr><td colSpan={15} className="pt-3 font-bold"><span className="sticky left-3">{s.label}</span></td></tr>
               {s.accounts.length === 0 && <tr><td colSpan={15} className="text-muted">{onlyFilled ? "No amounts." : "No accounts of this kind in the chart."}</td></tr>}
               {s.accounts.map((a) => {
                 const vals = rows[a.id] ?? twelve();
                 return (
                   <tr key={a.id}>
-                    <th scope="row" className="sticky left-0 z-10 bg-surface text-left font-normal"><span className="num text-muted">{a.code}</span> {a.name}{!a.is_active && <span className="text-muted"> (archived)</span>}</th>
+                    <td className="sticky left-0 z-10 bg-surface"><span className="num text-muted">{a.code}</span> {a.name}{!a.is_active && <span className="text-muted"> (archived)</span>}</td>
                     {vals.map((v, i) => (
                       <td key={i} className="!px-1">
                         <input className={`field !min-h-0 !px-2 !py-1 text-right num ${cents(v) === null ? "!border-bad" : ""}`} inputMode="decimal" value={v} readOnly={!manage}
@@ -196,7 +201,7 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
                 );
               })}
               <tr className="border-t-2 border-ink font-semibold">
-                <th scope="row" className="sticky left-0 bg-surface text-left">Total {s.label.toLowerCase()}</th>
+                <td className="sticky left-0 z-10 bg-surface">Total {s.label.toLowerCase()}</td>
                 {budget.periods.map((p, i) => <td key={p.number} className="num text-right">{money(sum(ids(s.key), i))}</td>)}
                 <td className="num text-right">{money(sum(ids(s.key), null))}</td>
                 {manage && <td />}
@@ -205,7 +210,7 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
           ))}
           <tfoot>
             <tr className="border-t-2 border-ink font-bold">
-              <th scope="row" className="sticky left-0 bg-surface text-left">Net income</th>
+              <td className="sticky left-0 z-10 bg-surface">Net income</td>
               {budget.periods.map((p, i) => <td key={p.number} className={`num text-right ${net(i) < BigInt(0) ? "text-bad" : ""}`}>{money(net(i))}</td>)}
               <td className={`num text-right ${net(null) < BigInt(0) ? "text-bad" : ""}`}>{money(net(null))}</td>
               {manage && <td />}

@@ -38,9 +38,7 @@ final class BudgetTest extends TestCase
 
         $list = $this->getJson('/api/v1/budgets', $h)->assertOk()->assertJsonPath('can.manage', true)->json();
         $this->assertSame(['2025-07-01', '2026-07-01', '2027-07-01', '2028-07-01'], array_column($list['years'], 'start'));
-        $this->assertSame([], $list['data']);
-        // No budget yet: the report says so.
-        $this->getJson('/api/v1/reports/budget-vs-actuals', $h)->assertOk()->assertJsonPath('budget', null);
+        $this->assertSame(['Fixture budget'], array_column($list['data'], 'name'));   // CompanyFixtures' budget, rent in July
 
         $this->postJson('/api/v1/budgets', ['name' => 'Plan', 'fiscal_year_start' => '2026-08-01'], $h)->assertUnprocessable()->assertJsonValidationErrors('fiscal_year_start');
         $this->postJson('/api/v1/budgets', ['name' => 'Plan', 'fiscal_year_start' => '2031-07-01'], $h)->assertUnprocessable()->assertJsonValidationErrors('fiscal_year_start');
@@ -74,8 +72,8 @@ final class BudgetTest extends TestCase
         $this->assertSame(bcsub($income['total']['actual'], '1200.00', 2), $income['total']['over']);
         $rent = collect($r['sections']['expenses'])->firstWhere('account_id', $c['rent']);
         $this->assertSame(['500.00', bcsub($rent['total']['actual'], '500.00', 2)], [$rent['total']['budget'], $rent['total']['over']]);
-        // By month: a column per period, adding up to the total; the default budget is this year's.
-        $m = $this->getJson('/api/v1/reports/budget-vs-actuals?from_period=5&to_period=6&months=1', $h)->assertOk()->json();
+        // By month: a column per period, adding up to the total.
+        $m = $this->getJson("/api/v1/reports/budget-vs-actuals?budget_id={$plan}&from_period=5&to_period=6&months=1", $h)->assertOk()->json();
         $this->assertSame([5, 6], array_column($m['columns'], 'period'));
         $this->assertSame(['1200.00', '1200.50', '2400.50'], [$m['totals']['income']['cells'][0]['budget'], $m['totals']['income']['cells'][1]['budget'], $m['totals']['income']['total']['budget']]);
         $this->getJson("/api/v1/reports/budget-vs-actuals?budget_id={$plan}&from_period=6&to_period=5", $h)->assertUnprocessable()->assertJsonValidationErrors('to_period');
@@ -105,7 +103,7 @@ final class BudgetTest extends TestCase
         // Renamed, and audited; deleted, and audited.
         $this->putJson("/api/v1/budgets/{$plan}", ['name' => 'Plan copy'], $h)->assertUnprocessable()->assertJsonValidationErrors('name');
         $this->putJson("/api/v1/budgets/{$plan}", ['name' => 'Plan 2026/27 (approved)'], $h)->assertOk()->assertJsonPath('name', 'Plan 2026/27 (approved)');
-        $this->assertCount(4, $this->getJson('/api/v1/budgets', $h)->assertOk()->json('data'));
+        $this->assertCount(5, $this->getJson('/api/v1/budgets', $h)->assertOk()->json('data'));
         $this->deleteJson("/api/v1/budgets/{$copy['id']}", [], $h)->assertOk();
         $this->getJson("/api/v1/budgets/{$copy['id']}", $h)->assertNotFound();
         $audit = fn (string $id, string $action) => $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'subject_id' => $id, 'action' => $action])->count();
@@ -115,13 +113,17 @@ final class BudgetTest extends TestCase
         // Another company finds none of it.
         $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
         $hb = ['X-Company-Id' => $b['company']];
-        $this->assertSame([], $this->getJson('/api/v1/budgets', $hb)->assertOk()->json('data'));
+        $own = $this->getJson('/api/v1/budgets', $hb)->assertOk()->json('data');
+        $this->assertSame(['Fixture budget'], array_column($own, 'name'));
         $this->getJson("/api/v1/budgets/{$plan}", $hb)->assertNotFound();
         $this->putJson("/api/v1/budgets/{$plan}", ['name' => 'Taken'], $hb)->assertNotFound();
         $this->deleteJson("/api/v1/budgets/{$plan}", [], $hb)->assertNotFound();
         $this->getJson("/api/v1/reports/budget-vs-actuals?budget_id={$plan}", $hb)->assertUnprocessable()->assertJsonValidationErrors('budget_id');
         $this->postJson('/api/v1/budgets', ['name' => 'Copied', 'fiscal_year_start' => '2026-07-01', 'prefill' => 'budget', 'from_budget_id' => $plan], $hb)
             ->assertUnprocessable()->assertJsonValidationErrors('from_budget_id');
-        $this->getJson('/api/v1/reports/budget-vs-actuals', $hb)->assertOk()->assertJsonPath('budget', null);
+        $this->getJson('/api/v1/reports/budget-vs-actuals', $hb)->assertOk()->assertJsonPath('budget.id', $own[0]['id']);
+        // With no budget left, the report says so.
+        $this->deleteJson("/api/v1/budgets/{$own[0]['id']}", [], $hb)->assertOk();
+        $this->getJson('/api/v1/reports/budget-vs-actuals', $hb)->assertOk()->assertJsonPath('budget', null)->assertJsonPath('budgets', []);
     }
 }

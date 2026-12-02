@@ -12,6 +12,8 @@ const pick = (v: string | string[] | undefined, re: RegExp) => (typeof v === "st
 const UUID = /^[0-9a-f-]{36}$/i;
 const PERIOD = /^(?:[1-9]|1[0-2])$/;
 const FIGURES = ["Actual", "Budget", "Over budget", "% of budget"] as const;
+/** "Plan (2026/27)", or the name alone when it says the year already. */
+const named = (b: { name: string; year: string }) => (b.name.includes(b.year) ? b.name : `${b.name} (${b.year})`);
 const KIND_WORDS: Record<string, [string, string]> = { location: ["Location", "locations"], class: ["Class", "classes"], project: ["Project", "projects"] };
 
 function Cells({ c, strong = false }: { c: BudgetCell; strong?: boolean }) {
@@ -54,7 +56,7 @@ export default async function BudgetVsActualsPage({ searchParams }: PageProps<"/
           <div>
             <label className="field-label" htmlFor="budget_id">Budget</label>
             <select className="field" id="budget_id" name="budget_id" defaultValue={b.id}>
-              {r.budgets.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.year})</option>)}
+              {r.budgets.map((x) => <option key={x.id} value={x.id}>{named(x)}</option>)}
             </select>
           </div>
           <div>
@@ -106,7 +108,7 @@ function Report({ r }: { r: BudgetVsActuals }) {
   const all = r.sections!;
   const totalRow = (label: string, key: keyof typeof totals, strong = false) => (
     <tr className={strong ? "border-t-2 border-ink font-bold" : "font-semibold"}>
-      <th scope="row" className="sticky left-0 bg-surface text-left">{label}</th>
+      <td className="sticky left-0 bg-surface">{label}</td>
       {totals[key].cells.map((c, i) => <Cells key={i} c={c} />)}
       <Cells c={totals[key].total} strong />
     </tr>
@@ -116,29 +118,29 @@ function Report({ r }: { r: BudgetVsActuals }) {
     <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Budget vs actuals">
       <div className="px-3 pt-3">
         <ReportHeader title="Budget vs actuals" period={first === last ? first : `${first} – ${last}`}
-          filters={[`${b.name} (${b.year})`, words ? (r.dimension ? `${words[0]}: ${r.dimension.name}` : `All ${words[1]}`) : null]} />
+          filters={[named(b), words ? (r.dimension ? `${words[0]}: ${r.dimension.name}` : `All ${words[1]}`) : null]} />
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="tbl text-[13px]">
           <thead>
             {cols.length > 0 && (
               <tr>
-                <th scope="col" className="sticky left-0 bg-surface"><span className="sr-only">Account</span></th>
+                <th scope="col"><span className="sr-only">Account</span></th>
                 {cols.map((c) => <th key={c.period} scope="colgroup" colSpan={4} className="!text-center">{c.label}</th>)}
                 <th scope="colgroup" colSpan={4} className="!text-center">Total</th>
               </tr>
             )}
             <tr>
-              <th scope="col" className="sticky left-0 min-w-[220px] bg-surface">Account</th>
+              <th scope="col" className="min-w-[220px]">Account</th>
               {[...cols.map((c) => String(c.period)), "total"].flatMap((k) => FIGURES.map((f) => <th key={`${k}-${f}`} scope="col" className="whitespace-nowrap !text-right">{f}</th>))}
             </tr>
           </thead>
           {sections.map(([label, key]) => (
             <tbody key={key}>
-              {all[key].length > 0 && <tr><th scope="rowgroup" colSpan={1 + 4 * (cols.length + 1)} className="sticky left-0 bg-surface pt-3 text-left font-bold">{label}</th></tr>}
+              {all[key].length > 0 && <tr><td colSpan={1 + 4 * (cols.length + 1)} className="pt-3 font-bold"><span className="sticky left-3">{label}</span></td></tr>}
               {all[key].map((a) => (
                 <tr key={a.account_id}>
-                  <th scope="row" className="sticky left-0 bg-surface text-left font-normal"><span className="num text-muted">{a.code}</span> {a.name}</th>
+                  <td className="sticky left-0 bg-surface"><span className="num text-muted">{a.code}</span> {a.name}</td>
                   {a.cells.map((c, i) => <Cells key={i} c={c} />)}
                   <Cells c={a.total} strong />
                 </tr>
