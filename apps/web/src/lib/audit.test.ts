@@ -1,16 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { actionLabel, changesOf } from "./audit";
+import { actionLabel, auditValue, changesOf } from "./audit";
+
+const t = (text: string) => ({ kind: "text", text });
 
 describe("changesOf", () => {
-  it("lists only the fields that changed", () => {
+  it("lists only the fields that changed, by name", () => {
     expect(changesOf({ name: "Van", status: "active", cost: "60000.00" }, { name: "Isuzu van", status: "active", cost: "60000.00" }))
-      .toEqual([{ key: "name", from: "Van", to: "Isuzu van" }]);
+      .toEqual([{ key: "name", label: "Name", from: t("Van"), to: t("Isuzu van") }]);
   });
-  it("shows a new record by its after, and objects as JSON", () => {
-    expect(changesOf(null, { code: "IT-001", options: { group: "item" } })).toEqual([
-      { key: "code", from: "", to: "IT-001" }, { key: "options", from: "", to: '{"group":"item"}' },
+  it("shows a new record by its after, written out for a reader", () => {
+    expect(changesOf(null, { code: "IT-001", options: { group: "item", rows: ["a", "b"] } })).toEqual([
+      { key: "code", label: "Code", from: null, to: t("IT-001") }, { key: "options", label: "Options", from: null, to: t("Group: item, Rows: a; b") },
     ]);
-    expect(changesOf({ is_active: true }, { is_active: false })).toEqual([{ key: "is_active", from: "true", to: "false" }]);
+    expect(changesOf({ is_active: true }, { is_active: false })).toEqual([{ key: "is_active", label: "Active", from: t("Yes"), to: t("No") }]);
+  });
+  it("leaves internal ids out and reads codes, amounts and dates", () => {
+    const id = "01a23870-0000-7000-8000-000000000001";
+    const changes = changesOf(null, { contact_id: id, method: "bank_transfer", amount: "1800000.00", pay_on: "2026-11-30", ref: id });
+    expect(changes.map((c) => c.key)).toEqual(["method", "amount", "pay_on"]);
+    expect(changes.map((c) => c.to)).toEqual([t("Bank transfer"), { kind: "amount", text: "1,800,000.00" }, { kind: "date", text: "2026-11-30" }]);
+    expect(auditValue({ supplier_id: id, status: "awaiting_approval" })).toEqual(t("Status: Awaiting approval"));
   });
 });
 
