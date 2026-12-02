@@ -173,6 +173,14 @@ jobs:
       - name: Server logs, when it failed
         if: failure()
         run: tail -n 80 /tmp/api.log /tmp/web.log apps/api/storage/logs/laravel.log
+      - name: The page it stopped on, when it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journey-failure
+          path: apps/web/journey-failure.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   images:
     # The production images build on every pull request (not pushed), so a broken Dockerfile never reaches main.
