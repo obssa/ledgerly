@@ -44,18 +44,22 @@ final class NumberingController extends Controller
             'doc_type' => ['required', Rule::in(array_keys(DocumentNumbers::DEFAULTS))],
             'mode' => ['required', Rule::in(['automatic', 'manual'])],
             'prefix' => ['present', 'nullable', 'string', 'regex:/^[A-Za-z0-9\/._-]{0,12}$/'],
-            'include_year' => ['required', 'boolean'],
+            // The date in the number; a screen that only knows include_year (before 116) still sends that.
+            'date_part' => ['required_without:include_year', Rule::in(DocumentNumbers::DATE_PARTS)],
+            'include_year' => ['required_without:date_part', 'boolean'],
             'padding' => ['required', 'integer', 'between:1,8'],
             // QuickBooks' Custom transaction numbers: a person may type their own number instead of the next one.
             'allow_custom' => ['sometimes', 'boolean'],
         ], ['prefix.regex' => 'Up to 12 letters, digits and / . _ -']);
         $data['prefix'] ??= '';
+        $data['date_part'] ??= $data['include_year'] ? 'fiscal_year' : 'none';
+        $data['include_year'] = $data['date_part'] !== 'none';
 
         $before = $this->numbers->settings($company->getKey(), $data['doc_type']);
         DB::table('document_numbering')->upsert(
             [['company_id' => $company->getKey(), ...$data, 'updated_at' => now()]],
             ['company_id', 'doc_type'],
-            ['mode', 'prefix', 'include_year', 'padding', ...(array_key_exists('allow_custom', $data) ? ['allow_custom'] : []), 'updated_at'],
+            ['mode', 'prefix', 'date_part', 'include_year', 'padding', ...(array_key_exists('allow_custom', $data) ? ['allow_custom'] : []), 'updated_at'],
         );
         $after = $this->numbers->settings($company->getKey(), $data['doc_type']);
 

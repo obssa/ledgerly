@@ -82,7 +82,7 @@ final class ReceivablesReportTest extends TestCase
     {
         $this->getJson("/api/v1/customers/{$this->c['contact']}/statement?from=2026-11-01&to=2026-11-30", $this->h)->assertOk()
             ->assertJsonPath('opening', '0.00')
-            ->assertJsonPath('lines.0.reference', 'INV-2027-0001')
+            ->assertJsonPath('lines.0.reference', 'INV-11-2026-0001')
             ->assertJsonPath('lines.0.debit', '1050.00')
             ->assertJsonPath('lines.0.balance', '1050.00')
             ->assertJsonPath('lines.1.source_type', 'payment')

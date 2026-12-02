@@ -30,7 +30,7 @@ final class JournalReportTest extends TestCase
         $this->assertSame($count, $lines->count());
         // Each line on its account, with its transaction: the invoice's number and customer.
         $invoice = $lines->firstWhere('type', 'invoice');
-        $this->assertSame('INV-2027-0001', $invoice['number']);
+        $this->assertSame('INV-11-2026-0001', $invoice['number']);
         $this->assertSame('Abyssinia Coffee customer', $invoice['contact']);
         $this->assertNotEmpty($invoice['account_code']);
         $this->assertNotEmpty($invoice['account_name']);

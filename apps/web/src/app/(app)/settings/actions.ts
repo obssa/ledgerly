@@ -82,7 +82,7 @@ export async function saveNumbering(_: FormState | undefined, form: FormData): P
       doc_type: text(form, "doc_type") ?? "",
       mode: form.get("mode") === "manual" ? "manual" : "automatic",
       prefix: text(form, "prefix") ?? "",
-      include_year: form.get("include_year") === "on",
+      date_part: (["month_year", "fiscal_year", "none"] as const).find((p) => p === form.get("date_part")) ?? "month_year",
       allow_custom: form.get("allow_custom") === "on",
       padding: Number(text(form, "padding") ?? 4),
     }, ctx);

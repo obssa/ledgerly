@@ -889,6 +889,15 @@ BEGIN
       (app_company_id(), 'invoice', '00000000-0000-0000-0000-0000000000c1', '2027-06-30', 'ETB', 'draft');
   EXCEPTION WHEN others THEN RAISE EXCEPTION 'FAIL T40f: a draft without a number was refused (%)', SQLERRM; END;
   INSERT INTO document_numbering (company_id, doc_type, prefix) VALUES (app_company_id(), 'invoice', 'FV/');
+  -- 116: the date in the number defaults to the month and year of the document, and is one of three choices.
+  IF (SELECT date_part FROM document_numbering WHERE doc_type = 'invoice') <> 'month_year' THEN
+    RAISE EXCEPTION 'FAIL T40g: a new numbering row does not default to the month and year';
+  END IF;
+  UPDATE document_numbering SET date_part = 'fiscal_year' WHERE doc_type = 'invoice';
+  BEGIN
+    UPDATE document_numbering SET date_part = 'week' WHERE doc_type = 'invoice';
+    RAISE EXCEPTION 'FAIL T40h: a date part outside month_year, fiscal_year and none was stored';
+  EXCEPTION WHEN check_violation THEN NULL; END;
   BEGIN
     INSERT INTO document_numbering (company_id, doc_type, prefix) VALUES (app_company_id(), 'credit_note', 'no spaces');
     RAISE EXCEPTION 'FAIL T40c: a prefix with spaces was stored';
@@ -902,7 +911,7 @@ DO $$ BEGIN
     INSERT INTO document_numbering (company_id, doc_type) VALUES ('00000000-0000-0000-0000-00000000000a', 'bill');
     RAISE EXCEPTION 'FAIL T40e: company B changed company A''s numbering';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  RAISE NOTICE 'PASS T40 a posted number never changes and numbering belongs to one company';
+  RAISE NOTICE 'PASS T40 a posted number never changes, the date in it is one of three, and numbering belongs to one company';
 END $$;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000c1', false),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000c', false) \gset ignore_
