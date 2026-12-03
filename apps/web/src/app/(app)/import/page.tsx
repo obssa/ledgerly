@@ -1,6 +1,6 @@
 import Link from "@/components/Link";
 import { Card, PageTitle, Segmented } from "@/components/ui";
-import { IMPORT_KINDS, importKind, importRequires } from "@/lib/imports";
+import { IMPORT_KINDS, columnLabel, importKind, importRequires, sampleCsv, sampleOf } from "@/lib/imports";
 import { MIGRATION_GUIDE } from "@/lib/migration";
 import { ImportForm } from "./ImportForm";
 
@@ -25,12 +25,20 @@ export default async function ImportPage({ searchParams }: PageProps<"/import">)
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_520px]" label={`Import ${k.label.toLowerCase()}`}>
           <h2 className="mb-3 text-[17px] font-bold">{k.label}</h2>
-          <ImportForm key={kind} kind={kind} example={k.example} />
+          <ImportForm key={kind} kind={kind} example={sampleCsv(kind)} />
         </Card>
         <Card className="min-w-0 flex-[1_1_280px]" label="The file">
           <h2 className="text-[15px] font-bold">The file</h2>
-          <p className="mt-1.5 text-[13px] text-muted">Choose the Excel workbook (its first sheet is read) or a CSV file. The first line names the columns. {importRequires(kind)} Columns read:</p>
-          <ul className="mt-2 list-disc pl-5 text-[13px]">{k.columns.map((c) => <li key={c}>{c}</li>)}</ul>
+          <p className="mt-1.5 text-[13px] text-muted">
+            Start from our template: replace its sample rows with your own and import it here. The Excel template keeps TINs,
+            phones and codes exactly as typed, and its second sheet says what goes in each column.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href={`/import/template/${kind}?format=xlsx`} className="btn btn-primary" download>Download Excel template</a>
+            <a href={`/import/template/${kind}?format=csv`} className="btn" download>Download CSV template</a>
+          </div>
+          <p className="mt-3 text-[13px] text-muted">Or use your own Excel workbook (its first sheet is read) or CSV file. The first line names the columns. {importRequires(kind)} Columns read:</p>
+          <ul className="mt-2 list-disc pl-5 text-[13px]">{sampleOf(kind).columns.map((c) => <li key={c.heading}>{columnLabel(c)}</li>)}</ul>
           <p className="mt-2 text-[13px] text-muted">Up to 2,000 rows. Amounts may have thousands separators. Other columns are left out and named after a check.</p>
         </Card>
       </div>

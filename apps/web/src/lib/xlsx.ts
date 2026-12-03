@@ -38,9 +38,11 @@ export function columnName(index: number): string {
   return name;
 }
 
-function cellXml(value: Cell, ref: string, text: boolean, bold: boolean): string {
+function cellXml(value: Cell, ref: string, text: boolean, bold: boolean, keepText = false): string {
   if (value === null || value === undefined || value === "") return "";
   const s = String(value);
+  // A column kept as text (a TIN, a phone, a code): never a number, so its leading zeros stay.
+  if (keepText && !bold) return `<c r="${ref}" t="inlineStr" s="4"><is><t xml:space="preserve">${escapeXml(s)}</t></is></c>`;
   if (!text && ISO_DAY.test(s)) return `<c r="${ref}" s="3"><v>${excelSerial(s)}</v></c>`;
   if (!text && (typeof value === "number" || NUMBER.test(s))) {
     const style = s.includes(".") ? ' s="2"' : "";
@@ -49,36 +51,46 @@ function cellXml(value: Cell, ref: string, text: boolean, bold: boolean): string
   return `<c r="${ref}" t="inlineStr"${bold ? ' s="1"' : ""}><is><t xml:space="preserve">${escapeXml(s)}</t></is></c>`;
 }
 
-export function sheetXml(rows: Cell[][], headingRow = 0): string {
+export function sheetXml(rows: Cell[][], headingRow = 0, textColumns: boolean[] = []): string {
   // Title rows and the headings are text, never numbers (a year in a period is not a figure to add up).
   const body = rows.map((row, r) =>
-    `<row r="${r + 1}">${row.map((v, c) => cellXml(v, `${columnName(c)}${r + 1}`, r <= headingRow, r === headingRow || (r === 0 && headingRow > 0))).join("")}</row>`).join("");
+    `<row r="${r + 1}">${row.map((v, c) => cellXml(v, `${columnName(c)}${r + 1}`, r <= headingRow, r === headingRow || (r === 0 && headingRow > 0), textColumns[c] === true)).join("")}</row>`).join("");
   const widest = Math.max(1, ...rows.map((r) => r.length));
   const cols = Array.from({ length: widest }, (_, c) => {
     const width = Math.min(60, Math.max(10, ...rows.map((r) => String(r[c] ?? "").length + 2)));
-    return `<col min="${c + 1}" max="${c + 1}" width="${width}" customWidth="1"/>`;
+    // A text column stays text for what is typed into it later, too.
+    return `<col min="${c + 1}" max="${c + 1}" width="${width}" customWidth="1"${textColumns[c] ? ' style="4"' : ""}/>`;
   }).join("");
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${headingRow + 1}" topLeftCell="A${headingRow + 2}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
 }
 
 const styles = (dateFormat: string) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="${EXCEL_DATE[dateFormat] ?? "dd/mm/yyyy"}"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="${EXCEL_DATE[dateFormat] ?? "dd/mm/yyyy"}"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+
+/** One sheet of a workbook: its name, its rows, the row of its headings and the columns kept as text. */
+export interface SheetSpec { name: string; rows: Cell[][]; headingRow?: number; textColumns?: boolean[] }
 
 /** The workbook's files, by name. The sheet name is cut to Excel's 31 characters and cleared of the ones it refuses. */
 export function workbookFiles(sheetName: string, rows: Cell[][], headingRow = 0, dateFormat = "DD/MM/YYYY"): Record<string, string> {
-  const name = escapeXml((sheetName.replace(/[\\/?*[\]:]/g, " ").trim() || "Report").slice(0, 31));
+  return bookFiles([{ name: sheetName, rows, headingRow }], dateFormat);
+}
+
+/** A workbook of several sheets, in order: the first is the one an importer reads. */
+export function bookFiles(sheets: SheetSpec[], dateFormat = "DD/MM/YYYY"): Record<string, string> {
+  const name = (s: string) => escapeXml((s.replace(/[\\/?*[\]:]/g, " ").trim() || "Report").slice(0, 31));
+  const n = sheets.map((_, i) => i + 1);
   return {
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${n.map((i) => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`,
     "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${name(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${n.map((i) => `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
     "xl/styles.xml": styles(dateFormat),
-    "xl/worksheets/sheet1.xml": sheetXml(rows, headingRow),
+    ...Object.fromEntries(sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s.rows, s.headingRow ?? 0, s.textColumns)])),
   };
 }
 
@@ -132,4 +144,9 @@ export function zip(files: Record<string, string>): Uint8Array {
 
 export function toXlsx(sheetName: string, rows: Cell[][], headingRow = 0, dateFormat = "DD/MM/YYYY"): Uint8Array {
   return zip(workbookFiles(sheetName, rows, headingRow, dateFormat));
+}
+
+/** A workbook of several sheets (an import template and how to fill it). */
+export function toXlsxBook(sheets: SheetSpec[], dateFormat = "DD/MM/YYYY"): Uint8Array {
+  return zip(bookFiles(sheets, dateFormat));
 }

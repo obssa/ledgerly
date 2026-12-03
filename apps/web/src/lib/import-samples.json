@@ -1,0 +1,139 @@
+{
+  "_about": "The sample files offered on the Import page (Excel and CSV), one per kind. Each column says whether it is required, how it is written (text, amount, date as YYYY-MM-DD, number) and what goes in it. The rows import cleanly in order into a new company whose conversion date is 2026-10-31: the open invoices name the sample customers, the journals use the chart's accounts. The API's ImportSamplesTest imports every one of them.",
+  "accounts": {
+    "columns": [
+      { "heading": "Code", "required": true, "type": "text", "note": "The account's number, unique in the chart" },
+      { "heading": "Name", "required": true, "type": "text", "note": "The account's name" },
+      { "heading": "Type", "required": true, "type": "text", "note": "asset, liability, equity, income or expense" },
+      { "heading": "Kind", "required": false, "type": "text", "note": "For income: sales or other_income. For expenses: operating, cogs, depreciation, finance_cost or income_tax" },
+      { "heading": "Parent", "required": false, "type": "text", "note": "The code of the account it sits under, listed above it in the file" }
+    ],
+    "rows": [
+      ["6550", "Events and sponsorship", "expense", "operating", ""],
+      ["6551", "Coffee festival stand", "expense", "operating", "6550"],
+      ["4150", "Roasting services", "income", "sales", ""]
+    ]
+  },
+  "customers": {
+    "columns": [
+      { "heading": "Name", "required": true, "type": "text", "note": "The customer's name, as it will show on invoices" },
+      { "heading": "TIN", "required": false, "type": "text", "note": "The customer's tax number (10 digits in Ethiopia)" },
+      { "heading": "Email", "required": false, "type": "text", "note": "Where invoices and statements are sent" },
+      { "heading": "Phone", "required": false, "type": "text", "note": "For example 0911 000 000, or +251 911 000 000 with the country code" },
+      { "heading": "Payment terms days", "required": false, "type": "number", "note": "Days to pay, for example 30" },
+      { "heading": "Credit limit", "required": false, "type": "amount", "note": "In the company's currency; a warning when an invoice goes over it" },
+      { "heading": "Address", "required": false, "type": "text", "note": "Street or area" },
+      { "heading": "City", "required": false, "type": "text", "note": "" },
+      { "heading": "Region", "required": false, "type": "text", "note": "Region or state" },
+      { "heading": "Currency", "required": false, "type": "text", "note": "Three letters, for example ETB or USD; empty for the company's own" },
+      { "heading": "Notes", "required": false, "type": "text", "note": "Anything to remember about them" }
+    ],
+    "rows": [
+      ["Kaldi Cafe", "0012345678", "orders@kaldi.example", "0911 000 000", "30", "50000", "Bole Road", "Addis Ababa", "Addis Ababa", "ETB", ""],
+      ["Sheger Grand Hotel", "0023456789", "accounts@shegergrand.example", "0911 222 333", "15", "100000", "Piassa", "Addis Ababa", "Addis Ababa", "ETB", "Deliveries on Fridays"]
+    ]
+  },
+  "suppliers": {
+    "columns": [
+      { "heading": "Name", "required": true, "type": "text", "note": "The supplier's name" },
+      { "heading": "TIN", "required": false, "type": "text", "note": "The supplier's tax number (10 digits in Ethiopia)" },
+      { "heading": "Email", "required": false, "type": "text", "note": "" },
+      { "heading": "Phone", "required": false, "type": "text", "note": "For example 0911 111 111, or with the country code" },
+      { "heading": "Payment terms days", "required": false, "type": "number", "note": "Days you have to pay them" },
+      { "heading": "Address", "required": false, "type": "text", "note": "" },
+      { "heading": "City", "required": false, "type": "text", "note": "" },
+      { "heading": "Currency", "required": false, "type": "text", "note": "Three letters; empty for the company's own" },
+      { "heading": "Notes", "required": false, "type": "text", "note": "" }
+    ],
+    "rows": [
+      ["Addis Packaging PLC", "0098765432", "sales@addispack.example", "0911 111 111", "30", "Kality", "Addis Ababa", "ETB", ""],
+      ["Yirga Green Coffee Traders", "0087654321", "", "0912 444 555", "0", "Yirgacheffe", "Yirgacheffe", "ETB", "Paid on delivery"]
+    ]
+  },
+  "items": {
+    "columns": [
+      { "heading": "Name", "required": true, "type": "text", "note": "The product or service as it shows on invoices" },
+      { "heading": "Code", "required": false, "type": "text", "note": "Your item code (SKU), unique" },
+      { "heading": "Type", "required": false, "type": "text", "note": "inventory, non inventory or service (service when empty)" },
+      { "heading": "Unit", "required": false, "type": "text", "note": "For example kg, bag, hour, piece" },
+      { "heading": "Price", "required": false, "type": "amount", "note": "Selling price, before tax" },
+      { "heading": "Cost", "required": false, "type": "amount", "note": "Purchase price, before tax" },
+      { "heading": "Reorder point", "required": false, "type": "number", "note": "Stock level that puts it on the reorder list" }
+    ],
+    "rows": [
+      ["Green coffee beans 60 kg", "GB-60", "inventory", "bag", "12500", "9800", "10"],
+      ["Roasted coffee 1 kg", "RC-1", "inventory", "kg", "1100", "650", "50"],
+      ["Roasting service", "RS-1", "service", "hour", "800", "", ""]
+    ]
+  },
+  "opening-balances": {
+    "columns": [
+      { "heading": "Code", "required": true, "type": "text", "note": "The account's code in the chart" },
+      { "heading": "Name", "required": false, "type": "text", "note": "Only to read the file; the code decides the account" },
+      { "heading": "Debit", "required": false, "type": "amount", "note": "Debit balance on the conversion date" },
+      { "heading": "Credit", "required": false, "type": "amount", "note": "Credit balance on the conversion date" }
+    ],
+    "rows": [
+      ["1100", "Bank account", "250000", ""],
+      ["1500", "Property, plant and equipment", "400000", ""],
+      ["3000", "Share capital", "", "600000"]
+    ]
+  },
+  "open-invoices": {
+    "columns": [
+      { "heading": "Customer", "required": true, "type": "text", "note": "Named exactly as the customer in Evenbooks" },
+      { "heading": "Invoice number", "required": true, "type": "text", "note": "The number in the old books" },
+      { "heading": "Date", "required": true, "type": "date", "note": "The invoice date, on or before the conversion date" },
+      { "heading": "Due date", "required": false, "type": "date", "note": "" },
+      { "heading": "Amount", "required": true, "type": "amount", "note": "What the customer still owed on the conversion date" },
+      { "heading": "Currency", "required": false, "type": "text", "note": "Three letters; empty for the company's own" }
+    ],
+    "rows": [
+      ["Kaldi Cafe", "OLD-0042", "2026-09-15", "2026-10-15", "11500", "ETB"],
+      ["Sheger Grand Hotel", "OLD-0051", "2026-10-02", "2026-10-17", "23000", "ETB"]
+    ]
+  },
+  "open-bills": {
+    "columns": [
+      { "heading": "Supplier", "required": true, "type": "text", "note": "Named exactly as the supplier in Evenbooks" },
+      { "heading": "Supplier invoice number", "required": true, "type": "text", "note": "The number on the supplier's invoice" },
+      { "heading": "Date", "required": true, "type": "date", "note": "The bill date, on or before the conversion date" },
+      { "heading": "Due date", "required": false, "type": "date", "note": "" },
+      { "heading": "Amount", "required": true, "type": "amount", "note": "What was still owed to the supplier on the conversion date" },
+      { "heading": "Currency", "required": false, "type": "text", "note": "Three letters; empty for the company's own" }
+    ],
+    "rows": [
+      ["Addis Packaging PLC", "AP-55", "2026-10-20", "2026-11-19", "4000", "ETB"]
+    ]
+  },
+  "journals": {
+    "columns": [
+      { "heading": "Date", "required": true, "type": "date", "note": "The entry's date, after the conversion date" },
+      { "heading": "Reference", "required": false, "type": "text", "note": "Rows with the same date and reference are one entry" },
+      { "heading": "Memo", "required": false, "type": "text", "note": "What the entry is for" },
+      { "heading": "Account", "required": true, "type": "text", "note": "The account's code" },
+      { "heading": "Debit", "required": false, "type": "amount", "note": "A debit or a credit on each row; each entry balances" },
+      { "heading": "Credit", "required": false, "type": "amount", "note": "" },
+      { "heading": "Description", "required": false, "type": "text", "note": "The line's own words" }
+    ],
+    "rows": [
+      ["2026-11-30", "ACC-11", "Audit fee accrued", "6900", "15000", "", "Audit of the year"],
+      ["2026-11-30", "ACC-11", "", "2100", "", "15000", ""]
+    ]
+  },
+  "statement": {
+    "columns": [
+      { "heading": "Date", "required": true, "type": "date", "note": "The day on the bank statement" },
+      { "heading": "Description", "required": true, "type": "text", "note": "The statement's words for the line" },
+      { "heading": "Reference", "required": false, "type": "text", "note": "The bank's reference, for example the FT number" },
+      { "heading": "Money in", "required": false, "type": "amount", "note": "Money received; or one Amount column, negative for money out" },
+      { "heading": "Money out", "required": false, "type": "amount", "note": "Money paid out" },
+      { "heading": "Balance", "required": false, "type": "amount", "note": "The balance after the line, to check the statement" }
+    ],
+    "rows": [
+      ["2026-11-02", "Kaldi Cafe, invoice OLD-0042", "FT26110200017", "11500", "", "261500"],
+      ["2026-11-03", "Telephone and internet, November", "FT26110300044", "", "1150", "260350"],
+      ["2026-11-05", "Addis Packaging PLC, AP-55", "FT26110500102", "", "4000", "256350"]
+    ]
+  }
+}
