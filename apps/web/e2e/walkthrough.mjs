@@ -97,6 +97,36 @@ async function sideways(page) {
   });
 }
 
+/**
+ * The menu at a laptop's width: pointing at each item of the rail that has pages opens their card beside that item
+ * (level with it, or moved up just enough to stay on screen), never at the top of the rail.
+ */
+async function menuCards(page, width) {
+  await page.goto(base + "/", { waitUntil: "domcontentloaded" });
+  await settle(page);
+  const items = await page.locator('nav[aria-label="Main"] [id^="rail-"]').evaluateAll((els) => els.map((e) => e.id));
+  let checked = 0;
+  for (const id of items) {
+    const item = page.locator(`#${id}`);
+    await page.mouse.move(400, 300);   // away first, so the card closes
+    await page.waitForTimeout(350);
+    await item.hover();
+    const card = page.locator("#rail-pages");
+    if (!(await card.waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false))) continue;   // one page only: no card
+    await page.waitForTimeout(250);   // the card's opening motion
+    const at = await item.boundingBox();
+    const box = await card.boundingBox();
+    const viewport = page.viewportSize();
+    checked++;
+    if (!at || !box) continue;
+    const beside = box.y <= at.y + at.height && box.y + box.height >= at.y;   // the card spans the item's height
+    const inside = box.y >= 0 && box.y + box.height <= viewport.height;
+    if (!beside || !inside) note("owner", width, "/", "menu-card", `${id}: item at ${Math.round(at.y)}px, card from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}px`);
+    if (id === "rail-banking") await page.screenshot({ path: join(out, "shots", `owner-${width}-menu-banking.png`) });
+  }
+  if (checked === 0) note("owner", width, "/", "menu-card", "no item of the rail opened a card");
+}
+
 /** Opens one page and notes what is wrong with it. */
 async function visit(page, who, width, path, { axe = false, shot = true, collect = false } = {}) {
   const errors = [];
@@ -248,6 +278,7 @@ for (const p of unreached.splice(0)) {
   if (path) { resolved.push(path); await visit(owner.page, "owner", "laptop", path, { axe: true }); } else unreached.push(p);
 }
 for (const p of variants.filter(keep)) await visit(owner.page, "owner", "laptop", p, { axe: true });
+if (!only) await menuCards(owner.page, "laptop");
 await owner.context.close();
 const all = [...patterns.filter((p) => !isDynamic(p) && keep(p)), ...variants.filter(keep), ...resolved];
 
@@ -271,7 +302,7 @@ for (const [width, viewport] of [["laptop", laptop], ["phone", phone]]) {
 await browser.close();
 
 // ---------- the report ----------
-const GATE = new Set(["page-error", "error-page", "http-error", "did-not-open", "not-found", "sideways", "a11y-serious", "a11y-critical"]);
+const GATE = new Set(["menu-card", "page-error", "error-page", "http-error", "did-not-open", "not-found", "sideways", "a11y-serious", "a11y-critical"]);
 const byKind = Object.entries(findings.reduce((m, f) => ({ ...m, [f.kind]: (m[f.kind] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
 const slowest = [...visits].sort((a, b) => b.ms - a.ms).slice(0, 15);
 const md = [
