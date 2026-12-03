@@ -104,6 +104,7 @@ export async function UserMenu() {
         </div>
         <Link href="/security" className="mt-1 block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Sign-in security</Link>
         <Link href="/settings" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Company settings</Link>
+        <Link href="/guide" target="_blank" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">User guide</Link>
         {!demo && (
           <form action={signOut} data-signout="">
             <button type="submit" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold text-bad hover:bg-bad-tint">

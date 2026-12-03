@@ -1,0 +1,62 @@
+/* The user guide's reading styles: the page body (Markdown rendered by lib/guide.ts) and the printed guide. */
+
+.guide-prose { font-size: 16px; line-height: 1.7; color: var(--color-ink); }
+.guide-prose > * + * { margin-top: 1rem; }
+.guide-prose h2 { margin-top: 2.5rem; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.3; scroll-margin-top: 5.5rem; position: relative; }
+.guide-prose h3 { margin-top: 1.75rem; font-size: 17.5px; font-weight: 700; line-height: 1.35; scroll-margin-top: 5.5rem; position: relative; }
+.guide-prose h2 + *, .guide-prose h3 + * { margin-top: 0.6rem; }
+.guide-prose .anchor { position: absolute; left: -1.1em; padding-right: 0.3em; color: var(--color-faint); text-decoration: none; opacity: 0; transition: opacity 120ms; }
+.guide-prose h2:hover .anchor, .guide-prose h3:hover .anchor, .guide-prose .anchor:focus { opacity: 1; }
+.guide-prose a { color: var(--color-brand); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--color-brand) 35%, transparent); text-underline-offset: 3px; }
+.guide-prose a:hover { text-decoration-color: currentColor; }
+.guide-prose strong { font-weight: 700; color: var(--color-ink); }
+.guide-prose ul, .guide-prose ol { padding-left: 1.4rem; }
+.guide-prose ul { list-style: disc; }
+.guide-prose ol { list-style: decimal; }
+.guide-prose li + li { margin-top: 0.4rem; }
+.guide-prose li::marker { color: var(--color-brand); font-weight: 700; }
+.guide-prose ol > li { padding-left: 0.25rem; }
+.guide-prose code { font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 0.88em; background: var(--color-canvas); border: 1px solid var(--color-line); border-radius: 6px; padding: 0.08em 0.38em; }
+.guide-prose pre { background: #0b2420; color: #e6f2ee; border-radius: 12px; padding: 1rem 1.2rem; overflow-x: auto; font-size: 14px; }
+.guide-prose pre code { background: none; border: 0; padding: 0; color: inherit; }
+.guide-prose kbd { display: inline-block; min-width: 1.6em; padding: 0.05em 0.45em; font-family: inherit; font-size: 0.82em; font-weight: 700; text-align: center; border: 1px solid var(--color-line); border-bottom-width: 2px; border-radius: 6px; background: var(--color-surface); }
+.guide-prose hr { border: 0; border-top: 1px solid var(--color-line); margin: 2rem 0; }
+.guide-prose blockquote { border-left: 3px solid var(--color-line); padding-left: 1rem; color: var(--color-muted); }
+
+.guide-prose .table-wrap { overflow-x: auto; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-surface); }
+.guide-prose table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.5; }
+.guide-prose th { text-align: left; font-weight: 700; background: var(--color-canvas); color: var(--color-ink); }
+.guide-prose th, .guide-prose td { padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--color-line-soft); vertical-align: top; }
+.guide-prose tr:last-child td { border-bottom: 0; }
+
+.guide-prose figure.shot { margin: 1.5rem 0; }
+.guide-prose figure.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--color-line); border-radius: 12px; box-shadow: 0 1px 2px rgba(14, 26, 23, 0.05), 0 12px 32px -12px rgba(12, 36, 32, 0.18); background: var(--color-surface); }
+.guide-prose figure.shot figcaption { margin-top: 0.6rem; font-size: 13.5px; color: var(--color-muted); text-align: center; }
+
+.guide-prose .callout { border: 1px solid; border-radius: 12px; padding: 0.85rem 1rem 0.85rem 1rem; }
+.guide-prose .callout > * + * { margin-top: 0.5rem; }
+.guide-prose .callout-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.guide-prose .callout-tip { background: var(--color-brand-tint); border-color: color-mix(in srgb, var(--color-brand) 25%, transparent); }
+.guide-prose .callout-tip .callout-label { color: var(--color-brand); }
+.guide-prose .callout-note { background: #eef4fb; border-color: #cfdcef; }
+.guide-prose .callout-note .callout-label { color: #1d4f91; }
+.guide-prose .callout-important { background: var(--color-warn-tint); border-color: #f5d98b; }
+.guide-prose .callout-important .callout-label { color: var(--color-warn); }
+.guide-prose .callout-warning { background: var(--color-bad-tint); border-color: #f7c1bb; }
+.guide-prose .callout-warning .callout-label { color: var(--color-bad); }
+
+/* The printed guide (/guide/print → PDF): A4, each chapter and page on its own sheet. */
+@page { size: A4; margin: 16mm 15mm 18mm; }
+.print-cover { display: flex; flex-direction: column; min-height: 240mm; }
+.print-contents, .print-chapter-head { margin-top: 3rem; }
+@media print {
+  .guide { background: #fff; }
+  .print-contents, .print-chapter-head, .print-page { break-before: page; margin-top: 0; }
+  .print-chapter-head { padding-top: 60mm; }
+  .guide-prose { font-size: 11pt; line-height: 1.55; }
+  .guide-prose h2, .guide-prose h3 { break-after: avoid; }
+  .guide-prose figure.shot, .guide-prose .callout, .guide-prose tr { break-inside: avoid; }
+  .guide-prose figure.shot img { box-shadow: none; }
+  .guide-prose .anchor { display: none; }
+  .guide-prose a { text-decoration: none; }
+}

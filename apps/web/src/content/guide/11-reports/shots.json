@@ -1,0 +1,20 @@
+[
+  {"name": "reports-all-reports", "path": "/reports", "steps": [{"click": "summary:has-text(\"All reports\")"}]},
+  {"name": "reports-compare", "path": "/reports?c1=previous_year"},
+  {"name": "reports-profit-and-loss", "path": "/reports"},
+  {"name": "reports-balance-sheet", "path": "/reports/balance-sheet"},
+  {"name": "reports-notes-pack", "path": "/reports/notes-pack"},
+  {"name": "reports-ar-ageing", "path": "/reports/ar-ageing"},
+  {"name": "reports-ap-ageing-detail", "path": "/reports/ap-ageing?view=detail"},
+  {"name": "reports-trial-balance", "path": "/reports/trial-balance"},
+  {"name": "reports-general-ledger", "path": "/reports/general-ledger"},
+  {"name": "reports-changes", "path": "/reports/changes"},
+  {"name": "reports-sales-analysis", "path": "/reports/sales"},
+  {"name": "reports-inventory-valuation", "path": "/reports/inventory-valuation"},
+  {"name": "reports-stock-ageing", "path": "/reports/stock-ageing"},
+  {"name": "reports-cash-forecast", "path": "/reports/cash-forecast", "full": true},
+  {"name": "reports-financial-health", "path": "/reports/financial-health"},
+  {"name": "reports-budget-vs-actuals", "path": "/reports/budget-vs-actuals"},
+  {"name": "reports-custom", "path": "/reports/custom?rows=location&columns=month&measure=natural&account_type=expense"},
+  {"name": "reports-save-from-report", "path": "/reports", "steps": [{"click": "main a.btn:text-is(\"Save\")"}]}
+]

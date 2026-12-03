@@ -1,0 +1,130 @@
+---
+title: Chart of accounts
+summary: See every account with its balance, add accounts, rename and re-code them, group them and archive the ones you no longer use.
+---
+
+The chart of accounts is the list of every account your books post to: your bank and cash, what customers owe you,
+your sales, rent, salaries and so on. Each account has a code, a name, a type and, often, a kind. Every company starts
+with a chart built on IFRS for SMEs with the accounts Ethiopian businesses need, and you can shape it to fit your
+business.
+
+## Open the chart
+
+Go to **Accounting › Chart of accounts**. The accounts are grouped in the order of the financial statements:
+**Assets**, **Liabilities**, **Equity**, **Income** and **Expenses**. Each group is a table:
+
+| Column | What it shows |
+| --- | --- |
+| **Code** | The account's number. Accounts are listed in code order, each indented under the account it sits under |
+| **Account** | The name. Click it to open the account. A **System** badge marks the accounts the books post to on their own |
+| **Kind** | What the account is used for within its type, such as Fixed asset, Accrual, Sales or Cost of sales |
+| **Balance** | The balance today, shown the way people read it: a loan of ETB 5,000.00 reads 5,000.00, not -5,000.00 |
+
+If you use other currencies, two more columns show each account's **Currency** and its **Foreign balance**.
+
+![The chart of accounts, grouped by type, with codes, kinds and balances](shot:accounting-chart-of-accounts)
+
+To see archived accounts too, click **Show archived** at the top. **Hide archived** puts the list back.
+
+## Types and kinds
+
+The **type** decides where an account appears in the reports. The **kind** refines it, and some features look for an
+account of a particular kind (the fixed asset register, for example, offers only fixed asset accounts).
+
+| Type | Kinds | Examples from the standard chart |
+| --- | --- | --- |
+| Assets | Fixed asset, Contra asset, Prepayment, Deposit, Tax receivable | 1500 Property, plant and equipment; 1590 Accumulated depreciation; 1400 Prepaid expenses |
+| Liabilities | Accrual, Loan, Deferred income, Tax payable, Payroll | 2100 Accrued expenses; 2500 Loans payable; 2300 VAT payable (output VAT) |
+| Equity | Capital, Drawings, Reserve | 3000 Share capital; 3300 Owner's drawings |
+| Income | Sales, Other income, Contra income | 4000 Sales; 4900 Other income |
+| Expenses | Operating, Cost of sales, Depreciation, Finance cost, Income tax | 6100 Rent expense; 5000 Cost of goods sold; 7000 Interest expense |
+
+An account with no kind is **General**.
+
+## Add an account
+
+You need to be an accountant, owner or admin.
+
+1. Click **+ New account** at the top. The page moves to the **New account** form under the chart.
+2. Enter the **Code**, such as `6150`. It must not be used by another account.
+3. Enter the **Name**.
+4. Choose the **Type**.
+5. Choose the **Kind**, or leave it **General**. The choices follow the type.
+6. In **Under**, choose the account it sits under, or leave **Top level**. Only accounts of the same type are offered.
+7. Click **Add account**.
+
+> [!NOTE]
+> Bank, wallet and cash accounts are not added here: open them under **Banking › Bank and cash**, where they get their
+> bank details, statements and reconciliation. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
+> Many forms also let you add an income or expense account on the spot, from their account list.
+
+## Open an account
+
+Click an account's name. The account page shows its **Type**, **Kind**, the account it sits **Under** and its
+**Balance**. Click **Transactions on this account** to open its general ledger.
+
+![One account's page, with its type, kind, balance and the Edit account form](shot:accounting-account-detail)
+
+A bank, wallet or cash account opens under Banking instead, with its register and statement.
+
+## Rename, re-code or move an account
+
+1. Open the account.
+2. Under **Edit account**, change the **Code**, the **Name**, the **Kind** or **Under**.
+3. Click **Save**.
+
+Everything already posted to the account stays on it: renaming or re-coding changes how it is shown, not what it holds.
+The change is recorded in the audit log.
+
+## System accounts
+
+Accounts with the **System** badge are the ones Evenbooks posts to on its own: Accounts receivable, Accounts payable,
+Inventory, VAT payable and receivable, Retained earnings, Opening balance equity, Foreign exchange gains and losses,
+and others. A system account can be renamed and re-coded to fit your own numbering, but its kind stays and it cannot be
+archived.
+
+Some accounts are kept by their documents and never take a manual journal: the receivable, the payable, inventory,
+goods received not invoiced, undeposited funds and retained earnings. They are corrected through credit notes, stock
+adjustments, deposits and the year-end close.
+
+## Archive an account
+
+Accounts are never deleted. An account you no longer use is archived: it disappears from the lists you choose from, and
+its history stays.
+
+1. Open the account.
+2. Click **Archive account**.
+
+Only an account that holds nothing, with nothing active under it, can be archived. **Restore account** brings it back.
+
+## Add the accounts your industry needs
+
+Each line of business starts with some accounts of its own on top of the standard chart. If your business has changed,
+or started without an industry, you can add them later.
+
+1. On the chart, click **Industry accounts**.
+2. On the left, click your industry. Yours is marked **(yours)**, and each shows how many accounts it would add.
+3. Check the table: each account is **In the chart**, **To add**, or **Code used by another account**.
+4. Click **Add** and the number of accounts.
+
+Only the accounts the chart lacks are added. An account already there, or one whose code another account uses, is left
+as it is.
+
+![The Industry accounts page, with the industries on the left and the accounts each would add](shot:accounting-industry-accounts)
+
+## A company that began with its own chart
+
+If your company chose to start with its own chart, it began with only the **System** accounts. A note at the top of
+the chart says so and offers three ways on: **Add an account**, **Import your chart** (see
+[Import your lists](guide:moving-your-books/import-your-lists#chart-of-accounts)) and **Add standard accounts**.
+
+1. Click **Standard accounts** at the top of the chart (or **Add standard accounts** in the note).
+2. Check the table of standard accounts your chart left out.
+3. Click **Add** and the number of accounts to add them all, or add only the ones you need by hand.
+
+## Related
+
+- [Journal entries](guide:accounting/journal-entries)
+- [Import your lists](guide:moving-your-books/import-your-lists)
+- [Ledger reports](guide:reports/ledger-reports)
+- [Accounting settings](guide:settings/accounting-settings)

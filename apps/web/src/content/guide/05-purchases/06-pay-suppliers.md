@@ -1,0 +1,213 @@
+---
+title: Pay suppliers
+summary: Record what you pay suppliers, with withholding tax, pay many bills in one run, plan payments ahead and make a bank payment file.
+---
+
+When money leaves your bank, cash box or wallet to pay a supplier, record it as a **payment made**. The payment
+settles the bills it pays and records any withholding tax you kept back. There are four ways in, all under
+**Purchases**:
+
+| Page | Use it to |
+| --- | --- |
+| **Payments made** | Pay one supplier's bills, and see every payment. |
+| **Pay many bills** | Pay several suppliers in one run from one account. |
+| **Scheduled payments** | Plan a payment for a later day; it is recorded when you confirm the money went out. |
+| **Bank payment file** | Download the day's transfers as a file for your bank's bulk upload. |
+
+## Before you start
+
+- The bills must be approved (posted). Drafts cannot be paid. See [Bills](guide:purchases/bills#approve-a-bill).
+- You need a bank, cash or mobile money account to pay from: [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
+- Check the supplier's **TIN** and any withholding exemption on their [supplier record](guide:purchases/suppliers).
+
+## The payments made list
+
+Go to **Purchases › Payments made**. Every payment is listed, newest first: **Date**, **Supplier**, **Payment
+method**, **Reference no.**, **Applied to** (how many bills), **Withholding tax** and **Amount**. A reversed payment is
+marked **Reversed**. When scheduled payments are due, a banner says so, with **Open scheduled payments**.
+
+![The payments made list](shot:purchases-payments-made-list)
+
+## Pay one supplier's bills
+
+1. Go to **Purchases › Payments made** and click **+ Pay bills**. (From a bill, click **Pay this bill**; from a
+   supplier's page, click **Pay**.)
+2. Choose the **Supplier** and click **Show open bills**. Their open bills are listed by due date: **Ref**, **Bill
+   no.**, **Due date** (overdue in red) and **Open balance**.
+3. In **Pay now**, type what you are paying on each bill. Or click **Pay all, with withholding** to pay every bill in
+   full with the suggested withholding, or type the amount first and click **Spread the amount** to share it over the
+   oldest bills.
+4. Under **Payment**, check **Amount paid**: what reaches the supplier.
+5. Check **Tax withheld** and type the **Withholding receipt number** you give the supplier (see below).
+6. Type any **Bank fee** the bank charged you.
+7. Set the **Date**, the **Method** and **Paid from**: the account the money left.
+8. Type the transfer number in **Reference (transfer number)**. For a cheque, type the **Cheque number**.
+9. Check the totals above the form, then click **Record payment**.
+
+![Paying Ethio Telecom's open bills, with the amounts filled in](shot:purchases-pay-bills)
+
+| Field | What to enter |
+| --- | --- |
+| **Amount paid** | What the supplier actually receives: the bills less the tax withheld. Required. |
+| **Tax withheld** | Withholding tax kept back for the tax authority. A suggestion is shown under it. |
+| **Withholding receipt number** | The number of the withholding receipt you give the supplier. |
+| **Bank fee** | What the bank charged for the transfer. It is added to what leaves the account. |
+| **Date** | When the money left. |
+| **Method** | **Bank transfer**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Cash**, **Card** or **Other**. |
+| **Paid from** | The bank, cash or mobile money account the money left. |
+| **Cheque number** | For a cheque: from the cheque book. Each number is used once per account. |
+| **Reference** | The bank's transfer number, or anything that identifies the payment. |
+
+Above the **Payment** section, three totals keep you right:
+
+- **Settles**: the amount paid plus the tax withheld. That is what comes off the bills.
+- **Allocated**: what you typed against bills.
+- **Advance**: what settles but is not allocated. It stays with the supplier as an advance for their next bill.
+
+To pay a supplier in advance with no bill, tick **Pay no bill now: keep it all as an advance to the supplier**.
+
+### Withholding tax
+
+In Ethiopia, when you pay a supplier more than a set amount, you keep back withholding tax and pay it to the tax
+authority for them. Evenbooks shows the rule under **Tax withheld**: **WHT3** (3% of the price before VAT) for a
+supplier with a TIN, or **WHT30** (30%) for one without. Goods above ETB 20,000.00 and services above ETB 10,000.00
+are subject to it.
+
+The suggestion is worked out on the price before VAT of what you are paying. For example, paying Addis Packaging PLC's
+bill of ETB 27,600.00 (ETB 24,000.00 plus VAT): 3% of ETB 24,000.00 is ETB 720.00 withheld, so **Amount paid** is
+ETB 26,880.00.
+
+> [!IMPORTANT]
+> The suggestion is advice; you confirm the amount. It appears once the price before VAT is above ETB 10,000.00, the
+> services threshold. If you are paying for goods and the price is not above ETB 20,000.00, clear **Tax withheld**.
+> For a supplier marked exempt, **Tax withheld** is closed: the exemption is shown instead. See
+> [Withholding](guide:tax/withholding).
+
+> [!WARNING]
+> Cash payments above ETB 50,000.00 must go through a bank or an authorised electronic channel. Evenbooks warns you
+> when a cash payment is above the limit, but still records it.
+
+### Foreign-currency bills
+
+If the supplier bills you in another currency, choose it in **Currency**. Paying from an account in that currency, you
+can type the **Rate**; leave it empty for the company's rate for the date. Paying from a birr account, type **Amount
+paid in ETB**: what the bank actually took. Each bill is settled at its own rate, and the difference is an exchange
+gain or loss.
+
+## What happens in your books
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| Accounts payable | Amount paid + tax withheld | |
+| Bank charges and payment fees | Bank fee | |
+| The account paid from | | Amount paid + bank fee |
+| Withholding tax payable | | Tax withheld |
+
+For the Addis Packaging example, with no fee: Accounts payable ETB 27,600.00 debit; the bank ETB 26,880.00 credit;
+Withholding tax payable ETB 720.00 credit. The withholding is owed to the tax authority until you file and settle the
+withholding return.
+
+## A payment's page
+
+Click a payment's date in the list. You see the date, method, reference, **Tax withheld**, **Withholding receipt**,
+**Bank fee** and the **Bills settled**.
+
+- **Print** beside a cheque number lays out the cheque (payee, date, amount in figures and words) to print or copy onto
+  the cheque leaf.
+- **Print it** beside the withholding receipt opens the **Withholding tax certificate** for the supplier: your company
+  and theirs with TINs, the payment before withholding, the tax withheld and what was paid. Print it, sign and stamp it.
+- **Not allocated**: if part of the payment is an advance, choose a **Bill** and **Amount** and click **Apply to the
+  bill**. Or take the money back with **Record the supplier's refund**.
+- **Reverse this payment**: for a cheque that bounced or a transfer that came back. Give the **Date** and **Reason**
+  and click **Reverse payment**. The entry is reversed and its bills are open again.
+
+![A payment made with the bills it settled](shot:purchases-payment-made-detail)
+
+## Pay many bills at once
+
+1. Go to **Purchases › Pay many bills**.
+2. Choose **Pay from**, the **Date**, the **Method** and a **Reference** for the run, for example RUN-11.
+3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
+4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
+5. For each supplier, type any **Tax withheld** and its **Withholding receipt**.
+6. Check **Selected**, then click **Pay selected bills**.
+
+Each supplier gets one payment. All are made, or none: if one supplier's payment does not check out, the run stops and
+the message names them. Cheques are written one supplier at a time, from **Pay bills**.
+
+![Pay many bills, with open bills grouped by supplier](shot:purchases-pay-many-bills)
+
+> [!NOTE]
+> **Pay many bills** does not suggest withholding. Work it out per supplier as above, or pay suppliers one by one when
+> withholding applies.
+
+## Schedule a payment for later
+
+A scheduled payment is a plan, not money: nothing is in the books until someone confirms the money went out.
+
+1. Go to **Purchases › Scheduled payments** and click **+ Schedule a payment** (or **Schedule payment** on a bill).
+2. Choose the **Supplier** and click **Show open bills**.
+3. Tick the bills to pay. **Pay on the day** starts with the full amount owed; type less to pay part. **All of them,
+   in full** ticks every bill.
+4. Set **Pay on**. You get an email that morning.
+5. Choose **Pay from**, the **Method**, a **Reference**, and a **Note** for whoever confirms it.
+6. Click **Schedule payment**.
+
+A bill can be in only one scheduled payment at a time. The bill's page shows the plan, with **Pay now instead**.
+
+![Scheduled payments still to pay](shot:purchases-scheduled-payments)
+
+The list shows **To pay**, **Paid**, **Cancelled** or **All**. Each plan shows when it is due: **In 7 days**,
+**Tomorrow**, **Due today** or **2 days late**.
+
+### Confirm a scheduled payment
+
+1. Open the plan from the list.
+2. In **The money went out? Confirm it**, set the **Payment date**.
+3. Check **Tax withheld** (suggested as above) and type the **Withholding receipt number**, any **Bank fee**, and for a
+   cheque the **Cheque number**.
+4. Check **Leaves the account**, then click **Confirm payment**.
+
+The payment is recorded as an ordinary payment made, the bills are marked as paid, and the plan shows **Paid** with a
+link to **Open the payment**. To change a plan, click **Edit**. If it will not be paid this way, click **Cancel this
+payment**, say **Why is it cancelled?** and click **Cancel payment**. Nothing was in the books, so nothing is undone.
+
+![A scheduled payment with the form to confirm it](shot:purchases-scheduled-payment-detail)
+
+## Make a bank payment file
+
+Many banks accept a file of transfers to approve in one go. Evenbooks builds it from payments you have already
+recorded. The file moves no money: your bank does, when you approve the upload there.
+
+1. Record the payments first, by **Bank transfer** or **Mobile money**, one by one or in a batch.
+2. Go to **Purchases › Payments made** and click **Bank file**.
+3. Choose **Paid on**, **By** (**Bank transfer** or **Mobile money**) and **From**, and click **Show**.
+4. Check the list: **Supplier**, **Bank** or **Provider**, **Account**, **Reference** and **Amount**, with the
+   **Total**.
+5. Click **Download the file**. It is a CSV with the columns Beneficiary, Bank (or Provider), Account number (or Mobile
+   number), Amount, Currency, Reference and Payment.
+
+Suppliers without bank or wallet details are listed under **Not in the file**: add the details to the supplier and come
+back. Reversed payments are left out.
+
+![The bank payment file for one day's transfers](shot:purchases-bank-payment-file)
+
+> [!WARNING]
+> If a supplier's account details changed in the last 30 days, the page warns you and marks them "details changed".
+> Call the supplier on a number you already had and confirm the new account before you upload the file. Changed bank
+> details are a common way money is stolen.
+
+## Who can do this
+
+| Action | Who |
+| --- | --- |
+| Pay bills, pay many bills, confirm or change scheduled payments, make the bank file | Owner, Admin, Accountant. |
+| Reverse a payment | Owner, Admin, Accountant. |
+| See payments and scheduled payments | Also Bookkeeper, Sales, Approver and Viewer. |
+
+## Related
+
+- [Bills](guide:purchases/bills)
+- [Withholding](guide:tax/withholding)
+- [Reconcile](guide:banking/reconcile)
+- [Post-dated cheques](guide:banking/post-dated-cheques)

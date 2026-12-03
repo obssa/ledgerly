@@ -1,0 +1,18 @@
+[
+  { "name": "banking-accounts", "path": "/banking" },
+  { "name": "banking-new-account", "path": "/banking?tab=new" },
+  { "name": "banking-register", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }] },
+  { "name": "banking-account-details", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='?tab=details']" }] },
+  { "name": "banking-statement-lines", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/statement']" }] },
+  { "name": "banking-statement-import", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/statement']" }], "clip": "main section[aria-label='Import']" },
+  { "name": "banking-statement-categorised", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/statement']" }, { "click": "main a[href$='?status=categorised']" }] },
+  { "name": "banking-rules", "path": "/banking/rules" },
+  { "name": "banking-reconcile", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/reconcile']" }] },
+  { "name": "banking-reconciliation-report", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/reconcile']" }, { "click": "main section[aria-label='History'] table tbody tr a >> nth=0" }] },
+  { "name": "banking-transfer", "path": "/banking?tab=transfer" },
+  { "name": "banking-deposit", "path": "/banking?tab=deposit" },
+  { "name": "banking-petty-cash", "path": "/banking", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href$='?tab=petty']" }] },
+  { "name": "banking-cash-counts", "path": "/banking", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href$='?tab=counts']" }] },
+  { "name": "banking-post-dated", "path": "/banking/post-dated" },
+  { "name": "banking-cheques", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/cheques']" }] }
+]

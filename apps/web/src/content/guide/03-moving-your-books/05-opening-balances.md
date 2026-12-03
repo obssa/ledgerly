@@ -1,0 +1,100 @@
+---
+title: Opening balances
+summary: Enter your trial balance at the conversion date by hand, and bring in single open invoices and bills from the old books.
+---
+
+The opening balances are where your books stood on the conversion date: the balance of each bank and cash account,
+each loan, your capital, and so on. You can import them from a file (see
+[Import balances and open items](guide:moving-your-books/import-balances-and-open-items#opening-balances)), or type
+them on the **Opening balances** page, which is easier for a short trial balance and for checking an import.
+
+## Before you start
+
+- The **Conversion date** is set under **Settings › Accounting**. Until it is, the page asks you to set it first.
+- The accounts you need are in the [chart of accounts](guide:accounting/chart-of-accounts).
+- You have your old system's trial balance at the conversion date in front of you.
+- You are an accountant, owner or admin. Other roles see the page but cannot change it: "Only an accountant, owner or
+  admin can enter opening balances."
+
+## Enter the opening trial balance
+
+1. Go to **Accounting › Opening balances**. The badge at the top right says **Not entered yet**, or **Posted as entry**
+   with its number once balances are in.
+2. In the **Opening trial balance** card, find each account. They are grouped under **Assets**, **Liabilities**,
+   **Equity**, **Income (year to date)** and **Expenses (year to date)**, each with its code.
+3. Type each balance in **Debit** or **Credit**, as on your old trial balance, in your company's currency. Leave
+   accounts with no balance empty. Thousands separators are fine.
+4. Watch the **Total** row and the line under it. It reads **Debits equal credits.** when they agree, or shows the
+   difference.
+5. Click **Post opening balances**. If balances were entered before, the button reads **Replace opening balances**.
+
+![The Opening balances page with the opening trial balance grouped by type and the totals at the foot](shot:moving-your-books-opening-balances)
+
+The demo company, Abyssinia Coffee, opened with ETB 420,000.00 in its bank account and ETB 15,000.00 cash on hand,
+against ETB 435,000.00 of share capital.
+
+> [!TIP]
+> If your conversion date falls in the middle of a fiscal year, enter the income and expense balances for the year so
+> far under **Income (year to date)** and **Expenses (year to date)**. Your profit and loss for the year then includes
+> the months before Evenbooks. If the conversion date is the end of a fiscal year, these are empty: last year's profit
+> is already in retained earnings.
+
+### Accounts that are not listed
+
+Some accounts are not on this page, because their balance does not come from one figure:
+
+- **Accounts receivable** comes from the open invoices.
+- **Accounts payable** comes from the open bills.
+- **Inventory** comes from the stock on hand.
+- **Bank and wallet accounts kept in another currency** are not listed either. Only accounts in your company's
+  currency take an opening balance here.
+
+## What happens in your books
+
+Posting creates one journal entry dated the conversion date, with a line for each account you filled in.
+
+- **If debits equal credits**, the entry posts exactly as typed. The message says "Opening balances posted. They
+  balance."
+- **If they differ**, the difference goes to **Opening balance equity**, so the books balance and the difference stays
+  visible. The message tells you the amount: check it before closing the first period.
+
+Opening balance equity also takes the other side of every open invoice, open bill and opening stock line. That is why
+a trial balance without the receivable, the payable and inventory shows a difference at first: it is filled as the
+open invoices, bills and stock come in. Once everything is in, **Opening balance equity should be zero**. An amount
+left on it usually means a figure was missed, entered twice, or differs from the old books.
+
+> [!NOTE]
+> Entering the balances again replaces them: the earlier opening entry is reversed and the new one posted, both on the
+> conversion date. Nothing is overwritten, and the change is kept in the history and the audit log.
+
+## Bring in one open invoice or bill
+
+The card **Open invoices and bills from the old books** takes them one at a time. For many at once, use the links in
+the card to import invoices or bills from a spreadsheet.
+
+1. Under **Bring in**, choose **An invoice a customer still owed** or **A bill still owed to a supplier**.
+2. Choose the **Customer** or **Supplier**.
+3. For a bill, type the **Supplier's invoice number**. If your bills are numbered by hand, type **Our number (if
+   numbered by hand)** too.
+4. For an invoice, type the **Invoice number (from the old books)**, such as `OLD-0042`. Do not use your own Evenbooks
+   invoice prefix.
+5. Enter **Issued on** (on or before the conversion date) and, if you know it, **Due on**.
+6. Choose the **Currency**.
+7. In **Still open on** (the conversion date), type the amount that was still unpaid on that day.
+8. Click **Bring in the invoice** or **Bring in the bill**.
+
+![The Open invoices and bills card, with the form to bring in one invoice or bill](shot:moving-your-books-open-documents)
+
+Each one you bring in appears in the table above the form, with its **Open at conversion** amount and its **Open
+balance** now, after any payments. Click its number to open it.
+
+**What it posts:** an invoice debits Accounts receivable and credits Opening balance equity; a bill debits Opening
+balance equity and credits Accounts payable, both on the conversion date. No sale, cost or tax is recorded again, and
+the invoice is never sent to the tax authority. A mistake is voided from the invoice or bill and entered again.
+
+## Related
+
+- [Import balances and open items](guide:moving-your-books/import-balances-and-open-items)
+- [After you import](guide:moving-your-books/after-you-import)
+- [Invoices](guide:sales/invoices)
+- [Bills](guide:purchases/bills)

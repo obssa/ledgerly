@@ -1,0 +1,16 @@
+[
+  { "name": "getting-started-sign-in", "path": "/sign-in", "who": "visitor" },
+  { "name": "getting-started-sign-up", "path": "/sign-up", "who": "visitor" },
+  { "name": "getting-started-company-setup", "path": "/onboarding" },
+  { "name": "getting-started-chart-choice", "path": "/onboarding", "clip": "fieldset:has(legend:has-text(\"Chart of accounts\"))" },
+  { "name": "getting-started-menu-card", "path": "/", "steps": [{ "hover": "#rail-sales" }, { "wait": 400 }] },
+  {
+    "name": "getting-started-search",
+    "path": "/",
+    "steps": [{ "click": "button[aria-keyshortcuts=\"Control+K Meta+K\"]" }, { "fill": ["dialog[open] input[role=\"combobox\"]", "invoice"] }, { "wait": 300 }]
+  },
+  { "name": "getting-started-new-menu", "path": "/", "steps": [{ "click": "header button[aria-haspopup=\"menu\"]" }, { "wait": 300 }] },
+  { "name": "getting-started-overview", "path": "/" },
+  { "name": "getting-started-overview-attention", "path": "/", "clip": "section[aria-label=\"Needs attention\"]" },
+  { "name": "getting-started-security", "path": "/security" }
+]

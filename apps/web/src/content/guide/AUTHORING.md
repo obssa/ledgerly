@@ -1,0 +1,102 @@
+# Writing the Evenbooks user guide
+
+The guide is served at `/guide` (no sign-in) and printed to `public/guide/evenbooks-user-guide.pdf`. It is written for
+the people who use Evenbooks: business owners, accountants, bookkeepers and their staff, mostly in Ethiopia. They know
+their business; many are not accountants. Every page must let a reader do the task without help.
+
+## Files
+
+```
+src/content/guide/
+  01-getting-started/
+    _category.json        {"title": "Getting started", "summary": "One sentence.", "icon": "home"}
+    01-welcome.md
+    02-create-your-account.md
+    shots.json            the screenshots this category's pages use (see below)
+  02-settings/
+  ...
+```
+
+- Folder and file names: two digits for order, then a short kebab-case slug. The slug is the page's address:
+  `05-sales/03-invoices.md` is `/guide/sales/invoices`.
+- `icon` is one of the app's icon names: home, sales, purchases, bank, inventory, projects, books, tax, reports,
+  settings, payroll.
+- After changing any file, run `node scripts/guide-bundle.mjs` from `apps/web` (it writes `src/content/guide-bundle.ts`).
+
+## A page
+
+```markdown
+---
+title: Create and send an invoice
+summary: Bill a customer, send the invoice by email or WhatsApp, and see when it is paid.
+---
+
+One or two sentences: what this is and when you use it.
+
+## Before you start
+
+- What must exist first, with links: [add the customer](guide:sales/customers) …
+
+## Create an invoice
+
+1. Go to **Sales › Invoices** and click **New invoice**.
+2. In **Customer**, choose the customer …
+3. …
+
+![The new invoice form with two lines filled in](shot:sales-invoice-new)
+
+> [!TIP]
+> Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere and type "invoice" to jump straight to a new invoice.
+
+## What happens in your books
+
+…
+```
+
+Rules:
+
+- **Frontmatter**: `title` (sentence case, a task or a thing: "Create and send an invoice", "Bank rules") and
+  `summary` (one sentence, shown under the title and in search).
+- **Headings**: `##` for sections, `###` below them. Never `#` (the title is the page's only h1). Sentence case.
+- **Steps** are numbered lists, one action per step, in the order the screen shows them. Name every button, tab, field
+  and menu exactly as the app labels it, in **bold**. A path through the menu: **Sales › Invoices**.
+- **Screenshots**: `![caption](shot:NAME)`. The caption is shown under the image; write it as a full description
+  ("The Bank rules list with three rules"). NAME must be in the category's `shots.json`. One screenshot per main
+  screen of the page; do not screenshot every step.
+- **Callouts**: a blockquote whose first line is `[!TIP]`, `[!NOTE]`, `[!IMPORTANT]` or `[!WARNING]`. Use WARNING only
+  for things that cannot be undone or that change the books.
+- **Links**: to another guide page `[text](guide:category-slug/page-slug)`, to a section `guide:sales/invoices#send-an-invoice`
+  (the id is the heading in lower case, words joined by `-`). Never link outside the guide except to
+  `https://app.evenbooks.net`.
+- **Keys**: `<kbd>Ctrl</kbd> <kbd>K</kbd>`. Tables are fine for fields and their meaning (| Field | What to enter |).
+- **Tone**: plain, warm and exact. Second person ("you"). Short sentences. No marketing. No other product's name,
+  ever. English, Western digits, amounts as `ETB 12,500.00`, dates as `30 Nov 2026`.
+- **Accuracy**: describe only what the app does. Read the page's code (`src/app/(app)/...`, its forms and actions) and,
+  where rules matter, the API controller (`apps/api/app/Http/Controllers/...`). If a feature is limited (a role cannot,
+  a period is locked, the demo cannot), say so. Explain what each action posts to the books where it posts something
+  ("Approving the invoice debits Accounts receivable and credits Sales and VAT payable").
+- Each page ends, where it helps, with `## Related` and two to four links.
+
+## Screenshots: `shots.json`
+
+An array; each entry is one screenshot, taken by `e2e/guide-shots.mjs` in the demo company's books (Abyssinia Coffee,
+signed in as its owner, laptop 1440 × 900) and saved as `public/guide/shots/NAME.png`.
+
+```json
+[
+  { "name": "sales-invoices-list", "path": "/invoices" },
+  { "name": "sales-invoice-new", "path": "/invoices/new", "steps": [{ "click": "text=Add a line" }] },
+  { "name": "sales-invoice-detail", "path": "/invoices", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
+  { "name": "getting-started-sign-in", "path": "/sign-in", "who": "visitor" },
+  { "name": "sales-customer-form", "path": "/customers/new", "clip": "main form" }
+]
+```
+
+- `name`: unique across the whole guide; start with the category slug (`sales-…`, `banking-…`).
+- `path`: a page of the app. Pages with an id: open the list and click its first row (`steps`).
+- `who`: `owner` (default), `viewer` (may only look) or `visitor` (signed out).
+- `steps` (optional, in order): `{ "click": selector }`, `{ "hover": selector }`, `{ "fill": [selector, "text"] }`,
+  `{ "press": "Escape" }`, `{ "wait": 500 }`. Selectors are Playwright selectors (`text=…`, CSS, `>> nth=0`). Never
+  submit a form or press a button that saves, approves, posts, deletes or sends: screenshots only look.
+- `clip` (optional): a CSS selector to capture only that element (a form, a card, a menu). Default: the window.
+- `full` (optional): `true` for the whole page height (long reports). Use rarely.

@@ -1,0 +1,149 @@
+---
+title: VAT
+summary: Turn on VAT registration, charge and reclaim VAT, check the VAT return worksheet, record the return as filed and record its payment.
+---
+
+Evenbooks charges VAT on your sales, reclaims the VAT on your purchases and builds the VAT return from your books. In
+Ethiopia the standard rate is 15%, with zero-rated and exempt supplies at 0%. This page follows the VAT cycle from
+registration to paying the tax authority.
+
+## Before you start
+
+- Your company's TIN is set in [the company profile](guide:settings/company-profile).
+- Your customers and suppliers have their TIN where they have one: it appears on the worksheet next to each document.
+
+## Turn on VAT registration
+
+VAT registration is set in the company's accounting settings. Only an owner or admin can change it.
+
+1. Go to **Settings › Accounting**.
+2. Under **VAT registration**, tick **The company is registered for VAT**.
+3. In **VAT registration number**, enter the number from your registration certificate. It is required.
+4. In **Registered for VAT from**, enter the date your registration takes effect. Leave it empty if the company was
+   registered before its books started in Evenbooks.
+5. Click **Save accounting settings**.
+
+### What registration turns on
+
+From the registration date:
+
+- Sales forms offer the VAT rates (**VAT 15%**, **VAT zero-rated**, **VAT exempt**) and charge VAT.
+- The VAT on bills and expenses is reclaimed as input VAT, instead of staying in their cost.
+- VAT returns, the filing calendar and reminders appear in the Tax centre.
+- Invoices print as a **Tax invoice** with the VAT registration number.
+
+A company that is not registered charges no VAT on its sales, keeps the VAT it pays on bills and expenses as part of
+their cost, and files no VAT return. Withholding tax is not affected either way.
+
+> [!IMPORTANT]
+> Before the registration date, a sale cannot carry a VAT rate. If you try, Evenbooks stops with "The company is not
+> registered for VAT, so this sale cannot carry a VAT rate. Choose no tax, or set the VAT registration in Settings,
+> Accounting." Bills dated before the registration keep their VAT in the cost.
+
+## VAT on sales
+
+On an invoice, quote, sales order or cash sale, choose a tax rate on each line. **Amounts are** says whether the prices
+you type are **Exclusive of tax** or **Inclusive of tax**; the company's default is set in **Settings › Accounting**.
+
+Choose **Out of scope of tax** for a sale that is outside VAT altogether: it carries no tax and never appears on the
+return.
+
+**What posts:** approving an invoice to Sheger Grand Hotel for ETB 46,000.00 plus VAT 15% debits Accounts receivable
+ETB 52,900.00, credits Sales ETB 46,000.00 and credits VAT payable (output VAT) ETB 6,900.00. A credit note reverses
+the same accounts. See [Invoices](guide:sales/invoices).
+
+## VAT on bills and expenses
+
+On a bill, enter the supplier's own invoice number in **Bill no.** and choose the VAT rate the supplier charged on
+each line. The worksheet lists that number beside the bill, because it is the number your input VAT is claimed on.
+Expenses work the same way.
+
+**What posts:** approving a bill from Addis Packaging PLC for ETB 40,000.00 plus VAT debits the expense or stock
+account ETB 40,000.00, debits VAT receivable (input VAT) ETB 6,000.00 and credits Accounts payable ETB 46,000.00. See
+[Bills](guide:purchases/bills).
+
+## Check the VAT return worksheet
+
+1. Go to **Tax › Tax centre**. The **VAT** tab opens.
+2. In **Report period**, choose the month (usually **Last month**) and click **Run report**.
+3. Read the **Figures** card:
+   - **Output VAT (sales)**: the VAT you charged.
+   - **Input VAT (purchases)**: the VAT you reclaim.
+   - **Due to the authority**: output less input. When input is larger, this reads **Credit carried forward**.
+4. Under **By rate**, check the **Sales** and **Purchases** tables: the taxable amount and the tax at each rate.
+5. Check **Sales documents** and **Purchase documents**: each document with its date, number, the other party's
+   reference, name, TIN, taxable amount, tax and gross. A document in another currency also shows its currency and
+   rate; its amounts are in birr at the document's own rate.
+6. If **Not explained by a current document** appears, open each entry and make sure it belongs in this period.
+
+![The sales documents of the VAT worksheet, each with its TIN, taxable amount and VAT](shot:tax-vat-documents)
+
+> [!TIP]
+> A figure looks wrong? Click the document number to open it. A posted invoice or bill can be corrected while its
+> period is open; the worksheet updates at once.
+
+## Record the return as filed
+
+You file the return on the tax authority's own system. Then record it in Evenbooks, so the figures are kept and the
+period is protected.
+
+1. File the return with the tax authority and note the receipt or acknowledgement number.
+2. In the Tax centre, open the period you filed (the **VAT** tab, the right **Report period**).
+3. In **Record the return as filed**, set **Filed on** to the day you filed. It must be after the period ends and no
+   later than today.
+4. In **Authority's reference**, enter the receipt or acknowledgement number.
+5. Click **Record as filed**. The return opens on its own page.
+
+The form appears only when the period has ended, your role can file returns, the company is registered for VAT, and no
+VAT return already covers part of the period.
+
+> [!WARNING]
+> Filing keeps the figures exactly as they are and locks the period for VAT. After this, nothing that touches VAT
+> payable or VAT receivable can be posted with a date inside the period: Evenbooks refuses it with "The vat return
+> for … is filed …: date the entry after the period, or correct it in a later return". A filed return cannot be
+> changed or removed. Put any correction in a later return.
+
+## Settle a VAT return
+
+Settling records what you paid the tax authority and clears the VAT accounts for the period.
+
+1. Open the return: in **Returns filed**, click **VAT** on its row (or click its status in the filing calendar).
+2. In **Record the payment**, set **Paid on** to the day the money left. It must be after the period and no later
+   than today.
+3. In **Paid from**, choose the bank, wallet or cash account you paid from. It must be in birr.
+4. Click **Record payment of …** (the button shows the amount due).
+
+![A filed VAT return with its reference, the payment form and the figures as filed](shot:tax-return-filed)
+
+The **Settled** field then links to the journal entry, and the return shows **Paid**.
+
+### What posts when you settle
+
+With output VAT of ETB 48,300.00 and input VAT of ETB 21,150.00, one journal entry is posted on the payment date:
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| VAT payable (output VAT) | ETB 48,300.00 | |
+| VAT receivable (input VAT) | | ETB 21,150.00 |
+| Bank account | | ETB 27,150.00 |
+
+When input VAT is larger than output VAT, nothing is paid: the button reads **Set the input VAT against it**, and the
+entry debits VAT payable and credits VAT receivable by the output VAT only. The rest of the input VAT stays in VAT
+receivable as your credit. When a return has no output VAT at all, there is nothing to settle and no payment form.
+
+> [!NOTE]
+> Each month's worksheet shows only that month's VAT. A credit carried forward from an earlier month stays in the
+> balance of VAT receivable (input VAT); it is not added to the next month's figures. Check that balance in the
+> [trial balance](guide:reports/ledger-reports) when you fill in the authority's form.
+
+## Who can do what
+
+Owners, admins and accountants can record returns as filed and settle them. Viewers can look. Only owners and admins
+change the VAT registration. See [Team and roles](guide:settings/team-and-roles).
+
+## Related
+
+- [The Tax centre](guide:tax/tax-centre)
+- [Tax calendar and reminders](guide:tax/tax-calendar-and-reminders)
+- [Accounting settings](guide:settings/accounting-settings)
+- [Close the books](guide:accounting/close-the-books)

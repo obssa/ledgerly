@@ -1,0 +1,10 @@
+[
+  { "name": "tax-centre-vat", "path": "/tax" },
+  { "name": "tax-audit-file", "path": "/tax", "clip": "section[aria-label=\"Tax audit file\"]" },
+  { "name": "tax-vat-documents", "path": "/tax", "clip": "section[aria-label=\"Sales documents\"]" },
+  { "name": "tax-return-filed", "path": "/tax", "steps": [{ "click": "section[aria-label=\"Returns filed\"] tbody a" }] },
+  { "name": "tax-withholding", "path": "/tax?kind=withholding" },
+  { "name": "tax-filing-calendar", "path": "/tax", "clip": "section[aria-label=\"Filing calendar\"]" },
+  { "name": "tax-depreciation", "path": "/fixed-assets/tax" },
+  { "name": "tax-einvoice-invoices", "path": "/invoices" }
+]

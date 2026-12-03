@@ -1,0 +1,150 @@
+---
+title: Transfers and cash counts
+summary: Move money between your own accounts, bank the cash and cheques you received, keep petty cash topped up and count the cash box.
+---
+
+Money often moves between your own accounts: from the bank to the telebirr wallet, from the bank to the petty cash
+tin, the day's takings to the bank. None of these is income or an expense; they move money from one place to another.
+This page also covers counting a cash box, so the books hold exactly what is in it.
+
+## Before you start
+
+- You need at least two active money accounts to make a transfer. See
+  [Bank, cash and mobile money accounts](guide:banking/bank-and-cash-accounts).
+
+## Move money between accounts
+
+1. Go to **Banking › Bank and cash** and click the **Transfer** tab.
+2. Choose **From**: the account the money leaves.
+3. Choose **To**: the account it goes into.
+4. Type the **Amount sent**, in the currency of the **From** account.
+5. Type any **Fee** the bank or wallet charged, in the same currency.
+6. Set the **Date** and add a **Memo**, for example "Float for the Hawassa shop".
+7. Click **Transfer**. Evenbooks says "Transferred and posted."
+
+![The Transfer tab, to move money between two accounts](shot:banking-transfer)
+
+| Field | What to enter |
+| --- | --- |
+| **From**, **To** | Two of your money accounts. An account in another currency shows it, for example (USD). |
+| **Amount sent** | What left the **From** account. Required. |
+| **Amount received** | Shown when the two accounts are in different currencies: what arrived. |
+| **Rate** | Shown for a foreign currency: birr per unit. Leave empty for the day's rate. |
+| **Fee** | What the bank charged for the transfer. Optional. |
+| **Date** | When the money moved. |
+| **Memo** | What the transfer was for. |
+
+### Transfers between currencies
+
+When you move dollars from a USD account into birr, type the **Amount sent** in dollars and the **Amount received** in
+birr. Both sides are valued at the day's rate; what the bank kept in its rate is booked as an exchange gain or loss.
+For dollars to euros, both currencies get their own **Rate**.
+
+### What a transfer posts
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| The **To** account | Amount sent | |
+| Bank charges and payment fees | Fee | |
+| The **From** account | | Amount sent + fee |
+
+Across currencies, the **To** account is debited with the amount received at the day's rate, and any difference goes to
+**Foreign exchange gains and losses**.
+
+> [!TIP]
+> Record a transfer once, from either side. When both bank statements are imported, match each statement line to the
+> same transfer: the money out on one account, the money in on the other.
+
+## Bank the cash and cheques you received
+
+When you receive cash or a cheque from a customer and record it into **Undeposited funds** (shown as **Not yet
+banked**), it waits there until you take it to the bank. A deposit moves one or many of those receipts into the bank in
+a single line, so your books match the bank's deposit slip.
+
+1. Go to **Banking › Bank and cash** and click the **Bank deposit** tab.
+2. Choose the bank account in **Into**.
+3. In **Receipts on the slip**, type the amounts on the deposit slip, one per line, for example 1,200.00 and 350.00.
+4. Type the **Deposit slip** number and any **Bank fee**.
+5. Set the **Date** and click **Deposit**. Evenbooks says "Deposited and posted."
+
+![The Bank deposit tab, with the receipts on the deposit slip](shot:banking-deposit)
+
+A deposit posts **Dr** the bank (the receipts less the fee) and **Dr** Bank charges and payment fees (the fee), and
+**Cr** Undeposited funds (all the receipts). The bank's fee comes off the deposit.
+
+Only bank and mobile money accounts in your company's currency can take a deposit.
+
+## Petty cash
+
+A petty cash tin is a cash account. Many businesses keep it at a fixed amount, the **float**, and top it back up when
+it runs low. Spending from it is recorded as an [expense](guide:purchases/expenses) paid from the petty cash account,
+with the voucher or receipt number.
+
+### Set the float
+
+1. Go to **Banking › Bank and cash** and open the petty cash account, for example 1010 Petty cash.
+2. Click the **Petty cash** tab.
+3. Type the **Float**, for example 5,000.00, and click **Save float**.
+
+The tab then says how much the tin is kept at and how much it takes to top it up, or that it is full.
+
+### Top it up
+
+1. On the **Petty cash** tab, under **Top up**, choose **From**: the bank or wallet the money comes from.
+2. **Amount** starts with what it takes to bring the tin back to its float. Change it if you need to.
+3. Set the **Date** and click **Top up**.
+
+A top-up is an ordinary transfer, with the memo "Top-up of" and the account's name.
+
+![The Petty cash tab, with the float and the top-up form](shot:banking-petty-cash)
+
+## Count the cash box
+
+Count each cash box regularly, and always before you hand it to someone else. Whatever the count finds different from
+the books is posted, so afterwards the books hold what was counted.
+
+1. Open the cash account and click the **Cash counts** tab.
+2. Set **Counted on** and type who **Counted by**, in full.
+3. Under **Notes and coins (how many of each)**, type how many of each note and coin you counted: 200, 100, 50, 10, 5
+   and 1 birr, and 50, 25, 10 and 5 cents. Evenbooks adds them up. Or type the **Or the total counted** directly.
+4. Add a **Note**, for example "Handed over to Meron".
+5. Click **Record count**.
+
+Evenbooks says what was counted and, if it differs from the books, by how much. Every count is listed with **Counted
+on**, **By**, **Counted**, **Books**, the **Difference** (with the journal entry it made) and the **Note**.
+
+![Cash counts for the cash box, with the counts made and any differences](shot:banking-cash-counts)
+
+### What a count posts
+
+| The count is | Account | Debit | Credit |
+| --- | --- | --- | --- |
+| More than the books (over) | The cash account | Difference | |
+| | Cash over and short | | Difference |
+| Less than the books (short) | Cash over and short | Difference | |
+| | The cash account | | Difference |
+
+The entry is dated on the day of the count. A count that agrees with the books posts nothing.
+
+> [!WARNING]
+> A count is kept as it was made and cannot be changed or deleted. If you made a mistake, count again: the new count
+> posts the difference from the books as they now stand.
+
+## Who can do this
+
+| Action | Who |
+| --- | --- |
+| Transfer between accounts, top up petty cash | Owner, Admin, Accountant, Bookkeeper. |
+| Bank deposits | Owner, Admin, Accountant, Bookkeeper. |
+| Set the float | Owner, Admin, Accountant, Bookkeeper. |
+| Count a cash box | Owner, Admin, Accountant, Bookkeeper. |
+
+A custom role can be given these one by one: "Banking: transfer between accounts", "Banking: deposit cash and cheques"
+and "Banking: count cash boxes".
+
+## Related
+
+- [Bank, cash and mobile money accounts](guide:banking/bank-and-cash-accounts)
+- [Expenses](guide:purchases/expenses)
+- [Payments received](guide:sales/payments-received)
+- [Reconcile](guide:banking/reconcile)

@@ -1,0 +1,9 @@
+[
+  { "name": "moving-your-books-migration-order", "path": "/import", "clip": "section[aria-label=\"Moving from another accounting system\"]" },
+  { "name": "moving-your-books-template-card", "path": "/import?kind=customers", "clip": "section[aria-label=\"The file\"]" },
+  { "name": "moving-your-books-import-accounts", "path": "/import?kind=accounts" },
+  { "name": "moving-your-books-import-open-invoices", "path": "/import?kind=open-invoices" },
+  { "name": "moving-your-books-opening-balances", "path": "/opening-balances" },
+  { "name": "moving-your-books-open-documents", "path": "/opening-balances", "clip": "section[aria-label=\"Open invoices and bills\"]" },
+  { "name": "moving-your-books-trial-balance", "path": "/reports/trial-balance" }
+]
