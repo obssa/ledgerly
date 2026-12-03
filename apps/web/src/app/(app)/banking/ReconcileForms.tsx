@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
+import { typeLabel } from "@/lib/transactionColumns";
 
 import { useActionState, useState } from "react";
 import type { Reconciliation } from "@/lib/api";
@@ -82,18 +83,19 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
                 <input type="checkbox" aria-label="Tick every entry" checked={all}
                   onChange={(e) => setTicked(Object.fromEntries(lines.map((l) => [l.journal_line_id ?? "", e.target.checked])))} />
               </th>
-              <th scope="col">Date</th><th scope="col">Entry</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">Amount</th>
+              <th scope="col">Date</th><th scope="col">Type</th><th scope="col">No.</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">Amount</th>
             </tr>
           </thead>
           <tbody>
-            {lines.length === 0 && <tr><td colSpan={6} className="text-muted">No entries on this account up to the statement date.</td></tr>}
+            {lines.length === 0 && <tr><td colSpan={7} className="text-muted">No entries on this account up to the statement date.</td></tr>}
             {lines.map((l) => {
               const id = l.journal_line_id ?? "";
               return (
                 <tr key={id}>
                   <td><input type="checkbox" name="cleared" value={id} id={`c-${id}`} checked={Boolean(ticked[id])} onChange={(e) => setTicked({ ...ticked, [id]: e.target.checked })} /></td>
                   <td className="num"><label htmlFor={`c-${id}`}><Dt v={l.date} /></label></td>
-                  <td className="num">#{l.entry}</td>
+                  <td className="whitespace-nowrap" title={`Journal entry ${l.entry}`}>{typeLabel(l.type ?? l.source_type)}</td>
+                  <td className="num whitespace-nowrap">{l.number ?? ""}</td>
                   <td>{l.memo ?? l.source_type}{l.on_statement && <span className="ml-2 text-[12px] font-semibold text-brand">on the statement</span>}</td>
                   <td>{l.contact ?? "—"}</td>
                   <td className={`num text-right ${l.amount.startsWith("-") ? "" : "text-good"}`}>{grouped(l.amount)}</td>

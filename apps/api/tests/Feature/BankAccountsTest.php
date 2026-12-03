@@ -65,6 +65,10 @@ final class BankAccountsTest extends TestCase
             ->assertJsonPath('opening', '0.00')->assertJsonPath('lines.0.in', '2500.00')->assertJsonPath('closing', '2500.00');
         $bank = $this->getJson("/api/v1/bank-accounts/{$this->c['bank']}/register?from=2026-11-10&to=2026-11-10", $this->h)->assertOk();
         $this->assertSame(['2500.00', '15.00'], collect($bank->json('lines'))->pluck('out')->all());
+        $this->assertSame(['transfer', 'transfer'], collect($bank->json('lines'))->pluck('type')->all());
+        // A document's line shows the document's type and number (the fuel expense paid from the bank on 7 Nov).
+        $fuel = $this->getJson("/api/v1/bank-accounts/{$this->c['bank']}/register?from=2026-11-07&to=2026-11-07", $this->h)->assertOk()->json('lines.0');
+        $this->assertSame(['expense', $this->owner()->table('documents')->where('id', $this->c['expense'])->value('number')], [$fuel['type'], $fuel['number']]);
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $this->c['bank'], 'action' => 'money_transferred'])->count());
 
         // Not to an expense account, not in the future, not to dollars without saying how many arrived.
