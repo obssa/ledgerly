@@ -28,6 +28,7 @@ final class TaxReminderTest extends TestCase
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $this->owner()->table('companies')->where('id', $c['company'])->update(['vat_registered' => true, 'vat_number' => '0012345678']);   // 120: VAT returns are for a registered company
         $h = ['X-Company-Id' => $c['company']];
         $owner = $this->lastUser;
         $accountant = $this->createUser('Accountant', 'accountant@example.test');

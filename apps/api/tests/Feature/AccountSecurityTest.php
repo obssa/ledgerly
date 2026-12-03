@@ -20,7 +20,7 @@ final class AccountSecurityTest extends TestCase
 {
     use RefreshLedgerDatabase;
 
-    private const COMPANY = ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7];
+    private const COMPANY = ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7, 'tin' => '0012345678', 'phone' => '+251 11 000 0000'];
 
     protected function setUp(): void
     {

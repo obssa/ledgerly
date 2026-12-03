@@ -82,6 +82,8 @@ try {
   step("signed up, on onboarding");
 
   await page.fill("#legal_name", "Abyssinia Journey Traders PLC");
+  await page.fill("#tin", "0012345678");   // the tax number and phone are required
+  await page.fill("#phone", "+251 11 000 0000");
   await page.getByRole("button", { name: "Create company" }).click();
   await page.getByText("I have confirmed it, create my company").waitFor();
   await page.waitForTimeout(3000);   // any save the page makes by itself would land by now

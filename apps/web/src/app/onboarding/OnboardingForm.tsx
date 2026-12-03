@@ -58,6 +58,9 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
   const month = Number(d("fiscal_year_start_month") ?? 7);
   // The currency, the phone's code and the tax ID's name follow the country, until the person picks a currency.
   const [country, setCountry] = useState(d("country_code") ?? "ET");
+  // 120: registered for VAT, the company gives its VAT registration number (printed on every tax invoice) and, if it
+  // registered after the start of its books here, the day it took effect.
+  const [vat, setVat] = useState(d("vat_registered") === "1");
   const [currency, setCurrency] = useState(d("base_currency") ?? countryOf(country)?.currency ?? "ETB");
   const [currencyPicked, setCurrencyPicked] = useState(d("base_currency") !== undefined);
   const taxId = taxIdOf(country);
@@ -111,10 +114,10 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <Field id="tin" label={taxId.label} invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} pattern={taxId.pattern} message={taxId.message} />
+        <Field id="tin" label={taxId.label} required invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} pattern={taxId.pattern} message={taxId.message} />
         <div>
           <label className="field-label" htmlFor="phone">Phone</label>
-          <PhoneInput id="phone" name="phone" dial={dialOf(country)} defaultValue={d("phone")} invalid={bad("phone")} />
+          <PhoneInput id="phone" name="phone" dial={dialOf(country)} defaultValue={d("phone")} required invalid={bad("phone")} />
         </div>
         <Field id="email" label="Company email" type="email" invalid={bad("email")} defaultValue={d("email")} maxLength={190} />
         <Field id="website" label="Website" type="url" invalid={bad("website")} defaultValue={d("website")} placeholder="example.com" maxLength={200} />
@@ -149,8 +152,22 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
       </fieldset>
 
       <label className="mt-6 flex items-center gap-2.5 text-sm font-semibold">
-        <input type="checkbox" name="vat_registered" className="size-4" defaultChecked={d("vat_registered") === "1"} /> The company is registered for VAT
+        <input type="checkbox" name="vat_registered" className="size-4" checked={vat} onChange={(e) => setVat(e.target.checked)} /> The company is registered for VAT
       </label>
+      {vat && (
+        <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
+          <Field id="vat_number" label="VAT registration number" required invalid={bad("vat_number")} defaultValue={d("vat_number")} maxLength={30} />
+          <div>
+            <label className="field-label" htmlFor="vat_registered_on">Registered for VAT from</label>
+            <DateInput className="field" id="vat_registered_on" name="vat_registered_on" defaultValue={d("vat_registered_on")} onValue={keep} />
+            <p className="mt-1.5 text-[13px] text-muted">Leave empty if the company was registered before the books start here.</p>
+          </div>
+        </div>
+      )}
+      <p className="mt-2 text-[13px] text-muted">
+        {vat ? "Sales charge VAT, the VAT on bills is reclaimed, VAT returns are due monthly and invoices print as Tax invoice."
+          : "Not registered: sales carry no VAT and the VAT on bills is part of their cost. You can change this later in Settings, Accounting."}
+      </p>
 
       <div className="mt-7 flex flex-wrap items-center gap-3">
         <button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>

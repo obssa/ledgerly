@@ -5,7 +5,7 @@ import { CLOSED_RANGE_PRESETS } from "@/lib/periods";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill, Segmented } from "@/components/ui";
 import { ReportFooter } from "@/components/ReportHeader";
-import { getTaxCentre, getReportPeriod } from "@/lib/data";
+import { getCompanyDay, getTaxCentre, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { FileReturn } from "./TaxForms";
 import { Worksheet } from "./Worksheet";
@@ -23,12 +23,20 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
   const q = await searchParams;
   const period = await getReportPeriod(q, "last_month", CLOSED_RANGE_PRESETS);
   const kind = q.kind === "withholding" || q.kind === "tot" ? q.kind : "vat";
-  const centre = await getTaxCentre({ kind, from: period.from, to: period.to });
+  const [centre, { vatRegistered }] = await Promise.all([getTaxCentre({ kind, from: period.from, to: period.to }), getCompanyDay()]);
+  // 120: VAT returns are for a company registered for VAT (Settings, Accounting); the worksheet still shows any VAT in the books.
+  const notVat = kind === "vat" && vatRegistered === false;
 
   return (
     <>
       <PageTitle title="Tax centre" />
       <Segmented label="Return" items={KINDS.map(([v, l]) => ({ key: v, href: `/tax?${new URLSearchParams({ ...(v === "vat" ? {} : { kind: v }), ...periodQuery(period.picked) })}`, label: l, active: kind === v }))} />
+      {notVat && (
+        <p role="status" className="mb-4 max-w-[900px] rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
+          The company is not registered for VAT: its sales carry no VAT and it files no VAT return. Registered?{" "}
+          <Link href="/settings/accounting" className="underline">Turn on VAT registration</Link>.
+        </p>
+      )}
       {!centre ? (
         <p className="text-[14px] text-muted">
           {kind === "tot" ? <>This company has no turnover tax: add a TOT rate under Tax rates if your country has one (your tax adviser confirms the rate). <a href="/tax" className="font-semibold text-brand hover:underline">Back to VAT</a></> : "Not available in the demo, or for your role."}
@@ -51,7 +59,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
                 <Link key={f.id} href={`/tax/returns/${encodeURIComponent(f.id)}`} className="mr-2 underline"><Dt v={f.period_start} /> to <Dt v={f.period_end} /> (on <Dt v={f.filed_on} />)</Link>
               ))}
             </p>
-          ) : centre.sheet.can?.file ? (
+          ) : centre.sheet.can?.file && !notVat ? (
             <Card className="mb-4 max-w-[900px]" label="File the return">
               <h2 className="mb-3 text-[15px] font-bold">Record the return as filed</h2>
               <FileReturn kind={centre.sheet.kind} from={centre.sheet.from} to={centre.sheet.to} />

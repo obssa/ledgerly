@@ -132,7 +132,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
     : purchase ? savePurchaseOrder : quote ? saveQuote : createInvoice, undefined);
   const onTheSpot = kind === "expense" || kind === "sales_receipt";   // paid at once, from or into a money account
   const today = todayIn();
-  const firstRate = options.taxRates[0]?.id ?? "";
+  // 120: a company not registered for VAT charges none on its sales (Settings, Accounting); bills still show the VAT paid.
+  const noVat = options.vatRegistered === false && (kind === "invoice" || kind === "quote" || kind === "sales_order" || kind === "sales_receipt");
+  const offeredRates = noVat ? options.taxRates.filter((r) => r.kind !== "vat") : options.taxRates;
+  const firstRate = offeredRates[0]?.id ?? "";
   const anyAccount = options.accounts[0]?.id ?? "";
   // What a bill, expense or purchase order is for starts blank (the first of the
   // chart was "1400 Prepaid expenses"); the supplier's usual expense account fills it when one is chosen.
@@ -706,6 +709,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <option value="out_of_scope">Out of scope of tax</option>
               </select>
               {untaxed && <p className="mt-1.5 text-[13px] text-muted">No tax on any line, and left off the VAT return. Zero-rated or exempt sales take their tax rate instead.</p>}
+              {noVat && !untaxed && <p className="mt-1.5 text-[13px] text-muted">Not registered for VAT, so no VAT rate is offered. <Link href="/settings/accounting" className="font-semibold text-brand hover:underline">VAT registration</Link></p>}
             </div>
             {customFields.map((f, i) => (
               <div key={f.name}>
@@ -826,7 +830,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           <td data-label="Tax">
                             <select aria-label="Tax" className="field w-[136px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
                               <option value="">No tax</option>
-                              {options.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                              {offeredRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                             </select>
                           </td>
                         )}

@@ -92,7 +92,7 @@ final class PaymentTermsTest extends TestCase
 
     private function company(array $settings): void
     {
-        $this->company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee ' . Str::random(4), 'country_code' => 'ET', 'fiscal_year_start_month' => 7, ...$settings])->assertCreated()->json('id');
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee ' . Str::random(4), 'country_code' => 'ET', 'fiscal_year_start_month' => 7, ...$settings])->assertCreated()->json('id');
         $this->h = ['X-Company-Id' => $this->company];
     }
 

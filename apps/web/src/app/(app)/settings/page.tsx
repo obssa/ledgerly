@@ -22,6 +22,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   return (
     <>
       <PageTitle title="Company" />
+      {!settings.demo && (!settings.tin || !settings.phone) && (
+        <p role="status" className="mb-4 max-w-[1100px] rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
+          Add the company&apos;s {settings.options.tax_id_label} and phone below: both are required and printed on every invoice.
+        </p>
+      )}
 
       <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Company details">

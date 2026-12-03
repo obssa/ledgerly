@@ -69,7 +69,11 @@ final class TaxReturns
             // Sales: every tax but turnover tax posts to VAT payable. Purchases: only VAT, and only for a VAT-registered
             // company, is reclaimed; otherwise it is part of the cost (ApproveInvoice).
             $sales = $this->vatSide($id, self::SALES, $from, $to, "coalesce(r.kind, '') <> 'tot'");
-            $purchases = $this->vatSide($id, self::PURCHASES, $from, $to, $company->vat_registered ? "r.kind = 'vat'" : 'false');
+            // 120: from the day the registration takes effect; bills before it kept their VAT in the cost.
+            $since = VatRegistration::since($company);
+            $reclaimFrom = $since !== null && $since > $from ? $since : $from;
+            $purchases = $this->vatSide($id, self::PURCHASES, $reclaimFrom <= $to ? $reclaimFrom : $from, $to,
+                $since !== null && $reclaimFrom <= $to ? "r.kind = 'vat'" : 'false');
             $explained = [...$sales['entries'], ...$purchases['entries']];
             $sides = ['sales' => $sales, 'purchases' => $purchases];
             $documentsOutput = Money::of($sales['tax'], $base);
