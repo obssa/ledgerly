@@ -27,7 +27,7 @@ final class DemoBooksController extends Controller
 {
     /** What the new company keeps from the old: who it is and how its books are kept; nothing posted. */
     private const KEPT = ['organisation_id', 'legal_name', 'trading_name', 'legal_form', 'address_line1', 'address_line2', 'city', 'region',
-        'postal_code', 'country_code', 'base_currency', 'industry', 'tin', 'vat_registered', 'vat_number', 'phone', 'email', 'website',
+        'postal_code', 'country_code', 'base_currency', 'industry', 'tin', 'vat_registered', 'vat_number', 'vat_registered_on', 'phone', 'email', 'website',
         'calendar', 'timezone', 'fiscal_year_start_month', 'conversion_date'];
 
     public function __construct(private readonly CurrentCompany $current, private readonly AuditLogger $audit)

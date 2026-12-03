@@ -419,10 +419,11 @@ final class DemoSetup
 
         try {
             $today = new DateTimeImmutable('today');
-            $day = $this->dayIn($today, (new FiscalCalendar('gregorian', 7))->yearContaining($today)['start']);
+            $yearStart = (new FiscalCalendar('gregorian', 7))->yearContaining($today)['start'];
+            $day = $this->dayIn($today, $yearStart);
             $accounts = collect($this->call('GET', 'accounts')['data']);
             $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
-            $vat = collect($this->call('GET', 'tax-rates')['data'])->firstWhere('code', 'VAT15')['id'];
+            $vat = $this->salesRate(collect($this->call('GET', 'tax-rates')['data'])->firstWhere('code', 'VAT15')['id'], $yearStart);
             $customers = collect($this->call('GET', 'customers')['data']);
             $suppliers = collect($this->call('GET', 'suppliers')['data']);
             $customer = fn (string $name): string => $customers->firstWhere('name', $name)['id'];
@@ -591,8 +592,8 @@ final class DemoSetup
         $accounts = collect($this->call('GET', 'accounts')['data']);
         $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
         $tax = collect($this->call('GET', 'tax-rates')['data']);
-        $vat = $tax->firstWhere('code', 'VAT15')['id'];
-        $zero = $tax->firstWhere('code', 'VAT0')['id'];
+        $vat = $this->salesRate($tax->firstWhere('code', 'VAT15')['id'], $fiscalStart);
+        $zero = $this->salesRate($tax->firstWhere('code', 'VAT0')['id'], $fiscalStart);
 
         $this->call('PUT', 'opening-balances', ['lines' => [
             ['account_id' => $account('1100'), 'debit' => '420000.00'],
@@ -652,6 +653,18 @@ final class DemoSetup
     }
 
     /** One API request as the demo owner, through the full middleware stack. Anything but success stops the setup. */
+    /**
+     * 120: a VAT rate for the sample sales, only when the company is registered for VAT from the start of the sample
+     * year (a test company may not be): otherwise the samples are sold without VAT, as the company itself would be.
+     */
+    private function salesRate(?string $rate, DateTimeImmutable $from): ?string
+    {
+        $company = $this->call('GET', 'company');
+        $since = $company['vat_registered_on'] ?? null;
+
+        return ($company['vat_registered'] ?? false) && ($since === null || $since <= $from->format('Y-m-d')) ? $rate : null;
+    }
+
     private function call(string $method, string $uri, array $body = [], bool $company = true): array
     {
         $server = ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $this->token, 'REMOTE_ADDR' => '127.0.0.1'];
