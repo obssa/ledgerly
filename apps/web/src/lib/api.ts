@@ -31,6 +31,8 @@ export interface CompanySettings {
   tin: string | null;
   vat_registered: boolean;
   vat_number: string | null;
+  /** 120: the day the VAT registration takes effect; empty, from the start of the books. */
+  vat_registered_on?: string | null;
   phone: string | null;
   email: string | null;
   website: string | null;

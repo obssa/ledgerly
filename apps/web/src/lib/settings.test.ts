@@ -25,6 +25,11 @@ describe("settingsBody", () => {
     expect(body).not.toHaveProperty("base_currency");
   });
 
+  it("sends the VAT registration with its number and date, an emptied date as from the start", () => {
+    expect(settingsBody(form([["version", "v1"], [VAT_SHOWN, "1"], ["vat_registered", "on"], ["vat_number", "0012345678"], ["vat_registered_on", ""]])))
+      .toEqual({ version: "v1", vat_registered: true, vat_number: "0012345678", vat_registered_on: null });
+  });
+
   it("clears an emptied optional field", () => {
     expect(settingsBody(form([["version", "v1"], ["trading_name", "  "]]))).toEqual({ version: "v1", trading_name: null });
   });

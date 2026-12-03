@@ -43,7 +43,10 @@ final class InvoicePdf
         $invoice->loadMissing(['lines', 'contact:id,name,tax_id', 'einvoiceSubmissions']);
         $e = fn (?string $v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $money = fn ($v) => number_format((float) $v, 2);
-        $title = $invoice->type === 'credit_note' ? 'Credit note' : 'Invoice';
+        // 120: a company registered for VAT on the invoice's date issues a tax invoice, with its VAT registration number.
+        $vat = \App\Domain\Tax\VatRegistration::on($company, $invoice->issue_date->format('Y-m-d'));
+        $title = $invoice->type === 'credit_note' ? 'Credit note' : ($vat ? 'Tax invoice' : 'Invoice');
+        $registration = implode(' · ', array_filter([$company->tin ? 'TIN ' . $e($company->tin) : null, $vat && $company->vat_number ? 'VAT ' . $e($company->vat_number) : null]));
         $address = implode(', ', array_filter([$company->address_line1 ?? null, $company->address_line2 ?? null, $company->city ?? null]));
         $contactLine = implode(' · ', array_filter([$company->phone ?? null, $company->email ?? null]));
         $clearance = $invoice->einvoiceSubmissions->firstWhere('status', 'cleared')?->clearance_number;
@@ -80,7 +83,7 @@ final class InvoicePdf
             . ($logo ? '<img src="' . $e($logo) . '" style="max-height:48pt;max-width:160pt;margin-bottom:4pt"><br>' : '')
             . '<h1>' . $e((string) ($company->trading_name ?: $company->legal_name)) . '</h1>'
             . ($company->trading_name ? '<div>' . $e($company->legal_name) . '</div>' : '')
-            . ($company->tin ? '<div>TIN ' . $e($company->tin) . ($company->vat_number ? ' · VAT ' . $e($company->vat_number) : '') . '</div>' : '')
+            . ($registration !== '' ? '<div>' . $registration . '</div>' : '')
             . ($address !== '' ? '<div class="muted">' . $e($address) . '</div>' : '')
             . ($contactLine !== '' ? '<div class="muted">' . $e($contactLine) . '</div>' : '')
             . '</td><td style="border:none;vertical-align:top;text-align:right">'

@@ -209,12 +209,14 @@ final class ApproveInvoice
         $company = $this->current->get();
         $kinds = DB::table('tax_rates')->whereIn('id', $bill->lines->pluck('tax_rate_id')->filter())->pluck('kind', 'id');
         $vatReceivable = null;
+        // 120: reclaimed only while registered for VAT on the bill's date; before, the VAT stays in the cost.
+        $registered = \App\Domain\Tax\VatRegistration::on($company, $bill->issue_date->format('Y-m-d'));
 
         $lines = [];
         foreach ($bill->lines as $line) {
             $subtotal = Money::of($line->line_subtotal, $bill->currency);
             $tax = Money::of($line->line_tax, $bill->currency);
-            $reclaimable = ! $tax->isZero() && $company->vat_registered && ($kinds[$line->tax_rate_id] ?? null) === 'vat';
+            $reclaimable = ! $tax->isZero() && $registered && ($kinds[$line->tax_rate_id] ?? null) === 'vat';
             if ($reclaimable) {
                 $vatReceivable ??= Account::system('vat_receivable')->getKey();
             }

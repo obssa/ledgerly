@@ -7,7 +7,7 @@ import type { AuthenticatorPolicy, FormField } from "./api";
 
 const REQUIRED = ["legal_name", "timezone", "accounting_basis", "base_currency", "calendar"] as const;
 const OPTIONAL = [
-  "trading_name", "legal_form", "industry", "tin", "vat_number", "phone", "email", "website",
+  "trading_name", "legal_form", "industry", "tin", "vat_number", "vat_registered_on", "phone", "email", "website",
   "address_line1", "address_line2", "city", "region", "postal_code", "conversion_date",
 ] as const;
 

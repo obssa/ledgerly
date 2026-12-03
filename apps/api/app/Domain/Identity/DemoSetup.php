@@ -146,7 +146,7 @@ final class DemoSetup
             $this->company = $this->call('POST', 'companies', [
                 'legal_name' => config('demo.company'), 'trading_name' => 'Abyssinia Coffee', 'legal_form' => 'private_limited',
                 'country_code' => 'ET', 'base_currency' => 'ETB', 'calendar' => 'gregorian', 'fiscal_year_start_month' => 7,
-                'conversion_date' => $fiscalStart->format('Y-m-d'), 'vat_registered' => true, 'tin' => '0045678912',
+                'conversion_date' => $fiscalStart->format('Y-m-d'), 'vat_registered' => true, 'vat_number' => '0045678912', 'tin' => '0045678912',
                 'address_line1' => 'Bole Road, Woreda 03', 'city' => 'Addis Ababa', 'phone' => '+251 11 661 0000',
             ], company: false)['id'];
 

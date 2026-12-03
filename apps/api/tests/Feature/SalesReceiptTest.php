@@ -27,6 +27,7 @@ final class SalesReceiptTest extends TestCase
         config(['einvoicing.force_sandbox' => false, 'einvoicing.countries' => [], 'queue.default' => 'sync']);
         $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
         $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');   // 20 bags at 50.00 in the main store
+        $this->owner()->table('companies')->where('id', $c['company'])->update(['vat_registered' => true, 'vat_number' => '0012345678']);   // 120: VAT returns are for a registered company
         $h = ['X-Company-Id' => $c['company']];
         $system = fn (string $key) => (string) $this->owner()->table('accounts')->where(['company_id' => $c['company'], 'system_key' => $key])->value('id');
         $vat = (string) $this->owner()->table('tax_rates')->where(['company_id' => $c['company'], 'kind' => 'vat'])->where('rate', '0.15')->value('id');

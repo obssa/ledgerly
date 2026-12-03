@@ -26,6 +26,7 @@ final class TaxCalendarTest extends TestCase
         parent::setUp();
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $this->c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $this->owner()->table('companies')->where('id', $this->c['company'])->update(['vat_registered' => true, 'vat_number' => '0012345678']);   // 120: VAT returns are for a registered company
         $this->h = ['X-Company-Id' => $this->c['company']];
     }
 

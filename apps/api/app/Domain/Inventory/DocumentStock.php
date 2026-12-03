@@ -589,7 +589,7 @@ final class DocumentStock
     public function lineCost(object $line, Document $doc, Company $company): Money
     {
         $cost = Money::of((string) $line->line_subtotal, $doc->currency);
-        $reclaimable = $company->vat_registered && $line->tax_rate_id !== null
+        $reclaimable = \App\Domain\Tax\VatRegistration::on($company, $doc->issue_date->format('Y-m-d')) && $line->tax_rate_id !== null
             && DB::table('tax_rates')->where('id', $line->tax_rate_id)->value('kind') === 'vat';
 
         return $reclaimable ? $cost : $cost->plus(Money::of((string) $line->line_tax, $doc->currency));
