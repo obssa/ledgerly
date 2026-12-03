@@ -23,8 +23,8 @@ export default async function ReconcilePage({ params }: PageProps<"/banking/[id]
   return (
     <>
       <PageTitle
-        crumbs={<><Link href={`/banking/${encodeURIComponent(id)}`} className="hover:underline">
-          <span className="num">{account.code}</span> {account.name}</Link> › Reconcile</>}
+        crumbs={[<Link key="up" href={`/banking/${encodeURIComponent(id)}`} className="hover:underline">
+          <span className="num">{account.code}</span> {account.name}</Link>, "Reconcile"]}
         title="Reconcile"
       />
       <AccountTabs id={id} current="reconcile" kind={account.kind} />

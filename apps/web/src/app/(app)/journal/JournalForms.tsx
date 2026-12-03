@@ -81,7 +81,7 @@ export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ink font-bold">
-              <td className="line-wide">{totals.balanced ? "Balanced" : totals.difference === "0.00" ? "Enter the amounts" : `Out by ${totals.difference.replace("-", "")}`}</td>
+              <td className="line-wide">{totals.balanced ? "Balanced" : totals.difference === "0.00" ? "Total" : `Out by ${totals.difference.replace("-", "")}`}</td>
               <td data-label="Total debit" className="num text-right">{totals.debit}</td><td data-label="Total credit" className="num text-right">{totals.credit}</td><td colSpan={2 + used.length} className="max-sm:hidden" />
             </tr>
           </tfoot>

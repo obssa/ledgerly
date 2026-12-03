@@ -4,13 +4,20 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { ReportFooter } from "@/components/ReportHeader";
-import { actionLabel, changesOf } from "@/lib/audit";
+import { actionLabel, changesOf, type AuditValue } from "@/lib/audit";
 import { getAuditLog, verifyAuditLog, getReportPeriod } from "@/lib/data";
 import { ExportLink } from "../reports/ReportsNav";
 
 export const metadata = { title: "Audit log" };
 
 const word = (v: unknown) => (typeof v === "string" && /^[a-z_]{1,60}$/.test(v) ? v : undefined);
+/** A changed value: a day or a moment in the company's format, else its words. */
+function Val({ v }: { v: AuditValue }) {
+  if (v.kind === "date") return <Dt v={v.text} />;
+  if (v.kind === "moment") return <Dt v={v.text} time />;
+  return <span className={v.kind === "amount" ? "num" : undefined}>{v.text}</span>;
+}
+
 const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : undefined);
 
 /** Module 10/11: every change, post, void, approval and export, who did it, when, what it was before and after, and why. */
@@ -20,6 +27,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
   const filters = { from: (period.picked.from ?? undefined), to: (period.picked.to ?? undefined), action: word(q.action), user_id: uuid(q.user_id),
     subject_id: uuid(q.subject_id), before_id: typeof q.before_id === "string" && /^\d{1,18}$/.test(q.before_id) ? q.before_id : undefined };
   const [log, check] = await Promise.all([getAuditLog(filters), q.verify === "1" ? verifyAuditLog() : Promise.resolve(null)]);
+  const reasons = Boolean(log?.data.some((e) => e.reason));   // "Why" only when an entry gives one
   const more = log?.next_before_id ? `/audit?${new URLSearchParams(Object.entries({ ...filters, before_id: String(log.next_before_id) }).filter(([, v]) => v) as [string, string][]).toString()}` : null;
 
   return (
@@ -48,22 +56,23 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
           <Card className="!p-2" label="Entries">
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Record</th><th scope="col">Changes</th><th scope="col">Why</th></tr></thead>
+                <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Record</th><th scope="col">Changes</th>{reasons && <th scope="col">Why</th>}</tr></thead>
                 <tbody>
-                  {log.data.length === 0 && <tr><td colSpan={6} className="text-muted">Nothing matches.</td></tr>}
+                  {log.data.length === 0 && <tr><td colSpan={reasons ? 6 : 5} className="text-muted">Nothing matches.</td></tr>}
                   {log.data.map((e) => (
                     <tr key={e.id} className="align-top">
                       <td className="num whitespace-nowrap text-[13px]"><Dt v={e.at} seconds /></td>
-                      <td className="text-[13px]">{e.user?.name ?? <span className="text-muted">{e.actor_type}</span>}{e.ip && <span className="block text-[11px] text-muted">{e.ip}</span>}</td>
+                      {/* The address it came from is kept and exported; on screen it is a tooltip, not a column of numbers. */}
+                      <td className="text-[13px]" title={e.ip ? `From ${e.ip}` : undefined}>{e.user?.name ?? <span className="text-muted">{e.actor_type === "system" ? "Evenbooks" : e.actor_type}</span>}</td>
                       <td className="text-[13px] font-semibold">{actionLabel(e.action)}</td>
                       <td className="text-[13px]">{e.subject_type.replace(/_/g, " ")}
                         {e.subject_id && <Link href={`/audit?subject_id=${encodeURIComponent(e.subject_id)}`} className="ml-1 text-[11px] text-brand hover:underline">history</Link>}</td>
                       <td className="min-w-[220px] text-[12px] [overflow-wrap:anywhere]">
                         {changesOf(e.before, e.after).map((c) => (
-                          <div key={c.key}><span className="text-muted">{c.key.replace(/_/g, " ")}:</span> {c.from && <><span className="line-through">{c.from}</span> → </>}{c.to}</div>
+                          <div key={c.key}><span className="text-muted">{c.label}:</span> {c.from && <><span className="line-through"><Val v={c.from} /></span>{c.to && " → "}</>}{c.to && <Val v={c.to} />}</div>
                         ))}
                       </td>
-                      <td className="text-[13px] [overflow-wrap:anywhere]">{e.reason ?? ""}</td>
+                      {reasons && <td className="text-[13px] [overflow-wrap:anywhere]">{e.reason ?? ""}</td>}
                     </tr>
                   ))}
                 </tbody>

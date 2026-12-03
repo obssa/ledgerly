@@ -23,7 +23,7 @@ export default async function FormSettingsPage() {
         <Card label="Customize forms">
           <h2 id="form-content" className="scroll-mt-20 text-[19px] font-bold">Customize forms</h2>
           <p className="mt-1.5 text-sm text-muted">
-            The fields invoices, quotes and cash sales (sales forms) and bills, expenses and orders to suppliers (purchase forms) show, as in QuickBooks.
+            The fields invoices, quotes and cash sales (sales forms) and bills, expenses and orders to suppliers (purchase forms) show.
           </p>
           <FormContentPanel settings={settings} />
         </Card>

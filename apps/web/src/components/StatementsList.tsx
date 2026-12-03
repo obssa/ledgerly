@@ -29,12 +29,13 @@ const BUCKET_LABEL = (b: string) => (b === "current" ? "Current" : b.replace(/^d
 export async function StatementsList({ side, q }: { side: "customer" | "supplier"; q: Query }) {
   const { date: fmtDate } = await getDateFormatter();
   const payable = side === "supplier";
-  const period = await getReportPeriod(q, "this_month");
+  const period = await getReportPeriod(q, "this_month_to_date");
   const type = (STATEMENT_TYPES.find((t) => t.value === one(q.type))?.value ?? "balance_forward") as StatementType;
   const who = (["balance", "overdue", "all"] as const).find((w) => w === one(q.who)) ?? "balance";
   const contactId = one(q.contact_id) && /^[0-9a-f-]{36}$/i.test(one(q.contact_id)!) ? one(q.contact_id) : undefined;
-  // A period with no end (All dates, Since 30 days ago) ends today: the statement ages what is owed now, not in 2999.
-  const to = period.picked.to ?? period.ctx.today;
+  // A statement is as at a day that has come: a period with no end (All dates) or one ending later (This month, on
+  // the 3rd) ends today, so what is owed is aged now, not at the month's end (it showed 34 days late as 61-90).
+  const to = period.picked.to && period.picked.to < period.ctx.today ? period.picked.to : period.ctx.today;
   const [data, choices] = await Promise.all([
     getContactStatements(side, { type, from: period.from, to, who, ...(contactId ? { contact_id: contactId } : {}) }),
     payable ? getSupplierChoices() : getCustomerChoices(),

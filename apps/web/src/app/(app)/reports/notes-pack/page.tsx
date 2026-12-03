@@ -1,3 +1,4 @@
+import { Dt } from "@/components/Dt";
 import { Card, PageTitle } from "@/components/ui";
 import { getBalanceSheet, getCashFlow, getChangesInEquity, getNotes, getProfitAndLoss, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
@@ -64,7 +65,7 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
 
         {bs && (
           <Card label="Statement of financial position">
-            <h2 className="mb-2 text-[17px] font-bold">Statement of financial position at {at}</h2>
+            <h2 className="mb-2 text-[17px] font-bold">Statement of financial position at <Dt v={at} /></h2>
             <table className="tbl"><tbody>
               {bs.sections.assets.map((a) => row(`${a.code} ${a.name}`, a.amount))}
               {row("Total assets", bs.equation.assets, true)}

@@ -157,17 +157,20 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
         </Card>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {!bill.demo && <InvoiceActions invoice={bill} />}
+          {/* Paying comes first; voiding (in the document's actions) after it, as QuickBooks keeps Void out of the way. */}
           {!credit && !bill.demo && ["posted", "part_paid"].includes(bill.status) && (<>
-            <Link href={`/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}`} className="btn justify-center">Pay this bill</Link>
-            {bill.scheduled_payment ? (
+            {bill.scheduled_payment ? (<>
               <Link href={`/payments-made/scheduled/${encodeURIComponent(bill.scheduled_payment.id)}`} className="rounded-lg bg-brand-tint px-3 py-2 text-center text-[13px] font-semibold text-brand hover:underline">
-                Payment of {formatAmount(bill.scheduled_payment.amount)} scheduled for <Dt v={bill.scheduled_payment.pay_on} />
+                Payment of {bill.currency} {formatAmount(bill.scheduled_payment.amount)} scheduled for <Dt v={bill.scheduled_payment.pay_on} />
               </Link>
-            ) : (
+              {/* Paid already, or paying earlier: pay now, then cancel the schedule (the scheduled page says so). */}
+              <Link href={`/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}`} className="text-center text-[13px] font-semibold text-primary hover:underline">Pay now instead</Link>
+            </>) : (<>
+              <Link href={`/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}`} className="btn btn-primary justify-center">Pay this bill</Link>
               <Link href={`/payments-made/scheduled/new?supplier=${encodeURIComponent(bill.contact.id)}`} className="btn justify-center">Schedule payment</Link>
-            )}
+            </>)}
           </>)}
+          {!bill.demo && <InvoiceActions invoice={bill} />}
           {!credit && !bill.demo && <FixMistake kind="bill" doc={bill} />}
           {!bill.demo && bill.can.renumber && (
             <ChangeNumber id={bill.id} current={bill.reference ?? ""} field="reference" noun={credit ? "supplier credit" : "bill"} />

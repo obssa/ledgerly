@@ -33,7 +33,7 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
       </Card>
       {chart.can.manage && (
         <Card className="max-w-[1000px]" label="Change">
-          <h2 className="mb-2 text-[15px] font-bold">Change this account</h2>
+          <h2 className="mb-2 text-[15px] font-bold">Edit account</h2>
           <EditAccount account={account} accounts={chart.data} kinds={chart.kinds} />
         </Card>
       )}

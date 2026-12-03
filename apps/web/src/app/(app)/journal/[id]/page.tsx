@@ -46,7 +46,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       <Card className="mb-4" label="Entry">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={e.date} /></dd></div>
-          <div><dt className="text-muted">Made by</dt><dd>{from ? <Link href={from} className="font-semibold text-brand hover:underline">{e.source_label}{e.document?.number ? ` ${e.document.number}` : ""}</Link> : e.source_label}</dd></div>
+          <div><dt className="text-muted">Source</dt><dd>{from ? <Link href={from} className="font-semibold text-brand hover:underline">{e.source_label}{e.document?.number ? ` ${e.document.number}` : ""}</Link> : e.source_label}</dd></div>
           <div><dt className="text-muted">Posted by</dt><dd>{e.posted_by ?? "—"}</dd></div>
           {foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {e.currency} = {e.fx_rate} {base}</dd></div>}
           {e.reverses && <div><dt className="text-muted">Reverses</dt><dd><Link href={`/journal/${encodeURIComponent(e.reverses.id)}`} className="num hover:underline">#{e.reverses.number}</Link></dd></div>}

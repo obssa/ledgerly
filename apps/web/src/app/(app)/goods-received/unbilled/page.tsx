@@ -12,7 +12,7 @@ export default async function UnbilledGoodsPage() {
   return (
     <>
       <PageTitle
-        crumbs={<><Link href="/goods-received" className="hover:underline">Goods received</Link> › Received, not billed</>}
+        crumbs="Received, not billed"
         title="Received, not billed"
       />
       <Card className="!p-2" label="Goods received not invoiced">

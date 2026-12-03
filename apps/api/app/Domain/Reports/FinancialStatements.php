@@ -27,7 +27,7 @@ final class FinancialStatements
      *
      * @return list<object{id: string, code: string, name: string, type: string, subtype: ?string, system_key: ?string, amount: string}>
      */
-    private function movements(string $companyId, ?string $from, string $to, bool $withoutRevaluations = false, array $dims = []): array
+    private function movements(string $companyId, ?string $from, string $to, bool $withoutRevaluations = false, array $dims = [], ?bool $openingPosition = null): array
     {
         return DB::table('journal_lines as l')
             ->where(function ($w) use ($dims) {
@@ -45,10 +45,43 @@ final class FinancialStatements
             ->when($withoutRevaluations, fn ($q) => $q->where('e.source_type', '<>', 'asset_revaluation'))   // 092: no cash in them
             ->whereNotExists(fn ($q) => $q->from('journal_entries as c')->whereColumn('c.company_id', 'e.company_id')->whereColumn('c.id', 'e.source_id')
                 ->where('e.source_type', 'reversal')->where('c.source_type', 'closing'))
+            ->when($openingPosition === true, fn ($q) => $q->where(fn ($w) => $this->openingPosition($w)))
+            ->when($openingPosition === false, fn ($q) => $q->whereNot(fn ($w) => $this->openingPosition($w)))
             ->groupBy('a.id', 'a.code', 'a.name', 'a.type', 'a.subtype', 'a.system_key')->orderBy('a.code')
             ->select('a.id', 'a.code', 'a.name', 'a.type', 'a.subtype', 'a.system_key')
             ->selectRaw('sum(l.debit - l.credit)::numeric(20,2)::text AS amount')
             ->get()->all();
+    }
+
+    /**
+     * Whether entry e sets up the books' opening position: the opening balances (source "opening"), and opening stock and
+     * the invoices and bills brought in from the old books, which post against opening balance equity (a manual journal
+     * that clears that account later is a movement, not a starting point). Their amounts are where the company stood when
+     * it started on Evenbooks, not cash that moved or equity raised in the period (IFRS for SMEs 7 and 6): the
+     * statements count them in the opening figures, whatever their date. Fixed SQL, no value from the request.
+     */
+    private function openingPosition(\Illuminate\Database\Query\Builder $w): void
+    {
+        $w->where('e.source_type', 'opening')
+            ->orWhere(fn ($x) => $x->where('e.source_type', '<>', 'manual')->whereExists(fn ($y) => $y->from('journal_lines as ob')
+                ->join('accounts as oba', 'oba.id', '=', 'ob.account_id')
+                ->whereColumn('ob.company_id', 'e.company_id')->whereColumn('ob.journal_entry_id', 'e.id')
+                ->where('oba.system_key', 'opening_balance_equity')));
+    }
+
+    /** Two lists of account movements added together, by account. @param list<object> $a @param list<object> $b @return list<object> */
+    private static function together(array $a, array $b): array
+    {
+        $out = [];
+        foreach ([...$a, ...$b] as $row) {
+            if (isset($out[$row->id])) {
+                $out[$row->id] = (object) [...(array) $out[$row->id], 'amount' => (string) BigDecimal::of($out[$row->id]->amount)->plus($row->amount)->toScale(2)];
+            } else {
+                $out[$row->id] = $row;
+            }
+        }
+
+        return array_values($out);
     }
 
     private static function isCash(object $a): bool
@@ -72,7 +105,7 @@ final class FinancialStatements
     {
         // 092: a revaluation moves no cash: its entries are left out, and what it put through profit or loss is added
         // back as not cash, so the profit shown is still the period's.
-        $rows = $this->movements($companyId, $from, $to, true, $dims);
+        $rows = $this->movements($companyId, $from, $to, true, $dims, false);
         $revaluedProfit = $dims !== [] ? BigDecimal::zero() : BigDecimal::of((string) DB::table('asset_revaluations')->where('company_id', $companyId)
             ->whereBetween('revalued_on', [$from, $to])->sum('to_profit'));
         $profit = $revaluedProfit;
@@ -109,7 +142,8 @@ final class FinancialStatements
             $totals[$key] = array_reduce($lines, fn (BigDecimal $t, array $l) => $t->plus($l['amount']), $key === 'operating' ? $profit : BigDecimal::zero());
         }
         $net = $totals['operating']->plus($totals['investing'])->plus($totals['financing']);
-        $opening = array_reduce($this->movements($companyId, null, (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d'), false, $dims),
+        $opening = array_reduce(self::together($this->movements($companyId, null, (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d'), false, $dims),
+            $this->movements($companyId, $from, $to, false, $dims, true)),
             fn (BigDecimal $t, object $a) => self::isCash($a) ? $t->plus($a->amount) : $t, BigDecimal::zero());
 
         return [
@@ -209,8 +243,10 @@ final class FinancialStatements
     public function directCashFlow(string $companyId, string $from, string $to): array
     {
         $cash = DB::table('accounts')->where(['company_id' => $companyId, 'type' => 'asset'])->whereIn('subtype', self::CASH)->pluck('id')->all();
+        // The entries that set up the opening position (opening balances, opening stock, old invoices and bills).
+        $openingEntries = DB::table('journal_entries as e')->where('e.company_id', $companyId)->where(fn ($w) => $this->openingPosition($w))->select('e.id');
         $touched = DB::table('journal_lines')->where('company_id', $companyId)->whereBetween('entry_date', [$from, $to])->whereIn('account_id', $cash)
-            ->select('journal_entry_id');
+            ->whereNotIn('journal_entry_id', $openingEntries)->select('journal_entry_id');
         $rows = DB::table('journal_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->where('l.company_id', $companyId)->whereBetween('l.entry_date', [$from, $to])->whereNotIn('l.account_id', $cash)
             ->whereIn('l.journal_entry_id', $touched)
@@ -229,8 +265,10 @@ final class FinancialStatements
         $investing = $sum($lines['investing']);
         $financing = $sum($lines['financing']);
         $cashChange = BigDecimal::of((string) (DB::table('journal_lines')->where('company_id', $companyId)->whereBetween('entry_date', [$from, $to])
-            ->whereIn('account_id', $cash)->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS v')->value('v') ?? '0'));
-        $opening = BigDecimal::of((string) (DB::table('journal_lines')->where('company_id', $companyId)->where('entry_date', '<', $from)
+            ->whereIn('account_id', $cash)->whereNotIn('journal_entry_id', $openingEntries)
+            ->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS v')->value('v') ?? '0'));
+        $opening = BigDecimal::of((string) (DB::table('journal_lines')->where('company_id', $companyId)
+            ->where(fn ($q) => $q->where('entry_date', '<', $from)->orWhere(fn ($w) => $w->whereBetween('entry_date', [$from, $to])->whereIn('journal_entry_id', $openingEntries)))
             ->whereIn('account_id', $cash)->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS v')->value('v') ?? '0'));
         $net = $operating->plus($investing)->plus($financing);
 
@@ -269,8 +307,8 @@ final class FinancialStatements
     public function changesInEquity(string $companyId, string $from, string $to): array
     {
         $before = (new \DateTimeImmutable($from))->modify('-1 day')->format('Y-m-d');
-        $opening = collect($this->movements($companyId, null, $before))->keyBy('id');
-        $moved = collect($this->movements($companyId, $from, $to))->keyBy('id');
+        $opening = collect(self::together($this->movements($companyId, null, $before), $this->movements($companyId, $from, $to, false, [], true)))->keyBy('id');
+        $moved = collect($this->movements($companyId, $from, $to, false, [], false))->keyBy('id');
         $credit = fn ($a) => $a === null ? BigDecimal::zero() : BigDecimal::of($a->amount)->negated();
         $kept = ['opening' => BigDecimal::zero(), 'movement' => BigDecimal::zero()];
         $profit = BigDecimal::zero();

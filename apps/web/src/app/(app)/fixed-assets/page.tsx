@@ -21,7 +21,7 @@ export default async function FixedAssetsPage({ searchParams }: PageProps<"/fixe
         <>
           {fa.register.can.depreciate && fa.preview && (
             <Card className="mb-4" label="Depreciation">
-              <h2 className="mb-2 text-[15px] font-bold">Depreciation for the month to <span className="num">{fa.preview.period_end}</span></h2>
+              <h2 className="mb-2 text-[15px] font-bold">Depreciation for the month to <span className="num"><Dt v={fa.preview.period_end} /></span></h2>
               {fa.preview.lines.length === 0 ? <p className="text-[14px] text-muted">Nothing to depreciate for that month.</p> : (
                 <>
                   <ul className="mb-3 grid gap-1 text-[14px]">

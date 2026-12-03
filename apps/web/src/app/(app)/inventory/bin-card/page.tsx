@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, PageTitle } from "@/components/ui";
 import { chooseColumns, rightAligned } from "@/lib/columns";
-import { getBinCard, getItem, getWarehouses, getReportPeriod } from "@/lib/data";
+import { getBinCard, getItem, getItems, getWarehouses, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { BIN_COLUMNS, BIN_DEFAULTS, binRow, type BinColumn, type BinRow } from "@/lib/ledgerColumns";
 import { periodQuery } from "@/lib/periodParams";
@@ -46,7 +46,8 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
   const period = await getReportPeriod(q, "this_fiscal_year_to_date");
   const itemId = uuid(q.item);
   const warehouseId = uuid(q.warehouse);
-  if (!itemId || !warehouseId) notFound();
+  // Opened from the menu, with no item chosen: choose one (and its warehouse), as QuickBooks' stock card asks.
+  if (!itemId || !warehouseId) return <ChooseItem />;
   await connection();
   const { from, to } = period;
   const [item, warehouses, card] = await Promise.all([getItem(itemId), getWarehouses(), getBinCard({ item_id: itemId, warehouse_id: warehouseId, from, to })]);
@@ -62,7 +63,7 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
 
   return (
     <>
-      <PageTitle crumbs={<><Link href={`/products/${encodeURIComponent(item.id)}`} className="hover:underline">{item.name}</Link> › Bin card</>}
+      <PageTitle crumbs={[<Link key="item" href={`/products/${encodeURIComponent(item.id)}`} className="hover:underline">{item.name}</Link>, "Bin card"]}
         title={<>Bin card · {warehouse?.name ?? "Warehouse"}</>} />
       <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={["item", "warehouse"]}>
         <input type="hidden" name="item" value={itemId} /><input type="hidden" name="warehouse" value={warehouseId} />
@@ -77,7 +78,7 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
             <thead><tr>{cols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{def(c).label}</th>)}</tr></thead>
             <tbody>
               <tr className="font-semibold">{cols.map((c, i) => (
-                <td key={c} className={align(c)}>{c === "balance_qty" ? formatAmount(card.opening.quantity) : c === "balance_value" ? formatAmount(card.opening.value) : i === 0 ? `Brought forward at ${from}` : ""}</td>
+                <td key={c} className={align(c)}>{c === "balance_qty" ? formatAmount(card.opening.quantity) : c === "balance_value" ? formatAmount(card.opening.value) : i === 0 ? <>Brought forward at <Dt v={from} /></> : ""}</td>
               ))}</tr>
               {rows.length === 0 && <tr><td colSpan={cols.length} className="py-6 text-center text-muted">No moves in this period.</td></tr>}
               {rows.map((r) => <tr key={r.id}>{cols.map((c) => <td key={c} className={align(c)}>{cell(c, r)}</td>)}</tr>)}
@@ -85,6 +86,30 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
           </table>
         </div>
         <ReportFooter basis={null} />
+      </Card>
+    </>
+  );
+}
+
+/** The bin card's first step from the menu: which stocked item, in which warehouse. */
+async function ChooseItem() {
+  const [items, warehouses] = await Promise.all([getItems({}), getWarehouses()]);
+  const stocked = items.data.filter((i) => i.type === "inventory");
+  return (
+    <>
+      <PageTitle title="Bin card" description="Every move of one item in one warehouse, with the quantity and value after each." />
+      <Card className="max-w-[760px]" label="Choose an item">
+        {stocked.length === 0 || warehouses.length === 0 ? (
+          <p className="text-sm text-muted">No stocked items yet. <Link href="/products/new" className="font-semibold text-primary hover:underline">Add a product</Link> of type Inventory, then receive it into a warehouse.</p>
+        ) : (
+          <form method="get" className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[220px] flex-1"><label className="field-label" htmlFor="item">Product</label>
+              <select className="field" id="item" name="item" required>{stocked.map((i) => <option key={i.id} value={i.id}>{i.sku ? `${i.sku} · ` : ""}{i.name}</option>)}</select></div>
+            <div className="min-w-[180px]"><label className="field-label" htmlFor="warehouse">Warehouse</label>
+              <select className="field" id="warehouse" name="warehouse" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+            <button type="submit" className="btn btn-primary">Show bin card</button>
+          </form>
+        )}
       </Card>
     </>
   );

@@ -27,8 +27,8 @@ export default async function ChequesPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <PageTitle
-        crumbs={<><Link href={`/banking/${encodeURIComponent(id)}`} className="hover:underline">
-          <span className="num">{a.code}</span> {a.name}</Link> › Cheques</>}
+        crumbs={[<Link key="up" href={`/banking/${encodeURIComponent(id)}`} className="hover:underline">
+          <span className="num">{a.code}</span> {a.name}</Link>, "Cheques"]}
         title="Cheques"
       />
       <AccountTabs id={id} current="cheques" kind="bank" />

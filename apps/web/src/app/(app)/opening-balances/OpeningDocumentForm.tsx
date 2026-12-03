@@ -1,4 +1,5 @@
 "use client";
+import { Dt } from "@/components/Dt";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
@@ -70,7 +71,7 @@ export function OpeningDocumentForm({ conversionDate, customers, suppliers, curr
           </select>
         </div>
         <div>
-          <label className="field-label" htmlFor="amount">Still open on {conversionDate}</label>
+          <label className="field-label" htmlFor="amount">Still open on <Dt v={conversionDate} /></label>
           <input className={`field num ${bad("amount")}`} id="amount" name="amount" inputMode="decimal" required />
         </div>
       </div>

@@ -2,9 +2,18 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ADMIN, CREATE, SECTIONS, activeHref, firstPage, locate, pathOf, searchEntries } from "./navigation";
+import { TX_REPORTS } from "./transactionColumns";
 
 const APP = join(__dirname, "..", "app", "(app)");
-const pageExists = (href: string) => existsSync(join(APP, ...pathOf(href).split("/").filter(Boolean), "page.tsx"));
+/**
+ * The page an address opens: a folder of that name, or the dynamic folder that serves it. The only dynamic page the
+ * menu links to is /reports/[list], and only for the lists it serves (TX_REPORTS).
+ */
+const pageExists = (href: string) => {
+  const parts = pathOf(href).split("/").filter(Boolean);
+  if (existsSync(join(APP, ...parts, "page.tsx"))) return true;
+  return parts.length === 2 && parts[0] === "reports" && parts[1] in TX_REPORTS && existsSync(join(APP, "reports", "[list]", "page.tsx"));
+};
 
 describe("navigation", () => {
   it("links only to pages that exist", () => {

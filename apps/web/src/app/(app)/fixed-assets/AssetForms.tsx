@@ -1,4 +1,6 @@
 "use client";
+
+import { Dt } from "@/components/Dt";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
@@ -26,8 +28,13 @@ export function AssetForm({ asset, options, locked }: { asset?: FixedAsset; opti
   const input = (name: string, label: string, value: string | number | null | undefined, opts: { type?: string; hint?: string; fixed?: boolean; required?: boolean } = {}) => (
     <div className="min-w-0">
       <label className="field-label" htmlFor={name}>{label}</label>
-      <input className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} type={opts.type ?? "text"} defaultValue={value ?? ""} readOnly={opts.fixed && locked} required={opts.required}
-        inputMode={opts.type === undefined && /cost|value|depreciation|rate|months/.test(name) ? "decimal" : undefined} />
+      {/* Dates in the company's format (the browser's own date box showed 12/02/2026 as month first). */}
+      {opts.type === "date" ? (
+        <DateInput className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} defaultValue={value ? String(value) : ""} disabled={opts.fixed && locked} required={opts.required} />
+      ) : (
+        <input className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} type={opts.type ?? "text"} defaultValue={value ?? ""} readOnly={opts.fixed && locked} required={opts.required}
+          inputMode={opts.type === undefined && /cost|value|depreciation|rate|months/.test(name) ? "decimal" : undefined} />
+      )}
       {opts.hint && <p className="mt-1 text-[12px] text-muted">{opts.hint}</p>}
     </div>
   );
@@ -187,7 +194,7 @@ export function RunDepreciation({ periodEnd, total }: { periodEnd: string; total
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="period_end" value={periodEnd} />
-      <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : `Post depreciation of ${total} for the month to ${periodEnd}`}</button></div>
+      <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : <>Post depreciation of {total} for the month to <Dt v={periodEnd} /></>}</button></div>
     </ActionForm>
   );
 }
