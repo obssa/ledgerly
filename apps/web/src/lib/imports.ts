@@ -2,13 +2,17 @@ import SAMPLES from "./import-samples.json";
 
 /** Module 1: what can be brought in from a spreadsheet (Excel or CSV), and what each needs. Columns and samples: import-samples.json. */
 export const IMPORT_KINDS = {
-  customers: { label: "Customers" },
-  suppliers: { label: "Suppliers" },
-  items: { label: "Products and services" },
   accounts: {
     label: "Chart of accounts",
     required: "Code, Name and Type are required. A parent is listed above its accounts; codes already in the chart are skipped.",
   },
+  "bank-accounts": {
+    label: "Bank and cash accounts",
+    required: "Name and Kind (bank, cash or mobile money) are required. Accounts already open are skipped; their balances come from the opening balances.",
+  },
+  customers: { label: "Customers" },
+  suppliers: { label: "Suppliers" },
+  items: { label: "Products and services" },
   "opening-balances": {
     label: "Opening balances",
     required: "Your trial balance at the conversion date, one line per account. It replaces the opening balances entered before; any difference goes to opening balance equity. Receivables, payables and stock come from their open invoices, bills and stock counts.",
@@ -20,6 +24,14 @@ export const IMPORT_KINDS = {
   "open-bills": {
     label: "Open bills",
     required: "Supplier, Supplier invoice number, Date and Amount are required: what was still owed to each supplier on the conversion date.",
+  },
+  "stock-on-hand": {
+    label: "Stock on hand",
+    required: "Item, Quantity and Unit cost are required: what was on hand on the conversion date, per item and warehouse. It is entered as opening stock (inventory against opening balance equity).",
+  },
+  "fixed-assets": {
+    label: "Fixed assets",
+    required: "Code, Name, Acquired on and Cost are required; a straight line asset needs its useful life, a reducing balance one its annual rate. Depreciation to date is what the old books had charged by the conversion date.",
   },
   journals: {
     label: "Journals",
@@ -97,7 +109,14 @@ export function importSummary(r: ImportResult): string {
   if (r.kind === "opening-balances") {
     return r.checked ? `All ${r.rows} lines are fine. Import them to enter the opening balances.` : `Opening balances entered: ${r.added} accounts.`;
   }
-  const skipped = r.skipped && r.skipped.length > 0 ? ` ${r.skipped.length} already in the chart, left as they are (${r.skipped.join(", ")}).` : "";
+  if (r.kind === "stock-on-hand") {
+    return r.checked ? `All ${r.rows} lines are fine. Import them to enter the stock on hand.` : `Stock on hand entered: ${r.added} lines.`;
+  }
+  if (r.kind === "fixed-assets") {
+    return r.checked ? `All ${r.rows} rows are fine. Import them to register the assets.` : `${r.added} fixed assets registered.`;
+  }
+  const where = r.kind === "bank-accounts" ? "already open" : "already in the chart";
+  const skipped = r.skipped && r.skipped.length > 0 ? ` ${r.skipped.length} ${where}, left as they are (${r.skipped.join(", ")}).` : "";
   const left = r.left_out && r.left_out.length > 0 ? ` ${r.left_out.length} left out: they belong elsewhere here (listed below).` : "";
   const fine = r.left_out?.length ? `All ${r.rows - r.left_out.length} rows to add are fine.` : `All ${r.rows} rows are fine.`;
   return (r.checked ? `${fine} Import them to add the ${what}.` : `${r.added} ${what} added.`) + skipped + left;

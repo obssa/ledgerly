@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Inventory\Models\Item;
+use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Ledger\Models\Account;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,11 +31,18 @@ final class ImportController extends Controller
         // Open invoices and bills from the old books (057), each through POST opening-balances/invoices or bills.
         'open-invoices' => [OpeningBalanceController::class, 'accounting.opening', 'invoice', ['contact', 'number', 'issue_date', 'amount']],
         'open-bills' => [OpeningBalanceController::class, 'accounting.opening', 'bill', ['contact', 'reference', 'issue_date', 'amount']],
+        // Bank, cash and wallet accounts with their details (balances come from the opening balances), each through POST bank-accounts.
+        'bank-accounts' => [BankAccountController::class, 'banking.manage', 'store', ['name', 'kind']],
+        // Stock on hand at the conversion date, each row through POST stock/adjustments as opening stock (Dr inventory, Cr opening balance equity).
+        'stock-on-hand' => [StockController::class, 'inventory.adjust', 'adjust', ['item', 'quantity', 'unit_cost']],
+        // The fixed asset register, with the depreciation before Evenbooks, each through POST fixed-assets (nothing posts).
+        'fixed-assets' => [FixedAssetController::class, 'assets.manage', 'store', ['code', 'name', 'acquired_on', 'cost']],
     ];
 
     /** How a missing required field is named to the person. */
     private const HEADINGS = ['name' => 'Name', 'code' => 'Code', 'type' => 'Type', 'contact' => 'Customer (or Supplier)', 'number' => 'Number',
-        'reference' => 'Supplier invoice number', 'issue_date' => 'Date', 'amount' => 'Amount'];
+        'reference' => 'Supplier invoice number', 'issue_date' => 'Date', 'amount' => 'Amount', 'kind' => 'Kind', 'item' => 'Item', 'quantity' => 'Quantity',
+        'unit_cost' => 'Unit cost', 'acquired_on' => 'Acquired on', 'cost' => 'Cost'];
 
     /** The headings each kind reads (lower case, spaces as underscores), with a few common other names. */
     private const COLUMNS = [
@@ -63,6 +72,27 @@ final class ImportController extends Controller
             'date' => 'issue_date', 'issue_date' => 'issue_date', 'bill_date' => 'issue_date', 'due_date' => 'due_date', 'due' => 'due_date',
             'currency' => 'currency', 'amount' => 'amount', 'open_amount' => 'amount', 'amount_due' => 'amount', 'balance' => 'amount', 'outstanding' => 'amount',
             'rate' => 'fx_rate', 'fx_rate' => 'fx_rate', 'exchange_rate' => 'fx_rate'],
+        'bank-accounts' => ['name' => 'name', 'account_name' => 'name', 'account' => 'name', 'kind' => 'kind', 'type' => 'kind', 'account_type' => 'kind',
+            'currency' => 'currency', 'bank' => 'bank_details.bank_name', 'bank_name' => 'bank_details.bank_name', 'account_number' => 'bank_details.account_number',
+            'account_no' => 'bank_details.account_number', 'branch' => 'bank_details.branch', 'provider' => 'bank_details.provider',
+            'wallet_number' => 'bank_details.wallet_number', 'wallet' => 'bank_details.wallet_number', 'float' => 'float_amount', 'float_amount' => 'float_amount'],
+        // An item by its code (SKU) or its name; the warehouse by its name (added when new); the date the conversion date when empty.
+        'stock-on-hand' => ['item' => 'item', 'item_name' => 'item', 'product' => 'item', 'name' => 'item', 'sku' => 'item', 'item_code' => 'item', 'code' => 'item',
+            'warehouse' => 'warehouse', 'location' => 'warehouse', 'site' => 'warehouse', 'quantity' => 'quantity', 'qty' => 'quantity',
+            'quantity_on_hand' => 'quantity', 'on_hand' => 'quantity', 'unit_cost' => 'unit_cost', 'cost' => 'unit_cost', 'average_cost' => 'unit_cost',
+            'date' => 'date', 'as_of' => 'date', 'batch' => 'batch', 'batch_number' => 'batch', 'expires_on' => 'expires_on', 'expiry_date' => 'expires_on'],
+        // Accounts by their codes (the standard fixed asset, accumulated depreciation and depreciation accounts when empty).
+        'fixed-assets' => ['code' => 'code', 'asset_code' => 'code', 'asset_number' => 'code', 'tag' => 'code', 'name' => 'name', 'asset_name' => 'name',
+            'asset' => 'name', 'description' => 'name', 'category' => 'category', 'custodian' => 'custodian', 'keeper' => 'custodian',
+            'acquired_on' => 'acquired_on', 'acquired' => 'acquired_on', 'date_acquired' => 'acquired_on', 'purchase_date' => 'acquired_on',
+            'acquisition_date' => 'acquired_on', 'in_service_date' => 'acquired_on', 'cost' => 'cost', 'purchase_cost' => 'cost', 'original_cost' => 'cost',
+            'residual_value' => 'residual_value', 'salvage_value' => 'residual_value', 'residual' => 'residual_value', 'method' => 'method',
+            'depreciation_method' => 'method', 'useful_life_(months)' => 'useful_life_months', 'useful_life_months' => 'useful_life_months',
+            'life_months' => 'useful_life_months', 'useful_life_(years)' => 'useful_life_years', 'useful_life_years' => 'useful_life_years',
+            'life_years' => 'useful_life_years', 'annual_rate' => 'annual_rate', 'rate' => 'annual_rate', 'depreciation_rate' => 'annual_rate',
+            'depreciation_to_date' => 'opening_depreciation', 'accumulated_depreciation' => 'opening_depreciation', 'opening_depreciation' => 'opening_depreciation',
+            'asset_account' => 'asset_account', 'accumulated_depreciation_account' => 'depreciation_account', 'depreciation_account' => 'depreciation_account',
+            'expense_account' => 'expense_account', 'depreciation_expense_account' => 'expense_account', 'depreciation_starts_on' => 'depreciation_starts_on'],
     ];
 
     /** Opening balances: one line per account, by its code, as a debit and a credit or one signed balance (debit positive). */
@@ -113,7 +143,8 @@ final class ImportController extends Controller
         'suspense_a/c' => [null, null, 'a suspense account: clear it in the old books first'],
     ];
 
-    private const NUMERIC = ['payment_terms_days', 'credit_limit', 'sale_price', 'purchase_price', 'reorder_point', 'amount', 'fx_rate'];
+    private const NUMERIC = ['payment_terms_days', 'credit_limit', 'sale_price', 'purchase_price', 'reorder_point', 'amount', 'fx_rate', 'float_amount', 'quantity',
+        'unit_cost', 'cost', 'residual_value', 'opening_depreciation', 'useful_life_months', 'useful_life_years'];
 
     public function store(Request $request, string $kind): JsonResponse
     {
@@ -142,6 +173,12 @@ final class ImportController extends Controller
         $added = 0;
         $skipped = [];
         $leftOut = [];   // 096: rows of another book's that belong elsewhere here
+        // The company's own money accounts, stock items and warehouses, by name (read through the company-scoped models).
+        $banks = $kind === 'bank-accounts' ? Account::query()->whereIn('subtype', BankAccountController::KINDS)->pluck('name')
+            ->mapWithKeys(fn ($name) => [mb_strtolower(trim((string) $name)) => true])->all() : [];
+        $items = $kind === 'stock-on-hand' ? $this->itemsByCodeAndName() : [];
+        $warehouses = $kind === 'stock-on-hand' ? Warehouse::query()->where('is_active', true)->get(['id', 'name'])
+            ->mapWithKeys(fn ($w) => [mb_strtolower(trim((string) $w->name)) => (string) $w->getKey()])->all() : [];
         DB::beginTransaction();   // a savepoint inside the request's own transaction
         try {
             foreach ($rows as $n => $cells) {
@@ -196,13 +233,35 @@ final class ImportController extends Controller
                         continue;
                     }
                 }
-                $sub = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], json_encode($fields, JSON_THROW_ON_ERROR));
-                $sub->setUserResolver(fn () => $request->user());
+                if ($kind === 'bank-accounts') {
+                    $fields = $this->bankRow($fields);
+                    $key = mb_strtolower(trim((string) ($fields['name'] ?? '')));
+                    if ($key !== '' && isset($banks[$key])) {
+                        $skipped[] = $fields['name'];   // already open (or listed above in the file)
+                        continue;
+                    }
+                    $banks[$key] = true;
+                }
+                if ($kind === 'stock-on-hand') {
+                    $fields = $this->stockRow($fields, $items, $warehouses, $request);
+                }
+                if ($kind === 'fixed-assets') {
+                    $fields = $this->assetRow($fields);
+                }
+                if (in_array($kind, ['stock-on-hand', 'fixed-assets'], true) && isset($fields['error'])) {
+                    $errors[] = ['row' => $n + 2, 'name' => $fields['label'] ?? $fields['name'] ?? null, 'messages' => [$fields['error']]];
+                    if (count($errors) >= 100) {
+                        break;
+                    }
+                    continue;
+                }
+                $label = $fields['label'] ?? null;
+                unset($fields['label']);
                 try {
-                    app()->call([app($controller), $action], ['request' => $sub]);
+                    $this->replay($controller, $action, $fields, $request);
                     $added++;
                 } catch (ValidationException $e) {
-                    $errors[] = ['row' => $n + 2, 'name' => $fields['name'] ?? $fields['label'] ?? null, 'messages' => array_values(array_unique(array_merge(...array_values($e->errors()))))];
+                    $errors[] = ['row' => $n + 2, 'name' => $fields['name'] ?? $label, 'messages' => array_values(array_unique(array_merge(...array_values($e->errors()))))];
                     if (count($errors) >= 100) {
                         break;
                     }
@@ -507,6 +566,185 @@ final class ImportController extends Controller
         }
         $fields['currency'] = strtoupper($fields['currency'] ?? $this->current()->base_currency);
         unset($fields['contact']);
+
+        return $fields;
+    }
+
+    /** A row through the same endpoint as adding it by hand, as the person importing. */
+    private function replay(string $controller, string $action, array $fields, Request $request): JsonResponse
+    {
+        $sub = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], json_encode($fields, JSON_THROW_ON_ERROR));
+        $sub->setUserResolver(fn () => $request->user());
+
+        return app()->call([app($controller), $action], ['request' => $sub]);
+    }
+
+    /** A date as 2026-06-30, or as 30/06/2026 or 30.06.2026 (day first). */
+    private function ymd(string $date): string
+    {
+        return preg_match('#^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$#', trim($date), $m) ? sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]) : trim($date);
+    }
+
+    /**
+     * A bank, cash or wallet account row as POST bank-accounts takes it: the kind from the words a spreadsheet uses.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function bankRow(array $fields): array
+    {
+        if (isset($fields['kind'])) {
+            $k = strtolower(trim(preg_replace('/[\s-]+/', '_', (string) $fields['kind']) ?? ''));
+            $fields['kind'] = ['bank' => 'bank', 'bank_account' => 'bank', 'current' => 'bank', 'current_account' => 'bank', 'savings' => 'bank',
+                'savings_account' => 'bank', 'cash' => 'cash', 'petty_cash' => 'cash', 'cash_box' => 'cash', 'cash_on_hand' => 'cash', 'cash_in_hand' => 'cash',
+                'mobile_money' => 'mobile_money', 'mobile' => 'mobile_money', 'wallet' => 'mobile_money', 'mobile_wallet' => 'mobile_money'][$k] ?? $k;
+        }
+        if (isset($fields['currency'])) {
+            $fields['currency'] = strtoupper((string) $fields['currency']);
+        }
+
+        return $fields;
+    }
+
+    /**
+     * The company's active items by code (SKU) and by name, lower case; a name two items share maps to null.
+     *
+     * @return array{code: array<string, Item>, name: array<string, ?Item>}
+     */
+    private function itemsByCodeAndName(): array
+    {
+        $map = ['code' => [], 'name' => []];
+        foreach (Item::query()->where('is_active', true)->get() as $item) {
+            if ($item->sku !== null && $item->sku !== '') {
+                $map['code'][mb_strtolower(trim((string) $item->sku))] = $item;
+            }
+            $key = mb_strtolower(trim((string) $item->name));
+            $map['name'][$key] = array_key_exists($key, $map['name']) ? null : $item;
+        }
+
+        return $map;
+    }
+
+    /**
+     * A stock on hand row as POST stock/adjustments takes opening stock: the item by its code or name, the warehouse by
+     * its name (added when the company has none of that name; the only one when the column is empty), the date the
+     * conversion date when empty.
+     *
+     * @param array<string, mixed> $fields
+     * @param array{code: array<string, Item>, name: array<string, ?Item>} $items
+     * @param array<string, string> $warehouses lower-case name => id, added to as warehouses are added
+     * @return array<string, mixed>
+     */
+    private function stockRow(array $fields, array $items, array &$warehouses, Request $request): array
+    {
+        $name = trim((string) ($fields['item'] ?? ''));
+        $key = mb_strtolower($name);
+        $item = $items['code'][$key] ?? $items['name'][$key] ?? null;
+        $fields['label'] = $name;
+        if ($item === null) {
+            return [...$fields, 'error' => array_key_exists($key, $items['name'])
+                ? "Two products are named \"{$name}\": name it by its code."
+                : "No product with the code or name \"{$name}\": import the products first."];
+        }
+        if (! $item->isStock()) {
+            return [...$fields, 'error' => "{$item->name} is not a stock item: only inventory items have stock on hand."];
+        }
+
+        $place = trim((string) ($fields['warehouse'] ?? ''));
+        if ($place === '' && count($warehouses) > 1) {
+            return [...$fields, 'error' => 'Name the warehouse: the company keeps stock in more than one.'];
+        }
+        $place = $place === '' ? (array_key_first($warehouses) ?? 'Main warehouse') : $place;
+        $warehouseId = $warehouses[mb_strtolower($place)] ?? null;
+        if ($warehouseId === null) {
+            try {
+                $warehouseId = (string) $this->replay(WarehouseController::class, 'store', ['name' => $place], $request)->getData(true)['id'];
+            } catch (ValidationException $e) {
+                return [...$fields, 'error' => 'The warehouse ' . $place . ': ' . implode(' ', array_merge(...array_values($e->errors())))];
+            }
+            $warehouses[mb_strtolower($place)] = $warehouseId;
+        }
+
+        $date = isset($fields['date']) ? $this->ymd((string) $fields['date']) : $this->current()->conversion_date?->format('Y-m-d');
+        if ($date === null) {
+            return [...$fields, 'error' => 'Set the conversion date under Settings, Accounting first, or give each row its date: opening stock is as at that date.'];
+        }
+        if (isset($fields['expires_on'])) {
+            $fields['expires_on'] = $this->ymd((string) $fields['expires_on']);
+        }
+        unset($fields['item'], $fields['warehouse']);
+
+        return [...$fields, 'item_id' => (string) $item->getKey(), 'warehouse_id' => $warehouseId, 'date' => $date, 'opening' => true,
+            'reason' => 'Opening stock (import)'];
+    }
+
+    /**
+     * A fixed asset row as POST fixed-assets takes it: the method from the words a register uses (straight line when
+     * empty), a life in years as months, a rate as 25% or 0.25, accounts by their codes (the standard fixed asset,
+     * accumulated depreciation and depreciation expense accounts when empty).
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function assetRow(array $fields): array
+    {
+        $fields['label'] = trim(($fields['code'] ?? '') . ' ' . ($fields['name'] ?? ''));
+        $method = strtolower(trim(preg_replace('/[\s-]+/', '_', (string) ($fields['method'] ?? 'straight_line')) ?? ''));
+        $fields['method'] = ['straight_line' => 'straight_line', 'straight' => 'straight_line', 'sl' => 'straight_line', 'reducing_balance' => 'reducing_balance',
+            'declining_balance' => 'reducing_balance', 'diminishing_balance' => 'reducing_balance', 'written_down_value' => 'reducing_balance',
+            'wdv' => 'reducing_balance', 'rb' => 'reducing_balance', 'db' => 'reducing_balance'][$method] ?? $method;
+        if (isset($fields['useful_life_years'])) {
+            if (! isset($fields['useful_life_months']) && is_numeric($fields['useful_life_years'])) {
+                $fields['useful_life_months'] = (string) (int) round((float) $fields['useful_life_years'] * 12);
+            }
+            unset($fields['useful_life_years']);
+        }
+        if (isset($fields['annual_rate'])) {
+            $rate = str_replace([' ', ','], '', (string) $fields['annual_rate']);
+            $percent = str_ends_with($rate, '%');
+            $rate = rtrim($rate, '%');
+            if (is_numeric($rate) && ($percent || (float) $rate >= 1)) {
+                $rate = bcdiv($rate, '100', 6);
+            }
+            $fields['annual_rate'] = $rate;
+        }
+        foreach (['acquired_on', 'depreciation_starts_on'] as $date) {
+            if (isset($fields[$date])) {
+                $fields[$date] = $this->ymd((string) $fields[$date]);
+            }
+        }
+        // Bought before the books began here: the old books' depreciation is the depreciation to date, so the
+        // monthly run starts after the conversion date (never charging those months twice).
+        $conversion = $this->current()->conversion_date?->format('Y-m-d');
+        if (! isset($fields['depreciation_starts_on']) && $conversion !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($fields['acquired_on'] ?? ''))
+            && $fields['acquired_on'] <= $conversion) {
+            $fields['depreciation_starts_on'] = (new \DateTimeImmutable($conversion))->modify('first day of next month')->format('Y-m-d');
+        }
+        // Accounts by code, the company's own (CLAUDE.md rule 4); the asset endpoint checks each is of the right kind.
+        // When empty: the first fixed asset account, the first contra asset coded after it (its accumulated
+        // depreciation, not an allowance for doubtful debts), the depreciation expense.
+        $assetCode = '';
+        $standard = [
+            'asset_account' => fn () => Account::query()->where(['is_active' => true, 'subtype' => 'fixed_asset'])->orderBy('code')->first(['id', 'code']),
+            'depreciation_account' => fn (string $after) => Account::query()->where(['is_active' => true, 'subtype' => 'contra_asset'])->orderBy('code')->get(['id', 'code'])
+                ->first(fn ($a) => strcmp(str_pad((string) $a->code, 12, '0', STR_PAD_LEFT), str_pad($after, 12, '0', STR_PAD_LEFT)) > 0),
+            'expense_account' => fn () => Account::query()->where(['is_active' => true, 'type' => 'expense', 'subtype' => 'depreciation'])->orderBy('code')->first(['id', 'code']),
+        ];
+        foreach ($standard as $field => $find) {
+            $code = trim((string) ($fields[$field] ?? ''));
+            unset($fields[$field]);
+            $account = $code === '' ? $find($assetCode) : Account::query()->where('code', $code)->first(['id', 'code']);
+            if ($field === 'asset_account') {
+                $assetCode = (string) ($account?->code ?? '');
+            }
+            $id = $account?->getKey();
+            if ($id === null) {
+                return [...$fields, 'error' => $code === ''
+                    ? 'Give the ' . str_replace('_', ' ', $field) . "'s code: the chart has no standard one."
+                    : "Account {$code} is not in the chart."];
+            }
+            $fields["{$field}_id"] = (string) $id;
+        }
 
         return $fields;
     }
