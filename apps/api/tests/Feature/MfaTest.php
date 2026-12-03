@@ -141,7 +141,7 @@ final class MfaTest extends TestCase
     {
         $owner = $this->createUser('Hana', 'hana@example.test', withAuthenticator: false);
         $this->actingAs($owner, 'sanctum');
-        $company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertCreated()->json('id');
         $headers = ['X-Company-Id' => $company];
 

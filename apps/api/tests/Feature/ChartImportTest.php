@@ -26,11 +26,11 @@ final class ChartImportTest extends TestCase
         parent::setUp();
         // Company B first, with an account code A's file will name: it must not be found from company A.
         $this->actingAs($this->createUser('Selam', 'selam@example.test'), 'sanctum');
-        $b = $this->postJson('/api/v1/companies', ['legal_name' => 'Blue Nile Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
+        $b = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Blue Nile Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
         $this->postJson('/api/v1/accounts', ['code' => '7777', 'name' => 'B only', 'type' => 'expense', 'kind' => 'operating'], ['X-Company-Id' => $b])->assertCreated();
 
         $this->actingAs($this->createUser('Hana', 'hana@example.test'), 'sanctum');
-        $this->company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertCreated()->json('id');
         $this->h = ['X-Company-Id' => $this->company];
     }

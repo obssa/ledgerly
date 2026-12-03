@@ -49,9 +49,9 @@ final class OnboardingDraftTest extends TestCase
         $this->as($token)->putJson('/api/v1/auth/onboarding-draft', ['legal_name' => str_repeat('x', 201)])->assertStatus(422);
 
         // Before the address is confirmed, what is wrong in the form is said first; then the link is asked for.
-        $this->as($token)->postJson('/api/v1/companies', ['country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $this->as($token)->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertStatus(422)->assertJsonValidationErrors('legal_name');
-        $this->as($token)->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee Export PLC', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $this->as($token)->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee Export PLC', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertForbidden()->assertJsonPath('type', 'EmailNotVerified');
         $this->assertNotNull($this->owner()->table('users')->where('id', $user->id)->value('onboarding_draft'));
 
@@ -59,7 +59,7 @@ final class OnboardingDraftTest extends TestCase
         $this->as($token)->postJson('/api/v1/auth/email/resend')->assertStatus(202);
         $link = Notification::sent($user, VerifyEmailAddress::class)->values()[0]->token;
         $this->postJson('/api/v1/auth/email/verify', ['token' => $link])->assertOk();
-        $this->as($token)->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee Export PLC', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $this->as($token)->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee Export PLC', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertCreated();
         $this->assertNull($this->owner()->table('users')->where('id', $user->id)->value('onboarding_draft'));
         $this->as($token)->getJson('/api/v1/auth/onboarding-draft')->assertExactJson(['draft' => []]);

@@ -27,7 +27,7 @@ trait CompanyFixtures
         $this->lastUser = $user;
         $this->actingAs($user, 'sanctum');
 
-        $company = $this->postJson('/api/v1/companies', ['legal_name' => $name, 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => $name, 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertCreated()->json('id');
         $h = ['X-Company-Id' => $company];
         $account = fn (string $key) => $this->owner()->table('accounts')->where(['company_id' => $company, 'system_key' => $key])->value('id');

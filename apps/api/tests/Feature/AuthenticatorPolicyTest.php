@@ -29,7 +29,7 @@ final class AuthenticatorPolicyTest extends TestCase
         parent::setUp();
         $this->ownerUser = $this->createUser('Hana', 'hana@example.test'); // with an authenticator
         $this->as($this->ownerUser);
-        $this->company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertCreated()->json('id');
     }
 
@@ -112,7 +112,7 @@ final class AuthenticatorPolicyTest extends TestCase
     public function test_one_company_s_choice_does_not_reach_another_company(): void
     {
         // Abebe is an admin without an authenticator in two companies; only the one that made it optional opens.
-        $other = $this->postJson('/api/v1/companies', ['legal_name' => 'Sheba Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $other = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Sheba Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertCreated()->json('id');
         $abebe = $this->member('admin', withAuthenticator: false);
         $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $other, 'user_id' => $abebe->getKey(), 'role' => 'admin']);
