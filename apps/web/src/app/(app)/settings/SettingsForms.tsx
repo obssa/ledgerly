@@ -549,7 +549,7 @@ export function DimensionsPanel({ settings, dimensions }: { settings: Settings; 
         <ActionForm action={add} state={added} pending={adding} className="mt-5 border-t border-line pt-4">
           <h3 className="mb-2 text-[15px] font-bold">Add</h3>
           <Message state={added} />
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
             <Select name="kind" label="Kind" defaultValue="location" required>
               {KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
             </Select>
@@ -662,7 +662,7 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
         {term && <span className="text-[13px] text-muted">{term.is_active ? describeTerm(term) : "Turned off"}</span>}
       </div>
       <Message state={state} />
-      <fieldset disabled={!manage} className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5">
+      <fieldset disabled={!manage} className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5">
         <legend className="sr-only">{term ? `Term ${term.name}` : "New term"}</legend>
         <TextField name="name" label="Name" defaultValue={term?.name ?? ""} required invalid={bad("name")} />
         <Select name="kind" label="Due" defaultValue={kind} required onChange={(v) => setKind(v as PaymentTerm["kind"])}>

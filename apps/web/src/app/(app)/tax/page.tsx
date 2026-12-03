@@ -48,7 +48,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
           {(centre.sheet.filed ?? []).length > 0 ? (
             <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
               Filed: {(centre.sheet.filed ?? []).map((f) => (
-                <Link key={f.id} href={`/tax/returns/${encodeURIComponent(f.id)}`} className="mr-2 underline">{f.period_start} to {f.period_end} (on <Dt v={f.filed_on} />)</Link>
+                <Link key={f.id} href={`/tax/returns/${encodeURIComponent(f.id)}`} className="mr-2 underline"><Dt v={f.period_start} /> to <Dt v={f.period_end} /> (on <Dt v={f.filed_on} />)</Link>
               ))}
             </p>
           ) : centre.sheet.can?.file ? (
@@ -100,7 +100,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
                   {centre.returns.map((r) => (
                     <tr key={r.id}>
                       <td><Link href={`/tax/returns/${encodeURIComponent(r.id)}`} className="font-semibold hover:underline">{r.kind === "vat" ? "VAT" : "Withholding"}</Link></td>
-                      <td className="num">{r.period_start} to {r.period_end}</td><td className="num"><Dt v={r.filed_on} /></td><td>{r.reference ?? ""}</td>
+                      <td className="num"><Dt v={r.period_start} /> to <Dt v={r.period_end} /></td><td className="num"><Dt v={r.filed_on} /></td><td>{r.reference ?? ""}</td>
                       <td className="num text-right">{formatAmount(r.net)}</td>
                       <td>{r.settled_on ? <Pill tone="good"><Dt v={r.settled_on} /></Pill> : <Pill tone="warn">Not yet</Pill>}</td>
                     </tr>
