@@ -127,7 +127,7 @@ final class RecordHistoryTest extends TestCase
 
         $this->assertSame($utc('journal_entries', 'posted_at', $this->c['entry']),
             $this->getJson("/api/v1/journal-entries/{$this->c['entry']}/history", $this->h)->assertOk()->json('created.at'));
-        $this->assertSame($utc('invoices', 'created_at', $this->c['invoice']),
+        $this->assertSame($utc('documents', 'created_at', $this->c['invoice']),
             $this->getJson("/api/v1/invoices/{$this->c['invoice']}/history", $this->h)->assertOk()->json('created.at'));
     }
 
