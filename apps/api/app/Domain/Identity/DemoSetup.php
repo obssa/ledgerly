@@ -87,6 +87,7 @@ final class DemoSetup
         $this->addStatement($db, $company, $say);
         $this->addPlans($db, $company, $say);
         $this->addOperations($db, $company, $say);
+        $this->addControls($db, $company, $say);
     }
 
     /**
@@ -527,6 +528,60 @@ final class DemoSetup
             $user->tokens()->where('name', 'demo-setup')->delete();
         }
         $say('Added the demo fixed asset, lease, delivery and goods received.');
+    }
+
+    /**
+     * The checks a bookkeeper runs: a hotel's payment made twice and refunded, the bank account reconciled to an early
+     * statement, last month's VAT return filed, and a large accrual waiting for someone else to approve it (journals above
+     * 500,000 need approval). Added once, keyed on the reconciliation.
+     */
+    private function addControls(ConnectionInterface $owner, string $company, callable $say): void
+    {
+        if ($owner->table('reconciliations')->where('company_id', $company)->exists()) {
+            return;
+        }
+        $user = $this->sampleUser($owner);
+        $this->token = $user->createToken('demo-setup', ['*'], now()->addMinutes(30))->plainTextToken;
+        $this->company = $company;
+
+        try {
+            $today = new DateTimeImmutable('today');
+            $day = $this->dayIn($today, (new FiscalCalendar('gregorian', 7))->yearContaining($today)['start']);
+            $accounts = collect($this->call('GET', 'accounts')['data']);
+            $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
+            $bank = $account('1100');
+
+            // The hotel paid an invoice twice; the second payment goes back to it.
+            $hotel = collect($this->call('GET', 'customers')['data'])->firstWhere('name', 'Sheger Grand Hotel')['id'];
+            $twice = $this->call('POST', 'payments-received', ['contact_id' => $hotel, 'account_id' => $bank, 'payment_date' => $day(0.62),
+                'method' => 'bank_transfer', 'reference' => 'SGH-TT-7781', 'currency' => 'ETB', 'amount' => '5000.00'])['id'];
+            $this->call('POST', 'refunds/customer', ['contact_id' => $hotel, 'account_id' => $bank, 'payment_date' => $day(0.64), 'method' => 'bank_transfer',
+                'reference' => 'Paid twice, returned', 'currency' => 'ETB', 'amount' => '5000.00', 'payment_id' => $twice]);
+
+            // The bank account reconciled to its statement of the first weeks: every entry to that day ticked.
+            $work = $this->call('POST', "bank-accounts/{$bank}/reconciliations", ['statement_date' => $day(0.35), 'ending_balance' => '0.00']);
+            $work = $this->call('PUT', "reconciliations/{$work['id']}", ['cleared' => array_column($work['lines'], 'journal_line_id')]);
+            $work = $this->call('PUT', "reconciliations/{$work['id']}", ['ending_balance' => $work['cleared_balance']]);
+            if ($work['difference'] === '0.00') {
+                $this->call('POST', "reconciliations/{$work['id']}/complete");
+            }
+
+            // Journals above 500,000 wait for someone else's approval: the year's audit fee, accrued.
+            $version = $this->call('GET', 'company')['version'];
+            $this->call('PUT', 'company', ['version' => $version, 'approval' => ['journal_above' => '500000.00']]);
+            $this->call('POST', 'journal-entries', ['date' => $day(0.9), 'memo' => "Audit fee for the year, accrued", 'lines' => [
+                ['account_id' => $account('6900'), 'debit' => '650000.00'],
+                ['account_id' => $account('2100'), 'credit' => '650000.00'],
+            ]]);
+
+            // Last month's VAT, filed with the revenue authority.
+            $month = $today->modify('first day of last month');
+            $this->call('POST', 'tax-returns', ['kind' => 'vat', 'period_start' => $month->format('Y-m-d'),
+                'period_end' => $month->modify('last day of this month')->format('Y-m-d'), 'filed_on' => $today->format('Y-m-d'), 'reference' => 'ERCA-VAT-'.$month->format('Ym')]);
+        } finally {
+            $user->tokens()->where('name', 'demo-setup')->delete();
+        }
+        $say('Added the demo refund, reconciliation, VAT return and journal awaiting approval.');
     }
 
     private function books(DateTimeImmutable $today, DateTimeImmutable $fiscalStart): void
