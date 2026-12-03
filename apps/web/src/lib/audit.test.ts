@@ -29,6 +29,15 @@ describe("changesOf", () => {
   });
 });
 
+describe("words for codes and statuses", () => {
+  it("names tax kinds by their letters and an issued order by its own word", () => {
+    expect(auditValue({ kind: "vat", period: "2026-10" })).toEqual(t("Kind: VAT, Period: 2026-10"));
+    expect(changesOf({ status: "draft" }, { status: "accepted" }, 8, "purchase_order")).toEqual([{ key: "status", label: "Status", from: t("Draft"), to: t("Issued") }]);
+    expect(changesOf(null, { status: "accepted" }, 8, "sales_order")[0].to).toEqual(t("Confirmed"));
+    expect(changesOf(null, { status: "accepted" }, 8, "quote")[0].to).toEqual(t("Accepted"));
+  });
+});
+
 describe("actionLabel", () => {
   it("reads an action as words", () => {
     expect(actionLabel("journal_reversed")).toBe("Journal reversed");
