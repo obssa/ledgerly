@@ -59,6 +59,7 @@ const note = (who, width, path, kind, detail) => {
   findings.push({ who, width, path, kind, detail: String(detail).slice(0, 400) });
 };
 const links = new Set();
+const unlinked = new Set();   // pages with an id reached by building their address, not by a link (an /edit, a /cheque)
 let axeChecked = 0;   // pages the accessibility rules ran on, so a clean report is known to be one   // every in-app address seen in a link, for the pages with an id
 
 /** Waits until the page is quiet; the time it took. */
@@ -131,6 +132,25 @@ async function visit(page, who, width, path, { axe = false, shot = true, collect
   const wide = await sideways(page).catch(() => null);
   if (wide) note(who, width, path, "sideways", `${wide.extra}px wider than the screen: ${wide.culprits.join("; ") || "nothing found sticking out"}`);
   if (landed === new URL(base + path).pathname && !(await page.locator("h1").count())) note(who, width, path, "no-heading", "no <h1> on the page");
+  // A page that streams can say "not found" with HTTP 200 (a menu link to /inventory/bin-card did, 3 Dec 2026).
+  // Built without a link (a cheque page of a payment that was not a cheque): only worth knowing, unless linked.
+  if (await page.getByText("This page could not be found").count()) note(who, width, path, unlinked.has(path) ? "not-found-unlinked" : "not-found", "the page says it could not be found");
+  // What a person should never read: a date the computer's way (2026-11-30) or an internal id, in the page's text
+  // (not in fields, links or hidden parts).
+  const raw = await page.evaluate(() => {
+    const main = document.querySelector("main") ?? document.body;
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    const dates = new Set(); const ids = new Set();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!el || el.closest("script,style,input,textarea,select,option,.sr-only,[hidden]") || !el.getClientRects().length) continue;
+      for (const m of n.textContent.matchAll(/\b(?:19|20)\d\d-\d\d-\d\d\b/g)) dates.add(m[0]);
+      for (const m of n.textContent.matchAll(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi)) ids.add(m[0]);
+    }
+    return { dates: [...dates].slice(0, 3), ids: [...ids].slice(0, 2) };
+  }).catch(() => ({ dates: [], ids: [] }));
+  if (raw.dates.length) note(who, width, path, "raw-date", `dates not in the company's format: ${raw.dates.join(", ")}`);
+  if (raw.ids.length) note(who, width, path, "raw-id", `internal ids shown: ${raw.ids.join(", ")}`);
 
   if (axe && landed === new URL(base + path).pathname) {
     try {
@@ -172,7 +192,11 @@ function resolve(pattern) {
   for (let cut = parts.length - 1; cut > 1; cut--) {
     if (!parts.slice(cut).every((s) => !s.startsWith("["))) continue;
     const head = resolve(parts.slice(0, cut).join("/"));
-    if (head) return [head, ...parts.slice(cut)].join("/");
+    if (head) {
+      const built = [head, ...parts.slice(cut)].join("/");
+      unlinked.add(built);
+      return built;
+    }
   }
   return null;
 }
@@ -232,7 +256,7 @@ for (const [width, viewport] of [["laptop", laptop], ["phone", phone]]) {
 await browser.close();
 
 // ---------- the report ----------
-const GATE = new Set(["page-error", "error-page", "http-error", "did-not-open", "sideways", "a11y-serious", "a11y-critical"]);
+const GATE = new Set(["page-error", "error-page", "http-error", "did-not-open", "not-found", "sideways", "a11y-serious", "a11y-critical"]);
 const byKind = Object.entries(findings.reduce((m, f) => ({ ...m, [f.kind]: (m[f.kind] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
 const slowest = [...visits].sort((a, b) => b.ms - a.ms).slice(0, 15);
 const md = [

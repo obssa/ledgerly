@@ -15,8 +15,8 @@ export default async function NewSupplierCreditPage({ params }: PageProps<"/bill
   return (
     <>
       <PageTitle
-        crumbs={<><Link href={`/bills/${encodeURIComponent(bill.id)}`} className="hover:underline">Bill <span className="num">{bill.number}</span></Link> › Supplier credit</>}
-        title={<>Supplier credit for <span className="num">{bill.number}</span></>}
+        crumbs={[<Link key="up" href={`/bills/${encodeURIComponent(bill.id)}`} className="hover:underline">Bill <span className="num">{bill.reference ?? bill.number}</span></Link>, "Supplier credit"]}
+        title={<>Supplier credit for <span className="num">{bill.reference ?? bill.number}</span></>}
       />
       {["posted", "part_paid", "paid"].includes(bill.status) ? (
         <CreditNoteForm invoice={bill} taxRates={options.taxRates} tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}

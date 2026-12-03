@@ -27,8 +27,8 @@ export default async function StatementPage({ params, searchParams }: PageProps<
   return (
     <>
       <PageTitle
-        crumbs={<><Link href={`/banking/${encodeURIComponent(id)}`} className="hover:underline">
-          <span className="num">{lines.account.code}</span> {lines.account.name}</Link> › Statement</>}
+        crumbs={[<Link key="up" href={`/banking/${encodeURIComponent(id)}`} className="hover:underline">
+          <span className="num">{lines.account.code}</span> {lines.account.name}</Link>, "Statement"]}
         title="Statement"
       />
       <AccountTabs id={id} current="statement" kind={lines.account.kind} />
