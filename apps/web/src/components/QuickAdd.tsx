@@ -16,7 +16,7 @@ import type { AccountOption, ContactOption, ItemOption } from "@/lib/options";
 export const ADD_NEW = "__add_new__";
 
 /**
- * QuickBooks' "+ Add new": a small dialog over the form that adds what is missing and hands it back, chosen.
+ * The "+ Add new": a small dialog over the form that adds what is missing and hands it back, chosen.
  * It is rendered at the end of the page, not inside the document's form (a form cannot hold another form), and its
  * submit stops here so the document is not saved with it.
  */
@@ -179,7 +179,7 @@ const byCode = (a: AccountOption, b: AccountOption) => a.code.localeCompare(b.co
 export const withAccount = (list: AccountOption[], added: AccountOption) => [...list.filter((a) => a.id !== added.id), added].sort(byCode);
 
 /**
- * A new account, QuickBooks' "+ Add new" in an account list: its name, its kind (income on a sales form; expense,
+ * A new account, the "+ Add new" in an account list: its name, its kind (income on a sales form; expense,
  * cost of sales or asset on a purchase form) and its code, the next free one unless typed. The rest (the account it
  * sits under) on the chart of accounts.
  */
@@ -210,7 +210,7 @@ export function AddAccount({ choices, onAdded, onClose }: {
 }
 
 /**
- * An account list with QuickBooks' "+ Add new" at its top: the new account joins the list and is chosen. For forms
+ * An account list with the "+ Add new" at its top: the new account joins the list and is chosen. For forms
  * whose fields are read when they are sent; a document's lines keep their own state and use AddAccount directly.
  */
 export function AccountSelect({ id, name, label, accounts, defaultValue = "", choices, none, canAdd = true, required, invalid, hint, onAdded, className }: {
@@ -249,7 +249,7 @@ export function AccountSelect({ id, name, label, accounts, defaultValue = "", ch
 export const withDimension = (list: DimensionOption[], added: DimensionOption) =>
   [...list.filter((d) => d.id !== added.id), added].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 
-/** QuickBooks' "+ Add new" in a class or location list: its name, and a code made from it unless typed. */
+/** The "+ Add new" in a class or location list: its name, and a code made from it unless typed. */
 export function AddDimension({ kind, onAdded, onClose }: { kind: DimensionKind; onAdded: (d: DimensionOption) => void; onClose: () => void }) {
   const [state, setState] = useState<Added<DimensionOption>>();
   const [pending, start] = useTransition();
@@ -271,7 +271,7 @@ export function AddDimension({ kind, onAdded, onClose }: { kind: DimensionKind; 
 }
 
 /**
- * A class or location list with QuickBooks' "+ Add new": the new one joins the list and is chosen. For a document's
+ * A class or location list with the "+ Add new": the new one joins the list and is chosen. For a document's
  * header (one to each transaction); per-line lists keep their own state and use AddDimension.
  */
 export function DimensionSelect({ id, name, kind, options, defaultValue = "", canAdd = true, invalid, onAdded }: {

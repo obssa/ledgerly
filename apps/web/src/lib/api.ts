@@ -65,7 +65,7 @@ export interface CompanySettings {
   authenticator?: AuthenticatorPolicy;
   /** 110: the default Amounts are of new documents. */
   amounts_are?: TaxMode;
-  /** 111: QuickBooks' Customize. */
+  /** 111: Customize. */
   form_content?: FormContent;
   /** Interest on late payment (079): an annual rate and the income account it goes to. */
   late_interest?: { rate: string | null; account_id: string | null };
@@ -129,7 +129,7 @@ export interface OpeningDocument {
   status: string;
 }
 
-/** QuickBooks' Create statements: the kind, the period and who. */
+/** Create statements: the kind, the period and who. */
 export type StatementType = "balance_forward" | "open_item" | "transaction";
 export interface StatementsQuery { type?: StatementType; from?: string; to?: string; contact_id?: string; who?: "balance" | "overdue" | "all" }
 export interface ContactStatementLine {
@@ -142,7 +142,7 @@ export interface ContactStatements {
     ageing: Record<string, string>; lines: ContactStatementLine[] }[];
 }
 
-/** QuickBooks' Customize (111): what the sales and purchase forms show, how classes and locations are tracked, custom fields. */
+/** Customize (111): what the sales and purchase forms show, how classes and locations are tracked, custom fields. */
 export interface FormContent {
   sales: Record<FormField, boolean>;
   purchases: Record<FormField, boolean>;
@@ -152,10 +152,10 @@ export interface FormContent {
 }
 export type FormField = "service_date" | "sku" | "shipping" | "email_cc_bcc" | "message_on_statement" | "discount" | "deposit" | "tags" | "attachments" | "line_account";
 
-/** QuickBooks' Amounts are (110): exclusive of tax, inclusive of tax, or out of scope of tax. */
+/** Amounts are (110): exclusive of tax, inclusive of tax, or out of scope of tax. */
 export type TaxMode = "exclusive" | "inclusive" | "out_of_scope";
 
-/** QuickBooks' Terms (109): days ("Net 30"), or a day of the month ("Due end of month" is day 31, the last). */
+/** The Terms (109): days ("Net 30"), or a day of the month ("Due end of month" is day 31, the last). */
 export interface PaymentTerm {
   id: string;
   name: string;
@@ -177,7 +177,7 @@ export interface Numbering {
   /** Mirrors date_part: whether the counter restarts each fiscal year. */
   include_year: boolean;
   padding: number;
-  /** QuickBooks' Custom transaction numbers: a person may type their own number instead of the next one. */
+  /** Custom transaction numbers: a person may type their own number instead of the next one. */
   allow_custom?: boolean;
   next_number: string;
 }
@@ -210,7 +210,7 @@ export interface Customer {
   website?: string | null;
   currency: string | null;
   payment_terms_days: number;
-  /** 109: their usual term (QuickBooks' Terms); the days follow it. */
+  /** 109: their usual term (Terms); the days follow it. */
   payment_terms_id?: string | null;
   credit_limit: string | null;
   /** 080: the price list (customer group) they buy at. */
@@ -357,7 +357,7 @@ export interface ReconciliationLine {
   date: string;
   entry: number;
   source_type: string;
-  /** The transaction's type and its own number (invoice no., payment reference), as QuickBooks shows them. */
+  /** The transaction's type and its own number (invoice no., payment reference). */
   type?: string;
   number?: string | null;
   memo: string | null;
@@ -1260,7 +1260,7 @@ export interface PaymentReceived {
 export type ListQuery = { from?: string; to?: string; cursor?: string; search?: string };
 export type ListCursor = { next_cursor?: string | null; prev_cursor?: string | null };
 
-/** The ageing periods as query fields (only when not QuickBooks' standard 30 days, four periods). */
+/** The ageing periods as query fields (only when not the standard 30 days, four periods). */
 const ageingQuery = (p: { interval?: number; periods?: number }) =>
   ({ ...(p.interval && p.interval !== 30 ? { interval: String(p.interval) } : {}), ...(p.periods && p.periods !== 4 ? { periods: String(p.periods) } : {}) });
 
@@ -1307,7 +1307,7 @@ export type LedgerLine = { line_id: string; date: string; entry_id: string; entr
   /** An account kept in another currency: its running balance in that currency. */
   foreign_balance?: string };
 
-/** GET /reports/journal: every entry of a period with its lines (QuickBooks' Journal), each line on its account. */
+/** GET /reports/journal: every entry of a period with its lines (Journal), each line on its account. */
 export interface JournalReport {
   from: string | null;
   to: string | null;
@@ -1409,7 +1409,7 @@ export interface ProfitAndLossRow {
   previous: string | null;
 }
 
-/** GET /reports/profit-and-loss/columns: the profit and loss with QuickBooks' "Display columns by". */
+/** GET /reports/profit-and-loss/columns: the profit and loss with the "Display columns by". */
 export type PnlColumnsBy = "period" | "contact" | "location" | "class" | "project";
 export interface ProfitAndLossColumns {
   from: string; to: string; by: PnlColumnsBy; currency: string;
@@ -2047,7 +2047,7 @@ export const ledgerly = {
     api<TransactionReportData>("reports/transactions", { ...ctx, query: q }),
   arAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
     api<ArAgeing>("reports/ar-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
-  /** QuickBooks' Create statements: customers' or suppliers' statements for a period. */
+  /** Create statements: customers' or suppliers' statements for a period. */
   contactStatements: (side: "customer" | "supplier", q: StatementsQuery, ctx: RequestOptions) =>
     api<ContactStatements>(`${side}-statements`, { ...ctx, query: { ...q } as Record<string, string | undefined> }),
   emailStatements: (body: StatementsQuery & { contact_ids: string[]; note?: string }, ctx: RequestOptions) =>
@@ -2346,7 +2346,7 @@ export const ledgerly = {
   deleteSavedReport: (id: string, ctx: RequestOptions) => api<{ removed: boolean }>(`saved-reports/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
   recordExport: (body: Record<string, unknown>, ctx: RequestOptions) => api<{ recorded: boolean; at: string }>("reports/exports", { ...ctx, method: "POST", body }),
   profitByDimension: (q: { kind: string; from?: string; to?: string }, ctx: RequestOptions) => api<ProfitByDimension>("reports/profit-by-dimension", { ...ctx, query: q }),
-  /** QuickBooks' Budgeting (119): the budgets, the fiscal years one may be made for, and whether this person keeps them. */
+  /** Budgeting (119): the budgets, the fiscal years one may be made for, and whether this person keeps them. */
   budgets: (ctx: RequestOptions) => api<{ data: BudgetSummary[]; years: FiscalYearOption[]; can: { manage: boolean } }>("budgets", ctx),
   budget: (id: string, ctx: RequestOptions) => api<Budget>(`budgets/${encodeURIComponent(id)}`, ctx),
   createBudget: (body: { name: string; fiscal_year_start: string; subdivide?: BudgetSubdivide; prefill?: "none" | "actuals" | "budget"; from_budget_id?: string }, ctx: RequestOptions) =>
@@ -2385,7 +2385,7 @@ export interface UnrealizedGains {
 /** A supplier's bill number checked as it is typed: free, or taken by another of the supplier's bills (118). */
 export type BillReferenceCheck = { free: boolean; suggestion: string | null; message: string | null };
 
-/** 119: how a budget is subdivided, as QuickBooks offers (one budget per location, class or project). */
+/** 119: how a budget is subdivided (one budget per location, class or project). */
 export type BudgetSubdivide = "none" | "location" | "class" | "project";
 /** A fiscal year a budget may be for: its first and last day, and its name in the company's calendar ("2026/27"). */
 export type FiscalYearOption = { start: string; end: string; label: string };
@@ -2398,7 +2398,7 @@ export type Budget = {
   lines: { account_id: string; dimension_id: string | null; amounts: (string | null)[] }[];
   can: { manage: boolean };
 };
-/** QuickBooks' four figures: actual, budget, over budget (actual less budget) and % of budget (null without a budget). */
+/** The four figures: actual, budget, over budget (actual less budget) and % of budget (null without a budget). */
 export type BudgetCell = { actual: string; budget: string; over: string; pct: string | null };
 export type BudgetRow = { cells: BudgetCell[]; total: BudgetCell };
 export type BudgetVsActuals = {

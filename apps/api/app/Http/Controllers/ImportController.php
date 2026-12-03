@@ -37,7 +37,7 @@ final class ImportController extends Controller
 
     /** The headings each kind reads (lower case, spaces as underscores), with a few common other names. */
     private const COLUMNS = [
-        // 096: with the headings of QuickBooks, Sage and Tally exports as well.
+        // 096: with the headings other accounting systems export as well.
         'customers' => ['customer' => 'name', 'customer_name' => 'name', 'display_name' => 'name', 'full_name' => 'name', 'company_name' => 'name', 'ledger_name' => 'name', 'phone_number' => 'phone', 'telephone' => 'phone', 'mobile' => 'phone', 'e_mail' => 'email', 'email_address' => 'email', 'tax_registration_number' => 'tax_id', 'tax_number' => 'tax_id', 'vat_reg_no' => 'tax_id', 'vat_registration_number' => 'tax_id', 'vat_number' => 'tax_id', 'billing_address' => 'address.line1', 'billing_street' => 'address.line1', 'billing_city' => 'address.city', 'billing_state' => 'address.region', 'billing_zip' => 'address.postal_code', 'street1' => 'address.line1', 'street2' => 'address.line2', 'town' => 'address.city', 'county' => 'address.region', 'state' => 'address.region', 'post_code' => 'address.postal_code', 'postcode' => 'address.postal_code', 'pin_code' => 'address.postal_code', 'payment_terms' => 'payment_terms_days', 'credit_terms' => 'payment_terms_days', 'name' => 'name', 'tax_id' => 'tax_id', 'tin' => 'tax_id', 'email' => 'email', 'phone' => 'phone', 'website' => 'website',
             'currency' => 'currency', 'payment_terms_days' => 'payment_terms_days', 'terms' => 'payment_terms_days', 'credit_limit' => 'credit_limit',
             'notes' => 'notes', 'address' => 'address.line1', 'address_line1' => 'address.line1', 'address_line2' => 'address.line2',
@@ -91,17 +91,17 @@ final class ImportController extends Controller
      * @var array<string, array{0: ?string, 1: ?string, 2?: string}>
      */
     private const FOREIGN_TYPES = [
-        // QuickBooks
+        // Account types as one common export names them
         'bank' => [null, null, 'a bank account: open it under Banking'], 'accounts_receivable_(a/r)' => [null, null, 'the receivable: Evenbooks keeps one, from invoices'],
         'accounts_receivable' => [null, null, 'the receivable: Evenbooks keeps one, from invoices'], 'other_current_assets' => ['asset', null], 'fixed_assets' => ['asset', 'fixed_asset'],
         'other_assets' => ['asset', null], 'accounts_payable_(a/p)' => [null, null, 'the payable: Evenbooks keeps one, from bills'],
         'accounts_payable' => [null, null, 'the payable: Evenbooks keeps one, from bills'], 'credit_card' => ['liability', null], 'other_current_liabilities' => ['liability', null],
         'long_term_liabilities' => ['liability', 'loan'], 'other_income' => ['income', 'other_income'], 'cost_of_goods_sold' => ['expense', 'cogs'],
         'other_expense' => ['expense', 'operating'],
-        // Sage
+        // Another common set (nominal ledger categories)
         'purchases' => ['expense', 'cogs'], 'direct_expenses' => ['expense', 'cogs'], 'overheads' => ['expense', 'operating'], 'current_assets' => ['asset', null],
         'current_liabilities' => ['liability', null], 'capital_&_reserves' => ['equity', null], 'cost_of_sales' => ['expense', 'cogs'],
-        // Tally groups
+        // Account groups, for systems that file ledgers under groups
         'bank_accounts' => [null, null, 'a bank account: open it under Banking'], 'bank_od_a/c' => [null, null, 'a bank account: open it under Banking'],
         'cash_in_hand' => [null, null, 'a cash account: open it under Banking'], 'sundry_debtors' => [null, null, 'a customer: import it as a customer'],
         'sundry_creditors' => [null, null, 'a supplier: import it as a supplier'], 'investments' => ['asset', null], 'deposits_(asset)' => ['asset', 'deposit'],
@@ -166,7 +166,7 @@ final class ImportController extends Controller
                     data_set($fields, $field, $field === 'type' ? strtolower(str_replace([' ', '-'], '_', $value)) : $value);
                 }
                 if ($kind === 'items' && isset($fields['type'])) {
-                    // 096: QuickBooks' Non-inventory and Inventory, Sage's Stock and Non-stock, Tally's stock items.
+                    // 096: the item types other systems export (Non-inventory and Inventory, Stock and Non-stock, stock items).
                     $fields['type'] = ['non_inventory' => 'non_inventory', 'noninventory' => 'non_inventory', 'non_stock' => 'non_inventory', 'stock' => 'inventory',
                         'stock_item' => 'inventory', 'inventory_part' => 'inventory', 'inventory' => 'inventory', 'service' => 'service', 'services' => 'service',
                         'bundle' => 'bundle', 'group' => 'bundle'][$fields['type']] ?? $fields['type'];

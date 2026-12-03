@@ -8,7 +8,7 @@ use App\Domain\Tenancy\Models\Company;
 use Illuminate\Validation\Rule;
 
 /**
- * What the invoice and bill forms show (QuickBooks' Customize: Sales form content, Purchase form content), kept in the
+ * What the invoice and bill forms show (Customize: Sales form content, Purchase form content), kept in the
  * company's settings. Each field group is on or off for sales documents and for purchase documents; classes and
  * locations are tracked off, one per transaction, or one per line; up to three custom fields, each for sales, purchases
  * or both, printed or not. The API reads the same settings when it saves, so a field turned off is not stored.
@@ -26,7 +26,7 @@ final class FormContent
         'deposit' => false,               // a deposit received with the invoice
         'tags' => true,
         'attachments' => true,
-        // QuickBooks' sales forms have no account column (the product says where its income goes); on, each line shows it.
+        // The sales forms have no account column (the product says where its income goes); on, each line shows it.
         'line_account' => false,
     ];
 

@@ -9,7 +9,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' report filter by class (and location): two invoices, one to the Retail class (1,000.00) and one with no
+ * The report filter by class (and location): two invoices, one to the Retail class (1,000.00) and one with no
  * class (500.00). Filtered by Retail, the profit and loss, trial balance, journal, sales analysis, AR ageing and the
  * invoice list show the Retail one only; the balance sheet says it is filtered. Another company's class, or a location
  * given as a class, is refused.

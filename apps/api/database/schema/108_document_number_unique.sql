@@ -1,4 +1,4 @@
--- 108: document numbers as QuickBooks gives them. A document takes its number when it is saved, the next in the
+-- 108: document numbers. A document takes its number when it is saved, the next in the
 -- sequence unless the person types their own ("Custom transaction numbers", allowed per type, on by default). A number
 -- is unique per company and kind of document whatever its letter case (INV-1 and inv-1 are the same number), and the
 -- sequence skips any number already typed (DocumentNumbers::take), so it never runs into one.

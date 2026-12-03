@@ -2,7 +2,7 @@ import type { Cell } from "./csv";
 import { formatDay, type DateWords } from "./periods";
 
 /**
- * What every report says about itself, as QuickBooks' report header and footer do: whose books (company name, and the
+ * What every report says about itself: whose books (company name, and the
  * legal name when it differs), which report, which period or date, any filter narrowing it; and at the foot the basis,
  * the currency, and when it was prepared. Not by whom: who ran or exported a report is in the audit log, and a
  * printout passed around should not carry a person's name. The screen, the printout and the CSV/Excel files say the same.
@@ -30,8 +30,8 @@ export function zoneLabel(now: Date, timeZone: string): string {
 
 /**
  * "Prepared Wednesday, 26 November 2026, 10:15:09 East Africa Time (GMT+03:00)" in the company's time zone and
- * calendar, to the second, with the zone named so a printout read elsewhere is not misread (QuickBooks puts the same
- * at the foot of its reports).
+ * calendar, to the second, with the zone named so a printout read elsewhere is not misread (the usual
+ * line at the foot of a report).
  */
 export function preparedLabel(now: Date, timeZone: string, calendar: DateWords): string {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", weekday: "long", hour12: false })

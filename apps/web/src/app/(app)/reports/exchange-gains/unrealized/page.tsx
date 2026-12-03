@@ -13,7 +13,7 @@ const KIND: Record<string, string> = { account: "Bank or wallet", invoice: "Invo
   customer_credit: "Customer credit not yet applied", supplier_advance: "Advance to a supplier not yet applied" };
 
 /**
- * QuickBooks' Unrealized Gains and Losses: at a date, every open foreign item (a foreign bank or wallet balance, an open
+ * The Unrealized Gains and Losses: at a date, every open foreign item (a foreign bank or wallet balance, an open
  * invoice, credit note, bill or supplier credit, a payment not yet applied), its value in the books, its value at that
  * day's rate, and the difference. Nothing is posted here: Revalue foreign balances books it at a month end.
  */

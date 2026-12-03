@@ -7,7 +7,7 @@ namespace App\Domain\Ledger;
 use Illuminate\Database\Query\Builder;
 
 /**
- * A journal entry's own reference, as a QuickBooks register shows it: the transaction's type (Invoice, Payment,
+ * A journal entry's own reference, as a register shows it: the transaction's type (Invoice, Payment,
  * Expense …) and its number (the document's number, or the payment's reference). The entry number is internal.
  */
 final class EntryReference

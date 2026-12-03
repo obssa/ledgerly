@@ -14,7 +14,7 @@ import { ExportLink, ReportsNav } from "../ReportsNav";
 export const metadata = { title: "Realized gains and losses" };
 
 /**
- * QuickBooks' Realized Gains and Losses: every exchange difference booked when foreign money actually moved (a payment
+ * The Realized Gains and Losses: every exchange difference booked when foreign money actually moved (a payment
  * at a rate other than its invoice's or bill's, a credit applied later, a refund, a write-off, a currency transfer), with
  * its transaction. A gain is positive; month-end revaluations are unrealized and left out.
  */

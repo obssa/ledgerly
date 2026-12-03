@@ -3,7 +3,7 @@ import type { InvoiceOptions } from "@/lib/data";
 
 /*
  * What a document form needs of a customer, a supplier or a product or service. The server builds the form's lists
- * with these, and QuickBooks' "+ Add new" (quick-add.ts) builds the one it has just added the same way, so a contact
+ * with these, and the "+ Add new" (quick-add.ts) builds the one it has just added the same way, so a contact
  * or product added from the form behaves exactly as one that was already in the list.
  */
 

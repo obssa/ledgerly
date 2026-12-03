@@ -23,7 +23,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
        
         title={<>{customer.name} {!customer.is_active && <Pill>Archived</Pill>}</>}
         actions={<>
-          {/* QuickBooks' New transaction, on the customer: the forms open with this customer chosen. */}
+          {/* New transaction, on the customer: the forms open with this customer chosen. */}
           {!customer.demo && customer.is_active && <>
             <Link href={`/invoices/new?customer=${encodeURIComponent(customer.id)}`} className="btn btn-primary">New invoice</Link>
             <Link href={`/payments/new?customer=${encodeURIComponent(customer.id)}`} className="btn">Receive payment</Link>

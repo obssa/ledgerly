@@ -6,7 +6,7 @@ import { Card } from "@/components/ui";
 import { renumberDocument } from "@/app/(app)/renumber-actions";
 
 /**
- * QuickBooks lets a posted document take another number. Here a posted invoice or credit note changes its number, and a
+ * Another number for a posted document. A posted invoice or credit note changes its number, and a
  * bill or supplier credit the supplier's number (its Bill no.), with a reason; the number before stays in the history.
  * Closed until asked for, so it is never changed by accident.
  */

@@ -9,7 +9,7 @@ import { BooksForm, CurrenciesPanel, PeriodLockForm } from "../SettingsForms";
 export const metadata = { title: "Accounting settings" };
 
 /**
- * Settings, Accounting tab (QuickBooks: Advanced, Accounting and Currency): the foundation of the books, dates, tax
+ * Settings, Accounting tab (Advanced, Accounting and Currency): the foundation of the books, dates, tax
  * defaults and approval limits; the fiscal year; closed periods; foreign currencies and their rates.
  */
 export default async function AccountingSettingsPage() {

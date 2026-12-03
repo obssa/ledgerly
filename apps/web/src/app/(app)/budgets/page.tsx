@@ -9,7 +9,7 @@ export const metadata = { title: "Budgets" };
 
 const BY: Record<string, string> = { none: "—", location: "Location", class: "Class", project: "Project" };
 
-/** QuickBooks' Budgeting (119): the company's budgets, a new one, and Budget vs Actuals for each. */
+/** Budgeting (119): the company's budgets, a new one, and Budget vs Actuals for each. */
 export default async function BudgetsPage() {
   const b = await getBudgets();
   return (

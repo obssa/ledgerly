@@ -8,7 +8,7 @@ use App\Domain\Tenancy\Models\BelongsToCompany;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/** A term from QuickBooks' Terms list (109): days, or a day of the month. Turned off, never deleted. */
+/** A term from the Terms list (109): days, or a day of the month. Turned off, never deleted. */
 class PaymentTerm extends Model
 {
     use BelongsToCompany;

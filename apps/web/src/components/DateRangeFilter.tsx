@@ -17,7 +17,7 @@ function Kept({ keep, fields = [] }: { keep?: Keep; fields?: string[] }) {
 }
 
 /**
- * The report period, as QuickBooks offers it: a preset (All dates, This month to date, Last fiscal year, Since 30
+ * The report period: a preset (All dates, This month to date, Last fiscal year, Since 30
  * days ago …) or Custom dates. Picking a preset fills its dates, typing a date makes it Custom (components/PeriodForm);
  * underneath a plain GET form, so it works without JavaScript; `shown` tells the server which preset the page was
  * showing, so typed dates count as Custom and a newly picked preset wins (lib/periodParams.ts).

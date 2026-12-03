@@ -7,7 +7,7 @@ namespace App\Notifications;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** A customer's statement by email (QuickBooks: Create statements, Send): the period, each line, what they owe. */
+/** A customer's statement by email (Create statements, Send): the period, each line, what they owe. */
 final class StatementSent extends Notification
 {
     /** @param list<array{date: string, reference: string, amount: string, balance: ?string}> $lines */

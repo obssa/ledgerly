@@ -60,7 +60,7 @@ final class RecordRefund
             if ($account === null || ! in_array($account->subtype, self::MONEY_SUBTYPES, true)) {
                 throw ValidationException::withMessages(['account_id' => ['Choose a bank, cash or mobile-money account of this company.']]);
             }
-            // An account in the payment's currency, or in the company's with what it moved (107, QuickBooks).
+            // An account in the payment's currency, or in the company's with what it moved (107).
             $moved = PaymentAccount::amountMoved($account, $company, $currency, $data['account_amount'] ?? null);
             $amount = Money::of($data['amount'], $currency);
             $fee = Money::of($data['fee'] ?? '0', $currency);

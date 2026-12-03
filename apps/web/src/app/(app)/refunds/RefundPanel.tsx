@@ -23,7 +23,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
   const [state, action, pending] = useActionState(recordRefund, undefined);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
-  // A birr account for a dollar refund (QuickBooks): what it moved, in birr; each side at its own rate.
+  // A birr account for a dollar refund: what it moved, in birr; each side at its own rate.
   const cross = Boolean(account?.currency && account.currency !== currency);
   const today = todayIn();
   const out = side === "customer";

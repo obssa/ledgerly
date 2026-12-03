@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * QuickBooks' report filter by class and location: one class and one location at most, each one of the company's own
+ * The report filter by class and location: one class and one location at most, each one of the company's own
  * of the right kind (loaded through the company-scoped model). The SQL takes the values as bindings; the column names
  * come from this class's fixed list, never from the request (CLAUDE.md, security rule 1).
  */

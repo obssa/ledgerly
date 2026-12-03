@@ -22,7 +22,7 @@ export const STATEMENT_TYPES: { value: StatementType; label: string; note: strin
 const BUCKET_LABEL = (b: string) => (b === "current" ? "Current" : b.replace(/^days_(\d+)_(\d+)$/, "$1–$2 days").replace(/^days_(\d+)_plus$/, "Over $1 days").replace(/^over_(\d+)$/, "Over $1 days"));
 
 /**
- * QuickBooks' Create statements, in Sales (customers) and Purchases (suppliers): choose the customer (or everyone with a
+ * Create statements, in Sales (customers) and Purchases (suppliers): choose the customer (or everyone with a
  * balance, everyone overdue, or everyone), the kind of statement and the period; each statement follows, with its
  * ageing at the end of the period, one to a printed page. Customers' statements are sent by email from here.
  */

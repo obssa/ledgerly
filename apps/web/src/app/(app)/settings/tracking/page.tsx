@@ -6,7 +6,7 @@ import { DimensionsPanel } from "../SettingsForms";
 export const metadata = { title: "Tracking" };
 
 /**
- * Settings, Tracking tab (QuickBooks: Advanced, Categories, and Projects): the branches, departments and projects
+ * Settings, Tracking tab (Advanced, Categories, and Projects): the branches, departments and projects
  * transactions are tagged with, so reports can be cut by them.
  */
 export default async function TrackingSettingsPage() {

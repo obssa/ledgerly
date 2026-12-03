@@ -33,7 +33,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
   if (!e) notFound();
   const from = sourceHref(e);
   const dims = (l: JournalDetail["lines"][number]) => [l.location, l.class, l.project].filter(Boolean).join(" · ");
-  // QuickBooks' Foreign debit and Foreign credit: each line in the entry's own currency, beside the company's.
+  // The Foreign debit and Foreign credit: each line in the entry's own currency, beside the company's.
   const base = (await getCurrencies()).base_currency;
   const foreign = e.currency !== base;
   const side = (v: string) => (v === "" ? "" : formatAmount(v));

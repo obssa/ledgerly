@@ -2,7 +2,7 @@ import { daysInMonth as ethDaysInMonth, ETHIOPIAN_MONTHS, fromGregorian, toGrego
 import type { DateFormat } from "./dates";
 
 /**
- * Report periods, as QuickBooks offers them ("Report period": All dates, Today, This month to date, Last fiscal
+ * Report periods ("Report period": All dates, Today, This month to date, Last fiscal
  * year, Since 30 days ago …), worked out in the company's own calendar. A Gregorian company's months are January to
  * December; an Ethiopian-calendar company's months are Meskerem to Nehase, Pagume counted with Nehase (as the fiscal
  * periods are, app/Support/FiscalCalendar.php), its year runs from Meskerem 1 and its quarters are three of its months.
@@ -304,7 +304,7 @@ export function wholePeriodLabel(range: { from: string; to: string }, cal: Calen
 /** Presets with both ends: for reports that need a start and an end (ratios over a number of days). */
 export const CLOSED_RANGE_PRESETS: readonly RangePreset[] = RANGE_PRESETS.map((p) => p.key).filter((k) => k !== "all" && !k.startsWith("since_"));
 
-// ---- Columns of a period (QuickBooks' "Display columns by") ---------------------------------------------------------
+// ---- Columns of a period ("Display columns by") ---------------------------------------------------------
 
 export type SplitUnit = "month" | "quarter" | "year";
 

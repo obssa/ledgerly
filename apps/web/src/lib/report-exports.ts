@@ -17,7 +17,7 @@ import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
 
-/** QuickBooks' Filter as the page had it: a class and a location (the export route checks each is an id). */
+/** The Filter as the page had it: a class and a location (the export route checks each is an id). */
 const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.class_id ? { class_id: p.class_id } : {}), ...(p.location_id ? { location_id: p.location_id } : {}) });
 
 /*

@@ -11,7 +11,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Module 10 (119): budgets, as QuickBooks' Budgeting, and Budget vs Actuals. The company's fiscal year runs July to
+ * Module 10 (119): budgets, and Budget vs Actuals. The company's fiscal year runs July to
  * June (Gregorian), so November 2026 is period 5 of 2026/27. A budget for the year plans 1,200.00 of sales and 500.00
  * of rent in November; the fixtures posted that month's sales and rent, which the report sets beside it, and the totals
  * match the profit and loss. A budget for the next year pre-filled from this year's actual figures, and a copy of the

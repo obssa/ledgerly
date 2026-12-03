@@ -37,7 +37,7 @@ final class SavedReports
         'trial-balance' => ['fx' => ['1']] + self::COMPARE_AS_OF,
         'general-ledger' => ['account_id' => 'uuid', 'location_id' => 'uuid', 'class_id' => 'uuid', 'project_id' => 'uuid',
             'cols' => ['columns' => ReportService::LEDGER_COLUMNS]],
-        // The ageing: summary or detail, QuickBooks' periods (days per period, how many), the detail's columns and grouping.
+        // The ageing: summary or detail, the periods (days per period, how many), the detail's columns and grouping.
         'ar-ageing' => self::AGEING_OPTIONS + self::COMPARE_AS_OF, 'ap-ageing' => self::AGEING_OPTIONS + self::COMPARE_AS_OF,
         'profit-by-dimension' => ['kind' => ['location', 'class', 'project']] + self::COMPARE_RANGE,
         'changes-in-equity' => self::COMPARE_RANGE,

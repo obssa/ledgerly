@@ -229,7 +229,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('numbering', [NumberingController::class, 'index']);
             Route::put('numbering', [NumberingController::class, 'update']);
-            Route::get('payment-terms', [PaymentTermController::class, 'index']);   // 109: QuickBooks' Terms list
+            Route::get('payment-terms', [PaymentTermController::class, 'index']);   // 109: The Terms list
             Route::post('payment-terms', [PaymentTermController::class, 'store']);
             Route::put('payment-terms/{paymentTerm}', [PaymentTermController::class, 'update'])->whereUuid('paymentTerm');
 
@@ -386,7 +386,7 @@ Route::prefix('v1')->group(function () {
             Route::post('suppliers', [SupplierController::class, 'store']);
             Route::get('suppliers/{supplier}', [SupplierController::class, 'show']);
             Route::get('suppliers/{supplier}/statement', [SupplierController::class, 'statement']);
-            Route::get('customer-statements', [ContactStatementsController::class, 'customers']);   // QuickBooks' Create statements
+            Route::get('customer-statements', [ContactStatementsController::class, 'customers']);   // Create statements
             Route::get('supplier-statements', [ContactStatementsController::class, 'suppliers']);
             Route::put('suppliers/{supplier}', [SupplierController::class, 'update']);
 
@@ -567,7 +567,7 @@ Route::prefix('v1')->group(function () {
             Route::get('reports/profit-and-loss', [LedgerController::class, 'profitAndLoss']);
             Route::get('reports/profit-and-loss/columns', [LedgerController::class, 'profitAndLossColumns']);   // Display columns by
             Route::get('reports/budget-vs-actuals', [\App\Http\Controllers\BudgetController::class, 'vsActuals']);   // 119
-            Route::get('budgets', [\App\Http\Controllers\BudgetController::class, 'index']);   // 119: QuickBooks' Budgeting
+            Route::get('budgets', [\App\Http\Controllers\BudgetController::class, 'index']);   // 119: Budgeting
             Route::post('budgets', [\App\Http\Controllers\BudgetController::class, 'store']);
             Route::get('budgets/{budget}', [\App\Http\Controllers\BudgetController::class, 'show'])->whereUuid('budget');
             Route::put('budgets/{budget}', [\App\Http\Controllers\BudgetController::class, 'update'])->whereUuid('budget');

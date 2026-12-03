@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
-/** A signed-in session ends after an hour without a request (config/security.php idle_minutes), as QuickBooks does. */
+/** A signed-in session ends after an hour without a request (config/security.php idle_minutes). */
 final class SessionIdleTest extends TestCase
 {
     use RefreshLedgerDatabase;

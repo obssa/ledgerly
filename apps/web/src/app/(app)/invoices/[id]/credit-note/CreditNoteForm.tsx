@@ -27,7 +27,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   invoice: InvoiceDetail | BillDetail | (SalesReceipt & { lines: InvoiceLine[] });
   taxRates: { id: string; name: string; rate: string }[];
   projects?: { id: string; code: string; name: string }[];
-  /** QuickBooks' class and location tracking (111): off, one to the credit, or one to each line; the invoice's own are kept. */
+  /** The class and location tracking (111): off, one to the credit, or one to each line; the invoice's own are kept. */
   tracking?: { classes: "off" | "transaction" | "line"; locations: "off" | "transaction" | "line" };
   classes?: DimensionOption[];
   locations?: DimensionOption[];

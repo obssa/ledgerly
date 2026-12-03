@@ -9,7 +9,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' discount and deposit (113). A discount before tax, shared over the lines, posted to Discounts given; the
+ * The discount and deposit (113). A discount before tax, shared over the lines, posted to Discounts given; the
  * VAT is on what is charged. A deposit is received when the invoice is posted, as a payment applied to it. Unit maths:
  * Unit\TaxCalculatorTest. Database rules: T138.
  */

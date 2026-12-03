@@ -19,7 +19,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Module 10: budgets (119), as QuickBooks' Budgeting. A budget is an amount per income or expense account for each
+ * Module 10: budgets (119). A budget is an amount per income or expense account for each
  * period of a fiscal year, optionally subdivided by location, class or project; it starts empty, from the year
  * before's actual figures, or as a copy of another budget. Those who see reports see budgets and budget vs actuals
  * (reports.view); accountants, owners and admins keep them (accounting.budgets). A budget posts nothing. Every change is
@@ -60,7 +60,7 @@ final class BudgetController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'fiscal_year_start' => ['required', 'date_format:Y-m-d'],
             'subdivide' => ['sometimes', Rule::in(Budgets::SUBDIVIDE)],
-            // QuickBooks' "Pre-fill data": nothing, the actual figures of the year before, or another budget's amounts.
+            // The "Pre-fill data": nothing, the actual figures of the year before, or another budget's amounts.
             'prefill' => ['sometimes', Rule::in(['none', 'actuals', 'budget'])],
             'from_budget_id' => ['required_if:prefill,budget', 'nullable', 'uuid'],
         ]);
@@ -123,7 +123,7 @@ final class BudgetController extends Controller
 
     /**
      * Renames the budget, and/or replaces its amounts: every account's twelve amounts, for the whole budget or, when it
-     * is subdivided, for one location, class or project (as QuickBooks edits one at a time). An account left out has
+     * is subdivided, for one location, class or project (edited one at a time). An account left out has
      * none; a blank or zero amount is none.
      */
     public function update(Request $request, string $budget): JsonResponse
@@ -225,7 +225,7 @@ final class BudgetController extends Controller
     }
 
     /**
-     * QuickBooks' Budget vs Actuals: for one budget (by default the one for this fiscal year, else the latest), the
+     * Budget vs Actuals: for one budget (by default the one for this fiscal year, else the latest), the
      * periods asked for, all of it or one location, class or project of a subdivided budget; by month or in total.
      */
     public function vsActuals(Request $request): JsonResponse

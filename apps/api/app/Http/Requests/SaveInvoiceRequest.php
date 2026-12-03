@@ -45,12 +45,12 @@ final class SaveInvoiceRequest extends FormRequest
             'number' => ['nullable', 'string', 'max:40'],   // automatic numbering: none until posted (DocumentNumbers)
             'issue_date' => ['required', 'date_format:Y-m-d'],
             'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:issue_date'],
-            // 109: the term it is on (QuickBooks' Terms); sets the due date when none is typed.
+            // 109: the term it is on (Terms); sets the due date when none is typed.
             'payment_terms_id' => ['nullable', 'uuid', Rule::exists('payment_terms', 'id')],
             'currency' => ['required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
             'prices_include_tax' => ['boolean'],
-            // 110: QuickBooks' Amounts are. Given, it decides; else prices_include_tax does (exclusive or inclusive).
+            // 110: the tax mode (Amounts are). Given, it decides; else prices_include_tax does (exclusive or inclusive).
             'tax_mode' => ['nullable', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
             'language' => ['nullable', 'in:en'],
             // The version the client read; a save is refused (409) if someone else saved in between.

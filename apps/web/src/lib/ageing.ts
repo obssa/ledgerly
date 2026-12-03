@@ -3,8 +3,8 @@ import type { ColumnDef } from "./columns";
 import type { ArAgeing } from "./api";
 
 /**
- * The AR and AP ageing, as QuickBooks offers them: the ageing periods (days per period, number of periods), and the
- * detail's columns (Customize) and grouping (by ageing period, QuickBooks' own, or by customer or supplier).
+ * The AR and AP ageing: the ageing periods (days per period, number of periods), and the
+ * detail's columns (Customize) and grouping (by ageing period, the default, or by customer or supplier).
  */
 export const DEFAULT_INTERVAL = 30;
 export const DEFAULT_PERIODS = 4;
@@ -57,7 +57,7 @@ export const AGE_COLUMNS: ColumnDef<AgeColumn>[] = [
   { key: "created_by", label: "Created by", group: "People", kind: "text" },
   { key: "posted_by", label: "Posted by", group: "People", kind: "text" },
 ];
-/** QuickBooks' ageing detail: date, type, number, name, due date, past due, amount, open balance (and the foreign ones). */
+/** The ageing detail: date, type, number, name, due date, past due, amount, open balance (and the foreign ones). */
 export const AGE_DEFAULTS: AgeColumn[] = ["date", "type", "number", "name", "due_date", "days_past_due", "amount", "open_balance", "foreign_open_balance", "currency"];
 export const AGE_FOREIGN: AgeColumn[] = ["foreign_amount", "foreign_open_balance", "currency", "exchange_rate"];
 export const AGE_GROUPS = [["age", "Ageing period"], ["name", "Customer or supplier"]] as const;

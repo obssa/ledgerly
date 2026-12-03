@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { IMPORT_KINDS } from "./imports";
-import { MIGRATION_SOURCES, migrationSource } from "./migration";
+import { MIGRATION_GUIDE } from "./migration";
 
-describe("moving from another program (096)", () => {
-  it("names only steps the import page has, chart first and balances last", () => {
-    for (const source of Object.values(MIGRATION_SOURCES)) {
-      for (const step of source.steps) expect(Object.keys(IMPORT_KINDS)).toContain(step.kind);
-      expect(source.steps[0].kind).toBe("accounts");
-      expect(source.steps.at(-1)?.kind).toBe("opening-balances");
-    }
+describe("moving from another accounting system (096)", () => {
+  it("names only steps the import page has, each once, chart first and journals last", () => {
+    const kinds = MIGRATION_GUIDE.steps.map((s) => s.kind);
+    for (const kind of kinds) expect(Object.keys(IMPORT_KINDS)).toContain(kind);
+    expect(new Set(kinds).size).toBe(kinds.length);
+    expect(kinds[0]).toBe("accounts");
+    expect(kinds.indexOf("opening-balances")).toBeLessThan(kinds.indexOf("open-invoices"));
+    expect(kinds.at(-1)).toBe("journals");
   });
-  it("reads the source from the address", () => {
-    expect(migrationSource("tally")).toBe("tally");
-    expect(migrationSource("xero")).toBeNull();
-    expect(migrationSource(undefined)).toBeNull();
+  it("says how to export each step as CSV or Excel", () => {
+    for (const step of MIGRATION_GUIDE.steps) expect(step.how).toMatch(/CSV or Excel/);
   });
 });

@@ -126,7 +126,7 @@ export function lineAmounts(line: LineInput, _currency?: string, inclusive = fal
 export interface DocumentDiscount { type: "percent" | "amount"; value: string }
 
 /**
- * QuickBooks' discount before tax, as the API gives it (TaxCalculator::discount): shared out over the positive lines in
+ * The discount before tax, as the API gives it (TaxCalculator::discount): shared out over the positive lines in
  * proportion, the last one taking the rounding, each line's tax worked out again on what is left. `subtotal` is before
  * the discount; `total` is what is charged.
  */
@@ -170,7 +170,7 @@ const isNumber = (v: string) => /^\d+(\.\d+)?$/.test(v.trim());
 const divideHalfUp = (a: bigint, b: bigint) => (a * 2n + b) / (2n * b);
 
 /**
- * QuickBooks' multicurrency: a product's price is kept in the company's currency, and on a document in another
+ * Multicurrency: a product's price is kept in the company's currency, and on a document in another
  * currency it is converted at the document's rate (base units for 1 foreign unit): 600.00 ETB at 155.25 is 3.86 USD.
  * Exact decimals, rounded half-up to 2 places; null when the price or the rate is not a positive number.
  */

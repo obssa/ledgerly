@@ -10,7 +10,7 @@ use DateTimeInterface;
 use DateTimeZone;
 
 /**
- * How a company writes dates (Settings, Date format, as QuickBooks offers it): day first by default (27/11/2026), month
+ * How a company writes dates (Settings, Date format): day first by default (27/11/2026), month
  * first (11/27/2026) or ISO (2026-11-27). A company on the Ethiopian calendar sees its own calendar's numbers in the
  * same order (17/03/2019 for Hidar 17, 2019). Used where the API writes a date for people: invoice PDFs, emails, shared
  * messages. Stored dates stay Gregorian "Y-m-d"; the web app has the same rules (apps/web/src/lib/dates.ts).

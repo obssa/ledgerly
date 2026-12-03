@@ -4,7 +4,7 @@ use App\Support\SchemaSql;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/** Applies database/schema/113_document_discount_deposit.sql: QuickBooks' discount and deposit on sales documents. */
+/** Applies database/schema/113_document_discount_deposit.sql: The discount and deposit on sales documents. */
 return new class extends Migration
 {
     public function up(): void

@@ -3,7 +3,7 @@ import { parse, toString } from "./decimal";
 import type { BinCard, JournalReport, LedgerLine, PartyStatementLine } from "./api";
 
 /**
- * The general ledger's and the customer and supplier statements' columns (Customize, Columns), with QuickBooks'
+ * The general ledger's and the customer and supplier statements' columns (Customize, Columns), with the
  * standard ones: General ledger shows Date, Transaction type, No., Name, Memo, Split, Debit, Credit, Balance; a
  * statement shows Date, Transaction type, No., Memo, Due date, the charges and payments, and the running balance.
  */
@@ -18,7 +18,7 @@ export function transactionHref(t: { type?: string | null; document_id?: string 
 }
 
 /**
- * A signed amount in the entry's currency (+ debit, − credit) as its debit or its credit, QuickBooks' Foreign debit
+ * A signed amount in the entry's currency (+ debit, − credit) as its debit or its credit, the Foreign debit
  * and Foreign credit; "" for the other side, and for none.
  */
 export function foreignSide(amountTxn: string | null | undefined, side: "debit" | "credit"): string {
@@ -131,7 +131,7 @@ export function statementRow(l: PartyStatementLine, i: number, payable: boolean)
 
 const negate = (v: string) => (v.startsWith("-") ? v.slice(1) : v === "0.00" ? v : `-${v}`);
 
-/** The Journal report: every entry with its lines; QuickBooks shows Date, Transaction type, No., Name, Memo, Account, Debit, Credit. */
+/** The Journal report: every entry with its lines, showing Date, Transaction type, No., Name, Memo, Account, Debit, Credit. */
 export type JournalRow = GlRow & { account: string };
 export type JournalColumn = Exclude<GlColumn, "balance" | "split"> | "account";
 export const JOURNAL_COLUMNS: ColumnDef<JournalColumn>[] = [

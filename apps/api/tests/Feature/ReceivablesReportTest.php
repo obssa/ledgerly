@@ -57,7 +57,7 @@ final class ReceivablesReportTest extends TestCase
         $this->assertTrue($documents->every(fn ($d) => $d['number'] !== null && $d['days_late'] >= 0 && isset($d['issue_date'], $d['amount_due'])));
     }
 
-    public function test_the_ageing_takes_quickbooks_periods_and_the_detail_has_every_field(): void
+    public function test_the_ageing_takes_the_standard_periods_and_the_detail_has_every_field(): void
     {
         // Six periods of 15 days: Current, 1-15, 16-30, 31-45, 46-60, 61-75, Over 75. The invoice is 28 days late.
         $ageing = $this->getJson('/api/v1/reports/ar-ageing?as_of=2026-11-30&interval=15&periods=6', $this->h)->assertOk()

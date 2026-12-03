@@ -8,7 +8,7 @@ use App\Domain\Audit\RecordHistory;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Module 10: the transaction reports, as QuickBooks lists them (Transaction list by date, Invoice list, Open invoices,
+ * Module 10: the transaction reports (Transaction list by date, Invoice list, Open invoices,
  * Bill list, Unpaid bills, Payments received and made). Every row has the same fields, so the reader picks the columns
  * (Customize, Columns): date, transaction type, number, name, memo, due date, days past due, status, amount, open balance,
  * tax, amount before tax, foreign amount, foreign open balance, currency, exchange rate, location, account, method,
@@ -59,7 +59,7 @@ final class TransactionReport
             $bind['contact'] = $f['contact_id'];
         }
 
-        // QuickBooks' filter by class or location (fixed column names, bound ids): an entry with a line that carries it; a
+        // The filter by class or location (fixed column names, bound ids): an entry with a line that carries it; a
         // document that has it or has a line with it. Payments carry none, so a filtered payment list is empty.
         foreach (DimensionFilter::COLUMNS as $column) {
             if (empty($f[$column])) {
@@ -110,7 +110,7 @@ final class TransactionReport
 
         $truncated = count($rows) > self::MAX_ROWS;
         $rows = array_slice($rows, 0, self::MAX_ROWS);
-        // Last modified (QuickBooks' "Last modified by"): the latest change to each row's record, else its making.
+        // Last modified ("Last modified by"): the latest change to each row's record, else its making.
         $changes = RecordHistory::lastChanges($companyId, array_map(fn ($r) => (string) $r->subject_id, $rows));
         $out = [];
         foreach ($rows as $r) {

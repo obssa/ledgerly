@@ -25,7 +25,7 @@ const CYCLE: { stage: string; reports: [string, string][] }[] = [
 
 /**
  * Every report, grouped by the accounting cycle, as a row above the report that opens into the list: the report
- * keeps the whole width of the page (as QuickBooks, whose report list is a page of its own). Closed, it says where
+ * keeps the whole width of the page (as a report list on a page of its own would). Closed, it says where
  * this report sits.
  */
 export function ReportsNav({ current }: { current: string }) {

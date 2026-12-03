@@ -14,7 +14,7 @@ use DateTimeZone;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Module 10: budgets (119), as QuickBooks' Budgeting. A budget is an amount per income or expense account for each of
+ * Module 10: budgets (119). A budget is an amount per income or expense account for each of
  * a fiscal year's twelve periods in the company's calendar, optionally subdivided by location, class or project.
  * Budget vs actuals sets it beside the ledger: the actual figures are the profit and loss's (accrual basis, year-end
  * closing entries and their reversal left out), period by period. Column names come from fixed lists and every value
@@ -30,7 +30,7 @@ final class Budgets
     }
 
     /**
-     * The fiscal years a budget may be for, as QuickBooks offers: last year, this year and the next two.
+     * The fiscal years a budget may be for: last year, this year and the next two.
      *
      * @return list<array{start: string, end: string, label: string}>
      */
@@ -110,7 +110,7 @@ final class Budgets
     /**
      * Budget vs actuals for periods $from to $to: each account's actual, budget, the amount over budget and the actual
      * as a percentage of budget, for each period when $months, and in total; with the totals of income, cost of sales,
-     * expenses, gross profit and net income, as QuickBooks shows them.
+     * expenses, gross profit and net income.
      *
      * @param  list<array{number: int, start: string, end: string, label: string}>  $periods
      * @return array<string, mixed>
@@ -192,7 +192,7 @@ final class Budgets
         return ['cells' => array_map(fn (int $n) => $this->cell($row['actual'][$n], $row['budget'][$n]), $keys), 'total' => $this->cell($row['total_actual'], $row['total_budget'])];
     }
 
-    /** QuickBooks' four figures: actual, budget, over budget (actual less budget) and % of budget (none without a budget). */
+    /** The four figures: actual, budget, over budget (actual less budget) and % of budget (none without a budget). */
     private function cell(BigDecimal $actual, BigDecimal $budget): array
     {
         return [

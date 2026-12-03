@@ -1,10 +1,10 @@
--- Evenbooks core schema, part 113: QuickBooks' discount and deposit on sales documents.
+-- Evenbooks core schema, part 113: The discount and deposit on sales documents.
 --
 -- Discount: a percentage of the subtotal or an amount, given before tax. It is shared out over the lines in proportion
 -- (the last positive line takes the rounding), so each line's tax is worked out on what is really charged: a line's
 -- line_subtotal is its taxable amount after its share (discount_share), and the document's subtotal is the lines' sum,
 -- so total = subtotal + tax as everywhere. What it was before the discount is subtotal + discount_total. Posting
--- credits income before the discount and debits it to the company's Discounts given account (QuickBooks).
+-- credits income before the discount and debits it to the company's Discounts given account.
 --
 -- Deposit: money the customer paid with the order, received into a bank, cash or mobile-money account when the invoice
 -- is posted, as a payment applied to it (the payment names the invoice in deposit_document_id). Balance due is the rest.

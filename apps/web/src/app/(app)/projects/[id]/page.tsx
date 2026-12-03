@@ -33,7 +33,7 @@ const MILESTONE = { planned: "Planned", drafted: "On a draft invoice", invoiced:
 type Tab = "overview" | "transactions" | "milestones" | "time" | "grant" | "edit";
 
 /**
- * Module 9a: one project, in tabs as QuickBooks' project page: its income, costs and profit (all time or a period),
+ * Module 9a: one project, in tabs: its income, costs and profit (all time or a period),
  * account by account; the documents tagged with it; milestones; time; a donor's grant; editing it.
  */
 export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[id]">) {

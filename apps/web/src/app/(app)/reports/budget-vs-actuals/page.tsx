@@ -28,7 +28,7 @@ function Cells({ c, strong = false }: { c: BudgetCell; strong?: boolean }) {
 }
 
 /**
- * QuickBooks' Budget vs Actuals (119): for a budget, each income and expense account's actual figure from the ledger
+ * Budget vs Actuals (119): for a budget, each income and expense account's actual figure from the ledger
  * beside its budget, the amount over budget and the actual as a percentage of budget, in total or period by period;
  * for all of a subdivided budget or one location, class or project. Accrual basis, as the profit and loss.
  */

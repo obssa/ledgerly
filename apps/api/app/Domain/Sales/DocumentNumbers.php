@@ -11,7 +11,7 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Document numbers (database/schema/013_document_numbering.sql, 108). As QuickBooks does, a document takes its number
+ * Document numbers (database/schema/013_document_numbering.sql, 108). A document takes its number
  * when it is saved: the next in the sequence, from a counter row locked for that instant inside the saving transaction
  * (a save that fails takes none), or a number the person types ("Custom transaction numbers", allowed per type). A
  * draft deleted later leaves a gap. The sequence skips any number already used, so a typed number never collides with

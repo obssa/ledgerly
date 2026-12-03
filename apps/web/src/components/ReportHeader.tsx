@@ -2,7 +2,7 @@ import { getCompanySettings, getShellContext } from "@/lib/data";
 import { footerLine, preparedLabel } from "@/lib/reportHeader";
 
 /**
- * The top of every report, on screen and on paper, as QuickBooks heads its reports: the company's logo and name (and
+ * The top of every report, on screen and on paper: the company's logo and name (and
  * its legal name when that differs), the report's name, its period or date, and any filter narrowing it. The CSV and
  * Excel files open with the same lines (lib/reportHeader.ts).
  */

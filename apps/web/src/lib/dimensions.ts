@@ -1,4 +1,4 @@
-/* Locations and classes (QuickBooks' class and location tracking): what a form's "+ Add new" needs. */
+/* Locations and classes (class and location tracking): what a form's "+ Add new" needs. */
 
 export type DimensionKind = "class" | "location";
 export type DimensionOption = { id: string; code: string; name: string };

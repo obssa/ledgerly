@@ -9,7 +9,7 @@ export const metadata = { title: "Budget" };
 const KIND: Record<string, string> = { location: "location", class: "class", project: "project" };
 
 /**
- * One budget's amounts, as QuickBooks' budget grid: every income and expense account by period of the fiscal year. A
+ * One budget's amounts: every income and expense account by period of the fiscal year. A
  * budget subdivided by location, class or project is entered one of them at a time, chosen above the grid.
  */
 export default async function BudgetPage({ params, searchParams }: PageProps<"/budgets/[id]">) {

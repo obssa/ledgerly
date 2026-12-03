@@ -8,7 +8,7 @@ use App\Domain\Sales\Models\Document;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The supplier's bill number (QuickBooks' "Bill no.", our documents.reference) and duplicate bills.
+ * The supplier's bill number ("Bill no.", our documents.reference) and duplicate bills.
  *
  * Every supplier bill carries the number on the supplier's invoice, and no two live bills of one supplier share it
  * (case and spaces aside): the same bill entered twice is paid twice. When a supplier really did reuse a number, the

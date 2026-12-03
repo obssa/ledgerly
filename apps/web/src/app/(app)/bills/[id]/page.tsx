@@ -31,7 +31,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   if (!bill) notFound();
   const books = await getDocumentBooks(bill);
   const credit = bill.type === "vendor_credit";
-  // In QuickBooks' words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a supplier credit "Unapplied" or "Applied".
+  // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a supplier credit "Unapplied" or "Applied".
   const status = credit ? creditStatus(bill) : paymentStatus(bill, await getCompanyToday());
   const payout = bill.contact.payout ?? {};
   const kind = credit ? "Supplier credit" : "Bill";
@@ -49,7 +49,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
         crumbs={<>{kind}</>}
         title={<>{kind} {credit
           ? (bill.number ? <span className="num">{bill.number}</span> : "(draft)")
-          // QuickBooks' Bill no.: the supplier's own number; ours (BILL-…) stays beside it as the reference.
+          // The Bill no.: the supplier's own number; ours (BILL-…) stays beside it as the reference.
           : bill.reference ? <span className="num">{bill.reference}</span> : bill.number ? null : "(draft)"} <Pill tone={status.tone}>{status.label}</Pill>
           {!credit && bill.number && <span className="ml-2 align-middle text-[13px] font-normal text-muted">Ref <span className="num">{bill.number}</span></span>}</>}
         actions={credit || bill.demo ? undefined
@@ -157,7 +157,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
         </Card>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {/* Paying comes first; voiding (in the document's actions) after it, as QuickBooks keeps Void out of the way. */}
+          {/* Paying comes first; voiding (in the document's actions) after it. */}
           {!credit && !bill.demo && ["posted", "part_paid"].includes(bill.status) && (<>
             {bill.scheduled_payment ? (<>
               <Link href={`/payments-made/scheduled/${encodeURIComponent(bill.scheduled_payment.id)}`} className="rounded-lg bg-brand-tint px-3 py-2 text-center text-[13px] font-semibold text-brand hover:underline">

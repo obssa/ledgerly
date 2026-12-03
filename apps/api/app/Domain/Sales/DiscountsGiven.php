@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * QuickBooks' Discounts given (113): the income account a discount on an invoice or cash sale is debited to, so the
+ * The Discounts given (113): the income account a discount on an invoice or cash sale is debited to, so the
  * sales accounts keep what was sold before it and the profit and loss shows the discounts on their own line. Made the
  * first time a company gives one, like the retention account (Retention).
  */

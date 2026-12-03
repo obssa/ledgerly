@@ -11,7 +11,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Module 1, numbering, as QuickBooks gives numbers: a document takes the next number in the sequence when it is saved,
+ * Module 1, numbering: a document takes the next number in the sequence when it is saved,
  * or the person's own (Custom transaction numbers), unique whatever its letter case; the sequence skips a number already
  * typed and restarts each fiscal year; manual numbering takes the number from the invoice book; a posted number never
  * changes. By default a number is prefix, month and year of the document, counter: INV-11-2026-0001 (116).
