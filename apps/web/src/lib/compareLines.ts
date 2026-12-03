@@ -1,6 +1,7 @@
 import type { BalanceSheet, CashFlowStatement, DirectCashFlow, ProfitAndLoss, TrialBalanceRow } from "./api";
 import { amountChange, mergeRows, pctChange, shows, type Diff, type Line } from "./compare";
 import type { Cell } from "./csv";
+import { parse, toString } from "./decimal";
 
 /*
  * The financial statements as lines with a value per period (the report's own period first, then each comparison):
@@ -32,7 +33,10 @@ export function profitAndLossLines(results: ProfitAndLoss[]): Line[] {
   return out;
 }
 
-/** The balance sheet: assets, liabilities, equity, profit not yet closed, liabilities and equity. */
+/**
+ * The balance sheet: assets, liabilities, and equity with the profit not yet closed to retained earnings inside it (as
+ * QuickBooks shows Net Income, and IFRS for SMEs counts the period's profit in equity), then liabilities and equity.
+ */
 export function balanceSheetLines(results: BalanceSheet[]): Line[] {
   const n = results.length;
   const out: Line[] = [];
@@ -40,10 +44,14 @@ export function balanceSheetLines(results: BalanceSheet[]): Line[] {
     out.push(heading(key, title, n));
     const rows = mergeRows(results.map((r) => r.sections[key]), (r) => r.code, (r) => r.amount, (r) => r.name, (r) => r.code);
     out.push(...rows.sort((a, b) => (a.code ?? "").localeCompare(b.code ?? "")));
-    out.push(total(key, `Total ${title.toLowerCase()}`, results.map((r) => r.equation[key])));
+    if (key === "equity") {
+      out.push({ key: "t:profit", label: "Profit for the year, not yet closed", kind: "row", values: results.map((r) => r.equation.profit_to_date) });
+      out.push(total(key, "Total equity", results.map((r) => toString(parse(r.equation.equity) + parse(r.equation.profit_to_date)))));
+    } else {
+      out.push(total(key, `Total ${title.toLowerCase()}`, results.map((r) => r.equation[key])));
+    }
   }
-  out.push({ key: "t:profit", label: "Profit not yet closed to retained earnings", kind: "row", values: results.map((r) => r.equation.profit_to_date) });
-  out.push(total("le", "Liabilities and equity", results.map((r) => r.equation.liabilities_and_equity), "grand"));
+  out.push(total("le", "Total liabilities and equity", results.map((r) => r.equation.liabilities_and_equity), "grand"));
   return out;
 }
 

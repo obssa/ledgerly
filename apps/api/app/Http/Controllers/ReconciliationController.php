@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\Models\Reconciliation;
+use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -225,6 +226,7 @@ final class ReconciliationController extends Controller
         $currency = $this->currencyOf($account);
         $lines = $this->candidates($r, $account)->map(fn ($l) => [
             'journal_line_id' => $l->id, 'date' => $l->entry_date, 'entry' => $l->entry, 'source_type' => $l->source_type,
+            'type' => $l->ref_type, 'number' => $l->ref_number,
             'memo' => $l->memo ?? $l->description, 'contact' => $l->contact, 'amount' => $this->amountOn($account, $l),
             'on_statement' => $l->statement_line_id !== null, 'cleared' => (bool) $l->cleared,
         ])->values();
@@ -250,7 +252,7 @@ final class ReconciliationController extends Controller
     {
         $companyId = $this->current->id();
 
-        return DB::table('journal_lines as l')
+        return EntryReference::add(DB::table('journal_lines as l')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->leftJoin('reconciliation_lines as mine', fn ($j) => $j->on('mine.company_id', '=', 'l.company_id')->on('mine.journal_line_id', '=', 'l.id')
@@ -261,8 +263,8 @@ final class ReconciliationController extends Controller
             ->whereNotExists(fn ($q) => $q->from('reconciliation_lines as other')->whereColumn('other.company_id', 'l.company_id')
                 ->whereColumn('other.journal_line_id', 'l.id')->where('other.reconciliation_id', '<>', $r->getKey()))
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(5000)
-            ->get(['l.id', 'l.entry_date', 'l.debit', 'l.credit', 'l.amount_txn', 'l.description', 'e.number as entry', 'e.memo', 'e.source_type',
-                'c.name as contact', 'mine.journal_line_id as cleared', 'bt.id as statement_line_id']);
+            ->select(['l.id', 'l.entry_date', 'l.debit', 'l.credit', 'l.amount_txn', 'l.description', 'e.number as entry', 'e.memo', 'e.source_type',
+                'c.name as contact', 'mine.journal_line_id as cleared', 'bt.id as statement_line_id']))->get();
     }
 
     /** @param list<string> $ids */

@@ -151,6 +151,21 @@ async function visit(page, who, width, path, { axe = false, shot = true, collect
   }).catch(() => ({ dates: [], ids: [] }));
   if (raw.dates.length) note(who, width, path, "raw-date", `dates not in the company's format: ${raw.dates.join(", ")}`);
   if (raw.ids.length) note(who, width, path, "raw-id", `internal ids shown: ${raw.ids.join(", ")}`);
+  // A closed list whose chosen words do not fit its box ("Stock product (kept in stc", 3 Dec 2026).
+  const cut = await page.evaluate(() => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    const out = [];
+    for (const sel of document.querySelectorAll("main select:not([multiple])")) {
+      const text = sel.options[sel.selectedIndex]?.text?.trim();
+      if (!text || !sel.getClientRects().length || sel.closest(".sr-only,[hidden]")) continue;
+      const cs = getComputedStyle(sel);
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const room = sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (cs.appearance === "none" ? 0 : 20);
+      if (ctx.measureText(text).width > room + 1) out.push(`"${text}"`);
+    }
+    return out.slice(0, 4);
+  }).catch(() => []);
+  if (cut.length) note(who, width, path, "cut-off", `list text cut off: ${cut.join(", ")}`);
 
   if (axe && landed === new URL(base + path).pathname) {
     try {

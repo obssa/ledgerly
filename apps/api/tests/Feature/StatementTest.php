@@ -77,6 +77,10 @@ DATA:OFXSGML
         $fuel = $lines[$this->c['statement_fuel']];
         $this->assertCount(1, $fuel['suggestions']);
         $this->assertSame($this->c['bank_line'], $fuel['suggestions'][0]['journal_line_id']);
+        // Named as QuickBooks names it: the expense and its own number, not the internal entry number.
+        $number = $this->owner()->table('documents')->where('id', $this->c['expense'])->value('number');
+        $this->assertNotNull($number);
+        $this->assertSame(['expense', $number], [$fuel['suggestions'][0]['type'], $fuel['suggestions'][0]['number']]);
         $this->assertSame([], $lines[$this->c['statement_line']]['suggestions'], 'nothing in the books is 2.50');
 
         // Not to an entry for another amount, nor to a line on another account.

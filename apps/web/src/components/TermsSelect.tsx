@@ -14,7 +14,7 @@ export function TermsSelect({ terms, value, days, invalid }: { terms: PaymentTer
     <div>
       <label className="field-label" htmlFor="payment_terms_id">Terms</label>
       <select className={`field ${invalid ? "!border-bad" : ""}`} id="payment_terms_id" name="payment_terms_id" defaultValue={value ?? fallback} aria-describedby="payment_terms_hint">
-        {!value && !fallback && <option value="">None ({days ?? 30} days)</option>}
+        {!value && !fallback && <option value="">Net {days ?? 30}</option>}
         {shown.map((t) => <option key={t.id} value={t.id} title={describeTerm(t)}>{t.name}{t.is_active ? "" : " (turned off)"}</option>)}
       </select>
       <p id="payment_terms_hint" className="mt-1.5 text-[13px] text-muted">
@@ -26,5 +26,5 @@ export function TermsSelect({ terms, value, days, invalid }: { terms: PaymentTer
 
 /** How a contact's terms read in a list: the term's name, else its days. */
 export function termsLabel(terms: PaymentTerm[], id: string | null | undefined, days: number): string {
-  return terms.find((t) => t.id === id)?.name ?? (days === 0 ? "On receipt" : `${days} days`);
+  return terms.find((t) => t.id === id)?.name ?? (days === 0 ? "Due on receipt" : `Net ${days}`);
 }

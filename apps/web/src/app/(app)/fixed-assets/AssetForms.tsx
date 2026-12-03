@@ -194,7 +194,7 @@ export function RunDepreciation({ periodEnd, total }: { periodEnd: string; total
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="period_end" value={periodEnd} />
-      <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : <>Post depreciation of {total} for the month to <Dt v={periodEnd} /></>}</button></div>
+      <div><button type="submit" className="btn btn-primary max-w-full whitespace-normal py-2 text-left" disabled={pending}>{pending ? "Posting…" : <>Post depreciation of {total} for the month to <Dt v={periodEnd} /></>}</button></div>
     </ActionForm>
   );
 }

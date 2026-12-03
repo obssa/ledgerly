@@ -120,7 +120,7 @@ const addDays = (date: string, days: number) => {
  * the same exact-decimal rules as the API (src/lib/decimal.ts mirrors TaxCalculator); the API recalculates on save,
  * and its numbers are the ones that post.
  */
-export function InvoiceForm({ options, kind = "invoice", draft }: { options: InvoiceOptions; kind?: keyof typeof KIND; draft?: Draft }) {
+export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { options: InvoiceOptions; kind?: keyof typeof KIND; draft?: Draft; contactId?: string }) {
   const words = KIND[kind];
   const purchase = kind === "purchase_order";
   const quote = kind === "quote" || kind === "sales_order" || purchase;
@@ -138,7 +138,10 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   // chart was "1400 Prepaid expenses"); the supplier's usual expense account fills it when one is chosen.
   const firstAccount = kind === "bill" || kind === "expense" || purchase ? "" : anyAccount;
 
-  const [customerId, setCustomerId] = useState(draft?.contact.id ?? "");
+  // Opened from a customer's page (New invoice there): the form starts as if that customer had been chosen (their
+  // email, addresses and usual term); one in another currency is left to choose, which brings its rate.
+  const seed = !draft && contactId ? options.customers.find((c) => c.id === contactId && (!c.currency || c.currency === options.baseCurrency)) : undefined;
+  const [customerId, setCustomerId] = useState(draft?.contact.id ?? seed?.id ?? "");
   // QuickBooks' "+ Add new": customers (or suppliers), products or services and accounts added from the form join its lists.
   const [contacts, setContacts] = useState(options.customers);
   const [accounts, setAccounts] = useState(options.accounts);
@@ -155,8 +158,9 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
     const contact = among.find((c) => c.id === contactId);
     return contact ? addDays(date, contact.payment_terms_days) : "";
   };
-  const [termId, setTermId] = useState(draft ? draft.payment_terms_id ?? "" : "");
-  const [due, setDue] = useState(draft?.due_date ?? "");
+  const seedTerm = termed && seed?.payment_terms_id && terms.some((t) => t.id === seed.payment_terms_id) ? seed.payment_terms_id : "";
+  const [termId, setTermId] = useState(draft ? draft.payment_terms_id ?? "" : seedTerm);
+  const [due, setDue] = useState(draft?.due_date ?? (seed && termed ? dueBy(today, seedTerm, seed.id, [seed]) : ""));
   const term = terms.find((t) => t.id === termId);
   // This kind's numbering (108): the next number shown, editable when custom numbers are allowed; a book is typed.
   const numbering = options.numbers?.find((n) => n.doc_type === kind);
@@ -187,9 +191,9 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
   const customFields = (content?.custom_fields ?? []).filter((f) => (purchase_ ? f.purchases : f.sales));
   // 112: who it goes to and where, filled from the customer (or supplier) and changed per document, as QuickBooks does.
   const sale = !purchase_;
-  const [emailTo, setEmailTo] = useState(draft ? draft.email_to ?? "" : "");
-  const [billTo, setBillTo] = useState(draft ? draft.billing_address ?? "" : "");
-  const [shipTo, setShipTo] = useState(draft ? draft.shipping_address ?? "" : "");
+  const [emailTo, setEmailTo] = useState(draft ? draft.email_to ?? "" : seed?.email ?? "");
+  const [billTo, setBillTo] = useState(draft ? draft.billing_address ?? "" : addressText(seed?.address));
+  const [shipTo, setShipTo] = useState(draft ? draft.shipping_address ?? "" : addressText(seed?.delivery_address ?? seed?.address));
   // Tags and files chosen while creating (112): tags go with the save; files go up from here once it is saved.
   const attachable = !draft && (kind === "invoice" || kind === "bill" || kind === "expense");
   const tags = attachable && show.tags !== false ? options.tags ?? [] : [];
@@ -630,7 +634,7 @@ export function InvoiceForm({ options, kind = "invoice", draft }: { options: Inv
                     setTermId(e.target.value);
                     if (customerId) setDue(dueBy(issueDate, e.target.value, customerId));
                   }}>
-                  <option value="">{customer ? `None (${customer.payment_terms_days} days)` : "None"}</option>
+                  <option value="">{customer ? (customer.payment_terms_days === 0 ? "Due on receipt" : `Net ${customer.payment_terms_days}`) : "None"}</option>
                   {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
                 <p id="payment_terms_hint" className="mt-1.5 text-[13px] text-muted">
