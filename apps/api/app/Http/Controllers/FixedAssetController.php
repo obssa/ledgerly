@@ -75,7 +75,8 @@ final class FixedAssetController extends Controller
         $data = $this->validated($request, null);
         $id = (string) Str::uuid7();
         $this->guarded(fn () => DB::table('fixed_assets')->insert(['id' => $id, 'company_id' => $this->current->id(), ...$data, 'created_by' => $request->user()->getKey()]));
-        $this->audit->record($this->current->id(), 'asset_registered', 'fixed_asset', $id, null, $data, userId: $request->user()->getKey());
+        // What was kept (amounts to two places, the account named), not what was typed.
+        $this->audit->record($this->current->id(), 'asset_registered', 'fixed_asset', $id, null, $this->row($this->load($id)), userId: $request->user()->getKey());
 
         return $this->show($id)->setStatusCode(201);
     }
@@ -87,7 +88,7 @@ final class FixedAssetController extends Controller
         $before = $this->load($fixedAsset);
         $data = $this->validated($request, $before);
         $this->guarded(fn () => DB::table('fixed_assets')->where(['company_id' => $this->current->id(), 'id' => $before->id])->update([...$data, 'updated_at' => now()]));
-        $this->audit->record($this->current->id(), 'asset_updated', 'fixed_asset', $before->id, $this->row($before), $data, userId: $request->user()->getKey());
+        $this->audit->record($this->current->id(), 'asset_updated', 'fixed_asset', $before->id, $this->row($before), $this->row($this->load($before->id)), userId: $request->user()->getKey());
 
         return $this->show($before->id);
     }

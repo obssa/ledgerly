@@ -49,6 +49,7 @@ final class AuditLogTest extends TestCase
         $asset = $this->getJson('/api/v1/audit-log?action=asset_registered', $this->h)->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.subject_type', 'fixed_asset')->assertJsonPath('data.0.subject_id', $this->c['fixed_asset'])
             ->assertJsonPath('data.0.after.code', 'IT-001')->assertJsonPath('data.0.before', null);
+        $this->assertMatchesRegularExpression('/^\d+\.\d{2}$/', $asset->json('data.0.after.cost'), 'the amount as kept, to two places');
         $this->getJson("/api/v1/audit-log?subject_id={$this->c['fixed_asset']}", $this->h)->assertOk()->assertJsonPath('data.0.id', $asset->json('data.0.id'));
         $this->getJson('/api/v1/audit-log?from=2099-01-01', $this->h)->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/audit-log?action=DROP%20TABLE', $this->h)->assertUnprocessable()->assertJsonValidationErrors('action');

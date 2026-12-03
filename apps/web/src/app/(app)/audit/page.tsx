@@ -68,7 +68,7 @@ export default async function AuditLogPage({ searchParams }: PageProps<"/audit">
                       <td className="text-[13px]">{e.subject_type.replace(/_/g, " ")}
                         {e.subject_id && <Link href={`/audit?subject_id=${encodeURIComponent(e.subject_id)}`} className="ml-1 text-[11px] text-brand hover:underline">history</Link>}</td>
                       <td className="min-w-[220px] text-[12px] [overflow-wrap:anywhere]">
-                        {changesOf(e.before, e.after).map((c) => (
+                        {changesOf(e.before, e.after, 8, e.subject_type).map((c) => (
                           <div key={c.key}><span className="text-muted">{c.label}:</span> {c.from && <><span className="line-through"><Val v={c.from} /></span>{c.to && " → "}</>}{c.to && <Val v={c.to} />}</div>
                         ))}
                       </td>
