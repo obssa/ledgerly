@@ -31,8 +31,8 @@ function Crumbs({ trail }: { trail?: ReactNode | ReactNode[] }) {
     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] font-medium text-muted print:hidden">
       {onMenu && (
         <>
-          <span className="truncate">{here.section.label}</span>
-          <Sep />
+          {/* A section whose page has its own name ("Projects › Projects") says it once. */}
+          {here.section.label !== here.item.label && <><span className="truncate">{here.section.label}</span><Sep /></>}
           {deeper
             ? <Link href={here.item.href} className="truncate text-muted no-underline hover:text-ink hover:underline">{here.item.label}</Link>
             : <span className="truncate text-ink" aria-current="page">{here.item.label}</span>}

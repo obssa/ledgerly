@@ -54,7 +54,14 @@ export function showRatio(v: string | null, unit: "" | "%" | " days" | " months"
 /** Module 10, custom report: the choices, as the API lists them (CustomReport). */
 export const CUSTOM_ROWS = [["account", "Account"], ["account_type", "Account type"], ["contact", "Customer or supplier"], ["project", "Project"], ["location", "Location"], ["class", "Class"]] as const;
 export const CUSTOM_COLUMNS = [["total", "The whole period"], ["month", "Each month"], ["quarter", "Each quarter"]] as const;
-export const CUSTOM_MEASURES = [["natural", "By its own side"], ["debit", "Debits"], ["credit", "Credits"], ["net", "Debits less credits"]] as const;
+/**
+ * Whether a custom report's figures add up to a total that means something: debits, credits or their difference always
+ * do; each account's normal balance only within one type (assets, liabilities, equity, income and expenses each count
+ * their own side as positive, so adding them across types is no figure at all).
+ */
+export const customTotalMeans = (o: { measure?: string; account_type?: string }) => (o.measure ?? "natural") !== "natural" || Boolean(o.account_type);
+
+export const CUSTOM_MEASURES = [["natural", "Normal balance"], ["debit", "Debits"], ["credit", "Credits"], ["net", "Debits less credits"]] as const;
 export const CUSTOM_TYPES = [["asset", "Assets"], ["liability", "Liabilities"], ["equity", "Equity"], ["income", "Income"], ["expense", "Expenses"]] as const;
 
 export interface CustomOptions {

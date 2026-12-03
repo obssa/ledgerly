@@ -9,6 +9,7 @@ import { pickAsOfComparisons, pickDiff, pickRangeComparisons, periodColumnLabel 
 import { balanceSheetLines, cashFlowLines, directCashFlowLines, lineCells, profitAndLossLines, trialBalanceLines } from "./compareLines";
 import { measureLines } from "./compareLinesMeasure";
 import { trialTotals } from "./ledger";
+import { customTotalMeans } from "./reports";
 import type { PeriodContext } from "./periods";
 import { statementColumns, statementDefaults, statementRow } from "./ledgerColumns";
 import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, ageRows, bucketLabel, groupAgeRows, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
@@ -235,13 +236,13 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     case "custom": {
       const o = { rows: p.rows, columns: p.columns, measure: p.measure, account_type: p.account_type, project_id: p.project_id, location_id: p.location_id, class_id: p.class_id };
       const compared = await comparedRange(p, (from, to) => ledgerly.customReport({ from, to, ...o }, ctx), (x) => x.rows, (x) => x.key ?? "none", (x) => x.total,
-        (x) => `${x.code ? `${x.code} ` : ""}${x.label}`, { label: "Total", value: (x) => x.total }, "Row");
+        (x) => `${x.code ? `${x.code} ` : ""}${x.label}`, customTotalMeans(o) ? { label: "Total", value: (x) => x.total } : undefined, "Row");
       if (compared) return { title: `custom-by-${p.rows ?? "account"}`, rows: compared };
       const r = await ledgerly.customReport({ from: p.from, to: p.to, rows: p.rows, columns: p.columns, measure: p.measure, account_type: p.account_type,
         project_id: p.project_id, location_id: p.location_id, class_id: p.class_id }, ctx);
       const many = r.columns.length > 1;
       return { title: `custom-by-${p.rows ?? "account"}`, rows: [["Code", "Name", ...(many ? r.columns : []), "Total"],
-        ...r.rows.map((x) => [x.code, x.label, ...(many ? x.values : []), x.total]), [null, "Total", ...(many ? r.totals : []), r.total]] };
+        ...r.rows.map((x) => [x.code, x.label, ...(many ? x.values : []), x.total]), ...(customTotalMeans(o) ? [[null, "Total", ...(many ? r.totals : []), r.total]] : [])] };
     }
     case "sales":
     case "purchases": {
