@@ -217,8 +217,16 @@ final class ImportController extends Controller
                         $leftOut[] = ['row' => $n + 2, 'name' => $fields['name'] ?? $fields['code'], 'reason' => "Left out: {$fields['left_out']}."];
                         continue;
                     }
-                    if (isset($fields['code']) && Account::query()->where('code', $fields['code'])->exists()) {
+                    $there = isset($fields['code']) ? Account::query()->where('code', $fields['code'])->first(['name']) : null;
+                    if ($there !== null && mb_strtolower(trim((string) $there->name)) === mb_strtolower(trim((string) ($fields['name'] ?? $there->name)))) {
                         $skipped[] = $fields['code'];   // already in the chart (the country pack's, or an earlier import)
+                        continue;
+                    }
+                    if ($there !== null) {
+                        // Another account on that code: skipping the row would leave this account out, and later imports
+                        // naming the code (opening balances, journals) would post to the other one.
+                        $errors[] = ['row' => $n + 2, 'name' => $fields['name'] ?? null,
+                            'messages' => ["Code {$fields['code']} is {$there->name} in your chart: re-code that account first, or use another code."]];
                         continue;
                     }
                     if (isset($fields['error'])) {

@@ -49,7 +49,7 @@ final class ChartImportTest extends TestCase
     {
         $before = $this->accounts();
         $bank = $this->code('bank');
-        $csv = "Code,Name,Type,Kind,Parent\nMK100,Marketing,Expenses,operating,\nMK110,Social media ads,expense,operating,MK100\nMK120,Printed flyers,expense,operating,7777\n{$bank},Our bank,asset,,\n";
+        $csv = "Code,Name,Type,Kind,Parent\nMK100,Marketing,Expenses,operating,\nMK110,Social media ads,expense,operating,MK100\nMK120,Printed flyers,expense,operating,7777\n{$bank},Bank account,asset,,\n";
 
         $this->postJson('/api/v1/imports/accounts', ['csv' => $csv, 'check' => true], $this->h)->assertOk()
             ->assertJsonPath('rows', 4)->assertJsonPath('added', 0)->assertJsonPath('errors.0.row', 4)->assertJsonPath('skipped', [$bank]);
@@ -65,6 +65,14 @@ final class ChartImportTest extends TestCase
         $this->assertSame(3, $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'created', 'subject_type' => 'account'])->count());
 
         $this->postJson('/api/v1/imports/accounts', ['csv' => "Name\nNo code"], $this->h)->assertUnprocessable()->assertJsonValidationErrors('csv');
+
+        // The code of another account in the chart: not skipped quietly (opening balances on that code would go to the
+        // bank), but a row to fix; nothing is added.
+        $clash = $this->postJson('/api/v1/imports/accounts', ['csv' => "Code,Name,Type\nMK200,Trade fairs,expense\n{$bank},Trade debtors,asset\n"], $this->h)
+            ->assertOk()->assertJsonPath('added', 0)->json('errors');
+        $this->assertSame(3, $clash[0]['row']);
+        $this->assertSame("Code {$bank} is Bank account in your chart: re-code that account first, or use another code.", $clash[0]['messages'][0]);
+        $this->assertSame($before + 3, $this->accounts());
     }
 
     public function test_an_opening_trial_balance_replaces_the_opening_balances_as_one_set(): void

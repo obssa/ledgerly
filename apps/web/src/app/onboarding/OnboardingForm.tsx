@@ -61,6 +61,8 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
   // 120: registered for VAT, the company gives its VAT registration number (printed on every tax invoice) and, if it
   // registered after the start of its books here, the day it took effect.
   const [vat, setVat] = useState(d("vat_registered") === "1");
+  // The standard chart of accounts, or only the system accounts for a company bringing its own.
+  const [chart, setChart] = useState(d("chart") === "own" ? "own" : "standard");
   const [currency, setCurrency] = useState(d("base_currency") ?? countryOf(country)?.currency ?? "ETB");
   const [currencyPicked, setCurrencyPicked] = useState(d("base_currency") !== undefined);
   const taxId = taxIdOf(country);
@@ -140,7 +142,23 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
       </div>
 
       <fieldset className="mt-6">
-        <legend className="field-label">What does your business do? (adds the right accounts)</legend>
+        <legend className="field-label">Chart of accounts</legend>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-2.5">
+          {([
+            ["standard", "Standard chart (recommended)", "About 50 accounts set out for IFRS for SMEs, with your industry's. Rename, add or archive any of them later."],
+            ["own", "My own chart", "Only the accounts Evenbooks needs to post invoices, bills, tax and stock. Rename and re-code them to your numbering, then add your own or import your chart."],
+          ] as const).map(([value, title, note]) => (
+            <label key={value} className="flex cursor-pointer flex-col gap-1 rounded-xl border border-[#d5dcd8] bg-surface p-3.5 has-[:checked]:border-2 has-[:checked]:border-brand has-[:checked]:bg-[#f0faf7] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/30">
+              <input type="radio" name="chart" value={value} checked={chart === value} onChange={() => setChart(value)} className="sr-only" />
+              <span className="text-sm font-semibold">{title}</span>
+              <span className="text-[13px] text-muted">{note}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="mt-6">
+        <legend className="field-label">What does your business do?{chart === "standard" ? " (adds the right accounts)" : ""}</legend>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2.5">
           {INDUSTRIES.map(({ key, name }) => (
             <label key={key} className="flex min-h-16 cursor-pointer items-center rounded-xl border border-[#d5dcd8] bg-surface p-3.5 text-sm font-semibold has-[:checked]:border-2 has-[:checked]:border-brand has-[:checked]:bg-[#f0faf7]">

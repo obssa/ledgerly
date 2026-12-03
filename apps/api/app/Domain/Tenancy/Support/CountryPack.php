@@ -100,12 +100,17 @@ final readonly class CountryPack
     }
 
     /**
-     * The chart for a company: base chart + country accounts + the accounts of its industry template.
+     * The chart for a company: base chart + country accounts + the accounts of its industry template. A company that
+     * brings its own chart ($own) gets only the system accounts, the ones the posting code needs (receivables,
+     * payables, tax, stock, retained earnings...); it renames and re-codes them and adds the rest itself.
      *
      * @return list<array{code: string, name: string, type: string, subtype?: string, system_key?: string}>
      */
-    public function accountsFor(?string $industry, ?string $directory = null): array
+    public function accountsFor(?string $industry, ?string $directory = null, bool $own = false): array
     {
+        if ($own) {
+            return array_values(array_filter($this->accounts, fn (array $a) => isset($a['system_key'])));
+        }
         if ($industry === null || $industry === '') {
             return $this->accounts;
         }
