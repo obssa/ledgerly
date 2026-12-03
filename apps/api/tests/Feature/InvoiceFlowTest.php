@@ -33,6 +33,7 @@ final class InvoiceFlowTest extends TestCase
             'tin' => '0098765432',
             'phone' => '+251 11 661 0000',
             'vat_registered' => true,
+            'vat_number' => '0098765432',
             'fiscal_year_start_month' => 7,
             'conversion_date' => '2026-10-31',
         ])->assertCreated()->json('id');
@@ -90,7 +91,7 @@ final class InvoiceFlowTest extends TestCase
         config(['einvoicing.force_sandbox' => false, 'queue.default' => 'sync']);
         $owner = $this->createUser('Hana', 'hana2@example.test');
         $this->actingAs($owner, 'sanctum');
-        $companyId = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
+        $companyId = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7, 'vat_registered' => true, 'vat_number' => '0011223344'])->assertCreated()->json('id');
         $headers = ['X-Company-Id' => $companyId];
         $sales = $this->owner()->table('accounts')->where(['company_id' => $companyId, 'system_key' => 'sales'])->value('id');
         $vat15 = $this->owner()->table('tax_rates')->where(['company_id' => $companyId, 'code' => 'VAT15'])->value('id');
@@ -232,7 +233,7 @@ final class InvoiceFlowTest extends TestCase
     {
         $user = $this->createUser('Hana', $email);
         $this->actingAs($user, 'sanctum');
-        $companyId = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
+        $companyId = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7, 'vat_registered' => true, 'vat_number' => '0011223344'])->assertCreated()->json('id');
         $sales = $this->owner()->table('accounts')->where(['company_id' => $companyId, 'system_key' => 'sales'])->value('id');
         $vat15 = $this->owner()->table('tax_rates')->where(['company_id' => $companyId, 'code' => 'VAT15'])->value('id');
         $customer = (string) \Illuminate\Support\Str::uuid();

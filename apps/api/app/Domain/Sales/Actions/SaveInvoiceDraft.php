@@ -69,6 +69,7 @@ final class SaveInvoiceDraft
             if ($type !== 'invoice') {
                 unset($data['deposit_amount'], $data['deposit_account_id']);
             }
+            \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
             $calc = $this->calculate($data);
             if ($type === 'bill') {
                 $calc['lines'] = $this->stockLinesToInventory($calc['lines']);

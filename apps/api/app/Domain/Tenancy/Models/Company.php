@@ -16,7 +16,7 @@ class Company extends Model
     protected $fillable = [
         'organisation_id', 'legal_name', 'trading_name', 'country_code', 'base_currency',
         'fiscal_year_start_month', 'calendar', 'accounting_basis', 'industry', 'tin',
-        'vat_registered', 'vat_number', 'framework', 'conversion_date', 'books_closed_until', 'settings',
+        'vat_registered', 'vat_number', 'vat_registered_on', 'framework', 'conversion_date', 'books_closed_until', 'settings',
         'timezone', 'phone', 'email', 'website',
         'legal_form', 'address_line1', 'address_line2', 'city', 'region', 'postal_code',
     ];
@@ -25,6 +25,7 @@ class Company extends Model
     {
         return [
             'vat_registered' => 'boolean',
+            'vat_registered_on' => 'date',
             'books_closed_until' => 'date',
             'conversion_date' => 'date',
             'settings' => 'array',

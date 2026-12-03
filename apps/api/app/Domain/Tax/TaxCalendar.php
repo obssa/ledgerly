@@ -39,8 +39,18 @@ final class TaxCalendar
             if (! is_array($rule) || ($rule['frequency'] ?? null) !== 'monthly') {
                 continue;
             }
+            // 120: VAT returns only for a company registered for VAT, from the month its registration takes effect.
+            $begin = $first;
+            if ($kind === 'vat') {
+                $since = VatRegistration::since($company);
+                if ($since === null) {
+                    continue;
+                }
+                $month = (new DateTimeImmutable($since))->modify('first day of this month');
+                $begin = $month > $first ? $month : $first;
+            }
             $periods = [];
-            for ($start = $first; $start->format('Y-m-d') <= $today; $start = $start->modify('+1 month')) {
+            for ($start = $begin; $start->format('Y-m-d') <= $today; $start = $start->modify('+1 month')) {
                 $end = $start->modify('last day of this month');
                 $due = $this->dueOn($end, $rule);
                 $from = $start->format('Y-m-d');

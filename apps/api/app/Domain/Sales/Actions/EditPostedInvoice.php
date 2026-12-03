@@ -101,6 +101,7 @@ final class EditPostedInvoice
         $company = $this->current->get();
         // A posted credit note keeps its invoice's salesperson; an invoice's may change to another active member.
         $data['salesperson_id'] = $invoice->type === 'invoice' ? $this->calculator->salesperson($data, $invoice) : $invoice->salesperson_id;
+        \App\Domain\Tax\VatRegistration::assertSale($company, (string) $invoice->type, $data, $invoice->issue_date?->format('Y-m-d'));
         $calc = $this->calculator->calculate($data);
         $calc['lock_version'] = $data['lock_version'] ?? null;
 

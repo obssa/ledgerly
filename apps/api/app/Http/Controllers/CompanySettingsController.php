@@ -38,7 +38,7 @@ final class CompanySettingsController extends Controller
     /** Approval limits a company can set: invoices, bills and manual journals above them need someone else to approve. */
     public const APPROVAL_LIMITS = ['invoice_above', 'bill_above', 'journal_above'];
 
-    private const PROFILE = ['legal_name', 'trading_name', 'legal_form', 'industry', 'tin', 'vat_registered', 'vat_number',
+    private const PROFILE = ['legal_name', 'trading_name', 'legal_form', 'industry', 'tin', 'vat_registered', 'vat_number', 'vat_registered_on',
         'phone', 'email', 'website', 'address_line1', 'address_line2', 'city', 'region', 'postal_code', 'timezone',
         'accounting_basis'];
 
@@ -105,6 +105,7 @@ final class CompanySettingsController extends Controller
             'industry' => ['sometimes', 'nullable', Rule::in(array_keys(CountryPack::industries()))],
             'tin' => ['sometimes', 'required', 'string', 'max:30'],   // printed on every invoice: kept once given
             'vat_registered' => ['sometimes', 'boolean'],
+            'vat_registered_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],   // 120: empty, from the start of the books
             'vat_number' => ['sometimes', 'nullable', 'string', 'max:30'],
             'phone' => ['sometimes', 'required', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
             'email' => ['sometimes', 'nullable', 'email', 'max:190'],
@@ -159,6 +160,15 @@ final class CompanySettingsController extends Controller
         }
         if (! empty($data['tin']) && ! $pack->isValidTaxId($data['tin'])) {
             throw ValidationException::withMessages(['tin' => ["The {$pack->taxIdLabel} format is not valid for this country."]]);
+        }
+
+        // 120: a VAT-registered company prints its VAT registration number on every tax invoice.
+        $registering = array_key_exists('vat_registered', $data) && (bool) $data['vat_registered'];
+        if ($registering && trim((string) (array_key_exists('vat_number', $data) ? $data['vat_number'] : $company->vat_number)) === '') {
+            throw ValidationException::withMessages(['vat_number' => ['Enter the VAT registration number: it is printed on every tax invoice.']]);
+        }
+        if (array_key_exists('vat_registered', $data) && ! $registering) {
+            $data['vat_registered_on'] = null;
         }
 
         $before = $this->editable($company);

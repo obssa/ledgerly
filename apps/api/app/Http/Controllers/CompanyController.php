@@ -67,6 +67,7 @@ final class CompanyController extends Controller
             'tin' => ['required', 'string', 'max:30'],   // the tax number and phone are on every invoice from the first
             'vat_registered' => ['boolean'],
             'vat_number' => ['nullable', 'string', 'max:30'],
+            'vat_registered_on' => ['nullable', 'date_format:Y-m-d'],
             'phone' => ['required', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
             'email' => ['nullable', 'email', 'max:190'],
             'website' => Website::rules(sometimes: false), // optional; "example.com" is fine
@@ -94,6 +95,10 @@ final class CompanyController extends Controller
         }
         if (($data['calendar'] ?? 'gregorian') !== 'gregorian' && ! in_array($data['calendar'], $pack->calendars, true)) {
             return response()->json(['message' => 'This calendar is not offered for this country.', 'errors' => ['calendar' => ['Not available']]], 422);
+        }
+        // 120: a VAT-registered company prints its VAT registration number on every tax invoice.
+        if (! empty($data['vat_registered']) && trim((string) ($data['vat_number'] ?? '')) === '') {
+            return response()->json(['message' => 'Enter the VAT registration number: it is printed on every tax invoice.', 'errors' => ['vat_number' => ['Enter the VAT registration number: it is printed on every tax invoice.']]], 422);
         }
         if (! empty($data['tin']) && ! $pack->isValidTaxId($data['tin'])) {
             return response()->json(['message' => "The {$pack->taxIdLabel} format is not valid for this country.", 'errors' => ['tin' => ['Invalid format']]], 422);
