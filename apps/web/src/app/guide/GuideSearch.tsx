@@ -31,6 +31,16 @@ export function searchGuide(index: GuideSearchEntry[], query: string): Hit[] {
   return hits.sort((a, b) => b.score - a.score).slice(0, 8);
 }
 
+/** The chapters list opens scrolled to the page being read, wherever it is in the list. */
+export function KeepCurrentInView() {
+  useEffect(() => {
+    const list = document.getElementById("guide-chapters");
+    const on = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (list && on) list.scrollTop = Math.max(0, on.offsetTop - list.clientHeight / 2);
+  }, []);
+  return null;
+}
+
 /** The search box in the guide's bar: type to find a page or a section; / or Ctrl K puts the cursor in it. */
 export function GuideSearch({ index }: { index: GuideSearchEntry[] }) {
   const [query, setQuery] = useState("");

@@ -24,7 +24,7 @@ export default async function GuidePageView({ params }: PageProps<"/guide/[categ
   const toc = p.headings;
 
   return (
-    <div className="mx-auto flex max-w-[1440px] gap-10 px-4 py-8 sm:px-6">
+    <div className="mx-auto flex max-w-[1440px] flex-col gap-x-10 px-4 py-8 sm:px-6 lg:flex-row">
       <GuideSidebar current={p} />
       <main id="guide-main" className="min-w-0 flex-1">
         <article className="mx-auto max-w-[800px]">

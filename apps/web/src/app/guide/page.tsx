@@ -18,7 +18,7 @@ export default function GuideHome() {
   const pages = new Set(chapters.flatMap((c) => c.pages.map((p) => `${p.category}/${p.slug}`)));
   const steps = FIRST_STEPS.filter(([c, p]) => pages.has(`${c}/${p}`));
   return (
-    <div className="mx-auto flex max-w-[1440px] gap-10 px-4 py-8 sm:px-6">
+    <div className="mx-auto flex max-w-[1440px] flex-col gap-x-10 px-4 py-8 sm:px-6 lg:flex-row">
       <GuideSidebar />
       <main id="guide-main" className="min-w-0 flex-1">
         <section className="rounded-3xl border border-line bg-[linear-gradient(135deg,#0e2b26_0%,#0b2420_60%,#0f3d35_100%)] px-6 py-10 text-white sm:px-10">

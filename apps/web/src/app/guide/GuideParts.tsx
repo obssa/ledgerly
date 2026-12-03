@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { Icon } from "@/components/app-shell/Icon";
 import type { IconName } from "@/lib/navigation";
 import { guide, pageHref, type GuidePage } from "@/lib/guide";
+import { KeepCurrentInView } from "./GuideSearch";
 
 export const BRAND_MARK = (
   <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
@@ -45,7 +46,10 @@ export function GuideSidebar({ current }: { current?: GuidePage }) {
         <summary className="cursor-pointer text-sm font-semibold">Chapters</summary>
         <div className="mt-3">{list}</div>
       </details>
-      <aside className="sticky top-20 hidden max-h-[calc(100vh-6rem)] w-[270px] shrink-0 overflow-y-auto pb-8 pr-2 lg:block print:hidden">{list}</aside>
+      <aside id="guide-chapters" className="sticky top-20 hidden max-h-[calc(100vh-6rem)] w-[270px] shrink-0 self-start overflow-y-auto pb-8 pr-2 lg:block print:hidden">
+        {list}
+        <KeepCurrentInView />
+      </aside>
     </>
   );
 }
