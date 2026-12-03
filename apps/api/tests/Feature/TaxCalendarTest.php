@@ -56,7 +56,7 @@ final class TaxCalendarTest extends TestCase
     public function test_kenya_is_due_on_the_twentieth_and_has_no_monthly_withholding_return(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-05 09:00:00', 'UTC'));
-        $company = $this->postJson('/api/v1/companies', ['legal_name' => 'Nairobi Roasters', 'country_code' => 'KE', 'fiscal_year_start_month' => 1])->assertCreated()->json('id');
+        $company = $this->postJson('/api/v1/companies', ['tin' => 'P051234567X', 'phone' => '+254 20 000 0000', 'legal_name' => 'Nairobi Roasters', 'country_code' => 'KE', 'fiscal_year_start_month' => 1])->assertCreated()->json('id');
         $cal = $this->getJson('/api/v1/tax/calendar', ['X-Company-Id' => $company])->assertOk();
         $vat = collect($cal->json('kinds.vat.periods'))->keyBy('period_start');
         $this->assertSame(['due', '2026-12-20'], [$vat['2026-11-01']['status'], $vat['2026-11-01']['due_on']]);

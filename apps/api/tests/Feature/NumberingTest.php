@@ -161,7 +161,7 @@ final class NumberingTest extends TestCase
     /** @param array<string, mixed> $settings */
     private function company(array $settings): void
     {
-        $this->company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', ...$settings])->assertCreated()->json('id');
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', ...$settings])->assertCreated()->json('id');
         $this->h = ['X-Company-Id' => $this->company];
         $this->sales = $this->owner()->table('accounts')->where(['company_id' => $this->company, 'system_key' => 'sales'])->value('id');
         $this->customer = (string) Str::uuid();

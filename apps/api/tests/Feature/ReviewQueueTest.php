@@ -105,7 +105,7 @@ final class ReviewQueueTest extends TestCase
 
     public function test_opening_balance_equity_after_the_conversion_is_flagged(): void
     {
-        $company = $this->postJson('/api/v1/companies', ['legal_name' => 'Converted Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
+        $company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Converted Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
             'conversion_date' => '2025-01-01'])->assertCreated()->json('id');
         $h = ['X-Company-Id' => $company];
         $this->setTimezone($h, self::zoneAt(12));

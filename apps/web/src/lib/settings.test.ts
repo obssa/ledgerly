@@ -29,6 +29,10 @@ describe("settingsBody", () => {
     expect(settingsBody(form([["version", "v1"], ["trading_name", "  "]]))).toEqual({ version: "v1", trading_name: null });
   });
 
+  it("sends an emptied tax number or phone as it is, for the API to ask for it", () => {
+    expect(settingsBody(form([["version", "v1"], ["tin", " "], ["phone", ""]]))).toEqual({ version: "v1", tin: "", phone: "" });
+  });
+
   it("reads the fiscal year start as a number and the VAT box only when it was shown", () => {
     expect(settingsBody(form([["version", "v1"], ["fiscal_year_start_month", "7"], [VAT_SHOWN, "1"]]))).toEqual({
       version: "v1", fiscal_year_start_month: 7, vat_registered: false,

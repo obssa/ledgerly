@@ -16,15 +16,15 @@ final class MultiCompanyTest extends TestCase
 {
     use RefreshLedgerDatabase;
 
-    private const COMPANY = ['country_code' => 'ET', 'fiscal_year_start_month' => 7];
+    private const COMPANY = ['country_code' => 'ET', 'fiscal_year_start_month' => 7, 'tin' => '0012345678', 'phone' => '+251 11 000 0000'];
 
     public function test_an_owner_adds_a_second_company_to_the_same_organisation_and_sees_both(): void
     {
         $this->actingAs($this->createUser('Hana', 'hana@example.test'), 'sanctum');
-        $first = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', ...self::COMPANY])->assertCreated();
+        $first = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', ...self::COMPANY])->assertCreated();
         $organisation = $first->json('organisation_id');
 
-        $second = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Roastery', 'organisation_id' => $organisation, ...self::COMPANY])
+        $second = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Roastery', 'organisation_id' => $organisation, ...self::COMPANY])
             ->assertCreated()->assertJsonPath('organisation_id', $organisation);
 
         $list = $this->getJson('/api/v1/companies')->assertOk()->json('data');
@@ -39,18 +39,18 @@ final class MultiCompanyTest extends TestCase
     public function test_someone_else_cannot_add_a_company_to_an_organisation(): void
     {
         $this->actingAs($this->createUser('Hana', 'hana@example.test'), 'sanctum');
-        $company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', ...self::COMPANY])->assertCreated();
+        $company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', ...self::COMPANY])->assertCreated();
 
         // A stranger.
         $this->actingAs($this->createUser('Other', 'other@example.test'), 'sanctum');
-        $this->postJson('/api/v1/companies', ['legal_name' => 'Planted', 'organisation_id' => $company->json('organisation_id'), ...self::COMPANY])
+        $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Planted', 'organisation_id' => $company->json('organisation_id'), ...self::COMPANY])
             ->assertForbidden()->assertJsonPath('type', 'NotOrganisationAdmin');
 
         // A bookkeeper of one of its companies.
         $bookkeeper = $this->createUser('Bookkeeper', 'bk@example.test');
         $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $company->json('id'), 'user_id' => $bookkeeper->getKey(), 'role' => 'bookkeeper']);
         $this->actingAs($bookkeeper, 'sanctum');
-        $this->postJson('/api/v1/companies', ['legal_name' => 'Side business', 'organisation_id' => $company->json('organisation_id'), ...self::COMPANY])
+        $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Side business', 'organisation_id' => $company->json('organisation_id'), ...self::COMPANY])
             ->assertForbidden();
 
         $this->assertSame(1, $this->owner()->table('companies')->where('organisation_id', $company->json('organisation_id'))->count());

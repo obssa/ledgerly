@@ -34,7 +34,7 @@ final class AuditAdjustmentTest extends TestCase
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $this->ownerUser = $this->createUser('Owner', 'owner@example.test');
         $this->actingAs($this->ownerUser, 'sanctum');
-        $this->company = $this->postJson('/api/v1/companies', ['legal_name' => 'Audit Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Audit Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
             'conversion_date' => '2025-01-01'])->assertCreated()->json('id');
         $this->h = ['X-Company-Id' => $this->company];
         foreach (['bank' => 'bank', 'sales' => 'sales', 'retained' => 'retained_earnings'] as $k => $key) {
