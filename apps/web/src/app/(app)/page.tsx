@@ -58,9 +58,9 @@ export default async function OverviewPage() {
   ]);
   firstRound?.catch(() => {}); // awaited below; a failure is reported there, not as an unhandled rejection
   // Today, written in the calendar chosen in Settings (Gregorian or Ethiopian), never both.
-  const [invoices, { today: todayIso, calendar, dateFormat, timezone }] = await Promise.all([
+  const [invoices, { today: todayIso, calendar, dateFormat, timezone, missingContact }] = await Promise.all([
     getInvoices(),
-    demo ? { today: "2026-11-02", calendar: "gregorian" as const, dateFormat: "DD/MM/YYYY" as const, timezone: "Africa/Addis_Ababa" } : getCompanyDay(),
+    demo ? { today: "2026-11-02", calendar: "gregorian" as const, dateFormat: "DD/MM/YYYY" as const, timezone: "Africa/Addis_Ababa", missingContact: false } : getCompanyDay(),
   ]);
   const today = new Date(`${todayIso}T00:00:00Z`);
   // The greeting by the hour where the company is (Settings, Time zone).
@@ -115,7 +115,7 @@ export default async function OverviewPage() {
               <Empty text="Profit and loss appears here for roles that can see reports." />
             )}
           </Card>
-          <Attention k={kpis} forecast={forecast} overdueCount={kpis?.receivable.overdue_count ?? overdue.length} prefs={{ calendar, dateFormat }} />
+          <Attention k={kpis} forecast={forecast} overdueCount={kpis?.receivable.overdue_count ?? overdue.length} prefs={{ calendar, dateFormat }} missingContact={missingContact} />
         </div>
       )}
 
@@ -236,8 +236,9 @@ function KeyFigures({ k }: { k: Kpis }) {
 }
 
 /** What needs doing, from the figures already loaded: no extra calls. */
-function Attention({ k, forecast, overdueCount, prefs }: { k: Kpis | null; forecast: CashForecast | null; overdueCount: number; prefs: DatePrefs }) {
+function Attention({ k, forecast, overdueCount, prefs, missingContact }: { k: Kpis | null; forecast: CashForecast | null; overdueCount: number; prefs: DatePrefs; missingContact?: boolean }) {
   const items: { tone: "bad" | "warn" | "good"; title: string; note: string; href: string }[] = [];
+  if (missingContact) items.push({ tone: "bad", title: "Add the company's tax number and phone", note: "Required, and printed on every invoice", href: "/settings" });
   const cur = k?.currency ?? "ETB";
   if (forecast?.goes_below_zero && forecast.lowest) {
     items.push({ tone: "bad", title: "Cash runs short", note: `Lowest ${formatMoney(forecast.lowest.closing, cur)} in the week of ${formatDate(forecast.lowest.from, prefs)}`, href: "/reports/cash-forecast" });

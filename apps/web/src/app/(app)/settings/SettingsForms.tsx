@@ -14,7 +14,7 @@ import { FiscalStartFields } from "@/components/FiscalStartFields";
 import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
 import { DATE_PARTS, exampleNumber, type DatePart } from "@/lib/numbering";
-import { INDUSTRIES, dialOf } from "@/lib/countries";
+import { INDUSTRIES, dialOf, taxIdOf } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
@@ -87,7 +87,7 @@ function useSettingsSave(settings: Settings) {
   const editable = settings.can.manage && !settings.demo;
   const locked = (name: string) => !editable || settings.locked_fields.includes(name);
   const bad = (name: string) => Boolean(state?.fields?.[name]);
-  const field = (name: keyof CompanySettings, label: string, opts: { type?: string; required?: boolean; hint?: string; dial?: string } = {}) => (
+  const field = (name: keyof CompanySettings, label: string, opts: { type?: string; required?: boolean; hint?: string; dial?: string; pattern?: string; message?: string } = {}) => (
     <TextField key={name} name={name} label={label} defaultValue={(settings[name] as string | null) ?? ""} disabled={locked(name)} invalid={bad(name)} {...opts} />
   );
   return { state, action, pending, editable, locked, field };
@@ -112,6 +112,47 @@ function SettingsForm({ id, settings, save, submit, children }: {
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]";
 
+/**
+ * 120: VAT registration, with its number and the day it takes effect, and what it turns on across the books: VAT on
+ * sales, the VAT on bills reclaimed, VAT returns and their reminders, and "Tax invoice" on the invoices.
+ */
+function VatRegistration({ settings, editable, field }: { settings: Settings; editable: boolean; field: ReturnType<typeof useSettingsSave>["field"] }) {
+  const [registered, setRegistered] = useState(settings.vat_registered);
+  const links = "font-semibold text-brand hover:underline";
+  return (
+    <fieldset disabled={!editable} className="mt-5 rounded-xl border border-line-soft p-4">
+      <legend className="px-1 text-[14px] font-bold">VAT registration</legend>
+      <label className="flex items-center gap-2.5 text-sm font-semibold">
+        <input type="hidden" name={VAT_SHOWN} value="1" />
+        <input type="checkbox" name="vat_registered" checked={registered} onChange={(e) => setRegistered(e.target.checked)} className="size-4" />
+        The company is registered for VAT
+      </label>
+      {registered && (
+        <div className={`${GRID} mt-4`}>
+          {field("vat_number", "VAT registration number", { required: true })}
+          {field("vat_registered_on", "Registered for VAT from", { type: "date", hint: "Empty: from the start of the books in Evenbooks" })}
+        </div>
+      )}
+      <div className="mt-4 rounded-lg bg-[#f4f8f6] px-3.5 py-3 text-[13px]">
+        <p className="font-semibold">{registered ? "What VAT registration turns on" : "Not registered for VAT"}</p>
+        {registered ? (
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted">
+            <li>Sales forms offer the VAT rates (standard, zero-rated, exempt) and charge VAT from the registration date.</li>
+            <li>The VAT on bills and expenses is reclaimed as input VAT, instead of staying in their cost.</li>
+            <li>VAT returns, the filing calendar and reminders in the <Link href="/tax" className={links}>Tax centre</Link>.</li>
+            <li>Invoices print as a <strong>Tax invoice</strong> with the VAT registration number (<Link href="/settings/sales" className={links}>invoice layout</Link>).</li>
+          </ul>
+        ) : (
+          <p className="mt-1.5 text-muted">
+            Sales carry no VAT, the VAT paid on bills and expenses is part of their cost, and there are no VAT returns. Invoices print as
+            Invoice. Withholding tax is not affected (<Link href="/tax?kind=withholding" className={links}>Withholding</Link>).
+          </p>
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
 /** Company tab: who the company is and how to reach it (Company name, Legal name, Contact info, Address). */
 export function CompanyProfileForm({ settings }: { settings: Settings }) {
   const save = useSettingsSave(settings);
@@ -130,14 +171,13 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
           <option value="">Not set</option>
           {INDUSTRIES.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
         </Select>
-        {field("tin", settings.options.tax_id_label)}
-        {field("vat_number", "VAT registration number")}
+        {field("tin", settings.options.tax_id_label, { required: true, pattern: taxIdOf(settings.country_code).pattern, message: taxIdOf(settings.country_code).message })}
       </fieldset>
 
       <h3 className="mb-3 mt-7 text-[15px] font-bold">Contact details</h3>
       <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Contact details</legend>
-        {field("phone", "Phone", { type: "tel", dial: dialOf(settings.country_code) })}
+        {field("phone", "Phone", { type: "tel", required: true, dial: dialOf(settings.country_code) })}
         {field("email", "Company email", { type: "email" })}
         {field("website", "Website", { type: "url", hint: "For example example.com" })}
       </fieldset>
@@ -199,13 +239,9 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
           <option value="out_of_scope">Out of scope of tax</option>
         </Select>
       </fieldset>
+      <VatRegistration settings={settings} editable={editable} field={field} />
       <fieldset disabled={!editable} className="mt-4 flex flex-col gap-3">
-        <legend className="sr-only">VAT and tax return reminders</legend>
-        <label className="flex items-center gap-2.5 text-sm font-semibold">
-          <input type="hidden" name={VAT_SHOWN} value="1" />
-          <input type="checkbox" name="vat_registered" defaultChecked={settings.vat_registered} className="size-4" />
-          The company is registered for VAT
-        </label>
+        <legend className="sr-only">Tax return reminders</legend>
         <label className="flex items-center gap-2.5 text-sm" htmlFor="tax-reminders">
           <input type="hidden" name={TAX_REMINDERS_SHOWN} value="1" />
           <input type="checkbox" id="tax-reminders" name="tax_reminders" defaultChecked={settings.tax_reminders ?? true} className="size-4" />
@@ -791,8 +827,10 @@ function NumberingRow({ n, manage, stems }: { n: Numbering; manage: boolean; ste
   );
 }
 
-function TextField({ name, label, type = "text", defaultValue = "", required, disabled, invalid, hint, dial }: {
+function TextField({ name, label, type = "text", defaultValue = "", required, disabled, invalid, hint, dial, pattern, message }: {
   name: string; label: string; type?: string; defaultValue?: string; required?: boolean; disabled?: boolean; invalid?: boolean; hint?: string;
+  /** A format the browser checks (a country's tax number), with the message said when it does not match. */
+  pattern?: string; message?: string;
   /** A phone's country calling code ("251"): the field starts with it. */
   dial?: string;
 }) {
@@ -808,6 +846,8 @@ function TextField({ name, label, type = "text", defaultValue = "", required, di
         type={type}
         defaultValue={defaultValue}
         required={required}
+        pattern={pattern}
+        data-message={message}
         disabled={disabled}
         aria-invalid={invalid || undefined}
         aria-describedby={hint ? `${id}-hint` : undefined}

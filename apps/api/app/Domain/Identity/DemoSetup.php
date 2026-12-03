@@ -146,7 +146,7 @@ final class DemoSetup
             $this->company = $this->call('POST', 'companies', [
                 'legal_name' => config('demo.company'), 'trading_name' => 'Abyssinia Coffee', 'legal_form' => 'private_limited',
                 'country_code' => 'ET', 'base_currency' => 'ETB', 'calendar' => 'gregorian', 'fiscal_year_start_month' => 7,
-                'conversion_date' => $fiscalStart->format('Y-m-d'), 'vat_registered' => true, 'tin' => '0045678912',
+                'conversion_date' => $fiscalStart->format('Y-m-d'), 'vat_registered' => true, 'vat_number' => '0045678912', 'tin' => '0045678912',
                 'address_line1' => 'Bole Road, Woreda 03', 'city' => 'Addis Ababa', 'phone' => '+251 11 661 0000',
             ], company: false)['id'];
 
@@ -419,16 +419,19 @@ final class DemoSetup
 
         try {
             $today = new DateTimeImmutable('today');
-            $day = $this->dayIn($today, (new FiscalCalendar('gregorian', 7))->yearContaining($today)['start']);
+            $yearStart = (new FiscalCalendar('gregorian', 7))->yearContaining($today)['start'];
+            $day = $this->dayIn($today, $yearStart);
             $accounts = collect($this->call('GET', 'accounts')['data']);
             $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
-            $vat = collect($this->call('GET', 'tax-rates')['data'])->firstWhere('code', 'VAT15')['id'];
+            // Suppliers charge VAT whatever the company's registration; the company charges it only when registered.
+            $vatIn = collect($this->call('GET', 'tax-rates')['data'])->firstWhere('code', 'VAT15')['id'];
+            $vat = $this->salesRate($vatIn, $yearStart);
             $customers = collect($this->call('GET', 'customers')['data']);
             $suppliers = collect($this->call('GET', 'suppliers')['data']);
             $customer = fn (string $name): string => $customers->firstWhere('name', $name)['id'];
             $supplier = fn (string $name): string => $suppliers->firstWhere('name', $name)['id'];
-            $line = fn (string $what, string $qty, string $price, string $acc) => [
-                'description' => $what, 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $account($acc), 'tax_rate_id' => $vat,
+            $line = fn (string $what, string $qty, string $price, string $acc, bool $purchase = false) => [
+                'description' => $what, 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $account($acc), 'tax_rate_id' => $purchase ? $vatIn : $vat,
             ];
 
             // Sales: a quote for a new hotel order, an order from the supermarket, and a cash sale over the counter.
@@ -445,12 +448,12 @@ final class DemoSetup
             $bags = collect($this->call('GET', 'items')['data'])->firstWhere('sku', 'PK-BAG-1K')['id'];
             $roastery = collect($this->call('GET', 'warehouses')['data'])->firstWhere('name', 'Bole roastery')['id'];
             $this->call('POST', 'purchase-orders', ['contact_id' => $supplier('Addis Packaging PLC'), 'issue_date' => $day(0.88), 'currency' => 'ETB', 'reference' => 'PO-REQ-88',
-                'warehouse_id' => $roastery, 'lines' => [[...$line('Coffee bags, 1 kg, printed', '3000', '12', '6800'), 'item_id' => $bags]]]);
+                'warehouse_id' => $roastery, 'lines' => [[...$line('Coffee bags, 1 kg, printed', '3000', '12', '6800', purchase: true), 'item_id' => $bags]]]);
             $this->call('POST', 'purchase-requisitions', ['reason' => 'Takeaway cups for the Hawassa shop',
                 'lines' => [['description' => 'Paper cups, box of 1,000', 'quantity' => '4', 'estimated_price' => '350'], ['description' => 'Napkins, pack of 500', 'quantity' => '10']]]);
             $issued = $day(0.93);
             $bill = $this->call('POST', 'bills', ['contact_id' => $supplier('Ethio Telecom'), 'issue_date' => $issued, 'reference' => 'ET-8901177', 'currency' => 'ETB',
-                'due_date' => (new DateTimeImmutable($issued))->modify('+15 days')->format('Y-m-d'), 'lines' => [$line('Internet and phone lines', '1', '3200', '6300')]])['id'];
+                'due_date' => (new DateTimeImmutable($issued))->modify('+15 days')->format('Y-m-d'), 'lines' => [$line('Internet and phone lines', '1', '3200', '6300', purchase: true)]])['id'];
             $this->call('POST', "bills/{$bill}/approve");
             $this->call('POST', 'scheduled-payments', ['contact_id' => $supplier('Ethio Telecom'), 'account_id' => $account('1100'), 'currency' => 'ETB',
                 'pay_on' => $today->modify('+7 days')->format('Y-m-d'), 'method' => 'bank_transfer', 'bills' => [['bill_id' => $bill, 'amount' => '3680.00']]]);
@@ -591,8 +594,8 @@ final class DemoSetup
         $accounts = collect($this->call('GET', 'accounts')['data']);
         $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
         $tax = collect($this->call('GET', 'tax-rates')['data']);
-        $vat = $tax->firstWhere('code', 'VAT15')['id'];
-        $zero = $tax->firstWhere('code', 'VAT0')['id'];
+        $vat = $this->salesRate($tax->firstWhere('code', 'VAT15')['id'], $fiscalStart);
+        $zero = $this->salesRate($tax->firstWhere('code', 'VAT0')['id'], $fiscalStart);
 
         $this->call('PUT', 'opening-balances', ['lines' => [
             ['account_id' => $account('1100'), 'debit' => '420000.00'],
@@ -614,7 +617,7 @@ final class DemoSetup
         $venue = $customer(['name' => 'Addis Conference Centre', 'payment_terms_days' => 30]);
         $export = $customer(['name' => 'Hamburg Kaffee Import GmbH', 'currency' => 'USD', 'payment_terms_days' => 45]);
 
-        $line = fn (string $what, string $qty, string $price, string $acc, string $rate) => [
+        $line = fn (string $what, string $qty, string $price, string $acc, ?string $rate) => [
             'description' => $what, 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $account($acc), 'tax_rate_id' => $rate,
         ];
         $invoice = function (string $contact, float $f, int $terms, array $lines, string $currency = 'ETB', bool $post = true) use ($day): string {
@@ -633,7 +636,7 @@ final class DemoSetup
         ]);
 
         $i1 = $invoice($hotel, 0.05, 30, [$line('Roasted coffee, Yirgacheffe 1 kg', '40', '1150', '4000', $vat)]);          // 52,900.00
-        $pay($hotel, 0.30, 'bank_transfer', '52900.00', $i1);
+        $pay($hotel, 0.30, 'bank_transfer', (string) $this->call('GET', "invoices/{$i1}")['total'], $i1);   // paid in full (52,900.00 with VAT)
         $i2 = $invoice($cafe, 0.15, 15, [$line('Green coffee, Sidama grade 2 (kg)', '25', '780', '4000', $vat)]);          // 22,425.00
         $pay($cafe, 0.40, 'mobile_money', '10000.00', $i2);
         $invoice($retail, 0.25, 30, [$line('Ground coffee 500 g', '120', '320', '4000', $vat)]);                           // 44,160.00, overdue
@@ -652,6 +655,18 @@ final class DemoSetup
     }
 
     /** One API request as the demo owner, through the full middleware stack. Anything but success stops the setup. */
+    /**
+     * 120: a VAT rate for the sample sales, only when the company is registered for VAT from the start of the sample
+     * year (a test company may not be): otherwise the samples are sold without VAT, as the company itself would be.
+     */
+    private function salesRate(?string $rate, DateTimeImmutable $from): ?string
+    {
+        $company = $this->call('GET', 'company');
+        $since = $company['vat_registered_on'] ?? null;
+
+        return ($company['vat_registered'] ?? false) && ($since === null || $since <= $from->format('Y-m-d')) ? $rate : null;
+    }
+
     private function call(string $method, string $uri, array $body = [], bool $company = true): array
     {
         $server = ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $this->token, 'REMOTE_ADDR' => '127.0.0.1'];

@@ -69,6 +69,7 @@ final class SetUpCompany
                 'industry' => $data['industry'] ?? null,
                 'tin' => $data['tin'] ?? null,
                 'vat_registered' => $data['vat_registered'] ?? false,
+                'vat_registered_on' => ! empty($data['vat_registered']) ? ($data['vat_registered_on'] ?? null) : null,
                 'vat_number' => $data['vat_number'] ?? null,
                 'legal_form' => $data['legal_form'] ?? null,
                 'address_line1' => $data['address_line1'] ?? null,
