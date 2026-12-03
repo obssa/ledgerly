@@ -615,7 +615,7 @@ final class DemoSetup
         $venue = $customer(['name' => 'Addis Conference Centre', 'payment_terms_days' => 30]);
         $export = $customer(['name' => 'Hamburg Kaffee Import GmbH', 'currency' => 'USD', 'payment_terms_days' => 45]);
 
-        $line = fn (string $what, string $qty, string $price, string $acc, string $rate) => [
+        $line = fn (string $what, string $qty, string $price, string $acc, ?string $rate) => [
             'description' => $what, 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $account($acc), 'tax_rate_id' => $rate,
         ];
         $invoice = function (string $contact, float $f, int $terms, array $lines, string $currency = 'ETB', bool $post = true) use ($day): string {
