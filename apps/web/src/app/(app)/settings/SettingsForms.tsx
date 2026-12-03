@@ -8,7 +8,8 @@ import { formatDate, todayIn } from "@/lib/dates";
 import { Dt } from "@/components/Dt";
 import { Pill } from "@/components/ui";
 
-import { useActionState, useId, useState, type ReactNode } from "react";
+import { useActionState, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { timeZoneGroups, zoneLabel, zoneOffset } from "@/lib/timezones";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
 import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
@@ -181,7 +182,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
       <h3 className="mb-3 mt-7 text-[15px] font-bold">Dates</h3>
       <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Dates</legend>
-        {field("timezone", "Time zone", { required: true, hint: "For example Africa/Addis_Ababa" })}
+        <TimeZoneSelect current={settings.timezone} disabled={locked("timezone")} />
         {/* How every date is written: lists, reports, documents, emails and exports (QuickBooks: Date format). */}
         <Select name="date_format" label="Date format" defaultValue={settings.date_format ?? "DD/MM/YYYY"} required>
           {DATE_FORMAT_CHOICES.map((f) => <option key={f} value={f}>{f} (today: {formatDate(todayIn(settings.timezone), { calendar: settings.calendar, dateFormat: f })})</option>)}
@@ -813,6 +814,27 @@ function TextField({ name, label, type = "text", defaultValue = "", required, di
       />)}
       {hint && <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>
+  );
+}
+
+const subscribeNothing = () => () => {};
+
+/** The company's time zone, chosen from the list the API accepts, grouped by region, each with its offset from UTC. */
+function TimeZoneSelect({ current, disabled }: { current: string | null | undefined; disabled?: boolean }) {
+  // Offsets only once in the browser: its zone data and the server's may differ by a recent rule change.
+  const inBrowser = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const value = current || "Africa/Addis_Ababa";
+  return (
+    <Select name="timezone" label="Time zone" defaultValue={value} disabled={disabled} required>
+      {timeZoneGroups(value).map((g) => (
+        <optgroup key={g.region} label={g.region === "Other" ? "Universal" : g.region}>
+          {g.zones.map((z) => {
+            const offset = inBrowser ? zoneOffset(z) : "";
+            return <option key={z} value={z}>{offset ? `${zoneLabel(z)} (${offset})` : zoneLabel(z)}</option>;
+          })}
+        </optgroup>
+      ))}
+    </Select>
   );
 }
 

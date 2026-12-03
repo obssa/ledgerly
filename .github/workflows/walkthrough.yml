@@ -2,13 +2,16 @@ name: walkthrough
 
 # Every page of the app opened as a customer would, with the demo company's books (apps/web/e2e/walkthrough.mjs).
 # A workflow of its own, so it never holds up "ci" and the deploy that follows it (it takes about 40 minutes): it runs
-# when the walkthrough itself changes, every night on main, and on demand for any branch:
+# on every pull request that changes the pages or the demo books, every night on main, and on demand for any branch:
 #   gh workflow run walkthrough.yml --ref <branch>
+# It fails (STRICT) on a page error, an error page, an HTTP error, a page that does not open or says "not found" from a
+# link, a page wider than the screen, and serious or critical accessibility problems; slow pages, raw dates and ids and
+# unlinked not-found pages are reported, not failed. A pull request it fails is not merged.
 # The report is in the run's summary; the report and screenshots are its artifact "walkthrough".
 
 on:
   pull_request:
-    paths: ['apps/web/e2e/walkthrough.mjs', '.github/workflows/walkthrough.yml']
+    paths: ['apps/web/src/**', 'apps/web/e2e/walkthrough.mjs', '.github/workflows/walkthrough.yml', 'apps/api/app/Domain/Identity/DemoSetup.php']
   schedule:
     - cron: '30 1 * * *'   # 04:30 in Addis Ababa
   workflow_dispatch:
@@ -85,7 +88,7 @@ jobs:
         run: |
           npm install --no-save playwright@1.49.1 @axe-core/playwright@4.10.1
           npx playwright install --with-deps chromium
-          BASE=http://localhost:3000 OUT=walkthrough node e2e/walkthrough.mjs
+          BASE=http://localhost:3000 OUT=walkthrough STRICT=1 node e2e/walkthrough.mjs
       - name: Report
         if: always()
         run: cat apps/web/walkthrough/report.md >> "$GITHUB_STEP_SUMMARY" || true
