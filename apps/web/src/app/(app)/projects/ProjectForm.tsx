@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { DateInput } from "@/components/DateInput";
 import { useActionState } from "react";
 import type { Project } from "@/lib/api";
 import { PROJECT_BILLING, PROJECT_STATUSES } from "@/lib/projects";
@@ -13,8 +14,12 @@ export function ProjectForm({ project, customers }: { project?: Project; custome
   const field = (name: string, label: string, opts: { type?: string; value?: string | null; hint?: string; required?: boolean } = {}) => (
     <div className="min-w-0">
       <label className="field-label" htmlFor={name}>{label}</label>
-      <input className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} type={opts.type ?? "text"} defaultValue={opts.value ?? ""} required={opts.required}
-        inputMode={opts.type === undefined && name.match(/value|budget/) ? "decimal" : undefined} />
+      {opts.type === "date" ? (
+        <DateInput className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} defaultValue={opts.value ?? ""} required={opts.required} />
+      ) : (
+        <input className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} type={opts.type ?? "text"} defaultValue={opts.value ?? ""} required={opts.required}
+          inputMode={opts.type === undefined && name.match(/value|budget/) ? "decimal" : undefined} />
+      )}
       {opts.hint && <p className="mt-1 text-[12px] text-muted">{opts.hint}</p>}
     </div>
   );

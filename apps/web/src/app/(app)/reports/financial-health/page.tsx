@@ -42,11 +42,12 @@ export default async function FinancialHealthPage({ searchParams }: PageProps<"/
                   <div className="text-[13px] text-muted">{label}</div>
                   <div className="num mt-1.5 text-[26px] font-semibold">{value}</div>
                   <p className="mt-2 text-[12px] text-muted">{how}</p>
-                  <ReportFooter currency={h.currency} />
                 </Card>
               ))}
             </div>
             <p className="mt-3 text-[13px] text-muted">A measure with nothing to divide by shows a dash. Current means everything but fixed assets and loans.</p>
+            {/* The report's footer once, under the cards (it was in each of the seven). */}
+            <ReportFooter currency={h.currency} />
           </div>
         )}
       </div>
