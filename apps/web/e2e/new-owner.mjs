@@ -50,8 +50,11 @@ const path = () => new URL(page.url()).pathname;
 async function settled(label, most = 3) {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1500);
-  const recent = loads.filter((l) => l.at > Date.now() - 15_000 && l.path === path() && l.kind !== "action").length;
-  if (recent > most) problems.push(`${label}: ${path()} loaded ${recent} times in 15 seconds (a redirect loop)`);
+  // A prefetch is the router getting a link ready, not the page loading: the menu's own "Overview" link prefetches "/".
+  const recent = loads.filter((l) => l.at > Date.now() - 15_000 && l.path === path() && l.kind !== "action" && l.kind !== "prefetch");
+  if (recent.length > most) {
+    problems.push(`${label}: ${path()} loaded ${recent.length} times in 15 seconds (a redirect loop): ${recent.map((l) => l.kind).join(", ")}`);
+  }
   if (await page.getByText("This page didn't load").count()) problems.push(`${label}: error page on ${path()}`);
 }
 
