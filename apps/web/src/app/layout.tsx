@@ -1,13 +1,21 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DomGuard } from "@/components/DomGuard";
 import { LiveValidation } from "@/components/LiveValidation";
 import { SearchableSelects } from "@/components/SearchableSelects";
+import { BRAND, DESCRIPTION, TAGLINE, THEME_COLOR } from "@/lib/brand";
 
+// The browser tab: "Invoices · Evenbooks" on a page, the name and tagline where a page has no title of its own. The
+// icons (favicon.ico, icon.svg, apple-icon.png) and manifest.ts sit beside this file and are linked by Next.js.
 export const metadata: Metadata = {
-  title: { default: "Evenbooks", template: "%s · Evenbooks" },
-  description: "Accounting for African businesses: invoicing, banking, mobile money, VAT and e-invoicing.",
+  title: { default: `${BRAND} · ${TAGLINE}`, template: `%s · ${BRAND}` },
+  description: DESCRIPTION,
+  applicationName: BRAND,
+  appleWebApp: { title: BRAND, statusBarStyle: "default" },
+  openGraph: { type: "website", siteName: BRAND, title: `${BRAND} · ${TAGLINE}`, description: DESCRIPTION },
 };
+
+export const viewport: Viewport = { themeColor: THEME_COLOR };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
