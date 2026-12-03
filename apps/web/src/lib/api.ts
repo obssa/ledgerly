@@ -409,6 +409,14 @@ export interface ChequeRegister {
 
 /** Module 6: an account of the chart with its balance (debit minus credit) and where it sits. */
 /** Module 1: the industry templates, each account as one the chart has, one whose code is taken, or one to add. */
+/** The standard chart for a company that began with its own: each account marked as in the chart, its code taken, or to add. */
+export interface StandardChart {
+  chart_start: "own" | "standard";
+  accounts: { code: string; name: string; type: string; subtype?: string; status: "have" | "taken" | "add" }[];
+  to_add: number;
+  can: { manage: boolean };
+}
+
 export interface IndustryTemplates {
   industry: string | null;
   data: { key: string; name: string; to_add: number;
@@ -1962,9 +1970,11 @@ export const ledgerly = {
   reverseJournal: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   chart: (archived: boolean, ctx: RequestOptions) =>
-    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; can: { manage: boolean } }>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
+    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean } }>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
   addAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>("accounts", { ...ctx, method: "POST", body }),
   industryTemplates: (ctx: RequestOptions) => api<IndustryTemplates>("chart/industries", ctx),
+  standardChart: (ctx: RequestOptions) => api<StandardChart>("chart/standard", ctx),
+  addStandardAccounts: (ctx: RequestOptions) => api<{ added: { code: string; name: string }[] }>("chart/standard-accounts", { ...ctx, method: "POST", body: {} }),
   addIndustryAccounts: (industry: string, ctx: RequestOptions) =>
     api<{ industry: string; added: { code: string; name: string }[] }>("chart/industry-accounts", { ...ctx, method: "POST", body: { industry } }),
   changeAccount: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>(`accounts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),

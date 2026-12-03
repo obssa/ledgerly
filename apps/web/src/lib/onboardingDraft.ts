@@ -6,7 +6,7 @@ import { text } from "./forms";
  * the whole draft fail to save.
  */
 export const DRAFT_LIMITS = {
-  legal_name: 200, trading_name: 200, country_code: 2, base_currency: 3, industry: 60, tin: 30, phone: 30, email: 190,
+  legal_name: 200, trading_name: 200, country_code: 2, base_currency: 3, industry: 60, chart: 10, tin: 30, phone: 30, email: 190,
   website: 200, calendar: 20, date_format: 20, fiscal_year_start_month: 2, conversion_date: 10, vat_registered: 5,
 } as const;
 

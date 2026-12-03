@@ -21,9 +21,24 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
           {/* New, at the top: the form is under the chart, which runs long. */}
           {chart.can.manage && <a href="#new-account" className="btn btn-primary">+ New account</a>}
           {!chart.demo && <Link href="/accounts/industry" className="btn">Industry accounts</Link>}
+          {!chart.demo && <Link href="/accounts/standard" className="btn">Standard accounts</Link>}
           <Link href={archived ? "/accounts" : "/accounts?archived=1"} className="btn">{archived ? "Hide archived" : "Show archived"}</Link>
         </>} />
       {chart.demo && <p className="mb-4 text-[14px] text-muted">Not available in the demo.</p>}
+      {chart.chart_start === "own" && (
+        <div role="note" className="mb-4 rounded-xl border border-line bg-brand-tint/40 px-4 py-3 text-[14px]">
+          <p className="font-semibold text-ink">Your own chart of accounts</p>
+          <p className="mt-1 text-muted">
+            The company began with only the accounts marked <strong>System</strong>: invoices, bills, tax, stock and the year end post to them.
+            Rename and re-code them to your own numbering, then add the rest of your accounts.
+          </p>
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-semibold">
+            {chart.can.manage && <a href="#new-account" className="text-brand hover:underline">Add an account</a>}
+            <Link href="/import?kind=accounts" className="text-brand hover:underline">Import your chart</Link>
+            <Link href="/accounts/standard" className="text-brand hover:underline">Add standard accounts</Link>
+          </p>
+        </div>
+      )}
       {byType(chart.data).map((group) => (
         <Card key={group.type} className="mb-4 !p-2" label={group.label}>
           <h2 className="px-3 pt-2 text-[15px] font-bold">{group.label}</h2>

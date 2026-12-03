@@ -21,6 +21,10 @@ describe("the set-up form kept as a draft", () => {
     expect(draftFrom(form({ vat_registered: "on", trading_name: " ", password: "secret" }))).toEqual({ vat_registered: "1" });
   });
 
+  it("keeps the chart of accounts chosen: the standard one or the company's own", () => {
+    expect(draftFrom(form({ chart: "own", industry: "services" }))).toEqual({ chart: "own", industry: "services" });
+  });
+
   it("keeps a date only once it reads as one", () => {
     expect(draftFrom(form({ conversion_date: "2026-07-01" })).conversion_date).toBe("2026-07-01");
     expect(draftFrom(form({ conversion_date: "early next year" })).conversion_date).toBeUndefined();

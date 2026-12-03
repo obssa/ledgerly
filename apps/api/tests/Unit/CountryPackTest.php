@@ -112,6 +112,11 @@ final class CountryPackTest extends TestCase
         $restaurant = array_column(CountryPack::load('ET')->accountsFor('restaurant_hospitality'), 'name', 'code');
         $this->assertSame('Food sales', $restaurant['4020']);
         $this->assertSame(CountryPack::load('ET')->accounts, CountryPack::load('ET')->accountsFor(null));
+
+        // A company bringing its own chart: the system accounts only, whatever the industry.
+        $own = CountryPack::load('ET')->accountsFor('restaurant_hospitality', own: true);
+        $this->assertSame([], array_filter($own, fn (array $a) => ! isset($a['system_key'])));
+        $this->assertSame([], array_values(array_diff(CountryPack::REQUIRED_SYSTEM_KEYS, array_column($own, 'system_key'))));
     }
 
     public function test_every_currency_is_accepted_and_always_has_two_decimals(): void
