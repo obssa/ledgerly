@@ -18,7 +18,7 @@ export default async function TaxReturnPage({ params }: PageProps<"/tax/returns/
   return (
     <>
       <PageTitle crumbs={<>Return</>}
-        title={<>{label}, <span className="num">{r.period_start}</span> to <span className="num">{r.period_end}</span> {r.settled_on ? <Pill tone="good">Paid</Pill> : <Pill tone="warn">Filed, not paid</Pill>}</>} />
+        title={<>{label}, <span className="num"><Dt v={r.period_start} /></span> to <span className="num"><Dt v={r.period_end} /></span> {r.settled_on ? <Pill tone="good">Paid</Pill> : <Pill tone="warn">Filed, not paid</Pill>}</>} />
       <Card className="mb-4" label="Return">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Filed on</dt><dd className="num"><Dt v={r.filed_on} /></dd></div>

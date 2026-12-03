@@ -754,7 +754,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                     const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive) : null;
                     const accountCell = (
                       <td data-label={t.mode === "category" ? "Category" : words.account} className="line-wide">
-                        <select aria-label={t.mode === "category" ? "Category" : words.account} className={`field ${t.mode === "category" ? "w-[200px]" : "w-[160px]"}`} value={l.accountId}
+                        <select aria-label={t.mode === "category" ? "Category" : words.account} className="field w-[220px]" value={l.accountId}
                           onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "account", line: l.key }) : update(l.key, { accountId: e.target.value }))}>
                           {l.accountId === "" && <option value="">—</option>}
                           {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
@@ -824,7 +824,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                         )}
                         {!untaxed && (
                           <td data-label="Tax">
-                            <select aria-label="Tax" className="field w-[118px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
+                            <select aria-label="Tax" className="field w-[136px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
                               <option value="">No tax</option>
                               {options.taxRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                             </select>

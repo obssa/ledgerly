@@ -37,12 +37,12 @@ export default async function ClosePage({ searchParams }: PageProps<"/close">) {
                   <div className="flex flex-wrap items-center gap-2">
                     <Pill tone={i.status === "ok" ? "good" : "warn"}>{i.status === "ok" ? "Done" : "To do"}</Pill>
                     <span className="font-semibold">{i.label}</span>
-                    {i.link && i.status !== "ok" && <Link href={i.link} className="text-[13px] font-semibold text-brand hover:underline">Open</Link>}
+                    {i.link && i.status !== "ok" && <Link href={i.link} className="inline-block min-h-6 leading-6 text-[13px] font-semibold text-brand hover:underline">Open</Link>}
                   </div>
                   <p className="mt-1 text-[13px] text-muted">{i.detail}</p>
                   {i.items.length > 0 && (
                     <ul className="mt-1.5 grid gap-1 text-[13px]">
-                      {i.items.map((x, n) => <li key={`${i.key}-${n}`}><Link href={x.link} className="hover:underline">{x.label}</Link> {x.note && <span className="text-muted">— {x.note}</span>}</li>)}
+                      {i.items.map((x, n) => <li key={`${i.key}-${n}`}><Link href={x.link} className="inline-block min-h-6 leading-6 hover:underline">{x.label}</Link> {x.note && <span className="text-muted">— {x.note}</span>}</li>)}
                     </ul>
                   )}
                 </li>
