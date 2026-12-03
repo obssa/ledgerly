@@ -86,6 +86,7 @@ final class DemoSetup
         $this->addInventory($db, $company, $say);
         $this->addStatement($db, $company, $say);
         $this->addPlans($db, $company, $say);
+        $this->addOperations($db, $company, $say);
     }
 
     /**
@@ -475,6 +476,56 @@ final class DemoSetup
             $user->tokens()->where('name', 'demo-setup')->delete();
         }
         $say('Added the demo quote, orders, cash sale, plans and budget.');
+    }
+
+    /**
+     * The register and the warehouse at work: the roaster on the fixed asset register, the Hawassa shop's lease, part of
+     * the supermarket's order delivered and part of the packaging order received. Added once, keyed on the asset.
+     */
+    private function addOperations(ConnectionInterface $owner, string $company, callable $say): void
+    {
+        if ($owner->table('fixed_assets')->where('company_id', $company)->exists()) {
+            return;
+        }
+        $user = $this->sampleUser($owner);
+        $this->token = $user->createToken('demo-setup', ['*'], now()->addMinutes(30))->plainTextToken;
+        $this->company = $company;
+
+        try {
+            $today = new DateTimeImmutable('today');
+            $day = $this->dayIn($today, (new FiscalCalendar('gregorian', 7))->yearContaining($today)['start']);
+            $accounts = collect($this->call('GET', 'accounts')['data']);
+            $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
+
+            $this->call('POST', 'fixed-assets', ['code' => 'RST-01', 'name' => 'Coffee roaster, 15 kg batch', 'asset_account_id' => $account('1500'),
+                'depreciation_account_id' => $account('1590'), 'expense_account_id' => $account('6700'), 'acquired_on' => $day(0.05), 'cost' => '1850000',
+                'method' => 'straight_line', 'useful_life_months' => 120]);
+            $this->call('POST', 'leases', ['code' => 'L-HWS', 'name' => 'Hawassa shop premises', 'kind' => 'operating', 'starts_on' => $day(0.05),
+                'months' => 24, 'payment' => '18000', 'expense_account_id' => $account('6100')]);
+
+            // 20 of the 60 bags of roasted coffee the supermarket ordered leave the roastery.
+            $roasted = collect($this->call('GET', 'items')['data'])->firstWhere('sku', 'RC-YRG-1K')['id'];
+            $roastery = collect($this->call('GET', 'warehouses')['data'])->firstWhere('name', 'Bole roastery')['id'];
+            $customer = collect($this->call('GET', 'customers')['data'])->firstWhere('name', 'Ethio Retail Supermarkets')['id'];
+            $order = $this->call('POST', 'sales-orders', ['contact_id' => $customer, 'issue_date' => $day(0.95), 'currency' => 'ETB', 'warehouse_id' => $roastery,
+                'lines' => [['description' => 'Roasted coffee, Yirgacheffe 1 kg', 'quantity' => '60', 'unit_price' => '1100', 'account_id' => $account('4000'), 'item_id' => $roasted]]]);
+            $this->call('POST', "sales-orders/{$order['id']}/accept");
+            $this->call('POST', "sales-orders/{$order['id']}/deliver", ['delivered_on' => $day(0.97), 'reference' => 'WB-0412',
+                'lines' => [['line_id' => $order['lines'][0]['id'], 'quantity' => '20']]]);
+
+            // 1,000 of the 3,000 printed bags on order arrive.
+            // (Not from the list: it shows a period, and the order may be older than its default.)
+            $po = $owner->table('documents')->where(['company_id' => $company, 'type' => 'purchase_order', 'reference' => 'PO-REQ-88'])->value('id');
+            if ($po !== null) {
+                $lines = $this->call('GET', "purchase-orders/{$po}")['lines'];
+                $this->call('POST', "purchase-orders/{$po}/issue");
+                $this->call('POST', "purchase-orders/{$po}/receive", ['received_on' => $day(0.98), 'reference' => 'APP-DN-3310',
+                    'lines' => [['line_id' => $lines[0]['id'], 'quantity' => '1000']]]);
+            }
+        } finally {
+            $user->tokens()->where('name', 'demo-setup')->delete();
+        }
+        $say('Added the demo fixed asset, lease, delivery and goods received.');
     }
 
     private function books(DateTimeImmutable $today, DateTimeImmutable $fiscalStart): void
