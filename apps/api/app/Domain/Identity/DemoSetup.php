@@ -514,8 +514,9 @@ final class DemoSetup
                 'lines' => [['line_id' => $order['lines'][0]['id'], 'quantity' => '20']]]);
 
             // 1,000 of the 3,000 printed bags on order arrive.
-            // (Not from the list: it shows a period, and the order may be older than its default.)
-            $po = $owner->table('documents')->where(['company_id' => $company, 'type' => 'purchase_order', 'reference' => 'PO-REQ-88'])->value('id');
+            // (Not from the list: it shows a period, and the order may be older than its default. An order keeps no reference.)
+            $po = $owner->table('documents as d')->join('contacts as c', 'c.id', '=', 'd.contact_id')
+                ->where(['d.company_id' => $company, 'd.type' => 'purchase_order', 'c.name' => 'Addis Packaging PLC'])->value('d.id');
             if ($po !== null) {
                 $lines = $this->call('GET', "purchase-orders/{$po}")['lines'];
                 $this->call('POST', "purchase-orders/{$po}/issue");
