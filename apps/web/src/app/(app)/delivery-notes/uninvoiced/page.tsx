@@ -1,4 +1,5 @@
 import Link from "@/components/Link";
+import { Dt } from "@/components/Dt";
 import { Card, PageTitle } from "@/components/ui";
 import { getUninvoicedGoods } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
@@ -33,7 +34,7 @@ export default async function UninvoicedGoodsPage() {
                       <td className="num font-semibold"><Link href={`/sales-orders/${encodeURIComponent(r.order_id)}`} className="hover:underline">{r.number ?? "—"}</Link></td>
                       <td>{r.customer}</td>
                       <td>{r.line_no}. {r.description}</td>
-                      <td className="num">{r.last_delivered}</td>
+                      <td className="num"><Dt v={r.last_delivered} /></td>
                       <td className="num text-right">{r.delivered}</td>
                       <td className="num text-right">{r.invoiced}</td>
                       <td className="num text-right font-semibold">{r.open} {r.unit ?? ""}</td>

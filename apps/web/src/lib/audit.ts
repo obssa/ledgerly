@@ -36,9 +36,10 @@ function text(v: unknown): string {
     return v;
   }
   if (Array.isArray(v)) return v.length === 0 ? "—" : v.map(text).join("; ");
+  // A map keyed by ids (an order's lines and the quantity delivered on each) shows its values, not the ids.
   return Object.entries(v as Record<string, unknown>)
     .filter(([k, x]) => !isId(k, x))
-    .map(([k, x]) => `${label(k)}: ${text(x)}`).join(", ") || "—";
+    .map(([k, x]) => (UUID.test(k) ? text(x) : `${label(k)}: ${text(x)}`)).join(", ") || "—";
 }
 
 export function auditValue(v: unknown): AuditValue {
