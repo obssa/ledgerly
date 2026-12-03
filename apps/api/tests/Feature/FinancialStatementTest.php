@@ -25,7 +25,7 @@ final class FinancialStatementTest extends TestCase
         parent::setUp();
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $this->actingAs($this->createUser('Owner', 'owner@example.test'), 'sanctum');
-        $company = $this->postJson('/api/v1/companies', ['legal_name' => 'Statement Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
+        $company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Statement Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
             'conversion_date' => '2025-01-01'])->assertCreated()->json('id');
         $this->h = ['X-Company-Id' => $company];
         $a = fn (string $code) => $this->owner()->table('accounts')->where(['company_id' => $company, 'code' => $code])->value('id');

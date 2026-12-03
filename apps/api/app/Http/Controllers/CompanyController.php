@@ -64,11 +64,11 @@ final class CompanyController extends Controller
             }],
             'base_currency' => ['nullable', Rule::in(Currency::all())],
             'industry' => ['nullable', Rule::in(array_keys(CountryPack::industries()))],
-            'tin' => ['nullable', 'string', 'max:30'],
+            'tin' => ['required', 'string', 'max:30'],   // the tax number and phone are on every invoice from the first
             'vat_registered' => ['boolean'],
             'vat_number' => ['nullable', 'string', 'max:30'],
             'vat_registered_on' => ['nullable', 'date_format:Y-m-d'],
-            'phone' => ['nullable', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
+            'phone' => ['required', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
             'email' => ['nullable', 'email', 'max:190'],
             'website' => Website::rules(sometimes: false), // optional; "example.com" is fine
             'calendar' => ['nullable', Rule::in(['gregorian', 'ethiopian'])],
@@ -78,7 +78,7 @@ final class CompanyController extends Controller
             // Last bank statement date before switching to Evenbooks: opening balances are entered as at this date.
             // The company's time zone is not set yet: no later than today anywhere (UTC+14).
             'conversion_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:' . now('Pacific/Kiritimati')->format('Y-m-d')],
-        ]);
+        ], ['tin.required' => "Enter the company's tax identification number.", 'phone.required' => "Enter the company's phone number."]);
 
         // The database decides who may add a company to an organisation: its creator, or an owner or admin of one
         // of its companies (008_access_hardening.sql). Asked first, so the answer is a clear 403, not a failed insert.

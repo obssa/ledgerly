@@ -28,7 +28,7 @@ final class CompanySettingsTest extends TestCase
         parent::setUp();
         $this->ownerUser = $this->createUser('Hana', 'hana@example.test');
         $this->actingAs($this->ownerUser, 'sanctum');
-        $this->company = $this->postJson('/api/v1/companies', [
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0011122233', 'phone' => '+251 11 000 0000',
             'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7,
             'legal_form' => 'private_limited', 'city' => 'Addis Ababa',
         ])->assertCreated()->json('id');
@@ -51,7 +51,7 @@ final class CompanySettingsTest extends TestCase
 
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'updated', 'subject_type' => 'company'])->sole();
         $this->assertSame($this->ownerUser->getKey(), $audit->user_id);
-        $this->assertEquals(['trading_name' => null, 'tin' => null, 'address_line1' => null], $this->decoded($audit->before));
+        $this->assertEquals(['trading_name' => null, 'tin' => '0011122233', 'address_line1' => null], $this->decoded($audit->before));
         $this->assertEquals(['trading_name' => 'Abyssinia', 'tin' => '0012345678', 'address_line1' => 'Bole Road'], $this->decoded($audit->after));
     }
 
@@ -67,6 +67,28 @@ final class CompanySettingsTest extends TestCase
     public function test_the_tax_id_is_checked_against_the_country(): void
     {
         $this->save(['version' => $this->settings()->json('version'), 'tin' => 'ABC'])->assertUnprocessable()->assertJsonValidationErrors('tin');
+    }
+
+    public function test_the_tax_number_and_phone_are_required_and_other_tabs_still_save_without_them(): void
+    {
+        // On the Company tab they cannot be emptied: they are printed on every invoice.
+        $this->save(['version' => $this->settings()->json('version'), 'tin' => null, 'phone' => ''])
+            ->assertUnprocessable()->assertJsonValidationErrors(['tin', 'phone'])
+            ->assertJsonPath('errors.tin.0', "Enter the company's TIN.");
+
+        // A company from before the rule, without either: the Accounting tab (which does not send them) still saves,
+        // and the Company tab asks for them.
+        $this->owner()->table('companies')->where('id', $this->company)->update(['tin' => null, 'phone' => null]);
+        $this->save(['version' => $this->settings()->json('version'), 'date_format' => 'YYYY-MM-DD'])->assertOk();
+        $this->save(['version' => $this->settings()->json('version'), 'trading_name' => 'Abyssinia', 'tin' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors('tin');
+    }
+
+    public function test_a_new_company_needs_its_tax_number_and_phone(): void
+    {
+        $this->postJson('/api/v1/companies', ['legal_name' => 'Sheba Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+            ->assertUnprocessable()->assertJsonValidationErrors(['tin', 'phone'])
+            ->assertJsonPath('errors.phone.0', "Enter the company's phone number.");
     }
 
     public function test_before_anything_is_posted_the_foundation_can_change_and_the_first_fiscal_year_follows(): void
@@ -101,7 +123,7 @@ final class CompanySettingsTest extends TestCase
 
     public function test_a_new_ethiopian_calendar_company_starts_in_its_own_year(): void
     {
-        $id = $this->postJson('/api/v1/companies', [
+        $id = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000',
             'legal_name' => 'Yegara Trading', 'country_code' => 'ET', 'calendar' => 'ethiopian', 'fiscal_year_start_month' => 11,
             'conversion_date' => '2026-07-07',
         ])->assertCreated()->json('id');

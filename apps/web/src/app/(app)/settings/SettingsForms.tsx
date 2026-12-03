@@ -14,7 +14,7 @@ import { FiscalStartFields } from "@/components/FiscalStartFields";
 import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
 import { DATE_PARTS, exampleNumber, type DatePart } from "@/lib/numbering";
-import { INDUSTRIES, dialOf } from "@/lib/countries";
+import { INDUSTRIES, dialOf, taxIdOf } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
@@ -87,7 +87,7 @@ function useSettingsSave(settings: Settings) {
   const editable = settings.can.manage && !settings.demo;
   const locked = (name: string) => !editable || settings.locked_fields.includes(name);
   const bad = (name: string) => Boolean(state?.fields?.[name]);
-  const field = (name: keyof CompanySettings, label: string, opts: { type?: string; required?: boolean; hint?: string; dial?: string } = {}) => (
+  const field = (name: keyof CompanySettings, label: string, opts: { type?: string; required?: boolean; hint?: string; dial?: string; pattern?: string; message?: string } = {}) => (
     <TextField key={name} name={name} label={label} defaultValue={(settings[name] as string | null) ?? ""} disabled={locked(name)} invalid={bad(name)} {...opts} />
   );
   return { state, action, pending, editable, locked, field };
@@ -171,13 +171,13 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
           <option value="">Not set</option>
           {INDUSTRIES.map((i) => <option key={i.key} value={i.key}>{i.name}</option>)}
         </Select>
-        {field("tin", settings.options.tax_id_label)}
+        {field("tin", settings.options.tax_id_label, { required: true, pattern: taxIdOf(settings.country_code).pattern, message: taxIdOf(settings.country_code).message })}
       </fieldset>
 
       <h3 className="mb-3 mt-7 text-[15px] font-bold">Contact details</h3>
       <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Contact details</legend>
-        {field("phone", "Phone", { type: "tel", dial: dialOf(settings.country_code) })}
+        {field("phone", "Phone", { type: "tel", required: true, dial: dialOf(settings.country_code) })}
         {field("email", "Company email", { type: "email" })}
         {field("website", "Website", { type: "url", hint: "For example example.com" })}
       </fieldset>
@@ -827,8 +827,10 @@ function NumberingRow({ n, manage, stems }: { n: Numbering; manage: boolean; ste
   );
 }
 
-function TextField({ name, label, type = "text", defaultValue = "", required, disabled, invalid, hint, dial }: {
+function TextField({ name, label, type = "text", defaultValue = "", required, disabled, invalid, hint, dial, pattern, message }: {
   name: string; label: string; type?: string; defaultValue?: string; required?: boolean; disabled?: boolean; invalid?: boolean; hint?: string;
+  /** A format the browser checks (a country's tax number), with the message said when it does not match. */
+  pattern?: string; message?: string;
   /** A phone's country calling code ("251"): the field starts with it. */
   dial?: string;
 }) {
@@ -844,6 +846,8 @@ function TextField({ name, label, type = "text", defaultValue = "", required, di
         type={type}
         defaultValue={defaultValue}
         required={required}
+        pattern={pattern}
+        data-message={message}
         disabled={disabled}
         aria-invalid={invalid || undefined}
         aria-describedby={hint ? `${id}-hint` : undefined}

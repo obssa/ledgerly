@@ -5,9 +5,10 @@ import type { AuthenticatorPolicy, FormField } from "./api";
  * field is sent as null, so it is cleared.
  */
 
-const REQUIRED = ["legal_name", "timezone", "accounting_basis", "base_currency", "calendar"] as const;
+// The tax number and phone are printed on every invoice: once on the form, they cannot be emptied.
+const REQUIRED = ["legal_name", "tin", "phone", "timezone", "accounting_basis", "base_currency", "calendar"] as const;
 const OPTIONAL = [
-  "trading_name", "legal_form", "industry", "tin", "vat_number", "vat_registered_on", "phone", "email", "website",
+  "trading_name", "legal_form", "industry", "vat_number", "vat_registered_on", "email", "website",
   "address_line1", "address_line2", "city", "region", "postal_code", "conversion_date",
 ] as const;
 
