@@ -191,8 +191,11 @@ final class BudgetController extends Controller
         // The audit record: the name, and each account whose year's amounts changed, by its total for the year.
         $after = $this->annual($b->id, $dimId);
         $changed = array_keys(array_filter([...$before, ...$after], fn ($v, $k) => ($before[$k] ?? null) !== ($after[$k] ?? null), ARRAY_FILTER_USE_BOTH));
-        $old = array_intersect_key($before, array_flip($changed));
-        $new = array_intersect_key($after, array_flip($changed));
+        // Each account by its code and name, as the log is read ("6100 Rent: 300,000.00"), not by its id.
+        $names = Account::query()->whereIn('id', $changed)->get(['id', 'code', 'name'])->mapWithKeys(fn (Account $a) => [$a->getKey() => "{$a->code} {$a->name}"])->all();
+        $named = fn (array $totals) => collect($totals)->mapWithKeys(fn ($v, $id) => [$names[$id] ?? $id => $v])->all();
+        $old = $named(array_intersect_key($before, array_flip($changed)));
+        $new = $named(array_intersect_key($after, array_flip($changed)));
         if ($name !== $b->name) {
             [$old['name'], $new['name']] = [$b->name, $name];
         }

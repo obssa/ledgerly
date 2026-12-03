@@ -28,11 +28,11 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
                 <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label><input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal" /></td>
                 <td className="py-1 pr-2">
                   <label className="sr-only" htmlFor={`account-${i}`}>Expense for receipt {i + 1}</label>
-                  <select className="field" id={`account-${i}`} name={`account.${i}`} defaultValue=""><option value="">Choose an expense</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+                  <select className="field min-w-[220px]" id={`account-${i}`} name={`account.${i}`} defaultValue=""><option value="">Choose an expense</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
                 </td>
                 <td className="py-1">
                   <label className="sr-only" htmlFor={`tax-${i}`}>Tax on receipt {i + 1}</label>
-                  <select className="field" id={`tax-${i}`} name={`tax.${i}`} defaultValue=""><option value="">None</option>{taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                  <select className="field min-w-[136px]" id={`tax-${i}`} name={`tax.${i}`} defaultValue=""><option value="">None</option>{taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                 </td>
               </tr>
             ))}

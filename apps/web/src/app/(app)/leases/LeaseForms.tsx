@@ -35,7 +35,7 @@ export function LeaseForm({ options }: { options: { liability: Choice[]; expense
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-3">
         <div><label className="field-label" htmlFor="lease-code">Code</label><input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="lease-code" name="code" maxLength={30} required placeholder="L-2027-01" /></div>
         <div><label className="field-label" htmlFor="lease-name">What is leased</label><input className={`field ${bad("name") ? "!border-bad" : ""}`} id="lease-name" name="name" maxLength={120} required placeholder="Bole Road shop" /></div>
         <div>

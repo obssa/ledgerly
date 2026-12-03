@@ -108,6 +108,13 @@ final class BudgetTest extends TestCase
         $this->getJson("/api/v1/budgets/{$copy['id']}", $h)->assertNotFound();
         $audit = fn (string $id, string $action) => $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'subject_id' => $id, 'action' => $action])->count();
         $this->assertSame([1, 2, 1], [$audit($plan, 'budget_created'), $audit($plan, 'budget_updated'), $audit($copy['id'], 'budget_deleted')]);
+        // The accounts whose amounts changed, by code and name: the log is read by people, not by ids.
+        $lines = json_decode((string) $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'subject_id' => $plan, 'action' => 'budget_updated'])
+            ->orderBy('id')->value('after'), true);
+        $this->assertNotEmpty($lines);
+        foreach (array_keys($lines) as $key) {
+            $this->assertDoesNotMatchRegularExpression('/^[0-9a-f]{8}-/', (string) $key, 'an account by its code and name');
+        }
         $this->assertSame(0, $this->owner()->table('budget_lines')->where('budget_id', $copy['id'])->count());
 
         // Another company finds none of it.

@@ -29,7 +29,7 @@ export default async function ReconcilePage({ params }: PageProps<"/banking/[id]
       />
       <AccountTabs id={id} current="reconcile" kind={account.kind} />
       <p className="mb-4 text-[14px] text-muted">
-        {list.reconciled_through ? <>Reconciled through <span className="num font-semibold text-ink">{list.reconciled_through}</span>; entries on or before that date are locked.</> : "Not reconciled yet."}
+        {list.reconciled_through ? <>Reconciled through <span className="num font-semibold text-ink"><Dt v={list.reconciled_through} /></span>; entries on or before that date are locked.</> : "Not reconciled yet."}
       </p>
       {list.draft_id ? (
         <Card className="mb-4" label="In progress">
