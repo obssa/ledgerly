@@ -13,7 +13,7 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# public/ holds no files yet, and git does not keep empty folders.
+# public/ holds the app's install icons; made here as well, so the build never depends on it.
 RUN mkdir -p public && npm run build
 
 FROM node:22-alpine AS runtime
