@@ -67,6 +67,13 @@ cd apps/api && php artisan test                                    # unit + feat
 cd apps/web && npm test && npm run lint && npm run build
 ```
 
+In CI two browser runs check the app against the real API and production build. The journey
+(`apps/web/e2e/new-owner.mjs`) signs up a new owner and goes to the overview. The walkthrough
+(`apps/web/e2e/walkthrough.mjs`) opens every page of the demo company as its owner on a laptop and a phone, as its
+viewer, and signed out. It fails on page errors, error pages, HTTP errors, pages that do not open or say "not found",
+pages wider than the screen, and serious or critical WCAG 2.2 problems (axe-core). Slow pages, raw dates and ids are
+reported only. Its report and screenshots are the run's artifact `walkthrough`.
+
 ## One country first, every country possible
 
 | Layer | What it is | Ethiopia (launch) | Any other country |
@@ -160,6 +167,7 @@ touches 1 of 16 partitions).
 | Workflow | When | What |
 | --- | --- | --- |
 | `ci.yml` | every pull request and push to `main` | database guards on PG 16 + 18; API unit and feature tests on PG 18; `composer audit`; web tests, lint, build; `npm audit`; a new owner from sign-up through the email link, the company and the authenticator to the overview, in Chromium against the real API and production build (`apps/web/e2e/new-owner.mjs`); both production images build |
+| `walkthrough.yml` | pull requests that change the pages or the demo books, nightly on `main`, by hand | every page of the demo company, owner on laptop and phone, viewer, signed out (`apps/web/e2e/walkthrough.mjs`); fails on breakage, sideways scroll and serious accessibility problems; about 40 minutes, separate from `ci` so the deploy does not wait |
 | `deploy.yml` | after `ci` passes on `main` (or by hand) | builds `ghcr.io/<owner>/ledgerly-api` and `ledgerly-web`, tagged with the tested commit and `main`, with provenance and SBOM |
 | `deploy.yml` → `cpanel` | same, once `DEPLOY_ENABLED=true` | deploys to the cPanel account (docs/runbook/cpanel.md) |
 | Dependabot | weekly | grouped updates for actions, composer, npm and base images |
