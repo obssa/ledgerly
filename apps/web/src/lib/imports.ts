@@ -1,51 +1,59 @@
-/** Module 1: what can be brought in from a spreadsheet saved as CSV, and the columns each reads. */
+import SAMPLES from "./import-samples.json";
+
+/** Module 1: what can be brought in from a spreadsheet (Excel or CSV), and what each needs. Columns and samples: import-samples.json. */
 export const IMPORT_KINDS = {
-  customers: {
-    label: "Customers",
-    columns: ["Name", "TIN", "Email", "Phone", "Website", "Currency", "Terms (days)", "Credit limit", "Address", "City", "Region", "Notes"],
-    example: "Name,TIN,Email,Phone,Terms,Credit limit,City\nKaldi Cafe,0012345678,orders@kaldi.example,+251 911 000 000,30,50000,Addis Ababa",
-  },
-  suppliers: {
-    label: "Suppliers",
-    columns: ["Name", "TIN", "Email", "Phone", "Website", "Currency", "Terms (days)", "Address", "City", "Region", "Notes"],
-    example: "Name,TIN,Email,Phone,Terms\nAddis Packaging,0098765432,sales@packaging.example,+251 911 111 111,30",
-  },
-  items: {
-    label: "Products and services",
-    columns: ["Name", "Code (SKU)", "Type (inventory, non inventory or service)", "Unit", "Price", "Cost", "Reorder point"],
-    example: "Name,Code,Type,Unit,Price,Cost\nGreen beans 60 kg,GB-60,inventory,bag,12500,9800\nRoasting service,RS-1,service,hour,800,",
-  },
+  customers: { label: "Customers" },
+  suppliers: { label: "Suppliers" },
+  items: { label: "Products and services" },
   accounts: {
     label: "Chart of accounts",
-    columns: ["Code", "Name", "Type (asset, liability, equity, income or expense)", "Kind (optional, e.g. operating, cogs, loan)", "Parent (its code)"],
-    example: "Code,Name,Type,Kind,Parent\n6200,Marketing,expense,operating,\n6210,Social media ads,expense,operating,6200",
     required: "Code, Name and Type are required. A parent is listed above its accounts; codes already in the chart are skipped.",
   },
   "opening-balances": {
     label: "Opening balances",
-    columns: ["Code (of the account)", "Debit", "Credit", "or Balance (debit positive, credit negative)", "Name (only to read the file)"],
-    example: "Code,Name,Debit,Credit\n1110,Main bank account,250000,\n2210,VAT payable,,18000",
     required: "Your trial balance at the conversion date, one line per account. It replaces the opening balances entered before; any difference goes to opening balance equity. Receivables, payables and stock come from their open invoices, bills and stock counts.",
   },
   "open-invoices": {
     label: "Open invoices",
-    columns: ["Customer (as named in Evenbooks)", "Invoice number (from the old books)", "Date", "Due date", "Amount (still open)", "Currency", "Rate"],
-    example: "Customer,Invoice number,Date,Due date,Amount\nKaldi Cafe,OLD-0042,15/06/2026,15/07/2026,11500",
     required: "Customer, Invoice number, Date and Amount are required: what each customer still owed on the conversion date. Dates as 2026-06-15 or 15/06/2026.",
   },
   "open-bills": {
     label: "Open bills",
-    columns: ["Supplier (as named in Evenbooks)", "Supplier invoice number", "Date", "Due date", "Amount (still open)", "Currency", "Rate", "Number (ours, if numbered by hand)"],
-    example: "Supplier,Supplier invoice number,Date,Amount\nAddis Packaging,AP-55,20/06/2026,4000",
     required: "Supplier, Supplier invoice number, Date and Amount are required: what was still owed to each supplier on the conversion date.",
   },
   journals: {
     label: "Journals",
-    columns: ["Date", "Reference (rows with the same date and reference are one entry)", "Memo", "Account (its code)", "Debit", "Credit", "Description"],
-    example: "Date,Reference,Memo,Account,Debit,Credit\n2026-11-30,ACC-11,Audit fee accrued,6800,15000,\n2026-11-30,ACC-11,,2100,,15000",
     required: "Date, Account, and Debit or Credit are required; each entry balances. They post as manual journals (above the approval limit they wait for approval), all or none. Receivables, payables and stock are not journalled: they come from their documents.",
   },
 } as const;
+
+/** A column of a sample file: its heading (as the importer reads it), whether it is required, how it is written. */
+export interface SampleColumn { heading: string; required: boolean; type: "text" | "amount" | "date" | "number"; note: string }
+export interface Sample { columns: SampleColumn[]; rows: string[][] }
+
+/** The kinds that have a sample file: every import, and a bank statement. */
+export type TemplateKind = keyof typeof IMPORT_KINDS | "statement";
+
+export function isTemplateKind(v: unknown): v is TemplateKind {
+  return typeof v === "string" && (v === "statement" || v in IMPORT_KINDS);
+}
+
+/** The sample file of a kind: its columns and a few rows to replace with your own. */
+export function sampleOf(kind: TemplateKind): Sample {
+  return (SAMPLES as unknown as Record<TemplateKind, Sample>)[kind];
+}
+
+/** The sample as CSV lines (a heading line, then the rows), for the paste box. */
+export function sampleCsv(kind: TemplateKind): string {
+  const cell = (c: string) => (/[",\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
+  const s = sampleOf(kind);
+  return [s.columns.map((c) => c.heading), ...s.rows].map((r) => r.map(cell).join(",")).join("\n");
+}
+
+/** A column as the page lists it: "Name *" or "Email (optional)", with what goes in it. */
+export function columnLabel(c: SampleColumn): string {
+  return `${c.heading}${c.required ? " *" : " (optional)"}${c.note ? `: ${c.note}` : ""}`;
+}
 
 export type ImportKind = keyof typeof IMPORT_KINDS;
 

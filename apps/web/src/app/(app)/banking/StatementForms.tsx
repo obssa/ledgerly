@@ -35,6 +35,11 @@ export function ImportStatement({ accountId }: { accountId: string }) {
           The statement your bank gives you: a CSV or Excel export, the PDF from internet banking (not a scan), or an OFX, QFX, MT940 or camt.053
           file. Lines already imported are skipped.
         </p>
+        <p className="mt-1.5 text-[13px] text-muted">
+          No export from the bank? Fill in our template:{" "}
+          <a href="/import/template/statement?format=xlsx" className="font-semibold text-brand hover:underline" download>Excel</a> or{" "}
+          <a href="/import/template/statement?format=csv" className="font-semibold text-brand hover:underline" download>CSV</a>.
+        </p>
       </div>
       <details>
         <summary className="cursor-pointer text-[13px] font-semibold text-brand">Or paste the lines</summary>
