@@ -111,7 +111,7 @@ export function AddContact({ side, terms, currencies, baseCurrency, country: hom
         <div>
           <label className="field-label" htmlFor={`${id}-terms`}>Terms</label>
           <select className="field" id={`${id}-terms`} name="payment_terms_id" defaultValue={usual}>
-            {!usual && <option value="">None (30 days)</option>}
+            {!usual && <option value="">Net 30</option>}
             {active.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>

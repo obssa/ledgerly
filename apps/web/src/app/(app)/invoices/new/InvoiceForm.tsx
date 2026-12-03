@@ -634,7 +634,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                     setTermId(e.target.value);
                     if (customerId) setDue(dueBy(issueDate, e.target.value, customerId));
                   }}>
-                  <option value="">{customer ? `None (${customer.payment_terms_days} days)` : "None"}</option>
+                  <option value="">{customer ? (customer.payment_terms_days === 0 ? "Due on receipt" : `Net ${customer.payment_terms_days}`) : "None"}</option>
                   {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
                 <p id="payment_terms_hint" className="mt-1.5 text-[13px] text-muted">
