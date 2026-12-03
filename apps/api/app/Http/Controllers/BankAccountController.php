@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
+use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -148,12 +149,12 @@ final class BankAccountController extends Controller
 
         $opening = DB::table('journal_lines')->where(['company_id' => $company->getKey(), 'account_id' => $bankAccount->getKey()])->where('entry_date', '<', $from)
             ->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS base, coalesce(sum(amount_txn), 0)::numeric(20,2)::text AS txn')->first();
-        $rows = DB::table('journal_lines as l')->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
+        $rows = EntryReference::add(DB::table('journal_lines as l')->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->where(['l.company_id' => $company->getKey(), 'l.account_id' => $bankAccount->getKey()])->whereBetween('l.entry_date', [$from, $to])
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')
-            ->get(['l.entry_date as date', 'e.number as entry', 'e.source_type', 'e.memo', 'l.description', 'c.name as contact',
-                'l.debit', 'l.credit', 'l.amount_txn']);
+            ->select(['l.entry_date as date', 'e.number as entry', 'e.source_type', 'e.memo', 'l.description', 'c.name as contact',
+                'l.debit', 'l.credit', 'l.amount_txn']))->get();
 
         $balance = Money::of((string) ($foreign ? $opening->txn : $opening->base), $foreign ? $bankAccount->currency : $base);
         $lines = $rows->map(function ($r) use (&$balance, $foreign, $bankAccount, $base) {
@@ -165,7 +166,8 @@ final class BankAccountController extends Controller
             $inBase = Money::of((string) $r->debit, $base)->minus(Money::of((string) $r->credit, $base));
             $rate = $foreign && ! $move->isZero() ? $inBase->amount->dividedBy($move->amount->abs(), 6, \App\Domain\Ledger\Rounding::halfUp())->abs() : null;
 
-            return ['date' => $r->date, 'entry' => $r->entry, 'source_type' => $r->source_type, 'memo' => $r->memo, 'description' => $r->description,
+            return ['date' => $r->date, 'entry' => $r->entry, 'source_type' => $r->source_type, 'type' => $r->ref_type, 'number' => $r->ref_number,
+                'memo' => $r->memo, 'description' => $r->description,
                 'contact' => $r->contact, 'in' => $move->isNegative() ? '0.00' : $move->toDecimalString(),
                 'out' => $move->isNegative() ? $move->negated()->toDecimalString() : '0.00', 'balance' => $balance->toDecimalString(),
                 ...($foreign ? ['amount_base' => $inBase->toDecimalString(), 'rate' => $rate === null ? null : (string) $rate] : [])];

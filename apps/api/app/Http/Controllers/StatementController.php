@@ -11,6 +11,7 @@ use App\Domain\Banking\StatementFormats;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
+use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
@@ -390,13 +391,13 @@ final class StatementController extends Controller
     {
         $companyId = $this->current->id();
 
-        return DB::table('journal_lines as l')
+        return EntryReference::add(DB::table('journal_lines as l')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->where(['l.company_id' => $companyId, 'l.account_id' => $account->getKey(), 'e.status' => 'posted'])
             ->where('e.source_type', '<>', 'reversal')
             ->whereNotExists(fn ($q) => $q->from('bank_transactions as bt')->whereColumn('bt.company_id', 'l.company_id')->whereColumn('bt.journal_line_id', 'l.id'))
-            ->select(['l.id', 'l.entry_date', 'l.debit', 'l.credit', 'l.amount_txn', 'l.description', 'e.number as entry', 'e.memo', 'e.source_type', 'c.name as contact']);
+            ->select(['l.id', 'l.entry_date', 'l.debit', 'l.credit', 'l.amount_txn', 'l.description', 'e.number as entry', 'e.memo', 'e.source_type', 'c.name as contact']));
     }
 
     /**
@@ -426,7 +427,8 @@ final class StatementController extends Controller
                 ->sortBy(fn ($p) => [($t->reference && str_contains(($p[0]->memo ?? '') . ' ' . ($p[0]->description ?? ''), $t->reference)) ? 0 : 1, $p[1]])
                 ->take(3)
                 ->map(fn ($p) => ['journal_line_id' => $p[0]->id, 'entry' => $p[0]->entry, 'date' => $p[0]->entry_date, 'memo' => $p[0]->memo,
-                    'description' => $p[0]->description, 'contact' => $p[0]->contact, 'source_type' => $p[0]->source_type, 'days_apart' => $p[1]])
+                    'description' => $p[0]->description, 'contact' => $p[0]->contact, 'source_type' => $p[0]->source_type,
+                    'type' => $p[0]->ref_type, 'number' => $p[0]->ref_number, 'days_apart' => $p[1]])
                 ->values()->all();
         }
 
@@ -440,12 +442,12 @@ final class StatementController extends Controller
             return [];
         }
 
-        return DB::table('journal_lines as l')
+        return EntryReference::add(DB::table('journal_lines as l')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->where('l.company_id', $this->current->id())->whereIn('l.id', $ids)
-            ->get(['l.id', 'e.id as entry_id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type', 'e.status'])
+            ->select(['l.id', 'e.id as entry_id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type', 'e.status']))->get()
             ->mapWithKeys(fn ($r) => [$r->id => ['id' => $r->entry_id, 'number' => $r->number, 'date' => $r->entry_date, 'memo' => $r->memo,
-                'source_type' => $r->source_type, 'status' => $r->status]])->all();
+                'source_type' => $r->source_type, 'status' => $r->status, 'type' => $r->ref_type, 'reference' => $r->ref_number]])->all();
     }
 
     /** The journal line's amount in the account's own currency, signed like the statement (+ in, - out). */

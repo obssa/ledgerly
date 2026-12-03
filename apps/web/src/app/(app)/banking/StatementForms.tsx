@@ -2,6 +2,7 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { Dt } from "@/components/Dt";
+import { typeLabel } from "@/lib/transactionColumns";
 
 import { useActionState, useState } from "react";
 import type { Account, StatementLine } from "@/lib/api";
@@ -126,8 +127,9 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
         <Message state={state} />
         {line.entry && (
           <p className="text-[13px]">
-            {line.status === "categorised" ? "Posted as" : "Matched to"} entry <span className="num font-semibold">#{line.entry.number}</span>
-            {" "}({SOURCE[line.entry.source_type] ?? line.entry.source_type}, <span className="num"><Dt v={line.entry.date} /></span>){line.entry.memo ? `: ${line.entry.memo}` : ""}
+            {line.status === "categorised" ? "Posted as" : "Matched to"} <span className="font-semibold">{line.entry.type ? typeLabel(line.entry.type) : SOURCE[line.entry.source_type] ?? line.entry.source_type}</span>
+            {line.entry.reference && <> <span className="num font-semibold">{line.entry.reference}</span></>}
+            {" "}(<span className="num"><Dt v={line.entry.date} /></span>){line.entry.memo ? `: ${line.entry.memo}` : ""}
           </p>
         )}
         {line.note && <p className="text-[13px] text-muted">{line.status === "excluded" ? "Excluded: " : ""}{line.note}</p>}
@@ -169,7 +171,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
           {hidden("match")}
           {(line.suggestions ?? []).map((s) => (
             <button key={s.journal_line_id} type="submit" name="journal_line_id" value={s.journal_line_id} className="btn justify-start text-left" disabled={pending}>
-              Match to <span className="num">#{s.entry}</span> · {SOURCE[s.source_type] ?? s.source_type} · <span className="num"><Dt v={s.date} /></span>
+              Match to {s.type ? typeLabel(s.type) : SOURCE[s.source_type] ?? s.source_type}{s.number && <> <span className="num">{s.number}</span></>} · <span className="num"><Dt v={s.date} /></span>
               {s.contact ? ` · ${s.contact}` : ""}{s.days_apart > 0 ? ` (${s.days_apart} day${s.days_apart === 1 ? "" : "s"} apart)` : ""}
             </button>
           ))}

@@ -1,4 +1,5 @@
 import { Dt } from "@/components/Dt";
+import { typeLabel } from "@/lib/transactionColumns";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
 import { AccountTabs, type AccountView } from "./AccountTabs";
@@ -40,13 +41,14 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
       <Card className="!p-2" label="Register">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Date</th><th scope="col">Entry</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">In ({register.currency})</th><th scope="col" className="!text-right">Out ({register.currency})</th><th scope="col" className="!text-right">Balance</th>{fx && <><th scope="col" className="!text-right">Rate</th><th scope="col" className="!text-right">Amount ({register.base_currency})</th></>}</tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">No.</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">In ({register.currency})</th><th scope="col" className="!text-right">Out ({register.currency})</th><th scope="col" className="!text-right">Balance</th>{fx && <><th scope="col" className="!text-right">Rate</th><th scope="col" className="!text-right">Amount ({register.base_currency})</th></>}</tr></thead>
             <tbody>
-              <tr><td className="num"><Dt v={register.from} /></td><td colSpan={5} className="font-semibold">Brought forward</td><td className="num text-right font-semibold">{formatAmount(register.opening)}</td>{fx && <><td /><td className="num text-right text-muted">{formatAmount(register.opening_base ?? "0.00")}</td></>}</tr>
+              <tr><td className="num"><Dt v={register.from} /></td><td colSpan={6} className="font-semibold">Brought forward</td><td className="num text-right font-semibold">{formatAmount(register.opening)}</td>{fx && <><td /><td className="num text-right text-muted">{formatAmount(register.opening_base ?? "0.00")}</td></>}</tr>
               {register.lines.map((l, i) => (
                 <tr key={`${l.entry}-${i}`}>
                   <td className="num"><Dt v={l.date} /></td>
-                  <td className="num">#{l.entry}</td>
+                  <td className="whitespace-nowrap" title={`Journal entry ${l.entry}`}>{typeLabel(l.type ?? l.source_type)}</td>
+                  <td className="num whitespace-nowrap">{l.number ?? ""}</td>
                   <td>{l.source_type === "revaluation" ? "Currency revaluation" : l.memo ?? l.description ?? l.source_type}</td>
                   <td>{l.contact ?? "—"}</td>
                   <td className="num text-right">{l.in === "0.00" ? "" : formatAmount(l.in)}</td>
