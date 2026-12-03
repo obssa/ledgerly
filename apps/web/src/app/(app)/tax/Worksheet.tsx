@@ -19,7 +19,7 @@ function Rates({ rows, caption }: { rows: TaxRateRow[]; caption: string }) {
         {rows.length === 0 && <tr><td colSpan={3} className="text-muted">None in the period.</td></tr>}
         {rows.map((r) => (
           <tr key={r.code}>
-            <td>{r.name}{r.rate !== null && <span className="ml-1 num text-muted">{(Number(r.rate) * 100).toLocaleString("en", { maximumFractionDigits: 4 })}%</span>}</td>
+            <td>{r.name}{r.rate !== null && !r.name.includes(`${(Number(r.rate) * 100).toLocaleString("en", { maximumFractionDigits: 4 })}%`) && <span className="ml-1 num text-muted">{(Number(r.rate) * 100).toLocaleString("en", { maximumFractionDigits: 4 })}%</span>}</td>
             <td className="num text-right">{formatAmount(r.taxable)}</td><td className="num text-right">{formatAmount(r.tax)}</td>
           </tr>
         ))}
