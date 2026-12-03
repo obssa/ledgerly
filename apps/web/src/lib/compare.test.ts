@@ -94,6 +94,11 @@ describe("a statement with a column per period", () => {
     const lines = balanceSheetLines([bs("500.00", "500.00"), bs("400.00", "400.00")]);
     expect(lines.find((l) => l.code === "1110")?.values).toEqual(["500.00", "400.00"]);
     expect(lines.at(-1)?.values).toEqual(["500.00", "400.00"]);
+    // The profit not yet closed is inside equity, and Total equity counts it.
+    const withProfit = balanceSheetLines([{ ...bs("700.00", "500.00"), equation: { ...bs("700.00", "500.00").equation, profit_to_date: "200.00", liabilities_and_equity: "700.00" } }]);
+    const labels = withProfit.map((l) => l.label);
+    expect(labels.indexOf("Profit for the year, not yet closed")).toBeLessThan(labels.indexOf("Total equity"));
+    expect(withProfit.find((l) => l.label === "Total equity")?.values).toEqual(["700.00"]);
     const tb = trialBalanceLines([[{ account_id: "a", code: "1110", name: "Cash", type: "asset", debit: "500.00", credit: "0.00" }],
       [{ account_id: "b", code: "2100", name: "Payables", type: "liability", debit: "0.00", credit: "40.00" }]]);
     expect(tb.map((r) => [r.code, r.values])).toEqual([["1110", ["500.00", "0.00", null, null]], ["2100", [null, null, "0.00", "40.00"]]]);

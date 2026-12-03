@@ -14,6 +14,12 @@ describe("changesOf", () => {
     ]);
     expect(changesOf({ is_active: true }, { is_active: false })).toEqual([{ key: "is_active", label: "Active", from: t("Yes"), to: t("No") }]);
   });
+  it("shows what was delivered on each line, not the lines' ids", () => {
+    const line = "01a23870-0000-7000-8000-000000000002";
+    expect(changesOf(null, { number: "DN-0001", delivered: { [line]: "20.00" } })).toEqual([
+      { key: "number", label: "Number", from: null, to: t("DN-0001") }, { key: "delivered", label: "Delivered", from: null, to: t("20.00") },
+    ]);
+  });
   it("leaves internal ids out and reads codes, amounts and dates", () => {
     const id = "01a23870-0000-7000-8000-000000000001";
     const changes = changesOf(null, { contact_id: id, method: "bank_transfer", amount: "1800000.00", pay_on: "2026-11-30", ref: id });

@@ -898,7 +898,8 @@ export async function getRequisition(id: string): Promise<PurchaseRequisition | 
     try {
       return await ledgerly.requisition(id, ctx);
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+      // Someone else's is a 404 (not found for this member); a 403 is a role without the page (/no-access, by withApi).
+      if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }
   });
@@ -926,7 +927,8 @@ export async function getExpenseClaim(id: string): Promise<ExpenseClaim | null> 
     try {
       return await ledgerly.expenseClaim(id, ctx);
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+      // Someone else's is a 404 (not found for this member); a 403 is a role without the page (/no-access, by withApi).
+      if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }
   });

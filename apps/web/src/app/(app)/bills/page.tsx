@@ -42,7 +42,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
             <thead>
               <tr>
                 {/* On a phone, as QuickBooks' app: the bill no. (with its date under it), supplier, and what is open (with the status under it). */}
-                <th scope="col" className="max-sm:hidden">Date</th><th scope="col">Bill no.</th><th scope="col">Supplier</th><th scope="col" className="max-sm:hidden">Ref</th><th scope="col" className="max-sm:hidden">Due date</th>
+                <th scope="col" className="max-sm:hidden">Date</th><th scope="col">Bill no.</th><th scope="col">Supplier</th><th scope="col" className="max-sm:hidden">Our no.</th><th scope="col" className="max-sm:hidden">Due date</th>
                 <th scope="col" className="!text-right max-sm:hidden">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="max-sm:hidden">Status</th>
               </tr>
             </thead>

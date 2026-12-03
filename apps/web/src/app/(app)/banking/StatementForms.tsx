@@ -2,6 +2,7 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { Dt } from "@/components/Dt";
+import { typeLabel } from "@/lib/transactionColumns";
 
 import { useActionState, useState } from "react";
 import type { Account, StatementLine } from "@/lib/api";
@@ -31,9 +32,8 @@ export function ImportStatement({ accountId }: { accountId: string }) {
         <label className="field-label" htmlFor="file">Statement file</label>
         <input className="field" id="file" name="file" type="file" accept=".csv,.xlsx,.pdf,.txt,.ofx,.qfx,.sta,.940,.mt940,.xml,.camt,text/csv,text/plain,application/pdf,application/xml,text/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="file-hint" />
         <p id="file-hint" className="mt-1.5 text-[13px] text-muted">
-          CSV or an Excel workbook (any export with a date, a description and an amount, or money out and money in, column), the PDF statement from internet banking
-          (not a scan), OFX or QFX, SWIFT MT940, or ISO 20022 camt.053.
-          The form is recognised from the file itself. Lines already imported are skipped.
+          The statement your bank gives you: a CSV or Excel export, the PDF from internet banking (not a scan), or an OFX, QFX, MT940 or camt.053
+          file. Lines already imported are skipped.
         </p>
       </div>
       <details>
@@ -127,8 +127,9 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
         <Message state={state} />
         {line.entry && (
           <p className="text-[13px]">
-            {line.status === "categorised" ? "Posted as" : "Matched to"} entry <span className="num font-semibold">#{line.entry.number}</span>
-            {" "}({SOURCE[line.entry.source_type] ?? line.entry.source_type}, <span className="num"><Dt v={line.entry.date} /></span>){line.entry.memo ? `: ${line.entry.memo}` : ""}
+            {line.status === "categorised" ? "Posted as" : "Matched to"} <span className="font-semibold">{line.entry.type ? typeLabel(line.entry.type) : SOURCE[line.entry.source_type] ?? line.entry.source_type}</span>
+            {line.entry.reference && <> <span className="num font-semibold">{line.entry.reference}</span></>}
+            {" "}(<span className="num"><Dt v={line.entry.date} /></span>){line.entry.memo ? `: ${line.entry.memo}` : ""}
           </p>
         )}
         {line.note && <p className="text-[13px] text-muted">{line.status === "excluded" ? "Excluded: " : ""}{line.note}</p>}
@@ -170,7 +171,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
           {hidden("match")}
           {(line.suggestions ?? []).map((s) => (
             <button key={s.journal_line_id} type="submit" name="journal_line_id" value={s.journal_line_id} className="btn justify-start text-left" disabled={pending}>
-              Match to <span className="num">#{s.entry}</span> · {SOURCE[s.source_type] ?? s.source_type} · <span className="num"><Dt v={s.date} /></span>
+              Match to {s.type ? typeLabel(s.type) : SOURCE[s.source_type] ?? s.source_type}{s.number && <> <span className="num">{s.number}</span></>} · <span className="num"><Dt v={s.date} /></span>
               {s.contact ? ` · ${s.contact}` : ""}{s.days_apart > 0 ? ` (${s.days_apart} day${s.days_apart === 1 ? "" : "s"} apart)` : ""}
             </button>
           ))}

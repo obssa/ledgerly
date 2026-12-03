@@ -26,7 +26,7 @@ export default async function ClosePage({ searchParams }: PageProps<"/close">) {
             <div><label className="field-label" htmlFor="period_end">Period ends on</label><DateInput plain className="field" id="period_end" name="period_end" defaultValue={checklist.period_end} /></div>
             <button type="submit" className="btn">Check</button>
             <p className="text-[13px] text-muted">
-              {checklist.books_closed_until ? <>The books are closed through <span className="num font-semibold text-ink">{checklist.books_closed_until}</span>.</> : "No period is closed yet."}
+              {checklist.books_closed_until ? <>The books are closed through <span className="num font-semibold text-ink"><Dt v={checklist.books_closed_until} /></span>.</> : "No period is closed yet."}
             </p>
           </form>
           <Card className="mb-4" label="Checklist">

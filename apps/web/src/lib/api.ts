@@ -272,7 +272,7 @@ export interface BankRegister {
   to: string;
   opening: string;
   closing: string;
-  lines: { date: string; entry: number; source_type: string; memo: string | null; description: string | null; contact: string | null; in: string; out: string; balance: string;
+  lines: { date: string; entry: number; source_type: string; type?: string; number?: string | null; memo: string | null; description: string | null; contact: string | null; in: string; out: string; balance: string;
     /** A foreign account's line in the company's currency, and the rate it was booked at (none for a revaluation). */
     amount_base?: string; rate?: string | null }[];
   /** A foreign account: the company's currency and the balance brought forward in it. */
@@ -292,8 +292,8 @@ export interface StatementLine {
   status: "imported" | "matched" | "categorised" | "excluded" | "reconciled";
   note: string | null;
   source: string;
-  entry: { id: string; number: number; date: string; memo: string | null; source_type: string; status: string } | null;
-  suggestions?: { journal_line_id: string; entry: number; date: string; memo: string | null; description: string | null; contact: string | null; source_type: string; days_apart: number }[];
+  entry: { id: string; number: number; date: string; memo: string | null; source_type: string; status: string; type?: string; reference?: string | null } | null;
+  suggestions?: { journal_line_id: string; entry: number; date: string; memo: string | null; description: string | null; contact: string | null; source_type: string; type?: string; number?: string | null; days_apart: number }[];
   /** 076: the bank rule that fits a line to review: where it would categorise it. */
   rule?: { rule_id: string; name: string; account: { id: string; code: string; name: string }; contact: { id: string; name: string } | null; memo: string | null; class_id?: string | null } | null;
 }
@@ -357,6 +357,9 @@ export interface ReconciliationLine {
   date: string;
   entry: number;
   source_type: string;
+  /** The transaction's type and its own number (invoice no., payment reference), as QuickBooks shows them. */
+  type?: string;
+  number?: string | null;
   memo: string | null;
   contact: string | null;
   amount: string;
