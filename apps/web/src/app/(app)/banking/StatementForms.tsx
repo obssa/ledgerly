@@ -113,7 +113,7 @@ export function ApplyRules({ accountId }: { accountId: string }) {
 /** What to do with one statement line: match it, categorise it, exclude it, or undo what was done. */
 export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }: {
   line: StatementLine; accounts: Account[]; canReview: boolean;
-  /** QuickBooks' class on a categorised line (114): offered when the company has classes. */
+  /** The class on a categorised line (114): offered when the company has classes. */
   classes?: { id: string; code: string; name: string }[];
   /** A foreign-currency account: its lines are entered in that currency at the day's rate, or the one given. */
   foreign?: { currency: string; base: string };

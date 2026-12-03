@@ -3,7 +3,7 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { periodQuery, type PickedRange } from "@/lib/periodParams";
 
 /**
- * A list's period, as QuickBooks' lists have one: every date preset (All dates by default), in the company's calendar.
+ * A list's period: every date preset (All dates by default), in the company's calendar.
  * A plain GET form, so it works without JavaScript; the page's other choices ride along.
  */
 export function ListPeriod({ picked, keep }: { picked: PickedRange; keep?: Record<string, string | undefined> }) {

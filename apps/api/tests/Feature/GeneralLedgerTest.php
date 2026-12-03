@@ -39,7 +39,7 @@ final class GeneralLedgerTest extends TestCase
         $this->assertNotNull($account['lines'][0]['entry_id']);
     }
 
-    public function test_each_line_carries_quickbooks_fields_its_transaction_and_the_other_side(): void
+    public function test_each_line_carries_the_standard_fields_its_transaction_and_the_other_side(): void
     {
         $ar = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'accounts_receivable'])->value('id');
         $lines = $this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$ar}", $this->h)->assertOk()->json('accounts.0.lines');

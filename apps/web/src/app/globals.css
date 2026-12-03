@@ -216,7 +216,7 @@ fieldset {
 }
 
 /* A document's lines on a phone (below 640px): each line a card of labelled fields, two to a row, instead of a table
-   wider than the screen, as QuickBooks' mobile app has them. The table stays a table for screen readers and on
+   wider than the screen. The table stays a table for screen readers and on
    wider screens; each cell names itself (data-label), and .line-wide cells take the whole row. */
 @media (max-width: 639.98px) {
   .line-cards thead {

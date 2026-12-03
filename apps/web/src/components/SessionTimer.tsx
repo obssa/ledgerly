@@ -13,7 +13,7 @@ function shared(): number | null {
 }
 
 /**
- * Ends a signed-in session the way QuickBooks does: after an hour without activity (idleMinutes), and 12 hours after
+ * Ends a signed-in session: after an hour without activity (idleMinutes), and 12 hours after
  * signing in however busy, warning five minutes before either. Activity in any tab of the app counts, and while the
  * person is at work the API is told so (keepSessionAlive), so a long form typed without saving never times out.
  * The API enforces both limits on its own (config/security.php, sanctum.expiration); this makes them visible and

@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * QuickBooks' exchange gain and loss reports, for a company that works in more than one currency.
+ * The exchange gain and loss reports, for a company that works in more than one currency.
  *
  * Realized gains and losses: every exchange difference booked when foreign money actually moved (a payment at another
  * rate than its invoice or bill, a credit applied later, a refund, a write-off, a currency transfer), each with its

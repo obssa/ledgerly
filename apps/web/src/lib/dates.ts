@@ -12,7 +12,7 @@ export const DEFAULT_TIME_ZONE = "Africa/Addis_Ababa";
 // ---- How the company writes dates (Settings, Date format) -----------------------------------------------------------
 
 /**
- * The company's date format, as QuickBooks offers it (Settings → Advanced → Date format): day first by default
+ * The company's date format (Settings → Advanced → Date format): day first by default
  * (27/11/2026), month first (11/27/2026), or ISO (2026-11-27). Ethiopian-calendar companies see their own calendar's
  * numbers in the same order (17/03/2019 for Hidar 17, 2019). Stored dates are always Gregorian "YYYY-MM-DD".
  */

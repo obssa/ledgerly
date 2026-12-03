@@ -54,7 +54,7 @@ function cell(c: GlColumn, r: GlRow) {
 
 /**
  * Module 6: every posted line of a period, account by account, with the balance carried forward and a running balance,
- * in QuickBooks' columns (Date, Transaction type, No., Name, Memo, Split, Debit, Credit, Balance) or the ones the
+ * in the columns (Date, Transaction type, No., Name, Memo, Split, Debit, Credit, Balance) or the ones the
  * reader picks under Customize: due date, journal number, foreign amount, currency and rate, location, class, project,
  * created and posted by.
  */
@@ -62,7 +62,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
   const { date: fmtDate } = await getDateFormatter();
   const q = await searchParams;
   const period = await getReportPeriod(q);
-  // A report's amount opens its account by code (QuickBooks' drill-down), with the report to come back to.
+  // A report's amount opens its account by code (drill-down), with the report to come back to.
   const chart = await getChart(true);
   const byCode = typeof q.account_code === "string" ? chart.data.find((a) => a.code === q.account_code)?.id : undefined;
   const back = safeBack(q.back);

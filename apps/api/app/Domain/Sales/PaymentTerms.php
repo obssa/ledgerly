@@ -11,7 +11,7 @@ use DateTimeZone;
 use Illuminate\Support\Facades\DB;
 
 /**
- * QuickBooks' Terms (database/schema/109_payment_terms.sql): the due date a term gives a document from its date. The
+ * The Terms (database/schema/109_payment_terms.sql): the due date a term gives a document from its date. The
  * web app works it out the same way while a person fills the form (lib/terms.ts); the two are tested on the same cases.
  *
  * - Days ("Net 30"): the date plus the days.

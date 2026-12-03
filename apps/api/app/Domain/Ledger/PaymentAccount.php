@@ -10,7 +10,7 @@ use Brick\Math\BigDecimal;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Which money account a payment may go through, as QuickBooks allows it: one in the payment's own currency, or one in
+ * Which money account a payment may go through: one in the payment's own currency, or one in
  * the company's (a dollar invoice paid into a birr bank account, a dollar bill paid from it), never a third currency
  * (107). Through the company's currency, what the account moved for the whole payment is given in that currency, and
  * the payment's rate is that amount over the payment's (the rate the bank gave).

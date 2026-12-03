@@ -8,7 +8,7 @@ import { DemoBooks } from "./DemoBooks";
 export const metadata = { title: "Company settings" };
 
 /**
- * Settings, Company tab (QuickBooks: Account and settings, Company): the company's name, registration, contact
+ * Settings, Company tab (Account and settings, Company): the company's name, registration, contact
  * details and logo. The other parts of the settings each have their own tab (lib/navigation.ts, ADMIN). Every member
  * can read them; an owner or admin changes them (the API refuses anyone else anyway).
  */

@@ -1,7 +1,7 @@
 import type { PickedRange } from "./periodParams";
 
 /**
- * The everyday lists (invoices, bills, payments ...) by period, as QuickBooks' lists are: every date preset, All dates
+ * The everyday lists (invoices, bills, payments ...) by period: every date preset, All dates
  * by default so nothing disappears, and pages of 50 that keep the period as they go (the API's cursor).
  */
 import type { ListQuery } from "./api";

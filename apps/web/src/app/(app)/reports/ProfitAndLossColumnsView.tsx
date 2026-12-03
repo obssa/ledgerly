@@ -5,7 +5,7 @@ import { percentOf } from "@/lib/pnlColumns";
 type Line = { values: string[]; total: string };
 
 /**
- * The profit and loss in columns (QuickBooks' "Display columns by"): the same accounts and totals as the one-column
+ * The profit and loss in columns ("Display columns by"): the same accounts and totals as the one-column
  * report, a column per period or per customer, supplier or tag, and a Total; with "% of income", each total's share of
  * the income next to it.
  */

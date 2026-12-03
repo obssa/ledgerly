@@ -53,7 +53,7 @@ final class InvoicePdf
         // 111: the custom fields set to print, each with its value.
         $printed = implode('', array_map(fn (array $f) => '<div>' . $e($f['name']) . ' ' . $e((string) $invoice->custom_fields[$f['name']]) . '</div>',
             array_filter(\App\Domain\Sales\FormContent::of($company)['custom_fields'], fn (array $f) => $f['print'] && ($invoice->custom_fields[$f['name']] ?? '') !== '')));
-        // 109: the term it is on, printed beside the due date as QuickBooks does (a term turned off still reads).
+        // 109: the term it is on, printed beside the due date (a term turned off still reads).
         $termName = $invoice->payment_terms_id ? \App\Domain\Sales\Models\PaymentTerm::query()->whereKey($invoice->payment_terms_id)->value('name') : null;
         $original = $invoice->original_document_id ? DB::table('documents')->where(['company_id' => $company->getKey(), 'id' => $invoice->original_document_id])->value('number') : null;
         // The company's invoice template: its accent colour (validated as #RRGGBB when saved), how to pay, a footer line.
@@ -64,7 +64,7 @@ final class InvoicePdf
 
         $rows = '';
         foreach ($invoice->lines as $l) {
-            // 111: the service date under the description, as QuickBooks prints it.
+            // 111: the service date under the description.
             $rows .= '<tr><td>' . $e($l->description) . ($l->service_date ? '<div class="muted">Service date ' . $e((string) \App\Support\DateFormat::format($l->service_date, $company)) . '</div>' : '') . '</td><td class="n">' . $e(rtrim(rtrim((string) $l->quantity, '0'), '.')) . '</td><td class="n">'
                 . $money($l->unit_price) . '</td><td class="n">' . $money($l->line_tax) . '</td><td class="n">' . $money($l->line_subtotal) . '</td></tr>';
         }
@@ -89,13 +89,13 @@ final class InvoicePdf
             . '</td><td style="border:none;vertical-align:top;text-align:right">'
             . '<h1>' . $title . ' ' . $e($invoice->number) . '</h1>'
             . '<div>Invoice date ' . $e((string) \App\Support\DateFormat::format($invoice->issue_date, $company)) . '</div>'
-            // 109: the term it is on, as QuickBooks prints it beside the due date.
+            // 109: the term it is on.
             . ($termName !== null ? '<div>Terms ' . $e($termName) . '</div>' : '')
             . $printed
             . ($invoice->due_date ? '<div>Due date ' . $e((string) \App\Support\DateFormat::format($invoice->due_date, $company)) . '</div>' : '')
             . ($original ? '<div>Corrects invoice ' . $e($original) . '</div>' : '')
             . '</td></tr></table>'
-            // 112: Bill to with its address as printed, and Ship to with how it ships, side by side as QuickBooks prints them.
+            // 112: Bill to with its address as printed, and Ship to with how it ships, side by side.
             . '<table style="margin:0"><tr><td style="border:none;vertical-align:top"><span class="muted">Bill to</span><br><strong>' . $e($invoice->contact?->name) . '</strong>'
             . ($invoice->contact?->tax_id ? '<br>TIN ' . $e($invoice->contact->tax_id) : '')
             . ($invoice->billing_address ? '<br>' . nl2br($e($invoice->billing_address)) : '') . '</td>'

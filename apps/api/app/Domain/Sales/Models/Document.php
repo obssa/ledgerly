@@ -26,7 +26,7 @@ class Document extends Model
         'discount_type', 'discount_value', 'discount_total', 'deposit_amount', 'deposit_account_id',
     ];
 
-    /** 110: read back as QuickBooks' Amounts are. */
+    /** 110: read back as the tax mode (Amounts are). */
     protected $appends = ['tax_mode'];
 
     protected function casts(): array

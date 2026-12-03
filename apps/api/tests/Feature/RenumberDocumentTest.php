@@ -10,7 +10,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Another number for a posted document, as QuickBooks allows (117, RenumberDocument): invoices and credit notes change
+ * Another number for a posted document (117, RenumberDocument): invoices and credit notes change
  * our number, bills and supplier credits the supplier's (a bill's Bill no.). The old number stays in the document's
  * history and the audit log; the ledger does not move; a void document, a number registered with the tax authority,
  * and a number already used are refused. Roles: PermissionMatrixTest. Database rules: T152.

@@ -35,7 +35,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const { posted, attachment, corrected } = await searchParams;
   const [invoice, company, history] = await Promise.all([getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id)]);
   if (!invoice) notFound();
-  // QuickBooks' multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal.
+  // Multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal.
   const books = await getDocumentBooks(invoice);
   const writeOffs = invoice.type === "invoice" && !invoice.demo && ["posted", "part_paid", "paid"].includes(invoice.status) ? await getWriteOffs(invoice.id) : null;
   const batchable = invoice.type === "invoice" && !invoice.demo && invoice.can.credit && invoice.status !== "void";
@@ -43,7 +43,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const interest = invoice.type === "invoice" && !invoice.demo && ["posted", "part_paid", "paid"].includes(invoice.status) ? await getLateInterest(invoice.id) : null;
   const creditNote = invoice.type === "credit_note";
   await connection();
-  // In QuickBooks' words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a credit note "Unapplied" or "Applied".
+  // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a credit note "Unapplied" or "Applied".
   const status = creditNote ? creditStatus(invoice) : paymentStatus(invoice, await getCompanyToday());
   const submission = invoice.einvoice_submissions?.[0];
   const kind = creditNote ? "Credit note" : "Invoice";
@@ -158,7 +158,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         </Card>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 print:hidden">
-          {/* QuickBooks' Receive payment, first on an invoice that is still owed. */}
+          {/* Receive payment, first on an invoice that is still owed. */}
           {!invoice.demo && !creditNote && ["posted", "part_paid"].includes(invoice.status) && (
             <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}`} className="btn btn-primary justify-center">Receive payment</Link>
           )}

@@ -7,7 +7,7 @@ import { FormContentPanel, NumberingPanel } from "../SettingsForms";
 export const metadata = { title: "Form settings" };
 
 /**
- * Settings, Forms tab (QuickBooks: Sales and Expenses, form content and custom transaction numbers): the fields the
+ * Settings, Forms tab (Sales and Expenses, form content and custom transaction numbers): the fields the
  * sales and purchase forms show, class and location tracking, custom fields, and how each document is numbered.
  */
 export default async function FormSettingsPage() {

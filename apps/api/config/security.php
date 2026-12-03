@@ -18,7 +18,7 @@ return [
 
     // Where the links in emails lead: the web app (SECURITY.md S3).
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
-    // A signed-in session ends after this many minutes without a request (QuickBooks signs out after an hour of
+    // A signed-in session ends after this many minutes without a request (60 by default: an hour of
     // inactivity); the web app warns five minutes before. The token's absolute life is sanctum.expiration (12 hours).
     // 0 turns it off.
     'idle_minutes' => (int) env('SESSION_IDLE_MINUTES', 60),

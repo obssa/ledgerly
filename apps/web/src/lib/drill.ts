@@ -1,4 +1,4 @@
-/* QuickBooks' drill-down: from an amount on a report to the transactions behind it. */
+/* The drill-down: from an amount on a report to the transactions behind it. */
 
 import { OPEN_FROM, OPEN_TO } from "./periodParams";
 import type { Dims } from "./dims";

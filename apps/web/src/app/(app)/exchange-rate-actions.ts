@@ -4,7 +4,7 @@ import { ApiError, isDemoMode, ledgerly } from "@/lib/api";
 import { getSession } from "@/lib/session";
 
 /**
- * The company's rate for a currency on a day, for a form's "1 USD = … ETB" (QuickBooks fills it the same way): the
+ * The company's rate for a currency on a day, for a form's "1 USD = … ETB": the
  * newest rate on that day or up to a week before, or null when there is none (the person types one). Read only.
  */
 export async function rateFor(currency: string, date: string): Promise<{ rate: string | null; rate_date: string | null }> {

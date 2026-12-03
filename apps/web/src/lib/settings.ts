@@ -74,7 +74,7 @@ export function settingsBody(form: FormData): Record<string, unknown> {
   return body;
 }
 
-/** The form fields Customize turns on or off (111), in QuickBooks' words. */
+/** The form fields Customize turns on or off (111), in the usual words. */
 export const FORM_FIELDS: { key: FormField; label: string; sales: boolean; purchases: boolean }[] = [
   { key: "service_date", label: "Service date on each line", sales: true, purchases: true },
   { key: "sku", label: "SKU on each line", sales: true, purchases: true },

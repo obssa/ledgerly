@@ -2,7 +2,7 @@ import { ledgerly, type TagKind } from "./api";
 import type { FormState } from "./forms";
 
 /**
- * What a new invoice, bill or expense brings with it from its form (QuickBooks: tags and attachments while creating,
+ * What a new invoice, bill or expense brings with it from its form (tags and attachments while creating,
  * 112): its tags, set once it is saved; and, when files were chosen, the page it opens on once the browser has sent
  * them to the upload route (a file is not sent through a Server Function, so its 10 MB pass as they are).
  * A tag the role may not set is left for the document's page; the document itself is saved either way.

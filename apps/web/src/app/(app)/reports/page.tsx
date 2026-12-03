@@ -21,7 +21,7 @@ export const metadata = { title: "Profit and loss" };
 /**
  * Module 10: the profit and loss for a period (the fiscal year to date by default), compared with up to three other
  * periods (the previous period by default; the same period last year or two years ago, any preset or dates of the
- * reader's own), with the change and % change against the first; or, with QuickBooks' "Display columns by", a column
+ * reader's own), with the change and % change against the first; or, with the "Display columns by", a column
  * per month, quarter or year (in the company's calendar) or per customer, location, class or project; and "% of
  * income" next to the figures.
  */
@@ -38,7 +38,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const compared = by === "total" ? cmp.periods : [];
   const diff = pickDiff(q, "pct");
   const basis = cash ? { basis: "cash" as const } : {};
-  // QuickBooks' Filter: one class and one location of the company's own.
+  // The Filter: one class and one location of the company's own.
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
   const [results, settings, columns] = await Promise.all([

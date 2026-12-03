@@ -39,7 +39,7 @@ function cell(key: TxColumn, r: TxRow): ReactNode {
 }
 
 /**
- * A transaction report as QuickBooks shows one: its period (every preset), its header and footer, and Customize:
+ * A transaction report: its period (every preset), its header and footer, and Customize:
  * which columns and in what order, how sorted and grouped, which statuses. Every choice is in the URL, so the report
  * is printed, exported and saved as shown. Works without JavaScript (plain links and GET forms).
  */
@@ -47,7 +47,7 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
   const def = TX_REPORTS[report];
   const period = await getReportPeriod(q, def.fallback as RangePreset);
   const status = def.statuses && typeof q.status === "string" && STATUSES.some(([s]) => s === q.status) ? q.status : "";
-  // QuickBooks' Filter: the transactions of one class or location.
+  // The Filter: the transactions of one class or location.
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
   const contactId = typeof q.contact_id === "string" && /^[0-9a-f-]{36}$/i.test(q.contact_id) ? q.contact_id : undefined;

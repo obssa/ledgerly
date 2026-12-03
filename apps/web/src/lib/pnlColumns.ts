@@ -2,7 +2,7 @@ import { splitRange, type Calendar, type SplitUnit } from "./periods";
 import type { PnlColumnsBy } from "./api";
 import { parse } from "./decimal";
 
-/** QuickBooks' "Display columns by" for the profit and loss, in its order. */
+/** The "Display columns by" for the profit and loss, in its order. */
 export const DISPLAY_BY = [["total", "Total only"], ["month", "Months"], ["quarter", "Quarters"], ["year", "Years"], ["contact", "Customers and suppliers"],
   ["location", "Locations"], ["class", "Classes"], ["project", "Projects"]] as const;
 export type DisplayBy = (typeof DISPLAY_BY)[number][0];

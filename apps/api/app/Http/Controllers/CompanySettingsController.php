@@ -137,11 +137,11 @@ final class CompanySettingsController extends Controller
             'tax_reminders' => ['sometimes', 'boolean'],
             // Who must use an authenticator app to work here (SECURITY.md S2): owners and admins, everyone, or nobody.
             'authenticator' => ['sometimes', 'required', Rule::in(\App\Domain\Identity\AuthenticatorPolicy::POLICIES)],
-            // How dates are written everywhere (QuickBooks: Date format); day first unless chosen otherwise.
+            // How dates are written everywhere (Date format); day first unless chosen otherwise.
             'date_format' => ['sometimes', 'required', Rule::in(\App\Support\DateFormat::FORMATS)],
-            // 110: QuickBooks' default "Amounts are" for new sales and purchase documents.
+            // 110: The default "Amounts are" for new sales and purchase documents.
             'amounts_are' => ['sometimes', 'required', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
-            // 111: QuickBooks' Customize, Sales and Purchase form content.
+            // 111: Customize, Sales and Purchase form content.
             ...\App\Domain\Sales\FormContent::rules(),
             // How invoices look on paper and as PDF files: an accent colour, how to pay, a footer line.
             'invoice_template' => ['sometimes', 'array:accent,payment_details,footer'],

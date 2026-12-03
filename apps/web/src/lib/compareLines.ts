@@ -34,8 +34,8 @@ export function profitAndLossLines(results: ProfitAndLoss[]): Line[] {
 }
 
 /**
- * The balance sheet: assets, liabilities, and equity with the profit not yet closed to retained earnings inside it (as
- * QuickBooks shows Net Income, and IFRS for SMEs counts the period's profit in equity), then liabilities and equity.
+ * The balance sheet: assets, liabilities, and equity with the profit not yet closed to retained earnings inside it (shown
+ * as Net Income, as IFRS for SMEs counts the period's profit in equity), then liabilities and equity.
  */
 export function balanceSheetLines(results: BalanceSheet[]): Line[] {
   const n = results.length;

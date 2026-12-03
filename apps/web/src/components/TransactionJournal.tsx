@@ -7,7 +7,7 @@ import { foreignSide } from "@/lib/ledgerColumns";
 const money = (v: string) => (v === "" ? "" : formatAmount(v));
 
 /**
- * QuickBooks' Transaction journal (More → Transaction journal): what a posted document put in the books, line by
+ * The Transaction journal (More → Transaction journal): what a posted document put in the books, line by
  * line, in the company's currency and, for a foreign-currency document, its foreign debit and foreign credit with
  * the rate it was booked at. Shown only to those who may see the books; nothing in the demo.
  */

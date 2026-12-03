@@ -40,7 +40,7 @@ function cell(c: JournalColumn, r: JournalRow) {
 }
 
 /**
- * Module 6: the Journal report, as QuickBooks shows it: every entry of a period with all its lines (Date, Transaction
+ * Module 6: the Journal report: every entry of a period with all its lines (Date, Transaction
  * type, No., Name, Memo, Account, Debit, Credit), each entry totalled, debits equal to credits. Customize adds the
  * journal number, due date, amount, foreign amount, currency, rate, location, class, project, created and posted by.
  */

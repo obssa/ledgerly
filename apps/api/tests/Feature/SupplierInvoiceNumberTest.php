@@ -70,7 +70,7 @@ final class SupplierInvoiceNumberTest extends TestCase
         $body = fn (?string $ref) => ['contact_id' => $a['supplier'], 'issue_date' => '2026-11-06', 'currency' => 'ETB', 'reference' => $ref,
             'lines' => [['description' => 'Office rent', 'quantity' => '1', 'unit_price' => '400', 'account_id' => $rent]]];
 
-        // QuickBooks' bill: the supplier's Bill no. only; our number is given in the background.
+        // A bill: the supplier's Bill no. only; our number is given in the background.
         $bill = $this->postJson('/api/v1/bills', $body('EEU-77'), $h)->assertCreated();
         $this->assertSame('EEU-77', $bill->json('reference'));
         $this->assertMatchesRegularExpression('/^BILL-/', (string) $bill->json('number'));

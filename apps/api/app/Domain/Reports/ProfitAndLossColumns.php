@@ -8,7 +8,7 @@ use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Module 10: the profit and loss with QuickBooks' "Display columns by": a column per period (months, quarters or years,
+ * Module 10: the profit and loss with the "Display columns by": a column per period (months, quarters or years,
  * whose first days the page sends in the company's own calendar) or per customer or supplier, location, class or
  * project, each with the same accounts and totals as the one-column report. From the ledger lines on the accrual
  * basis; year-end closing entries (and their reversal) are left out, as in the profit and loss itself. Every choice
@@ -35,7 +35,7 @@ final class ProfitAndLossColumns
             ->where('l.company_id', $companyId)->whereBetween('l.entry_date', [$from, $to])
             ->whereIn('a.type', ['income', 'expense'])
             ->where(function ($w) use ($dims) {
-                foreach (DimensionFilter::COLUMNS as $column) {   // QuickBooks' filter: fixed column names, bound ids
+                foreach (DimensionFilter::COLUMNS as $column) {   // The filter: fixed column names, bound ids
                     if (isset($dims[$column])) {
                         $w->where("l.{$column}", $dims[$column]);
                     }

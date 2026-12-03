@@ -33,7 +33,7 @@ export function byType<T extends { type: AccountType }>(accounts: T[]): { type: 
 }
 
 /**
- * QuickBooks' "+ Add new" in an account list: the kinds of account a form may add, each with the code range it takes
+ * The "+ Add new" in an account list: the kinds of account a form may add, each with the code range it takes
  * its next free code from (the IFRS for SMEs chart's: income 4xxx, cost of sales 5xxx, expenses 6xxx, assets 1xxx).
  */
 export const NEW_ACCOUNT_CHOICES = {

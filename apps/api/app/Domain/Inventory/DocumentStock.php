@@ -180,7 +180,7 @@ final class DocumentStock
         $date = DateTimeImmutable::createFromInterface($doc->issue_date);
 
         if (in_array($doc->type, ['invoice', 'sales_receipt'], true)) {   // a cash sale's goods leave like an invoice's (070)
-            // QuickBooks' class and location tracking: the cost of goods sold goes to the class and location of the line that
+            // The class and location tracking: the cost of goods sold goes to the class and location of the line that
             // sold them (else the document's), so gross profit by class and by location is right.
             $costs = [];
             // 071: the items its order's delivery notes took out already left, with their cost: the invoice bills them only.
@@ -476,7 +476,7 @@ final class DocumentStock
     }
 
     /**
-     * A stock line's class and location (QuickBooks' tracking): its own when tracked per line, else the document's.
+     * A stock line's class and location: its own when tracked per line, else the document's.
      *
      * @return array{class_id?: string, location_id?: string}
      */

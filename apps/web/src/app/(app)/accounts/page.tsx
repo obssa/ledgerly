@@ -18,7 +18,7 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
     <>
       <PageTitle title="Chart of accounts"
         actions={<>
-          {/* QuickBooks' New, at the top: the form is under the chart, which runs long. */}
+          {/* New, at the top: the form is under the chart, which runs long. */}
           {chart.can.manage && <a href="#new-account" className="btn btn-primary">+ New account</a>}
           {!chart.demo && <Link href="/accounts/industry" className="btn">Industry accounts</Link>}
           <Link href={archived ? "/accounts" : "/accounts?archived=1"} className="btn">{archived ? "Hide archived" : "Show archived"}</Link>

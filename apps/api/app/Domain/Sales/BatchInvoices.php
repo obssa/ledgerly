@@ -60,7 +60,7 @@ final class BatchInvoices
                         'payment_terms_id' => $customer->payment_terms_id,
                         'currency' => $source->currency, 'prices_include_tax' => (bool) $source->prices_include_tax, 'tax_mode' => $source->tax_mode, 'discount_type' => $source->discount_type, 'discount_value' => $source->discount_value === null ? null : (string) $source->discount_value, 'warehouse_id' => $source->warehouse_id,
                         'notes' => $source->notes, 'lines' => $lines,
-                        'class_id' => $source->class_id, 'location_id' => $source->location_id,   // the invoice's class and location, as QuickBooks copies them
+                        'class_id' => $source->class_id, 'location_id' => $source->location_id,   // the invoice's class and location
                     ], null, $userId);
                     $invoice = $post ? $this->approve->handle($draft->refresh(), $userId) : $draft->refresh();
                 } catch (ValidationException $e) {

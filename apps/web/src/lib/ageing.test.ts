@@ -19,7 +19,7 @@ const ageing: ArAgeing = {
 };
 
 describe("the ageing periods", () => {
-  it("are QuickBooks' days per period and number of periods, in range or the standard 30 and 4", () => {
+  it("are the days per period and number of periods, in range or the standard 30 and 4", () => {
     expect(pickPeriods({})).toEqual({ interval: 30, periods: 4 });
     expect(pickPeriods({ interval: "15", periods: "6" })).toEqual({ interval: 15, periods: 6 });
     expect(pickPeriods({ interval: "0", periods: "13" })).toEqual({ interval: 30, periods: 4 });
@@ -63,7 +63,7 @@ describe("the ageing detail", () => {
 });
 
 describe("the ledger and statement columns", () => {
-  it("default to QuickBooks' general ledger columns and drop unknown ones", () => {
+  it("default to the general ledger columns and drop unknown ones", () => {
     expect(chooseColumns({}, GL_COLUMNS, GL_DEFAULTS).slice(0, 9)).toEqual(["date", "type", "number", "name", "memo", "split", "debit", "credit", "balance"]);
     expect(chooseColumns({ cols: "split,password,date" }, GL_COLUMNS, GL_DEFAULTS)).toEqual(["split", "date"]);
   });

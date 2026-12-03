@@ -125,7 +125,7 @@ final class SetUpCompany
                 'created_at' => $now,
             ], $pack->taxRates));
 
-            // QuickBooks' usual terms (109): Due on receipt, Net 15, 30 and 60, Due end of month.
+            // The usual terms (109): Due on receipt, Net 15, 30 and 60, Due end of month.
             DB::table('payment_terms')->insert(array_map(fn (array $t) => [
                 'id' => (string) Str::uuid7(), 'company_id' => $companyId, ...$t, 'created_at' => $now, 'updated_at' => $now,
             ], PaymentTerms::DEFAULTS));

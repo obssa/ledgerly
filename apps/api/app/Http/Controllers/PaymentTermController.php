@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * QuickBooks' Terms list (109): every member reads it (the invoice and bill forms offer it); owners and admins add,
+ * The Terms list (109): every member reads it (the invoice and bill forms offer it); owners and admins add,
  * change and turn off terms (company.manage). A term is never deleted, so the documents that used it still read it.
  */
 final class PaymentTermController extends Controller

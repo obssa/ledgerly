@@ -90,7 +90,7 @@ interface Line {
   taxRateId: string;
   accountId: string;
   projectId?: string;
-  /** 111: QuickBooks' Service date, and the line's class and location when tracked per line. */
+  /** 111: Service date, and the line's class and location when tracked per line. */
   serviceDate?: string;
   classId?: string;
   locationId?: string;
@@ -100,7 +100,7 @@ interface Line {
   unitId?: string;
   /** The price came from the product (or price list) and follows it: worked out again when the currency or rate changes. */
   auto?: boolean;
-  /** Purchase forms (QuickBooks): a Category details line (an account) or an Item details line (a product or service). */
+  /** Purchase forms: a Category details line (an account) or an Item details line (a product or service). */
   section?: "category" | "item";
   /** 074: the batch a bill line brings in (an item tracked by batch). */
   batchNumber?: string;
@@ -137,7 +137,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const offeredRates = noVat ? options.taxRates.filter((r) => r.kind !== "vat") : options.taxRates;
   const firstRate = offeredRates[0]?.id ?? "";
   const anyAccount = options.accounts[0]?.id ?? "";
-  // What a bill, expense or purchase order is for starts blank, as QuickBooks' category lines do (the first of the
+  // What a bill, expense or purchase order is for starts blank (the first of the
   // chart was "1400 Prepaid expenses"); the supplier's usual expense account fills it when one is chosen.
   const firstAccount = kind === "bill" || kind === "expense" || purchase ? "" : anyAccount;
 
@@ -145,12 +145,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   // email, addresses and usual term); one in another currency is left to choose, which brings its rate.
   const seed = !draft && contactId ? options.customers.find((c) => c.id === contactId && (!c.currency || c.currency === options.baseCurrency)) : undefined;
   const [customerId, setCustomerId] = useState(draft?.contact.id ?? seed?.id ?? "");
-  // QuickBooks' "+ Add new": customers (or suppliers), products or services and accounts added from the form join its lists.
+  // The "+ Add new": customers (or suppliers), products or services and accounts added from the form join its lists.
   const [contacts, setContacts] = useState(options.customers);
   const [accounts, setAccounts] = useState(options.accounts);
   const [adding, setAdding] = useState<null | { what: "contact" } | { what: "item" | "account"; line: number } | { what: "class" | "location"; line: number }>(null);
   const [issueDate, setIssueDate] = useState(draft?.issue_date ?? today);
-  // QuickBooks' Terms (109), on invoices and bills: the term sets the due date from the date, in the company's calendar;
+  // The Terms (109), on invoices and bills: the term sets the due date from the date, in the company's calendar;
   // changing the customer brings their usual term, changing the date or the term sets it again; a date typed stands.
   const termed = kind === "invoice" || kind === "bill";
   const terms = options.terms ?? [];
@@ -171,28 +171,28 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const custom = numbering?.allow_custom ?? true;
   const suggested = manual ? "" : numbering?.next_number ?? "";
   const [currency, setCurrency] = useState(draft?.currency ?? options.baseCurrency);
-  // QuickBooks' multicurrency: "1 USD = 155.25 ETB", filled with the company's rate for the date (the newest within a
+  // Multicurrency: "1 USD = 155.25 ETB", filled with the company's rate for the date (the newest within a
   // week, as saving would take it) and changed if need be. A draft keeps the rate it was saved with.
   const foreign = currency !== options.baseCurrency;
   const [rate, setRate] = useState(draft && draft.currency !== options.baseCurrency ? draft.fx_rate ?? "" : "");
   const [rateTyped, setRateTyped] = useState(Boolean(draft && draft.currency !== options.baseCurrency));
   const [rateFound, setRateFound] = useState<{ key: string; rate: string | null; rate_date: string | null } | null>(null);
-  // QuickBooks' Amounts are (110): the document's own, else the company's default. Out of scope of tax: no tax at all.
+  // Amounts are (110): the document's own, else the company's default. Out of scope of tax: no tax at all.
   const [mode, setMode] = useState<TaxMode>(draft ? draft.tax_mode ?? (draft.prices_include_tax ? "inclusive" : "exclusive") : options.amountsAre ?? "exclusive");
   const inclusive = mode === "inclusive";
   const untaxed = mode === "out_of_scope";
   const projects = options.projects ?? [];
-  // QuickBooks' Customize (111): the sales or purchase form's fields, and how classes and locations are tracked.
+  // Customize (111): the sales or purchase form's fields, and how classes and locations are tracked.
   const purchase_ = kind === "bill" || kind === "expense" || kind === "purchase_order";
   const content = options.formContent;
   const show = (purchase_ ? content?.purchases : content?.sales) ?? ({} as Partial<Record<FormField, boolean>>);
-  // QuickBooks' class and location tracking: shown whenever it is on, with "+ Add new", so the first class is added here.
+  // The class and location tracking: shown whenever it is on, with "+ Add new", so the first class is added here.
   const [classes, setClasses] = useState(options.classes ?? []);
   const [locations, setLocations] = useState(options.locations ?? []);
   const classesBy = options.demo && classes.length === 0 ? "off" : content?.track_classes ?? "off";
   const locationsBy = options.demo && locations.length === 0 ? "off" : content?.track_locations ?? "off";
   const customFields = (content?.custom_fields ?? []).filter((f) => (purchase_ ? f.purchases : f.sales));
-  // 112: who it goes to and where, filled from the customer (or supplier) and changed per document, as QuickBooks does.
+  // 112: who it goes to and where, filled from the customer (or supplier) and changed per document.
   const sale = !purchase_;
   const [emailTo, setEmailTo] = useState(draft ? draft.email_to ?? "" : seed?.email ?? "");
   const [billTo, setBillTo] = useState(draft ? draft.billing_address ?? "" : addressText(seed?.address));
@@ -203,13 +203,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const files = useRef<File[]>([]);
   const router = useRouter();
   const [sending, setSending] = useState(false);
-  // 113: QuickBooks' discount before tax (sales forms) and deposit (invoices), when on in Customize.
+  // 113: The discount before tax (sales forms) and deposit (invoices), when on in Customize.
   const discountable = sale && Boolean(show.discount);
   const [discountType, setDiscountType] = useState<"percent" | "amount">(draft?.discount_type ?? "percent");
   const [discountValue, setDiscountValue] = useState(draft?.discount_value ? String(Number(draft.discount_value)) : "");
   const depositable = kind === "invoice" && Boolean(show.deposit);
   const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? draft.deposit_amount : "");
-  // QuickBooks' purchase forms: Category details (an account and an amount) and Item details (products and services).
+  // The purchase forms: Category details (an account and an amount) and Item details (products and services).
   // An expense has Category details only. Sales forms have one table; the product gives the account.
   const sections = kind === "bill" || kind === "purchase_order";
   const categoryOnly = kind === "expense";
@@ -233,7 +233,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   /**
    * A product's price on this document, in a unit of it (072: its own price times the unit's size):
    *   - 080: the customer's price list price in the document's currency, when the list has the product;
-   *   - else the product's own price, kept in the company's currency as QuickBooks keeps it, converted at the
+   *   - else the product's own price, kept in the company's currency, converted at the
    *     document's rate on a foreign-currency document (600.00 ETB at 155.25 is 3.86 USD).
    * Null when there is none, or no rate yet to convert it with.
    */
@@ -379,13 +379,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   // A supplier's usual account is where new category lines start (it replaced the first account on the lines there).
   const lastAccount = useRef("");
   const addLine = (section: Line["section"] = sectionOf(null)) => setLines((ls) => [...ls, blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, section)]);
-  /** A line removed; a table keeps one empty line when its last goes, as QuickBooks keeps its rows. */
+  /** A line removed; a table keeps one empty line when its last goes. */
   const removeLine = (key: number) => setLines((ls) => {
     const gone = ls.find((l) => l.key === key);
     const left = ls.filter((l) => l.key !== key);
     return gone && !left.some((l) => l.section === gone.section) ? [...left, blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, gone.section)] : left.length > 0 ? left : ls;
   });
-  /** QuickBooks' "Clear all lines" of one table. */
+  /** "Clear all lines" of one table. */
   const clearLines = (section: Line["section"]) => setLines((ls) => [...ls.filter((l) => l.section !== section), blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, section)]);
   /** 085: a barcode scanned or typed adds its item in that unit (one more if it is already on a line). */
   const [scanned, setScanned] = useState<string | null>(null);
@@ -421,7 +421,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const accountName = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : ""; };
   /** Where an Item details line posts: a stock product to inventory, else the product's (or the line's) account. */
   const postsTo = (l: Line) => (items.find((it) => it.id === l.itemId)?.type === "inventory" ? "Inventory (stock product)" : accountName(l.accountId));
-  // QuickBooks: a sales form has no account column (the product says where its income goes); Customize brings it back.
+  // A sales form has no account column (the product says where its income goes); Customize brings it back.
   const accountColumn = !sale || Boolean(show.line_account);
   /** The amounts before tax by the account they post to (a stock product on a purchase: inventory), largest first. */
   // Line columns for project, class and location: one stacked column when more than one is shown.
@@ -538,7 +538,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
           </Card>
         )}
         <div className="flex justify-end">
-          {/* QuickBooks' Customize: which fields the form shows, in Settings. */}
+          {/* Customize: which fields the form shows, in Settings. */}
           <Link href="/settings/forms#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>
         </div>
         <Card label={`${words.party} and terms`}>
@@ -607,11 +607,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 </div>
               </>
             )}
-            {/* QuickBooks keeps no number of its own on a bill: ours (BILL-…) is given in the background, for the records. */}
+            {/* A bill shows the supplier's number only: ours (BILL-…) is given in the background, for the records. */}
             {!revision && !correcting && kind !== "bill" && (
               <div>
                 <label className="field-label" htmlFor="number">{words.numberLabel}</label>
-                {/* The next number in the sequence, or the person's own (QuickBooks' Custom transaction numbers); unique. */}
+                {/* The next number in the sequence, or the person's own (Custom transaction numbers); unique. */}
                 <input className={`field num ${bad("number") ? "!border-bad" : ""}`} id="number" name="number" defaultValue={draft?.number ?? suggested}
                   readOnly={!manual && !custom} aria-describedby="number-hint" />
                 {!draft?.number && suggested && <input type="hidden" name="number_suggested" value={suggested} />}
@@ -837,7 +837,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                         {t.mode === "sale" && accountColumn && accountCell}
                         {t.mode !== "category" && <td data-label="Amount" className="num text-right font-semibold">{amt ? formatAmount(amt.subtotal, currency) : <span className="text-muted">—</span>}</td>}
                         {dimHeads.length > 0 && (
-                          // Tracking (class, project, location) comes last on the line, after the amount, as QuickBooks has it.
+                          // Tracking (class, project, location) comes last on the line, after the amount.
                           <td data-label={dimHeads.join(" · ")} className="line-wide"><div className={dimHeads.length > 1 ? "flex flex-col gap-1.5" : undefined}>
                           {classesBy === "line" && (
                             <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""}
@@ -1067,7 +1067,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
 }
 
 /**
- * The supplier's bill number (QuickBooks' Bill no.): required, and used once per supplier (118). Checked as it is
+ * The supplier's bill number (Bill no.): required, and used once per supplier (118). Checked as it is
  * typed; when the supplier already has a bill with it, the number to use instead ("1234-2") is one click away. Kept
  * uncontrolled, so the browser's saved draft (useFormDraft) can put it back; saving checks again on the server.
  */

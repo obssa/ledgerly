@@ -3,7 +3,7 @@ import { chooseColumns, type ColumnDef } from "./columns";
 export { moveColumn } from "./columns";
 
 /**
- * The transaction reports' columns, as QuickBooks offers them under Customize, Columns: every row has every field
+ * The transaction reports' columns, under Customize, Columns: every row has every field
  * (TransactionReport in the API); the reader picks which to show and in what order, how to sort and group. The choice
  * lives in the URL (cols, sort, dir, group), so a report is shared, saved and exported as shown.
  */
@@ -52,7 +52,7 @@ export const FOREIGN: readonly TxColumn[] = ["foreign_amount", "foreign_open_bal
 export const column = (key: TxColumn) => COLUMNS.find((c) => c.key === key)!;
 export const isMoney = (key: TxColumn) => column(key).kind === "money";
 
-/** The reports, each with QuickBooks' default columns, sort and grouping, and what it lists. */
+/** The reports, each with the default columns, sort and grouping, and what it lists. */
 export const TX_REPORTS = {
   "transaction-list": { api: "transactions", title: "Transaction list by date", fallback: "this_month",
     columns: ["date", "type", "number", "name", "memo", "account", "amount", "posted_by"], group: "none", statuses: false },

@@ -39,9 +39,9 @@ const tone = (key: string, buckets: string[]): "neutral" | "warn" | "bad" => {
 };
 
 /**
- * The AR or AP ageing as QuickBooks shows it. Summary: one line per customer (or supplier) by ageing period. Detail:
- * every open invoice (or bill), grouped by ageing period (QuickBooks' way) or by party, with the columns the reader
- * picks (Customize). Both take QuickBooks' periods: days per ageing period and number of periods. Amounts in the
+ * The AR or AP ageing. Summary: one line per customer (or supplier) by ageing period. Detail:
+ * every open invoice (or bill), grouped by ageing period or by party, with the columns the reader
+ * picks (Customize). Both take the periods: days per ageing period and number of periods. Amounts in the
  * company's currency, each document at its own rate; the foreign amounts show for a document in another currency.
  */
 export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Query }) {
@@ -55,7 +55,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   const prefs = { calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" } as const;
   const headers = [formatDate(asOf, prefs), ...cmp.dates.map((d) => d.label)];
   const comparedWith = cmp.dates.length ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null;
-  // QuickBooks' Filter: the open invoices (or bills) of one class or location.
+  // The Filter: the open invoices (or bills) of one class or location.
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
   const [ageing, ...others] = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => (kind === "bill" ? getApAgeing : getArAgeing)(d, periods, dims)));

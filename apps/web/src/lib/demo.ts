@@ -60,7 +60,7 @@ export const demoCustomers: Customer[] = [
   { id: "c3", name: "Rift Valley Roasters Ltd", tax_id: null, email: "accounts@rvr.example", phone: null, currency: "USD", payment_terms_days: 45, credit_limit: null, is_active: true, open_balance: "166808.93" },
 ];
 
-/** QuickBooks' usual terms (109), as every company starts with. */
+/** The usual terms (109), as every company starts with. */
 export const demoPaymentTerms: PaymentTerm[] = [
   { id: "term-0", name: "Due on receipt", kind: "days", days: 0, day_of_month: null, next_month_within: 0, is_active: true },
   { id: "term-15", name: "Net 15", kind: "days", days: 15, day_of_month: null, next_month_within: 0, is_active: true },

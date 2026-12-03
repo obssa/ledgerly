@@ -1,4 +1,4 @@
--- Evenbooks core schema, part 112: QuickBooks' invoice header and footer fields.
+-- Evenbooks core schema, part 112: The invoice header and footer fields.
 --
 -- Who it goes to and where: the billing and shipping addresses as printed (filled from the customer, changed per
 -- document), the email it is sent to with Cc and Bcc, how it ships (ship via, shipping date, tracking number), and a

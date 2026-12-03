@@ -403,7 +403,7 @@ final class DemoSetup
 
     /** Sample books inside the current fiscal year: opening balances, customers, invoices in every state, payments. */
     /**
-     * What a business plans before it posts, as QuickBooks' sample company has it: a quote and a sales order, a
+     * What a business plans before it posts: a quote and a sales order, a
      * purchase order, a cash sale, a wholesale price list, a monthly recurring journal, a supplier payment scheduled for
      * next week, an expense claim, a purchase request, and a budget for the year. Added once, to a demo company with no
      * budget yet.

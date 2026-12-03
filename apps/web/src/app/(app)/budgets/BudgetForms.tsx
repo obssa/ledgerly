@@ -17,7 +17,7 @@ function Message({ state }: { state: FormState | undefined }) {
 const SUBDIVIDE: [string, string][] = [["none", "Not subdivided"], ["location", "Location"], ["class", "Class"], ["project", "Project"]];
 
 /**
- * QuickBooks' Add budget: a name, the fiscal year (this year by default), whether it is subdivided by location, class or
+ * Add budget: a name, the fiscal year (this year by default), whether it is subdivided by location, class or
  * project, and what it starts from: nothing, last year's actual figures period for period, or another budget's amounts.
  */
 export function NewBudget({ years, budgets }: { years: FiscalYearOption[]; budgets: BudgetSummary[] }) {
@@ -102,7 +102,7 @@ const sectionOf = (a: Account) => (a.type === "income" ? "income" : a.subtype ==
 const twelve = () => Array.from({ length: 12 }, () => "");
 
 /**
- * QuickBooks' budget grid: a row per income and expense account, a column per period of the fiscal year, totals per
+ * The budget grid: a row per income and expense account, a column per period of the fiscal year, totals per
  * row, per section and net income as amounts are typed. "Copy across" repeats a row's first amount through the year.
  * What is typed is kept in this browser until it is saved; saving replaces the amounts of this budget (or of the
  * location, class or project being edited).
@@ -131,7 +131,7 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
       return { ...r, [accountId]: next };
     });
   };
-  // QuickBooks' Copy across: the amount last typed in the row (else its first) into every later period.
+  // Copy across: the amount last typed in the row (else its first) into every later period.
   const copyAcross = (accountId: string) => setRows((r) => {
     const cur = r[accountId] ?? twelve();
     const from = lastEdited[accountId] ?? cur.findIndex((v) => v.trim() !== "");

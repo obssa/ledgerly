@@ -4,7 +4,7 @@ use App\Support\SchemaSql;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/** Applies database/schema/114_class_tracking.sql: QuickBooks' class on bank rules, and on recurring invoices with their location. */
+/** Applies database/schema/114_class_tracking.sql: The class on bank rules, and on recurring invoices with their location. */
 return new class extends Migration
 {
     public function up(): void

@@ -4,7 +4,7 @@ import { appliedTo, creditStatus, daysBetween, methodLabel, paymentStatus } from
 const doc = (status: string, due_date: string | null, total: string, amount_due: string) => ({ status, due_date, total, amount_due });
 const today = "2026-11-27";
 
-describe("paymentStatus, in QuickBooks' words", () => {
+describe("paymentStatus, in the usual words", () => {
   it("counts the days to and past the due date", () => {
     expect(daysBetween("2026-11-27", "2026-12-27")).toBe(30);
     expect(daysBetween("2026-03-01", "2026-02-28")).toBe(-1);

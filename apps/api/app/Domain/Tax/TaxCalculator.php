@@ -37,7 +37,7 @@ final class TaxCalculator
     }
 
     /**
-     * QuickBooks' discount before tax (113): a percentage of the lines' subtotal or an amount (never more than it), shared
+     * The discount before tax (113): a percentage of the lines' subtotal or an amount (never more than it), shared
      * out over the positive lines in proportion to their amounts, the last one taking the rounding. Each line's tax is
      * worked out again on what is left of it. The same rule as the web app's discountedAmounts (lib/decimal.ts).
      *

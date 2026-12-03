@@ -20,7 +20,7 @@ final class ReportService
 {
     /**
      * Every account's balance at a date, debit or credit, in the company's currency; an account kept in another currency
-     * (a dollar bank account) also with that currency and its balance in it, as QuickBooks shows a foreign balance.
+     * (a dollar bank account) also with that currency and its balance in it.
      *
      * @return list<array{account_id: string, code: string, name: string, type: string, debit: string, credit: string, currency: ?string, foreign_balance: ?string}>
      */
@@ -28,7 +28,7 @@ final class ReportService
     {
         $base = (string) DB::table('companies')->where('id', $companyId)->value('base_currency');
         if ($dims !== []) {
-            // QuickBooks' filter by class or location: only the lines that carry it, so the totals may not balance.
+            // The filter by class or location: only the lines that carry it, so the totals may not balance.
             [$and, $bind] = DimensionFilter::sql($dims);
 
             return DB::select(<<<SQL
@@ -130,7 +130,7 @@ final class ReportService
     {
         // Each account's balance in its natural sign: assets debit-positive, the rest credit-positive.
         [$and, $bind] = DimensionFilter::sql($dims);
-        // QuickBooks' filter by class or location: only the lines that carry it (the equation may then not hold).
+        // The filter by class or location: only the lines that carry it (the equation may then not hold).
         $rows = $dims !== [] ? DB::select(<<<SQL
             SELECT a.code, a.name, a.type,
                    (CASE WHEN a.type IN ('asset', 'expense') THEN sum(l.debit) - sum(l.credit) ELSE sum(l.credit) - sum(l.debit) END)::numeric(20,2)::text AS amount,
@@ -162,7 +162,7 @@ final class ReportService
             $key = match ($row->type) { 'asset' => 'assets', 'liability' => 'liabilities', 'equity' => 'equity', default => null };
             if ($key !== null && ! $amount->isZero()) {
                 $sections[$key][] = ['code' => $row->code, 'name' => $row->name, 'amount' => $amount->toDecimalString(),
-                    // An account kept in another currency: its balance in that currency too (QuickBooks' foreign balance).
+                    // An account kept in another currency: its balance in that currency too (foreign balance).
                     ...($row->currency !== null ? ['currency' => $row->currency, 'foreign_balance' => $row->foreign_balance] : [])];
             }
         }
@@ -211,7 +211,7 @@ final class ReportService
 
     /** @return array<string, object{name: string, type: string, subtype: ?string, amount: string}> keyed by account code */
     /**
-     * The income and expenses of a period from the lines that carry a class or location (QuickBooks' filter), leaving
+     * The income and expenses of a period from the lines that carry a class or location, leaving
      * out the year-end closing entries and their reversals as the unfiltered statement does.
      *
      * @param array{class_id?: string, location_id?: string} $dims
@@ -407,7 +407,7 @@ final class ReportService
     }
 
     /**
-     * The Journal report (QuickBooks' Journal): every entry of a period with all its lines, entry by entry in date and
+     * The Journal report: every entry of a period with all its lines, entry by entry in date and
      * number order, each line with its account and the same fields as the general ledger (transaction type, number,
      * name, memo, due date, foreign amount, currency, rate, location, class, project, created and posted by). An open
      * end ("All dates") has no bound; the source is one of the entry kinds, matched as a value.
@@ -472,7 +472,7 @@ final class ReportService
             ->selectRaw('coalesce(d.number, p.reference) AS number')
             // When the transaction was made: its document, its payment, or the entry itself (fixed SQL).
             ->selectRaw('coalesce(d.created_at, p.created_at, e.posted_at)::text AS created_at')
-            // The foreign amount of a line, as QuickBooks shows it: on an account kept in another currency, in that
+            // The foreign amount of a line: on an account kept in another currency, in that
             // currency; on the company's own-currency bank, cash or wallet, none (a transfer from dollars is birr there);
             // on any other account, the transaction's own currency when it is not the company's.
             ->selectRaw(<<<'SQL'
@@ -499,7 +499,7 @@ final class ReportService
 
     /**
      * A line's fields, as the general ledger and the journal show them. Last modified: the latest change to the line's
-     * transaction (its document, payment or entry), else when and by whom it was made (QuickBooks' "Last modified by").
+     * transaction (its document, payment or entry), else when and by whom it was made ("Last modified by").
      *
      * @param  array<string, array{by: ?string, at: string, system: bool}>  $changes
      * @return array<string, mixed>

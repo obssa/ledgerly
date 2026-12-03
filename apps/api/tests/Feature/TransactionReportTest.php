@@ -9,8 +9,8 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Module 10: the transaction reports (TransactionReport). Each lists what its name says, with the fields QuickBooks
- * offers (type, number, name, due date, amount, open balance, foreign amount and open balance, currency, created and
+ * Module 10: the transaction reports (TransactionReport). Each lists what its name says, with the usual
+ * fields (type, number, name, due date, amount, open balance, foreign amount and open balance, currency, created and
  * posted by), from the company's own books only, to a role that may see those documents.
  */
 final class TransactionReportTest extends TestCase
@@ -23,7 +23,7 @@ final class TransactionReportTest extends TestCase
         return $this->getJson('/api/v1/reports/transactions?' . http_build_query($q), ['X-Company-Id' => $company]);
     }
 
-    public function test_each_report_lists_what_its_name_says_with_the_quickbooks_fields(): void
+    public function test_each_report_lists_what_its_name_says_with_the_standard_fields(): void
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');

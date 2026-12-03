@@ -354,7 +354,7 @@ export async function getDocumentBooks(doc: { currency: string; fx_rate: string;
 }
 
 /**
- * A posted document's own entry, for its "Transaction journal" (QuickBooks: More → Transaction journal), with the
+ * A posted document's own entry, for its "Transaction journal" (More → Transaction journal), with the
  * company's currency. Null in the demo, without the right to see the books (accounting.view), or when there is none.
  */
 export async function getDocumentJournal(entryId: string | null | undefined): Promise<{ entry: JournalDetail; baseCurrency: string } | null> {
@@ -419,7 +419,7 @@ export async function getDimensions(): Promise<Dimension[]> {
 }
 
 /** Numbering of the document types in use so far (invoices, credit notes, bills, expenses). */
-/** QuickBooks' Terms list (109): the active terms for the forms, or every term (turned-off ones too) for Settings. */
+/** The Terms list (109): the active terms for the forms, or every term (turned-off ones too) for Settings. */
 export async function getPaymentTerms(all = false): Promise<PaymentTerm[]> {
   await connection();
   if (isDemoMode()) return demoPaymentTerms;
@@ -465,12 +465,12 @@ export interface InvoiceOptions {
     email?: string | null; address?: Address | null; delivery_address?: Address | null }[];
   /** 112: the company's tags in use, to tag a new invoice, bill or expense with. */
   tags?: { id: string; name: string }[];
-  /** 109: the Terms list (active terms) and the company's calendar, so the form sets the due date as QuickBooks does. */
+  /** 109: the Terms list (active terms) and the company's calendar, so the form sets the due date. */
   terms?: PaymentTerm[];
   calendar?: "gregorian" | "ethiopian";
   /** 110: the company's default Amounts are for a new document. */
   amountsAre?: TaxMode;
-  /** 111: what the form shows (QuickBooks' Customize), and the active classes and locations to choose from. */
+  /** 111: what the form shows (Customize), and the active classes and locations to choose from. */
   formContent?: FormContent;
   classes?: { id: string; code: string; name: string }[];
   locations?: { id: string; code: string; name: string }[];
@@ -1046,7 +1046,7 @@ export async function getCostAccounts(): Promise<{ id: string; code: string; nam
 }
 
 /**
- * A product or service's accounts (QuickBooks' Income account and Expense account): income accounts for its sales,
+ * A product or service's accounts (Income account and Expense account): income accounts for its sales,
  * and the expense, cost of sales and asset accounts for its purchases. An archived one it still names stays listed.
  * In the demo there are none, and nothing to add one to.
  */
@@ -1350,7 +1350,7 @@ export async function getMoneyAccounts(currency: string): Promise<{ id: string; 
   if (isDemoMode()) return [];
   const [{ data }, currencies] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]));
   const base = currencies.base_currency;
-  // In the currency asked for, or the company's (QuickBooks: a dollar refund through a birr account), the first ones first.
+  // In the currency asked for, or the company's (a dollar refund through a birr account), the first ones first.
   return data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "") && [currency, base].includes(a.currency ?? base))
     .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency ?? base, base, subtype: a.subtype ?? "" }))
     .sort((x, y) => Number(y.currency === currency) - Number(x.currency === currency));
@@ -1483,7 +1483,7 @@ export async function getArAgeing(asOf?: string, periods: { interval?: number; p
   return withApi((ctx) => ledgerly.arAgeing(asOf, ctx, periods, dims));
 }
 
-/** QuickBooks' Create statements: every statement asked for (100 at most); none in the demo. */
+/** Create statements: every statement asked for (100 at most); none in the demo. */
 export async function getContactStatements(side: "customer" | "supplier", q: StatementsQuery): Promise<ContactStatements | null> {
   await connection();
   if (isDemoMode()) return null;
@@ -1754,7 +1754,7 @@ async function statement<T>(call: (ctx: { token: string; companyId: string }) =>
 export const getBalanceSheet = (asOf: string, dims: Dims = {}): Promise<BalanceSheet | null> => statement((ctx) => ledgerly.balanceSheet(asOf, ctx, dims));
 export const getCashFlow = (q: { from: string; to: string } & Dims): Promise<CashFlowStatement | null> => statement((ctx) => ledgerly.cashFlow(q, ctx));
 
-/** The active classes and locations a report may be filtered by (QuickBooks' Filter); none in the demo. */
+/** The active classes and locations a report may be filtered by (Filter); none in the demo. */
 export async function getReportDimensions(): Promise<{ classes: DimChoice[]; locations: DimChoice[] }> {
   const all = await getDimensions().catch((error: unknown) => { if (error instanceof ApiError) return [] as Dimension[]; throw error; });
   const of = (kind: Dimension["kind"]) => all.filter((d) => d.kind === kind && d.is_active).map((d) => ({ id: d.id, code: d.code, name: d.name }));

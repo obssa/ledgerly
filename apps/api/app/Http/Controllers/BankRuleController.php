@@ -102,7 +102,7 @@ final class BankRuleController extends Controller
             'amount_max' => ['sometimes', 'nullable', 'decimal:0,2', 'gt:0'],
             'contact_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('contacts', 'id')],
             'memo' => ['sometimes', 'nullable', 'string', 'max:255'],
-            // 114: QuickBooks' class on the lines the rule categorises (an active class of this company).
+            // 114: The class on the lines the rule categorises (an active class of this company).
             'class_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'class')->where('is_active', true)],
             'priority' => ['sometimes', 'integer', 'min:0', 'max:1000'],
             'is_active' => [$new ? 'prohibited' : 'sometimes', 'boolean'],

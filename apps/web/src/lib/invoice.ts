@@ -19,7 +19,7 @@ export interface InvoiceLineInput {
   /** The batch a bill line brings in (074), by number and expiry. */
   batch_number?: string | null;
   batch_expires_on?: string | null;
-  /** 111: QuickBooks' Service date, and the line's class and location when tracked per line. */
+  /** 111: Service date, and the line's class and location when tracked per line. */
   service_date?: string | null;
   class_id?: string | null;
   location_id?: string | null;

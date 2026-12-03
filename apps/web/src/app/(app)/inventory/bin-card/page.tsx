@@ -46,7 +46,7 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
   const period = await getReportPeriod(q, "this_fiscal_year_to_date");
   const itemId = uuid(q.item);
   const warehouseId = uuid(q.warehouse);
-  // Opened from the menu, with no item chosen: choose one (and its warehouse), as QuickBooks' stock card asks.
+  // Opened from the menu, with no item chosen: choose one (and its warehouse).
   if (!itemId || !warehouseId) return <ChooseItem />;
   await connection();
   const { from, to } = period;

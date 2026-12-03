@@ -11,7 +11,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' Create statements: for customers (and suppliers), balance forward, open item or transaction statements
+ * Create statements: for customers (and suppliers), balance forward, open item or transaction statements
  * for a period, one customer or all with a balance, emailed to each customer. Roles: PermissionMatrixTest. Isolation:
  * TenantIsolationTest. The fixture customer owes 1,050.00 less 50.00 paid less a credit note (CompanyFixtures).
  */

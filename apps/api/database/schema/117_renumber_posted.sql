@@ -1,6 +1,6 @@
 -- Evenbooks core schema, part 117: changing the number of a posted document, kept in its history.
 --
--- QuickBooks lets a posted invoice or bill take another number. Until now a posted number never changed (013) and a
+-- A posted invoice or bill may now take another number. Until now a posted number never changed (013) and a
 -- posted document changed only through a full edit that re-posts it (005). A renumber is narrower than an edit: on a
 -- posted, part-paid or paid invoice, credit note, bill or supplier credit, only `number` (ours) and `reference` (the
 -- supplier's, shown as a bill's Bill no.) change, and only after the document as it stood is saved to

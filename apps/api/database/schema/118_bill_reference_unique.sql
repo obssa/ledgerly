@@ -1,6 +1,6 @@
 -- Evenbooks core schema, part 118: a supplier's bill number is one of a kind per supplier.
 --
--- A bill's reference is the number on the supplier's invoice (QuickBooks' "Bill no."). Until now a second bill with
+-- A bill's reference is the number on the supplier's invoice ("Bill no."). Until now a second bill with
 -- the same number only drew a warning, so the same supplier invoice could be entered, and paid, twice. From here no
 -- two live bills of one supplier share a number, case and surrounding spaces aside. A void bill frees its number. When
 -- a supplier really did reuse one, the bill takes it with a suffix ("1234-2"), which the application suggests.

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { ColumnDef } from "@/lib/columns";
 
 /**
- * QuickBooks' Customize, Columns, for any report with a column catalogue (lib/columns.ts): tick the fields to show,
+ * Customize, Columns, for any report with a column catalogue (lib/columns.ts): tick the fields to show,
  * move each left or right, plus the report's own choices (sort, group, periods) as children. A plain GET form and
  * links, so it works without JavaScript; everything else on the page (period, filters) rides along as hidden fields.
  */

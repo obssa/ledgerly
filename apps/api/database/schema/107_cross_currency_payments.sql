@@ -1,4 +1,4 @@
--- 107: a foreign-currency payment through an account in the company's currency (QuickBooks: a dollar invoice paid
+-- 107: a foreign-currency payment through an account in the company's currency (a dollar invoice paid
 -- into a birr bank account, or a dollar bill paid from it). The account is in the payment's currency, as before, or in
 -- the company's; never a third one. When it is the company's, account_amount is what the account received or paid for
 -- the whole payment, in the company's currency: the bank's line is exactly that, and each invoice or bill is settled at

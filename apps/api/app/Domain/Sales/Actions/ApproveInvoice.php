@@ -122,7 +122,7 @@ final class ApproveInvoice
                 }
             }
 
-            // 113: the deposit taken with it, received now and applied to it (QuickBooks); the balance due is the rest.
+            // 113: the deposit taken with it, received now and applied to it; the balance due is the rest.
             if ($invoice->type === 'invoice' && bccomp((string) $invoice->deposit_amount, '0', 2) > 0) {
                 $account = Account::query()->findOrFail($invoice->deposit_account_id);
                 app(ReceivePayment::class)->handle([
@@ -164,7 +164,7 @@ final class ApproveInvoice
             default => 'vat_payable',
         })->getKey();
 
-        // 113: income before the discount; the discount itself to the company's Discounts given account (QuickBooks).
+        // 113: income before the discount; the discount itself to the company's Discounts given account.
         $lines = $invoice->lines->map(fn ($line) => [
             'income_account_id' => $line->account_id,
             'subtotal' => Money::of($line->line_subtotal, $invoice->currency)->plus(Money::of((string) ($line->discount_share ?? '0'), $invoice->currency)),

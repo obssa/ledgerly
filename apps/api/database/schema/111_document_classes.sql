@@ -1,7 +1,7 @@
--- Evenbooks core schema, part 111: QuickBooks' classes and locations on invoices and bills, and a line's service date.
+-- Evenbooks core schema, part 111: The classes and locations on invoices and bills, and a line's service date.
 --
 -- A company tracks classes and locations (Settings: off, one per transaction, or one per line). A document has its
--- location (014) and now its class; a line may have its own of each, and its service date (QuickBooks' Service date
+-- location (014) and now its class; a line may have its own of each, and its service date (Service date
 -- column). Each is one of the company's own dimensions of the right kind (014's dimension_belongs). Posting carries
 -- them to the ledger lines, so profit by class and by location include invoices and bills. A posted document's lines
 -- and header are frozen as before (005), these columns with them.

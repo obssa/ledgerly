@@ -1,5 +1,5 @@
 /**
- * A report's columns, as QuickBooks offers them under Customize, Columns: each report has a catalogue of fields every
+ * A report's columns, under Customize, Columns: each report has a catalogue of fields every
  * row carries; the reader ticks which to show and moves them left or right. The choice lives in the URL (`cols`, in
  * order), so a report is shared, saved, printed and exported as shown. Used by the transaction reports
  * (lib/transactionColumns.ts) and the detail reports (ageing detail, general ledger, statements).
@@ -37,8 +37,8 @@ export function moveColumn<K extends string>(cols: K[], key: K, by: -1 | 1): K[]
 }
 
 /**
- * The standard columns without the foreign-currency ones when no row is in another currency: QuickBooks shows a
- * currency only where it differs from the company's. Columns the reader chose are kept as chosen.
+ * The standard columns without the foreign-currency ones when no row is in another currency: a
+ * currency is shown only where it differs from the company's. Columns the reader chose are kept as chosen.
  */
 export function withoutUnusedForeign<K extends string>(cols: K[], rows: readonly { currency?: string | null }[], q: Query, foreign: readonly K[]): K[] {
   if (chosenColumns(q) || rows.some((r) => r.currency)) return cols;

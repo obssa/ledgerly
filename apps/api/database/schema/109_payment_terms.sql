@@ -1,4 +1,4 @@
--- Evenbooks core schema, part 109: QuickBooks' Terms list.
+-- Evenbooks core schema, part 109: The Terms list.
 --
 -- A term sets a document's due date from its date (app/Domain/Sales/PaymentTerms.php, mirrored by the web app's
 -- lib/terms.ts): a number of days ("Net 30"), or a day of the month in the company's calendar ("Due end of month", the
@@ -57,7 +57,7 @@ CREATE TRIGGER contacts_payment_terms_same_company BEFORE INSERT OR UPDATE OF pa
 CREATE TRIGGER documents_payment_terms_same_company BEFORE INSERT OR UPDATE OF payment_terms_id, company_id ON documents
     FOR EACH ROW EXECUTE FUNCTION payment_terms_same_company();
 
--- Every company starts with QuickBooks' usual terms (new companies get them in SetUpCompany), plus a "Net N" for any
+-- Every company starts with the usual terms (new companies get them in SetUpCompany), plus a "Net N" for any
 -- other number of days its customers and suppliers already have; each contact is linked to the term of its days.
 INSERT INTO payment_terms (company_id, name, kind, days, day_of_month)
 SELECT c.id, t.name, t.kind, t.days, t.dom

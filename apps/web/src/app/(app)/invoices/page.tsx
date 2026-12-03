@@ -43,7 +43,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
           <table className="tbl">
             <thead>
               <tr>
-                {/* On a phone, as QuickBooks' app: the number (with its date under it), customer, and what is open (with the status under it). */}
+                {/* On a phone: the number (with its date under it), customer, and what is open (with the status under it). */}
                 <th scope="col" className="max-sm:hidden">Date</th><th scope="col">No.</th><th scope="col">Customer</th><th scope="col" className="max-sm:hidden">Due date</th>
                 <th scope="col" className="!text-right max-sm:hidden">Amount</th><th scope="col" className="!text-right">Open balance</th><th scope="col" className="max-sm:hidden">Status</th>
                 {einvoicing && <th scope="col" className="max-sm:hidden">E-invoice</th>}

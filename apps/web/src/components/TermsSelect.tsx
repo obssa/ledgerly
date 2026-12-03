@@ -3,7 +3,7 @@ import type { PaymentTerm } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
 
 /**
- * A customer's or supplier's usual term (QuickBooks' Terms, 109): the active terms, plus the one they have if it was
+ * A customer's or supplier's usual term (Terms, 109): the active terms, plus the one they have if it was
  * turned off since. Their invoices or bills take it, and it sets the due date. One saved before the Terms list without
  * a term of its days keeps its days ("None").
  */

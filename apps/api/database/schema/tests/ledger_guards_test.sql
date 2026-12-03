@@ -5741,7 +5741,7 @@ RESET ROLE;
 DELETE FROM test_companies;
 SET ROLE ledgerly_web;
 
--- T132: a payment's money account is in the payment's currency or the company's (107, QuickBooks). Company A (ETB) as
+-- T132: a payment's money account is in the payment's currency or the company's (107). Company A (ETB) as
 -- f1: customer c1, bank a10 (birr), a new dollar wallet and a new euro wallet. A dollar payment into the birr bank keeps
 -- what the bank received in birr; into the dollar wallet it keeps nothing else; into the euro wallet it is refused; a
 -- birr payment through the dollar wallet is refused; the birr kept never changes. Rolled back.

@@ -158,7 +158,7 @@ final class StatementController extends Controller
             'contact_id' => ['nullable', 'uuid'],
             'memo' => ['nullable', 'string', 'max:255'],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],   // a foreign-currency account's line: base per unit; else the day's rate
-            'class_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'class')->where('is_active', true)],   // QuickBooks' class on the line categorised
+            'class_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'class')->where('is_active', true)],   // The class on the line categorised
         ], ['class_id.exists' => 'Choose an active class of this company.']);
         $this->assertToReview($statementLine);
         $target = Account::query()->where('is_active', true)->find($data['account_id'])
@@ -266,7 +266,7 @@ final class StatementController extends Controller
             $partBase = $n === count($parts) - 1 ? $left : ($currency === $base ? $partTxn : $partTxn->convertTo($base, $rate)->roundToCurrency());
             $left = $left->minus($partBase);
             $contact = $p['contact']?->getKey();
-            // QuickBooks' class on the categorised side (the bank side has none, as on a document's control line).
+            // The class on the categorised side (the bank side has none, as on a document's control line).
             $dims = empty($p['class_id']) ? [] : ['class_id' => (string) $p['class_id']];
             $draft->add($in ? JournalLineDraft::credit($p['account']->getKey(), $partBase, $partTxn, $memoOf($p), $contact, $dims)
                 : JournalLineDraft::debit($p['account']->getKey(), $partBase, $partTxn, $memoOf($p), $contact, $dims));

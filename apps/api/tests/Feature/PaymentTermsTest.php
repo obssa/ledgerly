@@ -9,7 +9,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' Terms list (109): a company starts with the usual terms and adds its own; customers and suppliers have
+ * The Terms list (109): a company starts with the usual terms and adds its own; customers and suppliers have
  * their usual term; an invoice or bill on a term falls due by it, in the company's calendar, unless a date is typed.
  * Roles: PermissionMatrixTest. Isolation: TenantIsolationTest. Database rules: T134. Due-date rule: Unit\PaymentTermsTest.
  */
@@ -78,7 +78,7 @@ final class PaymentTermsTest extends TestCase
         $id = $this->postJson('/api/v1/invoices', $body(['payment_terms_id' => $term('Due end of month')]), $this->h)->assertCreated()
             ->assertJsonPath('due_date', '2026-11-30')->assertJsonPath('payment_terms_id', $term('Due end of month'))->json('id');
         $this->getJson("/api/v1/invoices/{$id}", $this->h)->assertOk()->assertJsonPath('payment_terms.name', 'Due end of month');
-        // A date typed stands, and the term stays with it (QuickBooks).
+        // A date typed stands, and the term stays with it.
         $this->postJson('/api/v1/invoices', $body(['payment_terms_id' => $term('Net 30'), 'due_date' => '2026-11-20']), $this->h)->assertCreated()
             ->assertJsonPath('due_date', '2026-11-20')->assertJsonPath('payment_terms.name', 'Net 30');
 

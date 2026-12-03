@@ -4,12 +4,12 @@ import { formatAmount } from "@/lib/format";
 
 /**
  * A statement with a column per period (the report's own first, then each comparison) and, when asked, "Change" and
- * "% change" against the first comparison, as QuickBooks lays a comparison out. `extra` adds a column after the
+ * "% change" against the first comparison. `extra` adds a column after the
  * report's own period (the profit and loss's % of income).
  */
 export function CompareTable({ lines, headers, diff, extra, codes = false, first = "Account", href }: {
   lines: Line[]; headers: string[]; diff: Diff; extra?: { header: string; value: (l: Line) => string }; codes?: boolean; first?: string;
-  /** QuickBooks' drill-down: where an amount of a line, in a column, leads (its transactions); none for totals. */
+  /** The drill-down: where an amount of a line, in a column, leads (its transactions); none for totals. */
   href?: (l: Line, column: number) => string | null;
 }) {
   const compared = headers.length > 1;
