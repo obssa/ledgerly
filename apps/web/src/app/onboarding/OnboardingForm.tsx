@@ -111,10 +111,10 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <Field id="tin" label={taxId.label} invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} pattern={taxId.pattern} message={taxId.message} />
+        <Field id="tin" label={taxId.label} required invalid={bad("tin")} defaultValue={d("tin")} maxLength={30} pattern={taxId.pattern} message={taxId.message} />
         <div>
           <label className="field-label" htmlFor="phone">Phone</label>
-          <PhoneInput id="phone" name="phone" dial={dialOf(country)} defaultValue={d("phone")} invalid={bad("phone")} />
+          <PhoneInput id="phone" name="phone" dial={dialOf(country)} defaultValue={d("phone")} required invalid={bad("phone")} />
         </div>
         <Field id="email" label="Company email" type="email" invalid={bad("email")} defaultValue={d("email")} maxLength={190} />
         <Field id="website" label="Website" type="url" invalid={bad("website")} defaultValue={d("website")} placeholder="example.com" maxLength={200} />

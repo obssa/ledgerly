@@ -24,7 +24,7 @@ final class OpeningPositionStatementsTest extends TestCase
     public function test_the_opening_position_is_the_start_of_the_statements_not_a_flow(): void
     {
         $this->actingAs($this->createUser('Owner', 'owner@example.test'), 'sanctum');
-        $company = $this->postJson('/api/v1/companies', ['legal_name' => 'Converted Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
+        $company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Converted Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
             'conversion_date' => '2025-01-01'])->assertCreated()->json('id');
         $h = ['X-Company-Id' => $company];
         $a = fn (string $code) => $this->owner()->table('accounts')->where(['company_id' => $company, 'code' => $code])->value('id');

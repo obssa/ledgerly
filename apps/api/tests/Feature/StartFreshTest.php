@@ -35,7 +35,8 @@ final class StartFreshTest extends TestCase
         $this->postJson('/api/v1/company/archive', ['confirm' => 'abyssinia coffee'], $h)->assertUnprocessable()->assertJsonValidationErrors('confirm');
 
         // The fresh company first, in the same organisation; it starts with no invoices.
-        $fresh = $this->postJson('/api/v1/companies', ['organisation_id' => $c['organisation'], 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $fresh = $this->postJson('/api/v1/companies', ['organisation_id' => $c['organisation'], 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7,
+            'tin' => '0012345678', 'phone' => '+251 11 000 0000'])
             ->assertCreated()->json('id');
         $this->getJson('/api/v1/invoices', ['X-Company-Id' => $fresh])->assertOk()->assertJsonCount(0, 'data');
 

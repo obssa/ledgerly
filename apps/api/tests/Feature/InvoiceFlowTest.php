@@ -31,6 +31,7 @@ final class InvoiceFlowTest extends TestCase
             'legal_name' => 'Abyssinia Coffee Traders PLC',
             'country_code' => 'ET',
             'tin' => '0098765432',
+            'phone' => '+251 11 661 0000',
             'vat_registered' => true,
             'fiscal_year_start_month' => 7,
             'conversion_date' => '2026-10-31',
@@ -89,7 +90,7 @@ final class InvoiceFlowTest extends TestCase
         config(['einvoicing.force_sandbox' => false, 'queue.default' => 'sync']);
         $owner = $this->createUser('Hana', 'hana2@example.test');
         $this->actingAs($owner, 'sanctum');
-        $companyId = $this->postJson('/api/v1/companies', ['legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
+        $companyId = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
         $headers = ['X-Company-Id' => $companyId];
         $sales = $this->owner()->table('accounts')->where(['company_id' => $companyId, 'system_key' => 'sales'])->value('id');
         $vat15 = $this->owner()->table('tax_rates')->where(['company_id' => $companyId, 'code' => 'VAT15'])->value('id');
@@ -209,7 +210,7 @@ final class InvoiceFlowTest extends TestCase
         $this->postJson('/api/v1/companies', ['legal_name' => 'Cafe do Sul', 'country_code' => 'BR', 'fiscal_year_start_month' => 1])->assertStatus(422);
         $id = $this->postJson('/api/v1/companies', [
             'legal_name' => 'Cafe do Sul', 'country_code' => 'BR', 'base_currency' => 'BRL', 'industry' => 'restaurant_hospitality',
-            'fiscal_year_start_month' => 1, 'phone' => '+55 11 5555 0100', 'email' => 'oi@cafedosul.example', 'website' => 'https://cafedosul.example',
+            'fiscal_year_start_month' => 1, 'tin' => '12.345.678/0001-90', 'phone' => '+55 11 5555 0100', 'email' => 'oi@cafedosul.example', 'website' => 'https://cafedosul.example',
         ])->assertCreated()->assertJsonPath('base_currency', 'BRL')->json('id');
 
         $codes = $this->owner()->table('accounts')->where('company_id', $id)->pluck('code')->all();
@@ -218,7 +219,7 @@ final class InvoiceFlowTest extends TestCase
         $this->assertSame(1, $this->owner()->table('fiscal_years')->where('company_id', $id)->count());
 
         // Ethiopia on the Ethiopian calendar: the first fiscal year runs 1 Hamle to 30 Sene.
-        $et = $this->postJson('/api/v1/companies', [
+        $et = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000',
             'legal_name' => 'Addis Retail PLC', 'country_code' => 'ET', 'industry' => 'retail_wholesale', 'calendar' => 'ethiopian',
             'fiscal_year_start_month' => 11, 'conversion_date' => '2026-10-31',
         ])->assertCreated()->assertJsonPath('timezone', 'Africa/Addis_Ababa')->json('id');
@@ -231,7 +232,7 @@ final class InvoiceFlowTest extends TestCase
     {
         $user = $this->createUser('Hana', $email);
         $this->actingAs($user, 'sanctum');
-        $companyId = $this->postJson('/api/v1/companies', ['legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
+        $companyId = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Harar Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
         $sales = $this->owner()->table('accounts')->where(['company_id' => $companyId, 'system_key' => 'sales'])->value('id');
         $vat15 = $this->owner()->table('tax_rates')->where(['company_id' => $companyId, 'code' => 'VAT15'])->value('id');
         $customer = (string) \Illuminate\Support\Str::uuid();

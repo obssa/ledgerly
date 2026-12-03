@@ -26,7 +26,7 @@ final class OpeningBalanceTest extends TestCase
     {
         parent::setUp();
         $this->actingAs($this->createUser('Hana', 'hana@example.test'), 'sanctum');
-        $this->company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])
             ->assertCreated()->json('id');
         $this->h = ['X-Company-Id' => $this->company];
     }
@@ -108,7 +108,7 @@ final class OpeningBalanceTest extends TestCase
         $this->setConversionDate('2026-07-07');
         $other = $this->createUser('Other', 'other@example.test');
         $this->actingAs($other, 'sanctum');
-        $otherCompany = $this->postJson('/api/v1/companies', ['legal_name' => 'Other', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->json('id');
+        $otherCompany = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Other', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->json('id');
         $otherBank = $this->owner()->table('accounts')->where(['company_id' => $otherCompany, 'system_key' => 'bank'])->value('id');
 
         $this->actingAs($this->hana(), 'sanctum');

@@ -20,11 +20,11 @@ final class OpeningDocumentTest extends TestCase
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $this->actingAs($this->createUser('Selam', 'selam@example.test'), 'sanctum');
-        $b = $this->postJson('/api/v1/companies', ['legal_name' => 'Blue Nile Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
+        $b = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Blue Nile Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
         $bCustomer = $this->postJson('/api/v1/customers', ['name' => 'B customer'], ['X-Company-Id' => $b])->assertCreated()->json('id');
 
         $this->actingAs($this->createUser('Hana', 'hana@example.test'), 'sanctum');
-        $c = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
+        $c = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->assertCreated()->json('id');
         $h = ['X-Company-Id' => $c];
         $customer = $this->postJson('/api/v1/customers', ['name' => 'Kaldi Cafe'], $h)->assertCreated()->json('id');
         $supplier = $this->postJson('/api/v1/suppliers', ['name' => 'Addis Packaging'], $h)->assertCreated()->json('id');

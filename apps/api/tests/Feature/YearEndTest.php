@@ -31,7 +31,7 @@ final class YearEndTest extends TestCase
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $user = $this->createUser('Owner', 'owner@example.test');
         $this->actingAs($user, 'sanctum');
-        $this->company = $this->postJson('/api/v1/companies', ['legal_name' => 'Year End Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
+        $this->company = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Year End Trading', 'country_code' => 'ET', 'fiscal_year_start_month' => 1,
             'conversion_date' => '2025-01-01'])->assertCreated()->json('id');
         $this->h = ['X-Company-Id' => $this->company];
         foreach (['bank' => 'bank', 'sales' => 'sales', 'retained' => 'retained_earnings', 'equity' => 'opening_balance_equity'] as $k => $key) {
