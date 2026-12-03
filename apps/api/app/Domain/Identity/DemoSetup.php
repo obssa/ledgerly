@@ -423,13 +423,15 @@ final class DemoSetup
             $day = $this->dayIn($today, $yearStart);
             $accounts = collect($this->call('GET', 'accounts')['data']);
             $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
-            $vat = $this->salesRate(collect($this->call('GET', 'tax-rates')['data'])->firstWhere('code', 'VAT15')['id'], $yearStart);
+            // Suppliers charge VAT whatever the company's registration; the company charges it only when registered.
+            $vatIn = collect($this->call('GET', 'tax-rates')['data'])->firstWhere('code', 'VAT15')['id'];
+            $vat = $this->salesRate($vatIn, $yearStart);
             $customers = collect($this->call('GET', 'customers')['data']);
             $suppliers = collect($this->call('GET', 'suppliers')['data']);
             $customer = fn (string $name): string => $customers->firstWhere('name', $name)['id'];
             $supplier = fn (string $name): string => $suppliers->firstWhere('name', $name)['id'];
-            $line = fn (string $what, string $qty, string $price, string $acc) => [
-                'description' => $what, 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $account($acc), 'tax_rate_id' => $vat,
+            $line = fn (string $what, string $qty, string $price, string $acc, bool $purchase = false) => [
+                'description' => $what, 'quantity' => $qty, 'unit_price' => $price, 'account_id' => $account($acc), 'tax_rate_id' => $purchase ? $vatIn : $vat,
             ];
 
             // Sales: a quote for a new hotel order, an order from the supermarket, and a cash sale over the counter.
@@ -446,12 +448,12 @@ final class DemoSetup
             $bags = collect($this->call('GET', 'items')['data'])->firstWhere('sku', 'PK-BAG-1K')['id'];
             $roastery = collect($this->call('GET', 'warehouses')['data'])->firstWhere('name', 'Bole roastery')['id'];
             $this->call('POST', 'purchase-orders', ['contact_id' => $supplier('Addis Packaging PLC'), 'issue_date' => $day(0.88), 'currency' => 'ETB', 'reference' => 'PO-REQ-88',
-                'warehouse_id' => $roastery, 'lines' => [[...$line('Coffee bags, 1 kg, printed', '3000', '12', '6800'), 'item_id' => $bags]]]);
+                'warehouse_id' => $roastery, 'lines' => [[...$line('Coffee bags, 1 kg, printed', '3000', '12', '6800', purchase: true), 'item_id' => $bags]]]);
             $this->call('POST', 'purchase-requisitions', ['reason' => 'Takeaway cups for the Hawassa shop',
                 'lines' => [['description' => 'Paper cups, box of 1,000', 'quantity' => '4', 'estimated_price' => '350'], ['description' => 'Napkins, pack of 500', 'quantity' => '10']]]);
             $issued = $day(0.93);
             $bill = $this->call('POST', 'bills', ['contact_id' => $supplier('Ethio Telecom'), 'issue_date' => $issued, 'reference' => 'ET-8901177', 'currency' => 'ETB',
-                'due_date' => (new DateTimeImmutable($issued))->modify('+15 days')->format('Y-m-d'), 'lines' => [$line('Internet and phone lines', '1', '3200', '6300')]])['id'];
+                'due_date' => (new DateTimeImmutable($issued))->modify('+15 days')->format('Y-m-d'), 'lines' => [$line('Internet and phone lines', '1', '3200', '6300', purchase: true)]])['id'];
             $this->call('POST', "bills/{$bill}/approve");
             $this->call('POST', 'scheduled-payments', ['contact_id' => $supplier('Ethio Telecom'), 'account_id' => $account('1100'), 'currency' => 'ETB',
                 'pay_on' => $today->modify('+7 days')->format('Y-m-d'), 'method' => 'bank_transfer', 'bills' => [['bill_id' => $bill, 'amount' => '3680.00']]]);
