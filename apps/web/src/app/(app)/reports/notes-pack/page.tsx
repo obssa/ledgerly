@@ -95,6 +95,7 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
         {ce && (
           <Card label="Statement of changes in equity">
             <h2 className="mb-2 text-[17px] font-bold">Statement of changes in equity</h2>
+            <div className="relative overflow-x-auto">
             <table className="tbl">
               <thead><tr><th scope="col">Equity</th><th scope="col" className="!text-right">Opening</th><th scope="col" className="!text-right">Movement</th><th scope="col" className="!text-right">Closing</th></tr></thead>
               <tbody>
@@ -103,6 +104,7 @@ export default async function NotesPackPage({ searchParams }: PageProps<"/report
                 ))}
               </tbody>
             </table>
+            </div>
           </Card>
         )}
 
