@@ -42,7 +42,7 @@ export default async function RecurringJournalsPage() {
                     {!t.is_active && <span className="ml-2"><Pill tone={t.last_error ? "bad" : "neutral"}>{t.last_error ? "Paused: needs attention" : "Paused"}</Pill></span>}
                   </td>
                   <td>{REPEATS[t.frequency] ?? t.frequency}</td>
-                  <td className="num">{t.is_active ? t.next_on : "—"}</td>
+                  <td className="num">{t.is_active ? <Dt v={t.next_on} /> : "—"}</td>
                   <td className="num"><Dt v={t.ends_on} /></td>
                   <td className="num text-right">{t.posted_count}</td>
                   <td className="num text-right">{formatAmount(t.total)}</td>
