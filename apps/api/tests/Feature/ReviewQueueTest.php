@@ -35,6 +35,15 @@ final class ReviewQueueTest extends TestCase
         $this->setTimezone($this->h, self::zoneAt(12));
     }
 
+    /**
+     * A day $days before today. The queue judges "backdated" by how long after its date an entry was posted, and entries
+     * are posted now: the test's entries are dated from today, so the test means the same on any day it runs.
+     */
+    private static function daysAgo(int $days): string
+    {
+        return now()->subDays($days)->toDateString();
+    }
+
     /** A time zone where the hour is now $hour. */
     private static function zoneAt(int $hour): string
     {
@@ -61,27 +70,35 @@ final class ReviewQueueTest extends TestCase
     /** @return \Illuminate\Support\Collection<string, array<string, mixed>> */
     private function queue(string $query = ''): \Illuminate\Support\Collection
     {
-        return collect($this->getJson("/api/v1/journal-entries/review?from=2026-07-01&to=2026-11-30{$query}", $this->h)->assertOk()->json('data'))->keyBy('id');
+        $from = self::daysAgo(90);
+        $to = self::daysAgo(0);
+
+        return collect($this->getJson("/api/v1/journal-entries/review?from={$from}&to={$to}{$query}", $this->h)->assertOk()->json('data'))->keyBy('id');
     }
 
     public function test_the_queue_shows_unusual_entries_and_why(): void
     {
         foreach (['100', '120', '90', '110', '105'] as $i => $amount) {
-            $this->journal('2026-11-1' . $i, $amount, $this->accrued, "Small accrual {$i}");
+            $this->journal(self::daysAgo(5 + $i), $amount, $this->accrued, "Small accrual {$i}");
         }
-        $round = $this->journal('2026-11-15', '20000', $this->accrued, 'Bonus provision');
-        $late = $this->journal('2026-09-30', '250', $this->accrued, 'September accrual found late');
-        $cash = $this->journal('2026-11-12', '75', $this->c['bank'], 'Petty expense through the bank');
+        $round = $this->journal(self::daysAgo(3), '20000', $this->accrued, 'Bonus provision');
+        $late = $this->journal(self::daysAgo(45), '250', $this->accrued, 'Last quarter\'s accrual found late');
+        $cash = $this->journal(self::daysAgo(4), '75', $this->c['bank'], 'Petty expense through the bank');
 
         $q = $this->queue();
         $this->assertSame(['round_amount', 'large'], $q[$round]['flags']);
         $this->assertSame('20000.00', $q[$round]['total']);
         $this->assertContains('backdated', $q[$late]['flags']);
         $this->assertSame(['manual_cash'], $q[$cash]['flags']);
-        // The fixture's "Opening cash" journal moved cash by a journal (the company has no conversion date to judge equity by).
-        $this->assertSame(['manual_cash'], $q[$this->c['entry']]['flags']);
         $this->assertCount(0, $q->filter(fn ($e) => str_starts_with((string) $e['memo'], 'Small accrual')), 'ordinary journals are not in the queue');
-        $this->assertSame(0, $q->filter(fn ($e) => $e['source_type'] === 'invoice')->count());
+
+        // The fixture's records have fixed dates in November 2026 and are posted now, so they are "backdated" once
+        // today is more than 30 days past them; that flag is right, and the others must not appear.
+        $fixture = collect($this->getJson('/api/v1/journal-entries/review?from=2026-11-01&to=2026-11-30', $this->h)->assertOk()->json('data'))->keyBy('id');
+        // The "Opening cash" journal moved cash by a journal (the company has no conversion date to judge equity by).
+        $this->assertSame(['manual_cash'], array_values(array_diff($fixture[$this->c['entry']]['flags'], ['backdated'])));
+        // A document is not judged as a journal: no cash, round or large flag on an invoice.
+        $this->assertSame([], $fixture->where('source_type', 'invoice')->flatMap(fn ($e) => array_diff($e['flags'], ['backdated']))->values()->all());
         $this->getJson('/api/v1/journal-entries/review', $this->h)->assertOk()->assertJsonPath('can.review', true)
             ->assertJsonStructure(['from', 'to', 'data', 'counts' => ['manual_cash', 'round_amount', 'large', 'backdated', 'out_of_hours', 'opening_equity'], 'flags', 'truncated']);
     }
@@ -101,7 +118,7 @@ final class ReviewQueueTest extends TestCase
 
     public function test_an_entry_posted_at_night_is_flagged_by_the_company_clock(): void
     {
-        $entry = $this->journal('2026-11-10', '120', $this->accrued, 'Ordinary accrual');
+        $entry = $this->journal(self::daysAgo(5), '120', $this->accrued, 'Ordinary accrual');
         $this->assertArrayNotHasKey($entry, $this->queue()->all(), 'posted at midday, company time');
         $this->setTimezone($this->h, self::zoneAt(23));
         $this->assertSame(['out_of_hours'], $this->queue()[$entry]['flags']);
@@ -109,7 +126,7 @@ final class ReviewQueueTest extends TestCase
 
     public function test_a_reviewed_entry_leaves_the_queue_with_its_note_kept(): void
     {
-        $round = $this->journal('2026-11-15', '20000', $this->accrued, 'Bonus provision');
+        $round = $this->journal(self::daysAgo(3), '20000', $this->accrued, 'Bonus provision');
         $this->postJson("/api/v1/journal-entries/{$round}/review", ['note' => 'Agreed to the board minute of 14 Nov'], $this->h)->assertCreated()
             ->assertJsonPath('flags', ['round_amount']);
         $this->postJson("/api/v1/journal-entries/{$round}/review", [], $this->h)->assertUnprocessable()->assertJsonValidationErrors('entry');
@@ -124,7 +141,7 @@ final class ReviewQueueTest extends TestCase
 
     public function test_who_reviews(): void
     {
-        $round = $this->journal('2026-11-15', '20000', $this->accrued, 'Bonus provision');
+        $round = $this->journal(self::daysAgo(3), '20000', $this->accrued, 'Bonus provision');
         $member = function (string $role): User {
             $user = $this->createUser(ucfirst($role), "{$role}@example.test");
             $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $user->getKey(), 'role' => $role]);
