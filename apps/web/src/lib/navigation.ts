@@ -133,7 +133,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/reports/inventory-valuation", label: "Inventory valuation", keywords: "stock value", tabHidden: true },
       { href: "/reports/stock-movement", label: "Stock movement", keywords: "stock in out", tabHidden: true },
       { href: "/reports/stock-ageing", label: "Stock ageing", keywords: "slow moving", tabHidden: true },
-      { href: "/reports/profit-by-dimension", label: "Profit by location or project", keywords: "class branch dimension", tabHidden: true },
+      { href: "/reports/profit-by-dimension", label: "Profit by location, class or project", keywords: "class branch dimension", tabHidden: true },
       { href: "/reports/by-tag", label: "Profit by tag", keywords: "tags", tabHidden: true },
       { href: "/reports/custom", label: "Custom report", keywords: "build own", tabHidden: true },
       { href: "/reports/budget-vs-actuals", label: "Budget vs actuals", keywords: "budget variance plan" },
