@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Domain\Audit\RecordHistory;
 use App\Domain\Tenancy\Support\DatabaseTenantContext;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\CompanyFixtures;
 use Tests\RefreshLedgerDatabase;
@@ -114,6 +115,20 @@ final class RecordHistoryTest extends TestCase
             $this->assertSame($this->me->name, $r->json('created.by'), "{$route}: created by");
             $this->assertSame([], $r->json('audit'), "{$route}: nothing of its order's that is not about it");
         }
+    }
+
+    public function test_created_is_the_same_moment_whatever_zone_the_database_writes_in(): void
+    {
+        // The live database writes its times in Addis Ababa (+03:00). A time read through a model keeps that offset only
+        // while it is a date: written as a string and read back as UTC, it came out three hours late.
+        DB::statement("SET TIME ZONE 'Africa/Addis_Ababa'");
+        $utc = fn (string $table, string $column, string $id) => $this->owner()->table($table)->where('id', $id)
+            ->selectRaw("to_char({$column} AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS at")->value('at');
+
+        $this->assertSame($utc('journal_entries', 'posted_at', $this->c['entry']),
+            $this->getJson("/api/v1/journal-entries/{$this->c['entry']}/history", $this->h)->assertOk()->json('created.at'));
+        $this->assertSame($utc('invoices', 'created_at', $this->c['invoice']),
+            $this->getJson("/api/v1/invoices/{$this->c['invoice']}/history", $this->h)->assertOk()->json('created.at'));
     }
 
     public function test_a_viewer_without_the_permission_cannot_read_a_history(): void

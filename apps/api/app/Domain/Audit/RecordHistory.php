@@ -97,7 +97,7 @@ final class RecordHistory
         // Some documents (cash sales, expenses entered in one step) keep no creator: the first record about it says who.
         $creator = $document->created_by ?? $own->last()?->user_id;
 
-        return $this->shape($company, (string) ($creator ?? ''), (string) $document->created_at, $own, $related, $versions);
+        return $this->shape($company, (string) ($creator ?? ''), $document->created_at, $own, $related, $versions);
     }
 
     /**
@@ -116,7 +116,7 @@ final class RecordHistory
             $by = DB::table('journal_entries')->where('company_id', $company)->where('id', $payment->journal_entry_id)->value('posted_by');
         }
 
-        return $this->shape($company, (string) ($by ?? ''), (string) $payment->created_at, $own, collect(), collect());
+        return $this->shape($company, (string) ($by ?? ''), $payment->created_at, $own, collect(), collect());
     }
 
     /**
@@ -137,7 +137,7 @@ final class RecordHistory
         $by = $request->requested_by ?? $entry->posted_by;
         $at = $request->created_at ?? $entry->posted_at;
 
-        return $this->shape($company, (string) ($by ?? ''), (string) $at, $own, collect(), collect());
+        return $this->shape($company, (string) ($by ?? ''), $at, $own, collect(), collect());
     }
 
     /**
@@ -186,9 +186,17 @@ final class RecordHistory
         return $out;
     }
 
-    /** A moment as ISO 8601 in UTC to the second ("2026-11-29T07:15:09Z"); the screen shows it in the company's zone. */
-    public static function iso(?string $at): ?string
+    /**
+     * A moment as ISO 8601 in UTC to the second ("2026-11-29T07:15:09Z"); the screen shows it in the company's zone.
+     * Pass a model's date as it is, not cast to a string: the cast drops its offset (the database's zone), and the
+     * string would then be read as UTC, three hours out in Addis Ababa.
+     */
+    public static function iso(\DateTimeInterface|string|null $at): ?string
     {
+        if ($at instanceof \DateTimeInterface) {
+            return CarbonImmutable::instance($at)->utc()->format('Y-m-d\TH:i:s\Z');
+        }
+
         return $at === null || $at === '' ? null : CarbonImmutable::parse($at)->utc()->format('Y-m-d\TH:i:s\Z');
     }
 
@@ -233,7 +241,7 @@ final class RecordHistory
      *
      * @return array<string, mixed>
      */
-    private function shape(string $company, string $createdBy, string $createdAt, Collection $own, Collection $related, Collection $versions): array
+    private function shape(string $company, string $createdBy, \DateTimeInterface|string|null $createdAt, Collection $own, Collection $related, Collection $versions): array
     {
         $all = $own->merge($related)->sortByDesc('id')->values();
         $ids = $all->pluck('user_id')->merge($versions->pluck('edited_by'))->push($createdBy)->filter()->unique()->values();
