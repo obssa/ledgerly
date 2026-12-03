@@ -634,7 +634,7 @@ final class DemoSetup
         ]);
 
         $i1 = $invoice($hotel, 0.05, 30, [$line('Roasted coffee, Yirgacheffe 1 kg', '40', '1150', '4000', $vat)]);          // 52,900.00
-        $pay($hotel, 0.30, 'bank_transfer', '52900.00', $i1);
+        $pay($hotel, 0.30, 'bank_transfer', (string) $this->call('GET', "invoices/{$i1}")['total'], $i1);   // paid in full (52,900.00 with VAT)
         $i2 = $invoice($cafe, 0.15, 15, [$line('Green coffee, Sidama grade 2 (kg)', '25', '780', '4000', $vat)]);          // 22,425.00
         $pay($cafe, 0.40, 'mobile_money', '10000.00', $i2);
         $invoice($retail, 0.25, 30, [$line('Ground coffee 500 g', '120', '320', '4000', $vat)]);                           // 44,160.00, overdue
