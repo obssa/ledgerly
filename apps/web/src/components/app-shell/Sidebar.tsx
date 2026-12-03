@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "@/components/Link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ADMIN, SECTIONS, activeHref, firstPage, locate, type NavItem, type NavSection } from "@/lib/navigation";
 import { Icon } from "./Icon";
+import { cardPlace } from "@/lib/menuCard";
 
 /** Opens and closes the menu on a phone; the button is in the top bar (MenuButton). */
 export const MENU_EVENT = "ledgerly:menu";
@@ -194,6 +195,9 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
   const [open, setOpen] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const flyout = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const pointer = useRef<HTMLSpanElement>(null);
 
   // A new page closes the pages panel.
   const [shownFor, setShownFor] = useState(pathname);
@@ -232,6 +236,25 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
 
   const shown = [...SECTIONS, ADMIN].find((s) => s.id === open && hasCard(s)) ?? null;
 
+  // The card opens beside the item pointed at (not at the top of the rail), and follows it if the rail scrolls or the
+  // window changes size. Set on the element before it is painted, so it never shows in the wrong place first.
+  const shownId = shown?.id ?? null;
+  const place = useCallback(() => {
+    const item = shownId === null ? null : document.getElementById(`rail-${shownId}`);
+    if (!item || !root.current || !holder.current || !flyout.current) return;
+    const rail = root.current.getBoundingClientRect();
+    const at = item.getBoundingClientRect();
+    const { top, pointer: y } = cardPlace(at.top - rail.top, at.height, flyout.current.offsetHeight, rail.height);
+    holder.current.style.top = `${top}px`;
+    if (pointer.current) pointer.current.style.top = `${y}px`;
+  }, [shownId]);
+  useLayoutEffect(() => {
+    if (shownId === null) return;
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [shownId, place]);
+
   const railItem = (s: NavSection) => {
     const current = here?.section.id === s.id;
     const showing = open === s.id;
@@ -250,7 +273,7 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
     if (single?.soon) {
       return (
         // Not a link yet: pointing at it shows a small card saying it is coming.
-        <div className={`${look} cursor-default`} onMouseEnter={() => point(s)}>
+        <div id={`rail-${s.id}`} className={`${look} cursor-default`} onMouseEnter={() => point(s)}>
           <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${showing ? "bg-white/[0.06] text-side-label" : "text-side-label/55"}`}>
             <Icon name={s.icon} className="size-[19px]" />
           </span>
@@ -291,6 +314,7 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
 
   return (
     <div
+      ref={root}
       className="relative h-full"
       onMouseEnter={() => window.clearTimeout(timer.current)}
       onMouseLeave={() => after(CLOSE_AFTER_MS, () => setOpen(null))}
@@ -305,7 +329,7 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
             <path d="M8 19V9M8 19h12M13 15l3-4 4 3" stroke="#0C2420" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </Link>
-        <div className="side-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-2">
+        <div className="side-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-2" onScroll={place}>
           {RAIL_GROUPS.map((group, i) => (
             <div key={group[0].id}>
               {i > 0 && divider}
@@ -318,8 +342,8 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
       </nav>
 
       {shown && (
-        // The padding is a bridge: the pointer crossing from the rail to the card never leaves the menu.
-        <div className="absolute left-full top-0 h-full py-2 pl-1.5 pr-2">
+        // Beside the item pointed at. The left padding is a bridge: the pointer crossing to the card never leaves the menu.
+        <div ref={holder} className="absolute left-full top-2 pl-1.5 pr-2">
           <div
             ref={flyout}
             id="rail-pages"
@@ -336,7 +360,7 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
                 links[(at + (e.key === "ArrowDown" ? 1 : links.length - 1)) % links.length]?.focus();
               }
             }}
-            className="flex max-h-full w-[268px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-16px_rgba(12,36,32,0.32),0_4px_12px_-4px_rgba(12,36,32,0.10)] motion-safe:animate-[flyout_160ms_ease-out]"
+            className="flex max-h-[calc(100vh-16px)] w-[268px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_60px_-16px_rgba(12,36,32,0.32),0_4px_12px_-4px_rgba(12,36,32,0.10)] motion-safe:animate-[flyout_160ms_ease-out]"
           >
             <div className="flex items-center gap-3 px-4 pb-3 pt-4">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand"><Icon name={shown.icon} className="size-[19px]" /></span>
@@ -347,6 +371,8 @@ function RailBody({ pathname, search = "" }: { pathname: string | null; search?:
             </div>
             <FlyoutPages section={shown} pathname={pathname} search={search} current={here?.section.id === shown.id} onPick={() => close()} />
           </div>
+          {/* A small pointer on the card's edge, at the middle of the item it belongs to. */}
+          <span ref={pointer} aria-hidden="true" className="pointer-events-none absolute left-[2px] top-6 size-2.5 -translate-y-1/2 rotate-45 border-b border-l border-line bg-surface" />
         </div>
       )}
     </div>
