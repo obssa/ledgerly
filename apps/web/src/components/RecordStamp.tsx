@@ -23,7 +23,7 @@ export function StampLine({ history, className = "" }: { history: DocumentHistor
   );
 }
 
-/** QuickBooks' "Created by / Last modified by" line under a transaction's title, from its history. */
+/** The "Created by / Last modified by" line under a transaction's title, from its history. */
 export async function RecordStamp({ kind, id, className }: { kind: HistoryKind; id: string; className?: string }) {
   return <StampLine history={await getRecordHistory(kind, id)} className={className} />;
 }

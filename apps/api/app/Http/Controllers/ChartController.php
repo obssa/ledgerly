@@ -45,7 +45,7 @@ final class ChartController extends Controller
         $balances = DB::table('account_balances')->where('company_id', $this->current->id())->groupBy('account_id')
             ->select('account_id')->selectRaw('sum(debit - credit)::numeric(20,2)::text AS balance')->pluck('balance', 'account_id');
         $used = DB::table('account_balances')->where('company_id', $this->current->id())->distinct()->pluck('account_id')->flip();
-        // An account kept in another currency: its balance in that currency too (QuickBooks: Bank balance beside the
+        // An account kept in another currency: its balance in that currency too (Bank balance beside the
         // balance in the company's currency).
         $base = $this->current->get()->base_currency;
         $foreignIds = $accounts->filter(fn ($a) => $a->currency !== null && $a->currency !== $base)->map->getKey()->values()->all();

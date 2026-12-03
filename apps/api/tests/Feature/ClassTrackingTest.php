@@ -10,7 +10,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' class tracking wherever it belongs (114): a stock product sold with a class takes its cost of goods sold
+ * The class tracking wherever it belongs (114): a stock product sold with a class takes its cost of goods sold
  * to that class (gross profit by class is right); a statement line categorised by hand or by a bank rule carries the
  * class chosen; a recurring invoice keeps the class of the invoice it repeats. Another company's class, or a location
  * given as a class, is refused.

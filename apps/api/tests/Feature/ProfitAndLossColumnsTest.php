@@ -9,7 +9,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Module 10: the profit and loss with QuickBooks' "Display columns by". The columns add up to the one-column report,
+ * Module 10: the profit and loss with the "Display columns by". The columns add up to the one-column report,
  * every column a period or a customer of this company only.
  */
 final class ProfitAndLossColumnsTest extends TestCase

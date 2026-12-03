@@ -24,7 +24,7 @@ function Message({ state }: { state: FormState | undefined }) {
 export function SupplierForm({ supplier, accounts, readOnly = false, terms = [], canAddAccount = false, companyCountry }: {
   supplier?: Supplier; accounts: { id: string; code: string; name: string }[]; readOnly?: boolean;
   terms?: PaymentTerm[];
-  /** QuickBooks' "+ Add new" in the account list (not in the demo). */
+  /** The "+ Add new" in the account list (not in the demo). */
   canAddAccount?: boolean;
   /** The company's own country: a new supplier's, until another is picked, and the phone's code without one. */
   companyCountry?: string;

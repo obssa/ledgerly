@@ -155,7 +155,7 @@ final class SaveInvoiceDraft
     }
 
     /**
-     * The number a document is saved with, as QuickBooks gives it: the one it has already; the next in the sequence
+     * The number a document is saved with: the one it has already; the next in the sequence
      * when none is typed (taken now, in this saving transaction); or the person's own ("Custom transaction numbers",
      * allowed per type), unique whatever its letter case. Manual numbering (pre-printed books): always typed.
      */
@@ -164,7 +164,7 @@ final class SaveInvoiceDraft
         $number = isset($data['number']) && trim((string) $data['number']) !== '' ? trim((string) $data['number']) : null;
         $companyId = $this->company->id();
         $settings = $this->numbers->settings($companyId, $type);
-        // A bill carries the supplier's number (its reference, QuickBooks' "Bill no."); ours is only for the records, so it
+        // A bill carries the supplier's number (its reference, the "Bill no."); ours is only for the records, so it
         // is always given from the sequence, never typed from a book.
         $automatic = $settings['mode'] === 'automatic' || $type === 'bill';
         $noun = match ($type) { 'bill', 'expense', 'quote' => $type, 'vendor_credit' => 'supplier credit', 'credit_note' => 'credit note', 'sales_order' => 'sales order',
@@ -263,7 +263,7 @@ final class SaveInvoiceDraft
      *
      * @return array{header: array<string, mixed>, lines: list<array<string, mixed>>, totals: array{subtotal: string, tax_total: string, total: string}}
      */
-    /** 113: the documents a discount may be given on (QuickBooks: sales forms). */
+    /** 113: the documents a discount may be given on (sales forms). */
     public const DISCOUNTED = ['invoice', 'sales_receipt', 'quote', 'sales_order'];
 
     /** 112: the document's own addresses, email, shipping and statement message. */
@@ -303,7 +303,7 @@ final class SaveInvoiceDraft
     public function calculate(array $data): array
     {
         $currency = $data['currency'];
-        // 110: QuickBooks' Amounts are. Out of scope of tax: no rate and no tax on any line, whatever was sent.
+        // 110: the tax mode (Amounts are). Out of scope of tax: no rate and no tax on any line, whatever was sent.
         $mode = self::taxMode($data);
         // 111: classes and locations as the company tracks them (off, one per transaction, one per line), and its custom fields.
         $form = \App\Domain\Sales\FormContent::of($this->company->get());
@@ -346,7 +346,7 @@ final class SaveInvoiceDraft
                 'unit_id' => $line['unit_id'] ?? null,   // 072: another unit of the item; quantity and price are in it
                 'batch_number' => isset($line['batch_number']) && trim((string) $line['batch_number']) !== '' ? trim((string) $line['batch_number']) : null,   // 074
                 'batch_expires_on' => isset($line['batch_number']) && trim((string) $line['batch_number']) !== '' ? ($line['batch_expires_on'] ?? null) : null,
-                'service_date' => $line['service_date'] ?? null,   // 111: QuickBooks' Service date
+                'service_date' => $line['service_date'] ?? null,   // 111: Service date
                 'class_id' => $perLine('track_classes') ? ($line['class_id'] ?? null) : null,
                 'location_id' => $perLine('track_locations') ? ($line['location_id'] ?? null) : null,
                 'line_subtotal' => $result->subtotal->toDecimalString(),
@@ -374,7 +374,7 @@ final class SaveInvoiceDraft
             'header' => [
                 'contact_id' => $data['contact_id'],
                 'issue_date' => $data['issue_date'],
-                // 109: the term given sets the due date when none is typed; a typed date stands, the term with it (QuickBooks).
+                // 109: the term given sets the due date when none is typed; a typed date stands, the term with it.
                 'due_date' => $data['due_date'] ?? (empty($data['payment_terms_id']) ? null
                     : PaymentTerms::dueDate($data['issue_date'], PaymentTerm::query()->findOrFail($data['payment_terms_id'])->only(['kind', 'days', 'day_of_month', 'next_month_within']),
                         (string) $this->company->get()->calendar)),

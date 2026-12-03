@@ -14,7 +14,7 @@ final class JournalReportTest extends TestCase
     use CompanyFixtures;
     use RefreshLedgerDatabase;
 
-    public function test_every_entry_with_its_lines_and_the_quickbooks_fields(): void
+    public function test_every_entry_with_its_lines_and_the_standard_fields(): void
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');

@@ -12,7 +12,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' invoice header and footer (112): billing and shipping addresses as printed, the email it goes to with Cc
+ * The invoice header and footer (112): billing and shipping addresses as printed, the email it goes to with Cc
  * and Bcc, how it ships, and a message the customer's statement shows. Database rules: T137.
  */
 final class DocumentContactFieldsTest extends TestCase

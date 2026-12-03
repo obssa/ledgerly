@@ -38,7 +38,7 @@ final class CurrencyController extends Controller
             ->orderBy('currency')->orderByDesc('rate_date')
             ->get()->unique('currency')->keyBy('currency');
 
-        // The accounts kept in each currency (a dollar bank account, a euro wallet), as QuickBooks lists them.
+        // The accounts kept in each currency (a dollar bank account, a euro wallet).
         $accounts = DB::table('accounts')->where('company_id', $company->getKey())->whereNotNull('currency')->where('is_active', true)
             ->orderBy('code')->get(['id', 'code', 'name', 'currency'])->groupBy('currency');
 
@@ -106,7 +106,7 @@ final class CurrencyController extends Controller
 
     /**
      * The rate a new document in this currency dated this day takes when none is typed (ExchangeRates::on): the newest
-     * rate on that day or up to a week before. The forms show it, as QuickBooks fills "1 USD = … ETB". The base
+     * rate on that day or up to a week before. The forms show it as "1 USD = … ETB". The base
      * currency is 1; a currency the company does not work in, or one with no recent rate, gives null.
      */
     public function rateFor(Request $request, CurrentCompany $current): JsonResponse

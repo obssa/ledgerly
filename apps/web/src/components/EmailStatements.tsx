@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { emailStatements } from "@/app/(app)/customers/statements/actions";
 import type { StatementType } from "@/lib/api";
 
-/** Send each customer shown their statement by email (QuickBooks: Create statements, Send); those without an address are named. */
+/** Send each customer shown their statement by email (Create statements, Send); those without an address are named. */
 export function EmailStatements({ ids, type, from, to, withEmail }: { ids: string[]; type: StatementType; from: string; to: string; withEmail: number }) {
   const [state, action, pending] = useActionState(emailStatements, undefined);
   return (

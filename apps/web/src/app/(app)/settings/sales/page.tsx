@@ -6,7 +6,7 @@ import { SalesSettingsForm, TermsPanel, type PayWay } from "../SettingsForms";
 export const metadata = { title: "Sales settings" };
 
 /**
- * Settings, Sales tab (QuickBooks: Sales): how invoices look on paper and as PDF files, payment reminders, interest
+ * Settings, Sales tab (Sales): how invoices look on paper and as PDF files, payment reminders, interest
  * on late payment, and the Terms list (used by bills too).
  */
 export default async function SalesSettingsPage() {

@@ -1,7 +1,7 @@
 import type { DimChoice, Dims } from "@/lib/dims";
 
 /**
- * QuickBooks' report filter: a class and a location, inside a report's period form (its fields ride along with the
+ * The report filter: a class and a location, inside a report's period form (its fields ride along with the
  * rest of the form). Shown only for what the company has.
  */
 export function DimensionFilter({ choices, dims }: { choices: { classes: DimChoice[]; locations: DimChoice[] }; dims: Dims }) {
@@ -34,7 +34,7 @@ export function FilteredNote({ dims }: { dims: Dims }) {
   if (!dims.class_id && !dims.location_id) return null;
   return (
     <p role="note" className="mb-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
-      Filtered by class or location: only the lines that carry it are counted, as QuickBooks does. Lines without one (the
+      Filtered by class or location: only the lines that carry it are counted. Lines without one (the
       receivable, payable and bank sides, tax) are left out, so the statement may not balance.
     </p>
   );

@@ -1,5 +1,5 @@
 /**
- * QuickBooks' Terms (database/schema/109): the due date a term gives a document from its date, worked out as the
+ * The Terms (database/schema/109): the due date a term gives a document from its date, worked out as the
  * person fills the form. The same rule as apps/api/app/Domain/Sales/PaymentTerms.php, tested on the same dates.
  *
  * - Days ("Net 30"): the date plus the days.

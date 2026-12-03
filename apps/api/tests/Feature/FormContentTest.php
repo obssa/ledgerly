@@ -9,7 +9,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' Customize (111): Sales and Purchase form content in the company's settings; classes and locations tracked
+ * Customize (111): Sales and Purchase form content in the company's settings; classes and locations tracked
  * off, per transaction or per line, carried to the ledger when posted; a line's service date; the company's custom
  * fields, only those kept. Database rules: T136. Isolation: TenantIsolationTest.
  */

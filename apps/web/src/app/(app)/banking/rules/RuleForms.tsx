@@ -11,7 +11,7 @@ const DIRECTION = { any: "Money in or out", in: "Money in", out: "Money out" } a
 /** 076: a new bank rule; from a statement line, its words, account and direction come filled in. */
 export function BankRuleForm({ money, targets, contains, account, direction, classes = [] }: {
   money: { id: string; label: string }[]; targets: { id: string; label: string }[]; contains?: string; account?: string; direction?: string;
-  /** 114: QuickBooks' class on the lines the rule categorises, when the company has classes. */
+  /** 114: The class on the lines the rule categorises, when the company has classes. */
   classes?: { id: string; label: string }[];
 }) {
   const [state, action, pending] = useActionState(saveBankRule, undefined);

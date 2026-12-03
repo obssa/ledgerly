@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A list filtered by its date, as QuickBooks' lists are: from and to (either may be left open, "All dates" when both
+ * A list filtered by its date: from and to (either may be left open, "All dates" when both
  * are), on the list's own date (issue date, payment date, delivery date ...). The column is named by the controller,
  * never by the request (CLAUDE.md rule 1); the dates arrive as bindings.
  */

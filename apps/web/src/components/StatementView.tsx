@@ -20,7 +20,7 @@ const MONEY = new Set<StatementColumn>(["charge", "payment", "balance", "open_ba
 
 /**
  * A customer's or supplier's statement for a period: the balance brought forward, every movement on the receivable
- * (or payable) account with a running balance, and the balance at the end. QuickBooks' columns by default (date,
+ * (or payable) account with a running balance, and the balance at the end. The columns by default (date,
  * transaction type, number, memo, due date, charges, payments, balance), or the ones picked under Customize: journal
  * number, open balance, foreign amount, currency and rate, created by. Foreign columns show only when a line has one.
  */

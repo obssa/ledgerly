@@ -24,7 +24,7 @@ function refusal(error: unknown, what: string): FormState {
   return formStateFromError(error);
 }
 
-/** QuickBooks' Add budget: a name, the fiscal year, how it is subdivided, and what it starts from; then its amounts. */
+/** Add budget: a name, the fiscal year, how it is subdivided, and what it starts from; then its amounts. */
 export async function createBudget(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const prefill = text(form, "prefill");

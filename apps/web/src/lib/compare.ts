@@ -4,7 +4,7 @@ import { CLOSED_RANGE_PRESETS, RANGE_PRESETS, AS_OF_PRESETS, addDays, resolveAsO
 import { previousPeriod, samePeriodLastYear } from "./reports";
 
 /*
- * Comparing a report with up to three other periods, as QuickBooks' "Compare another period" does, and further: each
+ * Comparing a report with up to three other periods: each
  * comparison is the previous period, the same period last year or two years ago, any preset (Last quarter, Last
  * fiscal year …) or dates of the reader's own. The report's own period comes first; "Change" and "% change" are
  * against the first comparison. Everything is in the URL (c1, c1_from, c1_to … c3; diff), so the report is saved,
@@ -57,7 +57,7 @@ export function periodColumnLabel(r: { from: string; to: string }, ctx: PeriodCo
 
 /**
  * The period before: a whole number of months (a month, a quarter, a year, a fiscal year, in the company's calendar) is
- * followed back by as many months (Q3 2026 → Q2 2026), as QuickBooks' "Previous period"; any other period by one of the
+ * followed back by as many months (Q3 2026 → Q2 2026); any other period by one of the
  * same number of days ending the day before it starts.
  */
 export function periodBefore(r: { from: string; to: string }, ctx: PeriodContext): { from: string; to: string } {
@@ -190,7 +190,7 @@ export function amountChange(values: (string | null)[]): string | null {
   return toString(parse(values[0] ?? "0.00") - parse(values[1] ?? "0.00"));
 }
 
-/** % change against the first comparison, as QuickBooks writes it ("+12.5%", "—" when there is nothing to divide by). */
+/** % change against the first comparison ("+12.5%", "—" when there is nothing to divide by). */
 export function pctChange(values: (string | null)[]): string {
   if (values.length < 2) return "—";
   return percentChange(values[0] ?? "0.00", values[1] ?? "0.00");

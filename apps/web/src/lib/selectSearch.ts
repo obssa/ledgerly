@@ -1,5 +1,5 @@
 /**
- * Searching a dropdown list the way QuickBooks' lists search: type any part of a name, in any order and any case,
+ * Searching a dropdown list: type any part of a name, in any order and any case,
  * and the list narrows to what matches ("off sup" finds "6800 Office supplies"). Accents and Ethiopic or Latin
  * spacing do not matter. Pure, so it is tested on its own (selectSearch.test.ts).
  */
@@ -31,8 +31,7 @@ export function matches(option: Pick<ChoiceOption, "label" | "group">, query: st
 
 /**
  * The choices to show for what was typed: pinned ones first ("+ Add new" always; the empty choice only while nothing
- * is typed), then the matches in the list's own order, those whose name starts with what was typed ahead of the rest,
- * as QuickBooks does.
+ * is typed), then the matches in the list's own order, those whose name starts with what was typed ahead of the rest.
  */
 export function filterOptions(options: ChoiceOption[], query: string): ChoiceOption[] {
   const typed = fold(query);

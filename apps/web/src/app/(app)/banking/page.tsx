@@ -21,7 +21,7 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
   const [{ data, can, demo }, currencies] = await Promise.all([getBankAccounts(), getCurrencies()]);
   const money = data.filter((a) => a.kind !== "undeposited_funds");
   const sameCurrency = money.filter((a) => a.currency === currencies.base_currency);
-  // Accounts in more than one currency: each also in the company's currency, and the total held (QuickBooks' home-currency balance).
+  // Accounts in more than one currency: each also in the company's currency, and the total held (home-currency balance).
   const multi = data.some((a) => a.currency !== currencies.base_currency);
   const held = toString(data.reduce((t, a) => t + parse(a.balance_base), 0n));
   const canTransfer = !demo && can.transfer && money.filter((a) => a.is_active).length > 1;

@@ -9,7 +9,7 @@ const line = (o: Partial<JournalReport["lines"][number]>): JournalReport["lines"
 });
 
 describe("the journal report", () => {
-  it("has QuickBooks' columns with the account in place of the split and balance", () => {
+  it("has the columns with the account in place of the split and balance", () => {
     expect(chooseColumns({}, JOURNAL_COLUMNS, JOURNAL_DEFAULTS).slice(0, 8)).toEqual(["date", "type", "number", "name", "memo", "account", "debit", "credit"]);
     expect(JOURNAL_COLUMNS.map((c) => c.key)).not.toContain("balance");
     expect(JOURNAL_COLUMNS.map((c) => c.key)).not.toContain("split");
@@ -29,7 +29,7 @@ describe("the journal report", () => {
 });
 
 describe("the bin card", () => {
-  it("names each move's document and keeps QuickBooks-like defaults", () => {
+  it("names each move's document and keeps the usual defaults", () => {
     expect(chooseColumns({}, BIN_COLUMNS, BIN_DEFAULTS)).toContain("balance_value");
     const r = binRow({ moved_on: "2026-11-03", kind: "sale", reference: "INV-1", qty_in: "0.00", qty_out: "2.00", unit_cost: "50.00", value: "-100.00",
       balance_qty: "8.00", balance_value: "400.00", document_id: "d1", document_type: "invoice", document_number: "INV-1", name: "Abebe", created_by: "Hana" }, 0);
@@ -40,7 +40,7 @@ describe("the bin card", () => {
 });
 
 describe("foreign debit and credit", () => {
-  it("splits a signed foreign amount into QuickBooks' Foreign debit and Foreign credit", () => {
+  it("splits a signed foreign amount into the Foreign debit and Foreign credit", () => {
     expect(foreignSide("100.00", "debit")).toBe("100.00");
     expect(foreignSide("100.00", "credit")).toBe("");
     expect(foreignSide("-25.50", "credit")).toBe("25.50");

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Who made a transaction and when, who changed it last and when, and everything that happened to it, newest first,
- * as QuickBooks' "Created by / Last modified by" line and its audit history show. Read from the append-only audit
+ * as the "Created by / Last modified by" line and the audit history show. Read from the append-only audit
  * log, the saved versions and each record's own creator columns, so nothing here can be edited.
  *
  * Every query names the company (row-level security would filter anyway) and takes its ids from records the caller

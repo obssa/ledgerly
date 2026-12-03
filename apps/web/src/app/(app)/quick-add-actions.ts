@@ -11,7 +11,7 @@ import { getSession } from "@/lib/session";
 import { supplierBody } from "@/lib/suppliers";
 
 /*
- * QuickBooks' "+ Add new" on a form: a customer, supplier, product or service or account added without leaving the
+ * The "+ Add new" on a form: a customer, supplier, product or service or account added without leaving the
  * form. The same API calls as the full screens, so the API checks who may add one (contacts.create,
  * inventory.items, accounting.chart), validates it and records it in the audit log. What comes back is the new entry in the form's
  * own shape, which the form adds to its list and chooses.
@@ -48,7 +48,7 @@ const amount = (v: string | undefined) => (v ?? "").replace(/[,\s]/g, "");
 
 /**
  * A new product or service. On a sales form it carries its sale price and income account, on a purchase form its
- * cost and expense account, as QuickBooks' quick add does; the rest (units, reorder levels, bundles) on its own page.
+ * cost and expense account; the rest (units, reorder levels, bundles) on its own page.
  */
 export async function quickAddItem(side: "sale" | "purchase", form: FormData): Promise<Added<ItemOption>> {
   const ctx = await context();
@@ -108,7 +108,7 @@ export async function quickAddAccount(choices: NewAccountChoice[], form: FormDat
 }
 
 /**
- * A new class or location (QuickBooks' class and location tracking), from a form's list. Left empty, its code is made
+ * A new class or location (class and location tracking), from a form's list. Left empty, its code is made
  * from its name (RETAIL, RETAIL-2 …). The API checks who may add one (accounting.dimensions) and records it.
  */
 export async function quickAddDimension(kind: DimensionKind, form: FormData): Promise<Added<DimensionOption>> {

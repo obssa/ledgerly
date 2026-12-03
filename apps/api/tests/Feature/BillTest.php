@@ -172,7 +172,7 @@ final class BillTest extends TestCase
         $this->postJson('/api/v1/bills', $this->bill([], ['account_id' => $this->c['sales']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
         $this->postJson('/api/v1/bills', $this->bill([], ['account_id' => $this->account('1200')]), $this->h)->assertUnprocessable();  // receivable
         $this->postJson('/api/v1/bills', $this->bill(['reference' => 'ET-1'], ['item_id' => $this->c['item']]), $this->h)->assertCreated();   // a service item on a bill line
-        // Our own number may be typed (QuickBooks' custom transaction numbers), once in any letter case.
+        // Our own number may be typed (custom transaction numbers), once in any letter case.
         $this->postJson('/api/v1/bills', $this->bill(['number' => 'B-1', 'reference' => 'ET-2']), $this->h)->assertCreated()->assertJsonPath('number', 'B-1');
         $this->postJson('/api/v1/bills', $this->bill(['number' => 'b-1', 'reference' => 'ET-3']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('number');
 

@@ -31,7 +31,7 @@ final class FinancialStatements
     {
         return DB::table('journal_lines as l')
             ->where(function ($w) use ($dims) {
-                foreach (DimensionFilter::COLUMNS as $column) {   // QuickBooks' filter: fixed column names, bound ids
+                foreach (DimensionFilter::COLUMNS as $column) {   // The filter: fixed column names, bound ids
                     if (isset($dims[$column])) {
                         $w->where("l.{$column}", $dims[$column]);
                     }

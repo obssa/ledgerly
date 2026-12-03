@@ -28,7 +28,7 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
   const invoices = options.invoices.filter((i) => i.currency === currency);
 
   const [amount, setAmount] = useState("");
-  // An account in the payment's currency, or in the company's (QuickBooks): through a birr account, what it moved is entered.
+  // An account in the payment's currency, or in the company's: through a birr account, what it moved is entered.
   const accounts = paymentAccounts(options.accounts, currency, options.baseCurrency);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];

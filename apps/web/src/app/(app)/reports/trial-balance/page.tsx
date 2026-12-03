@@ -20,7 +20,7 @@ export const metadata = { title: "Trial balance" };
 
 /**
  * Module 6: every account's balance at a date, debits against credits; each account opens its general ledger. Compared
- * with up to three other dates, a debit and credit column for each, as QuickBooks shows a trial balance compared.
+ * with up to three other dates, a debit and credit column for each.
  */
 export default async function TrialBalancePage({ searchParams }: PageProps<"/reports/trial-balance">) {
   const q = await searchParams;
@@ -35,7 +35,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
   const all = results.every(Boolean) ? (results as NonNullable<(typeof results)[number]>[]) : null;
   const totals = (all ?? []).map((r) => trialTotals(r));
   const lines = all ? trialBalanceLines(all) : [];
-  // Show foreign currency (QuickBooks' option): an account kept in another currency, with that currency and its balance in it at the date.
+  // Show foreign currency: an account kept in another currency, with that currency and its balance in it at the date.
   const fx = q.fx === "1";
   const foreign = new Map((rows ?? []).filter((r) => r.currency).map((r) => [r.code, r]));
   const prefs = { calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" } as const;

@@ -5,7 +5,7 @@ import { subscriptionStatus } from "@/lib/subscription";
 
 export const metadata = { title: "Plan and billing" };
 
-/** Settings, Plan and billing tab (QuickBooks: Billing and subscription): the plan, its status and how to pay. */
+/** Settings, Plan and billing tab (Billing and subscription): the plan, its status and how to pay. */
 export default async function BillingSettingsPage() {
   const subscription = await getSubscription();
 

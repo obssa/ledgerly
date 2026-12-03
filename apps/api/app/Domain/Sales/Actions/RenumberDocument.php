@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Gives a posted document another number, as QuickBooks allows, without losing the old one (117):
+ * Gives a posted document another number, without losing the old one (117):
  *
  *   - invoices and credit notes change our number; bills and supplier credits change the supplier's number, which is
  *     what a bill shows as its Bill no. (ours stays in the background, in sequence);

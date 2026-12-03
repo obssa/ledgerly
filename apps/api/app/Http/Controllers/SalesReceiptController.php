@@ -85,7 +85,7 @@ final class SalesReceiptController extends Controller
             'currency' => ['required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
             'prices_include_tax' => ['boolean'],
-            // 110: QuickBooks' Amounts are. Given, it decides; else prices_include_tax does (exclusive or inclusive).
+            // 110: the tax mode (Amounts are). Given, it decides; else prices_include_tax does (exclusive or inclusive).
             'tax_mode' => ['nullable', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
             'notes' => ['nullable', 'string', 'max:2000'],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // for stock lines
@@ -106,7 +106,7 @@ final class SalesReceiptController extends Controller
 
         // Loaded through the company-scoped model (CLAUDE.md rule 4); the account's currency is the sale's.
         $account = Account::query()->findOrFail($data['paid_from_account_id']);
-        // In its currency or the company's (QuickBooks): a dollar sale through a birr account moves the total at
+        // In its currency or the company's: a dollar sale through a birr account moves the total at
         // the sale's rate in birr.
         $held = $account->currency ?? $this->current->get()->base_currency;
         if ($held !== $data['currency'] && $held !== $this->current->get()->base_currency) {

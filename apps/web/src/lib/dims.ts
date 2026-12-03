@@ -1,4 +1,4 @@
-/* QuickBooks' report filter by class and location: what the URL asks for, checked against the company's own. */
+/* The report filter by class and location: what the URL asks for, checked against the company's own. */
 
 export type Dims = { class_id?: string; location_id?: string };
 export type DimChoice = { id: string; code: string; name: string };

@@ -38,7 +38,7 @@ export async function saveCompanySettings(_: FormState | undefined, form: FormDa
   return { notice: "Company settings saved." };
 }
 
-/** QuickBooks' Customize (111): sales and purchase form content, class and location tracking, custom fields. */
+/** Customize (111): sales and purchase form content, class and location tracking, custom fields. */
 export async function saveFormContent(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {

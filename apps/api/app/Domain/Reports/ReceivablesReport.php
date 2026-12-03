@@ -25,7 +25,7 @@ final class ReceivablesReport
         'foreign_amount', 'foreign_open_balance', 'currency', 'exchange_rate', 'location', 'created_by', 'posted_by'];
 
     /**
-     * The ageing periods, as QuickBooks sets them: "days per ageing period" and "number of periods". Current, then
+     * The ageing periods: "days per ageing period" and "number of periods". Current, then
      * periods - 1 runs of that many days, then everything older: 30 and 4 give Current, 1-30, 31-60, 61-90, Over 90.
      *
      * @return list<string>
@@ -52,7 +52,7 @@ final class ReceivablesReport
     {
         $payable = $documentType === 'bill';
         $buckets = self::buckets($interval, $periods);
-        // QuickBooks' filter by class or location: the open documents that have it (or a line with it).
+        // The filter by class or location: the open documents that have it (or a line with it).
         [$and, $bind] = DimensionFilter::documentSql($dims);
         $open = DB::select(<<<SQL
             SELECT d.contact_id, d.id, d.type, d.number, d.reference, d.notes, d.issue_date::text AS issue_date, d.due_date::text AS due_date,

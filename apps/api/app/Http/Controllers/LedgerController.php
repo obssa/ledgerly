@@ -72,7 +72,7 @@ final class LedgerController extends Controller
     }
 
     /**
-     * The Journal report (Module 6): every entry of a period with its lines, QuickBooks' Journal. All dates when no
+     * The Journal report (Module 6): every entry of a period with its lines. All dates when no
      * dates are given; one kind of entry (manual journals, invoices, payments ...) when asked.
      */
     public function journal(Request $request, ReportService $reports): JsonResponse
@@ -122,7 +122,7 @@ final class LedgerController extends Controller
     }
 
     /**
-     * The ageing's date and periods, as QuickBooks offers them: days per ageing period (1 to 365, 30 by default) and
+     * The ageing's date and periods: days per ageing period (1 to 365, 30 by default) and
      * number of periods (2 to 12, 4 by default).
      *
      * @return array{0: string, 1: int, 2: int}
@@ -178,7 +178,7 @@ final class LedgerController extends Controller
     }
 
     /**
-     * The profit and loss with QuickBooks' "Display columns by" (Module 10): a column per period, whose first days the
+     * The profit and loss with the "Display columns by" (Module 10): a column per period, whose first days the
      * page sends in the company's calendar (months, quarters or years), or per customer or supplier, location, class or
      * project. Accrual basis; at most 60 columns.
      */

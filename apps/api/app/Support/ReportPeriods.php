@@ -9,7 +9,7 @@ use DateTimeZone;
 use InvalidArgumentException;
 
 /**
- * Report periods as QuickBooks offers them (This month to date, Last fiscal year, Since 30 days ago …), worked out in the
+ * Report periods (This month to date, Last fiscal year, Since 30 days ago …), worked out in the
  * company's own calendar: the same rules as the web app's apps/web/src/lib/periods.ts, so a saved or scheduled report
  * covers on the server what its page shows. An Ethiopian-calendar company's months are Ethiopian months (Pagume with
  * Nehase, as FiscalCalendar does), its year starts on Meskerem 1, its quarters are three of its months; weeks run Monday

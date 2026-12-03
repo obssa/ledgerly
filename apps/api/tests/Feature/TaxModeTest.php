@@ -9,7 +9,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * QuickBooks' Amounts are (110): exclusive of tax, inclusive of tax, or out of scope of tax. An out-of-scope invoice
+ * Amounts are (110): exclusive of tax, inclusive of tax, or out of scope of tax. An out-of-scope invoice
  * carries no tax whatever rates are sent, posts no tax line and is left off the VAT worksheet; a zero-rated one stays
  * on it. A credit note keeps its invoice's mode. Database rules: T135.
  */

@@ -119,7 +119,7 @@ final class BankAccountsTest extends TestCase
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $usd, 'action' => 'money_transferred'])
             ->whereRaw("after->>'received_currency' = 'USD'")->count());
 
-        // Shown the QuickBooks way: the dollar account's balance in dollars beside its value in birr (chart, trial balance),
+        // Shown both ways: the dollar account's balance in dollars beside its value in birr (chart, trial balance),
         // each register line at its rate and in birr, and the general ledger running in dollars too.
         $register = $this->getJson("/api/v1/bank-accounts/{$usd}/register?from=2026-11-01&to=2026-11-30", $this->h)->assertOk()
             ->assertJsonPath('base_currency', 'ETB')->assertJsonPath('lines.0.amount_base', '154500.00')->assertJsonPath('lines.0.rate', '154.500000');

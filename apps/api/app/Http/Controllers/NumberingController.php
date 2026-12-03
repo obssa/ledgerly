@@ -48,7 +48,7 @@ final class NumberingController extends Controller
             'date_part' => ['required_without:include_year', Rule::in(DocumentNumbers::DATE_PARTS)],
             'include_year' => ['required_without:date_part', 'boolean'],
             'padding' => ['required', 'integer', 'between:1,8'],
-            // QuickBooks' Custom transaction numbers: a person may type their own number instead of the next one.
+            // Custom transaction numbers: a person may type their own number instead of the next one.
             'allow_custom' => ['sometimes', 'boolean'],
         ], ['prefix.regex' => 'Up to 12 letters, digits and / . _ -']);
         $data['prefix'] ??= '';

@@ -4,7 +4,7 @@ use App\Support\SchemaSql;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/** Applies database/schema/109_payment_terms.sql: QuickBooks' Terms list, on customers, suppliers and documents. */
+/** Applies database/schema/109_payment_terms.sql: The Terms list, on customers, suppliers and documents. */
 return new class extends Migration
 {
     public function up(): void

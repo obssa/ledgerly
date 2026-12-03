@@ -26,7 +26,7 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
   const own = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const headers = [own, ...cmp.periods.map((p) => p.label)];
   const comparedWith = cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null;
-  // QuickBooks' Filter: the lines of one class or location (a line's own, else its document's).
+  // The Filter: the lines of one class or location (a line's own, else its document's).
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
   const [r, ...others] = await Promise.all([{ from: period.from, to: period.to }, ...cmp.periods].map((x) => getDocumentAnalysis(side, { group, from: x.from, to: x.to, ...dims })));
@@ -34,7 +34,7 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
     ? measureLines([r, ...others] as NonNullable<typeof r>[], (x) => x.rows, (row) => row.key ?? "none", (row) => row.amount, (row) => row.label, { label: "Total", value: (x) => x.totals.amount })
     : null;
   const label = groups.find(([g]) => g === group)?.[1] ?? party;
-  // QuickBooks' drill-down: a customer's (or supplier's) row opens their invoices (or bills) of the period.
+  // The drill-down: a customer's (or supplier's) row opens their invoices (or bills) of the period.
   const href = (key: string | null) => (group === "contact" && key
     ? `/reports/${side === "sales" ? "invoices" : "bills"}?${new URLSearchParams({ ...periodQuery(period.picked), contact_id: key, ...dims })}` : null);
 

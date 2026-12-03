@@ -19,7 +19,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * QuickBooks' Create statements, for customers (Sales, Statements) and suppliers (Purchases, Statements): one
+ * Create statements, for customers (Sales, Statements) and suppliers (Purchases, Statements): one
  * statement per customer or supplier, of one of three kinds, for the period chosen.
  * - Balance forward: what was owed before the period, every movement in it with a running balance, the balance at the end.
  * - Open item: only what is still owed at the end of the period, each document with its days overdue.

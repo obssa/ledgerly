@@ -21,7 +21,7 @@ export const metadata = { title: "Cash flow statement" };
 export default async function CashFlowPage({ searchParams }: PageProps<"/reports/cash-flow">) {
   const params = await searchParams;
   const period = await getReportPeriod(params);
-  // QuickBooks' Filter by class or location (the indirect method only: the direct method reads whole entries).
+  // The Filter by class or location (the indirect method only: the direct method reads whole entries).
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(params, choices);
   const direct = params.method === "direct";

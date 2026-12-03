@@ -1,8 +1,8 @@
--- Evenbooks core schema, part 119: budgets (QuickBooks' Budgeting; Module 10, budget reports).
+-- Evenbooks core schema, part 119: budgets (Budgeting; Module 10, budget reports).
 --
 -- A budget is a plan for one fiscal year: an amount per income or expense account for each of the year's twelve
--- periods (the company's calendar; Pagume goes with Nehase, as in FiscalCalendar). It may be subdivided, as QuickBooks
--- does, by location, class or project: then each line is for one of them. Budget vs actuals reads the actual figures
+-- periods (the company's calendar; Pagume goes with Nehase, as in FiscalCalendar). It may be subdivided
+-- by location, class or project: then each line is for one of them. Budget vs actuals reads the actual figures
 -- from the ledger, so nothing posted is stored here, and a budget never touches the books. Rules:
 --   1. A budget keeps its company, fiscal year and subdivision; its name is one of a kind in the company, any case.
 --   2. A line is a budget of the company, an income or expense account of the company, and a period of 1 to 12; on a

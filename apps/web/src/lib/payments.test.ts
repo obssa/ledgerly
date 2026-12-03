@@ -79,7 +79,7 @@ describe("a payment says what it settles", () => {
   });
 });
 
-describe("a payment through an account in another currency (QuickBooks' way)", () => {
+describe("a payment through an account in another currency", () => {
   it("offers accounts in the payment's currency first, then the company's, never a third", async () => {
     const { paymentAccounts } = await import("./payments");
     const accounts = [{ id: "birr", currency: null }, { id: "eur", currency: "EUR" }, { id: "usd", currency: "USD" }];

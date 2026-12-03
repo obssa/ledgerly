@@ -168,7 +168,7 @@ export const ADMIN: NavSection = {
     { href: "/settings/billing", label: "Plan and billing", keywords: "subscription plan pay trial" },
     { href: "/settings/team", label: "Team", keywords: "users roles invite permissions" },
     { href: "/security", label: "Sign-in security", keywords: "authenticator 2fa mfa sessions password" },
-    { href: "/import", label: "Import", keywords: "quickbooks sage tally csv migrate" },
+    { href: "/import", label: "Import", keywords: "csv excel migrate move books" },
     { href: "/audit", label: "Audit log", keywords: "history who changed" },
   ],
 };

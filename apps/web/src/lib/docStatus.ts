@@ -1,7 +1,7 @@
 import { parse } from "./decimal";
 
 /*
- * What a sales or purchase document's status is called in lists and on its page, in QuickBooks' words: "Overdue 12
+ * What a sales or purchase document's status is called in lists and on its page, in the usual words: "Overdue 12
  * days", "Due in 30 days", "Due today", "Partially paid", "Paid"; credits are "Unapplied", "Partially applied" or
  * "Applied". Dates are the company's own today, as YYYY-MM-DD.
  */

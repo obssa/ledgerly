@@ -14,7 +14,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Created by / last modified by, and the history, on every kind of transaction (QuickBooks' "Created by … / Last
+ * Created by / last modified by, and the history, on every kind of transaction (the "Created by … / Last
  * modified by …" and its audit history): who made it and when, who changed it last and when (sending it is not a
  * change), and the payments and credits applied to a document shown in its own history.
  */

@@ -9,7 +9,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Every list filters by its own date, as QuickBooks' lists do: from and to, either left open; nothing else of the
+ * Every list filters by its own date: from and to, either left open; nothing else of the
  * request reaches the SQL. The fixture invoice is dated 2 November 2026, its payment 3 November, its credit note 4.
  */
 final class ListDateFilterTest extends TestCase

@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { filterOptions, highlight, SEARCH_FROM, type ChoiceOption } from "@/lib/selectSearch";
 
 /**
- * A search box on every dropdown list in the app, as QuickBooks' lists have: open a list (click it, press Space or
+ * A search box on every dropdown list in the app: open a list (click it, press Space or
  * Alt+↓, or just start typing on it) and type any part of a name to narrow it; ↑/↓ move, Enter or Tab chooses,
  * Esc closes. Mounted once in the root layout, so every list gets it (customers, suppliers, products, accounts,
  * classes, currencies, report filters…) without each form changing.
@@ -53,7 +53,7 @@ function choose(select: HTMLSelectElement, value: string) {
   }
 }
 
-/** The next (or previous) control after the list, for Tab: QuickBooks chooses and moves on in one key. */
+/** The next (or previous) control after the list, for Tab: it chooses and moves on in one key. */
 function focusBeside(select: HTMLSelectElement, back: boolean) {
   const root = select.ownerDocument;
   const all = Array.from(root.querySelectorAll<HTMLElement>("input, select, textarea, button, a[href], [tabindex]"))
@@ -205,7 +205,7 @@ function SearchList({ open, onClose }: { open: Open; onClose: () => void }) {
       case "PageUp": e.preventDefault(); return move(-8);
       case "Enter": e.preventDefault(); return pick(shown[active], "stay");
       case "Tab": {
-        // Tab chooses what is highlighted, when it is something new, and moves on, as in QuickBooks.
+        // Tab chooses what is highlighted, when it is something new, and moves on.
         e.preventDefault();
         const o = shown[active];
         if (o && !o.disabled && o.value !== select.value) return pick(o, e.shiftKey ? "back" : "next");

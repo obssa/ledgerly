@@ -112,7 +112,7 @@ function SettingsForm({ id, settings, save, submit, children }: {
 
 const GRID = "grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]";
 
-/** Company tab: who the company is and how to reach it (QuickBooks: Company name, Legal name, Contact info, Address). */
+/** Company tab: who the company is and how to reach it (Company name, Legal name, Contact info, Address). */
 export function CompanyProfileForm({ settings }: { settings: Settings }) {
   const save = useSettingsSave(settings);
   const { editable, locked, field } = save;
@@ -157,7 +157,7 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
 
 /**
  * Accounting tab: the foundation of the books (fixed once something is posted), dates, tax defaults and approval
- * limits (QuickBooks: Advanced, Accounting and Other preferences).
+ * limits (Advanced, Accounting and Other preferences).
  */
 export function BooksForm({ settings, today }: { settings: Settings; today?: string }) {
   const save = useSettingsSave(settings);
@@ -183,7 +183,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
       <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Dates</legend>
         <TimeZoneSelect current={settings.timezone} disabled={locked("timezone")} />
-        {/* How every date is written: lists, reports, documents, emails and exports (QuickBooks: Date format). */}
+        {/* How every date is written: lists, reports, documents, emails and exports (Date format). */}
         <Select name="date_format" label="Date format" defaultValue={settings.date_format ?? "DD/MM/YYYY"} required>
           {DATE_FORMAT_CHOICES.map((f) => <option key={f} value={f}>{f} (today: {formatDate(todayIn(settings.timezone), { calendar: settings.calendar, dateFormat: f })})</option>)}
         </Select>
@@ -192,7 +192,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
       <h3 className="mb-3 mt-7 text-[15px] font-bold">Tax</h3>
       <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Tax</legend>
-        {/* QuickBooks' default Amounts are (110): how new invoices, bills and receipts start. */}
+        {/* The default Amounts are (110): how new invoices, bills and receipts start. */}
         <Select name="amounts_are" label="New documents: amounts are" defaultValue={settings.amounts_are ?? "exclusive"} required>
           <option value="exclusive">Exclusive of tax</option>
           <option value="inclusive">Inclusive of tax</option>
@@ -228,7 +228,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
   );
 }
 
-/** Sales tab: how invoices look on paper, reminders to customers, and interest on late payment (QuickBooks: Sales). */
+/** Sales tab: how invoices look on paper, reminders to customers, and interest on late payment (Sales). */
 /** A way to be paid, from the company's own bank and mobile money accounts (Banking), as the invoice prints it. */
 export interface PayWay { id: string; label: string; text: string }
 
@@ -569,7 +569,7 @@ const DOC_TYPES: Record<string, string> = {
 };
 
 /**
- * QuickBooks' Customize (111): which fields the invoice and bill forms show, for sales and for purchases; how classes and
+ * Customize (111): which fields the invoice and bill forms show, for sales and for purchases; how classes and
  * locations are tracked (off, one for the whole document, or one per line); and up to three custom fields.
  */
 export function FormContentPanel({ settings }: { settings: Settings }) {
@@ -636,7 +636,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
 }
 
 /**
- * QuickBooks' Terms list (109): each term sets the due date of the invoices and bills on it, from their date in the
+ * The Terms list (109): each term sets the due date of the invoices and bills on it, from their date in the
  * company's calendar. Days ("Net 30"), or a day of the month ("Due end of month" is day 31, the last day of any month),
  * due the next month when a document is dated within so many days of it. Turned off, never deleted.
  */
@@ -693,7 +693,7 @@ function TermRow({ term, manage }: { term?: PaymentTerm; manage: boolean }) {
 }
 
 /**
- * Numbering per document type. Automatic numbers are given in order when a document is saved, as QuickBooks does (a draft
+ * Numbering per document type. Automatic numbers are given in order when a document is saved (a draft
  * deleted later leaves a gap), and a person may type their own unless custom numbers are off; manual numbering is for
  * pre-printed, authority-approved invoice books. The counter is never set by hand: it skips numbers already used.
  */
@@ -711,7 +711,7 @@ export function NumberingPanel({ settings, numbering, stems }: { settings: Setti
         document{settings.calendar === "ethiopian" ? " in E.C." : ""}; the counter goes back to 1 each fiscal year.{" "}
         <strong className="font-semibold text-ink">Fiscal year</strong>: {exampleNumber("INV-", stems.fiscal_year, 4)}.{" "}
         <strong className="font-semibold text-ink">Typed by hand</strong>: a person may type their own number, each number once.
-        A bill shows the supplier&apos;s own number as its Bill no., as QuickBooks does; ours is a reference in the background.
+        A bill shows the supplier&apos;s own number as its Bill no.; ours is a reference in the background.
       </p>
     </div>
   );

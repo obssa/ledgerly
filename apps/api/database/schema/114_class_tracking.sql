@@ -1,6 +1,6 @@
--- Evenbooks core schema, part 114: QuickBooks' class tracking where it was still missing.
+-- Evenbooks core schema, part 114: The class tracking where it was still missing.
 --
--- 111 put classes (and locations) on invoices and bills. QuickBooks also lets a bank rule name the class a statement
+-- 111 put classes (and locations) on invoices and bills. A bank rule may also name the class a statement
 -- line is categorised to, and a recurring invoice template keep the class and location of the invoice it repeats.
 -- Each is one of the company's own dimensions of the right kind (014's dimension_belongs). The tables keep their
 -- row-level security and grants (076, 077): no new table.

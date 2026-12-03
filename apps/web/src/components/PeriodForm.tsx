@@ -7,7 +7,7 @@ import { resolveAsOf, resolveRange, type AsOfPreset, type PeriodContext, type Ra
 type Option = { key: string; label: string; group?: string };
 
 /**
- * A report's period as QuickBooks' works: picking a preset fills its dates at once (in the company's calendar);
+ * A report's period: picking a preset fills its dates at once (in the company's calendar);
  * typing or picking a date makes it Custom; a Custom period with no date, or ending before it starts, is not sent.
  * Still a plain GET form underneath (the server reads it the same way without JavaScript, lib/periodParams.ts).
  */

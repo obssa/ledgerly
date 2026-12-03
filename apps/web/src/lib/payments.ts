@@ -36,7 +36,7 @@ export function paymentBody(form: FormData, settles: "invoice" | "bill" = "invoi
 }
 
 /**
- * The money accounts a payment in `currency` may go through, as QuickBooks allows: one in that currency, or one in the
+ * The money accounts a payment in `currency` may go through: one in that currency, or one in the
  * company's (a dollar invoice paid into a birr account); those in the payment's own currency first.
  */
 export function paymentAccounts<T extends { currency: string | null }>(accounts: T[], currency: string, base: string): T[] {

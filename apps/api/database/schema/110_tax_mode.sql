@@ -1,4 +1,4 @@
--- Evenbooks core schema, part 110: QuickBooks' "Amounts are": Exclusive of tax, Inclusive of tax, Out of scope of tax.
+-- Evenbooks core schema, part 110: The "Amounts are": Exclusive of tax, Inclusive of tax, Out of scope of tax.
 --
 -- Exclusive and inclusive are prices_include_tax (003), as before. Out of scope of tax is a document VAT does not
 -- touch at all (a sale outside the tax's reach, a supplier not registered for it): its lines carry no tax rate and no
