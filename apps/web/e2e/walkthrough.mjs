@@ -112,7 +112,7 @@ async function menuCards(page, width) {
     await page.waitForTimeout(350);
     await item.hover();
     const card = page.locator("#rail-pages");
-    if (!(await card.isVisible({ timeout: 1500 }).catch(() => false))) continue;   // one page only: no card
+    if (!(await card.waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false))) continue;   // one page only: no card
     await page.waitForTimeout(250);   // the card's opening motion
     const at = await item.boundingBox();
     const box = await card.boundingBox();
