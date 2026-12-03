@@ -59,6 +59,7 @@ final class ChartController extends Controller
                 'depth' => $row['depth'],
             ])->values(),
             'kinds' => self::KINDS,
+            'chart_start' => $this->chartStart(),
             'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart')],
         ]);
     }
@@ -89,12 +90,68 @@ final class ChartController extends Controller
     {
         $this->authorizeCompany('accounting.chart');
         $data = $request->validate(['industry' => ['required', 'string', Rule::in(array_keys(CountryPack::industries()))]]);
-        $template = CountryPack::industries()[$data['industry']];
+        $added = $this->addMissing(CountryPack::industries()[$data['industry']]['accounts']);
+        $this->audit->record($this->current->id(), 'industry_accounts_added', 'company', $this->current->id(), null,
+            ['industry' => $data['industry'], 'accounts' => $added], userId: $request->user()->getKey());
 
-        $added = $this->saving(function () use ($template) {
+        return response()->json(['industry' => $data['industry'], 'added' => $added], $added === [] ? 200 : 201);
+    }
+
+    /**
+     * The standard chart (the country's, on IFRS for SMEs), for a company that began with its own: each account marked
+     * as one the chart has, one whose code another account uses, or one to add. The system accounts are left out: every
+     * company has them already, perhaps renamed and re-coded.
+     */
+    public function standard(): JsonResponse
+    {
+        $this->authorizeCompany('accounting.view');
+        $chart = $this->chartIndex();
+        $accounts = array_map(fn (array $a) => [...array_intersect_key($a, array_flip(['code', 'name', 'type', 'subtype'])), 'status' => $this->templateStatus($a, $chart)],
+            $this->standardAccounts());
+
+        return response()->json([
+            'chart_start' => $this->chartStart(),
+            'accounts' => $accounts,
+            'to_add' => count(array_filter($accounts, fn ($a) => $a['status'] === 'add')),
+            'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart')],
+        ]);
+    }
+
+    /** Adds the standard accounts the chart does not have yet; never over an account on the same code. */
+    public function addStandardAccounts(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('accounting.chart');
+        $added = $this->addMissing($this->standardAccounts());
+        $this->audit->record($this->current->id(), 'standard_accounts_added', 'company', $this->current->id(), null,
+            ['accounts' => $added], userId: $request->user()->getKey());
+
+        return response()->json(['added' => $added], $added === [] ? 200 : 201);
+    }
+
+    /** own: the company began with only the system accounts and its own chart; standard: with the standard chart. */
+    private function chartStart(): string
+    {
+        return ($this->current->get()->settings['chart_start'] ?? null) === 'own' ? 'own' : 'standard';
+    }
+
+    /** @return list<array<string, string>> the country's standard chart without its system accounts */
+    private function standardAccounts(): array
+    {
+        return array_values(array_filter(CountryPack::load($this->current->get()->country_code)->accounts, fn (array $a) => ! isset($a['system_key'])));
+    }
+
+    /**
+     * Adds the accounts of a template the chart does not have yet (by name, or on their code); the rest stay as they are.
+     *
+     * @param list<array<string, string>> $accounts
+     * @return list<array{code: string, name: string}>
+     */
+    private function addMissing(array $accounts): array
+    {
+        return $this->saving(function () use ($accounts) {
             $chart = $this->chartIndex();
             $added = [];
-            foreach ($template['accounts'] as $a) {
+            foreach ($accounts as $a) {
                 if ($this->templateStatus($a, $chart) !== 'add') {
                     continue;
                 }
@@ -105,10 +162,6 @@ final class ChartController extends Controller
 
             return $added;
         });
-        $this->audit->record($this->current->id(), 'industry_accounts_added', 'company', $this->current->id(), null,
-            ['industry' => $data['industry'], 'accounts' => $added], userId: $request->user()->getKey());
-
-        return response()->json(['industry' => $data['industry'], 'added' => $added], $added === [] ? 200 : 201);
     }
 
     /** @return array{codes: array<string, string>, names: array<string, true>} the chart's codes (to names) and names, any case */

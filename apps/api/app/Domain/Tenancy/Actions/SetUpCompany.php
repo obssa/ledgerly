@@ -27,7 +27,7 @@ final class SetUpCompany
 {
     /**
      * @param array{organisation_id?: string, legal_name: string, trading_name?: ?string, country_code: string,
-     *              industry?: ?string, tin?: ?string, vat_registered?: bool, vat_number?: ?string,
+     *              industry?: ?string, chart?: ?string, tin?: ?string, vat_registered?: bool, vat_number?: ?string,
      *              calendar?: string, date_format?: ?string, fiscal_year_start_month?: int, base_currency?: string, timezone?: string,
      *              phone?: ?string, email?: ?string, website?: ?string, conversion_date?: ?string, legal_form?: ?string,
      *              address_line1?: ?string, address_line2?: ?string, city?: ?string, region?: ?string, postal_code?: ?string} $data
@@ -36,10 +36,12 @@ final class SetUpCompany
     {
         $pack = CountryPack::load($data['country_code']);
         $companyId ??= (string) Str::uuid7();   // a demo fresh start names the company first (101)
-        $accounts = $pack->accountsFor($data['industry'] ?? null);
+        // The standard chart, or only the system accounts for a company bringing its own chart of accounts.
+        $own = ($data['chart'] ?? 'standard') === 'own';
+        $accounts = $pack->accountsFor($data['industry'] ?? null, own: $own);
         $calendar = $data['calendar'] ?? 'gregorian';
 
-        return DB::transaction(function () use ($owner, $data, $pack, $companyId, $accounts, $calendar) {
+        return DB::transaction(function () use ($owner, $data, $pack, $companyId, $accounts, $calendar, $own) {
             // RLS only lets us write rows for the company in the transaction's context, so select it first.
             DatabaseTenantContext::set($owner->getKey(), $companyId);
 
@@ -78,9 +80,14 @@ final class SetUpCompany
                 'region' => $data['region'] ?? null,
                 'postal_code' => $data['postal_code'] ?? null,
             ]);
-            // How dates are written (Settings, Date format): day first unless chosen otherwise.
-            if (! empty($data['date_format'])) {
-                $company->settings = ['date_format' => (string) $data['date_format']];
+            // How dates are written (Settings, Date format): day first unless chosen otherwise. A company that started
+            // with its own chart is told on its chart which accounts are the system's, and offered the standard ones.
+            $settings = array_filter([
+                'date_format' => ! empty($data['date_format']) ? (string) $data['date_format'] : null,
+                'chart_start' => $own ? 'own' : null,
+            ]);
+            if ($settings !== []) {
+                $company->settings = $settings;
             }
             $company->id = $companyId;
             $company->save();
@@ -136,7 +143,8 @@ final class SetUpCompany
                 'action' => 'created',
                 'subject_type' => 'company',
                 'subject_id' => $companyId,
-                'after' => json_encode(['country' => $pack->countryCode, 'industry' => $data['industry'] ?? null, 'accounts' => count($accounts)]),
+                'after' => json_encode(['country' => $pack->countryCode, 'industry' => $data['industry'] ?? null,
+                    'chart' => $own ? 'own' : 'standard', 'accounts' => count($accounts)]),
             ]);
 
             return $company;

@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import type { ChartAccount } from "@/lib/api";
 import { KIND_LABELS, TYPE_LABELS, type AccountType } from "@/lib/chart";
 import type { FormState } from "@/lib/forms";
-import { addAccount, addIndustryAccounts, changeAccount } from "./actions";
+import { addAccount, addIndustryAccounts, addStandardAccounts, changeAccount } from "./actions";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -22,6 +22,19 @@ export function AddIndustryAccounts({ industry, count }: { industry: string; cou
     <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       <input type="hidden" name="industry" value={industry} />
+      <button type="submit" className="btn btn-primary" disabled={pending || count === 0}>
+        {pending ? "Adding…" : count === 0 ? "Nothing to add" : `Add ${count} account${count === 1 ? "" : "s"}`}
+      </button>
+    </ActionForm>
+  );
+}
+
+/** Add the standard chart's accounts that the chart lacks (a company that began with its own chart). */
+export function AddStandardAccounts({ count }: { count: number }) {
+  const [state, action, pending] = useActionState<FormState | undefined, FormData>(addStandardAccounts, undefined);
+  return (
+    <ActionForm action={action} state={state} pending={pending}>
+      <Message state={state} />
       <button type="submit" className="btn btn-primary" disabled={pending || count === 0}>
         {pending ? "Adding…" : count === 0 ? "Nothing to add" : `Add ${count} account${count === 1 ? "" : "s"}`}
       </button>

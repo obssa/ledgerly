@@ -64,6 +64,8 @@ final class CompanyController extends Controller
             }],
             'base_currency' => ['nullable', Rule::in(Currency::all())],
             'industry' => ['nullable', Rule::in(array_keys(CountryPack::industries()))],
+            // The standard chart (when empty), or only the accounts the books need, for a company bringing its own.
+            'chart' => ['nullable', Rule::in(['standard', 'own'])],
             'tin' => ['required', 'string', 'max:30'],   // the tax number and phone are on every invoice from the first
             'vat_registered' => ['boolean'],
             'vat_number' => ['nullable', 'string', 'max:30'],

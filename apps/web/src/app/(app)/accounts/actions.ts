@@ -46,6 +46,19 @@ export async function addIndustryAccounts(_: FormState | undefined, form: FormDa
   return { notice: added.length === 0 ? "Nothing to add: the chart has all of them." : `Added ${added.length} account${added.length === 1 ? "" : "s"}: ${added.map((a) => a.code).join(", ")}.` };
 }
 
+/** Adds the standard chart's accounts that the chart does not have yet (a company that began with its own). */
+export async function addStandardAccounts(): Promise<FormState> {
+  const ctx = await context();
+  let added: { code: string }[];
+  try {
+    ({ added } = await ledgerly.addStandardAccounts(ctx));
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: added.length === 0 ? "Nothing to add: the chart has all of them." : `Added ${added.length} account${added.length === 1 ? "" : "s"}.` };
+}
+
 export async function changeAccount(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const body: Record<string, unknown> = {};
