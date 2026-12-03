@@ -18,8 +18,8 @@ function Message({ state }: { state: FormState | undefined }) {
 }
 
 const TYPES: Record<string, string> = {
-  inventory: "Stock product (kept in stock, with a bin card)", non_inventory: "Non-stock product", service: "Service",
-  bundle: "Bundle (sold as one, made of other products and services)",
+  // Short enough for the list's width; what each means is under it.
+  inventory: "Stock product", non_inventory: "Non-stock product", service: "Service", bundle: "Bundle",
 };
 
 /** New item, or the details of one. Type is fixed once the item has stock moves (the API says so). */
@@ -44,21 +44,22 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
           <select className={`field ${bad("type") ? "!border-bad" : ""}`} id="type" name="type" defaultValue={item?.type ?? "inventory"} required>
             {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
+          <p className="mt-1 text-[12px] text-muted">A stock product is counted, with a bin card. A bundle is sold as one, made of other products and services.</p>
         </div>
         <Field name="unit" label="Unit" defaultValue={item?.unit ?? "each"} hint="each, kg, bag, carton" />
         <Field name="sale_price" label="Sale price" defaultValue={item?.sale_price ?? ""} invalid={bad("sale_price")} />
         {accounts && (
           <AccountSelect id="income_account_id" name="income_account_id" label="Income account" accounts={accounts.income}
-            defaultValue={item?.income_account_id ?? ""} none="None: choose on each invoice" choices={SALE_ACCOUNT_CHOICES}
+            defaultValue={item?.income_account_id ?? ""} none="None" choices={SALE_ACCOUNT_CHOICES}
             canAdd={accounts.canAdd && !readOnly} invalid={bad("income_account_id")}
-            hint={<p className="mt-1 text-[12px] text-muted">Where its sales go on invoices and sales receipts.</p>} />
+            hint={<p className="mt-1 text-[12px] text-muted">Where its sales go on invoices and sales receipts. None: chosen on each one.</p>} />
         )}
         <Field name="purchase_price" label="Purchase price" defaultValue={item?.purchase_price ?? ""} invalid={bad("purchase_price")} />
         {accounts && (
           <AccountSelect id="expense_account_id" name="expense_account_id" label="Expense account" accounts={accounts.cost}
-            defaultValue={item?.expense_account_id ?? ""} none="None: choose on each bill" choices={COST_ACCOUNT_CHOICES}
+            defaultValue={item?.expense_account_id ?? ""} none="None" choices={COST_ACCOUNT_CHOICES}
             canAdd={accounts.canAdd && !readOnly} invalid={bad("expense_account_id")}
-            hint={<p className="mt-1 text-[12px] text-muted">Where its cost goes on bills and expenses.</p>} />
+            hint={<p className="mt-1 text-[12px] text-muted">Where its cost goes on bills and expenses. None: chosen on each one.</p>} />
         )}
         <Field name="reorder_point" label="Reorder when on hand falls to" defaultValue={item?.reorder_point ?? ""} invalid={bad("reorder_point")} />
         <Field name="max_level" label="Order back up to" defaultValue={item?.max_level ?? ""} invalid={bad("max_level")} hint="The maximum level a suggested order brings it to" />
@@ -82,8 +83,8 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
           <label className="field-label" htmlFor="tracking">Batches or serial numbers (stock products)</label>
           <select className={`field ${bad("tracking") ? "!border-bad" : ""}`} id="tracking" name="tracking" defaultValue={item?.tracking ?? "none"}>
             <option value="none">Not tracked</option>
-            <option value="batch">Tracked by batch, with expiry</option>
-            <option value="serial">Tracked by serial number, unit by unit</option>
+            <option value="batch">By batch, with expiry</option>
+            <option value="serial">By serial number</option>
           </select>
           <p className="mt-1 text-[12px] text-muted">Batches: food, medicine, chemicals. Serial numbers: phones, machines, anything with a warranty. Chosen before the first stock move, and kept.</p>
         </div>
