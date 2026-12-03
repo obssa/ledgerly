@@ -14,6 +14,24 @@
       ["4150", "Roasting services", "income", "sales", ""]
     ]
   },
+  "bank-accounts": {
+    "columns": [
+      { "heading": "Name", "required": true, "type": "text", "note": "The account's name, as it shows under Banking" },
+      { "heading": "Kind", "required": true, "type": "text", "note": "bank, cash or mobile money" },
+      { "heading": "Currency", "required": false, "type": "text", "note": "Three letters; empty for the company's own" },
+      { "heading": "Bank name", "required": false, "type": "text", "note": "For a bank account" },
+      { "heading": "Account number", "required": false, "type": "text", "note": "For a bank account, as on the statement" },
+      { "heading": "Branch", "required": false, "type": "text", "note": "For a bank account" },
+      { "heading": "Provider", "required": false, "type": "text", "note": "For mobile money, for example Telebirr or M-PESA" },
+      { "heading": "Wallet number", "required": false, "type": "text", "note": "For mobile money: the wallet's phone number" },
+      { "heading": "Float", "required": false, "type": "amount", "note": "For a cash box kept at a fixed amount" }
+    ],
+    "rows": [
+      ["Commercial Bank of Ethiopia current", "bank", "ETB", "Commercial Bank of Ethiopia", "1000123456789", "Bole", "", "", ""],
+      ["Telebirr wallet", "mobile money", "ETB", "", "", "", "Telebirr", "0911 000 000", ""],
+      ["Shop cash box", "cash", "ETB", "", "", "", "", "", "5000"]
+    ]
+  },
   "customers": {
     "columns": [
       { "heading": "Name", "required": true, "type": "text", "note": "The customer's name, as it will show on invoices" },
@@ -76,6 +94,7 @@
     "rows": [
       ["1100", "Bank account", "250000", ""],
       ["1500", "Property, plant and equipment", "400000", ""],
+      ["1590", "Accumulated depreciation", "", "52166.67"],
       ["3000", "Share capital", "", "600000"]
     ]
   },
@@ -104,6 +123,42 @@
     ],
     "rows": [
       ["Addis Packaging PLC", "AP-55", "2026-10-20", "2026-11-19", "4000", "ETB"]
+    ]
+  },
+  "stock-on-hand": {
+    "columns": [
+      { "heading": "Item", "required": true, "type": "text", "note": "The product's code or name in Evenbooks (an inventory item)" },
+      { "heading": "Warehouse", "required": false, "type": "text", "note": "Where the stock is; added when new. May be empty when there is one warehouse" },
+      { "heading": "Quantity", "required": true, "type": "number", "note": "On hand on the conversion date, more than zero" },
+      { "heading": "Unit cost", "required": true, "type": "amount", "note": "The cost of one unit, before tax" },
+      { "heading": "Date", "required": false, "type": "date", "note": "Empty for the conversion date" }
+    ],
+    "rows": [
+      ["GB-60", "Bole roastery", "40", "9800", ""],
+      ["RC-1", "Bole roastery", "120", "650", ""],
+      ["Roasted coffee 1 kg", "Hawassa shop", "30", "650", ""]
+    ]
+  },
+  "fixed-assets": {
+    "columns": [
+      { "heading": "Code", "required": true, "type": "text", "note": "The asset's tag or number, unique" },
+      { "heading": "Name", "required": true, "type": "text", "note": "What the asset is" },
+      { "heading": "Category", "required": false, "type": "text", "note": "For example Machinery, Vehicles, Furniture" },
+      { "heading": "Acquired on", "required": true, "type": "date", "note": "The date it was bought or put to use" },
+      { "heading": "Cost", "required": true, "type": "amount", "note": "What it cost, before tax" },
+      { "heading": "Method", "required": false, "type": "text", "note": "straight line (when empty) or reducing balance" },
+      { "heading": "Useful life (months)", "required": false, "type": "number", "note": "For straight line, for example 120 for ten years" },
+      { "heading": "Annual rate", "required": false, "type": "text", "note": "For reducing balance, for example 20%" },
+      { "heading": "Residual value", "required": false, "type": "amount", "note": "What it is expected to be worth at the end" },
+      { "heading": "Depreciation to date", "required": false, "type": "amount", "note": "Depreciation in the old books up to the conversion date" },
+      { "heading": "Asset account", "required": false, "type": "text", "note": "Its code; empty for the standard fixed asset account" },
+      { "heading": "Accumulated depreciation account", "required": false, "type": "text", "note": "Its code; empty for the standard one" },
+      { "heading": "Expense account", "required": false, "type": "text", "note": "Its code; empty for the standard depreciation expense" },
+      { "heading": "Custodian", "required": false, "type": "text", "note": "Who keeps it" }
+    ],
+    "rows": [
+      ["FA-001", "Coffee roaster 60 kg", "Machinery", "2025-07-01", "320000", "straight line", "120", "", "20000", "37500", "", "", "", "Roastery manager"],
+      ["FA-002", "Delivery motorbike", "Vehicles", "2025-11-01", "80000", "reducing balance", "", "20%", "5000", "14666.67", "", "", "", "Dawit"]
     ]
   },
   "journals": {

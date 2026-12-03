@@ -17,7 +17,8 @@ final class ImportSamplesTest extends TestCase
 {
     use RefreshLedgerDatabase;
 
-    private const ORDER = ['accounts', 'customers', 'suppliers', 'items', 'opening-balances', 'open-invoices', 'open-bills', 'journals'];
+    private const ORDER = ['accounts', 'bank-accounts', 'customers', 'suppliers', 'items', 'opening-balances', 'open-invoices', 'open-bills', 'stock-on-hand',
+        'fixed-assets', 'journals'];
 
     /** @return array<string, array{columns: list<array{heading: string, required: bool}>, rows: list<list<string>>}> */
     private function samples(): array

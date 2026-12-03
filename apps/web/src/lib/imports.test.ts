@@ -17,6 +17,13 @@ describe("imports", () => {
       .toBe("3 accounts added. 1 left out: they belong elsewhere here (listed below).");
     expect(importSummary(result({ kind: "open-bills", checked: false, added: 4 }))).toBe("4 open bills brought in.");
   });
+  it("names bank accounts, stock on hand and fixed assets", () => {
+    expect(importKind("bank-accounts")).toBe("bank-accounts");
+    expect(importSummary(result({ kind: "bank-accounts", checked: false, added: 2, skipped: ["Petty cash"] }))).toBe("2 bank and cash accounts added. 1 already open, left as they are (Petty cash).");
+    expect(importSummary(result({ kind: "stock-on-hand", rows: 3 }))).toBe("All 3 lines are fine. Import them to enter the stock on hand.");
+    expect(importSummary(result({ kind: "stock-on-hand", checked: false, added: 3 }))).toBe("Stock on hand entered: 3 lines.");
+    expect(importSummary(result({ kind: "fixed-assets", checked: false, added: 2 }))).toBe("2 fixed assets registered.");
+  });
   it("says what happened", () => {
     expect(importSummary(result({}))).toBe("All 3 rows are fine. Import them to add the customers.");
     expect(importSummary(result({ checked: false, added: 3 }))).toBe("3 customers added.");

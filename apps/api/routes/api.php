@@ -330,6 +330,9 @@ Route::prefix('v1')->group(function () {
             Route::post('imports/journals', [ImportController::class, 'journals']);   // Module 6
             Route::post('imports/open-invoices', [ImportController::class, 'store'])->defaults('kind', 'open-invoices');
             Route::post('imports/open-bills', [ImportController::class, 'store'])->defaults('kind', 'open-bills');
+            Route::post('imports/bank-accounts', [ImportController::class, 'store'])->defaults('kind', 'bank-accounts');
+            Route::post('imports/stock-on-hand', [ImportController::class, 'store'])->defaults('kind', 'stock-on-hand');
+            Route::post('imports/fixed-assets', [ImportController::class, 'store'])->defaults('kind', 'fixed-assets');
             Route::get('customers/{customer}', [CustomerController::class, 'show']);
             Route::get('customers/{customer}/statement', [CustomerController::class, 'statement']);
             Route::put('customers/{customer}', [CustomerController::class, 'update']);
