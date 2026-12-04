@@ -27,6 +27,11 @@ for (const s of shots) {
 }
 
 const viewport = { width: 1440, height: 900 };
+
+// Screenshots of the app use few colours: saved with a palette of 256 they look the same at a third of the size, which
+// the guide's pages load faster for. sharp comes with Next; without it a screenshot is saved as taken.
+const sharp = await import("sharp").then((m) => m.default).catch(() => null);
+const smaller = async (png) => sharp ? sharp(png).png({ palette: true, quality: 100, colours: 256, dither: 0, compressionLevel: 9, effort: 10 }).toBuffer() : png;
 const browser = await chromium.launch();
 const sessions = {};
 
@@ -70,9 +75,10 @@ async function take(page, s) {
   await page.evaluate(() => document.querySelector('section[aria-labelledby="demo_heading"]')?.remove());
   // An error screen is never a screenshot of the guide (the API's rate limit, a page that did not load).
   if (await page.getByText(/This page didn.t load|Too many requests/i).count()) throw new Error(`${s.path} showed an error screen`);
-  const file = join(out, "shots", `${s.name}.png`);
-  if (s.clip) await page.locator(s.clip).first().screenshot({ path: file, animations: "disabled" });
-  else await page.screenshot({ path: file, fullPage: Boolean(s.full), animations: "disabled" });
+  const png = s.clip
+    ? await page.locator(s.clip).first().screenshot({ animations: "disabled" })
+    : await page.screenshot({ fullPage: Boolean(s.full), animations: "disabled" });
+  writeFileSync(join(out, "shots", `${s.name}.png`), await smaller(png));
 }
 
 const message = (e) => String(e?.message ?? e).split(/\r?\n/).filter((l) => l.trim()).slice(0, 4).join(" | ");

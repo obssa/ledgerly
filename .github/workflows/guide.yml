@@ -8,7 +8,7 @@ name: guide
 
 on:
   pull_request:
-    paths: ['apps/web/src/content/guide/**/shots.json', 'apps/web/e2e/guide-*.mjs', '.github/workflows/guide.yml']
+    paths: ['apps/web/src/content/guide/**/shots.json', 'apps/web/e2e/guide-*.mjs', 'apps/web/scripts/guide-pdf-shrink.py', '.github/workflows/guide.yml']
   workflow_dispatch:
 
 permissions:
@@ -99,6 +99,9 @@ jobs:
           first=$(ls guide/shots | head -1)
           curl -sf -o /dev/null "http://localhost:3000/guide/shots/$first" || { echo "The server does not serve /guide/shots/$first"; exit 1; }
           BASE=http://localhost:3000 OUT=guide/evenbooks-user-guide.pdf node e2e/guide-pdf.mjs
+          # Chromium embeds every screenshot in full colour (about 22 MB): stored with 256 colours, as the PNGs are.
+          pip install --quiet pymupdf==1.28.2 pillow==12.2.0
+          python3 scripts/guide-pdf-shrink.py guide/evenbooks-user-guide.pdf
       - name: Server logs, when it failed
         if: failure()
         run: tail -n 80 /tmp/api.log /tmp/web.log /tmp/web2.log apps/api/storage/logs/laravel.log
