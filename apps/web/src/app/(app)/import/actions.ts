@@ -4,9 +4,9 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, type FormState } from "@/lib/forms";
-import { importKind, type ImportResult } from "@/lib/imports";
+import { IMPORT_WORDS, importKind, type ImportResult } from "@/lib/imports";
 import { getSession } from "@/lib/session";
-import { statementFrom } from "@/lib/statements";
+import { textFrom } from "@/lib/statements";
 import { spreadsheetFrom } from "@/lib/xlsxRead";
 
 export type ImportState = FormState & { result?: ImportResult };
@@ -17,10 +17,8 @@ export async function runImport(_: ImportState | undefined, form: FormData): Pro
   if (!token) redirect("/sign-in");
   if (!companyId) redirect("/company/resume");
   // An Excel workbook is read here (Module 6); a CSV file or pasted lines as before.
-  const file = (await spreadsheetFrom(form)) ?? (await statementFrom(form));
-  if ("error" in file) {
-    return { error: file.error.replace("statement", "file").replace("your bank or wallet exported", "a spreadsheet saved as") };
-  }
+  const file = (await spreadsheetFrom(form)) ?? (await textFrom(form, IMPORT_WORDS));
+  if ("error" in file) return { error: file.error };
   try {
     const result = await ledgerly.importRows(importKind(form.get("kind")), file.csv, form.get("mode") !== "import", { token, companyId });
     if (result.added > 0) refresh();

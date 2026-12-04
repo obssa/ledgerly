@@ -79,6 +79,13 @@ export function importKind(v: unknown): ImportKind {
   return typeof v === "string" && v in IMPORT_KINDS ? (v as ImportKind) : "customers";
 }
 
+/** What the import page says when no file was chosen, or a CSV file or the pasted rows are too large. */
+export const IMPORT_WORDS = {
+  missing: "Choose a CSV file or an Excel workbook (.xlsx), or paste the rows with their heading line.",
+  fileTooLarge: "The CSV file is larger than 900 KB: save it as an Excel workbook (up to 5 MB), or split it into smaller files.",
+  pastedTooLarge: "The pasted rows are larger than 900 KB: paste fewer rows at a time, or choose the file instead.",
+};
+
 export interface ImportResult {
   kind: ImportKind;
   checked: boolean;
