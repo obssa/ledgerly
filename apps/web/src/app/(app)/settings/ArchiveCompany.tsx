@@ -28,7 +28,7 @@ export function ArchiveCompany({ legalName }: { legalName: string }) {
             <ul className="mt-1 list-disc pl-5">
               <li>its books become read-only for everyone: nothing can be added, changed or posted;</li>
               <li>everything stays: you can still open it, run its reports and download all its data;</li>
-              <li>it moves under <b>Archived</b> in the company menu, and no more reminders are sent from it;</li>
+              <li>it moves under <b>Archived</b> in the company menu; its recurring invoices and journals, scheduled reports and reminders stop;</li>
               <li>the audit log records who archived it and why.</li>
             </ul>
             <p className="mt-1.5 font-semibold">It cannot be undone from the app.</p>

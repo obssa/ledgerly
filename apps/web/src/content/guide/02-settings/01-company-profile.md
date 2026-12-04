@@ -104,7 +104,7 @@ Once archived, the company:
   archived and read-only.**;
 - keeps everything: you can still open it, run its reports and download all its data;
 - is listed under **Archived** in the company menu, marked **read-only**;
-- sends no more reminders.
+- makes no more recurring invoices or journals, and sends no more scheduled reports or reminders.
 
 > [!WARNING]
 > Archiving cannot be undone from the app. Download the company's data first if you want your own copy.

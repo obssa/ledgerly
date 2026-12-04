@@ -6271,6 +6271,72 @@ BEGIN
   RAISE NOTICE 'PASS T154 budgets are of the company''s income and expense accounts, one amount per period, kept to their year and subdivision';
 END $$;
 
+-- T159: the scheduler passes over archived companies (126). Recurring journals, recurring invoices and scheduled reports
+-- of company A are due until A is archived, then never; company B's template is still due; the lists still answer
+-- nothing inside a company. Company A as its owner f1 (customer c1), company B as its owner f2. Rolled back at the end.
+DO $$
+DECLARE
+  a constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1 constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2 constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  jl constant jsonb := '[{"account_id": "x", "debit": "900"}, {"account_id": "y", "credit": "900"}]';
+  il constant jsonb := '[{"description": "Retainer", "quantity": "1", "unit_price": "5000", "account_id": "00000000-0000-0000-0000-000000000a40"}]';
+  ja constant uuid := '00000000-0000-0000-0000-000000015901';
+  ia constant uuid := '00000000-0000-0000-0000-000000015902';
+  sa constant uuid := '00000000-0000-0000-0000-000000015903';
+  jb constant uuid := '00000000-0000-0000-0000-000000015904';
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO recurring_journals (id, company_id, name, memo, lines, total, frequency, next_on, posts_as)
+      VALUES (ja, a, 'T159 rent', 'Rent', jl, 900, 'monthly', '2027-08-01', f1);
+    INSERT INTO recurring_invoices (id, company_id, name, contact_id, currency, lines, frequency, next_on, posts_as)
+      VALUES (ia, a, 'T159 retainer', '00000000-0000-0000-0000-0000000000c1', 'ETB', il, 'monthly', '2027-08-01', f1);
+    INSERT INTO saved_reports (id, company_id, user_id, name, report, period, schedule, next_send_on)
+      VALUES (sa, a, f1, 'T159 monthly P&L', 'profit-and-loss', 'last_month', 'monthly', '2027-08-01');
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    INSERT INTO recurring_journals (id, company_id, name, memo, lines, total, frequency, next_on, posts_as)
+      VALUES (jb, b, 'T159 rent B', 'Rent', jl, 900, 'monthly', '2027-08-01', f2);
+
+    -- Before: the scheduler sees all four.
+    PERFORM set_config('app.company_id', '', true), set_config('app.user_id', '', true);
+    IF NOT EXISTS (SELECT 1 FROM recurring_journals_due('2099-01-01') WHERE template_id = ja)
+       OR NOT EXISTS (SELECT 1 FROM recurring_invoices_due('2099-01-01') WHERE template_id = ia)
+       OR NOT EXISTS (SELECT 1 FROM saved_reports_due('2099-01-01') WHERE saved_report_id = sa)
+       OR NOT EXISTS (SELECT 1 FROM recurring_journals_due('2099-01-01') WHERE template_id = jb) THEN
+      RAISE EXCEPTION 'FAIL T159a: a live company''s due templates and reports were not listed';
+    END IF;
+
+    -- Company A is archived by its owner, as Settings does (live to archived).
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    UPDATE companies SET status = 'archived' WHERE id = a;
+    -- Inside a company the lists still answer nothing.
+    IF EXISTS (SELECT 1 FROM recurring_journals_due('2099-01-01')) OR EXISTS (SELECT 1 FROM recurring_invoices_due('2099-01-01'))
+       OR EXISTS (SELECT 1 FROM saved_reports_due('2099-01-01')) THEN
+      RAISE EXCEPTION 'FAIL T159b: a due list answered inside a company';
+    END IF;
+
+    PERFORM set_config('app.company_id', '', true), set_config('app.user_id', '', true);
+    IF EXISTS (SELECT 1 FROM recurring_journals_due('2099-01-01') WHERE company_id = a) THEN
+      RAISE EXCEPTION 'FAIL T159c: an archived company''s recurring journals were still due';
+    END IF;
+    IF EXISTS (SELECT 1 FROM recurring_invoices_due('2099-01-01') WHERE company_id = a) THEN
+      RAISE EXCEPTION 'FAIL T159d: an archived company''s recurring invoices were still due';
+    END IF;
+    IF EXISTS (SELECT 1 FROM saved_reports_due('2099-01-01') WHERE company_id = a) THEN
+      RAISE EXCEPTION 'FAIL T159e: an archived company''s scheduled reports were still due';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM recurring_journals_due('2099-01-01') WHERE template_id = jb) THEN
+      RAISE EXCEPTION 'FAIL T159f: archiving company A took company B''s template off the list';
+    END IF;
+    RAISE EXCEPTION 'T159 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T159 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T159 the scheduler never picks up recurring journals, recurring invoices or scheduled reports of an archived company';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
