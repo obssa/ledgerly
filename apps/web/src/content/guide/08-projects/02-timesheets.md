@@ -64,10 +64,22 @@ The **Total** row adds up the hours shown.
 | **Not billable** | Logged as time spent, never billed. |
 | **Billed** | On an invoice, with its number. Click it to open the invoice. |
 
-## Remove hours
+## Change or remove hours
 
-An entry not yet billed has **Remove** beside it. Click it to delete the hours, for example if they were logged on the
-wrong project, then log them again correctly. You can remove your own hours; managers can remove anyone's.
+An entry not yet billed has **Edit** and **Remove** beside it. You can change or remove your own hours; managers can
+change or remove anyone's.
+
+To change an entry, for example hours logged on the wrong project or day:
+
+1. Click **Edit** on its row. The form opens under the row with the entry's details.
+2. Change the **Project**, **Day**, **Hours**, **Rate**, **Billable** or **What was done**. The project must be
+   active.
+3. Click **Save**.
+
+The entry stays logged for the person it was logged for, even when a manager changes it. **Close** hides the form.
+Every change is kept in the [audit log](guide:settings/audit-log).
+
+To delete an entry, click **Remove**.
 
 > [!NOTE]
 > Billed hours are fixed. To change them, void the invoice they are on: the hours become **To bill** again.

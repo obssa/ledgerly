@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { getSession } from "@/lib/session";
+import { countedLines } from "@/lib/stock";
 
 /* Server Functions behind items and stock. The API checks who may change items (inventory.items) and adjust stock (inventory.adjust). */
 
@@ -56,6 +57,19 @@ export async function saveItem(_: FormState | undefined, form: FormData): Promis
   return { notice: "Saved." };
 }
 
+/** Archive a product (no longer offered on new documents; its history and any stock stay) or restore it. */
+export async function setItemActive(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const active = form.get("is_active") === "true";
+  try {
+    await ledgerly.updateItem(text(form, "id") ?? "", { is_active: active }, ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: active ? "Restored. It is offered on new documents again." : "Archived. It is no longer offered on new documents; its history is kept." };
+}
+
 /** 073: a bundle's parts, the whole list at once (part_item_<n> and part_qty_<n>; an empty item is skipped). */
 export async function setBundleParts(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
@@ -73,7 +87,7 @@ export async function setBundleParts(_: FormState | undefined, form: FormData): 
   return { notice: "Parts saved." };
 }
 
-/** 090: where the item is kept in a warehouse; empty clears it. */
+/** 090: a free-text note of where the item is kept in a warehouse (not a bin of the Bins page); empty clears it. */
 export async function setBinLocation(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const bin = text(form, "bin") ?? "";
@@ -83,7 +97,7 @@ export async function setBinLocation(_: FormState | undefined, form: FormData): 
     return refusal(error);
   }
   refresh();
-  return { notice: bin ? `Kept in ${bin}.` : "Bin cleared." };
+  return { notice: bin ? `Location note saved: ${bin}.` : "Location note cleared." };
 }
 
 /** 089: the item's variants, from up to three options with values separated by commas. */
@@ -207,6 +221,22 @@ export async function createWarehouse(_: FormState | undefined, form: FormData):
   return { notice: "Warehouse added." };
 }
 
+/** Rename a warehouse (name), or archive or restore it (is_active "true" or "false"). */
+export async function changeWarehouse(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const body: { name?: string; is_active?: boolean } = {};
+  if (form.has("name")) body.name = text(form, "name") ?? "";
+  if (form.has("is_active")) body.is_active = form.get("is_active") === "true";
+  let saved: { name: string; is_active: boolean };
+  try {
+    saved = await ledgerly.updateWarehouse(text(form, "id") ?? "", body, ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: body.is_active === undefined ? `Renamed ${saved.name}.` : saved.is_active ? `${saved.name} restored.` : `${saved.name} archived.` };
+}
+
 export async function transferStock(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   let value: string;
@@ -214,6 +244,8 @@ export async function transferStock(_: FormState | undefined, form: FormData): P
     value = (await ledgerly.transferStock({
       item_id: text(form, "item_id") ?? "", from_warehouse_id: text(form, "from_warehouse_id") ?? "", to_warehouse_id: text(form, "to_warehouse_id") ?? "",
       date: text(form, "date") ?? "", quantity: amount(text(form, "quantity")), ...(text(form, "reference") ? { reference: text(form, "reference") } : {}),
+      // 074, 096: the batch, or the serial numbers, to move; none moves the first to expire (or the oldest).
+      ...(text(form, "batch") ? { batch: text(form, "batch") } : {}),
     }, ctx)).value;
   } catch (error) {
     return refusal(error);
@@ -239,13 +271,10 @@ export async function issueStock(_: FormState | undefined, form: FormData): Prom
   return { notice: `Issued. Cost ${result.amount}, charged to the project.` };
 }
 
-/** Module 4: a stock count of one warehouse; only the lines filled in are counted. */
+/** Module 4: a stock count of one warehouse; only the lines filled in are counted, tracked stock with its batch or serial numbers. */
 export async function countStock(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  const counted: { item_id: string; quantity: string }[] = [];
-  for (const [key, value] of form.entries()) {
-    if (typeof value === "string" && key.startsWith("count_") && value.trim() !== "") counted.push({ item_id: key.slice(6), quantity: amount(value) });
-  }
+  const counted = countedLines(form);
   if (counted.length === 0) return { error: "Enter the quantity counted for at least one product." };
   let result: { differences: unknown[]; net: string };
   try {

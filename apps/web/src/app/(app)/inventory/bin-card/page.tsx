@@ -100,7 +100,7 @@ async function ChooseItem() {
       <PageTitle title="Bin card" description="Every move of one item in one warehouse, with the quantity and value after each." />
       <Card className="max-w-[760px]" label="Choose an item">
         {stocked.length === 0 || warehouses.length === 0 ? (
-          <p className="text-sm text-muted">No stocked items yet. <Link href="/products/new" className="font-semibold text-primary hover:underline">Add a product</Link> of type Inventory, then receive it into a warehouse.</p>
+          <p className="text-sm text-muted">No stock products yet. <Link href="/products/new" className="font-semibold text-primary hover:underline">Add a product</Link> with the type Stock product, then receive it into a warehouse.</p>
         ) : (
           <form method="get" className="flex flex-wrap items-end gap-3">
             <div className="min-w-[220px] flex-1"><label className="field-label" htmlFor="item">Product</label>

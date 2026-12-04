@@ -1,9 +1,9 @@
 import Link from "@/components/Link";
 import { Card, PageTabs, PageTitle } from "@/components/ui";
 import { pickTab, type PageTab } from "@/lib/tabs";
-import { getIssueOptions, getReorder, getStock, getWarehouses } from "@/lib/data";
+import { getIssueOptions, getItems, getReorder, getStock, getWarehouses } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { IssueToProject, NewWarehouse, TransferStock } from "../products/ItemForms";
+import { IssueToProject, NewWarehouse, TransferStock, WarehouseRow } from "../products/ItemForms";
 import { RunningLow } from "./RunningLow";
 
 export const metadata = { title: "Stock on hand" };
@@ -16,10 +16,16 @@ type Tab = "stock" | "move" | "issue" | "warehouses";
  */
 export default async function InventoryPage({ searchParams }: PageProps<"/inventory">) {
   const q = await searchParams;
-  const [stock, warehouses, low, issue] = await Promise.all([getStock(), getWarehouses(), getReorder(), getIssueOptions()]);
+  const [stock, warehouses, low, issue, items] = await Promise.all([getStock(), getWarehouses(), getReorder(), getIssueOptions(), getItems({})]);
   const active = warehouses.filter((w) => w.is_active);
-  const stockItems = stock ? [...new Map(stock.data.map((r) => [r.item.id, { id: r.item.id, name: r.item.name }])).values()] : [];
-  const canMove = stockItems.length > 0 && active.length > 1;
+  // The active products with stock somewhere (an archived one is not moved or issued), and how each is tracked.
+  const live = new Map(items.data.map((i) => [i.id, i]));
+  const stockItems = stock ? [...new Map(stock.data.filter((r) => live.has(r.item.id))
+    .map((r) => [r.item.id, { id: r.item.id, name: r.item.name, tracking: live.get(r.item.id)?.tracking }])).values()] : [];
+  // Stock still in an archived warehouse can be moved out of it, to an active one.
+  const holding = new Set((stock?.data ?? []).map((r) => r.warehouse.id));
+  const from = warehouses.filter((w) => w.is_active || holding.has(w.id)).map((w) => ({ id: w.id, name: w.is_active ? w.name : `${w.name} (archived)` }));
+  const canMove = stockItems.length > 0 && active.length > 0 && from.length > 1;
   const canIssue = stockItems.length > 0 && active.length > 0 && Boolean(issue && issue.projects.length > 0 && issue.costAccounts.length > 0);
   const tabs: PageTab<Tab>[] = stock === null ? [] : [
     { key: "stock", label: "Stock on hand" },
@@ -70,7 +76,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
           {tab === "move" && (
             <Card className="max-w-[1000px]" label="Move stock">
               <h2 className="mb-2 text-[15px] font-bold">Move stock between warehouses</h2>
-              <TransferStock items={stockItems} warehouses={active} />
+              <TransferStock items={stockItems} warehouses={active} from={from} />
             </Card>
           )}
           {tab === "issue" && issue && (
@@ -83,8 +89,8 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
           {tab === "warehouses" && (
           <Card className="max-w-[620px]" label="Warehouses">
             <h2 className="mb-2 text-[15px] font-bold">Warehouses</h2>
-            <ul className="mb-3 text-sm">{warehouses.map((w) => <li key={w.id} className="border-t border-line py-1.5">{w.name}{!w.is_active && <span className="ml-2 text-muted">archived</span>}</li>)}</ul>
-            <NewWarehouse />
+            <ul className="mb-3 text-sm">{warehouses.map((w) => <WarehouseRow key={w.id} warehouse={w} holdsStock={holding.has(w.id)} manage={items.can.edit} />)}</ul>
+            {items.can.edit && <NewWarehouse />}
           </Card>
           )}
         </>

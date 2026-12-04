@@ -58,7 +58,7 @@ Use an adjustment for damage, theft, samples, spoilage, or stock found that was 
 | --- | --- |
 | **Warehouse** | Where the stock is. |
 | **Quantity (minus to take out)** | A positive number brings stock in; a negative number takes it out. Never zero. |
-| **Unit cost (stock coming in)** | Required for stock coming in. Ignored for stock going out. |
+| **Unit cost (stock coming in)** | Required for stock coming in. Ignored for stock going out; the hint under the field says how this product's stock leaves, by its costing. |
 | **Batch** / **Serial numbers** | Shown only for products tracked by batch or serial number. See [Bins, batches and expiry](guide:inventory/bins-batches-and-expiry). |
 | **Expires on (coming in)** | For a new batch coming in. |
 | **Date** | The day it happened. Not in the future. |
@@ -78,9 +78,11 @@ A count compares what is on the shelves with what the books say and adjusts ever
    or **Whole warehouse**.
 3. The count sheet lists every active stock product with **In the books**. In **Counted**, type what you found.
    Leave a line empty to leave that product as it is.
-4. Check **Counted on**.
-5. Add a **Note**, such as *Month-end count*.
-6. Click **Record the count**.
+4. For a product tracked by batch or serial number, fill in **Batch or serial numbers** where the count differs from
+   the books (see [Batches and serial numbers in a count](#batches-and-serial-numbers-in-a-count)).
+5. Check **Counted on**.
+6. Add a **Note**, such as *Month-end count*.
+7. Click **Record the count**.
 
 Evenbooks tells you either *everything agrees with the books*, or how many products it adjusted and the net value
 posted.
@@ -101,9 +103,16 @@ posted.
 > A count posts to your books as soon as you record it, and stock moves are never deleted. If you typed a wrong
 > figure, correct it with another count or an adjustment.
 
-> [!TIP]
-> For a product tracked by batch or serial number, record any stock found over with **Adjust stock** instead, so you
-> can name its batch or serial numbers. A count cannot name them.
+### Batches and serial numbers in a count
+
+The **Batch or serial numbers** column appears when the sheet has a product tracked by batch or serial number.
+
+- **Counted more than the books**: say where the extra is. For a batch product, type the **Batch**, and its expiry
+  date beside it if the batch is new. For a serial-number product, type the serial number of each extra unit,
+  separated by commas: three extra units need three numbers. Without them, Evenbooks refuses the count and asks for
+  them.
+- **Counted less than the books**: name the batch, or the serial numbers, that are missing. Leave it empty to take
+  the batches that expire first, or the oldest serial numbers.
 
 ## What happens in your books
 

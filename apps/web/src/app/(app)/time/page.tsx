@@ -4,7 +4,7 @@ import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getTimeEntries, getTimeOptions, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { LogTime, RemoveTime } from "../projects/TimeForms";
+import { LogTime, TimeRow } from "../projects/TimeForms";
 
 export const metadata = { title: "Timesheets" };
 
@@ -45,19 +45,17 @@ export default async function TimesheetsPage({ searchParams }: PageProps<"/time"
                 <tbody>
                   {entries.data.length === 0 && <tr><td colSpan={7} className="text-muted">No hours logged.</td></tr>}
                   {entries.data.map((e) => (
-                    <tr key={e.id}>
-                      <td className="num"><Dt v={e.work_date} /></td>
-                      <td><Link href={`/projects/${encodeURIComponent(e.project.id)}`} className="hover:underline"><span className="num">{e.project.code}</span> {e.project.name}</Link></td>
-                      <td>{e.user.name}</td>
-                      <td>{e.note ?? ""}</td>
-                      <td className="num text-right">{e.hours}</td>
-                      <td className="num text-right">{e.rate ? formatAmount(e.rate) : <span className="text-muted">project&apos;s</span>}</td>
-                      <td>
-                        {e.invoice ? <Link href={`/invoices/${encodeURIComponent(e.invoice.id)}`}><Pill tone="good">Billed{e.invoice.number ? ` ${e.invoice.number}` : ""}</Pill></Link>
-                          : e.billable ? <span className="flex items-center gap-2"><Pill tone="warn">To bill</Pill><RemoveTime id={e.id} /></span>
-                          : <span className="flex items-center gap-2"><Pill>Not billable</Pill><RemoveTime id={e.id} /></span>}
-                      </td>
-                    </tr>
+                    <TimeRow key={e.id} entry={e} projects={options.projects}
+                      cells={<>
+                        <td className="num"><Dt v={e.work_date} /></td>
+                        <td><Link href={`/projects/${encodeURIComponent(e.project.id)}`} className="hover:underline"><span className="num">{e.project.code}</span> {e.project.name}</Link></td>
+                        <td>{e.user.name}</td>
+                        <td>{e.note ?? ""}</td>
+                        <td className="num text-right">{e.hours}</td>
+                        <td className="num text-right">{e.rate ? formatAmount(e.rate) : <span className="text-muted">project&apos;s</span>}</td>
+                      </>}
+                      billing={e.invoice ? <Link href={`/invoices/${encodeURIComponent(e.invoice.id)}`}><Pill tone="good">Billed{e.invoice.number ? ` ${e.invoice.number}` : ""}</Pill></Link>
+                        : e.billable ? <Pill tone="warn">To bill</Pill> : <Pill>Not billable</Pill>} />
                   ))}
                 </tbody>
                 <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{total.toFixed(2)}</td><td colSpan={2} /></tr></tfoot>
