@@ -28,7 +28,7 @@ export default async function CountStockPage({ searchParams }: PageProps<"/inven
   const binOf = new Map(here.flatMap((b) => b.items.map((i) => [i.id, b.code] as const)));
   const kept = bin ? new Set(bin.items.map((i) => i.id)) : null;
   const lines = items.data.filter((i) => i.type === "inventory" && i.is_active && (!kept || kept.has(i.id)))
-    .map((i) => ({ id: i.id, name: i.name, sku: i.sku, unit: i.unit, books: onHand.get(i.id) ?? "0.00", bin: binOf.get(i.id) ?? null }))
+    .map((i) => ({ id: i.id, name: i.name, sku: i.sku, unit: i.unit, books: onHand.get(i.id) ?? "0.00", bin: binOf.get(i.id) ?? null, tracking: i.tracking ?? "none" }))
     .sort((a, b) => (a.bin ?? "\uffff").localeCompare(b.bin ?? "\uffff") || a.name.localeCompare(b.name));
   const href = (w: string, b?: string) => `/inventory/count?warehouse=${encodeURIComponent(w)}${b ? `&bin=${encodeURIComponent(b)}` : ""}`;
 

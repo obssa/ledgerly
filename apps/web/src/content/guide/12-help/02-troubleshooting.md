@@ -32,7 +32,8 @@ wants you to know something. Two common warnings:
 | "Not available in the demo, or for your role." | Your role does not include this page. Ask an owner or admin to change your role in **Settings › Team**. |
 | "Your role cannot file tax returns." | Only owners, admins, accountants and custom roles with **Tax: file and settle returns** can file. |
 | "The subscription is …. The books are read-only; you can still view and export them." | The plan is not paid. An owner can pay under **Settings › Plan and billing**. |
-| "This company is archived and read-only." | The company was archived. You can view it but not change it. |
+| "This company is archived and read-only." | The company was archived. You can view and export it but not change it. See [Company profile](guide:settings/company-profile#archive-the-company). |
+| "Not available in the demo. Create your own account to use this." | The demo accounts are shared by every visitor, so they cannot change a password, an authenticator app, devices or companies. Sign up for your own account. |
 | "Evenbooks could not be reached. Try again in a minute." | Your connection or the service is down for a moment. Wait and try again; your unsaved form is kept. |
 
 ## Dates, periods and locks
@@ -91,8 +92,15 @@ wants you to know something. Two common warnings:
 
 ## Still stuck?
 
-Note the exact message, the page you were on and what you clicked, and ask your company's owner or accountant, or
-contact Evenbooks support. Never send anyone your password or authenticator codes.
+Note the exact message, the page you were on and what you clicked. For your role, a closed period or anything about
+your company's books, ask your company's owner or accountant.
+
+For anything else, click your name at the top right, then **Help and support**. If the page that failed shows **This
+page didn't load**, click **Get help** on it instead: the reference it shows goes into your email. Where the people who
+run your Evenbooks have set a support address, the Help page shows it with an **Email support** button. You can open
+the Help page without signing in, so it helps when you cannot sign in too.
+
+Never send anyone your password or authenticator codes. Support never asks for them.
 
 ## Related
 

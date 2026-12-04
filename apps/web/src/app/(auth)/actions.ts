@@ -129,6 +129,21 @@ export async function disableAuthenticator(_: FormState | undefined, form: FormD
   redirect("/security?authenticator=off");
 }
 
+/**
+ * Ten new recovery codes, with the password and a current code (the API asks for both: a stolen session alone must not
+ * be able to read fresh codes). The old codes stop working at once; the new ones are shown once, never kept here.
+ */
+export async function replaceRecoveryCodes(_: AuthenticatorState | undefined, form: FormData): Promise<AuthenticatorState> {
+  const { token } = await getSession();
+  if (!token) redirect("/sign-in");
+  try {
+    const { recovery_codes } = await ledgerly.mfaRecoveryCodes({ password: String(form.get("password") ?? ""), code: text(form, "code") ?? "" }, token);
+    return { recoveryCodes: recovery_codes };
+  } catch (error) {
+    return formStateFromError(error);
+  }
+}
+
 export async function signUp(_: FormState | undefined, form: FormData): Promise<FormState> {
   try {
     const { token, user } = await ledgerly.register({

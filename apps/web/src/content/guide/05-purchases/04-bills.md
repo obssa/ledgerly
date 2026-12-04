@@ -49,7 +49,8 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
 6. Choose whether **Amounts are** **Exclusive of tax**, **Inclusive of tax** or **Out of scope of tax**.
 7. Add the lines (see below), each with its **Tax**, for example VAT 15%.
 8. Add **Notes (optional)**, tick any **Tags**, and attach a photo or PDF of the invoice under **Attachments**.
-9. Click **Save draft**, or **Save and approve** to post it now.
+9. Click **Save draft**, or **Save and approve** to post it now. If your role cannot approve bills, the button is
+   **Save and send for approval** instead: the bill is saved and waits for someone who approves bills.
 
 ![A new bill with a category line and an item line](shot:purchases-bill-new)
 
@@ -97,6 +98,10 @@ A draft bill is not in the books. To post it:
 
 If your role enters bills but does not approve them, click **Send for approval** instead. The bill shows **Awaiting
 approval** until someone who approves bills posts it.
+
+To send it back instead, the approver types why under **Reject: reason** (at least three characters) and clicks
+**Reject**. The bill returns to **Draft**, unposted, and the reason is kept in its history. Whoever entered it can
+then change it and send it for approval again.
 
 > [!IMPORTANT]
 > Your company can set an approval limit in **Settings › Accounting**, under **Approval**, **Bills above**. A bill above
@@ -152,7 +157,7 @@ The journal entry the bill posted is shown under it.
 | **Draft** or **Awaiting approval** | Click **Edit draft** and change anything. Nothing is in the books yet. |
 | Posted, nothing paid | Click **Edit**, change the lines, dates or amounts, type the **Reason for the change** and click **Save changes**. The bill keeps its number; the entry is reversed and posted again, and the version before is kept. |
 | Posted and paid, or goods received against it | It cannot be edited as it is; the panel says why. Record a [supplier credit](guide:purchases/supplier-credits) for the difference. |
-| Should never have existed, nothing paid | Type a reason in **Void: reason** and click **Void bill**. The entry is reversed and the number kept. |
+| Should never have existed, nothing paid | Type a reason in **Void: reason** and click **Void bill**. The entry is reversed and the number kept. A draft can be voided too (nothing is reversed); one awaiting approval is rejected back to draft first. |
 
 > [!WARNING]
 > Voiding reverses the bill's entry in your books. It cannot be undone; enter the bill again if you void it by mistake.
@@ -165,7 +170,7 @@ change it. See [Close the books](guide:accounting/close-the-books).
 | Action | Who |
 | --- | --- |
 | Enter bills as drafts, send for approval | Owner, Admin, Accountant, Bookkeeper, Purchasing. |
-| Approve and post | Owner, Admin, Accountant, Approver. |
+| Approve and post, or reject back to draft | Owner, Admin, Accountant, Approver. |
 | Edit a posted bill, void a bill | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
 | See bills | All of the above, and Viewer. |
 

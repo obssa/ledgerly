@@ -23,8 +23,16 @@ Your email address must be confirmed before the company is created. See
 
 ## Fill in the company's details
 
-After you sign up, Evenbooks opens **Set up your company**. The panel on the left lists the steps; the form on the
-right is headed **Tell us about your business**.
+After you sign up, Evenbooks opens **Set up your company**. The panel on the left shows the three steps:
+
+1. **Your account**: done once your email address is confirmed.
+2. **Your business**: this form, headed **Tell us about your business** (**Step 2 of 3**).
+3. **Sign-in security**: owners and admins set up an authenticator app, which takes about two minutes.
+
+Under them, **Later, from your overview** lists what most companies do next: add their bank accounts and opening
+balances, invite their team and accountant, and import their customers, suppliers and products. None of these is
+part of the setup; the overview's **Needs attention** reminds you of the first two until they are done (see
+[The overview](guide:getting-started/the-overview#needs-attention)).
 
 1. Type the **Legal name**, and the **Trading name** if the company trades under another name.
 2. Choose the **Country**. The currency, the phone's country code and the name of the tax number follow it.
@@ -89,16 +97,19 @@ You can change this later under **Settings › Accounting**. See
 
 ## Create the company
 
-Click **Create company**. The button reads **Setting up your books…** for a moment, then your new company's
+Click **Create company**. The button reads **Setting up your books…** for a moment. Then, unless you already use an
+authenticator app, **Sign-in security** opens for the last step (see below); otherwise your new company's
 [overview](guide:getting-started/the-overview) opens.
 
 If something needs fixing, a red message at the top of the form says what, and the field is outlined in red. Nothing
 you typed is lost.
 
 > [!IMPORTANT]
-> Unless your company chooses otherwise, owners and admins must use an authenticator app. Right after creating the
-> company, Evenbooks takes you to **Sign-in security** to set one up. It takes about a minute, and the books open as
-> soon as it is done. See [Sign-in security](guide:getting-started/sign-in-security#set-up-an-authenticator-app).
+> Every new company starts with the rule that owners and admins must use an authenticator app, and you are its owner.
+> So right after creating the company, Evenbooks takes you to **Sign-in security**. The yellow note at the top,
+> **One more step**, says why and what to do: put a free authenticator app on your phone, scan the code, type the
+> six digits it shows and save your recovery codes. It takes about two minutes, and the books open as soon as it is
+> done. See [Sign-in security](guide:getting-started/sign-in-security#set-up-an-authenticator-app).
 
 ## What Evenbooks sets up for you
 

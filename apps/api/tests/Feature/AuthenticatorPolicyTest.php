@@ -38,7 +38,9 @@ final class AuthenticatorPolicyTest extends TestCase
         $this->settings()->assertJsonPath('authenticator', 'owners_admins');
 
         $this->as($this->member('admin', withAuthenticator: false));
-        $this->getJson('/api/v1/invoices', $this->headers())->assertForbidden()->assertJsonPath('type', 'MfaEnrolmentRequired');
+        // The refusal names the rule, so the screen can tell a new owner why they are asked (owners and admins).
+        $this->getJson('/api/v1/invoices', $this->headers())->assertForbidden()->assertJsonPath('type', 'MfaEnrolmentRequired')
+            ->assertJsonPath('policy', 'owners_admins');
 
         $this->as($this->member('bookkeeper', withAuthenticator: false));
         $this->getJson('/api/v1/invoices', $this->headers())->assertOk();
@@ -56,7 +58,8 @@ final class AuthenticatorPolicyTest extends TestCase
         $this->as($this->member('bookkeeper', withAuthenticator: false));
         $this->getJson('/api/v1/invoices', $this->headers())->assertForbidden()
             ->assertJsonPath('type', 'MfaEnrolmentRequired')
-            ->assertJsonPath('message', 'Set up an authenticator app to work in this company: it asks everyone to use one.');
+            ->assertJsonPath('message', 'Set up an authenticator app to work in this company: it asks everyone to use one.')
+            ->assertJsonPath('policy', 'everyone');
     }
 
     public function test_nobody_must_when_it_is_optional(): void

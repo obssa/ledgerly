@@ -65,8 +65,10 @@ final class MfaController extends Controller
     public function recoveryCodes(Request $request): JsonResponse
     {
         $user = $this->reauthenticate($request);
+        $codes = $this->mfa->newRecoveryCodes($user);
+        Log::info('mfa.recovery_codes_replaced', ['user_id' => $user->getKey()]);   // who, never the codes (S10)
 
-        return response()->json(['recovery_codes' => $this->mfa->newRecoveryCodes($user)]);
+        return response()->json(['recovery_codes' => $codes]);
     }
 
     public function disable(Request $request): JsonResponse

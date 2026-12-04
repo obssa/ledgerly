@@ -27,8 +27,12 @@ requires one for you. Anyone who is not required can still turn one on.
 
 > [!IMPORTANT]
 > If a company requires an authenticator app for your role and you have not set one up, its books stay closed to you.
-> Evenbooks takes you to this page with the message **One more step**. Set the app up and the books open straight away.
-> Your password stays the same.
+> Evenbooks takes you to this page with the message **One more step**. It says which rule asks for it (owners and
+> admins, or everyone), what to do, and that it takes about two minutes. Set the app up and the books open straight
+> away. Your password stays the same.
+>
+> This is what a new owner sees right after creating a company: every new company starts with the rule that owners and
+> admins must use an authenticator app.
 
 ## Set up an authenticator app
 
@@ -39,12 +43,27 @@ You need an authenticator app on your phone. Most phones offer several free ones
    Type the key shown under the code into the app instead.
 3. **2. Type the code it shows**: type the six digits the app now shows for Evenbooks into **Six-digit code**.
 4. Click **Turn on**. The page says **Your authenticator app is set up.**
-5. Under **Save your recovery codes**, write down, print or store the ten codes in a password manager.
+5. Under **Save your recovery codes**, keep the ten codes: click **Copy codes** to paste them into a password manager,
+   or **Download as a text file**, or write them down.
 6. Click **I have saved them**.
 
 > [!WARNING]
 > The recovery codes are shown only once. Each one signs you in once if you lose your phone. Keep them somewhere safe
 > and away from your phone; without the app or a recovery code you cannot sign in.
+
+## Get new recovery codes
+
+Used some of your recovery codes, lost the list, or think someone else saw it? Get ten new ones. This needs a code from
+your authenticator app, so do it while you still have your phone.
+
+1. Under **Authenticator app**, click **Get new recovery codes**.
+2. Enter your **Password** and a **Code from the app**.
+3. Click **Get new recovery codes**.
+4. The page says **You have ten new recovery codes. Your old ones no longer work.** Copy, download or write down the
+   new codes: they are shown only now.
+
+> [!WARNING]
+> Your old recovery codes stop working as soon as the new ones are made, including any you have not used yet.
 
 ## Sign in with a code
 
@@ -52,6 +71,8 @@ From now on, after your email and password, the **Enter your code** page asks fo
 for Evenbooks. The code changes every 30 seconds; type the one showing now and click **Sign in**.
 
 If you have lost your phone, type one of your recovery codes in the same box. Each recovery code works only once.
+Lost your recovery codes too? Click **Get help** on the same page (see
+[Troubleshooting](guide:help/troubleshooting#still-stuck)).
 
 If you wait too long on this page, it says **This sign-in has expired**. Click **Back to sign in** and enter your
 password again.
@@ -91,6 +112,12 @@ when it **Signed in** and when it was **Last active**. The device you are using 
 > [!TIP]
 > Don't recognise a device? Sign it out, then change your password straight away. If you used a shared or public
 > computer, use **Sign out everywhere** when you are done.
+
+## In the demo
+
+The demo accounts are shared by every visitor, so in the demo this page offers no password change, authenticator app,
+sign-out everywhere or list of devices: it says **Not available in the demo** instead. With your own account, they are
+all here.
 
 ## Automatic sign-out
 

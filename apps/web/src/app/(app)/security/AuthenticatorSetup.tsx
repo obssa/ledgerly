@@ -3,6 +3,7 @@
 import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { beginAuthenticator, confirmAuthenticator } from "@/app/(auth)/actions";
+import { RecoveryCodeList } from "./RecoveryCodes";
 
 /**
  * Three steps on one screen: start, scan the QR code and type the first code, then the recovery codes, which
@@ -20,12 +21,10 @@ export function AuthenticatorSetup() {
         </p>
         <h2 className="mt-5 text-[17px] font-bold">Save your recovery codes</h2>
         <p className="mt-1.5 text-sm text-muted">
-          Each code signs you in once if you lose your phone. They are shown only now: print them or keep them in a
-          password manager.
+          Each code signs you in once if you lose your phone. They are shown only now: print them, download them or keep
+          them in a password manager. You can get new ones here later.
         </p>
-        <ul className="num mt-4 grid max-w-[360px] grid-cols-2 gap-x-8 gap-y-1.5 rounded-xl border border-line bg-[#f7faf8] p-4 text-[15px] font-semibold">
-          {result.recoveryCodes.map((code) => <li key={code}>{code}</li>)}
-        </ul>
+        <RecoveryCodeList codes={result.recoveryCodes} />
         {/* A whole page load, not a move inside the app: the app's router may still hold the overview from before, when
             it sent this person here to set up the app (the journey test stayed on this page, 2 and 3 Dec 2026, while
             the server had already drawn the overview). Loading afresh reads the session as it is now. */}

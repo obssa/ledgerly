@@ -34,7 +34,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
     <>
       <PageTitle
        
-        title="Sales and invoices"
+        title="Invoices"
         actions={<Link href="/invoices/new" className="btn btn-primary">+ New invoice</Link>}
       />
       <ListPeriod picked={period.picked} />

@@ -35,7 +35,8 @@ Ethiopia, Bole branch, account 1000123456789, Abyssinia Coffee Export. Quote the
 > [your bank statement](guide:banking/bank-statements) much quicker.
 
 Your [logo](guide:settings/company-profile#add-or-change-the-logo) and company details come from **Settings ›
-Company**. A VAT-registered company's invoices print as **Tax invoice** with its VAT registration number.
+Company**. A VAT-registered company's invoices print as **Tax invoice** with its VAT registration number, whether you
+download the PDF or print the invoice from its page.
 
 ## Send payment reminders automatically
 

@@ -82,30 +82,39 @@ async function withApi<T>(call: (ctx: { token: string; companyId: string }) => P
   }
 }
 
+/** Which of the company's rules asks this person for an authenticator app (AuthenticatorPolicy in the API). */
+export type MfaRule = "owners_admins" | "everyone";
+
 /**
  * Whether the chosen company is waiting for this person to set up an authenticator app (an owner or admin without
- * one). The same request as the frame's date settings, so it costs nothing extra.
+ * one), and under which rule, so the page can say why: null when it is not. The same request as the frame's date
+ * settings, so it costs nothing extra.
  */
-export async function getMfaRequired(): Promise<boolean> {
+export async function getMfaRequired(): Promise<MfaRule | null> {
   await connection();
-  if (isDemoMode()) return false;
+  if (isDemoMode()) return null;
   try {
     await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
-    return false;
+    return null;
   } catch (error) {
-    if (isMfaEnrolment(error)) return true;
-    if (error instanceof ApiError) return false;
+    // The default rule when an older API does not name it.
+    if (isMfaEnrolment(error)) return ((error as ApiError).body as { policy?: string } | null)?.policy === "everyone" ? "everyone" : "owners_admins";
+    if (error instanceof ApiError) return null;
     throw error;
   }
 }
 
-/** Whether the signed-in person has an authenticator app set up. */
+/**
+ * Whether the signed-in person has an authenticator app set up. `demo` also for a shared demo account (demo sign-in):
+ * its password, authenticator and sessions belong to every visitor, and the API refuses to change them.
+ */
 export async function getSecurityStatus(): Promise<{ mfaEnabled: boolean; demo: boolean; requiredBy: string[] }> {
   await connection();
   if (isDemoMode()) return { mfaEnabled: false, demo: true, requiredBy: [] };
+  const { demo } = await getSession();
   const { user, authenticator_required_by } = await withApi(({ token }) => ledgerly.me(token));
   // The companies where it must stay on (their choice in Settings); while there are any it cannot be turned off.
-  return { mfaEnabled: user.mfa_enabled, demo: false, requiredBy: authenticator_required_by ?? [] };
+  return { mfaEnabled: user.mfa_enabled, demo: Boolean(demo), requiredBy: authenticator_required_by ?? [] };
 }
 
 /**
@@ -469,7 +478,9 @@ export interface InvoiceOptions {
   /** The customers for an invoice, the suppliers for a bill. */
   customers: { id: string; name: string; tax_id: string | null; currency: string | null; payment_terms_days: number; payment_terms_id?: string | null; default_account_id?: string | null; price_list_id?: string | null;
     /** 112: what a new document is filled from: their email, billing (or mailing) and delivery addresses. */
-    email?: string | null; address?: Address | null; delivery_address?: Address | null }[];
+    email?: string | null; address?: Address | null; delivery_address?: Address | null;
+    /** A customer exempt from VAT, and why: their new lines start on the VAT exempt rate. */
+    tax_exempt?: boolean; tax_exempt_reason?: string | null }[];
   /** 112: the company's tags in use, to tag a new invoice, bill or expense with. */
   tags?: { id: string; name: string }[];
   /** 109: the Terms list (active terms) and the company's calendar, so the form sets the due date. */
@@ -487,6 +498,8 @@ export interface InvoiceOptions {
   taxRates: { id: string; code: string; name: string; rate: string; kind?: string }[];
   /** 120: false when the company is not registered for VAT: its sales offer no VAT rate. */
   vatRegistered?: boolean;
+  /** False when the member may not approve (post) invoices (or bills, on the bill form): it is saved and sent for approval instead. */
+  canApprove?: boolean;
   currencies: string[];
   baseCurrency: string;
   /** The company's country (ISO code): a contact added on the form is from there until another is picked. */
@@ -538,7 +551,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       demo: true,
     };
   }
-  const { today, calendar, amountsAre, formContent, vatRegistered } = await getCompanyDay();
+  const { today, calendar, amountsAre, formContent, vatRegistered, canApproveInvoices } = await getCompanyDay();
   return withApi(async (ctx) => {
     const [customers, accounts, rates, currencies, numbering, items, warehouses, people, terms] = await Promise.all([
       ledgerly.customers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
@@ -564,6 +577,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
         .filter((r) => r.kind !== "withholding" && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
       vatRegistered,
+      canApprove: canApproveInvoices,
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
@@ -583,7 +597,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
   if (isDemoMode()) {
     return { customers: [], accounts: [], taxRates: demoTaxRates, currencies: ["ETB"], baseCurrency: "ETB", manualNumbers: false, demo: true };
   }
-  const { today, calendar, amountsAre, formContent } = await getCompanyDay();
+  const { today, calendar, amountsAre, formContent, canApproveBills } = await getCompanyDay();
   return withApi(async (ctx) => {
     const [suppliers, accounts, rates, currencies, numbering, items, warehouses, terms] = await Promise.all([
       ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
@@ -596,6 +610,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       formContent,
       tags: await activeTags(ctx),
       customers: suppliers.data.map(supplierOption),
+      canApprove: canApproveBills,
       accounts: accounts.data
         .filter((a) => a.is_active && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
         .map((a) => ({ id: a.id, code: a.code, name: a.name })),
@@ -1850,6 +1865,23 @@ export async function getSavedReport(id: string) {
   }
 }
 export const getMembers = () => statement((ctx) => ledgerly.members(ctx));
+
+/**
+ * Whether the person is still alone in the company (nobody else active or invited), for the overview's "Invite your
+ * team". Null for a role that does not manage the team (the API refuses it the list): the overview then says nothing,
+ * and never sends anyone to "not in your role" for it.
+ */
+export async function getWorksAlone(): Promise<boolean | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    const { data } = await withApi((ctx) => ledgerly.members(ctx), { frame: true });
+    return !data.some((m) => !m.me && m.status !== "deactivated");
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
 export const getFinancialHealth = (q: { from: string; to: string }): Promise<FinancialHealth | null> => statement((ctx) => ledgerly.financialHealth(q, ctx));
 
 /** The profit and loss in columns (by period, customer or tag); null in the demo or when there would be too many columns. */
@@ -1874,7 +1906,10 @@ export interface ShellContext {
   companyName: string;
   companyNote: string;
   userName: string;
+  /** Demo mode: sample data, no API. */
   demo: boolean;
+  /** Signed in with a shared demo account (demo sign-in): what belongs to an account, such as adding a company, is refused. */
+  demoSession: boolean;
   /** Every company the person can switch to, the current one included; archived ones are read-only. */
   companies: { id: string; name: string; archived?: boolean }[];
   companyId: string;
@@ -1904,13 +1939,14 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; missingContact?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; missingContact?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered };
   try {
     // As part of the frame: this runs on every page, the security page included, so it must never send there.
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content, baseCurrency: settings.base_currency, vatRegistered: settings.vat_registered,
+      canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills,
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
   } catch (error) {
@@ -1954,6 +1990,7 @@ export async function getShellContext(): Promise<ShellContext> {
       companyNote: `${demoCompany.city} · ${demoCompany.base_currency} · VAT registered`,
       userName: "Hana Bekele",
       demo: true,
+      demoSession: false,
       companies: [{ id: demoCompany.id, name: demoCompany.trading_name }],
       companyId: demoCompany.id,
       organisationId: null,
@@ -1970,6 +2007,7 @@ export async function getShellContext(): Promise<ShellContext> {
     companyNote: company.base_currency,
     userName: name ?? "",
     demo: false,
+    demoSession: Boolean(demo),
     // Earlier demo companies are not listed in the demo.
     companies: data.filter((c) => !(demo && c.status === "archived")).map((c) => ({ id: c.id, name: c.trading_name ?? c.legal_name, archived: c.status === "archived" })),
     companyId: company.id,

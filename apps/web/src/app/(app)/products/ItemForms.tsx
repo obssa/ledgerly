@@ -2,13 +2,13 @@
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { AccountSelect } from "@/components/QuickAdd";
 import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { AccountOption } from "@/lib/options";
 import type { Item } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
-import { adjustStock, createItem, createWarehouse, saveItem, transferStock, issueStock } from "./actions";
+import { adjustStock, changeWarehouse, createItem, createWarehouse, saveItem, setItemActive, transferStock, issueStock } from "./actions";
 import { todayIn } from "@/lib/dates";
 
 function Message({ state }: { state: FormState | undefined }) {
@@ -94,6 +94,30 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
   );
 }
 
+/**
+ * Archive or restore a product. An archived product leaves the lists and is no longer offered on new documents; the
+ * documents and stock moves it is on keep it. One with stock on hand is not archived (the API refuses too).
+ */
+export function ArchiveItem({ item, onHand }: { item: Item; onHand: boolean }) {
+  const [state, action, pending] = useActionState(setItemActive, undefined);
+  return (
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-col items-end gap-1">
+      <Message state={state} />
+      <input type="hidden" name="id" value={item.id} />
+      <input type="hidden" name="is_active" value={item.is_active ? "false" : "true"} />
+      <button type="submit" className="btn" disabled={pending || (item.is_active && onHand)}>{item.is_active ? "Archive" : "Restore"}</button>
+      {item.is_active && onHand && <p className="max-w-[260px] text-right text-[12px] text-muted">It still has stock on hand: sell, move or adjust it to zero first, then archive it.</p>}
+    </ActionForm>
+  );
+}
+
+/** How stock going out of this product is valued, by its costing (064). */
+export function costingHint(costing: Item["costing"]): string {
+  return costing === "fifo"
+    ? "Stock going out is valued first in, first out: at the cost of the oldest stock on hand"
+    : "Stock going out is valued at the average cost";
+}
+
 /** Opening stock, a count difference, damage: moves stock with a reason and posts its value. */
 export function AdjustStock({ item, warehouses }: { item: Item; warehouses: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(adjustStock, undefined);
@@ -108,7 +132,7 @@ export function AdjustStock({ item, warehouses }: { item: Item; warehouses: { id
         <select className="field" id="warehouse_id" name="warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
       </div>
       <Field name="quantity" label="Quantity (minus to take out)" required invalid={bad("quantity")} />
-      <Field name="unit_cost" label="Unit cost (stock coming in)" invalid={bad("unit_cost")} hint="Stock going out is valued at the average cost" />
+      <Field name="unit_cost" label="Unit cost (stock coming in)" invalid={bad("unit_cost")} hint={costingHint(item.costing)} />
       {item.tracking === "serial" && (
         <Field name="batch" label="Serial numbers" invalid={bad("batch")} hint="One per unit, separated by commas. Going out: empty takes the oldest in stock" />
       )}
@@ -140,9 +164,56 @@ export function NewWarehouse() {
   );
 }
 
-/** Moves stock between warehouses at its average cost; nothing posts to the ledger. */
-export function TransferStock({ items, warehouses }: { items: { id: string; name: string }[]; warehouses: { id: string; name: string }[] }) {
+/**
+ * A warehouse in the Warehouses tab: renamed, or archived and restored, by whoever may change items. One still holding
+ * stock is not archived (the API refuses too): its stock is moved out first.
+ */
+export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { id: string; name: string; is_active: boolean }; holdsStock: boolean; manage: boolean }) {
+  const [renamed, rename, renaming] = useActionState(changeWarehouse, undefined);
+  const [toggled, toggle, toggling] = useActionState(changeWarehouse, undefined);
+  const blocked = warehouse.is_active && holdsStock;
+  return (
+    <li className="border-t border-line py-1.5">
+      <Message state={renamed ?? toggled} />
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span>{warehouse.name}</span>
+        {!warehouse.is_active && <span className="text-muted">archived</span>}
+      </div>
+      {manage && (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-[13px] font-semibold text-brand">Change</summary>
+          <div className="mt-2 grid gap-2">
+            <ActionForm action={rename} state={renamed} pending={renaming} className="flex flex-wrap items-end gap-2" resetOnSuccess={false} draft={false}>
+              <input type="hidden" name="id" value={warehouse.id} />
+              <input className="field min-w-[200px] flex-1" name="name" maxLength={120} defaultValue={warehouse.name} required aria-label={`New name of ${warehouse.name}`} />
+              <button type="submit" className="btn" disabled={renaming}>{renaming ? "Saving…" : "Rename"}</button>
+            </ActionForm>
+            <ActionForm action={toggle} state={toggled} pending={toggling} className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="id" value={warehouse.id} />
+              <input type="hidden" name="is_active" value={warehouse.is_active ? "false" : "true"} />
+              <button type="submit" className="btn" disabled={toggling || blocked}>{warehouse.is_active ? "Archive" : "Restore"}</button>
+              <span className="text-[12px] text-muted">
+                {blocked ? "It still holds stock: move it to another warehouse first." : warehouse.is_active ? "An archived warehouse takes no new stock. Its history is kept." : ""}
+              </span>
+            </ActionForm>
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Moves stock between warehouses at its cost; nothing posts to the ledger. It may leave an archived warehouse that
+ * still holds stock (from), and goes only to an active one (warehouses). 074, 096: a tracked product names the batch or
+ * serial numbers to move, or the first to expire (the oldest) go.
+ */
+export function TransferStock({ items, warehouses, from = warehouses }: {
+  items: { id: string; name: string; tracking?: Item["tracking"] }[]; warehouses: { id: string; name: string }[]; from?: { id: string; name: string }[];
+}) {
   const [state, action, pending] = useActionState(transferStock, undefined);
+  const [picked, setPicked] = useState(items[0]?.id ?? "");
+  const tracking = items.find((i) => i.id === picked)?.tracking ?? "none";
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
@@ -150,11 +221,11 @@ export function TransferStock({ items, warehouses }: { items: { id: string; name
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="t_item">Product</label>
-        <select className="field" id="t_item" name="item_id" required>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
+        <select className="field" id="t_item" name="item_id" required defaultValue={picked} onChange={(e) => setPicked(e.target.value)}>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="t_from">From</label>
-        <select className="field" id="t_from" name="from_warehouse_id" required>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+        <select className={`field ${bad("from_warehouse_id") ? "!border-bad" : ""}`} id="t_from" name="from_warehouse_id" required>{from.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
       </div>
       <div>
         <label className="field-label" htmlFor="t_to">To</label>
@@ -164,6 +235,9 @@ export function TransferStock({ items, warehouses }: { items: { id: string; name
       </div>
       <Field name="quantity" label="Quantity" required invalid={bad("quantity")} />
       <Field name="date" label="Date" type="date" defaultValue={today} required />
+      {tracking === "batch" && <Field name="batch" label="Batch (optional)" invalid={bad("batch")} hint="Empty moves the first to expire" />}
+      {tracking === "serial" && <Field name="batch" label="Serial numbers (optional)" invalid={bad("batch")} hint="One per unit, separated by commas. Empty moves the oldest" />}
+      <Field name="reference" label="Reference (optional)" invalid={bad("reference")} hint="Such as a delivery note number. Empty: Transfer to the warehouse" />
       <button type="submit" className="btn" disabled={pending}>{pending ? "Moving…" : "Move stock"}</button>
     </ActionForm>
   );

@@ -39,12 +39,17 @@ role that cannot see reports, the card says **Profit and loss appears here for r
 
 ## Needs attention
 
-A short list of what to do next, worked out from the books. It shows up to five of these, the most urgent first:
+A short list of what to do next, worked out from the books. For a new company it also lists the setup still to do.
+It shows up to five of these, the most urgent first:
 
 - **Add the company's tax number and phone**: one of them is missing. Both are required and printed on every invoice.
 - **Cash runs short**: the cash forecast goes below zero in the coming weeks, with the lowest balance and its week.
 - ***n* invoices overdue**: how much there is to chase.
 - ***n* bills due this week**: how much there is to pay.
+- **Add your bank accounts**: the company has no bank, mobile money or cash account yet. Shown to those who manage
+  banking. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
+- **Invite your team**: nobody else works in the company yet. Shown to owners and admins. See
+  [Team and roles](guide:settings/team-and-roles).
 - **Reconcile the bank** and **Close the month**: reminders of the regular work.
 
 Click an item to go straight to the page where you deal with it.

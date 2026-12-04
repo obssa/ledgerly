@@ -75,4 +75,36 @@ final class RecurringInvoiceTest extends TestCase
         $this->postJson("/api/v1/invoices/{$c['invoice']}/repeat", ['frequency' => 'monthly', 'next_on' => $today], $hb)->assertNotFound();
         $this->assertNotContains($t['id'], array_column($this->getJson('/api/v1/recurring-invoices', $hb)->assertOk()->json('data'), 'id'));
     }
+
+    /**
+     * An archived company is read-only, so the hourly run passes its templates over (126): they are not even listed as
+     * due, where before each run picked them up and was refused. Another company's template is still made.
+     */
+    public function test_an_archived_company_s_templates_are_never_due(): void
+    {
+        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
+        $todayOf = fn (string $company) => now((string) ($this->owner()->table('companies')->where('id', $company)->value('timezone') ?: 'UTC'))->format('Y-m-d');
+        $made = fn (string $company, string $t) => $this->owner()->table('documents')->where(['company_id' => $company, 'recurring_invoice_id' => $t])->count();
+        $due = fn () => array_column($this->owner()->select('SELECT template_id FROM recurring_invoices_due(?)', ['2099-01-01']), 'template_id');
+
+        $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $owner = $this->lastUser;
+        $hc = ['X-Company-Id' => $c['company']];
+        $tc = $this->postJson("/api/v1/invoices/{$c['invoice']}/repeat", ['frequency' => 'monthly', 'next_on' => $todayOf($c['company']), 'post' => true], $hc)
+            ->assertCreated()->json('id');
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $tb = $this->postJson("/api/v1/invoices/{$b['invoice']}/repeat", ['frequency' => 'monthly', 'next_on' => $todayOf($b['company']), 'post' => true], ['X-Company-Id' => $b['company']])
+            ->assertCreated()->json('id');
+        $this->assertContains($tc, $due());
+
+        $this->actingAs($owner, 'sanctum');
+        $this->postJson('/api/v1/company/archive', ['confirm' => 'Abyssinia Coffee'], $hc)->assertOk();
+        $this->assertNotContains($tc, $due(), 'an archived company template was still due');
+        $this->assertContains($tb, $due());
+
+        Artisan::call('ledgerly:make-recurring-invoices');
+        $this->assertSame(0, $made($c['company'], $tc));
+        $this->assertSame(1, $made($b['company'], $tb));
+        $this->assertTrue((bool) $this->owner()->table('recurring_invoices')->where('id', $tc)->value('is_active'), 'the template itself is kept as it was');
+    }
 }

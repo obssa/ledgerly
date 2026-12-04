@@ -9,7 +9,7 @@ import { AgeingBar, BalanceLine, PairedColumns, type ColumnPoint } from "@/compo
 import { Icon } from "@/components/app-shell/Icon";
 import { demoAccounts, demoKpis } from "@/lib/demo";
 import { ApiError, isDemoMode, type ArAgeing, type BankAccount, type CashForecast, type Kpis } from "@/lib/api";
-import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInvoices, getKpis, getProfitAndLoss } from "@/lib/data";
+import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInvoices, getKpis, getProfitAndLoss, getWorksAlone } from "@/lib/data";
 import { getSession } from "@/lib/session";
 import { parse, toString } from "@/lib/decimal";
 import { formatAmount, formatLongDate, formatMoney } from "@/lib/format";
@@ -55,6 +55,7 @@ export default async function OverviewPage() {
     optional(() => getArAgeing()),
     optional(() => getApAgeing()),
     optional(() => getBankAccounts()),
+    getWorksAlone(),
   ]);
   firstRound?.catch(() => {}); // awaited below; a failure is reported there, not as an unhandled rejection
   // Today, written in the calendar chosen in Settings (Gregorian or Ethiopian), never both.
@@ -75,9 +76,14 @@ export default async function OverviewPage() {
     .slice(0, 6);
 
   const months = lastMonths(todayIso, calendar);
-  const [[kpis, forecast, ar, ap, banks], pnl] = firstRound
+  const [[kpis, forecast, ar, ap, banks, alone], pnl] = firstRound
     ? await Promise.all([firstRound, Promise.all(months.map((m) => optional(() => getProfitAndLoss({ from: m.from, to: m.to }))))])
-    : [[null, null, null, null, null], null];
+    : [[null, null, null, null, null, null], null];
+  // The next useful setup steps for a new company, from what is already loaded: its own money accounts, and its team.
+  const setup = {
+    banks: Boolean(banks?.can.manage) && !(banks?.data ?? []).some((b) => b.is_active && b.kind !== "undeposited_funds"),
+    team: alone === true,
+  };
 
   const currency = kpis?.currency ?? "ETB";
   const columns: ColumnPoint[] | null = pnl && pnl.every(Boolean)
@@ -115,7 +121,7 @@ export default async function OverviewPage() {
               <Empty text="Profit and loss appears here for roles that can see reports." />
             )}
           </Card>
-          <Attention k={kpis} forecast={forecast} overdueCount={kpis?.receivable.overdue_count ?? overdue.length} prefs={{ calendar, dateFormat }} missingContact={missingContact} />
+          <Attention k={kpis} forecast={forecast} overdueCount={kpis?.receivable.overdue_count ?? overdue.length} prefs={{ calendar, dateFormat }} missingContact={missingContact} setup={setup} />
         </div>
       )}
 
@@ -235,8 +241,11 @@ function KeyFigures({ k }: { k: Kpis }) {
   );
 }
 
-/** What needs doing, from the figures already loaded: no extra calls. */
-function Attention({ k, forecast, overdueCount, prefs, missingContact }: { k: Kpis | null; forecast: CashForecast | null; overdueCount: number; prefs: DatePrefs; missingContact?: boolean }) {
+/**
+ * What needs doing, from what is already loaded. For a new company it begins with the setup still to do (the company
+ * setup page points here): its bank accounts, then its team, each offered only to those who can do it.
+ */
+function Attention({ k, forecast, overdueCount, prefs, missingContact, setup }: { k: Kpis | null; forecast: CashForecast | null; overdueCount: number; prefs: DatePrefs; missingContact?: boolean; setup: { banks: boolean; team: boolean } }) {
   const items: { tone: "bad" | "warn" | "good"; title: string; note: string; href: string }[] = [];
   if (missingContact) items.push({ tone: "bad", title: "Add the company's tax number and phone", note: "Required, and printed on every invoice", href: "/settings" });
   const cur = k?.currency ?? "ETB";
@@ -245,6 +254,8 @@ function Attention({ k, forecast, overdueCount, prefs, missingContact }: { k: Kp
   }
   if (overdueCount > 0) items.push({ tone: "bad", title: `${overdueCount} invoice${overdueCount === 1 ? "" : "s"} overdue`, note: k ? `${formatMoney(k.receivable.overdue, cur)} to chase` : "Send reminders or statements", href: "/reports/ar-ageing" });
   if (k && k.payable.due_this_week_count > 0) items.push({ tone: "warn", title: `${k.payable.due_this_week_count} bill${k.payable.due_this_week_count === 1 ? "" : "s"} due this week`, note: `${formatMoney(k.payable.due_this_week, cur)} to pay`, href: "/payments-made/batch" });
+  if (setup.banks) items.push({ tone: "warn", title: "Add your bank accounts", note: "Bank, mobile money and cash, then their opening balances", href: "/banking" });
+  if (setup.team) items.push({ tone: "warn", title: "Invite your team", note: "Your accountant and staff, each with their own role", href: "/settings/team" });
   items.push({ tone: "warn", title: "Reconcile the bank", note: "Match statement lines to the books", href: "/banking" });
   items.push({ tone: "warn", title: "Close the month", note: "Work through the period-end checklist", href: "/close" });
   const dot = { bad: "bg-bad", warn: "bg-[#d97706]", good: "bg-good" } as const;
