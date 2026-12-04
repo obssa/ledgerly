@@ -1,0 +1,139 @@
+---
+title: Payments received
+summary: Record money a customer paid, settle their invoices with it, and handle withholding, bank fees, overpayments and bounced cheques.
+---
+
+When a customer pays, record the payment and say which invoices it settles. The invoices' open balances go down, the
+money appears in the bank, cash or mobile money account it went into, and anything not used stays as the customer's
+credit. The payment also records the tax the customer withheld and any fee the bank kept.
+
+## Before you start
+
+- The invoices must be posted. A draft cannot be paid: see
+  [Create and send invoices](guide:sales/invoices#approve-and-post-an-invoice).
+- Make sure the account the money went into exists in
+  [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
+
+## Receive a payment
+
+1. Go to **Sales › Payments received** and click **+ Receive a payment**. You can also click **Receive payment** on a
+   customer's page or on a posted invoice; the customer is then already chosen.
+2. In **Customer**, choose who paid and click **Show open invoices**.
+3. If the customer owes in more than one currency, choose the **Currency** of this payment.
+4. Fill in the payment (see the table below): at least **Amount received**, **Date**, **Method** and **Received into**.
+5. In **Invoices settled**, type in the **Settle** column how much goes to each invoice, or click **Settle oldest
+   first** to spread it from the oldest invoice.
+6. Check the totals under the table: **Settles**, **Allocated** and **Customer credit**.
+7. Click **Record payment**. The payment opens.
+
+![The payment form for a customer, with the amount, withholding, account and the open invoices to settle](shot:sales-payment-new)
+
+| Field | What to enter |
+| --- | --- |
+| **Amount received (ETB)** | What the customer paid, in the payment's currency. Required. |
+| **Tax withheld by the customer** | The amount on the customer's withholding certificate, if they withheld tax. |
+| **Their certificate number** | Shown once you enter withholding. Keep the certificate: it backs your credit against profit tax. |
+| **Bank fee kept** | A fee the bank or wallet took off the amount. The account receives the amount less the fee. |
+| **Date** | The day the money arrived. |
+| **Method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Card** or **Other**. |
+| **Received into** | The bank, cash or mobile money account. |
+| **Cheque number (cheques only)** | The cheque's number. |
+| **Reference (transfer number)** | The bank or wallet transaction number, to find it later on the statement. |
+| **Rate** | For a foreign-currency payment into an account in the same currency. Empty uses your company's rate for the date. |
+| **Amount received in ETB** | For a foreign-currency payment into an ETB account: what the account actually received. The difference from each invoice's own rate is an exchange gain or loss. |
+
+### How much a payment settles
+
+A payment settles the **amount received plus the tax withheld**. For example,
+an invoice of ETB 52,900.00 settled by a customer who withheld ETB 920.00 and transferred ETB 51,980.00: enter
+**Amount received** 51,980.00 and **Tax withheld by the customer** 920.00, and settle 52,900.00 against the invoice.
+See [Withholding](guide:tax/withholding) for how withholding receivable is used.
+
+> [!IMPORTANT]
+> If the customer has open invoices, fill in the **Settle** column, click **Settle oldest first**, or tick **Settle
+> nothing now: keep it all as the customer's credit**. Left empty, no invoice would be marked as paid, so Evenbooks
+> asks you first.
+
+### Overpayments and advances
+
+What you do not allocate stays as the **Customer credit**. A customer with no open invoice in that currency sees "No
+open invoices": the whole payment becomes their credit. Use it later on the payment's page (below), or pay it back with
+a refund.
+
+## The payment list
+
+**Sales › Payments received** lists every payment, newest first, with the **Date**, **Customer**, **Payment method**,
+**Reference no.**, how many invoices it was **Applied to**, and the **Amount**. A reversed payment is marked
+**Reversed**. Click the date to open a payment.
+
+![The list of payments received with each customer, method, reference and amount](shot:sales-payments-list)
+
+## A payment's page
+
+The page shows the date, method, reference, cheque number, **Tax withheld**, **Bank fee**, and the **Invoices settled**
+with the amount on each. The panels on the right depend on what is left.
+
+![A payment's page with the invoices it settled and the panels to apply or refund what is left](shot:sales-payment-detail)
+
+### Apply credit left on a payment
+
+1. Open the payment. The panel **Not allocated** shows what is left.
+2. Choose the **Invoice** and check the **Amount**.
+3. Click **Apply to the invoice**.
+
+### Pay an overpayment back
+
+1. Open the payment. Under **Pay the credit back**, check the **Amount** (at most what is left).
+2. Choose **Paid from**, **Method** and **Date**, and add a **Reference** or **Cheque number (cheques only)**.
+3. Click **Record refund**. See [Credit notes and refunds](guide:sales/credit-notes-and-refunds#refund-a-customer).
+
+### A cheque bounced
+
+1. Open the cheque payment. Under **The cheque bounced**, enter **Returned by the bank on**.
+2. Enter **The bank's charge**, if any, and a **Reason** such as "Insufficient funds".
+3. Click **Record bounced cheque**.
+
+The payment is reversed on the day the bank returned the cheque, its invoices owe again, and the bank's charge is
+booked to bank charges. The deposit and the bounce both stay on the bank statement. See also
+[Post-dated cheques](guide:banking/post-dated-cheques).
+
+### Reverse a payment
+
+For a transfer that came back, or a payment recorded by mistake:
+
+1. Under **Reverse this payment**, enter the **Date** and the **Reason**.
+2. Click **Reverse payment**.
+
+The entry is reversed and the invoices owe again. A payment that was partly refunded cannot be reversed until the
+refund is reversed.
+
+> [!WARNING]
+> Reversing changes your books and the invoices' balances, and cannot be undone. If the payment was right and only the
+> allocation was wrong, ask your accountant before reversing.
+
+## What happens in your books
+
+| Line | Debit | Credit |
+| --- | --- | --- |
+| The money that arrived, less the bank's fee | Bank, cash or mobile money account | |
+| The bank's fee | Bank charges and payment fees | |
+| Tax the customer withheld | Withholding tax receivable | |
+| Each invoice settled, and any credit left | | Accounts receivable |
+| A foreign-currency payment whose rate moved | Foreign exchange gains and losses (either side) | |
+
+A bounced cheque or reversal posts the opposite entry on its date.
+
+## Who can do what
+
+| Role | Payments received |
+| --- | --- |
+| Owner, Admin, Accountant | Record, apply, refund, reverse and record bounced cheques. |
+| Bookkeeper, Sales | Record payments and apply credit. |
+| Approver, Viewer | See payments. |
+
+## Related
+
+- [Create and send invoices](guide:sales/invoices)
+- [Reconcile](guide:banking/reconcile)
+- [Withholding](guide:tax/withholding)
+- [Statements and reminders](guide:sales/statements-and-reminders)

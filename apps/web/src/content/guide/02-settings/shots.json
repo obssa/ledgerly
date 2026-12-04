@@ -1,0 +1,14 @@
+[
+  { "name": "settings-menu", "path": "/settings", "steps": [{ "hover": "#rail-admin" }, { "wait": 400 }] },
+  { "name": "settings-company", "path": "/settings" },
+  { "name": "settings-accounting", "path": "/settings/accounting" },
+  { "name": "settings-vat", "path": "/settings/accounting", "clip": "fieldset:has(legend:has-text(\"VAT registration\"))" },
+  { "name": "settings-sales", "path": "/settings/sales" },
+  { "name": "settings-terms", "path": "/settings/sales", "clip": "section[aria-label=\"Terms\"]" },
+  { "name": "settings-forms", "path": "/settings/forms" },
+  { "name": "settings-numbering", "path": "/settings/forms", "clip": "section[aria-label=\"Numbering\"]" },
+  { "name": "settings-tracking", "path": "/settings/tracking" },
+  { "name": "settings-team", "path": "/settings/team" },
+  { "name": "settings-audit-log", "path": "/audit" },
+  { "name": "settings-audit-integrity", "path": "/audit?verify=1", "clip": "section[aria-label=\"Integrity\"]" }
+]

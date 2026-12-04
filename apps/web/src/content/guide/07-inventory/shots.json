@@ -1,0 +1,26 @@
+[
+  { "name": "inventory-products-list", "path": "/products" },
+  { "name": "inventory-product-new", "path": "/products/new" },
+  { "name": "inventory-product-detail", "path": "/products", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
+  { "name": "inventory-price-lists", "path": "/products/price-lists" },
+  { "name": "inventory-price-list-detail", "path": "/products/price-lists", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
+  { "name": "inventory-stock-on-hand", "path": "/inventory" },
+  { "name": "inventory-warehouses", "path": "/inventory?tab=warehouses" },
+  { "name": "inventory-move-stock", "path": "/inventory?tab=move" },
+  {
+    "name": "inventory-product-stock", "path": "/products",
+    "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href*='tab=stock']" }]
+  },
+  { "name": "inventory-stock-count", "path": "/inventory/count" },
+  { "name": "inventory-bins", "path": "/inventory/bins" },
+  { "name": "inventory-batches", "path": "/inventory/batches" },
+  {
+    "name": "inventory-product-units", "path": "/products",
+    "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href*='tab=units']" }]
+  },
+  {
+    "name": "inventory-product-assembly", "path": "/products",
+    "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href*='tab=assembly']" }]
+  },
+  { "name": "inventory-bin-card", "path": "/inventory", "steps": [{ "click": "main table a[href*='/inventory/bin-card?'] >> nth=0" }] }
+]

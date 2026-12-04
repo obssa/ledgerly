@@ -1,0 +1,14 @@
+[
+  { "name": "projects-list", "path": "/projects" },
+  { "name": "projects-new", "path": "/projects/new" },
+  { "name": "projects-detail", "path": "/projects", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
+  {
+    "name": "projects-milestones", "path": "/projects",
+    "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href*='tab=milestones']" }]
+  },
+  {
+    "name": "projects-project-time", "path": "/projects",
+    "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href*='tab=time']" }]
+  },
+  { "name": "projects-timesheets", "path": "/time" }
+]

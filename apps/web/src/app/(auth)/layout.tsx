@@ -1,3 +1,4 @@
+import Link from "@/components/Link";
 import { BRAND, TAGLINE } from "@/lib/brand";
 
 /** Signed-out pages: sign in and create an account, under the logo and the tagline. */
@@ -14,6 +15,9 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
         </div>
         <p className="-mt-3 mb-6 text-center text-[14px] font-medium text-muted">{TAGLINE}</p>
         <main className="rounded-2xl border border-line bg-surface p-7 shadow-[0_1px_2px_rgba(14,26,23,0.04),0_12px_32px_rgba(12,36,32,0.06)]">{children}</main>
+        <p className="mt-5 text-center text-[13.5px] text-muted">
+          New to Evenbooks? <Link href="/guide" className="font-semibold text-brand hover:underline">Read the user guide</Link>
+        </p>
       </div>
     </div>
   );

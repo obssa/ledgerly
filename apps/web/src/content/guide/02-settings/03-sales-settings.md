@@ -1,0 +1,111 @@
+---
+title: Sales settings
+summary: How your invoices look, how customers pay you, automatic payment reminders, interest on late payment and payment terms.
+---
+
+**Settings › Sales** decides what customers see on an invoice and what happens when they pay late: the invoice's accent
+colour, the payment details printed on it, a footer line, automatic reminders and interest on late payment. It also
+holds the **Terms** list (Net 30, Due end of month), which sets the due dates of both invoices and bills.
+
+## Before you start
+
+- Only an **owner** or **admin** can change these settings. Everyone else can read them.
+- To fill in the payment details in one click, first add your bank or mobile money account, with its details, under
+  **Banking**. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
+
+![The Sales settings page with the invoice template, payment reminders and interest on late payment](shot:settings-sales)
+
+## Set up your invoices
+
+Under **Invoices on paper and as PDF files**:
+
+1. **Accent colour**: click the colour box and choose the colour of the headings on your invoices, for example your
+   brand's colour.
+2. **How to pay (bank, account, reference)**: type how customers should pay you. Under the box, **Use an account of
+   yours** lists your bank and mobile money accounts that have their details; click one to fill the box with its bank,
+   branch, account number and your company's name. You can edit the text afterwards.
+3. **Footer line**: a line at the foot of every invoice, for example "Thank you for your business".
+4. Click **Save sales settings**.
+
+For example, choosing a Commercial Bank of Ethiopia account fills the box with something like: "Commercial Bank of
+Ethiopia, Bole branch, account 1000123456789, Abyssinia Coffee Export. Quote the invoice number."
+
+> [!TIP]
+> Ask customers to quote the invoice number when they pay. It makes matching their payment in
+> [your bank statement](guide:banking/bank-statements) much quicker.
+
+Your [logo](guide:settings/company-profile#add-or-change-the-logo) and company details come from **Settings ›
+Company**. A VAT-registered company's invoices print as **Tax invoice** with its VAT registration number.
+
+## Send payment reminders automatically
+
+Evenbooks can email a customer when an invoice is overdue and something is still owed.
+
+1. Under **Payment reminders**, tick **Send reminders automatically**.
+2. In **Days after the due date**, enter up to three numbers separated by commas, for example `7, 30`. Each number is
+   between 1 and 365.
+3. Click **Save sales settings**.
+
+With `7, 30`, a customer receives one reminder 7 days after the due date and another 30 days after it, if the invoice
+is still not fully paid. Each step goes once per invoice. A reminder goes to the email address on the customer, so a customer without one gets none.
+
+You can also send a reminder by hand from an invoice, or send statements. See
+[Statements and reminders](guide:sales/statements-and-reminders).
+
+## Interest on late payment
+
+Under **Interest on late payment**, set simple interest a year on what an overdue invoice still owes:
+
+1. **Rate, % a year**: for example `12`. Leave it empty to charge none.
+2. **Income account**: the income account the interest goes to, for example an "Other income" account.
+3. Click **Save sales settings**.
+
+Evenbooks never charges interest by itself. Once a rate is set, an overdue invoice shows an **Interest on late
+payment** box with the days late, the amount still owed and the interest it comes to. Clicking **Charge interest** there
+puts the interest on a new draft invoice to the same customer, in the same currency and with no tax. Nothing is posted
+until that draft is approved like any other invoice: then it debits Accounts receivable and credits the income account
+you chose here.
+
+## Payment terms
+
+A term sets the due date of an invoice or bill from its date. Every company starts with **Due on receipt**, **Net 15**,
+**Net 30**, **Net 60** and **Due end of month**. You choose a term on each customer and supplier, and the due date can
+still be changed on any document.
+
+![The Terms list with each term's name and when it falls due](shot:settings-terms)
+
+### Add a term
+
+1. In the **Terms** card, go to **Add a term** at the end of the list.
+2. Type the **Name**, for example "Net 45".
+3. Under **Due**, choose how it works:
+   - **In a number of days**: enter the **Days** after the document's date.
+   - **On a day of the month**: choose the **Day** (1 to 30, or **Last day of the month**). In **Next month if dated
+     within (days)**, enter how close to that day a document can be dated and still fall due this month; closer than
+     that and it falls due the month after.
+4. Click **Add term**.
+
+For example, a term due on day 10 with **Next month if dated within (days)** at 5: an invoice dated 3 March is due on
+10 March; one dated 7 March is due on 10 April, because 7 March is within 5 days of 10 March. A document dated after
+the day (12 March) is always due the next month.
+
+### Change or turn off a term
+
+1. Change the term's fields in its box.
+2. To stop it being offered, untick **In use (turned off, it stays on the documents that have it)**.
+3. Click **Save**.
+
+A term is never deleted. Turned off, it stays on the customers, suppliers and documents that already have it, but new
+ones cannot choose it.
+
+## What is recorded
+
+Changes to the sales settings are recorded in the [audit log](guide:settings/audit-log) with their values before and
+after.
+
+## Related
+
+- [Invoices](guide:sales/invoices)
+- [Statements and reminders](guide:sales/statements-and-reminders)
+- [Customers](guide:sales/customers)
+- [Forms and numbering](guide:settings/forms-and-numbering)

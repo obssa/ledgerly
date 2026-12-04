@@ -1,0 +1,123 @@
+---
+title: Close the books
+summary: Work through the month-end checklist, lock a period so nothing changes in it, and close the fiscal year.
+---
+
+Closing the books protects figures you have finished with. Once a period is closed, nothing can be posted, edited or
+voided on or before its last day, so the reports you sent your bank, your board or the tax authority stay exactly as
+they were. At the end of the fiscal year, the year-end close moves the year's profit or loss into retained earnings and
+opens the next year.
+
+## Before you start
+
+- Closing a period and closing the year need an accountant, owner or admin.
+- Reopening a period or a year, posting audit adjustments and signing the audit off are for an owner or admin only.
+- While a period is open, posted invoices and other documents can still be edited, with every edit kept in their
+  history. Once it is closed, only an owner or admin can correct a document dated in it, and that correction is
+  recorded in the audit log.
+
+## Run the month-end checklist
+
+1. Go to **Accounting › Close the books**.
+2. In **Period ends on**, enter the last day of the period, such as `30 Nov 2026`. It starts on the end of last month.
+3. Click **Check**. Beside the button, the page says how far the books are closed already.
+4. Work down the checklist under **Before closing through**. Each item is marked **Done** or **To do**, with a line
+   saying what is left. Click **Open** beside an item to go where it is fixed.
+
+![The Close the books page with the month-end checklist and the year-end card](shot:accounting-close)
+
+| Checklist item | Done when |
+| --- | --- |
+| **Bank and wallet accounts reconciled** | Every bank and wallet account with entries is reconciled through the period end. The ones behind are listed with how far they are reconciled |
+| **Statement lines reviewed** | No imported bank statement line is still waiting to be matched or categorised |
+| **Stock valued** | Stock on hand agrees with the inventory account |
+| **Documents of the period posted** | No draft or unapproved document is dated in the period |
+| **Manual journals decided** | No manual journal of the period is waiting for approval |
+| **Depreciation posted** | Depreciation is posted through the period end |
+| **Receipts banked** | Nothing received is left waiting to be banked |
+| **Books balance** | Debits and credits agree on the trial balance |
+
+The checklist informs the close; it does not block it. A good month end also includes posting any accruals and
+recurring journals, revaluing foreign balances (see
+[Currencies and revaluation](guide:accounting/currencies-and-revaluation)) and working through the
+[review queue](guide:accounting/review-queue).
+
+## Close the period
+
+1. Under the checklist, read the note: nothing can be posted on or before the date once the books are closed.
+2. Click **Close the books through** and the date.
+
+If items are still **To do**, you can close anyway: the open items are kept in the record of the close, in the audit
+log, so anyone can later see what was outstanding.
+
+You can also move the lock date under **Settings › Accounting**, in **Closed periods**: type the date in **Close the
+books up to** and click **Save lock date**.
+
+> [!WARNING]
+> After the close, nothing dated on or before that day can be posted, edited or voided, including the recurring
+> journals and depreciation runs that fall in it. Only an owner or admin can make an exception, as described below.
+> Check the date before you click.
+
+## Reopen a closed period
+
+Only an owner or admin can reopen, and must say why.
+
+1. Go to **Settings › Accounting** and find **Closed periods**.
+2. To move the lock back, enter an earlier date in **Close the books up to**. To open every period, tick **Reopen every
+   period**.
+3. In **Reason (needed to reopen)**, say why.
+4. Click **Save lock date**.
+
+The change and the reason are recorded in the audit log. See [Accounting settings](guide:settings/accounting-settings).
+
+## Close the fiscal year
+
+When a fiscal year has ended, the **Year-end** card lists your fiscal years, each **Open**, **Closed** or **Reopened**,
+and offers to close the earliest open year that has ended.
+
+1. Run the checklist for the year's last day and post your last adjustments.
+2. In the **Year-end** card, read **Close the year to** and its date. It shows the year's **Profit** or **Loss** and
+   how many income and expense accounts it comes from.
+3. Click **Close the year to** and the date.
+
+**What it posts:** one closing entry dated the last day of the year. It brings every income and expense account to zero
+and puts the year's profit (a credit) or loss (a debit) on Retained earnings. The books are locked through that day,
+and the next year opens. Your profit and loss for the new year starts from zero; the balance sheet carries on.
+
+## Audit adjustments
+
+Your auditor may find adjustments after the year is closed. The latest closed year stays open for them until the audit
+is signed off.
+
+1. In the **Year-end** card, click **Audit adjustments** beside the closed year.
+2. The page shows the **Adjusted trial balance**: each account's **Unadjusted** balance, the **Adjustments** and the
+   **Adjusted** balance, before the close. Debits show as they are; credits in brackets.
+3. Under **Post an adjustment**, enter a **Memo** with the auditor's reference (such as "AJE 3: audit fee accrued") and
+   the balanced lines, then click **Post adjustment**.
+
+The adjustment is dated the year's last day. The year stays closed: its closing entry is posted again with the
+adjustment in it, so retained earnings stay right.
+
+When the auditor has signed off, tick the box under **Sign the audit off** and click **Sign the audit off**. The year
+then takes no more adjustments and can no longer be reopened; anything found later is corrected in the next year. The
+year shows **Audit signed off**.
+
+## Reopen a closed year
+
+Until its audit is signed off, an owner or admin can reopen the latest closed year.
+
+1. In the **Year-end** card, under **Reopen the year to**, type **Why reopen it**.
+2. Click **Reopen the year**.
+
+Its closing entry is reversed and its periods open again. Close it again when the corrections are made.
+
+> [!NOTE]
+> Only one year at a time can be closed or reopened: the earliest open year is the next to close, and the latest
+> closed year is the only one that can reopen.
+
+## Related
+
+- [After you import](guide:moving-your-books/after-you-import)
+- [Reconcile](guide:banking/reconcile)
+- [Fixed assets](guide:accounting/fixed-assets)
+- [Financial statements](guide:reports/financial-statements)

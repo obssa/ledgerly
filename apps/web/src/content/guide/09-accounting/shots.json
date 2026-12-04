@@ -1,0 +1,23 @@
+[
+  { "name": "accounting-chart-of-accounts", "path": "/accounts" },
+  { "name": "accounting-account-detail", "path": "/accounts", "steps": [{ "click": "main table a:has-text(\"Accounts receivable\")" }] },
+  { "name": "accounting-industry-accounts", "path": "/accounts/industry" },
+  { "name": "accounting-journal-list", "path": "/journal" },
+  { "name": "accounting-journal-new", "path": "/journal/new" },
+  { "name": "accounting-journal-request", "path": "/journal", "steps": [{ "click": "main section[aria-label=\"Waiting for approval\"] tbody tr a >> nth=0" }] },
+  { "name": "accounting-journal-entry", "path": "/journal", "steps": [{ "click": "main section[aria-label=\"Entries\"] tbody tr a >> nth=0" }] },
+  { "name": "accounting-recurring-list", "path": "/journal/recurring" },
+  { "name": "accounting-recurring-detail", "path": "/journal/recurring", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
+  { "name": "accounting-review-queue", "path": "/journal/review" },
+  { "name": "accounting-fixed-assets", "path": "/fixed-assets" },
+  { "name": "accounting-fixed-asset-new", "path": "/fixed-assets/new" },
+  { "name": "accounting-fixed-asset-detail", "path": "/fixed-assets", "steps": [{ "click": "main section[aria-label=\"Register\"] tbody tr a >> nth=0" }] },
+  { "name": "accounting-leases", "path": "/leases" },
+  { "name": "accounting-lease-detail", "path": "/leases", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
+  { "name": "accounting-currencies", "path": "/settings/accounting", "clip": "section[aria-label=\"Currencies\"]" },
+  { "name": "accounting-revaluation", "path": "/revaluation", "steps": [{ "click": "main button:has-text(\"Preview\")" }, { "fill": ["#rate_USD", "128.45"] }, { "click": "main button:has-text(\"Preview\")" }] },
+  { "name": "accounting-tags", "path": "/tags" },
+  { "name": "accounting-budgets", "path": "/budgets" },
+  { "name": "accounting-budget-grid", "path": "/budgets", "steps": [{ "click": "main section[aria-label=\"Budgets\"] tbody tr a >> nth=0" }] },
+  { "name": "accounting-close", "path": "/close" }
+]

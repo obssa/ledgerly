@@ -1,0 +1,117 @@
+---
+title: Find your way around
+summary: The main menu, the tabs of each section, the search, the New menu, the company switcher and your own menu.
+---
+
+Every page in Evenbooks has the same frame: the main menu down the left side, a bar across the top, and under it the
+tabs of the section you are working in. Once you know these, you can reach any page in two clicks, or with the
+keyboard alone.
+
+## The main menu
+
+On a laptop or a larger screen, the main menu is a narrow dark strip on the left. Each section has an icon with its
+name under it:
+
+| Section | What is in it |
+| --- | --- |
+| **Overview** | Where the business stands today. See [The overview](guide:getting-started/the-overview). |
+| **Sales** | Customers, quotes, sales orders, delivery notes, invoices, cash sales, payments received, credit notes, refunds and statements. |
+| **Purchases** | Suppliers, requisitions, purchase orders, goods received, bills, supplier credits, payments made, expenses and expense claims. |
+| **Banking** | Bank, cash and mobile money accounts, bank rules and post-dated cheques. |
+| **Inventory** | Products and services, price lists, stock on hand, bins, stock counts, batches and the bin card. |
+| **Projects** | Projects and timesheets. |
+| **Accounting** | The chart of accounts, journal entries, fixed assets, leases, revaluation, opening balances, closing the books, tags and budgets. |
+| **Tax** | The tax centre, withholding and tax depreciation. |
+| **Reports** | Financial statements, ledgers, ageing, cash forecast and saved reports. |
+| **Settings** | At the foot of the strip: the company, accounting, sales, forms, tracking, plan, team, sign-in security, import and the audit log. |
+
+Anything marked **Soon**, such as **Payroll** and the **E-invoicing** page under **Tax**, is still to come.
+
+### Open a page from the menu
+
+1. Point at a section in the menu. A card slides out beside it with the section's pages. The pages you use every day
+   are listed first; the rest are under **More**.
+2. Click the page you want.
+
+Clicking the section's name itself opens its first page, for example **Sales** opens **Customers**.
+
+![The main menu with the Sales card open beside it, listing the Sales pages](shot:getting-started-menu-card)
+
+> [!TIP]
+> With the keyboard: move to a section with <kbd>Tab</kbd>, press <kbd>→</kbd> or <kbd>Space</kbd> to open its card,
+> move through the pages with <kbd>↑</kbd> and <kbd>↓</kbd>, press <kbd>Enter</kbd> to open one and <kbd>Esc</kbd> to
+> close the card.
+
+## Tabs and the breadcrumb
+
+Under the top bar, the pages of the section you are in are shown as tabs. From **Invoices** you can go straight to
+**Payments received** or **Credit notes** without going back to the menu. When there are more tabs than fit, arrows
+appear at the ends of the row.
+
+Above each page's title, the breadcrumb says where you are, for example **Sales › Invoices**. On a page deeper down,
+such as one invoice, the part before is a link back to the list.
+
+## Search or jump to any page
+
+The search box in the top bar opens any page or form by name, and finds customers, suppliers and products.
+
+1. Click **Search or jump to…**, or press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) on any page.
+2. Type a few letters: "trial", "vat", "new bill", or a customer's name.
+3. Move through the results with <kbd>↑</kbd> and <kbd>↓</kbd> and press <kbd>Enter</kbd>, or click a result.
+
+Before you type, the box suggests the pages people open most. As you type, it lists matching pages, the forms that
+create something (**New invoice**, **New bill**) and four searches: **Find customers**, **Find suppliers**, **Find
+products** and **Search the journal**, each opening that list already filtered by what you typed. Press <kbd>Esc</kbd>
+to close the box.
+
+![The search box open with "invoice" typed and the matching pages and forms listed](shot:getting-started-search)
+
+## Create anything with New
+
+The green **New** button in the top bar is a shortcut to every form.
+
+1. Click **New**, or press <kbd>N</kbd> on any page (when you are not typing in a field).
+2. Pick what to create. The four used most are large tiles at the top: **Invoice**, **Payment received**, **Bill** and
+   **Expense**. The rest are grouped under **Sales**, **Purchases** and **Accounting**.
+
+Opening a form creates nothing: the document is saved only when you save it on the form.
+
+![The New menu with the four most used forms as tiles and the others grouped by area](shot:getting-started-new-menu)
+
+## Switch company
+
+The company you are working in is named at the top left of the bar, with its currency under the name.
+
+1. Click the company's name.
+2. Under **Switch to**, click another company.
+
+The new company's overview opens; you stay signed in. A company that has been archived is listed under **Archived**,
+marked **read-only**: you can still open, read and export its books. To add a company, click **+ Add a company** (see
+[Set up your company](guide:getting-started/set-up-your-company#add-another-company)).
+
+## Your own menu
+
+Click your name or initials at the top right for:
+
+- **Sign-in security**: your password, authenticator app and signed-in devices.
+- **Company settings**: the company's profile and settings.
+- **User guide**: this guide, in a new tab.
+- **Sign out**.
+
+## On a phone or tablet
+
+On a smaller screen the main menu folds away. Tap the menu button at the top left to open it from the side. Each section
+is a row: tap its name to open its first page, or the arrow beside it to show its pages. The company switcher is at the
+top of this menu. Tap outside the menu, or press <kbd>Esc</kbd>, to close it.
+
+## Notices at the top of the page
+
+Sometimes a line appears above the page's title for the whole company, for example when the free trial ends within a
+week, a payment for Evenbooks is overdue, or the books are read-only. See
+[Plan and billing](guide:settings/plan-and-billing).
+
+## Related
+
+- [The overview](guide:getting-started/the-overview)
+- [Keyboard shortcuts](guide:help/keyboard-shortcuts)
+- [Company profile](guide:settings/company-profile)

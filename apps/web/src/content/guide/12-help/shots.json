@@ -1,0 +1,4 @@
+[
+  { "name": "help-command-palette", "path": "/", "steps": [{ "press": "Control+K" }, { "fill": ["dialog[aria-label=\"Search Evenbooks\"] input", "vat"] }] },
+  { "name": "help-new-menu", "path": "/", "steps": [{ "press": "n" }] }
+]

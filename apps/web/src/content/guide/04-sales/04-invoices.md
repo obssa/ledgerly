@@ -1,0 +1,216 @@
+---
+title: Create and send invoices
+summary: Bill a customer, approve the invoice into your books, send it by email or WhatsApp, and put mistakes right.
+---
+
+An invoice asks a customer to pay for goods or work you have delivered. While it is a draft it changes nothing; when it
+is approved it posts to your books and the customer owes the amount until they pay. This page covers the whole life of
+an invoice, from the first line to a bad debt.
+
+## Before you start
+
+- [Add the customer](guide:sales/customers), or add one from the form with **+ Add new**.
+- Add your [products and services](guide:inventory/products-and-services) so each line fills in its price and income
+  account.
+- Check what prints on your invoices (logo, payment details, footer) in [Sales settings](guide:settings/sales-settings),
+  and how they are numbered in [Forms and numbering](guide:settings/forms-and-numbering).
+
+## The life of an invoice
+
+| Status | What it means |
+| --- | --- |
+| **Draft** | Saved, nothing in the books. Change anything, as often as you need. |
+| **Awaiting approval** | Someone who cannot post sent it for approval. It waits for an approver. |
+| **Due in 30 days**, **Due today** | Posted and not paid yet. |
+| **Overdue 12 days** | Posted, past its due date and still owed. |
+| **Partially paid** | Part of it is paid; the rest is still owed. |
+| **Paid** | Nothing is left to pay. |
+| **Void** | Cancelled with a reason. It no longer counts in the books; its number is kept. |
+
+## The invoice list
+
+Go to **Sales › Invoices** (the page is titled **Sales and invoices**). Each row shows the **Date**, **No.**,
+**Customer**, **Due date**, **Amount**, **Open balance** and **Status**. The
+list shows all dates; choose a period at the top to narrow it, and use **Newer** and **Older** under the list to page
+through.
+
+![The invoice list with posted, paid, overdue and draft invoices](shot:sales-invoices-list)
+
+## Create an invoice
+
+1. Go to **Sales › Invoices** and click **+ New invoice**. You can also click **New** at the top of any page and choose
+   **Invoice**, or **New invoice** on a customer's page.
+2. In **Customer**, choose the customer. Their email, billing address, terms and usual currency fill in.
+3. Check the **Invoice date**, the **Terms** and the **Due date** that the terms work out.
+4. Add a line: choose the **Product/service**, check the **Description**, then enter the **Qty** and **Unit price** and
+   choose the **Tax**, for example VAT 15%. Click **+ Add line** for each further line, and **×** to remove one.
+5. Add a **Message on invoice** if you want one printed, for example your thanks or a delivery note.
+6. Check the **Totals** card: **Subtotal**, **Tax** and **Total**.
+7. Click **Save draft** to keep it as a draft, or **Save and approve** to post it now.
+
+![A new invoice with the customer, dates and a line of roasted coffee filled in](shot:sales-invoice-new)
+
+> [!TIP]
+> Open **What this posts to the books** at the bottom of the form to see the entry before you save it: Accounts
+> receivable, income by account and tax payable.
+
+If **Save and approve** cannot post the invoice (your role cannot approve, it is above the approval limit, the period
+is closed), the draft is still saved, and its page says so. Click **Approve and post** there to see the reason.
+
+## The invoice form
+
+| Field | What to enter |
+| --- | --- |
+| **Customer** | Who you are billing. The line under it shows their TIN and usual terms. |
+| **Customer email** | Where the invoice is emailed. Separate several addresses with a comma. **Cc** and **Bcc** appear when turned on in Customize. |
+| **Billing address** | Filled from the customer; change it for this invoice only if needed. |
+| **Ship to**, **Ship via**, **Shipping date**, **Tracking no.** | Shown when shipping is turned on in Customize. |
+| **Invoice no.** | The next number in the sequence, for example `INV-0042`. You can type your own when your company allows custom numbers; if you number from a book, type it. Each number is used once. |
+| **Invoice date** | The date of the sale. It decides the VAT period. |
+| **Terms** | Sets the due date from the invoice date. **Terms list** opens the terms in Settings. |
+| **Due date** | Worked out from the terms; you can change it. |
+| **Currency** | ETB, or another currency your company uses. For a foreign currency, **Exchange rate** shows your rate for the date; type the rate you agreed if it differs. |
+| **Salesperson** | Optional: the person who made the sale, for sales reports. |
+| **Goods leave from** | The warehouse, shown when a line is a stock product. |
+| **Amounts are** | **Exclusive of tax** (tax is added to the prices), **Inclusive of tax** (prices include it), or **Out of scope of tax** (no tax on any line and left off the VAT return). |
+| **Class**, **Location**, custom fields | Shown when your company tracks them. See [Tracking](guide:settings/tracking). |
+| **Message on invoice** | Printed on the invoice. |
+| **Message on statement** | What the customer's statement says for this invoice. |
+| **Tags**, **Attachments** | Tags for your own analysis; files (PDF, PNG, JPEG or WebP, up to 10 MB each) sent once the invoice is saved. |
+
+The link **Customize this form** at the top opens [Forms and numbering](guide:settings/forms-and-numbering), where you
+choose which of these fields the form shows.
+
+### Discount and deposit
+
+When turned on in Customize, the **Totals** card also offers:
+
+- **Discount percent** or **Discount value**: a discount on the whole invoice before tax. The card then shows the
+  **Taxable subtotal**.
+- **Deposit**: money the customer paid with the order. Choose where it went in **Deposit received into**. When the
+  invoice is approved, the deposit is recorded as a payment and applied to it, and the **Balance due** is the rest.
+
+### VAT and your registration
+
+If your company is not registered for VAT, the **Tax** list offers no VAT rate and the form says so, and an invoice
+with a VAT rate is refused. The PDF of an invoice from a registered company is titled **Tax invoice** and shows your VAT
+number; otherwise it is titled **Invoice**. The registration is
+set in [Accounting settings](guide:settings/accounting-settings). See also [VAT](guide:tax/vat).
+
+## Approve and post an invoice
+
+1. Open the draft from **Sales › Invoices**.
+2. Click **Approve and post**.
+
+![A draft invoice with the Approve and post button and the Fix a mistake card](shot:sales-invoice-draft)
+
+If your role can write invoices but not post them, you see **Send for approval** instead. The invoice becomes
+**Awaiting approval** until an approver (or an owner, admin or accountant) opens it and clicks **Approve and post**.
+
+Your company may also set an approval limit under **Approval**, **Invoices above** in
+[Accounting settings](guide:settings/accounting-settings). An invoice above that amount cannot be approved by the
+person who created it: someone else must approve it.
+
+When the invoice would take the customer over their credit limit, a yellow message says so. It is a warning only: the
+invoice still posts.
+
+## Send an invoice
+
+Open a posted invoice. The panels on the right let you send it.
+
+![A posted invoice with its lines, totals, and the send, payment and history panels](shot:sales-invoice-detail)
+
+### By email
+
+1. Under **Send to the customer**, type a **Message (optional)**.
+2. Click **Email the invoice**.
+
+The email goes to the invoice's **Customer email** (or the customer's email), with **Cc** and **Bcc**, and carries the
+lines, the totals and the invoice as a PDF. Replies go to your company's email. An invoice is emailed once every few
+minutes at most. Without an email address, add one on the customer first.
+
+### By WhatsApp
+
+1. Under **Send by WhatsApp**, click **Write the WhatsApp message**.
+2. Click **Open WhatsApp** (or copy the link from **Or copy the link**).
+3. Press send in WhatsApp.
+
+The message has a link where the customer sees the invoice, what is still due, and its PDF. The link works until the
+date shown.
+
+### PDF and print
+
+At the top of the page, **Download PDF** saves the invoice as a file, and **Print or save as PDF** opens your browser's
+print dialog. Only a posted invoice has a PDF.
+
+## Fix a mistake
+
+The **Fix a mistake** card on every invoice shows the ways to put it right for the state it is in.
+
+- **A draft**: click **Edit draft**, change anything and save.
+- **A posted invoice with nothing paid**: click **Edit**. A card **Editing a posted invoice** asks for a **Reason for
+  the change**. Change what is wrong and click **Save changes**. The invoice keeps its number; the old entry is reversed
+  and the corrected one posted, and the **History** keeps the version before with your name, the time and the reason.
+- **Part of it was wrong, or it is paid**: click **Issue a credit note**. See
+  [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
+- **It should never have existed**: under **Void: reason**, type why (at least three characters) and click **Void
+  invoice**.
+
+An invoice cannot be edited or voided in place when it has a payment, is matched to a delivery note, holds retention,
+has a bad debt written off, or is registered with the tax authority. The card then says why and what to do instead. In
+a closed period, only an owner or admin can change it; see [Close the books](guide:accounting/close-the-books).
+
+> [!WARNING]
+> Voiding reverses the invoice's entry on its own date and cannot be undone. The number stays used, so enter a new
+> invoice if the sale was real.
+
+## More on the invoice page
+
+- **Receive payment** opens the payment form for this customer. See [Payments received](guide:sales/payments-received).
+- **Change number** gives the invoice another number, with a reason kept in its history.
+- **Payment reminders** lists reminders sent and lets you send one now. See
+  [Statements and reminders](guide:sales/statements-and-reminders).
+- **Repeat this invoice** sets it up as a recurring invoice. See [Recurring invoices](guide:sales/recurring-invoices).
+- **Send to more customers** makes a copy of this invoice for each customer you tick, dated the same day and due by
+  their own terms. Tick **Post them now** to post them, or leave them as drafts. All are made, or none.
+- **Retention** records part of the invoice a customer holds back until work is complete (invoices in your company's
+  currency only): **Hold** moves
+  it from Accounts receivable to retention receivable; **Release** makes it owed again.
+- **Interest on late payment** appears on an overdue invoice when your company has set a rate. **Charge interest**
+  makes a draft invoice for the interest, with no tax.
+- **Bad debt**: when the customer will never pay, enter the **Amount**, **Date** and **Reason** and click **Write
+  off**. If they pay after all, reverse it.
+- **History**, **Attachments** and **Tags** show who did what, the files kept with the invoice, and its tags. **In the
+  audit log** opens its full record.
+- **Transaction journal** at the bottom shows the entry the invoice posted.
+
+## What happens in your books
+
+| Action | Debit | Credit |
+| --- | --- | --- |
+| Approve an invoice | Accounts receivable (total) | Sales or the line's income account (before tax); VAT payable (tax) |
+| Stock product on the invoice | Cost of goods sold | Inventory (at cost) |
+| Discount on the invoice | Discounts given (the discount) | Sales is credited before the discount; Accounts receivable takes the total after it |
+| Void | The approval entry is reversed on the invoice date | |
+| Write off a bad debt | Bad debts | Accounts receivable |
+| Hold retention | Retention receivable | Accounts receivable |
+
+Saving a draft, sending and printing post nothing. Where e-invoicing applies, posting also sends the invoice to the tax
+authority; see [E-invoicing](guide:tax/e-invoicing).
+
+## Who can do what
+
+| Role | Invoices |
+| --- | --- |
+| Owner, Admin, Accountant | Everything: write, approve, edit posted invoices, void, write off. |
+| Bookkeeper | Write and send drafts for approval, edit posted invoices, void. Cannot approve or write off. |
+| Sales | Write drafts and send them for approval, send invoices, record payments. |
+| Approver | See invoices and approve them. |
+| Viewer | See invoices only. |
+
+## Related
+
+- [Payments received](guide:sales/payments-received)
+- [Credit notes and refunds](guide:sales/credit-notes-and-refunds)
+- [Cash sales](guide:sales/cash-sales)
+- [Withholding](guide:tax/withholding)

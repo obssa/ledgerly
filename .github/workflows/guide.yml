@@ -1,0 +1,114 @@
+name: guide
+
+# The user guide's screenshots and its PDF (apps/web/e2e/guide-shots.mjs and guide-pdf.mjs), taken in the demo company's
+# books as the walkthrough does: on a pull request that changes the guide's screenshots or these scripts, and on demand
+# for any branch:   gh workflow run guide.yml --ref <branch>
+# The artifact "guide" holds shots/*.png (for apps/web/public/guide/shots) and evenbooks-user-guide.pdf (for
+# apps/web/public/guide); commit them with the guide's text so the two match.
+
+on:
+  pull_request:
+    paths: ['apps/web/src/content/guide/**/shots.json', 'apps/web/e2e/guide-*.mjs', 'apps/web/scripts/guide-pdf-shrink.py', '.github/workflows/guide.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guide-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: ledgerly_owner, POSTGRES_PASSWORD: ledgerly_owner, POSTGRES_DB: ledgerly }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U ledgerly_owner" --health-interval 5s --health-retries 20
+    env:
+      DB_HOST: localhost
+      PGHOST: localhost
+      PGUSER: ledgerly_owner
+      PGPASSWORD: ledgerly_owner
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
+      DEMO_LOGINS: 'true'
+      WEB_SERVER_KEY: ci-walkthrough-web-key-0123456789
+      FRONTEND_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Database roles, as in local development
+        run: psql -d ledgerly -v ON_ERROR_STOP=1 -f docker/postgres/init.sql
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: pdo_pgsql, bcmath, intl, gd, coverage: none }
+      - uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+      - name: API, with the demo company's books
+        working-directory: apps/api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          mkdir -p storage/framework/views storage/framework/cache/data storage/framework/sessions storage/logs bootstrap/cache
+          cp .env.example .env && php artisan key:generate
+          php artisan migrate --database=owner --force
+          php artisan ledgerly:demo-setup --no-interaction
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8000 -t public > /tmp/api.log 2>&1 &
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - name: Web, the production build
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+          cp -r .next/static .next/standalone/.next/static
+          cd .next/standalone
+          LEDGERLY_API_URL=http://127.0.0.1:8000 LEDGERLY_WEB_URL=http://localhost:3000 LEDGERLY_WEB_KEY=$WEB_SERVER_KEY             PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > /tmp/web.log 2>&1 &
+      - name: Both answer
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8000/up >/dev/null && curl -sf http://localhost:3000/sign-in >/dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Screenshots
+        working-directory: apps/web
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          BASE=http://localhost:3000 OUT=guide node e2e/guide-shots.mjs
+      - name: The PDF, with the new screenshots in place
+        working-directory: apps/web
+        run: |
+          # The server lists public/ when it starts: put the guide's files in, start it again, then print.
+          mkdir -p .next/standalone/public/guide/shots
+          cp -r public/. .next/standalone/public/ 2>/dev/null || true
+          cp guide/shots/*.png .next/standalone/public/guide/shots/
+          # Next names its process next-server, so stop whatever holds the port, and wait until it is free.
+          fuser -k 3000/tcp || kill $(lsof -t -i:3000) || true
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:3000/ || break; sleep 1; done
+          cd .next/standalone
+          LEDGERLY_API_URL=http://127.0.0.1:8000 LEDGERLY_WEB_URL=http://localhost:3000 LEDGERLY_WEB_KEY=$WEB_SERVER_KEY PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > /tmp/web2.log 2>&1 &
+          cd ../..
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/guide >/dev/null && break; sleep 2; done
+          # The new server serves the screenshots, or the PDF would print without them.
+          first=$(ls guide/shots | head -1)
+          curl -sf -o /dev/null "http://localhost:3000/guide/shots/$first" || { echo "The server does not serve /guide/shots/$first"; exit 1; }
+          BASE=http://localhost:3000 OUT=guide/evenbooks-user-guide.pdf node e2e/guide-pdf.mjs
+          # Chromium embeds every screenshot in full colour (about 22 MB): stored with 256 colours, as the PNGs are.
+          pip install --quiet pymupdf==1.28.2 pillow==12.2.0
+          python3 scripts/guide-pdf-shrink.py guide/evenbooks-user-guide.pdf
+      - name: Server logs, when it failed
+        if: failure()
+        run: tail -n 80 /tmp/api.log /tmp/web.log /tmp/web2.log apps/api/storage/logs/laravel.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guide
+          path: apps/web/guide
+          if-no-files-found: ignore
+          retention-days: 14
