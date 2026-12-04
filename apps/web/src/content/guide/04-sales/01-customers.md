@@ -51,8 +51,10 @@ small type under the total.
 | **Exempt from VAT** | Tick for a customer with a VAT exemption, and give the reason or certificate number. |
 
 > [!NOTE]
-> **Exempt from VAT** is kept on the customer's record for reference. It does not change the tax on invoice lines by
-> itself: on each line, choose the exempt or zero rate that applies.
+> For a customer **Exempt from VAT**, new lines on their invoices, quotes, sales orders and cash sales start on
+> **VAT exempt** instead of the standard rate, and the form shows the reason under **Customer**. You can still choose
+> another rate on any line. This applies while your company is registered for VAT; see
+> [Accounting settings](guide:settings/accounting-settings).
 
 > [!TIP]
 > You do not have to leave an invoice to add a new customer. In the **Customer** list of any sales form, choose

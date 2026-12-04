@@ -116,6 +116,21 @@ final class VatRegistrationTest extends TestCase
         $this->assertStringContainsString('VAT 0099887766', $html(), 'printed without a TIN too');
     }
 
+    public function test_the_invoice_says_what_it_is_called_on_paper_as_its_pdf_does(): void
+    {
+        // Printed from the page (the browser's Print or save as PDF), the title is the invoice's "title".
+        $this->getJson("/api/v1/invoices/{$this->c['invoice']}", $this->h)->assertOk()->assertJsonPath('title', 'Invoice');
+        $this->getJson("/api/v1/invoices/{$this->c['credit_note']}", $this->h)->assertOk()->assertJsonPath('title', 'Credit note');
+
+        $this->settings(['vat_registered' => true, 'vat_number' => '0012345678'])->assertOk();
+        $this->getJson("/api/v1/invoices/{$this->c['invoice']}", $this->h)->assertOk()->assertJsonPath('title', 'Tax invoice');
+        $this->getJson("/api/v1/invoices/{$this->c['credit_note']}", $this->h)->assertOk()->assertJsonPath('title', 'Credit note');
+
+        // Registered from a later day: an invoice dated before it is still an invoice.
+        $this->settings(['vat_registered' => true, 'vat_number' => '0012345678', 'vat_registered_on' => '2026-11-10'])->assertOk();
+        $this->getJson("/api/v1/invoices/{$this->c['invoice']}", $this->h)->assertOk()->assertJsonPath('title', 'Invoice');
+    }
+
     public function test_a_new_company_registered_for_vat_gives_its_number(): void
     {
         $this->postJson('/api/v1/companies', ['legal_name' => 'Sheba Traders', 'country_code' => 'ET', 'fiscal_year_start_month' => 7,
