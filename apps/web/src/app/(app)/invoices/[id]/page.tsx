@@ -8,6 +8,7 @@ import { getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHisto
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { parse } from "@/lib/decimal";
+import { invoiceRecipients } from "@/lib/invoice";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { ApplyCredit } from "./ApplyCredit";
 import { Reminders } from "./Reminders";
@@ -47,6 +48,9 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const status = creditNote ? creditStatus(invoice) : paymentStatus(invoice, await getCompanyToday());
   const submission = invoice.einvoice_submissions?.[0];
   const kind = creditNote ? "Credit note" : "Invoice";
+  // 120: what it is called on paper, as on its PDF ("Tax invoice" while the company is registered for VAT).
+  const printed = invoice.title ?? kind;
+  const taxInvoice = printed === "Tax invoice";
   const discounted = Number(invoice.discount_total ?? 0) > 0;
   const canApply = creditNote && invoice.can.apply && ["posted", "part_paid"].includes(invoice.status) && Number(invoice.amount_due) > 0 && !invoice.demo;
   const openInvoices = canApply ? await getOpenInvoices(invoice.contact.id, invoice.currency) : [];
@@ -57,9 +61,9 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
     <>
       <PageTitle
         crumbs={<>{kind}</>}
-        title={<>{kind} {invoice.number ? <span className="num">{invoice.number}</span> : "(draft)"} <span className="print:hidden"><Pill tone={status.tone}>{status.label}</Pill></span></>}
+        title={<><span className="print:hidden">{kind}</span><span className="hidden print:inline">{printed}</span> {invoice.number ? <span className="num">{invoice.number}</span> : "(draft)"} <span className="print:hidden"><Pill tone={status.tone}>{status.label}</Pill></span></>}
         actions={["posted", "part_paid", "paid"].includes(invoice.status)
-          ? <>{!creditNote && invoice.can.correct && !invoice.demo && <Link href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} className="btn print:hidden">Edit</Link>}<a href={`/invoices/${encodeURIComponent(invoice.id)}/pdf`} className="btn print:hidden">Download PDF</a><PrintInvoice /></>
+          ? <>{!creditNote && invoice.can.correct && !invoice.demo && <Link href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} className="btn print:hidden">Edit</Link>}<a href={`/invoices/${encodeURIComponent(invoice.id)}/pdf`} className="btn print:hidden">Download PDF</a><PrintInvoice title={`${printed} ${invoice.number ?? ""}`.trim()} /></>
           : !creditNote && invoice.can.edit && !invoice.demo && ["draft", "awaiting_approval"].includes(invoice.status)
             ? <Link href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} className="btn print:hidden">Edit draft</Link> : undefined}
       />
@@ -75,7 +79,14 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         {company.has_logo && <img src="/company-logo" alt="" className="mb-1.5 max-h-[56px] max-w-[200px] object-contain" />}
         <div className="text-[16px] font-bold">{company.trading_name || company.legal_name}</div>
         {company.trading_name && <div>{company.legal_name}</div>}
-        {company.tin && <div>TIN <span className="num">{company.tin}</span>{company.vat_number ? <> · VAT <span className="num">{company.vat_number}</span></> : null}</div>}
+        {/* The VAT registration number on a tax invoice only, as on the PDF. */}
+        {(company.tin || (taxInvoice && company.vat_number)) && (
+          <div>
+            {company.tin && <>TIN <span className="num">{company.tin}</span></>}
+            {company.tin && taxInvoice && company.vat_number && " · "}
+            {taxInvoice && company.vat_number && <>VAT <span className="num">{company.vat_number}</span></>}
+          </div>
+        )}
         {[company.address_line1, company.address_line2, company.city].filter(Boolean).join(", ") && <div>{[company.address_line1, company.address_line2, company.city].filter(Boolean).join(", ")}</div>}
         {(company.phone || company.email) && <div>{[company.phone, company.email].filter(Boolean).join(" · ")}</div>}
       </div>
@@ -163,7 +174,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}`} className="btn btn-primary justify-center">Receive payment</Link>
           )}
           {!invoice.demo && invoice.can.email && ["posted", "part_paid", "paid"].includes(invoice.status) && (
-            <SendInvoice invoiceId={invoice.id} email={invoice.contact.email ?? null} label={kind} />
+            <SendInvoice invoiceId={invoice.id} recipients={invoiceRecipients(invoice.email_to, invoice.contact.email)} cc={invoice.email_cc ?? null} label={kind} />
           )}
           {!invoice.demo && invoice.can.email && !creditNote && ["posted", "part_paid", "paid"].includes(invoice.status) && (
             <ShareWhatsApp kind="invoice" id={invoice.id} phone={invoice.contact.phone ?? null} />

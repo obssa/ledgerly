@@ -114,6 +114,8 @@ final class SalesReceiptController extends Controller
         }
 
         $userId = $request->user()->getKey();
+        // An exempt customer's lines sent without a tax choice take the VAT exempt rate (CustomerExemption).
+        $data = \App\Domain\Tax\CustomerExemption::withDefaults($this->current->get(), $data);
         $draft = $save->handle($data, null, $userId, newType: 'sales_receipt');
 
         return $this->present($approve->handle($draft, $userId)->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name']), 201);

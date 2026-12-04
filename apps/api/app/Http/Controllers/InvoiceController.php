@@ -37,6 +37,8 @@ final class InvoiceController extends Controller
 
         return response()->json([
             ...$invoice->toArray(),
+            // 120: what it is called on paper, as on its PDF: "Tax invoice" while the company is registered for VAT.
+            'title' => \App\Domain\Sales\InvoicePdf::title($this->current->get(), $invoice),
             // 109: the term it is on, by name (a term turned off still reads back).
             'payment_terms' => $invoice->payment_terms_id ? \App\Domain\Sales\Models\PaymentTerm::query()->find($invoice->payment_terms_id, ['id', 'name'])?->only(['id', 'name']) : null,
             // The salesperson's name only (044): read directly, not as a User model with its sign-in fields.
@@ -102,7 +104,7 @@ final class InvoiceController extends Controller
     {
         $this->authorizeCompany('invoices.create');
 
-        return $this->present($save->handle($request->validated(), null, $request->user()->getKey()), 201);
+        return $this->present($save->handle($this->exemptByDefault($request->validated()), null, $request->user()->getKey()), 201);
     }
 
     /** Drafts are saved directly; posted invoices go through EditPostedInvoice, which keeps their history. */
@@ -111,15 +113,29 @@ final class InvoiceController extends Controller
         if (! $invoice->isPosted()) {
             $this->authorizeCompany('invoices.create');
 
-            return $this->present($save->handle($request->validated(), $invoice, $request->user()->getKey()));
+            return $this->present($save->handle($this->exemptByDefault($request->validated(), $invoice), $invoice, $request->user()->getKey()));
         }
 
         $this->authorizeCompany('transactions.edit');
         $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
 
         return $this->present($edit->handle(
-            $invoice, $request->validated(), $reason, $request->user()->getKey(), app(CurrentCompany::class)->membership(),
+            $invoice, $this->exemptByDefault($request->validated(), $invoice), $reason, $request->user()->getKey(), app(CurrentCompany::class)->membership(),
         ));
+    }
+
+    /**
+     * An exempt customer's lines sent without a tax choice take the VAT exempt rate (CustomerExemption). A credit
+     * note is the customer's of the invoice it corrects, whatever was sent.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function exemptByDefault(array $data, ?Document $invoice = null): array
+    {
+        $contact = $invoice !== null && $invoice->type === 'credit_note' ? (string) $invoice->contact_id : null;
+
+        return \App\Domain\Tax\CustomerExemption::withDefaults($this->current->get(), $data, $contact);
     }
 
     /** Every saved version and every audit record for this document, newest first. */

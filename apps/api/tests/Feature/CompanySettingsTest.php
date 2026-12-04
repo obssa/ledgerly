@@ -42,7 +42,7 @@ final class CompanySettingsTest extends TestCase
             ->assertJsonPath('books_started', false)
             ->assertJsonPath('locked_fields', [])
             ->assertJsonPath('options.tax_id_label', 'TIN')
-            ->assertJsonPath('can', ['manage' => true, 'close_periods' => true, 'reopen_periods' => true, 'enter_rates' => true, 'manage_dimensions' => true, 'test_books' => false]);
+            ->assertJsonPath('can', ['manage' => true, 'close_periods' => true, 'reopen_periods' => true, 'enter_rates' => true, 'manage_dimensions' => true, 'approve_invoices' => true, 'approve_bills' => true, 'test_books' => false]);
 
         $this->save(['version' => $settings->json('version'), 'trading_name' => 'Abyssinia', 'tin' => '0012345678', 'address_line1' => 'Bole Road'])
             ->assertOk()
@@ -174,11 +174,20 @@ final class CompanySettingsTest extends TestCase
         $this->assertSame('ET', $this->owner()->table('companies')->where('id', $this->company)->value('country_code'));
     }
 
+    public function test_a_role_that_cannot_post_invoices_is_not_offered_to(): void
+    {
+        // A bookkeeper saves invoices and bills and sends them for approval; "Save and approve" is for those who may post them.
+        $this->actingAs($this->member('bookkeeper'), 'sanctum');
+        $this->settings()->assertOk()->assertJsonPath('can.approve_invoices', false)->assertJsonPath('can.approve_bills', false);
+        $this->actingAs($this->member('approver'), 'sanctum');
+        $this->settings()->assertOk()->assertJsonPath('can.approve_invoices', true)->assertJsonPath('can.approve_bills', true);
+    }
+
     public function test_an_accountant_closes_periods_and_only_an_owner_reopens_them_with_a_reason(): void
     {
         $accountant = $this->member('accountant');
         $this->actingAs($accountant, 'sanctum');
-        $this->settings()->assertOk()->assertJsonPath('can', ['manage' => false, 'close_periods' => true, 'reopen_periods' => false, 'enter_rates' => true, 'manage_dimensions' => true, 'test_books' => false]);
+        $this->settings()->assertOk()->assertJsonPath('can', ['manage' => false, 'close_periods' => true, 'reopen_periods' => false, 'enter_rates' => true, 'manage_dimensions' => true, 'approve_invoices' => true, 'approve_bills' => true, 'test_books' => false]);
         $this->save(['version' => 'x', 'trading_name' => 'Mine'])->assertForbidden();
 
         $this->lock(['books_closed_until' => '2026-09-30'])->assertOk()->assertJsonPath('books_closed_until', '2026-09-30');

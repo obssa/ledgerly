@@ -71,10 +71,11 @@ remind them. It is on unless you turn it off. See
 
 The box under the fields explains what your choice does. Under **What VAT registration turns on**:
 
-- Sales forms offer the VAT rates (standard, zero-rated, exempt) and charge VAT from the registration date.
+- Sales forms offer the VAT rates (standard, zero-rated, exempt) and charge VAT from the registration date. A customer
+  marked **Exempt from VAT** has new lines start on the exempt rate.
 - The VAT on bills and expenses is reclaimed as input VAT, instead of staying in their cost.
 - VAT returns, the filing calendar and reminders appear in the **Tax centre**.
-- Invoices print as a **Tax invoice** with the VAT registration number.
+- Invoices print as a **Tax invoice** with the VAT registration number, on the PDF and when printed from the page.
 
 When the company is **Not registered for VAT**, sales carry no VAT, the VAT paid on bills and expenses is part of their
 cost, there are no VAT returns, and invoices print as **Invoice**. Withholding tax is not affected either way.
