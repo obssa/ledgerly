@@ -141,7 +141,8 @@ final class PriceListController extends Controller
         return [...(array) $list,
             'prices' => DB::table('price_list_prices as p')->join('items as i', 'i.id', '=', 'p.item_id')->where('p.price_list_id', $id)
                 ->orderBy('i.name')->get(['p.item_id', 'i.name', 'i.sku', 'i.sale_price', 'p.unit_price'])->all(),
-            'customers' => DB::table('contacts')->where('price_list_id', $id)->orderBy('name')->limit(500)->get(['id', 'name'])->all(),
+            // Archived customers too: while on the list they keep it in use, so they are shown (and marked).
+            'customers' => DB::table('contacts')->where('price_list_id', $id)->orderByDesc('is_active')->orderBy('name')->limit(500)->get(['id', 'name', 'is_active'])->all(),
             'can' => ['manage' => (bool) $this->current->membership()?->can('inventory.items')]];
     }
 

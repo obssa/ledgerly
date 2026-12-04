@@ -42,11 +42,16 @@ final class PriceListTest extends TestCase
         $this->putJson("/api/v1/customers/{$c['contact']}", ['price_list_id' => $list], $h)->assertOk()->assertJsonPath('price_list_id', $list);
         $this->getJson('/api/v1/customers', $h)->assertOk()->assertJsonPath('data.0.price_list_id', $list);
         $this->getJson('/api/v1/price-lists/prices', $h)->assertOk()->assertJsonFragment(['id' => $list, 'currency' => 'ETB', 'prices' => [$c['item'] => '415.50']]);
-        $this->getJson("/api/v1/price-lists/{$list}", $h)->assertOk()->assertJsonCount(1, 'customers');
+        $this->getJson("/api/v1/price-lists/{$list}", $h)->assertOk()->assertJsonCount(1, 'customers')->assertJsonPath('customers.0.is_active', true);
         $this->getJson('/api/v1/price-lists', $h)->assertOk()->assertJsonFragment(['id' => $list, 'customers' => 1, 'items' => 1]);
 
         // In use while customers are on it; then archived, and no customer is put on it.
         $this->putJson("/api/v1/price-lists/{$list}", ['is_active' => false], $h)->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        // An archived customer still on it keeps it in use too, and the list shows them as archived.
+        $this->putJson("/api/v1/customers/{$c['contact']}", ['is_active' => false], $h)->assertOk();
+        $this->putJson("/api/v1/price-lists/{$list}", ['is_active' => false], $h)->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->getJson("/api/v1/price-lists/{$list}", $h)->assertOk()->assertJsonPath('customers.0.is_active', false);
+        $this->putJson("/api/v1/customers/{$c['contact']}", ['is_active' => true], $h)->assertOk();
         $this->putJson("/api/v1/customers/{$c['contact']}", ['price_list_id' => null], $h)->assertOk()->assertJsonPath('price_list_id', null);
         $this->putJson("/api/v1/price-lists/{$list}", ['is_active' => false, 'name' => 'Old wholesale'], $h)->assertOk()->assertJsonPath('name', 'Old wholesale');
         $this->putJson("/api/v1/customers/{$c['contact']}", ['price_list_id' => $list], $h)->assertUnprocessable()->assertJsonValidationErrors('price_list_id');
