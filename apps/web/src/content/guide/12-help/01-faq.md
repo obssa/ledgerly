@@ -88,7 +88,8 @@ the mistake with a document or entry dated after the period; it then appears on 
 ### How is withholding tax worked out?
 
 When you pay a supplier, Evenbooks suggests 3% of the price before VAT (30% when the supplier has no TIN) above the
-threshold, unless the supplier is exempt. You confirm the amount. See [Withholding tax](guide:tax/withholding).
+threshold: goods above ETB 20,000.00 and services above ETB 10,000.00, each counted on its own. Nothing is suggested
+for an exempt supplier. You confirm the amount. See [Withholding tax](guide:tax/withholding).
 
 ## Reports
 

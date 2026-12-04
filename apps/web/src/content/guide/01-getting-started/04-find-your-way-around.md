@@ -21,11 +21,11 @@ name under it:
 | **Inventory** | Products and services, price lists, stock on hand, bins, stock counts, batches and the bin card. |
 | **Projects** | Projects and timesheets. |
 | **Accounting** | The chart of accounts, journal entries, fixed assets, leases, revaluation, opening balances, closing the books, tags and budgets. |
-| **Tax** | The tax centre, withholding and tax depreciation. |
+| **Tax** | The tax centre, withholding, tax rates, tax depreciation and e-invoicing. |
 | **Reports** | Financial statements, ledgers, ageing, cash forecast and saved reports. |
 | **Settings** | At the foot of the strip: the company, accounting, sales, forms, tracking, plan, team, sign-in security, import and the audit log. |
 
-Anything marked **Soon**, such as **Payroll** and the **E-invoicing** page under **Tax**, is still to come.
+Anything marked **Soon**, such as **Payroll**, is still to come.
 
 ### Open a page from the menu
 

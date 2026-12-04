@@ -1,22 +1,26 @@
 ---
 title: E-invoicing
-summary: What e-invoicing in Evenbooks is today, how to read an invoice's e-invoice status, and what is still to come.
+summary: What e-invoicing in Evenbooks does today, how to read an invoice's e-invoice status, and what waits on the tax authority.
 ---
 
-In some countries, every invoice must be registered with the tax authority's system before it is issued. Evenbooks
-is built for this, country by country. In the sidebar, **Tax › E-invoicing** is marked **Soon**: its page is not open
-yet. This page explains what you see in the app today.
+In some countries, every invoice must be registered with the tax authority's system. Evenbooks is built for this,
+country by country. Part of it runs today: posting an invoice puts it in a queue for the tax authority, and each
+invoice shows its status. The connection itself waits on the tax authority. **Tax › E-invoicing** in the sidebar opens
+a page that says what works today and what does not run yet for your country.
 
 > [!NOTE]
-> Until e-invoicing is switched on for your country, nothing changes in how you work: you approve, send and print
-> invoices as usual, and they post to your books as usual.
+> Until the connection to the tax authority runs for your country, nothing changes in how you work: you approve, send
+> and print invoices as usual, and they post to your books as usual.
 
-## What you see today
+## What works today
 
-### In the menu
+### Posting queues the invoice
 
-**Tax › E-invoicing** is greyed out with a **Soon** label, and you cannot open it. It does not appear in the
-<kbd>Ctrl</kbd> <kbd>K</kbd> search either.
+For Ethiopian companies, posting an invoice, a credit note or a cash sale puts it in the queue for the tax authority.
+The invoice is in your books at once, as before.
+
+On a new invoice, open **What this posts to the books** (click **Show**): it notes "Where e-invoicing applies, posting
+also queues it for the tax authority."
 
 ### On the invoices list
 
@@ -45,31 +49,25 @@ Open an invoice: the **E-invoice** card on the right says where it stands:
 
 A cash sale shows the same card once it has a status.
 
-### On the invoice form
+## What is not running yet
 
-On a new invoice, open **What this posts to the books** (click **Show**): it notes "Where e-invoicing applies, posting also sends it to the tax
-authority." Posting is the moment an invoice goes into the queue.
+Ethiopia's Ministry of Revenue has not yet published the technical specification and schedule for its Electronic
+Invoice Registration System, and has not authorised Evenbooks to connect. Until it does, invoices stay **Queued**: they
+are not registered and get no registration number. Keep issuing and printing invoices as you do now.
+
+There is no tax-authority account to set up. Company set-up lists an **E-invoicing** step with the note "Nothing to set
+up yet". When you choose your country, the countries Evenbooks supports with their own taxes and e-invoicing are listed
+first, under "With local taxes and e-invoicing".
+
+> [!TIP]
+> Make sure each customer's TIN is right now. A wrong or missing buyer TIN is a common reason for a tax authority to
+> reject an invoice.
 
 ## Correcting a registered e-invoice
 
 Once an invoice is registered with the tax authority, it cannot be voided. The invoice's page no longer offers
 **Void invoice**; instead it says "Registered with the tax authority: correct it with a credit note and, if needed, a
 new invoice." See [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
-
-## What is planned
-
-What the app shows of the plan today:
-
-- Company set-up lists an **E-invoicing** step, "Tax-authority account", still to do.
-- When you choose your country, the countries Evenbooks supports with their own taxes and e-invoicing are listed first,
-  under "With local taxes and e-invoicing".
-- The **Tax › E-invoicing** menu entry is in place, marked **Soon**.
-
-Evenbooks does not yet say when the page opens. Until it does, there is nothing for you to set up.
-
-> [!TIP]
-> Make sure each customer's TIN is right now. A wrong or missing buyer TIN is a common reason for a tax authority to
-> reject an invoice.
 
 ## Related
 

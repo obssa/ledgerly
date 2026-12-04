@@ -66,7 +66,9 @@ final class TaxReturnController extends Controller
         $this->authorizeCompany('tax.view');
         $rows = DB::table('tax_returns as r')->leftJoin('users as u', 'u.id', '=', 'r.filed_by')->where('r.company_id', $this->current->id())
             ->orderByDesc('r.period_end')->limit(200)
-            ->get(['r.id', 'r.kind', 'r.period_start', 'r.period_end', 'r.filed_on', 'r.reference', 'r.output_tax', 'r.input_tax', 'r.net', 'u.name as filed_by', 'r.settled_on']);
+            ->select(['r.id', 'r.kind', 'r.period_start', 'r.period_end', 'r.filed_on', 'r.reference', 'r.output_tax', 'r.input_tax', 'r.net', 'u.name as filed_by', 'r.settled_on'])
+            ->selectRaw("r.figures->>'due' AS due")   // what was due after any VAT credit brought forward (null on returns filed before it)
+            ->get();
 
         return response()->json([
             'data' => $rows->map(fn ($r) => $this->row($r))->values(),
@@ -160,9 +162,14 @@ final class TaxReturnController extends Controller
     /** @return array<string, mixed> */
     private function row(object $r): array
     {
+        // What was due: the net less any VAT credit brought forward; a return filed before credits carried forward did not
+        // keep it, and owed its net (or nothing, on a credit).
+        $due = property_exists($r, 'due') ? $r->due : (json_decode((string) ($r->figures ?? '{}'), true)['due'] ?? null);
+        $due ??= \Brick\Math\BigDecimal::of((string) $r->net)->isNegative() ? '0.00' : (string) $r->net;
+
         return ['id' => $r->id, 'kind' => $r->kind, 'period_start' => $r->period_start, 'period_end' => $r->period_end, 'filed_on' => $r->filed_on,
             'reference' => $r->reference, 'output_tax' => (string) $r->output_tax, 'input_tax' => (string) $r->input_tax, 'net' => (string) $r->net,
-            'filed_by' => $r->filed_by, 'settled_on' => $r->settled_on];
+            'due' => (string) $due, 'filed_by' => $r->filed_by, 'settled_on' => $r->settled_on];
     }
 
     /** The return, if it is this company's; another company's is not found. */

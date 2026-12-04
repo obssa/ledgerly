@@ -4,7 +4,8 @@ import { companyDate } from "@/lib/data";
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly } from "@/lib/api";
+import { ApiError, ledgerly, type TaxRate } from "@/lib/api";
+import { rateFromPercent } from "@/lib/tax";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { getSession } from "@/lib/session";
 
@@ -36,6 +37,26 @@ export async function fileTaxReturn(_: FormState | undefined, form: FormData): P
     return refusal(error);
   }
   redirect(`/tax/returns/${encodeURIComponent(id)}`);
+}
+
+/**
+ * Tax › Tax rates: a new rate, or a new version of one from another day (a change in the law). The rate is typed as a
+ * percentage and sent as the API's fraction. The API checks the permission (tax.manage) and every rule.
+ */
+export async function addTaxRate(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const rate = rateFromPercent(text(form, "rate") ?? "");
+  if (rate === null) return { error: "Give the rate as a percentage below 100, such as 15 or 7.5.", fields: { rate: ["A percentage below 100."] } };
+  const kind = (text(form, "kind") ?? "") as TaxRate["kind"];
+  try {
+    await ledgerly.createTaxRate({ code: (text(form, "code") ?? "").toUpperCase(), name: text(form, "name") ?? "", kind, rate,
+      effective_from: text(form, "effective_from") ?? "" }, ctx);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot add tax rates." };
+    return refusal(error);
+  }
+  refresh();
+  return { notice: kind === "tot" ? "Rate added. Turnover tax returns are now open in the Tax centre." : "Rate added." };
 }
 
 /** Settle a filed return: what is due is paid from a bank, wallet or cash account. */

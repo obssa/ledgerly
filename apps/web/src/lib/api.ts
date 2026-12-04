@@ -668,6 +668,13 @@ export interface TaxWorksheet {
   output_tax: string;
   input_tax: string;
   net: string;
+  /** VAT: the credit of an earlier return set against this one, and that return. Missing on returns filed before credits carried forward. */
+  credit_brought_forward?: string;
+  brought_forward_from?: { id: string; period_start: string; period_end: string } | null;
+  /** What is owed: the net less any credit brought forward, never below nothing. */
+  due?: string;
+  /** VAT: what is left of the credit for the next return. */
+  credit_carried_forward?: string;
   sales?: { rates: TaxRateRow[]; documents: TaxDocumentRow[]; taxable: string; tax: string };
   purchases?: { rates: TaxRateRow[]; documents: TaxDocumentRow[]; taxable: string; tax: string };
   withheld?: TaxWithholdingRegister;
@@ -688,8 +695,10 @@ export interface TaxCalendar {
 }
 
 export interface TaxWithholdingRegister {
-  payments: { id: string; date: string; contact: string | null; tax_id: string | null; reference: string | null; certificate: string | null; gross: string; withheld: string }[];
+  /** base: the price before VAT the tax was withheld on (missing on returns filed before it was kept). */
+  payments: { id: string; date: string; contact: string | null; tax_id: string | null; reference: string | null; certificate: string | null; gross: string; base?: string; withheld: string }[];
   gross: string;
+  base?: string;
   tax: string;
 }
 
@@ -703,6 +712,8 @@ export interface TaxReturn {
   output_tax: string;
   input_tax: string;
   net: string;
+  /** What was owed after any VAT credit brought forward. */
+  due: string;
   filed_by: string | null;
   settled_on: string | null;
   figures?: TaxWorksheet;
@@ -973,6 +984,8 @@ import type { DocumentHistory } from "./history";
 /** A supplier's bill (Module 3): posted to accounts payable; `reference` is the supplier's own invoice number. */
 export interface Bill extends Invoice {
   reference: string | null;
+  /** In the list: the goods part of the subtotal (withholding has one threshold for goods, another for services). */
+  goods_subtotal?: string;
 }
 
 export interface BillDetail extends Bill {
@@ -1073,8 +1086,8 @@ export interface ScheduledPayment {
 }
 
 export interface ScheduledPaymentDetail extends ScheduledPayment {
-  bills: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; subtotal: string; total: string;
-    amount_due: string; status: string; amount: string }[];
+  bills: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; subtotal: string; goods_subtotal?: string;
+    total: string; amount_due: string; status: string; amount: string }[];
   today: string;
   can: { pay: boolean };
 }
@@ -2033,7 +2046,9 @@ export const ledgerly = {
   payBatch: (body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ batch_id: string; payments: { id: string; supplier: string; amount: string; withholding: string; bills: number }[] }>("payments-made/batch", { ...ctx, method: "POST", body }),
   paymentMade: (id: string, ctx: RequestOptions) =>
-    api<PaymentReceived & { withholding_certificate: string | null; unallocated: string; contact?: { id: string; name: string; tax_id?: string | null; payout?: Payout }; can: { reverse: boolean; allocate: boolean; refund: boolean } }>(
+    api<PaymentReceived & { withholding_certificate: string | null; unallocated: string;
+      /** What the tax withheld is on: the price before VAT of what was paid, as goods and services, in the payment's currency. */
+      withholding_base?: { base: string; goods: string; services: string } | null; contact?: { id: string; name: string; tax_id?: string | null; payout?: Payout }; can: { reverse: boolean; allocate: boolean; refund: boolean } }>(
       `payments-made/${encodeURIComponent(id)}`, ctx),
   payBills: (body: Record<string, unknown>, ctx: RequestOptions) =>
     api<PaymentReceived & { warnings: { type: string; message: string }[] }>("payments-made", { ...ctx, method: "POST", body }),
@@ -2343,7 +2358,10 @@ export const ledgerly = {
   remindInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/remind`, { ...ctx, method: "POST", body: {} }),
   applyCredit: (creditNoteId: string, body: { invoice_id: string; amount: string }, ctx: RequestOptions) =>
     api<unknown>(`credit-notes/${encodeURIComponent(creditNoteId)}/apply`, { ...ctx, method: "POST", body }),
-  taxRates: (ctx: RequestOptions) => api<{ data: TaxRate[] }>("tax-rates", ctx),
+  taxRates: (ctx: RequestOptions) => api<{ data: TaxRate[]; can?: { manage: boolean } }>("tax-rates", ctx),
+  /** A new tax rate, or a new version of one from another day (tax.manage). */
+  createTaxRate: (body: { code: string; name: string; kind: TaxRate["kind"]; rate: string; effective_from: string }, ctx: RequestOptions) =>
+    api<TaxRate>("tax-rates", { ...ctx, method: "POST", body }),
   revaluations: (ctx: RequestOptions) => api<{ data: RevaluationRun[]; can: { revalue: boolean } }>("revaluations", ctx),
   realizedGains: (q: { from: string; to: string }, ctx: RequestOptions) => api<RealizedGains>("reports/exchange-gains/realized", { ...ctx, query: q }),
   unrealizedGains: (asOf: string, ctx: RequestOptions) => api<UnrealizedGains>("reports/exchange-gains/unrealized", { ...ctx, query: { as_of: asOf } }),

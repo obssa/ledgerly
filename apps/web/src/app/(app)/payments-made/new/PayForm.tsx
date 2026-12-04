@@ -7,7 +7,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { PayOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { allocateOldestFirst, bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, suggestedWithholding, withholdingBasis } from "@/lib/payments";
+import { allocateOldestFirst, bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBills } from "../actions";
 import { todayIn } from "@/lib/dates";
 
@@ -55,8 +55,8 @@ export function PayForm({ options }: { options: PayOptions & { supplier: NonNull
     const data = new FormData(e.currentTarget);
     startTransition(() => action(data));
   };
+  // Goods and services of what is being paid, before VAT: each has its own threshold (lib/payments.ts).
   const basis = withholdingBasis(alloc, bills);
-  const suggestion = advice?.applies ? suggestedWithholding(advice.rate, basis, advice.services_above) : "";
   // Exact decimals: the amount less the limit, positive when over it.
   const overBy = advice?.cash_limit ? paymentTotals(amount, "0", [advice.cash_limit]).credit : "-1";
   const overCash = method === "cash" && currency === options.baseCurrency && !overBy.startsWith("-") && overBy !== "0.00";
@@ -66,7 +66,7 @@ export function PayForm({ options }: { options: PayOptions & { supplier: NonNull
   const payAll = () => {
     const full = bills.map((b) => b.amount_due);
     setAlloc(full);
-    const wht = advice?.applies ? suggestedWithholding(advice.rate, withholdingBasis(full, bills), advice.services_above) : "";
+    const wht = advice?.applies ? suggestedWithholding(advice, withholdingBasis(full, bills)) : "";
     setWithholding(wht);
     const due = paymentTotals("0", "0", full).allocated;
     setAmount(paymentTotals(due, "0", [wht || "0"]).credit);   // what leaves the bank: the bills less the tax withheld
@@ -137,9 +137,7 @@ export function PayForm({ options }: { options: PayOptions & { supplier: NonNull
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
           <Field name="amount" label={`Amount paid (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount")} hint="What reaches the supplier" />
           <Field name="withholding" label="Tax withheld" value={withholding} onChange={setWithholding} invalid={bad("withholding")}
-            hint={advice?.applies
-              ? `${advice.code}: ${+(Number(advice.rate) * 100).toFixed(2)}% of the price before VAT${suggestion ? `, suggested ${formatAmount(suggestion)}` : ", below the threshold"}`
-              : advice?.note}
+            hint={advice?.applies ? withholdingHint(advice, basis) : advice?.note}
             disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
           <Field name="withholding_certificate" label="Withholding receipt number" invalid={bad("withholding_certificate")} hint="Given to the supplier" />
           <Field name="fee" label="Bank fee" invalid={bad("fee")} />
@@ -165,7 +163,7 @@ export function PayForm({ options }: { options: PayOptions & { supplier: NonNull
             hint={rate ? `The bank's rate: ${rate} ${options.baseCurrency} for 1 ${currency}; each bill is settled at its own rate, the difference an exchange gain or loss` : `What ${account?.name ?? "the account"} paid for the ${currency} payment`} />}
           {currency !== options.baseCurrency && !cross && <Field name="fx_rate" label={`Rate (${options.baseCurrency} for 1 ${currency})`} hint="Empty: the company's rate for the date" invalid={bad("fx_rate")} />}
         </div>
-        {advice?.applies && <p className="mt-3 text-[13px] text-muted">{advice.note} Goods above {formatAmount(advice.goods_above ?? "0")}, services above {formatAmount(advice.services_above ?? "0")}.</p>}
+        {advice?.applies && <p className="mt-3 text-[13px] text-muted">{advice.note} Goods above {formatAmount(advice.goods_above ?? "0")}, services above {formatAmount(advice.services_above ?? "0")}, each counted on its own. A bill line is goods when its product is not a service, or when it goes to cost of goods sold or a fixed asset; any other line is a service.</p>}
         {overCash && <p role="status" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Cash above {formatAmount(advice!.cash_limit!)} must go through a bank or an authorised electronic channel.</p>}
       </Card>
 

@@ -29,21 +29,36 @@ Union is exempt.
 2. Choose the supplier. Their open bills are listed.
 3. Enter what you pay against each bill, or click **Pay all, with withholding**: every open bill is paid in full,
    the suggested tax is filled in, and **Amount paid** becomes what actually leaves the bank.
-4. Check **Tax withheld**. Its hint shows the rule, for example "WHT3: 3% of the price before VAT, suggested 1,200.00",
-   or "below the threshold" when nothing needs to be withheld.
+4. Check **Tax withheld**. Its hint shows the rule and what the payment is for, for example "WHT3: 3% of the price
+   before VAT. This payment: goods 40,000.00, services 0.00; suggested 1,200.00.", or "within the thresholds, nothing
+   to withhold".
 5. In **Withholding receipt number**, enter the number of the receipt you give the supplier.
 6. Fill in the date, method and **Paid from**, and save the payment.
 
 The bills are settled by the amount paid plus the tax withheld. In the payments list, the **Withholding tax** column
 shows what was kept back.
 
-> [!IMPORTANT]
-> The suggestion is advice: you confirm the amount. Evenbooks suggests tax when the price before VAT is above
-> ETB 10,000.00, the threshold for services. For goods the threshold is ETB 20,000.00, so for a payment for goods
-> between those amounts, clear the suggestion.
+### How the suggestion is worked out
 
-The same **Tax withheld** and **Withholding receipt** fields are on **Pay many bills** (one per supplier) and on a
-scheduled payment when you confirm it. See [Pay suppliers](guide:purchases/pay-suppliers).
+Evenbooks reads the bills you are paying and splits the price before VAT into goods and services:
+
+- A bill line is **goods** when its product is not a service (a stock product, a non-stock product or a bundle), or,
+  without a product, when it goes to a stock, cost of goods sold or fixed asset account.
+- Any other line is a **service**, including a line with only an expense account, such as office supplies.
+- When you pay part of a bill, the same share of its goods and services counts. Money paid beyond the bills (an
+  advance) counts as services.
+
+Goods and services are each tested against their own threshold: goods above ETB 20,000.00, services above
+ETB 10,000.00. The rate applies to each part above its threshold. A mixed bill of ETB 17,000.00 goods and
+ETB 5,000.00 services (plus VAT) is suggested nothing: neither part is above its threshold.
+
+> [!IMPORTANT]
+> The suggestion is advice: you confirm the amount. If a line is classed differently from what the law says for your
+> purchase, type the right amount in **Tax withheld**.
+
+The same suggestion, and the same **Tax withheld** and **Withholding receipt** fields, are on **Pay many bills** (one
+per supplier, from the bills you tick) and on a scheduled payment when you confirm it. See
+[Pay suppliers](guide:purchases/pay-suppliers).
 
 ### What posts
 
@@ -62,7 +77,8 @@ Paying Addis Packaging PLC a bill of ETB 46,000.00 (ETB 40,000.00 plus VAT), wit
 3. Print it from your browser (<kbd>Ctrl</kbd> <kbd>P</kbd>), then sign and stamp it.
 
 The certificate names your company and TIN as the withholding agent, the supplier and their TIN, the amount before
-withholding, the rate, the tax withheld and what was paid. If the payment is later reversed, the certificate shows
+withholding, the part of it before VAT that the tax is on, the rate, the tax withheld and what was paid. The rate is
+worked out on the price before VAT, so 3% withheld shows as 3%. If the payment is later reversed, the certificate shows
 "Cancelled: the payment was reversed".
 
 ## When a customer withholds from you
@@ -82,7 +98,8 @@ against your profit tax, not part of the withholding return. See [Payments recei
 2. In **Report period**, choose the month and click **Run report**.
 3. Read **Withheld from suppliers** and **Due to the authority**.
 4. Check **Payments to suppliers with tax withheld**: each payment's **Date**, **Supplier**, **TIN**, **Certificate**,
-   **Gross** and **Withheld**, with the totals.
+   **Gross**, **Before VAT** and **Withheld**, with the totals. **Before VAT** is the price before VAT that the tax is
+   on, in birr.
 
 When customers withheld tax from you in the period, a second table lists those payments, under "Tax customers withheld
 from payments to you (a credit against profit tax, not part of this return)".
@@ -108,7 +125,8 @@ period for the withholding accounts: a later correction goes in a later return.
 ## Turnover tax
 
 The **Turnover tax** tab shows a worksheet only for a company that has a turnover tax rate. Ethiopia's country pack
-has none, so the tab says "This company has no turnover tax", with a link back to VAT.
+has none, so the tab says "This company has no turnover tax", with a link to **Tax › Tax rates**, where an owner, admin
+or accountant adds a TOT rate your tax adviser confirms. See [Tax rates](guide:tax/tax-centre#tax-rates).
 
 ## Related
 

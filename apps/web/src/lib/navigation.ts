@@ -108,8 +108,10 @@ export const SECTIONS: NavSection[] = [
     items: [
       { href: "/tax", label: "Tax centre", keywords: "vat return calendar erca mor" },
       { href: "/tax?kind=withholding", label: "Withholding", keywords: "wht withholding tax register" },
+      { href: "/tax/rates", label: "Tax rates", keywords: "vat tot turnover withholding percentage add rate" },
       { href: "/fixed-assets/tax", label: "Tax depreciation", keywords: "capital allowances" },
-      { href: "/einvoicing", label: "E-invoicing", keywords: "einvoice mor", soon: true },
+      // Posting an invoice queues it for the tax authority today; the page says what works and what waits on the authority.
+      { href: "/einvoicing", label: "E-invoicing", keywords: "einvoice mor irn queued registration" },
     ],
   },
   {

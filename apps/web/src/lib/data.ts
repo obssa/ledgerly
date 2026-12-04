@@ -7,8 +7,9 @@ import { parse, toBase, toString } from "./decimal";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { headers } from "next/headers";
-import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
+import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type TaxRate, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
 import { paged, type ListQuery, type Paged } from "./lists";
+import { refusalOf } from "./tax";
 import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
@@ -268,8 +269,12 @@ export async function getProject(id: string, q: { from?: string; to?: string }):
   }
 }
 
-/** Module 7: a tax worksheet and the filed returns; null in the demo, or for a role that does not see tax. */
-export async function getTaxCentre(q: { kind?: string; from?: string; to?: string }): Promise<{ sheet: TaxWorksheet; returns: TaxReturn[]; calendar: TaxCalendar } | null> {
+/**
+ * Module 7: a tax worksheet and the filed returns; null in the demo, or for a role that does not see tax. A worksheet
+ * the API refuses (a period over a year, a turnover tax the company does not have) comes back as its reason, and the
+ * field it is about.
+ */
+export async function getTaxCentre(q: { kind?: string; from?: string; to?: string }): Promise<{ sheet: TaxWorksheet; returns: TaxReturn[]; calendar: TaxCalendar } | { refused: string; field: string | null } | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -278,9 +283,20 @@ export async function getTaxCentre(q: { kind?: string; from?: string; to?: strin
       return { sheet, returns: returns.data, calendar };
     });
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 403 || error.status === 422)) return null;
+    if (error instanceof ApiError && error.status === 422) return refusalOf(error.body);
+    if (error instanceof ApiError && error.status === 403) return null;
     throw error;
   }
+}
+
+/** Tax › Tax rates: the company's rates, newest version first, and whether this person may add one (tax.manage). */
+export async function getTaxRates(): Promise<{ rates: TaxRate[]; can: { manage: boolean } } | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  return withApi(async (ctx) => {
+    const r = await ledgerly.taxRates(ctx);
+    return { rates: r.data, can: { manage: r.can?.manage ?? false } };
+  });
 }
 
 export async function getTaxReturn(id: string): Promise<TaxReturn | null> {
@@ -1416,6 +1432,15 @@ export async function getConfirmContext(supplierId: string): Promise<{ advice: W
     const [advice, currencies] = await Promise.all([ledgerly.withholdingAdvice(supplierId, ctx).catch(() => null), ledgerly.currencies(ctx)]);
     return { advice, baseCurrency: currencies.base_currency };
   });
+}
+
+/** For the pay run: what the country's rules say about withholding on a payment to each supplier (null where it cannot say). */
+export async function getWithholdingAdvices(supplierIds: string[]): Promise<Record<string, WithholdingAdvice | null>> {
+  await connection();
+  if (isDemoMode() || supplierIds.length === 0) return {};
+  return withApi(async (ctx) => Object.fromEntries(await Promise.all(
+    [...new Set(supplierIds)].map(async (id) => [id, await ledgerly.withholdingAdvice(id, ctx).catch(() => null)] as const),
+  )));
 }
 
 export async function getScheduledPayment(id: string): Promise<ScheduledPaymentDetail | null> {

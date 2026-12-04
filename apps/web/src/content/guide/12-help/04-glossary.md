@@ -81,7 +81,7 @@ each month. See [Fixed assets](guide:accounting/fixed-assets).
 
 ## E
 
-**E-invoicing.** Registering each invoice with the tax authority's system. Marked **Soon** in Evenbooks. See
+**E-invoicing.** Registering each invoice with the tax authority's system. In Evenbooks, posting queues each invoice for it; the connection waits on the tax authority. See
 [E-invoicing](guide:tax/e-invoicing).
 
 **Equity.** What the business is worth to its owners: what they put in, plus the profits kept in the business.

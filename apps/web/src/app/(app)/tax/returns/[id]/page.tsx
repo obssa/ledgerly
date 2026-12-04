@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getBankAccounts, getTaxReturn } from "@/lib/data";
+import { returnTitle } from "@/lib/tax";
 import { SettleReturn } from "../../TaxForms";
 import { Worksheet } from "../../Worksheet";
 
@@ -13,7 +14,7 @@ export default async function TaxReturnPage({ params }: PageProps<"/tax/returns/
   const { id } = await params;
   const [r, banks] = await Promise.all([getTaxReturn(id), getBankAccounts()]);
   if (!r) notFound();
-  const label = r.kind === "vat" ? "VAT return" : "Withholding tax return";
+  const label = returnTitle(r.kind);
 
   return (
     <>
@@ -31,7 +32,8 @@ export default async function TaxReturnPage({ params }: PageProps<"/tax/returns/
       {r.can?.settle && (
         <Card className="mb-4 max-w-[900px]" label="Settle">
           <h2 className="mb-3 text-[15px] font-bold">Record the payment</h2>
-          <SettleReturn id={r.id} periodEnd={r.period_end} due={r.net} banks={banks.data.filter((b) => b.is_active && b.kind !== "undeposited_funds")} />
+          {/* What is paid: the net less any VAT credit brought forward from an earlier return. */}
+          <SettleReturn id={r.id} periodEnd={r.period_end} due={r.due ?? r.net} banks={banks.data.filter((b) => b.is_active && b.kind !== "undeposited_funds")} />
         </Card>
       )}
       {r.figures && <Worksheet sheet={r.figures} />}
