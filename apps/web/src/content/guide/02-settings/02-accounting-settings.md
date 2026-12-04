@@ -29,7 +29,7 @@ Everyone else can read the page.
 | **Calendar** | Gregorian or, for an Ethiopian company, the Ethiopian calendar (E.C.). |
 | **Fiscal year starts in** | The first month of your financial year. **Fiscal year now** under it shows the year this gives. |
 | **Conversion date** | The last bank statement date before Evenbooks. Opening balances are entered as at this date. |
-| **Reports default to** | **Accrual basis** (income and costs when invoiced or billed), or **Cash basis (a view of the same books)** (when the money moved). |
+| **Profit and loss defaults to** | **Accrual basis** (income and costs when invoiced or billed), or **Cash basis (a view of the same books)** (when the money moved). The profit and loss opens on this basis, and its footer and exports say so; you can switch it on the report. The other statements are always on the accrual basis. |
 
 The label at the top of the **Books** card tells you whether you can still change the first four:
 
@@ -109,7 +109,10 @@ opens, the framework (IFRS for SMEs) and the country.
 
 ## Closed periods
 
-Closing a period locks it: nothing can be posted, edited or voided on or before the lock date.
+Closing a period locks it: nothing new can be posted on or before the lock date. An owner or admin can still edit a
+posted invoice, credit note or bill dated in a closed period, and void a posted document, giving a reason each time; a
+void is booked on the first open day. Payments and journals are corrected with a reversal dated after the lock date.
+See [What can still change in a closed period](guide:accounting/close-the-books#what-can-still-change-in-a-closed-period).
 
 1. In **Closed periods**, enter the last day to lock in **Close the books up to**, for example 30 Nov 2026.
 2. Click **Save lock date**.

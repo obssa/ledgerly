@@ -95,8 +95,16 @@ later stops you seeing reports, nothing is sent.
 
 ## Change or remove a saved report
 
-To change a saved report, save it again with the new settings, then remove the old one: click **Remove** on its row.
-Removing a saved report does not change your books.
+1. Go to **Reports › Saved reports**.
+2. In **Your saved reports**, click **Change** on the report's row. The form at the top, now **Change** and the
+   report's name, opens with its settings.
+3. Change the **Name**, the **Period** (or its dates) or **Email it to me**. The report and the options saved with it
+   stay as they are; to change those, run the report again and save it as a new one.
+4. Click **Save changes**. Click **Done** to go back to saving new reports.
+
+A changed schedule takes effect at once: the **Emailed** column shows the next date it will be sent.
+
+To remove a saved report, click **Remove** on its row. Removing a saved report does not change your books.
 
 ## Who can save reports
 

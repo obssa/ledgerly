@@ -3,7 +3,7 @@ import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getSavedReports, getDateFormatter } from "@/lib/data";
 import { isDate } from "@/lib/reports";
-import { SAVEABLE, SCHEDULES, savedReportUrl, OPTION_KEYS } from "@/lib/saved-reports";
+import { SAVEABLE, SCHEDULES, savedReportUrl, savedReportInitial, OPTION_KEYS } from "@/lib/saved-reports";
 import { ReportsNav } from "../ReportsNav";
 import { RemoveSavedReport, SavedReportForm } from "./SavedReportForms";
 
@@ -32,6 +32,8 @@ export default async function SavedReportsPage({ searchParams }: PageProps<"/rep
   const initial = { report: one("report"), range: rolling, from: isDate(one("from")) ? one("from") : undefined, to: isDate(one("to")) ? one("to") : isDate(asOf) ? asOf : undefined, options };
   const saved = await getSavedReports();
   const schedule = Object.fromEntries(SCHEDULES);
+  // ?edit=<id>: one of your saved reports, changed in the form at the top (name, period, schedule).
+  const editing = saved?.find((r) => r.id === one("edit"));
 
   return (
     <>
@@ -40,8 +42,8 @@ export default async function SavedReportsPage({ searchParams }: PageProps<"/rep
         <ReportsNav current="/reports/saved" />
         {saved === null ? <p className="text-[14px] text-muted">Not available in the demo, or for your role.</p> : (
           <div className="min-w-0 flex-[4_1_560px]">
-            <Card className="mb-4" label={initial.report ? "Save this report" : "Save a report"}>
-              <SavedReportForm initial={initial} />
+            <Card className="mb-4" label={editing ? `Change ${editing.name}` : initial.report ? "Save this report" : "Save a report"}>
+              {editing ? <SavedReportForm key={editing.id} initial={savedReportInitial(editing)} editing={editing} /> : <SavedReportForm initial={initial} />}
             </Card>
             <Card className="!p-2" label="Your saved reports">
               <div className="overflow-x-auto">
@@ -57,7 +59,10 @@ export default async function SavedReportsPage({ searchParams }: PageProps<"/rep
                           <span className="block text-[11px] text-muted">{r.covers.as_of ? `at ${fmtDate(r.covers.as_of)}` : `${fmtDate(r.covers.from)} to ${fmtDate(r.covers.to)}`}</span></td>
                         <td className="text-[13px]">{r.schedule === "none" ? <span className="text-muted">No</span> : <><Pill tone="good">{schedule[r.schedule]}</Pill>
                           <span className="block text-[11px] text-muted">next <Dt v={r.next_send_on} /></span></>}</td>
-                        <td className="whitespace-nowrap text-right"><RemoveSavedReport id={r.id} name={r.name} /></td>
+                        <td className="whitespace-nowrap text-right">
+                          <Link href={`/reports/saved?edit=${encodeURIComponent(r.id)}`} className="mr-3 text-[13px] font-semibold text-brand hover:underline" aria-label={`Change ${r.name}`}>Change</Link>
+                          <RemoveSavedReport id={r.id} name={r.name} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>

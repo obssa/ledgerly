@@ -300,6 +300,10 @@ final class ImportController extends Controller
      * the rows with the same date and reference, posted as a manual journal would be (balanced, on the company's own
      * accounts and never on one kept by documents; above the approval limit it waits for approval). All are posted or
      * none; a check posts nothing and lists what would be refused, by file row.
+     *
+     * Once the company has a conversion date, an imported journal is dated after it: the opening balances already hold
+     * everything up to the end of that day, so an earlier journal would count it twice. What the old books still lacked
+     * goes into the opening balances instead.
      */
     public function journals(Request $request): JsonResponse
     {
@@ -322,6 +326,7 @@ final class ImportController extends Controller
         $errors = [];
         $entries = [];   // "date|reference" => [date, memo, lines, rows]
         $codes = [];
+        $conversion = $this->current()->conversion_date?->format('Y-m-d');
         foreach ($rows as $n => $cells) {
             $row = [];
             foreach ($headings as $i => $h) {
@@ -344,6 +349,11 @@ final class ImportController extends Controller
             $date = $row['date'] ?? '';
             if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || \DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') !== $date) {
                 $errors[] = ['row' => $at, 'name' => $row['reference'] ?? null, 'messages' => ['The date is not a date such as 2026-11-30.']];
+                continue;
+            }
+            if ($conversion !== null && $date <= $conversion) {
+                $errors[] = ['row' => $at, 'name' => $row['reference'] ?? null, 'messages' => [
+                    "The date is on or before the conversion date, {$conversion}, which the opening balances already cover. Date the journal after that day."]];
                 continue;
             }
             $codes[] = $row['code'] ?? '';

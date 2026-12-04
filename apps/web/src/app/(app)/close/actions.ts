@@ -16,11 +16,22 @@ async function context(): Promise<{ token: string; companyId: string }> {
   return { token, companyId };
 }
 
-function refusal(error: unknown): FormState {
+/**
+ * A refusal in words. A 403 names who may do it: closing the year is for accountants, owners and admins
+ * (periods.close); reopening it, posting audit adjustments and signing the audit off for owners and admins (periods.reopen).
+ */
+function refusal(error: unknown, forbidden: string): FormState {
   if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
-  if (error instanceof ApiError && error.status === 403) return { error: "Only an owner or admin can do this." };
+  if (error instanceof ApiError && error.status === 403) return { error: forbidden };
   return formStateFromError(error);
 }
+
+const FORBIDDEN = {
+  close: "Your role cannot close the year. An accountant, owner or admin can.",
+  adjust: "Only an owner or admin can post audit adjustments.",
+  finalise: "Only an owner or admin can sign the audit off.",
+  reopen: "Only an owner or admin can reopen a year.",
+};
 
 export async function closeYear(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
@@ -29,7 +40,7 @@ export async function closeYear(_: FormState | undefined, form: FormData): Promi
     refresh();
     return { notice: `Year closed: ${done.net_profit} moved to retained earnings (entry #${done.entry.number}).` };
   } catch (error) {
-    return refusal(error);
+    return refusal(error, FORBIDDEN.close);
   }
 }
 
@@ -42,7 +53,7 @@ export async function postAdjustment(_: FormState | undefined, form: FormData): 
     refresh();
     return { notice: `Adjustment posted (entry #${done.adjustment.number}); the year is closed again with it (entry #${done.closing.number}), profit now ${done.net_profit}.` };
   } catch (error) {
-    return refusal(error);
+    return refusal(error, FORBIDDEN.adjust);
   }
 }
 
@@ -54,7 +65,7 @@ export async function finaliseAudit(_: FormState | undefined, form: FormData): P
     refresh();
     return { notice: "Audit signed off: the year takes no more adjustments and stays closed." };
   } catch (error) {
-    return refusal(error);
+    return refusal(error, FORBIDDEN.finalise);
   }
 }
 
@@ -65,6 +76,6 @@ export async function reopenYear(_: FormState | undefined, form: FormData): Prom
     refresh();
     return { notice: `Year reopened: its closing entry is reversed (entry #${done.reversal.number}).` };
   } catch (error) {
-    return refusal(error);
+    return refusal(error, FORBIDDEN.reopen);
   }
 }

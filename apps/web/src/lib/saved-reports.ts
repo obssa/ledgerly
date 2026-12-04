@@ -1,3 +1,4 @@
+import type { SavedReport } from "./api";
 import { RANGE_PRESETS } from "./periods";
 /* Module 10: saved reports: which page shows each report, and the link that opens a saved one for its period today. */
 
@@ -26,6 +27,16 @@ export const SAVEABLE: Record<string, { label: string; path: string; atADate?: b
   "payments-received": { label: "Payments received", path: "/reports/payments-received" },
   "payments-made": { label: "Payments made", path: "/reports/payments-made" },
 };
+
+/** What the save form starts from: a report, its period (a preset or "custom"), its dates and its options. */
+export type SavedReportInitial = { report?: string; range?: string; from?: string; to?: string; options: Record<string, string> };
+
+/** A saved report as the form starts from when it is being changed: its report, period, dates and the options it keeps. */
+export function savedReportInitial(r: SavedReport): SavedReportInitial {
+  const options: Record<string, string> = {};
+  for (const k of OPTION_KEYS) if (typeof r.options[k] === "string" && r.options[k]) options[k] = r.options[k];
+  return { report: r.report, range: r.period, from: r.from_date ?? undefined, to: r.to_date ?? undefined, options };
+}
 
 /** Every period the report pages offer (lib/periods.ts), worked out again each time the report is opened or sent. */
 export const PERIODS: [string, string][] = RANGE_PRESETS.map((p) => [p.key, p.key === "custom" ? "Custom dates" : p.label]);

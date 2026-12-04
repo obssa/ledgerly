@@ -3,9 +3,9 @@ title: Close the books
 summary: Work through the month-end checklist, lock a period so nothing changes in it, and close the fiscal year.
 ---
 
-Closing the books protects figures you have finished with. Once a period is closed, nothing can be posted, edited or
-voided on or before its last day, so the reports you sent your bank, your board or the tax authority stay exactly as
-they were. At the end of the fiscal year, the year-end close moves the year's profit or loss into retained earnings and
+Closing the books protects figures you have finished with. Once a period is closed, nothing new can be posted on or
+before its last day, so the reports you sent your bank, your board or the tax authority stay as they were. Only an owner
+or admin can still change a document dated in it, as described below. At the end of the fiscal year, the year-end close moves the year's profit or loss into retained earnings and
 opens the next year.
 
 ## Before you start
@@ -13,8 +13,18 @@ opens the next year.
 - Closing a period and closing the year need an accountant, owner or admin.
 - Reopening a period or a year, posting audit adjustments and signing the audit off are for an owner or admin only.
 - While a period is open, posted invoices and other documents can still be edited, with every edit kept in their
-  history. Once it is closed, only an owner or admin can correct a document dated in it, and that correction is
-  recorded in the audit log.
+  history.
+
+### What can still change in a closed period
+
+| What | Who | How it is booked |
+| --- | --- | --- |
+| Post anything new dated in it (an invoice, a payment, a journal, depreciation) | No one | Refused |
+| Edit a posted invoice, credit note or bill dated in it | Owner or admin, with a reason | In the closed period: the lock is lifted for the edit and set again, both in the audit log. The closed figures change |
+| Void a posted document dated in it (an invoice, credit note, bill, expense, cash sale, goods received note or delivery note) | Owner or admin, with a reason | The reversal is dated the first open day, so the closed figures stay as they were |
+| Reverse a payment or a manual journal dated in it | Whoever may reverse it | On a date after the lock date |
+
+Everyone else sees "Books are closed until" and the date when they try.
 
 ## Run the month-end checklist
 
@@ -44,7 +54,8 @@ recurring journals, revaluing foreign balances (see
 
 ## Close the period
 
-1. Under the checklist, read the note: nothing can be posted on or before the date once the books are closed.
+1. Under the checklist, read the note: once the books are closed, nothing new can be posted on or before the date; an
+   owner or admin can still edit or void the invoices and bills dated then.
 2. Click **Close the books through** and the date.
 
 If items are still **To do**, you can close anyway: the open items are kept in the record of the close, in the audit
@@ -54,9 +65,10 @@ You can also move the lock date under **Settings › Accounting**, in **Closed p
 books up to** and click **Save lock date**.
 
 > [!WARNING]
-> After the close, nothing dated on or before that day can be posted, edited or voided, including the recurring
-> journals and depreciation runs that fall in it. Only an owner or admin can make an exception, as described below.
-> Check the date before you click.
+> After the close, nothing dated on or before that day can be posted, including the recurring journals and
+> depreciation runs that fall in it. Only an owner or admin can still edit or void documents dated then (see
+> [What can still change in a closed period](#what-can-still-change-in-a-closed-period)) or reopen the period. Check
+> the date before you click.
 
 ## Reopen a closed period
 

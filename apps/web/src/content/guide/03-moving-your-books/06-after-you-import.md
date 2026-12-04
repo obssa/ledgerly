@@ -65,8 +65,8 @@ conversion date. Your first reconciliation in Evenbooks then starts from that ba
 
 ## Lock the books up to the conversion date
 
-Once everything agrees, close the period up to the conversion date so nothing can be posted, edited or voided on or
-before it by accident.
+Once everything agrees, close the period up to the conversion date so nothing can be posted on or before it by
+accident. Only an owner or admin can then edit or void what is dated in it, giving a reason.
 
 1. Go to **Accounting › Close the books**.
 2. In **Period ends on**, enter your conversion date and click **Check**.

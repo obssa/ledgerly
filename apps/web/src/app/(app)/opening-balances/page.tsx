@@ -26,9 +26,8 @@ export default async function OpeningBalancesPage() {
 
   const { opening, accounts, customers, suppliers, currencies } = data;
   const documents = opening.documents ?? [];
-  const usable = accounts.filter(
-    (a) => a.is_active && !opening.from_detail.includes(a.system_key ?? "") && (a.currency === null || a.currency === opening.base_currency),
-  );
+  // Accounts kept in another currency are entered with their balance in that currency and the rate.
+  const usable = accounts.filter((a) => a.is_active && !opening.from_detail.includes(a.system_key ?? ""));
 
   return (
     <>
@@ -47,7 +46,8 @@ export default async function OpeningBalancesPage() {
           <>
             <p className="max-w-[720px] text-sm text-muted">
               Copy each balance from your old system&apos;s trial balance as at <strong className="num text-ink"><Dt v={opening.conversion_date} /></strong>,
-              in {opening.base_currency}. If debits and credits differ, the difference goes to Opening balance equity, so the books
+              in {opening.base_currency}. A bank, cash or wallet account kept in another currency is entered in that currency with the
+              rate of the conversion date, and counts at its value in {opening.base_currency}. If debits and credits differ, the difference goes to Opening balance equity, so the books
               balance and the difference stays visible. Entering them again replaces the previous figures; the change is kept in the
               history. Customer and supplier balances and stock are entered from their open invoices, bills and stock counts.
             </p>

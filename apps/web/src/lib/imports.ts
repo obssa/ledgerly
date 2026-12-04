@@ -35,7 +35,7 @@ export const IMPORT_KINDS = {
   },
   journals: {
     label: "Journals",
-    required: "Date, Account, and Debit or Credit are required; each entry balances. They post as manual journals (above the approval limit they wait for approval), all or none. Receivables, payables and stock are not journalled: they come from their documents.",
+    required: "Date, Account, and Debit or Credit are required; each entry balances and is dated after the conversion date (the opening balances cover everything up to it). They post as manual journals (above the approval limit they wait for approval), all or none. Receivables, payables and stock are not journalled: they come from their documents.",
   },
 } as const;
 

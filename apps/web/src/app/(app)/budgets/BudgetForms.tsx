@@ -103,7 +103,8 @@ const twelve = () => Array.from({ length: 12 }, () => "");
 
 /**
  * The budget grid: a row per income and expense account, a column per period of the fiscal year, totals per
- * row, per section and net income as amounts are typed. "Copy across" repeats a row's first amount through the year.
+ * row, per section and net income as amounts are typed. "Copy across" copies the amount last typed in a row (or, if none
+ * was typed since the page opened, its first amount) into every later period of the row.
  * What is typed is kept in this browser until it is saved; saving replaces the amounts of this budget (or of the
  * location, class or project being edited).
  */
@@ -196,7 +197,9 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
                       </td>
                     ))}
                     <td className="num text-right font-semibold">{money(sum([a.id], null))}</td>
-                    {manage && <td><button type="button" className="btn !px-2 !py-0.5 text-[12px]" onClick={() => copyAcross(a.id)} title="Repeat the row's first amount in every later period">Copy across</button></td>}
+                    {manage && <td><button type="button" className="btn !px-2 !py-0.5 text-[12px]" onClick={() => copyAcross(a.id)}
+                      title="Copy the amount you last typed in this row into every later period (if you have typed none, the row's first amount)"
+                      aria-label={`Copy across, ${a.name}`}>Copy across</button></td>}
                   </tr>
                 );
               })}

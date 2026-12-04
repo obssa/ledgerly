@@ -163,6 +163,10 @@ export async function setPeriodLock(_: FormState | undefined, form: FormData): P
     refresh();
     return { notice: books_closed_until ? `Books are closed up to ${books_closed_until}.` : "No period is closed now." };
   } catch (error) {
+    // Closing (a later date) is for accountants, owners and admins; reopening (an earlier date, or none) for owners and admins.
+    if (error instanceof ApiError && error.status === 403) {
+      return { error: "Your role cannot do this. An accountant, owner or admin can close periods; only an owner or admin can reopen them." };
+    }
     return refusal(error);
   }
 }

@@ -106,11 +106,17 @@ export interface OpeningBalances {
   conversion_date: string | null;
   base_currency: string;
   journal_entry: { id: string; number: number; entry_date: string } | null;
-  lines: { account_id: string; debit: string; credit: string }[];
+  /**
+   * Debit and credit in the company's currency; for an account kept in another currency also its balance in that
+   * currency and the rate it was entered at.
+   */
+  lines: { account_id: string; debit: string; credit: string; currency?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string | null }[];
   /** Debits minus credits of the lines; booked to Opening balance equity and flagged. */
   difference: string;
   /** System keys of control accounts whose opening balance comes from their detail, not one figure. */
   from_detail: string[];
+  /** The company's rate on the conversion date (or the week before) for each currency an account is kept in; null when none. */
+  rates?: Record<string, { rate: string; rate_date: string } | null>;
   /** Open invoices and bills brought in from the old books at conversion (057), not voided. */
   documents?: OpeningDocument[];
   can: { enter: boolean };
@@ -1988,7 +1994,7 @@ export const ledgerly = {
   openingBalances: (ctx: RequestOptions) => api<OpeningBalances>("opening-balances", ctx),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),
-  saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string }[], ctx: RequestOptions) =>
+  saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string }[], ctx: RequestOptions) =>
     api<OpeningBalances>("opening-balances", { ...ctx, method: "PUT", body: { lines } }),
   dimensions: (ctx: RequestOptions) => api<{ data: Dimension[] }>("dimensions", ctx),
   addDimension: (body: { kind: string; code: string; name: string }, ctx: RequestOptions) =>
