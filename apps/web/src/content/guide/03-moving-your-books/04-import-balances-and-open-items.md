@@ -37,6 +37,11 @@ for a credit. Accounts with no balance are skipped.
 Leave out the receivable, the payable and inventory: their balances come from the open invoices, open bills and stock
 on hand below. A line for one of them is refused.
 
+A bank or wallet account kept in another currency is refused here too, because its balance is entered in its own
+currency with the rate. Import the file first, then type those accounts on the
+[Opening balances](guide:moving-your-books/opening-balances#accounts-in-another-currency) page and click **Replace
+opening balances**: an import replaces everything entered before, including them.
+
 **What it posts:** one entry dated the conversion date, debiting and crediting each account as in your file. If the
 debits and credits differ, the difference goes to Opening balance equity, so the books still balance and the
 difference stays visible. Importing again replaces the opening balances entered before: the earlier entry is reversed
@@ -155,8 +160,10 @@ your accountant prepared.
 | **Credit** | Optional | |
 | **Description** | Optional | The line's own words |
 
-Each entry (the rows sharing a date and reference) must balance. A file holds up to 200 entries, all dated no later
-than today. The receivable, payable, stock, undeposited funds and retained earnings accounts are kept by their
+Each entry (the rows sharing a date and reference) must balance. A file holds up to 200 entries, all dated after the
+conversion date and no later than today. A row dated on or before the conversion date is refused, with its row number:
+the opening balances already cover everything up to the end of that day, so the entry would be counted twice. Put what
+the old books still lacked into the opening balances instead. The receivable, payable, stock, undeposited funds and retained earnings accounts are kept by their
 documents and cannot be used.
 
 **What it posts:** each entry posts as a manual journal. If your company has an approval limit for journals, an entry

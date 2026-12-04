@@ -52,7 +52,8 @@ account.
 
 > [!NOTE]
 > Lines posted to the wrong account? **Reclassify lines**, next to each account's name, moves them to another account
-> with a correcting entry. See [Journal entries](guide:accounting/journal-entries).
+> with a correcting entry. It is also under **Accounting › Reclassify lines**. See
+> [Journal entries](guide:accounting/journal-entries#move-lines-to-the-right-account).
 
 ## Journal report
 
