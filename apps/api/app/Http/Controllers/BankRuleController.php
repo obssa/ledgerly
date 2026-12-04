@@ -126,9 +126,14 @@ final class BankRuleController extends Controller
             if (in_array($target->subtype, self::NOT_FOR_CATEGORISING, true)) {
                 throw ValidationException::withMessages(['target_account_id' => ["{$target->name} is kept by its own documents: a statement line is matched to them, not categorised."]]);
             }
+        }
+        // A saved rule changed in part: the account it is for and where it goes, as they will be after the change.
+        if (array_key_exists('target_account_id', $data) || array_key_exists('bank_account_id', $data)) {
             $bank = array_key_exists('bank_account_id', $data) ? $data['bank_account_id'] : ($before['bank_account_id'] ?? null);
-            if ($bank !== null && $bank === $data['target_account_id']) {
-                throw ValidationException::withMessages(['target_account_id' => ['A rule categorises to another account than the one it is for.']]);
+            $goesTo = $data['target_account_id'] ?? ($before['target_account_id'] ?? null);
+            if ($bank !== null && $bank === $goesTo) {
+                throw ValidationException::withMessages([array_key_exists('target_account_id', $data) ? 'target_account_id' : 'bank_account_id'
+                    => ['A rule categorises to another account than the one it is for.']]);
             }
         }
 

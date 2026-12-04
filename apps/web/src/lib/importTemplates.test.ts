@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { templateCsv, templateFileName, templateRows, templateXlsx } = await import("./importTemplates");
+const { templateCsv, templateFileName, templateGuide, templateRows, templateXlsx } = await import("./importTemplates");
 const { readXlsx, rowsToCsv } = await import("./xlsxRead");
 const { IMPORT_KINDS, columnLabel, isTemplateKind, sampleCsv, sampleOf } = await import("./imports");
 
@@ -40,6 +40,18 @@ describe("import templates", () => {
     expect(csv.startsWith("﻿Name,TIN,Email,Phone")).toBe(true);
     expect(csv.slice(1).trimEnd().split("\r\n")).toEqual(sampleCsv("suppliers").split("\n"));
     expect(templateFileName("open-bills", "xlsx")).toBe("evenbooks-open-bills-template.xlsx");
+  });
+
+  it("says where each filled file is imported, and how", () => {
+    const [, [statement]] = templateGuide("statement");
+    // A statement is imported on the account's Statement lines tab, at once: no Check first.
+    expect(statement).toContain("the Statement lines tab, Import a statement");
+    expect(statement).toContain("nothing is imported and Evenbooks names the rows to correct");
+    expect(statement).toContain("lines already imported into the account are not added again");
+    expect(statement).not.toContain("Check first");
+    const [, [customers]] = templateGuide("customers");
+    expect(customers).toContain("(Import, Customers): Check first");
+    expect(templateGuide("statement")[3]).toEqual(["Column", "Required", "Written as", "What goes in it", "Example"]);
   });
 
   it("labels required and optional columns", () => {

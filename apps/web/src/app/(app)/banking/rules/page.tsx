@@ -11,11 +11,13 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
   const q = await searchParams;
   const data = await getBankRules();
   if (!data) notFound();
-  const money = data.accounts.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""));
-  const targets = categorisable(data.accounts, "");
+  const money = data.accounts.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
+    .map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }));
+  const targets = categorisable(data.accounts, "").map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }));
+  const contacts = data.contacts.map((c) => ({ id: c.id, label: c.name }));
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
-  const classes = (await getDimensions()).filter((d) => d.kind === "class" && d.is_active);
+  const classes = (await getDimensions()).filter((d) => d.kind === "class" && d.is_active).map((c) => ({ id: c.id, label: `${c.code} ${c.name}` }));
   return (
     <>
       <PageTitle title="Bank rules" />
@@ -29,10 +31,12 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
             <table className="tbl">
               <thead>
                 <tr><th scope="col">Rule</th><th scope="col">When the description has</th><th scope="col">On</th><th scope="col">Amount</th>
-                  <th scope="col">Goes to</th><th scope="col" className="!text-right">Priority</th><th scope="col"><span className="sr-only">Actions</span></th></tr>
+                  <th scope="col">Goes to</th><th scope="col">Contact</th><th scope="col" className="!text-right">Priority</th><th scope="col"><span className="sr-only">Actions</span></th></tr>
               </thead>
               <tbody>
-                {data.rules.map((r) => <BankRuleRow key={r.id} rule={r} manage={data.can.manage} />)}
+                {data.rules.map((r) => (
+                  <BankRuleRow key={r.id} rule={r} manage={data.can.manage} money={money} targets={targets} contacts={contacts} classes={classes} />
+                ))}
               </tbody>
             </table>
           </div>
@@ -41,7 +45,7 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
       {data.can.manage && (
         <Card className="mt-4 max-w-[900px]" label="New rule">
           <h2 className="mb-2 text-[15px] font-bold">New rule</h2>
-          <BankRuleForm classes={classes.map((c) => ({ id: c.id, label: `${c.code} ${c.name}` }))} money={money.map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }))} targets={targets.map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }))}
+          <BankRuleForm classes={classes} money={money} targets={targets} contacts={contacts}
             contains={one(q.contains)} account={one(q.account)} direction={one(q.direction)} />
         </Card>
       )}

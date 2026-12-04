@@ -737,13 +737,29 @@ export async function getRecurringInvoices(): Promise<{ data: RecurringInvoice[]
   return withApi((ctx) => ledgerly.recurringInvoices(ctx));
 }
 
-/** 076: the bank rules, with the accounts and money accounts a rule may name. */
-export async function getBankRules(): Promise<{ rules: BankRule[]; can: { manage: boolean }; accounts: Account[] } | null> {
+/**
+ * 076: the bank rules, with the accounts and money accounts a rule may name, and (for those who keep the rules) the
+ * customers and suppliers a rule may name as its contact.
+ */
+export async function getBankRules(): Promise<{ rules: BankRule[]; can: { manage: boolean }; accounts: Account[]; contacts: { id: string; name: string }[] } | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
     const [rules, accounts] = await Promise.all([ledgerly.bankRules(ctx), ledgerly.accounts(ctx)]);
-    return { rules: rules.data, can: rules.can, accounts: accounts.data };
+    // A role that cannot see contacts still keeps the rules, without naming one.
+    const list = <T,>(call: Promise<{ data: T[] }>) => call.then((r) => r.data).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 403) return [] as T[];
+      throw error;
+    });
+    const [customers, suppliers] = rules.can.manage
+      ? await Promise.all([list(ledgerly.customers({}, ctx)), list(ledgerly.suppliers({}, ctx))])
+      : [[], []];
+    const contacts = new Map<string, string>();
+    for (const c of [...customers, ...suppliers]) contacts.set(c.id, c.name);
+    return {
+      rules: rules.data, can: rules.can, accounts: accounts.data,
+      contacts: [...contacts].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
   });
 }
 
