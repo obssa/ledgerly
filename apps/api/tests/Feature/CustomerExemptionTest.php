@@ -119,7 +119,7 @@ final class CustomerExemptionTest extends TestCase
 
         // And the other company, signed in as itself, still gets its own.
         $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
-        $this->postJson('/api/v1/invoices', $this->sale($theirs, '2026-11-05', [[]]), ['X-Company-Id' => $b['company']])
+        $this->postJson('/api/v1/invoices', $this->sale($theirs, '2026-11-05', [['account_id' => $b['sales']]]), ['X-Company-Id' => $b['company']])
             ->assertCreated()->assertJsonPath('lines.0.tax_rate_id', $theirRate);
     }
 
