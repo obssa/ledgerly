@@ -82,30 +82,39 @@ async function withApi<T>(call: (ctx: { token: string; companyId: string }) => P
   }
 }
 
+/** Which of the company's rules asks this person for an authenticator app (AuthenticatorPolicy in the API). */
+export type MfaRule = "owners_admins" | "everyone";
+
 /**
  * Whether the chosen company is waiting for this person to set up an authenticator app (an owner or admin without
- * one). The same request as the frame's date settings, so it costs nothing extra.
+ * one), and under which rule, so the page can say why: null when it is not. The same request as the frame's date
+ * settings, so it costs nothing extra.
  */
-export async function getMfaRequired(): Promise<boolean> {
+export async function getMfaRequired(): Promise<MfaRule | null> {
   await connection();
-  if (isDemoMode()) return false;
+  if (isDemoMode()) return null;
   try {
     await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
-    return false;
+    return null;
   } catch (error) {
-    if (isMfaEnrolment(error)) return true;
-    if (error instanceof ApiError) return false;
+    // The default rule when an older API does not name it.
+    if (isMfaEnrolment(error)) return ((error as ApiError).body as { policy?: string } | null)?.policy === "everyone" ? "everyone" : "owners_admins";
+    if (error instanceof ApiError) return null;
     throw error;
   }
 }
 
-/** Whether the signed-in person has an authenticator app set up. */
+/**
+ * Whether the signed-in person has an authenticator app set up. `demo` also for a shared demo account (demo sign-in):
+ * its password, authenticator and sessions belong to every visitor, and the API refuses to change them.
+ */
 export async function getSecurityStatus(): Promise<{ mfaEnabled: boolean; demo: boolean; requiredBy: string[] }> {
   await connection();
   if (isDemoMode()) return { mfaEnabled: false, demo: true, requiredBy: [] };
+  const { demo } = await getSession();
   const { user, authenticator_required_by } = await withApi(({ token }) => ledgerly.me(token));
   // The companies where it must stay on (their choice in Settings); while there are any it cannot be turned off.
-  return { mfaEnabled: user.mfa_enabled, demo: false, requiredBy: authenticator_required_by ?? [] };
+  return { mfaEnabled: user.mfa_enabled, demo: Boolean(demo), requiredBy: authenticator_required_by ?? [] };
 }
 
 /**
@@ -1856,6 +1865,23 @@ export async function getSavedReport(id: string) {
   }
 }
 export const getMembers = () => statement((ctx) => ledgerly.members(ctx));
+
+/**
+ * Whether the person is still alone in the company (nobody else active or invited), for the overview's "Invite your
+ * team". Null for a role that does not manage the team (the API refuses it the list): the overview then says nothing,
+ * and never sends anyone to "not in your role" for it.
+ */
+export async function getWorksAlone(): Promise<boolean | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    const { data } = await withApi((ctx) => ledgerly.members(ctx), { frame: true });
+    return !data.some((m) => !m.me && m.status !== "deactivated");
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
 export const getFinancialHealth = (q: { from: string; to: string }): Promise<FinancialHealth | null> => statement((ctx) => ledgerly.financialHealth(q, ctx));
 
 /** The profit and loss in columns (by period, customer or tag); null in the demo or when there would be too many columns. */
@@ -1880,7 +1906,10 @@ export interface ShellContext {
   companyName: string;
   companyNote: string;
   userName: string;
+  /** Demo mode: sample data, no API. */
   demo: boolean;
+  /** Signed in with a shared demo account (demo sign-in): what belongs to an account, such as adding a company, is refused. */
+  demoSession: boolean;
   /** Every company the person can switch to, the current one included; archived ones are read-only. */
   companies: { id: string; name: string; archived?: boolean }[];
   companyId: string;
@@ -1961,6 +1990,7 @@ export async function getShellContext(): Promise<ShellContext> {
       companyNote: `${demoCompany.city} · ${demoCompany.base_currency} · VAT registered`,
       userName: "Hana Bekele",
       demo: true,
+      demoSession: false,
       companies: [{ id: demoCompany.id, name: demoCompany.trading_name }],
       companyId: demoCompany.id,
       organisationId: null,
@@ -1977,6 +2007,7 @@ export async function getShellContext(): Promise<ShellContext> {
     companyNote: company.base_currency,
     userName: name ?? "",
     demo: false,
+    demoSession: Boolean(demo),
     // Earlier demo companies are not listed in the demo.
     companies: data.filter((c) => !(demo && c.status === "archived")).map((c) => ({ id: c.id, name: c.trading_name ?? c.legal_name, archived: c.status === "archived" })),
     companyId: company.id,

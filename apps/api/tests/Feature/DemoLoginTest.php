@@ -109,6 +109,7 @@ final class DemoLoginTest extends TestCase
             ['POST', '/api/v1/auth/password', ['current_password' => 'x', 'password' => 'a-new-long-password-1']],
             ['POST', '/api/v1/auth/mfa/enrol', []],
             ['DELETE', '/api/v1/auth/mfa', []],
+            ['POST', '/api/v1/auth/mfa/recovery-codes', ['password' => 'x', 'code' => '123456']],
             ['POST', '/api/v1/auth/logout-everywhere', []],
             ['GET', '/api/v1/auth/sessions', []],
             ['DELETE', '/api/v1/auth/sessions/1', []],
@@ -181,6 +182,10 @@ final class DemoLoginTest extends TestCase
         $this->withToken($owner['token'])->postJson("/api/v1/members/{$viewer}/deactivate", [], $h)->assertForbidden();
         $this->withToken($owner['token'])->putJson("/api/v1/members/{$viewer}", ['role' => 'owner'], $h)->assertForbidden();
         $this->withToken($owner['token'])->getJson('/api/v1/company/export', $h)->assertForbidden()->assertJsonPath('type', 'DemoAccount');
+        // One visitor does not archive the demo for everyone, even with its name typed (the demo's owner has Start fresh).
+        $demoName = $this->owner()->table('companies')->where('id', $owner['company'])->value('legal_name');
+        $this->withToken($owner['token'])->postJson('/api/v1/company/archive', ['confirm' => $demoName], $h)->assertForbidden()->assertJsonPath('type', 'DemoAccount');
+        $this->assertNotSame('archived', $this->owner()->table('companies')->where('id', $owner['company'])->value('status'));
         $invoice = $this->owner()->table('documents')->where(['company_id' => $owner['company'], 'type' => 'invoice'])->whereIn('status', ['posted', 'part_paid'])->value('id');
         $this->withToken($owner['token'])->postJson("/api/v1/invoices/{$invoice}/remind", [], $h)->assertForbidden()->assertJsonPath('type', 'DemoAccount');
         $this->withToken($owner['token'])->postJson("/api/v1/invoices/{$invoice}/email", [], $h)->assertForbidden()->assertJsonPath('type', 'DemoAccount');

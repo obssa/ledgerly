@@ -1859,6 +1859,9 @@ export const ledgerly = {
   mfaEnrol: (token: string) => api<{ secret: string; otpauth_uri: string }>("auth/mfa/enrol", { method: "POST", token }),
   mfaConfirm: (code: string, token: string) => api<{ recovery_codes: string[] }>("auth/mfa/confirm", { method: "POST", body: { code }, token }),
   mfaDisable: (body: { password: string; code: string }, token: string) => api<null>("auth/mfa", { method: "DELETE", body, token }),
+  /** Ten new recovery codes; the old ones stop working. The password and a current code from the app are needed. */
+  mfaRecoveryCodes: (body: { password: string; code: string }, token: string) =>
+    api<{ recovery_codes: string[] }>("auth/mfa/recovery-codes", { method: "POST", body, token }),
   register: (body: { name: string; email: string; password: string }) => api<AuthResult>("auth/register", { method: "POST", body }),
   logout: (token: string) => api<null>("auth/logout", { method: "POST", token }),
   logoutEverywhere: (token: string) => api<null>("auth/logout-everywhere", { method: "POST", token }),

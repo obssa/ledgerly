@@ -36,6 +36,7 @@ function publicOrigin(request: NextRequest): string {
 }
 
 export const config = {
-  // Everything except the signed-out pages, Next.js assets and static files.
-  matcher: ["/((?!sign-in|sign-up|forgot-password|reset-password|verify-email|invitation|quote$|invoice$|invoice/pdf$|staff|guide|_next/|favicon\\.ico|manifest\\.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml|css|js)$).*)"],
+  // Everything except the signed-out pages (Help among them: whoever cannot sign in needs it most), Next.js assets and
+  // static files.
+  matcher: ["/((?!sign-in|sign-up|forgot-password|reset-password|verify-email|invitation|quote$|invoice$|invoice/pdf$|help$|staff|guide|_next/|favicon\\.ico|manifest\\.webmanifest|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml|css|js)$).*)"],
 };

@@ -4,12 +4,15 @@ import { sessionTime } from "@/lib/sessions";
 import { changePassword, disableAuthenticator, endDeviceSession, signOutEverywhere } from "@/app/(auth)/actions";
 import { AuthForm } from "@/app/(auth)/AuthForm";
 import { AuthenticatorSetup } from "./AuthenticatorSetup";
+import { NewRecoveryCodes } from "./RecoveryCodes";
 
 export const metadata = { title: "Sign-in security" };
 
 /**
  * The second factor (SECURITY.md S2). Owners and admins are sent here until they have set up an authenticator
- * app (src/lib/data.ts); anyone else can turn it on for themselves.
+ * app (src/lib/data.ts); anyone else can turn it on for themselves. A new owner lands here straight after creating
+ * their company (the default rule asks owners and admins for one), so the page says why, what to do and how long it
+ * takes. The shared demo accounts change none of this (the API refuses them): the page says so instead of offering it.
  */
 export default async function SecurityPage({ searchParams }: PageProps<"/security">) {
   const turnedOff = (await searchParams).authenticator === "off";
@@ -21,12 +24,25 @@ export default async function SecurityPage({ searchParams }: PageProps<"/securit
       {waiting && !mfaEnabled && (
         <div role="status" className="mb-4 max-w-[820px] rounded-lg bg-warn-tint px-3 py-2.5 text-[13.5px] text-warn">
           <p className="font-semibold">
-            One more step: {requiredBy.length > 0 ? requiredBy.join(", ") : "your company"} requires an authenticator app for your
-            account. Until it is set up, the company&apos;s books stay closed to you.
+            {/* One line: the journey test (e2e/new-owner.mjs) looks for this sentence. */}
+            One more step: {requiredBy.length > 0 ? requiredBy.join(", ") : "your company"} requires an authenticator app for your account.
+            {" "}Until it is set up, the company&apos;s books stay closed to you.
           </p>
-          <p className="mt-1">
-            Set it up below: it takes about a minute. Your password stays the same. An owner or admin chooses who needs one, under
-            Settings, Team.
+          <p className="mt-1.5">
+            <b>Why:</b>{" "}
+            {waiting === "everyone"
+              ? "the company asks everyone who works in it to sign in with a code from their phone as well as their password."
+              : "the company asks its owners and admins, who can change everything, to sign in with a code from their phone as well as their password. Every new company starts with this rule."}
+            {" "}A guessed or stolen password alone then cannot open the books.
+          </p>
+          <p className="mt-1.5"><b>What to do</b> (about two minutes):</p>
+          <ol className="mt-1 list-decimal pl-5">
+            <li>Put a free authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or Authy.</li>
+            <li>Click <b>Set up authenticator app</b> below and scan the code with the app.</li>
+            <li>Type the six-digit code the app shows, then save your ten recovery codes.</li>
+          </ol>
+          <p className="mt-1.5">
+            Your password stays the same. An owner or admin can change who needs one under Settings, Team.
           </p>
         </div>
       )}
@@ -47,10 +63,11 @@ export default async function SecurityPage({ searchParams }: PageProps<"/securit
             : "Your company leaves it to you: turn it on or off whenever you like."}
         </p>
         {demo ? (
-          <p className="text-sm text-muted">Not available in the demo.</p>
+          <p className="text-sm text-muted">Not available in the demo: the demo accounts are shared by every visitor.</p>
         ) : mfaEnabled ? (
           <>
             <p className="text-sm">Signing in asks for a code from your authenticator app, or one of your recovery codes.</p>
+            <NewRecoveryCodes />
             {requiredBy.length > 0 ? (
               <p className="mt-2 text-[13px] text-muted">It stays on while your company requires it. An owner or admin can change that under Settings, Team.</p>
             ) : (
@@ -76,6 +93,16 @@ export default async function SecurityPage({ searchParams }: PageProps<"/securit
           <AuthenticatorSetup />
         )}
       </Card>
+
+      {demo && (
+        <Card className="mt-4 max-w-[820px]" label="Your account">
+          <h2 className="text-[19px] font-bold">Password and sessions</h2>
+          <p className="mt-1.5 text-sm text-muted">
+            In the demo, the password, the authenticator app and the signed-in devices belong to every visitor, so they cannot
+            be changed. With your own account you set them here.
+          </p>
+        </Card>
+      )}
 
       {!demo && (
         <div className="mt-4 flex max-w-[820px] flex-wrap gap-4">
