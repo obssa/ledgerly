@@ -324,6 +324,8 @@ final class CompanySettingsController extends Controller
                 'reopen_periods' => (bool) $membership?->can('periods.reopen'),
                 'enter_rates' => (bool) $membership?->can('accounting.rates'),
                 'manage_dimensions' => (bool) $membership?->can('accounting.dimensions'),
+                // Approve (post) invoices: a new invoice offers "Save and approve" only then, else "Send for approval".
+                'approve_invoices' => (bool) $membership?->can('invoices.approve'),
                 // Start fresh / Fill with sample data: an active owner of a test company (DemoBooksController).
                 'test_books' => $testCompany && $membership?->role === 'owner' && $membership->status === 'active',
             ],
