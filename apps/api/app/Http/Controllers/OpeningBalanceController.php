@@ -11,6 +11,7 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Ledger\Rounding;
 use App\Domain\Sales\Actions\EnterOpeningDocument;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Ledger\Currency;
@@ -242,7 +243,7 @@ final class OpeningBalanceController extends Controller
                 $inBase = BigDecimal::of((string) $line->debit)->plus((string) $line->credit);
                 $row += ['currency' => $foreign[$line->account_id],
                     'foreign_debit' => $txn->isPositive() ? (string) $txn : '0.00', 'foreign_credit' => $txn->isNegative() ? (string) $txn->negated() : '0.00',
-                    'fx_rate' => $txn->isZero() ? null : (string) $inBase->dividedBy($txn->abs(), 6, AppDomainedgerrounding::halfup())];
+                    'fx_rate' => $txn->isZero() ? null : (string) $inBase->dividedBy($txn->abs(), 6, Rounding::halfUp())];
             }
             $lines[] = $row;
         }
