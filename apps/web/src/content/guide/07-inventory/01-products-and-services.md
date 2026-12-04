@@ -115,9 +115,9 @@ invoices, bills, orders, adjustments or moves. Documents that already use it kee
 To see it again, tick **Include archived** on the products list. To bring it back, open it and click **Restore**.
 
 > [!NOTE]
-> Products are never deleted, so the history of every document stays complete. If the product still has stock on
-> hand, Evenbooks reminds you beside the button: sell, move or adjust that stock first. Stock left in an archived
-> product stays on the books, and you restore the product to move or adjust it.
+> Products are never deleted, so the history of every document stays complete. A product that still has stock on
+> hand, in any warehouse or batch, cannot be archived: sell, move or adjust it to zero first. Evenbooks says how much
+> is left and what it is worth. Restoring is always possible.
 
 ## The tabs on a product's page
 

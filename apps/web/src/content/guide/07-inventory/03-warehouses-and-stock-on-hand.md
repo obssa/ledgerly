@@ -38,9 +38,10 @@ and adjustments.
 An archived warehouse shows *archived* beside its name. It is no longer offered on new documents, counts, adjustments
 or moves into it. To use it again, click **Change** and **Restore**.
 
-A warehouse that still holds stock cannot be archived here: move its stock to another warehouse first (see
-[Move stock between warehouses](#move-stock-between-warehouses)). If an archived warehouse still holds stock, **Move
-stock** offers it under **From**, marked *(archived)*, so you can empty it.
+A warehouse that still holds stock cannot be archived: move its stock to another warehouse first (see
+[Move stock between warehouses](#move-stock-between-warehouses)), or sell or adjust it to zero. Evenbooks says how many
+products are left and what they are worth. Restoring is always possible. If a warehouse archived earlier still holds
+stock, **Move stock** offers it under **From**, marked *(archived)*, so you can empty it.
 
 > [!NOTE]
 > Warehouses are never deleted, so their bin cards and history stay complete.

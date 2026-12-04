@@ -96,7 +96,7 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
 
 /**
  * Archive or restore a product. An archived product leaves the lists and is no longer offered on new documents; the
- * documents and stock moves it is on keep it. Stock still on hand stays on the books until it is restored and moved.
+ * documents and stock moves it is on keep it. One with stock on hand is not archived (the API refuses too).
  */
 export function ArchiveItem({ item, onHand }: { item: Item; onHand: boolean }) {
   const [state, action, pending] = useActionState(setItemActive, undefined);
@@ -105,8 +105,8 @@ export function ArchiveItem({ item, onHand }: { item: Item; onHand: boolean }) {
       <Message state={state} />
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="is_active" value={item.is_active ? "false" : "true"} />
-      <button type="submit" className="btn" disabled={pending}>{item.is_active ? "Archive" : "Restore"}</button>
-      {item.is_active && onHand && <p className="max-w-[260px] text-right text-[12px] text-muted">It has stock on hand: sell, move or adjust it first, or restore it later to do so.</p>}
+      <button type="submit" className="btn" disabled={pending || (item.is_active && onHand)}>{item.is_active ? "Archive" : "Restore"}</button>
+      {item.is_active && onHand && <p className="max-w-[260px] text-right text-[12px] text-muted">It still has stock on hand: sell, move or adjust it to zero first, then archive it.</p>}
     </ActionForm>
   );
 }
@@ -166,7 +166,7 @@ export function NewWarehouse() {
 
 /**
  * A warehouse in the Warehouses tab: renamed, or archived and restored, by whoever may change items. One still holding
- * stock is not archived from here: its stock is moved out first.
+ * stock is not archived (the API refuses too): its stock is moved out first.
  */
 export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { id: string; name: string; is_active: boolean }; holdsStock: boolean; manage: boolean }) {
   const [renamed, rename, renaming] = useActionState(changeWarehouse, undefined);
