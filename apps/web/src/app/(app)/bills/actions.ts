@@ -83,6 +83,14 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
       redirect(`/bills/${encodeURIComponent(id)}?posted=0`); // saved as a draft; the bill page says so
     }
   }
+  if (form.get("intent") === "submit") {
+    try {
+      await ledgerly.submitBill(id, ctx);   // a role that cannot approve sends it to someone who can
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
+      // The draft is saved all the same; its page offers Send for approval again.
+    }
+  }
   if (pending) return pending;
   redirect(`/bills/${encodeURIComponent(id)}`);
 }
@@ -95,12 +103,14 @@ export async function billAction(_: FormState | undefined, form: FormData): Prom
     if (action === "approve") await ledgerly.approveBill(id, ctx);
     else if (action === "submit") await ledgerly.submitBill(id, ctx);
     else if (action === "void") await ledgerly.voidBill(id, text(form, "reason") ?? "", ctx);
+    else if (action === "reject") await ledgerly.rejectBill(id, text(form, "reason") ?? "", ctx);
     else return { error: "Unknown action." };
   } catch (error) {
     return refusal(error);
   }
   refresh();
-  return { notice: action === "approve" ? "Posted." : action === "submit" ? "Sent for approval." : "Voided. It no longer counts in the books; the number is kept." };
+  return { notice: action === "approve" ? "Posted." : action === "submit" ? "Sent for approval." : action === "reject" ? "Sent back to draft, with your reason in its history."
+    : "Voided. It no longer counts in the books; the number is kept." };
 }
 
 /** A draft supplier credit for a posted bill; it opens on its own page, where it is approved like a bill. */

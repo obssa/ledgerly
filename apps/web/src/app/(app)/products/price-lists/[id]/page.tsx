@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getItems, getPriceList } from "@/lib/data";
-import { PriceListDetails, PricesEditor } from "../PriceListForms";
+import { ArchivePriceList, PriceListDetails, PricesEditor } from "../PriceListForms";
 
 export const metadata = { title: "Price list" };
 
@@ -15,7 +15,7 @@ export default async function PriceListPage({ params }: PageProps<"/products/pri
   return (
     <>
       <PageTitle title={<>{list.name} {!list.is_active && <Pill>Archived</Pill>}</>}
-        actions={<Link href="/products/price-lists" className="btn">All price lists</Link>} />
+        actions={<>{!readOnly && <ArchivePriceList list={list} />}<Link href="/products/price-lists" className="btn">All price lists</Link></>} />
       <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Prices">
           <h2 className="mb-1 text-[17px] font-bold">Prices</h2>
@@ -31,9 +31,12 @@ export default async function PriceListPage({ params }: PageProps<"/products/pri
             {list.customers.length === 0 ? (
               <p className="mt-1.5 text-[13px] text-muted">None yet. Put a customer on this list from their page.</p>
             ) : (
-              <ul className="mt-2 flex flex-col gap-1 text-[13px]">
-                {list.customers.map((c) => <li key={c.id}><Link href={`/customers/${encodeURIComponent(c.id)}`} className="underline">{c.name}</Link></li>)}
-              </ul>
+              <>
+                <ul className="mt-2 flex flex-col gap-1 text-[13px]">
+                  {list.customers.map((c) => <li key={c.id}><Link href={`/customers/${encodeURIComponent(c.id)}`} className="underline">{c.name}</Link>{c.is_active === false && <span className="ml-1 text-muted">(archived)</span>}</li>)}
+                </ul>
+                {list.is_active && <p className="mt-2 text-[12px] text-muted">To archive this list, move its customers to another list, or to none, first. Archived customers count too.</p>}
+              </>
             )}
           </Card>
         </div>

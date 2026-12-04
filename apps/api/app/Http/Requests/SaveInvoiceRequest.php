@@ -42,7 +42,7 @@ final class SaveInvoiceRequest extends FormRequest
     {
         return [
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where('is_customer', true)],
-            'number' => ['nullable', 'string', 'max:40'],   // automatic numbering: none until posted (DocumentNumbers)
+            'number' => ['nullable', 'string', 'max:40'],   // automatic numbering: the next in the sequence when saved (SaveInvoiceDraft::draftNumber)
             'issue_date' => ['required', 'date_format:Y-m-d'],
             'due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:issue_date'],
             // 109: the term it is on (Terms); sets the due date when none is typed.

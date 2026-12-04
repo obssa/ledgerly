@@ -92,3 +92,26 @@ export function invoiceBody(form: FormData): Record<string, unknown> {
   if (clean(form.get("fx_rate")) !== "") body.fx_rate = clean(form.get("fx_rate"));
   return body;
 }
+
+/** The code a country pack gives the VAT exempt rate (the API's CustomerExemption::CODE). */
+export const EXEMPT_CODE = "EXEMPT";
+
+/**
+ * The rate a customer's new lines start on: the VAT exempt rate for a customer exempt from VAT, when the form offers it
+ * (a company not registered for VAT offers no VAT rate, exempt included); null for anyone else. A line can still be
+ * changed to another rate, as the API allows.
+ */
+export function exemptRateFor(customer: { tax_exempt?: boolean } | undefined, rates: { id: string; code: string }[]): string | null {
+  if (!customer?.tax_exempt) return null;
+  return rates.find((r) => r.code === EXEMPT_CODE)?.id ?? null;
+}
+
+/**
+ * Who a posted invoice is emailed to, as the API sends it: the invoice's own Customer email (one or more addresses,
+ * by commas or semicolons), else the customer's email. Empty when there is neither.
+ */
+export function invoiceRecipients(emailTo: string | null | undefined, contactEmail: string | null | undefined): string[] {
+  const split = (v: string | null | undefined) => (v ?? "").split(/[,;]+/).map((e) => e.trim()).filter((e) => e !== "");
+  const own = split(emailTo);
+  return own.length > 0 ? own : split(contactEmail);
+}

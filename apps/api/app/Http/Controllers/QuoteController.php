@@ -59,7 +59,10 @@ final class QuoteController extends Controller
     {
         $this->authorizeCompany('invoices.create');
 
-        return $this->present($save->handle($request->validated(), $kind, null, $request->user()->getKey()), 201);
+        // An exempt customer's lines sent without a tax choice take the VAT exempt rate (CustomerExemption).
+        $data = \App\Domain\Tax\CustomerExemption::withDefaults($this->current->get(), $request->validated());
+
+        return $this->present($save->handle($data, $kind, null, $request->user()->getKey()), 201);
     }
 
     public function show(Document $document): JsonResponse
@@ -75,7 +78,9 @@ final class QuoteController extends Controller
         $this->authorizeCompany('invoices.create');
         $reason = $request->validate(['reason' => ['nullable', 'string', 'max:500']])['reason'] ?? null;
 
-        return $this->present($save->handle([...$request->validated(), 'reason' => $reason], (string) $document->type, $document, $request->user()->getKey()));
+        $data = \App\Domain\Tax\CustomerExemption::withDefaults($this->current->get(), $request->validated());
+
+        return $this->present($save->handle([...$data, 'reason' => $reason], (string) $document->type, $document, $request->user()->getKey()));
     }
 
     public function send(Request $request, Document $document): JsonResponse

@@ -13,6 +13,7 @@ export type ItemOption = NonNullable<InvoiceOptions["items"]>[number];
 export const customerOption = (c: Customer): ContactOption => ({
   id: c.id, name: c.name, tax_id: c.tax_id, currency: c.currency, payment_terms_days: c.payment_terms_days, payment_terms_id: c.payment_terms_id ?? null,
   price_list_id: c.price_list_id ?? null, email: c.email, address: c.address ?? null, delivery_address: c.delivery_address ?? null,
+  tax_exempt: c.tax_exempt ?? false, tax_exempt_reason: c.tax_exempt_reason ?? null,
 });
 
 export const supplierOption = (s: Supplier): ContactOption => ({

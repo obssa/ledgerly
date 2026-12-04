@@ -36,13 +36,26 @@ export async function savePriceList(_: FormState | undefined, form: FormData): P
   const ctx = await context();
   try {
     await ledgerly.updatePriceList(text(form, "id") ?? "", {
-      name: text(form, "name") ?? "", currency: text(form, "currency") ?? "", notes: text(form, "notes") || null, is_active: form.get("is_active") === "on",
+      name: text(form, "name") ?? "", currency: text(form, "currency") ?? "", notes: text(form, "notes") || null,
     }, ctx);
   } catch (error) {
     return refusal(error);
   }
   refresh();
   return { notice: "Saved." };
+}
+
+/** Archive a list (no longer suggested, and no customer is put on it) or restore it. The API refuses while customers are on it. */
+export async function setPriceListActive(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const active = form.get("is_active") === "true";
+  try {
+    await ledgerly.updatePriceList(text(form, "id") ?? "", { is_active: active }, ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: active ? "Price list restored." : "Price list archived. Its prices are kept." };
 }
 
 /** Every item with a price typed is on the list at that price; an item left empty is taken off it. */

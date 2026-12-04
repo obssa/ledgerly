@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Module 2: what happens to a quote or a sales order after it is saved (056, the quote machine of 006). A quote
- * takes its number when it is sent (or accepted straight from a draft), a sales order when it is confirmed. Every
- * move is audited; none of them posts anything.
+ * Module 2: what happens to a quote or a sales order after it is saved (056, the quote machine of 006). Each is
+ * numbered when it is first saved (SaveInvoiceDraft::draftNumber); one saved before that without a number takes it
+ * when it is sent (or accepted straight from a draft), or confirmed. Every move is audited; none of them posts anything.
  */
 final class QuoteWorkflow
 {

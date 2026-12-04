@@ -40,7 +40,8 @@ function refusal(error: unknown): FormState {
 
 /**
  * Saves the draft (a new one, or the draft being edited: the form then carries its id and the version it was read at, so
- * a save over someone else's is refused); with intent=approve also posts it. Either way the invoice page opens.
+ * a save over someone else's is refused); with intent=approve also posts it, with intent=submit (a role that cannot
+ * approve) sends it for approval. Either way the invoice page opens.
  */
 export async function createInvoice(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
@@ -71,6 +72,14 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
       // The draft is saved. A fixed flag, never text in the URL: the invoice page says so, and Approve there says why.
       if (pending?.next) return { next: { ...pending.next, href: `${pending.next.href}?posted=0` } };
       redirect(`/invoices/${encodeURIComponent(id)}?posted=0`);
+    }
+  }
+  if (form.get("intent") === "submit") {
+    try {
+      await ledgerly.submitInvoice(id, ctx);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
+      // The draft is saved all the same; its page offers Send for approval again.
     }
   }
   if (pending) return pending;
@@ -249,10 +258,12 @@ export async function invoiceAction(_: FormState | undefined, form: FormData): P
     if (action === "approve") await ledgerly.approveInvoice(id, ctx);
     else if (action === "submit") await ledgerly.submitInvoice(id, ctx);
     else if (action === "void") await ledgerly.voidInvoice(id, text(form, "reason") ?? "", ctx);
+    else if (action === "reject") await ledgerly.rejectInvoice(id, text(form, "reason") ?? "", ctx);
     else return { error: "Unknown action." };
   } catch (error) {
     return refusal(error);
   }
   refresh();
-  return { notice: action === "approve" ? "Posted." : action === "submit" ? "Sent for approval." : "Voided. It no longer counts in the books; the number is kept." };
+  return { notice: action === "approve" ? "Posted." : action === "submit" ? "Sent for approval." : action === "reject" ? "Sent back to draft, with your reason in its history."
+    : "Voided. It no longer counts in the books; the number is kept." };
 }

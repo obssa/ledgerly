@@ -91,6 +91,8 @@ final class CreditNoteController extends Controller
             'restock' => ['sometimes', 'boolean'],   // the goods came back into stock (058)
         ], ['notes.required' => 'Say why: the reason is printed on the credit note.']);
 
+        // The customer is the invoice's: exempt from VAT, a line sent without a tax choice takes the exempt rate (CustomerExemption).
+        $data = \App\Domain\Tax\CustomerExemption::withDefaults(app(CurrentCompany::class)->get(), [...$data, 'tax_mode' => $invoice->tax_mode], (string) $invoice->contact_id);
         $creditNote = $save->handle([...$data, 'prices_include_tax' => (bool) $invoice->prices_include_tax, 'tax_mode' => $invoice->tax_mode], null, $request->user()->getKey(), $invoice);
 
         return response()->json($creditNote->load('lines'), 201);
