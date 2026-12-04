@@ -32,6 +32,11 @@ was received or written and the customer's bank, who it is **From or to**, the b
 | **Presented** | Its date came and it became a payment. A link opens the payment. |
 | **Cancelled** | Returned or torn up. It never became a payment. |
 
+Before the first cheque is recorded, the list says "No post-dated cheques yet." and what the register is for.
+
+If your role records payments received but not banking (Sales, for example), you see only the cheques received. If it
+pays suppliers but not banking, you see only the cheques written.
+
 ![Post-dated cheques held, with the form to record one](shot:banking-post-dated)
 
 ## Record a post-dated cheque
@@ -54,15 +59,22 @@ Evenbooks says "Held until its date. It is not in the books yet."
 On or after the cheque's date, it shows **Due** and a **Present** button.
 
 1. Go to **Banking › Post-dated cheques**.
-2. On the due cheque, click **Present**.
+2. On the due cheque, look at **Apply it to**. It lists the customer's open invoices (for a cheque received) or the
+   supplier's open bills (for a cheque written) in the cheque's currency, the oldest due first. The cheque's amount is
+   already spread over them in that order.
+3. Change the amounts if the cheque pays other invoices or bills. Clear an amount to leave that one out.
+4. Click **Present**.
 
 The cheque becomes a cheque payment dated today: a payment received from the customer into the bank account, or a
-payment made to the supplier from it, with the reference "Post-dated cheque" and its number. The status changes to
-**Presented**, with a link to the payment.
+payment made to the supplier from it, with the reference "Post-dated cheque" and its number. It is applied to the
+invoices or bills you chose, so they owe that much less. The status changes to **Presented**, with a link to the
+payment.
 
-> [!IMPORTANT]
-> A presented cheque is not applied to any invoice or bill yet: it sits on the payment as money not allocated. Open the
-> payment from the link, and under **Not allocated** apply it to the customer's invoice or the supplier's bill.
+What you do not apply stays on the payment as money not allocated. If the customer or supplier has nothing open, the
+cheque says so and the whole payment stays unapplied. Open the payment from the link later and apply it under **Not
+allocated**.
+
+Evenbooks refuses an amount larger than what an invoice or bill still owes, or more in total than the cheque.
 
 A cheque cannot be presented before its date.
 
@@ -81,8 +93,8 @@ Nothing was in the books, so nothing is undone.
 | Step | What posts |
 | --- | --- |
 | Record a post-dated cheque | Nothing. It is held in the register. |
-| Present a cheque received | A payment received: **Dr** the bank account, **Cr** Accounts receivable. |
-| Present a cheque written | A payment made: **Dr** Accounts payable, **Cr** the bank account. |
+| Present a cheque received | A payment received: **Dr** the bank account, **Cr** Accounts receivable, applied to the invoices you chose. |
+| Present a cheque written | A payment made: **Dr** Accounts payable, **Cr** the bank account, applied to the bills you chose. |
 | Cancel a cheque | Nothing. |
 
 Held cheques still count in your planning: the [cash forecast](guide:reports/cash-forecast-and-health) shows each one
@@ -120,9 +132,10 @@ the number to open the payment. On **Written**, Evenbooks also shows the **Next 
 
 | Action | Who |
 | --- | --- |
-| Record, present and cancel cheques received | Owner, Admin, Accountant, Bookkeeper. |
-| Record, present and cancel cheques written | Owner, Admin, Accountant. |
-| See post-dated cheques and the cheque register | Also Viewer. |
+| Record, see, present and cancel cheques received | Owner, Admin, Accountant, Bookkeeper, Sales (whoever can receive payments). |
+| Record, see, present and cancel cheques written | Owner, Admin, Accountant (whoever can pay suppliers). |
+| See every post-dated cheque | Owner, Admin, Accountant, Bookkeeper, Viewer (whoever sees banking). |
+| See the cheque register of a bank account | Owner, Admin, Accountant, Bookkeeper, Viewer. |
 
 ## Related
 

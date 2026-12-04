@@ -169,8 +169,10 @@ export async function applyBankRules(_: FormState | undefined, form: FormData): 
 export async function saveBankRule(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const body: Record<string, unknown> = {};
-  for (const f of ["name", "contains", "target_account_id", "direction", "memo"]) if (text(form, f)) body[f] = text(form, f);
-  for (const f of ["bank_account_id", "contact_id", "class_id"]) body[f] = text(form, f) || null;
+  for (const f of ["name", "contains", "target_account_id", "direction"]) if (text(form, f)) body[f] = text(form, f);
+  // Optional fields the form shows: emptied, they are cleared (a saved rule loses its memo or contact). A field the
+  // form does not show (no classes, no contacts for this role) is not sent, so a saved rule keeps what it has.
+  for (const f of ["bank_account_id", "contact_id", "class_id", "memo"]) if (form.has(f)) body[f] = text(form, f) || null;
   for (const f of ["amount_min", "amount_max"]) body[f] = (text(form, f) ?? "").replace(/[,\s]/g, "") || null;
   if (text(form, "priority")) body.priority = Number(text(form, "priority"));
   const id = text(form, "id");

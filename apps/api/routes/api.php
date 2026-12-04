@@ -429,6 +429,7 @@ Route::prefix('v1')->group(function () {
             Route::get('bills/{bill}/landed-costs', [LandedCostController::class, 'index']);
             Route::post('bills/{bill}/landed-costs', [LandedCostController::class, 'store']);
             Route::get('supplier-credits', [SupplierCreditController::class, 'index']);
+            Route::put('supplier-credits/{supplierCredit}', [SupplierCreditController::class, 'update']);   // a draft changed; voided through bills/{bill}/void
             Route::post('supplier-credits/{supplierCredit}/apply', [SupplierCreditController::class, 'apply']);
 
             Route::get('sales-receipts', [SalesReceiptController::class, 'index']);

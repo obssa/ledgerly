@@ -15,6 +15,10 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
   const draft = invoice.status === "draft";
   // A registered e-invoice is corrected with a credit note, not voided (tax-authority rule; the API refuses too).
   const registered = invoice.einvoice_submissions?.some((s) => s.status === "cleared" || s.status === "submitted") ?? false;
+  // A draft is voided as it is; a posted document has its entry reversed. 124: a supplier credit too, even once applied
+  // (it comes off the bills it settled). A credit note is never voided here, and nothing awaiting approval is (reject it first).
+  const supplierCredit = invoice.type === "vendor_credit";
+  const voidable = invoice.type !== "credit_note" && (draft || (posted && (supplierCredit || !registered)));
 
   return (
     <div className="flex flex-col gap-3">
@@ -51,7 +55,7 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
           Registered with the tax authority: correct it with a credit note and, if needed, a new invoice.
         </p>
       )}
-      {((posted && !registered) || draft) && invoice.can.void && invoice.type !== "credit_note" && invoice.type !== "vendor_credit" && (
+      {voidable && invoice.can.void && (
         <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="void" />
@@ -60,9 +64,11 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
           <p className="mt-1.5 text-[13px] text-muted">
             {draft
               ? "Nothing was posted, so nothing is reversed. It no longer counts anywhere, and its number is kept."
+              : supplierCredit
+              ? "It comes off the bills it was applied to, so they are owed again. The entry is reversed and the number kept."
               : <>The entry is reversed and the number kept.{bill ? "" : " A registered e-invoice is corrected with a credit note instead."}</>}
           </p>
-          <button type="submit" className="btn mt-2" disabled={pending}>{bill ? "Void bill" : "Void invoice"}</button>
+          <button type="submit" className="btn mt-2" disabled={pending}>{supplierCredit ? "Void supplier credit" : bill ? "Void bill" : "Void invoice"}</button>
         </ActionForm>
       )}
     </div>

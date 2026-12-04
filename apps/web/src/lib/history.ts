@@ -74,6 +74,7 @@ const ACTIONS: Record<string, string> = {
   invoice_reminder_sent: "Reminder sent",
   payment_allocated: "Payment applied",
   credit_applied: "Credit applied",
+  credit_unapplied: "Credit taken off (supplier credit voided)",
   retention_held: "Retention held",
   retention_released: "Retention released",
   bad_debt_written_off: "Written off as a bad debt",

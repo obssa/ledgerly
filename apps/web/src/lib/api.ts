@@ -996,12 +996,18 @@ export interface BillDetail extends Bill {
   contact: Contact & { email?: string | null; payout?: Payout };
   lines: InvoiceLine[];
   original?: { id: string; number: string | null; reference: string | null } | null;
+  /** A supplier credit: the bill it credits (its date is the earliest the credit can have). */
+  original_document_id?: string | null;
+  /** A supplier credit: the goods went back to the supplier (059). */
+  restock?: boolean;
   warnings: { type: string; message: string; bill_id?: string }[];
   /** 069: against its purchase order and the goods received, when it was made from an order. */
   match?: ThreeWayMatch | null;
   can: { edit: boolean; approve: boolean; void: boolean; credit?: boolean; apply?: boolean; refund?: boolean; correct?: boolean; renumber?: boolean };
   /** Why a posted bill cannot be corrected in place (a payment, goods received…); null when it can. */
   correct_blocked?: string | null;
+  /** 124: why a posted supplier credit cannot be voided now (the supplier refunded part of it); null when it can. */
+  void_blocked?: string | null;
   /** 103: a payment scheduled for it and not confirmed yet. */
   scheduled_payment?: { id: string; pay_on: string; amount: string } | null;
 }
@@ -1063,7 +1069,6 @@ export interface InvoiceDetail extends Invoice {
   reminders?: InvoiceReminderSent[];
 }
 
-/** GET post-dated-cheques (062): the register, what is held by side and currency, and what the member may do. */
 /** A supplier payment planned for a later day (103): not in the books until someone confirms the money went out. */
 export interface ScheduledPayment {
   id: string;
@@ -1099,11 +1104,17 @@ export interface ScheduledPayments {
   can: { pay: boolean };
 }
 
+/**
+ * GET post-dated-cheques (062): the register, what is held by side and currency, and what the member may do. Without
+ * banking, a member who records cheques received or written sees only that side.
+ */
 export interface PostDatedCheques {
   data: {
     id: string; direction: "in" | "out"; contact: { id: string; name: string }; account: { id: string; code: string; name: string };
     cheque_number: string; drawn_on: string | null; cheque_date: string; handed_on: string; currency: string; amount: string; note: string | null;
     status: "held" | "presented" | "cancelled"; payment_id: string | null; closed_on: string | null; due: boolean;
+    /** A due cheque: the customer's open invoices (received) or the supplier's open bills (written) it can be applied to. */
+    open_documents: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; amount_due: string }[];
   }[];
   held: { direction: "in" | "out"; currency: string; cheques: number; amount: string }[];
   can: { receive: boolean; pay: boolean };
@@ -2105,6 +2116,9 @@ export const ledgerly = {
     api<{ data: (Bill & { original?: { id: string; number: string | null } | null })[] } & ListCursor>("supplier-credits", { ...ctx, query }),
   createSupplierCredit: (billId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<BillDetail>(`bills/${encodeURIComponent(billId)}/credits`, { ...ctx, method: "POST", body }),
+  /** A draft supplier credit changed (its date, number, reason, lines, goods returned); a posted one is voided instead. */
+  updateSupplierCredit: (creditId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<BillDetail>(`supplier-credits/${encodeURIComponent(creditId)}`, { ...ctx, method: "PUT", body }),
   applySupplierCredit: (creditId: string, body: { bill_id: string; amount: string }, ctx: RequestOptions) =>
     api<unknown>(`supplier-credits/${encodeURIComponent(creditId)}/apply`, { ...ctx, method: "POST", body }),
   bill: (id: string, ctx: RequestOptions) => api<BillDetail>(`bills/${encodeURIComponent(id)}`, ctx),
@@ -2276,8 +2290,8 @@ export const ledgerly = {
     api<ScheduledPaymentDetail>(`scheduled-payments/${encodeURIComponent(id)}/cancel`, { ...ctx, method: "POST", body: { reason } }),
   postDatedCheques: (ctx: RequestOptions) => api<PostDatedCheques>("post-dated-cheques", ctx),
   recordPostDatedCheque: (body: Record<string, unknown>, ctx: RequestOptions) => api<{ id: string }>("post-dated-cheques", { ...ctx, method: "POST", body }),
-  presentPostDatedCheque: (id: string, ctx: RequestOptions) =>
-    api<{ payment_id: string }>(`post-dated-cheques/${encodeURIComponent(id)}/present`, { ...ctx, method: "POST", body: {} }),
+  presentPostDatedCheque: (id: string, allocations: { document_id: string; amount: string }[], ctx: RequestOptions) =>
+    api<{ payment_id: string }>(`post-dated-cheques/${encodeURIComponent(id)}/present`, { ...ctx, method: "POST", body: { allocations } }),
   cancelPostDatedCheque: (id: string, reason: string, ctx: RequestOptions) =>
     api<unknown>(`post-dated-cheques/${encodeURIComponent(id)}/cancel`, { ...ctx, method: "POST", body: { reason } }),
   landedCosts: (billId: string, ctx: RequestOptions) => api<LandedCosts>(`bills/${encodeURIComponent(billId)}/landed-costs`, ctx),

@@ -3,7 +3,11 @@ import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
+import { Dt } from "@/components/Dt";
+import type { PostDatedCheques } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
+import { parse, toString } from "@/lib/decimal";
+import { formatAmount } from "@/lib/format";
 import type { FormState } from "@/lib/forms";
 import { cancelPostDatedCheque, presentPostDatedCheque, recordPostDatedCheque } from "./actions";
 
@@ -67,16 +71,57 @@ export function RecordPostDatedCheque({ customers, suppliers, banks, currencies,
   );
 }
 
-/** Present a held cheque on or after its date, or cancel it with a reason. */
-export function ChequeStep({ id, due }: { id: string; due: boolean }) {
+type Cheque = PostDatedCheques["data"][number];
+
+/** The cheque spread over the open documents, oldest due first, as far as it goes: what the form starts with. */
+function firstFill(amount: string, docs: Cheque["open_documents"]): Record<string, string> {
+  let left = parse(amount);
+  const out: Record<string, string> = {};
+  for (const d of docs) {
+    const take = left < parse(d.amount_due) ? left : parse(d.amount_due);
+    out[d.id] = take > 0n ? toString(take) : "";
+    left -= take;
+  }
+  return out;
+}
+
+/**
+ * Present a held cheque on or after its date, applied to the customer's invoices (received) or the supplier's bills
+ * (written) chosen here; or cancel it with a reason.
+ */
+export function ChequeStep({ cheque }: { cheque: Cheque }) {
   const [presented, present, presenting] = useActionState(presentPostDatedCheque, undefined);
   const [cancelled, cancel, cancelling] = useActionState(cancelPostDatedCheque, undefined);
+  const { id, due, open_documents: docs } = cheque;
+  const [fill] = useState(() => firstFill(cheque.amount, docs));
+  const noun = cheque.direction === "in" ? "invoice" : "bill";
   return (
     <div className="grid gap-1.5">
       <Message state={presented} />
       <Message state={cancelled} />
       {due && (
-        <ActionForm action={present} state={presented} pending={presenting}><input type="hidden" name="id" value={id} /><button type="submit" className="btn btn-primary !py-1 text-[13px]" disabled={presenting}>{presenting ? "Presenting…" : "Present"}</button></ActionForm>
+        <ActionForm action={present} state={presented} pending={presenting} className="grid gap-1.5">
+          <input type="hidden" name="id" value={id} />
+          {docs.length > 0 ? (
+            <fieldset className="grid gap-1 text-[12.5px]">
+              <legend className="field-label">Apply it to</legend>
+              {docs.map((d) => (
+                <label key={d.id} className="flex items-center justify-between gap-2">
+                  <span>
+                    <span className="num font-semibold">{d.reference ?? d.number}</span>
+                    <span className="block text-muted">{d.due_date ? <>Due <Dt v={d.due_date} /></> : <Dt v={d.issue_date} />} · owes <span className="num">{formatAmount(d.amount_due)}</span></span>
+                  </span>
+                  <input className="field num w-[110px] text-right text-[13px]" name={`alloc:${d.id}`} inputMode="decimal" defaultValue={fill[d.id]}
+                    aria-label={`Amount applied to ${d.reference ?? d.number}`} />
+                </label>
+              ))}
+              <span className="text-muted">What is not applied stays on the payment, to apply later.</span>
+            </fieldset>
+          ) : (
+            <p className="text-[12.5px] text-muted">No open {noun} of theirs in {cheque.currency}: the payment stays unapplied until you apply it.</p>
+          )}
+          <button type="submit" className="btn btn-primary !py-1 text-[13px]" disabled={presenting}>{presenting ? "Presenting…" : "Present"}</button>
+        </ActionForm>
       )}
       <details>
         <summary className="cursor-pointer text-[12px] text-muted">Cancel</summary>

@@ -19,8 +19,8 @@ at once with **Apply the rules**.
 ## The bank rules list
 
 Go to **Banking › Bank rules**. Each rule shows its name, the words it looks for (**When the description has**) and
-whether for money in or out, the account it applies **On**, the **Amount** range, where the lines **Goes to**, and its
-**Priority**.
+whether for money in or out, the account it applies **On**, the **Amount** range, where the lines **Goes to**, the
+**Contact** it names, and its **Priority**.
 
 ![The bank rules list and the form for a new rule](shot:banking-rules)
 
@@ -34,10 +34,12 @@ whether for money in or out, the account it applies **On**, the **Amount** range
 5. In **On**, choose one account, or leave **Any money account**.
 6. To limit the rule to a size of line, fill in **Amount from** and **Amount up to**. Leave them empty for any amount.
 7. In **Categorise to**, choose the account, for example 6600 Bank charges and payment fees.
-8. Type a **Memo** for the entry, or leave it empty to use the line's own words.
-9. If your company uses classes, choose a **Class**.
-10. Set the **Priority**. It starts at 100.
-11. Click **Add rule**.
+8. If the lines are for one customer or supplier, choose them in **Contact**, for example the landlord for the
+   monthly rent. Leave **No contact** otherwise.
+9. Type a **Memo** for the entry, or leave it empty to use the line's own words.
+10. If your company uses classes, choose a **Class**.
+11. Set the **Priority**. It starts at 100.
+12. Click **Add rule**.
 
 The quickest way is from the statement itself: on a line to review, open **Categorise** and click **Make a rule for
 lines like this**. The rule form opens with the line's words, its account and its direction filled in.
@@ -50,6 +52,7 @@ lines like this**. The rule form opens with the line's words, its account and it
 | **On** | One money account, or any. |
 | **Amount from**, **Amount up to** | The smallest and largest line the rule fits, without the sign. Optional. |
 | **Categorise to** | The account the line is posted to. Required. |
+| **Contact** | The customer or supplier named on the entry. Optional. It does not settle any of their invoices or bills. |
 | **Memo** | The memo on the entry. Empty: the line's own words. |
 | **Class** | The class the entry is tracked under, when your company uses classes. |
 | **Priority** | Which rule is tried first. Lower numbers come first. |
@@ -79,23 +82,32 @@ Evenbooks says how many lines were categorised by the rules. Lines no rule fits 
 
 ## Change or stop using a rule
 
-A saved rule cannot be edited. To change one, add the new rule, then archive or delete the old one.
+To change a rule:
+
+1. Go to **Banking › Bank rules**.
+2. On the rule, click **Edit**. Its form opens under it, with what the rule has now.
+3. Change any field, then click **Save rule**. **Cancel** closes the form without saving.
+
+The change counts from then on: lines to review show the changed rule, and **Apply the rules** uses it.
+
+To stop using a rule:
 
 - **Archive**: the rule stays in the list, marked "(archived)", but fits nothing. Click **Restore** to use it again.
 - **Delete**: the rule is removed.
 
-Lines already categorised by a rule keep their entries when the rule is archived or deleted. To change one of those,
+Lines already categorised by a rule keep their entries when the rule is changed, archived or deleted. To change one of those,
 undo the line on the statement and categorise it again.
 
 ## What happens in your books
 
-Adding, archiving or deleting a rule posts nothing. Categorising a line by a rule posts the same entry as categorising
+Adding, changing, archiving or deleting a rule posts nothing. Categorising a line by a rule posts the same entry as categorising
 it by hand: for money out, **Dr** the rule's account and **Cr** the money account; for money in, the other way round.
+When the rule has a contact, the entry names that customer or supplier.
 See [Bank statements](guide:banking/bank-statements#what-happens-in-your-books).
 
 ## Who can do this
 
-Owners, admins, accountants and bookkeepers add, archive and delete rules and apply them. Viewers can see the rules.
+Owners, admins, accountants and bookkeepers add, edit, archive and delete rules and apply them. Viewers can see the rules.
 
 ## Related
 

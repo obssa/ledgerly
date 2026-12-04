@@ -1,108 +1,160 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { BankRule } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { bankRuleStep, saveBankRule } from "../actions";
 
 const DIRECTION = { any: "Money in or out", in: "Money in", out: "Money out" } as const;
 
-/** 076: a new bank rule; from a statement line, its words, account and direction come filled in. */
-export function BankRuleForm({ money, targets, contains, account, direction, classes = [] }: {
-  money: { id: string; label: string }[]; targets: { id: string; label: string }[]; contains?: string; account?: string; direction?: string;
+type Option = { id: string; label: string };
+
+/** The rule's own choice stays in the list when it is archived now, so an edit shows what the rule has. */
+const withCurrent = (options: Option[], id: string | null | undefined, label: string | null | undefined): Option[] =>
+  id && !options.some((o) => o.id === id) ? [{ id, label: `${label ?? "Archived"} (archived)` }, ...options] : options;
+
+/**
+ * 076: a bank rule, new or saved (rule given). From a statement line, its words, account and direction come filled
+ * in. The contact goes on the entry a line categorised by the rule posts.
+ */
+export function BankRuleForm({ money, targets, contacts = [], contains, account, direction, classes = [], rule, onSaved }: {
+  money: Option[]; targets: Option[]; contains?: string; account?: string; direction?: string;
+  /** The company's customers and suppliers. */
+  contacts?: Option[];
   /** 114: The class on the lines the rule categorises, when the company has classes. */
-  classes?: { id: string; label: string }[];
+  classes?: Option[];
+  /** A saved rule to change. */
+  rule?: BankRule;
+  /** Called when a change to a saved rule went through, or is cancelled. */
+  onSaved?: () => void;
 }) {
   const [state, action, pending] = useActionState(saveBankRule, undefined);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
+  const p = rule ? `rule-${rule.id}` : "rule";   // each form's fields have their own ids
+  useEffect(() => {
+    if (rule && state?.notice) onSaved?.();
+  }, [rule, state, onSaved]);
+  const moneyOptions = withCurrent(money, rule?.bank_account_id, rule?.bank_account);
+  const targetOptions = withCurrent(targets, rule?.target_account_id, rule ? `${rule.target_code} ${rule.target_name}` : null);
+  const contactOptions = withCurrent(contacts, rule?.contact_id, rule?.contact_name);
+  const classOptions = withCurrent(classes, rule?.class_id, rule?.class_name);
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+    <ActionForm id={rule ? `bank-rule-${rule.id}` : "bank-rule-new"} action={action} state={state} pending={pending} resetOnSuccess={!rule}
+      className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
       {state?.error && <p role="alert" className="col-span-full rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="col-span-full rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
+      {rule && <input type="hidden" name="id" value={rule.id} />}
       <div>
-        <label className="field-label" htmlFor="rule-name">Name</label>
-        <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="rule-name" name="name" maxLength={120} required placeholder="Monthly service charge" />
+        <label className="field-label" htmlFor={`${p}-name`}>Name *</label>
+        <input className={`field ${bad("name") ? "!border-bad" : ""}`} id={`${p}-name`} name="name" maxLength={120} required defaultValue={rule?.name ?? ""} placeholder="Monthly service charge" />
       </div>
       <div>
-        <label className="field-label" htmlFor="rule-contains">When the description has</label>
-        <input className={`field ${bad("contains") ? "!border-bad" : ""}`} id="rule-contains" name="contains" maxLength={120} required defaultValue={contains ?? ""} placeholder="SERVICE CHARGE" />
+        <label className="field-label" htmlFor={`${p}-contains`}>When the description has *</label>
+        <input className={`field ${bad("contains") ? "!border-bad" : ""}`} id={`${p}-contains`} name="contains" maxLength={120} required defaultValue={rule?.contains ?? contains ?? ""} placeholder="SERVICE CHARGE" />
       </div>
       <div>
-        <label className="field-label" htmlFor="rule-direction">For</label>
-        <select className="field" id="rule-direction" name="direction" defaultValue={direction === "in" || direction === "out" ? direction : "any"}>
+        <label className="field-label" htmlFor={`${p}-direction`}>For</label>
+        <select className="field" id={`${p}-direction`} name="direction" defaultValue={rule?.direction ?? (direction === "in" || direction === "out" ? direction : "any")}>
           {Object.entries(DIRECTION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
       <div>
-        <label className="field-label" htmlFor="rule-bank">On</label>
-        <select className={`field ${bad("bank_account_id") ? "!border-bad" : ""}`} id="rule-bank" name="bank_account_id" defaultValue={account ?? ""}>
+        <label className="field-label" htmlFor={`${p}-bank`}>On</label>
+        <select className={`field ${bad("bank_account_id") ? "!border-bad" : ""}`} id={`${p}-bank`} name="bank_account_id" defaultValue={rule ? (rule.bank_account_id ?? "") : (account ?? "")}>
           <option value="">Any money account</option>
-          {money.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          {moneyOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select>
       </div>
       <div>
-        <label className="field-label" htmlFor="rule-min">Amount from</label>
-        <input className={`field num ${bad("amount_min") ? "!border-bad" : ""}`} id="rule-min" name="amount_min" inputMode="decimal" />
+        <label className="field-label" htmlFor={`${p}-min`}>Amount from <span className="font-normal text-muted">(optional)</span></label>
+        <input className={`field num ${bad("amount_min") ? "!border-bad" : ""}`} id={`${p}-min`} name="amount_min" inputMode="decimal" defaultValue={rule?.amount_min ?? ""} />
       </div>
       <div>
-        <label className="field-label" htmlFor="rule-max">Amount up to</label>
-        <input className={`field num ${bad("amount_max") ? "!border-bad" : ""}`} id="rule-max" name="amount_max" inputMode="decimal" />
+        <label className="field-label" htmlFor={`${p}-max`}>Amount up to <span className="font-normal text-muted">(optional)</span></label>
+        <input className={`field num ${bad("amount_max") ? "!border-bad" : ""}`} id={`${p}-max`} name="amount_max" inputMode="decimal" defaultValue={rule?.amount_max ?? ""} />
       </div>
       <div>
-        <label className="field-label" htmlFor="rule-target">Categorise to</label>
-        <select className={`field ${bad("target_account_id") ? "!border-bad" : ""}`} id="rule-target" name="target_account_id" defaultValue="" required>
+        <label className="field-label" htmlFor={`${p}-target`}>Categorise to *</label>
+        <select className={`field ${bad("target_account_id") ? "!border-bad" : ""}`} id={`${p}-target`} name="target_account_id" defaultValue={rule?.target_account_id ?? ""} required>
           <option value="" disabled>Choose…</option>
-          {targets.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          {targetOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select>
       </div>
-      <div>
-        <label className="field-label" htmlFor="rule-memo">Memo</label>
-        <input className="field" id="rule-memo" name="memo" maxLength={255} placeholder="The line's own words" />
-      </div>
-      {classes.length > 0 && (
+      {contactOptions.length > 0 && (
         <div>
-          <label className="field-label" htmlFor="rule-class">Class</label>
-          <select className={`field ${bad("class_id") ? "!border-bad" : ""}`} id="rule-class" name="class_id" defaultValue="">
-            <option value="">—</option>
-            {classes.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          <label className="field-label" htmlFor={`${p}-contact`}>Contact <span className="font-normal text-muted">(optional)</span></label>
+          <select className={`field ${bad("contact_id") ? "!border-bad" : ""}`} id={`${p}-contact`} name="contact_id" defaultValue={rule?.contact_id ?? ""}>
+            <option value="">No contact</option>
+            {contactOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </div>
       )}
       <div>
-        <label className="field-label" htmlFor="rule-priority">Priority</label>
-        <input className="field num" id="rule-priority" name="priority" inputMode="numeric" defaultValue="100" />
+        <label className="field-label" htmlFor={`${p}-memo`}>Memo <span className="font-normal text-muted">(optional)</span></label>
+        <input className="field" id={`${p}-memo`} name="memo" maxLength={255} defaultValue={rule?.memo ?? ""} placeholder="The line's own words" />
       </div>
-      <div className="col-span-full"><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Add rule"}</button></div>
+      {classOptions.length > 0 && (
+        <div>
+          <label className="field-label" htmlFor={`${p}-class`}>Class <span className="font-normal text-muted">(optional)</span></label>
+          <select className={`field ${bad("class_id") ? "!border-bad" : ""}`} id={`${p}-class`} name="class_id" defaultValue={rule?.class_id ?? ""}>
+            <option value="">—</option>
+            {classOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </div>
+      )}
+      <div>
+        <label className="field-label" htmlFor={`${p}-priority`}>Priority</label>
+        <input className={`field num ${bad("priority") ? "!border-bad" : ""}`} id={`${p}-priority`} name="priority" inputMode="numeric" defaultValue={String(rule?.priority ?? 100)} />
+      </div>
+      <div className="col-span-full flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : rule ? "Save rule" : "Add rule"}</button>
+        {rule && onSaved && <button type="button" className="btn" onClick={onSaved}>Cancel</button>}
+      </div>
     </ActionForm>
   );
 }
 
-/** One rule in the list, with archive, restore and delete for those who review statements. */
-export function BankRuleRow({ rule, manage }: { rule: BankRule; manage: boolean }) {
+/** One rule in the list, with edit, archive, restore and delete for those who review statements. */
+export function BankRuleRow({ rule, manage, money, targets, contacts, classes }: {
+  rule: BankRule; manage: boolean; money: Option[]; targets: Option[]; contacts: Option[]; classes: Option[];
+}) {
   const [state, action, pending] = useActionState(bankRuleStep, undefined);
+  const [editing, setEditing] = useState(false);
   const range = rule.amount_min || rule.amount_max
     ? `${rule.amount_min ? formatAmount(rule.amount_min) : "0"} – ${rule.amount_max ? formatAmount(rule.amount_max) : "any"}` : "Any";
   return (
-    <tr className={rule.is_active ? "" : "text-muted"}>
-      <td className="font-semibold">{rule.name}{!rule.is_active && <span className="ml-1 font-normal">(archived)</span>}</td>
-      <td className="num">&ldquo;{rule.contains}&rdquo; <span className="text-muted">· {DIRECTION[rule.direction]}</span></td>
-      <td>{rule.bank_account ?? "Any"}</td>
-      <td className="num">{range}</td>
-      <td><span className="num">{rule.target_code}</span> {rule.target_name}{rule.contact_name ? ` · ${rule.contact_name}` : ""}{rule.class_name ? <span className="text-muted"> · class {rule.class_name}</span> : null}</td>
-      <td className="num text-right">{rule.priority}</td>
-      <td>
-        {manage && (
-          <ActionForm action={action} state={state} pending={pending} className="flex gap-1">
-            <input type="hidden" name="id" value={rule.id} />
-            <button type="submit" name="step" value={rule.is_active ? "archive" : "restore"} className="btn !px-2 !py-1 text-[13px]" disabled={pending}>
-              {rule.is_active ? "Archive" : "Restore"}
-            </button>
-            <button type="submit" name="step" value="delete" className="btn !px-2 !py-1 text-[13px]" disabled={pending}>Delete</button>
-          </ActionForm>
-        )}
-        {state?.error && <p role="alert" className="mt-1 text-[12px] text-bad">{state.error}</p>}
-      </td>
-    </tr>
+    <>
+      <tr className={rule.is_active ? "" : "text-muted"}>
+        <td className="font-semibold">{rule.name}{!rule.is_active && <span className="ml-1 font-normal">(archived)</span>}</td>
+        <td className="num">&ldquo;{rule.contains}&rdquo; <span className="text-muted">· {DIRECTION[rule.direction]}</span></td>
+        <td>{rule.bank_account ?? "Any"}</td>
+        <td className="num">{range}</td>
+        <td><span className="num">{rule.target_code}</span> {rule.target_name}{rule.class_name ? <span className="text-muted"> · class {rule.class_name}</span> : null}</td>
+        <td>{rule.contact_name ?? <span className="text-muted">—</span>}</td>
+        <td className="num text-right">{rule.priority}</td>
+        <td>
+          {manage && (
+            <ActionForm action={action} state={state} pending={pending} className="flex gap-1" draft={false}>
+              <input type="hidden" name="id" value={rule.id} />
+              <button type="button" className="btn !px-2 !py-1 text-[13px]" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>Edit</button>
+              <button type="submit" name="step" value={rule.is_active ? "archive" : "restore"} className="btn !px-2 !py-1 text-[13px]" disabled={pending}>
+                {rule.is_active ? "Archive" : "Restore"}
+              </button>
+              <button type="submit" name="step" value="delete" className="btn !px-2 !py-1 text-[13px]" disabled={pending}>Delete</button>
+            </ActionForm>
+          )}
+          {state?.error && <p role="alert" className="mt-1 text-[12px] text-bad">{state.error}</p>}
+        </td>
+      </tr>
+      {manage && editing && (
+        <tr>
+          <td colSpan={8} className="bg-canvas">
+            <h3 className="mb-2 text-[14px] font-bold">Edit the rule &ldquo;{rule.name}&rdquo;</h3>
+            <BankRuleForm rule={rule} money={money} targets={targets} contacts={contacts} classes={classes} onSaved={() => setEditing(false)} />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

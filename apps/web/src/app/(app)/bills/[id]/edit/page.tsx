@@ -3,20 +3,40 @@ import { notFound, redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
 import { getBill, getBillOptions } from "@/lib/data";
 import { InvoiceForm } from "../../../invoices/new/InvoiceForm";
+import { CreditNoteForm } from "../../../invoices/[id]/credit-note/CreditNoteForm";
 
 export const metadata = { title: "Edit bill" };
 
 /**
  * Module 3: a draft bill is changed in the form it was made in; a posted bill is corrected there with a reason when
  * the API says it can be (nothing paid, no goods received against it…): the entry is reversed and reposted and the
- * old version kept. Supplier credits are changed through their own page.
+ * old version kept. A draft supplier credit is changed in the form it was recorded in; a posted one is voided instead.
  */
 export default async function EditBillPage({ params }: PageProps<"/bills/[id]/edit">) {
   const { id } = await params;
   const [bill, options] = await Promise.all([getBill(id), getBillOptions()]);
-  if (!bill || bill.type !== "bill") notFound();
+  if (!bill) notFound();
   const back = `/bills/${encodeURIComponent(id)}`;
   const draft = ["draft", "awaiting_approval"].includes(bill.status);
+
+  if (bill.type === "vendor_credit") {
+    const original = draft && bill.can.edit && !bill.demo && bill.original ? await getBill(bill.original.id) : null;
+    if (!original) redirect(back);
+    return (
+      <>
+        <PageTitle
+          crumbs={[<Link key="up" href={back} className="hover:underline">Supplier credit {bill.number ?? "(draft)"}</Link>, "Edit"]}
+          title={<>Edit supplier credit for <span className="num">{original.reference ?? original.number}</span> <Pill>Draft</Pill></>}
+        />
+        <CreditNoteForm invoice={bill} taxRates={options.taxRates}
+          tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
+          classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo}
+          editing={{ id: bill.id, billId: original.id, lockVersion: bill.lock_version, reference: bill.reference, issueDate: bill.issue_date, notes: bill.notes,
+            restock: Boolean(bill.restock), earliest: original.issue_date }} />
+      </>
+    );
+  }
+
   if (bill.demo || (draft ? !bill.can.edit : !bill.can.correct)) redirect(back);
 
   return (

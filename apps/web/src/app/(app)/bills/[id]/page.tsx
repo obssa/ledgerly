@@ -52,9 +52,9 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           // The Bill no.: the supplier's own number; ours (BILL-…) stays beside it as the reference.
           : bill.reference ? <span className="num">{bill.reference}</span> : bill.number ? null : "(draft)"} <Pill tone={status.tone}>{status.label}</Pill>
           {!credit && bill.number && <span className="ml-2 align-middle text-[13px] font-normal text-muted">Ref <span className="num">{bill.number}</span></span>}</>}
-        actions={credit || bill.demo ? undefined
+        actions={bill.demo ? undefined
           : ["draft", "awaiting_approval"].includes(bill.status) && bill.can.edit ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit draft</Link>
-          : bill.can.correct ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit</Link> : undefined}
+          : !credit && bill.can.correct ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit</Link> : undefined}
       />
       <StampLine history={history} />
       {corrected === "1" && (
@@ -171,7 +171,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
             </>)}
           </>)}
           {!bill.demo && <InvoiceActions invoice={bill} />}
-          {!credit && !bill.demo && <FixMistake kind="bill" doc={bill} />}
+          {!bill.demo && <FixMistake kind={credit ? "supplier_credit" : "bill"} doc={bill} />}
           {!bill.demo && bill.can.renumber && (
             <ChangeNumber id={bill.id} current={bill.reference ?? ""} field="reference" noun={credit ? "supplier credit" : "bill"} />
           )}

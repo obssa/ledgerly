@@ -35,19 +35,37 @@ export function templateCsv(kind: TemplateKind): string {
   return `﻿${templateRows(kind).map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
 }
 
-/** The Excel workbook: the sample on the first sheet, how to fill it on the second. */
-export function templateXlsx(kind: TemplateKind): Uint8Array {
+/**
+ * Where the filled file is imported, and what happens then. A bank statement is imported on the account's Statement
+ * lines tab, straight away (StatementController::import): a row that cannot be read refuses the whole file, rows
+ * without an amount are skipped, and lines imported before are not added again. The other imports are checked first.
+ */
+function importedHow(kind: TemplateKind): string {
+  if (kind === "statement") {
+    return "Then import it in Evenbooks: Banking, Bank and cash, open the account, the Statement lines tab, Import a statement. "
+      + "If a row's date or amount cannot be read, nothing is imported and Evenbooks names the rows to correct. "
+      + "Rows without an amount (a balance brought forward, a total) are skipped, and lines already imported into the account are not added again.";
+  }
+  return `Then import the file in Evenbooks (Import, ${label(kind)}): Check first, nothing is kept until every row is fine.`;
+}
+
+/** The second sheet, How to fill: where the file goes, then each column with what goes in it. */
+export function templateGuide(kind: TemplateKind): Cell[][] {
   const s = sampleOf(kind);
-  const where = kind === "statement" ? "Banking, the bank account, Import statement" : `Import, ${label(kind)}`;
-  const guide: Cell[][] = [
+  return [
     [`${label(kind)}: how to fill this file`],
-    [`Replace the sample rows on the first sheet with your own. Keep the first line (the column names) as it is; columns marked optional may be left empty or taken out. Then import the file in Evenbooks (${where}): Check first, nothing is kept until every row is fine.`],
+    [`Replace the sample rows on the first sheet with your own. Keep the first line (the column names) as it is; columns marked optional may be left empty or taken out. ${importedHow(kind)}`],
     [],
     ["Column", "Required", "Written as", "What goes in it", "Example"],
     ...s.columns.map((c, i) => [c.heading, c.required ? "Required" : "Optional", WRITTEN[c.type] ?? "Text", c.note, s.rows[0]?.[i] ?? ""]),
   ];
+}
+
+/** The Excel workbook: the sample on the first sheet, how to fill it on the second. */
+export function templateXlsx(kind: TemplateKind): Uint8Array {
+  const s = sampleOf(kind);
   return toXlsxBook([
     { name: label(kind), rows: templateRows(kind), textColumns: s.columns.map((c) => c.type === "text") },
-    { name: "How to fill", rows: guide, headingRow: 3, textColumns: [true, true, true, true, true] },
+    { name: "How to fill", rows: templateGuide(kind), headingRow: 3, textColumns: [true, true, true, true, true] },
   ], "YYYY-MM-DD");
 }

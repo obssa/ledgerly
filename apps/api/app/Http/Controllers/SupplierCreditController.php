@@ -20,9 +20,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Module 3, supplier credits: what a supplier gives back on one posted bill (goods returned, a price corrected). Drafted
- * here, then approved like a bill (POST /bills/{id}/approve), which posts it (Dr payable, Cr cost and VAT receivable)
- * and applies it to the bill while that is still to pay. Credit left over can be applied to another open bill of the
- * same supplier.
+ * here and changed while it is a draft, then approved like a bill (POST /bills/{id}/approve), which posts it (Dr payable,
+ * Cr cost and VAT receivable) and applies it to the bill while that is still to pay. Credit left over can be applied to
+ * another open bill of the same supplier. A credit entered by mistake is voided (POST /bills/{id}/void, VoidSupplierCredit).
  */
 final class SupplierCreditController extends Controller
 {
@@ -55,7 +55,39 @@ final class SupplierCreditController extends Controller
             throw ValidationException::withMessages(['bill' => ["{$bill->label()} is not posted: change the draft instead."]]);
         }
 
-        $data = $request->validate([
+        $data = $request->validate($this->rules($bill), self::MESSAGES);
+
+        $credit = $save->handle([...$data, 'prices_include_tax' => (bool) $bill->prices_include_tax, 'tax_mode' => $bill->tax_mode], null, $request->user()->getKey(), $bill);
+
+        return response()->json($credit->load('lines'), 201);
+    }
+
+    /** A draft supplier credit changed before it is posted: its date, the supplier's number, the reason, the lines, whether the goods went back. */
+    public function update(Request $request, Document $supplierCredit, SaveInvoiceDraft $save): JsonResponse
+    {
+        $this->authorizeCompany('bills.create');
+        $credit = $supplierCredit;
+        if (! $credit->isEditable()) {
+            throw ValidationException::withMessages(['status' => ["{$credit->label()} is posted: void it, then record the supplier credit again from its bill."]]);
+        }
+        $bill = Document::query()->where('type', 'bill')->findOrFail($credit->original_document_id);
+        $data = $request->validate([...$this->rules($bill), 'lock_version' => ['nullable', 'integer', 'min:1']], self::MESSAGES);
+
+        $credit = $save->handle([...$data, 'prices_include_tax' => (bool) $bill->prices_include_tax, 'tax_mode' => $bill->tax_mode], $credit, $request->user()->getKey());
+
+        return response()->json($credit->load('lines'));
+    }
+
+    private const MESSAGES = ['notes.required' => 'Say why: goods returned, a price corrected.'];
+
+    /**
+     * What a supplier credit of this bill is made of, when it is recorded and each time its draft is changed.
+     *
+     * @return array<string, mixed>
+     */
+    private function rules(Document $bill): array
+    {
+        return [
             'issue_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:' . $bill->issue_date->format('Y-m-d')],
             'reference' => ['nullable', 'string', 'max:60'],   // the supplier's credit note number
             'notes' => ['required', 'string', 'min:3', 'max:2000'],   // the reason
@@ -75,11 +107,7 @@ final class SupplierCreditController extends Controller
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
-        ], ['notes.required' => 'Say why: goods returned, a price corrected.']);
-
-        $credit = $save->handle([...$data, 'prices_include_tax' => (bool) $bill->prices_include_tax, 'tax_mode' => $bill->tax_mode], null, $request->user()->getKey(), $bill);
-
-        return response()->json($credit->load('lines'), 201);
+        ];
     }
 
     /** Applies credit left on a posted supplier credit to another open bill of the same supplier and currency. */

@@ -31,11 +31,32 @@ bill, see [Fix a mistake](guide:purchases/bills#fix-a-mistake).
 The credit opens on its own page as a draft. Approve it as you would a bill: click **Approve and post**, or **Send for
 approval** if your role does not approve bills.
 
-> [!IMPORTANT]
-> A supplier credit cannot be edited once it is saved, and a posted credit cannot be voided. Check the lines and
-> amounts against the supplier's credit note before you save and before you approve.
-
 A credit can never take back more than the bill still has to credit: Evenbooks refuses a credit larger than that.
+
+## Fix a mistake
+
+Open the credit from **Purchases › Supplier credits**. The **Fix a mistake** panel shows what you can do for the state it
+is in.
+
+| The supplier credit is | What to do |
+| --- | --- |
+| **Draft** or **Awaiting approval** | Click **Edit draft**. Change the **Supplier's credit note number**, **Date**, **Reason**, lines or **The goods went back to the supplier**, then click **Save changes**. Nothing is in the books yet. |
+| A draft that should never have been recorded | Type a reason in **Void: reason** and click **Void supplier credit**. Nothing was in the books; the number is kept. |
+| Posted, and wrong | A posted credit is not edited. Void it (below), then record the supplier credit again from its bill with the right lines. |
+| Posted, and the supplier refunded part of it | It cannot be voided as it is; the panel says why. Reverse the refund first (open it from **Sales › Refunds**), then void the credit. |
+
+### Void a posted supplier credit
+
+1. Open the credit.
+2. In **Void: reason**, say why, for example "Entered twice".
+3. Click **Void supplier credit**.
+
+The credit comes off every bill it was applied to, so those bills are owed again for that amount. Its entry is reversed,
+goods it sent back come into stock again, and its number is kept. The credit's history and each bill's history show
+**Credit taken off (supplier credit voided)**.
+
+> [!WARNING]
+> Voiding cannot be undone. If you void a credit by mistake, record it again from the bill.
 
 ## The supplier credits list
 
@@ -50,6 +71,7 @@ no.** (theirs), **Original bill**, **Amount**, **Open balance** and **Status**.
 | **Unapplied** | Posted; none of it is used yet. |
 | **Partially applied** | Posted; part is used against bills or refunded. |
 | **Applied** | All used. |
+| **Void** | Voided: it no longer counts, and the bills it was applied to are owed again. |
 
 ## What happens in your books
 
@@ -101,10 +123,11 @@ The refund posts **Dr** the money account and **Cr Accounts payable**, using up 
 
 | Action | Who |
 | --- | --- |
-| Record a supplier credit | Owner, Admin, Accountant, Bookkeeper, Purchasing. |
+| Record a supplier credit, edit its draft | Owner, Admin, Accountant, Bookkeeper, Purchasing. |
 | Approve it | Owner, Admin, Accountant, Approver. |
 | Apply credit to a bill | Owner, Admin, Accountant (whoever can pay suppliers). |
 | Record a refund received | Owner, Admin, Accountant, Bookkeeper, Sales (whoever can receive payments). |
+| Void a supplier credit, draft or posted | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
 
 ## Related
 

@@ -23,7 +23,8 @@ const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
  * of an invoice add up to more than the invoice. Each line keeps the invoice line's project (while it is active), so
  * the credit comes off that project's income; it can be changed or cleared.
  */
-export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false }: {
+export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing }: {
+  /** The invoice or bill credited; when a supplier credit's draft is changed, that draft itself (its lines are the start). */
   invoice: InvoiceDetail | BillDetail | (SalesReceipt & { lines: InvoiceLine[] });
   taxRates: { id: string; name: string; rate: string }[];
   projects?: { id: string; code: string; name: string }[];
@@ -32,12 +33,15 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   classes?: DimensionOption[];
   locations?: DimensionOption[];
   canAdd?: boolean;
+  /** A draft supplier credit being changed: what it says now, and the bill's date (the earliest it can have). */
+  editing?: { id: string; billId: string; lockVersion?: number; reference: string | null; issueDate: string; notes: string | null; restock: boolean; earliest: string };
 }) {
   const [classes, setClasses] = useState(classList);
   const [locations, setLocations] = useState(locationList);
   const classesBy = tracking?.classes ?? "off";
   const locationsBy = tracking?.locations ?? "off";
-  const bill = invoice.type === "bill";   // a supplier credit: what the supplier gives back on this bill
+  // A supplier credit: what the supplier gives back on this bill (or the draft credit being changed).
+  const bill = invoice.type === "bill" || invoice.type === "vendor_credit";
   const [state, action, pending] = useActionState(bill ? createSupplierCredit : createCreditNote, undefined);
   const today = todayIn();
   const [lines, setLines] = useState<Line[]>(invoice.lines.map((l, i) => ({
@@ -62,7 +66,9 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   return (
     <ActionForm action={action} state={state} pending={pending} className="flex flex-col gap-4">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
-      <input type="hidden" name="invoice_id" value={invoice.id} />
+      <input type="hidden" name="invoice_id" value={editing ? editing.billId : invoice.id} />
+      {editing && <input type="hidden" name="credit_id" value={editing.id} />}
+      {editing?.lockVersion && <input type="hidden" name="lock_version" value={editing.lockVersion} />}
       {invoice.type === "sales_receipt" && <input type="hidden" name="from" value="sales_receipt" />}
       <input type="hidden" name="lines" value={json} />
       <Card label={bill ? "Supplier credit" : "Credit note"}>
@@ -70,22 +76,22 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           {bill && (
             <div>
               <label className="field-label" htmlFor="reference">Supplier&apos;s credit note number</label>
-              <input className="field" id="reference" name="reference" maxLength={60} />
+              <input className="field" id="reference" name="reference" maxLength={60} defaultValue={editing?.reference ?? ""} />
             </div>
           )}
           <div>
             <label className="field-label" htmlFor="issue_date">Date</label>
-            <DateInput className="field" id="issue_date" name="issue_date" defaultValue={today} min={invoice.issue_date} required />
+            <DateInput className="field" id="issue_date" name="issue_date" defaultValue={editing?.issueDate ?? today} min={editing?.earliest ?? invoice.issue_date} required />
           </div>
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="notes">{bill ? "Reason" : "Reason (printed on the credit note)"}</label>
-            <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required
+            <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required defaultValue={editing?.notes ?? ""}
               placeholder={bill ? "For example: 200 bags returned, misprinted" : "For example: two bags returned, damaged in transit"} />
           </div>
           {withItems && (
             <div className="sm:col-span-2">
               <label className="flex items-start gap-2 text-sm font-semibold">
-                <input type="checkbox" name="restock" value="1" className="mt-0.5 size-[18px] accent-brand" />
+                <input type="checkbox" name="restock" value="1" className="mt-0.5 size-[18px] accent-brand" defaultChecked={editing?.restock ?? false} />
                 <span>
                   {bill ? "The goods went back to the supplier" : "The goods came back into stock"}
                   <span className="block text-[13px] font-normal text-muted">
@@ -157,7 +163,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 font-extrabold"><dt>Credit</dt><dd className="num">{formatMoney(totals.total, invoice.currency)}</dd></div>
         </dl>
       </Card>
-      <div><button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : bill ? "Save supplier credit" : "Save credit note"}</button></div>
+      <div><button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button></div>
     </ActionForm>
   );
 }
