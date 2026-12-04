@@ -26,13 +26,17 @@ export async function ReportHeader({ title, period, filters }: { title: string; 
   );
 }
 
-/** The foot of every report: the basis it is kept on, its currency, and when it was prepared (not by whom). */
+/**
+ * The foot of every report: the basis its figures are on, its currency, and when it was prepared (not by whom). The
+ * figures are on the accrual basis unless the report says otherwise (only the profit and loss can be on the cash
+ * basis, and it passes its own), so the company's default is never assumed here.
+ */
 export async function ReportFooter({ basis, currency }: { basis?: "accrual" | "cash" | null; currency?: string | null }) {
   const settings = await getCompanySettings().catch(() => null);
   const prepared = preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", { calendar: settings?.calendar ?? "gregorian", dateFormat: settings?.date_format });
   const line = footerLine({
     company: "", title: "", period: "", prepared,
-    basis: basis === null ? null : basis ?? settings?.accounting_basis ?? "accrual",
+    basis: basis === null ? null : basis ?? "accrual",
     currency: currency === null ? null : currency ?? settings?.base_currency ?? null,
   });
   return <p className="report-footer mt-4 border-t border-line pt-2 text-center text-[12px] text-muted">{line}</p>;

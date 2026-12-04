@@ -196,14 +196,16 @@ final class FinancialStatements
         $balance = fn (callable $pick, bool $credit = false) => $credit ? $sum($closing, $pick)->negated() : $sum($closing, $pick);
         $lines = fn (callable $pick, bool $credit = false) => $closing->filter($pick)->filter(fn ($a) => ! BigDecimal::of($a->amount)->isZero())
             ->map(fn ($a) => ['code' => $a->code, 'name' => $a->name, 'amount' => $str($credit ? BigDecimal::of($a->amount)->negated() : BigDecimal::of($a->amount))])->values()->all();
-        $company = DB::table('companies')->where('id', $companyId)->first(['legal_name', 'base_currency', 'framework', 'fiscal_year_start_month', 'accounting_basis']);
+        $company = DB::table('companies')->where('id', $companyId)->first(['legal_name', 'base_currency', 'framework', 'fiscal_year_start_month']);
         $fifo = DB::table('items')->where(['company_id' => $companyId, 'type' => 'inventory', 'costing' => 'fifo', 'is_active' => true])->count();
         $methods = DB::table('fixed_assets')->where('company_id', $companyId)->distinct()->pluck('method')->filter()->values()->all();
 
         return [
             'from' => $from, 'to' => $to, 'company' => $company->legal_name, 'currency' => $company->base_currency,
             'policies' => [
-                'framework' => 'IFRS for SMEs', 'basis' => $company->accounting_basis ?? 'accrual', 'fiscal_year_start_month' => (int) $company->fiscal_year_start_month,
+                // The statements are always on the accrual basis (IFRS for SMEs 2.36); the company's "Profit and loss
+                // defaults to" setting only chooses how the profit and loss page opens.
+                'framework' => 'IFRS for SMEs', 'basis' => 'accrual', 'fiscal_year_start_month' => (int) $company->fiscal_year_start_month,
                 'inventory' => $fifo > 0 ? "Weighted average cost; {$fifo} items first in, first out" : 'Weighted average cost',
                 'depreciation_methods' => $methods,
                 'revaluation' => DB::table('asset_revaluations')->where('company_id', $companyId)->where('revalued_on', '<=', $to)->exists(),   // 092
