@@ -5,12 +5,12 @@ summary: The company's name, registration, contact details, address and logo, pr
 
 The company profile is who your company is: its legal name, tax number, phone, address and logo. Evenbooks prints these
 on your invoices, quotes and statements, so keep them correct. You also download a full copy of the company's data from
-here.
+here, and archive a company you no longer keep books for.
 
 ## Before you start
 
-- Only an **owner** or **admin** can change the profile, the logo or download the company's data. Everyone else in the
-  company can read the page; the form shows **Only an owner or admin can change these settings.**
+- Only an **owner** or **admin** can change the profile, the logo, download the company's data or archive the company.
+  Everyone else in the company can read the page; the form shows **Only an owner or admin can change these settings.**
 - VAT registration is not on this page: it is under **Settings › Accounting**. See
   [Accounting settings](guide:settings/accounting-settings#vat-registration).
 
@@ -79,16 +79,42 @@ copy, hand to an auditor, or take your books elsewhere.
 2. Save the ZIP file your browser downloads.
 
 Only owners and admins can download it, a few times an hour, since it reads every record the company has. Each
-download is recorded in the audit log.
+download is recorded in the audit log. In the shared demo the card says **Not available in the demo** instead.
 
 > [!TIP]
 > Download a copy at each year end and keep it with your other records. It is a full copy you can open in any
 > spreadsheet program.
 
+## Archive the company
+
+Archive a company you no longer keep books for: it was closed or sold, or you started its books again elsewhere.
+Nothing is deleted.
+
+1. Go to **Settings › Company**.
+2. In the **Archive this company** card, click **Archive this company…**. The card lists what archiving does.
+3. In **Reason**, say why, if you want: it is kept in the audit log.
+4. In **Type the company's legal name to confirm**, type the legal name exactly as the card shows it.
+5. Click **Archive the company**.
+
+The page says **The company was archived.** If you have another company still in use, you go on working in it.
+
+Once archived, the company:
+
+- is **read-only** for everyone: nothing can be added, changed or posted, and the page says **This company is
+  archived and read-only.**;
+- keeps everything: you can still open it, run its reports and download all its data;
+- is listed under **Archived** in the company menu, marked **read-only**;
+- sends no more reminders.
+
+> [!WARNING]
+> Archiving cannot be undone from the app. Download the company's data first if you want your own copy.
+
+Only owners and admins can archive a company. The shared demo company cannot be archived.
+
 ## What is recorded
 
 Every change to the profile is recorded in the [audit log](guide:settings/audit-log): who changed it, when, and each
-field's value before and after.
+field's value before and after. Archiving the company is recorded too, with who archived it and the reason.
 
 ## Related
 
