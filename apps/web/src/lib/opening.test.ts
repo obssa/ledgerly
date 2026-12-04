@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openingLines, openingTotals } from "./opening";
+import { inBase, openingLines, openingTotals } from "./opening";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -23,6 +23,21 @@ describe("openingLines", () => {
   it("passes on a value that is not a number, so the API can name the field", () => {
     expect(openingLines(form([["debit:bank", "12a"]]))).toEqual([{ account_id: "bank", debit: "12a" }]);
   });
+
+  it("sends an account in another currency with its foreign balance and the rate, in the order of the form", () => {
+    expect(openingLines(form([
+      ["debit:bank", "50,000.00"], ["credit:bank", ""],
+      ["fx_rate:usd", "128.45"], ["foreign_debit:usd", "1,000.00"], ["foreign_credit:usd", ""],
+      ["fx_rate:eur", "150"], ["foreign_debit:eur", ""], ["foreign_credit:eur", ""],
+      ["fx_rate:gbp", ""], ["foreign_debit:gbp", ""], ["foreign_credit:gbp", "20"],
+      ["debit:vat", ""], ["credit:vat", "5000"],
+    ]))).toEqual([
+      { account_id: "bank", debit: "50000.00" },
+      { account_id: "usd", foreign_debit: "1000.00", fx_rate: "128.45" },
+      { account_id: "gbp", foreign_credit: "20" },
+      { account_id: "vat", credit: "5000" },
+    ]);
+  });
 });
 
 describe("openingTotals", () => {
@@ -30,6 +45,17 @@ describe("openingTotals", () => {
     expect(openingTotals([{ debit: "0.10", credit: "" }, { debit: "0.20", credit: "" }, { debit: "", credit: "1,000.05" }])).toEqual({
       debit: "0.30", credit: "1000.05", difference: "-999.75",
     });
+  });
+
+  it("counts a foreign balance at its value in the company's currency, rounded half-up as the API books it", () => {
+    expect(inBase("1,000.00", "128.4567")).toBe("128456.70");
+    expect(inBase("0.05", "0.1")).toBe("0.01");
+    expect(inBase("10", "")).toBeNull();
+    expect(openingTotals([
+      { debit: "", credit: "", foreignDebit: "1000", foreignCredit: "", rate: "128.45" },
+      { debit: "", credit: "128,450.00" },
+      { debit: "", credit: "", foreignDebit: "500", foreignCredit: "", rate: "" },
+    ])).toEqual({ debit: "128450.00", credit: "128450.00", difference: "0.00" });
   });
 
   it("counts a half-typed field as zero", () => {

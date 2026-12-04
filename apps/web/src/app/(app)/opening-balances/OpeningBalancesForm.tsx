@@ -3,8 +3,8 @@
 import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { Account, OpeningBalances } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
-import { isBlank, openingTotals } from "@/lib/opening";
+import { formatAmount, formatMoney } from "@/lib/format";
+import { inBase, isBlank, openingTotals, type OpeningValue } from "@/lib/opening";
 import { saveOpeningBalances } from "./actions";
 
 const GROUPS: { type: Account["type"]; label: string }[] = [
@@ -15,23 +15,44 @@ const GROUPS: { type: Account["type"]; label: string }[] = [
   { type: "expense", label: "Expenses (year to date)" },
 ];
 
-type Values = Record<string, { debit: string; credit: string }>;
+type Values = Record<string, OpeningValue>;
 
-/** One row per account with a debit and a credit field; totals and the difference update while typing. */
+const shown = (v: string | undefined) => (v === undefined || v === "0.00" ? "" : v);
+/** A rate as typed, without the trailing zeros the API stores (128.450000 shows as 128.45). */
+const rateShown = (v: string | null | undefined) => (v ? v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : "");
+
+/**
+ * One row per account with a debit and a credit field; totals and the difference update while typing. An account kept
+ * in another currency takes its balance in that currency and the rate (the company's rate for the conversion date to
+ * start with); its value in the company's currency shows under it and counts in the totals.
+ */
 export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBalances; accounts: Account[] }) {
   const [state, action, pending] = useActionState(saveOpeningBalances, undefined);
-  const [values, setValues] = useState<Values>(() =>
-    Object.fromEntries(
-      opening.lines.map((l) => [l.account_id, { debit: l.debit === "0.00" ? "" : l.debit, credit: l.credit === "0.00" ? "" : l.credit }]),
-    ),
-  );
+  const base = opening.base_currency;
+  const foreignOf = (a: Account) => (a.currency !== null && a.currency !== base ? a.currency : null);
+  const [values, setValues] = useState<Values>(() => {
+    const out: Values = {};
+    const entered = new Map(opening.lines.map((l) => [l.account_id, l]));
+    for (const a of accounts) {
+      const l = entered.get(a.id);
+      const currency = foreignOf(a);
+      if (currency) {
+        out[a.id] = { debit: "", credit: "", foreignDebit: shown(l?.foreign_debit), foreignCredit: shown(l?.foreign_credit),
+          rate: rateShown(l?.fx_rate ?? opening.rates?.[currency]?.rate) };
+      } else if (l) {
+        out[a.id] = { debit: shown(l.debit), credit: shown(l.credit) };
+      }
+    }
+    return out;
+  });
   const totals = openingTotals(Object.values(values));
   const readOnly = !opening.can.enter;
-  const set = (id: string, side: "debit" | "credit", value: string) =>
-    setValues((v) => ({ ...v, [id]: { debit: v[id]?.debit ?? "", credit: v[id]?.credit ?? "", [side]: value } }));
+  const set = (id: string, field: keyof OpeningValue, value: string) =>
+    setValues((v) => ({ ...v, [id]: { ...(v[id] ?? { debit: "", credit: "" }), [field]: value } }));
   // The API names errors by the position of the line sent; lines are sent in table order, without blank rows.
   const ordered = GROUPS.flatMap((g) => accounts.filter((a) => a.type === g.type));
-  const sent = ordered.filter((a) => !isBlank(values[a.id]?.debit ?? "") || !isBlank(values[a.id]?.credit ?? "")).map((a) => a.id);
+  const filled = (v: OpeningValue | undefined) => v !== undefined && [v.debit, v.credit, v.foreignDebit ?? "", v.foreignCredit ?? ""].some((x) => !isBlank(x));
+  const sent = ordered.filter((a) => filled(values[a.id])).map((a) => a.id);
   const invalid = (id: string) => {
     const index = sent.indexOf(id);
     return index >= 0 && Boolean(state?.fields && Object.keys(state.fields).some((k) => k.startsWith(`lines.${index}.`)));
@@ -59,6 +80,51 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
                 <tr><th colSpan={3} className="pb-1 pt-4 text-left text-[13px] font-bold">{group.label}</th></tr>
                 {rows.map((a) => {
                   const bad = invalid(a.id);
+                  const currency = foreignOf(a);
+                  if (currency) {
+                    const v = values[a.id];
+                    const known = opening.rates?.[currency];
+                    return (
+                      <tr key={a.id} className={`border-t border-line align-top ${bad ? "bg-bad-tint" : ""}`}>
+                        <td className="py-1.5">
+                          <span className="num mr-2 text-muted">{a.code}</span>{a.name}
+                          <span className="ml-2 text-[12px] font-semibold text-muted">Kept in {currency}</span>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                            <label htmlFor={`fx_rate-${a.id}`}>Rate, {base} for 1 {currency}</label>
+                            <input
+                              id={`fx_rate-${a.id}`}
+                              className="field num !min-h-0 !w-[120px] !py-1 text-right"
+                              name={`fx_rate:${a.id}`}
+                              inputMode="decimal"
+                              value={v?.rate ?? ""}
+                              onChange={(e) => set(a.id, "rate", e.target.value)}
+                              readOnly={readOnly}
+                            />
+                            {!known && !v?.rate && <span>No {currency} rate for the conversion date yet: type it here.</span>}
+                          </div>
+                        </td>
+                        {(["foreignDebit", "foreignCredit"] as const).map((side) => {
+                          const amount = v?.[side] ?? "";
+                          const converted = isBlank(amount) ? null : inBase(amount, v?.rate ?? "");
+                          return (
+                            <td key={side} className="py-1.5 pl-2">
+                              <input
+                                className="field num text-right"
+                                name={`${side === "foreignDebit" ? "foreign_debit" : "foreign_credit"}:${a.id}`}
+                                inputMode="decimal"
+                                placeholder={currency}
+                                aria-label={`${a.name} ${side === "foreignDebit" ? "debit" : "credit"} in ${currency}`}
+                                value={amount}
+                                onChange={(e) => set(a.id, side, e.target.value)}
+                                readOnly={readOnly}
+                              />
+                              {converted !== null && <div className="num mt-0.5 text-right text-[12px] text-muted">{formatMoney(converted, base)}</div>}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  }
                   return (
                     <tr key={a.id} className={`border-t border-line ${bad ? "bg-bad-tint" : ""}`}>
                       <td className="py-1.5"><span className="num mr-2 text-muted">{a.code}</span>{a.name}</td>
@@ -83,7 +149,7 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
           })}
           <tfoot>
             <tr className="border-t-2 border-ink font-bold">
-              <td className="py-2">Total</td>
+              <td className="py-2">Total, in {base}</td>
               <td className="num py-2 text-right">{formatAmount(totals.debit)}</td>
               <td className="num py-2 text-right">{formatAmount(totals.credit)}</td>
             </tr>
