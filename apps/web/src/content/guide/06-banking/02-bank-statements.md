@@ -40,6 +40,9 @@ and lines without an amount (balance brought forward, totals) are skipped.
 Evenbooks says how many lines it imported, and the dates they run from and to. Lines it has already imported are
 skipped, so importing an overlapping statement adds only the new lines. The file itself is not kept.
 
+If a line's date or amount cannot be read, or a line is dated after today, nothing is imported: Evenbooks names the
+rows to correct (up to 20 at a time). Correct them in the file and import it again.
+
 ![Import a statement, with the links to the template](shot:banking-statement-import)
 
 > [!TIP]
@@ -51,8 +54,10 @@ skipped, so importing an overlapping statement adds only the new lines. The file
 If your bank gives no export you can use, or your wallet statement comes as a text message, fill in our template.
 Under **Import a statement**, click **Excel** or **CSV** beside "No export from the bank? Fill in our template".
 
-The workbook's first sheet is the one you fill in; the second sheet, **How to fill**, explains each column. Keep the
-first line (the column names) as it is, replace the sample rows with your own, and import the file as above.
+The workbook's first sheet is the one you fill in; the second sheet, **How to fill**, explains each column and where
+to import the file. Keep the first line (the column names) as it is, replace the sample rows with your own, and import
+the file on the account's **Statement lines** tab, as above. There is no separate check step: the file is imported
+straight away, or refused as a whole with the rows to correct. Rows without an amount are skipped.
 
 | Column | Required | What goes in it |
 | --- | --- | --- |
