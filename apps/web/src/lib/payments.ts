@@ -1,4 +1,5 @@
 import { parse, parseRate, toString } from "./decimal";
+import { formatAmount } from "./format";
 
 /**
  * The payment forms (received and made): header fields, and one allocation field per open invoice or bill named
@@ -80,32 +81,86 @@ export function paymentTotals(amount: string, withholding: string, allocations: 
   return { settles: toString(settles), allocated: toString(allocated), credit: toString(settles - allocated) };
 }
 
-/**
- * Withholding is worked out on the price before VAT. The basis is the pre-VAT share of what is being paid on each bill:
- * allocation × subtotal ÷ total, in exact decimals (rounded down to the cent).
- */
-export function withholdingBasis(allocations: string[], bills: { subtotal: string; total: string }[]): string {
-  let basis = 0n;
-  bills.forEach((b, i) => {
-    const total = safe(b.total);
-    if (total > 0n) basis += (safe(allocations[i] ?? "") * safe(b.subtotal)) / total;
-  });
-  return toString(basis);
+/** What is being paid, before VAT, as goods and as services: each has its own withholding threshold. */
+export interface WithholdingBasis {
+  goods: string;
+  services: string;
+}
+
+/** A bill as withholding sees it: its subtotal (before VAT), the goods part of it (from the API), and its total. */
+export interface WithholdingBill {
+  subtotal: string;
+  total: string;
+  /** The subtotal's goods: lines with a product that is not a service, or to cost of goods sold or a fixed asset. Missing: all services. */
+  goods_subtotal?: string | null;
 }
 
 /**
- * The amount to withhold the country pack suggests: the rate times the basis, once the basis is above the threshold
- * (half-cents round up). Empty below the threshold. The person paying confirms it; the API checks only exemptions.
+ * Withholding is worked out on the price before VAT. The basis is the pre-VAT share of what is being paid on each bill,
+ * allocation × subtotal ÷ total, split into goods (allocation × goods subtotal ÷ total) and the rest, services; exact
+ * decimals, each share rounded down to the cent. The API works out a payment's base the same way (WithholdingBase).
  */
-export function suggestedWithholding(rate: string | null, basis: string, above: string | null): string {
-  if (rate === null || above === null || safe(basis) <= safe(above)) return "";
+export function withholdingBasis(allocations: string[], bills: WithholdingBill[]): WithholdingBasis {
+  let all = 0n;
+  let goods = 0n;
+  bills.forEach((b, i) => {
+    const total = safe(b.total);
+    if (total <= 0n) return;
+    const paid = safe(allocations[i] ?? "");
+    all += (paid * safe(b.subtotal)) / total;
+    goods += (paid * safe(b.goods_subtotal ?? "")) / total;
+  });
+  return { goods: toString(goods), services: toString(all - goods) };
+}
+
+/** The country pack's withholding rule for one supplier (the API's withholding advice). */
+export interface WithholdingRule {
+  rate: string | null;
+  goods_above: string | null;
+  services_above: string | null;
+}
+
+/**
+ * The amount to withhold the country pack suggests. Goods and services are each held against their own threshold
+ * (Ethiopia: goods above ETB 20,000, services above ETB 10,000); the rate applies to each part above its threshold
+ * (half-cents round up). Empty when neither is. The person paying confirms it; the API checks only exemptions.
+ */
+export function suggestedWithholding(rule: WithholdingRule, basis: WithholdingBasis): string {
+  const on = withheldOn(rule, basis);
+  if (rule.rate === null || on === 0n) return "";
   let r: bigint;
   try {
-    r = parseRate(rate); // six decimals: 0.03 is 30000n
+    r = parseRate(rule.rate); // six decimals: 0.03 is 30000n
   } catch {
     return "";
   }
-  return toString((safe(basis) * r + 500_000n) / 1_000_000n);
+  return toString((on * r + 500_000n) / 1_000_000n);
+}
+
+/** The parts of the basis above their threshold: what the rate applies to. A part with no threshold is never taxed. */
+function withheldOn(rule: WithholdingRule, basis: WithholdingBasis): bigint {
+  const above = (part: string, threshold: string | null) => (threshold !== null && safe(part) > safe(threshold) ? safe(part) : 0n);
+  return above(basis.goods, rule.goods_above) + above(basis.services, rule.services_above);
+}
+
+/** The rate the tax withheld is of its base, in percent to two decimals at most, half up ("3", "2.61"); "0" on no base. */
+export function withholdingRate(withheld: bigint, base: bigint): string {
+  if (base <= 0n) return "0";
+  const hundredths = (withheld * 10000n * 2n + base) / (2n * base);   // percent × 100
+  const whole = hundredths / 100n;
+  const frac = String(hundredths % 100n).padStart(2, "0").replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : `${whole}`;
+}
+
+/**
+ * The hint under "Tax withheld": the code and rate, what is being paid as goods and services, and the suggestion (or
+ * that both are within their thresholds). The same words on the payment, the scheduled payment and the pay run.
+ */
+export function withholdingHint(rule: WithholdingRule & { code: string | null }, basis: WithholdingBasis): string {
+  const suggestion = suggestedWithholding(rule, basis);
+  const rate = rule.rate === null ? "" : `${+(Number(rule.rate) * 100).toFixed(2)}% `;
+  const parts = `This payment: goods ${formatAmount(basis.goods)}, services ${formatAmount(basis.services)}`;
+  return `${rule.code ?? "Withholding"}: ${rate}of the price before VAT. ${parts}${suggestion ? `; suggested ${formatAmount(suggestion)}.` : "; within the thresholds, nothing to withhold."}`;
 }
 
 function safe(value: string): bigint {

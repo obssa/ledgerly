@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getCompanySettings, getPaymentMade } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
+import { withholdingRate } from "@/lib/payments";
 
 export const metadata = { title: "Withholding certificate" };
 
@@ -14,7 +15,10 @@ export default async function WithholdingCertificatePage({ params }: PageProps<"
   if (!payment || payment.withholding === "0.00") notFound();
   const withheld = parse(payment.withholding);
   const gross = parse(payment.amount) + withheld;
-  const rate = gross === 0n ? "0" : (Number(withheld * 10000n / gross) / 100).toLocaleString("en", { maximumFractionDigits: 2 });
+  // Withholding is on the price before VAT: the base is that of what was paid (the API's WithholdingBase), and the rate
+  // is the tax over it. Without the base (an older API), the payment itself.
+  const base = payment.withholding_base ? parse(payment.withholding_base.base) : gross;
+  const rate = withholdingRate(withheld, base);
   const address = [company.address_line1, company.city].filter(Boolean).join(", ");
 
   return (
@@ -44,6 +48,7 @@ export default async function WithholdingCertificatePage({ params }: PageProps<"
         <table className="tbl mt-6">
           <tbody>
             <tr><th scope="row" className="text-left">Amount of the payment, before withholding</th><td className="num text-right">{payment.currency} {formatAmount(toString(gross))}</td></tr>
+            {base !== gross && <tr><th scope="row" className="text-left">Of which before VAT: the amount the tax is on</th><td className="num text-right">{payment.currency} {formatAmount(toString(base))}</td></tr>}
             <tr><th scope="row" className="text-left">Rate</th><td className="num text-right">{rate}%</td></tr>
             <tr className="border-t-2 border-ink font-bold"><th scope="row" className="text-left">Tax withheld</th><td className="num text-right">{payment.currency} {formatAmount(payment.withholding)}</td></tr>
             <tr><th scope="row" className="text-left">Paid to the supplier</th><td className="num text-right">{payment.currency} {formatAmount(payment.amount)}</td></tr>

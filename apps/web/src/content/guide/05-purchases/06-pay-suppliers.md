@@ -78,8 +78,9 @@ bill of ETB 27,600.00 (ETB 24,000.00 plus VAT): 3% of ETB 24,000.00 is ETB 720.0
 ETB 26,880.00.
 
 > [!IMPORTANT]
-> The suggestion is advice; you confirm the amount. It appears once the price before VAT is above ETB 10,000.00, the
-> services threshold. If you are paying for goods and the price is not above ETB 20,000.00, clear **Tax withheld**.
+> The suggestion is advice; you confirm the amount. Evenbooks splits what you pay into goods and services from the
+> bills' lines, and tests each against its own threshold: the hint shows both, for example "This payment: goods
+> 24,000.00, services 0.00; suggested 720.00." See [How the suggestion is worked out](guide:tax/withholding#how-the-suggestion-is-worked-out).
 > For a supplier marked exempt, **Tax withheld** is closed: the exemption is shown instead. See
 > [Withholding](guide:tax/withholding).
 
@@ -115,7 +116,8 @@ Click a payment's date in the list. You see the date, method, reference, **Tax w
 - **Print** beside a cheque number lays out the cheque (payee, date, amount in figures and words) to print or copy onto
   the cheque leaf.
 - **Print it** beside the withholding receipt opens the **Withholding tax certificate** for the supplier: your company
-  and theirs with TINs, the payment before withholding, the tax withheld and what was paid. Print it, sign and stamp it.
+  and theirs with TINs, the payment before withholding, the part before VAT the tax is on, the rate, the tax withheld
+  and what was paid. Print it, sign and stamp it.
 - **Not allocated**: if part of the payment is an advance, choose a **Bill** and **Amount** and click **Apply to the
   bill**. Or take the money back with **Record the supplier's refund**.
 - **Reverse this payment**: for a cheque that bounced or a transfer that came back. Give the **Date** and **Reason**
@@ -129,17 +131,14 @@ Click a payment's date in the list. You see the date, method, reference, **Tax w
 2. Choose **Pay from**, the **Date**, the **Method** and a **Reference** for the run, for example RUN-11.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
 4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
-5. For each supplier, type any **Tax withheld** and its **Withholding receipt**.
+5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills
+   you ticked, as for a single payment; type another amount to change it.
 6. Check **Selected**, then click **Pay selected bills**.
 
 Each supplier gets one payment. All are made, or none: if one supplier's payment does not check out, the run stops and
 the message names them. Cheques are written one supplier at a time, from **Pay bills**.
 
 ![Pay many bills, with open bills grouped by supplier](shot:purchases-pay-many-bills)
-
-> [!NOTE]
-> **Pay many bills** does not suggest withholding. Work it out per supplier as above, or pay suppliers one by one when
-> withholding applies.
 
 ## Schedule a payment for later
 

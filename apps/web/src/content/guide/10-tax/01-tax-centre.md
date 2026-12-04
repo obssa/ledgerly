@@ -30,7 +30,7 @@ From top to bottom, the Tax centre shows:
 | Filed, or **Record the return as filed** | A green line linking to the return if the period is already filed; otherwise the form to record it as filed. |
 | **Filing calendar** | Each month's return, its due date and where it stands. |
 | **Tax audit file** | The documents and ledger lines of the period, as CSV files. |
-| **Returns filed** | Every return recorded, with its reference, net amount and whether it is paid. |
+| **Returns filed** | Every return recorded, with its reference, net amount, the amount due and whether it is paid. |
 
 ## Choose the period
 
@@ -38,8 +38,10 @@ From top to bottom, the Tax centre shows:
    **Custom** and type the **From** and **To** dates.
 2. Click **Run report**.
 
-A return covers up to a year. You can only record a return as filed once its period has ended, so presets that end in
-the future (such as **This month**) show the figures but not the filing form.
+A return covers up to a year. If the period you choose is longer than a year, or ends before it starts, the page says
+"A return covers up to a year, ending on or after it starts. Choose another period above." and keeps the
+**Report period** filter, so you can pick another. You can only record a return as filed once its period has ended, so
+presets that end in the future (such as **This month**) show the figures but not the filing form.
 
 > [!NOTE]
 > You can also open any month from the filing calendar: click the month (for example **2026-10**) in the **Period**
@@ -64,8 +66,31 @@ Documents marked **Out of scope of tax** never appear on a return.
 ## The returns filed
 
 The **Returns filed** table lists every return you have recorded: **Return**, **Period**, **Filed**, **Reference**,
-**Net** and **Paid**. A green date in **Paid** means the return is settled; **Not yet** means you still need to record
-the payment. Click the return's name to open it.
+**Net**, **Due** and **Paid**. **Return** names the kind: **VAT**, **Withholding** or **Turnover tax**. **Net** is
+the tax of the period alone; **Due** is what you pay the tax authority for it, after any VAT credit brought forward
+(see [VAT](guide:tax/vat)). A green date in **Paid** means the return is settled; **Not yet** means you still need to
+record the payment. Click the return's name to open it.
+
+## Turnover tax
+
+The **Turnover tax** tab shows a worksheet only for a company that has a turnover tax (TOT) rate. Without one, it says
+"This company has no turnover tax. If your country has one, add a TOT rate in Tax rates (your tax adviser confirms the
+rate)." **Tax rates** links to [the Tax rates page](#tax-rates).
+
+## Tax rates
+
+**Tax › Tax rates** lists the rates your documents and payments use: **Code**, **Name**, **Kind**, **Rate**, **From**
+and **Until**. Your country pack installed the statutory ones.
+
+To add a rate (owner, admin, accountant, or a custom role with **Tax: manage tax rates**):
+
+1. Under **Add a rate**, type the **Code** (letters, digits and _; saved in capitals, for example TOT2) and the **Name**.
+2. Choose the **Kind**, type the **Rate (%)** (for example 2) and the day it **Takes effect on**.
+3. Click **Add rate**.
+
+A rate is never changed. When the law changes, add the same code again from the day the new rate takes effect:
+documents of earlier days keep the old rate. The same code cannot be added twice from the same day. Each rate added is
+recorded in the audit log. Have your tax adviser confirm the rate before you add it.
 
 ## The tax audit file
 

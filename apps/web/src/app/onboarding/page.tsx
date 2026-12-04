@@ -19,7 +19,7 @@ function steps(who: Who | null) {
     { title: "Business profile", note: "Name, country, tax ID, industry", state: (confirmed ? "current" : "todo") as StepState },
     { title: "Money settings", note: "Fiscal year, currency, calendar", state: "todo" as StepState },
     { title: "Connect money", note: "Last statement date, opening balances", state: "todo" as StepState },
-    { title: "E-invoicing", note: "Tax-authority account", state: "todo" as StepState },
+    { title: "E-invoicing", note: "Nothing to set up yet", state: "todo" as StepState },
     { title: "Team and accountant", note: "Invite people with roles", state: "todo" as StepState },
   ];
 }

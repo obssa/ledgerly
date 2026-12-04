@@ -58,6 +58,8 @@ final class PaymentMadeController extends Controller
         return response()->json([
             ...$paymentMade->load(['contact:id,name,tax_id,payout', 'allocations.document:id,number,reference,issue_date,total,amount_due,status'])->toArray(),
             'unallocated' => $paymentMade->unallocated(),
+            // What the tax withheld is on: the price before VAT of what was paid, as goods and services (the certificate's base).
+            'withholding_base' => app(\App\Domain\Purchases\WithholdingBase::class)->ofPayments($this->current->id(), [$paymentMade->getKey()])[$paymentMade->getKey()] ?? null,
             'can' => ['reverse' => (bool) $this->current->membership()?->can('payments.reverse'), 'allocate' => (bool) $this->current->membership()?->can('payments.pay'),
                 'refund' => (bool) $this->current->membership()?->can('payments.receive')],
         ]);

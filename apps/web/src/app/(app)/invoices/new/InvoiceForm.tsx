@@ -958,7 +958,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                   {kind === "bill" ? "The Bill no. is the supplier's; our reference is given when it is saved."
                     : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
                   {kind === "invoice"
-                    ? "Where e-invoicing applies, posting also sends it to the tax authority."
+                    ? "Where e-invoicing applies, posting also queues it for the tax authority."
                     : kind === "sales_receipt"
                       ? "Recorded and posted at once: the money is already in. Stock products leave at their cost."
                       : "VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost."}

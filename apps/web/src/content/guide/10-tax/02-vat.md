@@ -69,7 +69,10 @@ account ETB 40,000.00, debits VAT receivable (input VAT) ETB 6,000.00 and credit
 3. Read the **Figures** card:
    - **Output VAT (sales)**: the VAT you charged.
    - **Input VAT (purchases)**: the VAT you reclaim.
-   - **Due to the authority**: output less input. When input is larger, this reads **Credit carried forward**.
+   - **Net for the period** and **Credit brought forward**: shown when an earlier VAT return left a credit. The credit
+     links to the return it comes from.
+   - **Due to the authority**: output less input, less any credit brought forward. When input and the credit are larger,
+     this reads **Credit carried forward**: the amount set against the next returns.
 4. Under **By rate**, check the **Sales** and **Purchases** tables: the taxable amount and the tax at each rate.
 5. Check **Sales documents** and **Purchase documents**: each document with its date, number, the other party's
    reference, name, TIN, taxable amount, tax and gross. A document in another currency also shows its currency and
@@ -127,14 +130,34 @@ With output VAT of ETB 48,300.00 and input VAT of ETB 21,150.00, one journal ent
 | VAT receivable (input VAT) | | ETB 21,150.00 |
 | Bank account | | ETB 27,150.00 |
 
-When input VAT is larger than output VAT, nothing is paid: the button reads **Set the input VAT against it**, and the
-entry debits VAT payable and credits VAT receivable by the output VAT only. The rest of the input VAT stays in VAT
-receivable as your credit. When a return has no output VAT at all, there is nothing to settle and no payment form.
+When a credit was brought forward from an earlier return, it is set against the output VAT too: the bank pays only
+what is left, and VAT receivable is credited with the input VAT and the credit used.
+
+When input VAT and any credit brought forward are larger than output VAT, nothing is paid: the button reads **Set the
+input VAT and any credit against it**, and the entry debits VAT payable and credits VAT receivable by the output VAT
+only. The rest stays in VAT receivable as your credit. When a return has no output VAT at all, there is nothing to
+settle and no payment form.
+
+## A VAT credit carried forward
+
+When a month's input VAT is larger than its output VAT, the difference is a credit. It is carried to the next VAT
+return and set against what that return owes, until it is used. For example:
+
+| Month | Output VAT | Input VAT | Credit brought forward | Due to the authority | Credit carried forward |
+| --- | --- | --- | --- | --- | --- |
+| December | ETB 1,200.00 | ETB 3,000.00 | ETB 0.00 | ETB 0.00 | ETB 1,800.00 |
+| January | ETB 1,500.00 | ETB 300.00 | ETB 1,800.00 | ETB 0.00 | ETB 600.00 |
+| February | ETB 3,000.00 | ETB 900.00 | ETB 600.00 | ETB 1,500.00 | ETB 0.00 |
+
+Settling February pays ETB 1,500.00 from the bank and credits VAT receivable with ETB 1,500.00: the month's input VAT
+of ETB 900.00 and the ETB 600.00 credit.
+
+The credit comes from the last VAT return filed before the period, and it is used once. Each return keeps its credit
+brought forward and carried forward as filed, and the **Due** column of **Returns filed** shows what it owed after the
+credit. A return filed before Evenbooks carried credits forward passes on only its own month's credit.
 
 > [!NOTE]
-> Each month's worksheet shows only that month's VAT. A credit carried forward from an earlier month stays in the
-> balance of VAT receivable (input VAT); it is not added to the next month's figures. Check that balance in the
-> [trial balance](guide:reports/ledger-reports) when you fill in the authority's form.
+> File your VAT returns in order, month after month, so each one picks up the credit of the one before it.
 
 ## Who can do what
 

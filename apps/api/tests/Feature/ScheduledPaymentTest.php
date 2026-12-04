@@ -58,7 +58,7 @@ final class ScheduledPaymentTest extends TestCase
         // Scheduled: 400.00 (all of the first bill) and 200.00 of the second. Nothing in the books.
         $id = $this->postJson('/api/v1/scheduled-payments', $plan(), $h)->assertCreated()
             ->assertJsonPath('status', 'scheduled')->assertJsonPath('amount', '600.00')->assertJsonPath('bill_count', 2)->assertJsonPath('due', false)
-            ->assertJsonPath('bills.0.amount', '400.00')->json('id');
+            ->assertJsonPath('bills.0.amount', '400.00')->assertJsonPath('bills.0.goods_subtotal', '0.00')->json('id');   // rent: a service
         $this->assertSame($before, $entries(), 'a scheduled payment is not in the books');
         $this->postJson('/api/v1/scheduled-payments', $plan(['bills' => [['bill_id' => $b1]]]), $h)->assertUnprocessable()->assertJsonValidationErrors('bills.0.bill_id');
         $this->getJson("/api/v1/bills/{$b1}", $h)->assertOk()->assertJsonPath('scheduled_payment.pay_on', '2026-11-20')->assertJsonPath('scheduled_payment.id', $id);

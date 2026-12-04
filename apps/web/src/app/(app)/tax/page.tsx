@@ -10,6 +10,7 @@ import { formatAmount } from "@/lib/format";
 import { FileReturn } from "./TaxForms";
 import { Worksheet } from "./Worksheet";
 import type { FilingStatus } from "@/lib/api";
+import { RETURN_LABEL } from "@/lib/tax";
 
 export const metadata = { title: "Tax centre" };
 
@@ -38,9 +39,23 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
         </p>
       )}
       {!centre ? (
-        <p className="text-[14px] text-muted">
-          {kind === "tot" ? <>This company has no turnover tax: add a TOT rate under Tax rates if your country has one (your tax adviser confirms the rate). <a href="/tax" className="font-semibold text-brand hover:underline">Back to VAT</a></> : "Not available in the demo, or for your role."}
-        </p>
+        <p className="text-[14px] text-muted">Not available in the demo, or for your role.</p>
+      ) : "refused" in centre ? (
+        centre.field === "kind" ? (
+          <p className="text-[14px] text-muted">
+            This company has no turnover tax. If your country has one, add a TOT rate in{" "}
+            <Link href="/tax/rates" className="font-semibold text-brand hover:underline">Tax rates</Link> (your tax adviser confirms the rate).{" "}
+            <Link href="/tax" className="font-semibold text-brand hover:underline">Back to VAT</Link>
+          </p>
+        ) : (
+          <>
+            {/* The period asked for is refused (over a year, or ending before it starts): the reason, and the filter to choose another. */}
+            <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind"]}>
+              <input type="hidden" name="kind" value={kind} />
+            </DateRangeFilter>
+            <p role="alert" className="max-w-[900px] rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{centre.refused} Choose another period above.</p>
+          </>
+        )
       ) : (
         <>
           <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} fields={["kind"]}>
@@ -102,14 +117,16 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
             <h2 className="px-3 pt-2 text-[15px] font-bold">Returns filed</h2>
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">Return</th><th scope="col">Period</th><th scope="col">Filed</th><th scope="col">Reference</th><th scope="col" className="!text-right">Net</th><th scope="col">Paid</th></tr></thead>
+                <thead><tr><th scope="col">Return</th><th scope="col">Period</th><th scope="col">Filed</th><th scope="col">Reference</th><th scope="col" className="!text-right">Net</th><th scope="col" className="!text-right">Due</th><th scope="col">Paid</th></tr></thead>
                 <tbody>
-                  {centre.returns.length === 0 && <tr><td colSpan={6} className="text-muted">None yet.</td></tr>}
+                  {centre.returns.length === 0 && <tr><td colSpan={7} className="text-muted">None yet.</td></tr>}
                   {centre.returns.map((r) => (
                     <tr key={r.id}>
-                      <td><Link href={`/tax/returns/${encodeURIComponent(r.id)}`} className="font-semibold hover:underline">{r.kind === "vat" ? "VAT" : "Withholding"}</Link></td>
+                      <td><Link href={`/tax/returns/${encodeURIComponent(r.id)}`} className="font-semibold hover:underline">{RETURN_LABEL[r.kind] ?? r.kind}</Link></td>
                       <td className="num"><Dt v={r.period_start} /> to <Dt v={r.period_end} /></td><td className="num"><Dt v={r.filed_on} /></td><td>{r.reference ?? ""}</td>
                       <td className="num text-right">{formatAmount(r.net)}</td>
+                      {/* After any VAT credit brought forward from an earlier return. */}
+                      <td className="num text-right">{formatAmount(r.due ?? "0.00")}</td>
                       <td>{r.settled_on ? <Pill tone="good"><Dt v={r.settled_on} /></Pill> : <Pill tone="warn">Not yet</Pill>}</td>
                     </tr>
                   ))}
