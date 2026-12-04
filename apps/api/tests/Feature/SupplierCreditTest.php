@@ -82,7 +82,10 @@ final class SupplierCreditTest extends TestCase
         $this->postJson("/api/v1/bills/{$id}/void", ['reason' => 'Entered twice'], $this->h)->assertOk()
             ->assertJsonPath('status', 'void')->assertJsonPath('number', $before->number);
         $this->getJson("/api/v1/bills/{$this->c['bill']}", $this->h)->assertJsonPath('status', 'posted')->assertJsonPath('amount_due', '400.00');
-        $this->assertNotNull($this->owner()->table('credit_applications')->where(['credit_note_id' => $id, 'invoice_id' => $this->c['bill']])->value('reversed_at'));
+        // The application stays as it was; a reversal of it is added (124).
+        $application = $this->owner()->table('credit_applications')->where(['credit_note_id' => $id, 'invoice_id' => $this->c['bill']])->first();
+        $this->assertSame('60.00', (string) $application->amount);
+        $this->assertSame($this->c['user'], $this->owner()->table('credit_application_reversals')->where('application_id', $application->id)->value('reversed_by'));
         $this->assertSame('reversed', $this->owner()->table('journal_entries')->where('id', $before->journal_entry_id)->value('status'));
         $this->assertSame(['credit_unapplied', 'voided'], $this->owner()->table('audit_log')->where(['company_id' => $this->c['company'], 'subject_id' => $id])
             ->whereIn('action', ['credit_unapplied', 'voided'])->orderBy('action')->pluck('action')->all());

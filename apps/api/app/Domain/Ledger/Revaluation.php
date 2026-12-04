@@ -190,8 +190,9 @@ final class Revaluation
                 $add($r->{$side}, $r->n);
             }
             // 124: an application reversed after the date (its supplier credit voided) gave back what it took off.
-            foreach (DB::table('credit_applications')->where('company_id', $company)->whereNotNull('reversed_at')->whereDate('reversed_at', '>', $asOf)->whereIn($side, $ids)
-                ->groupBy($side)->select($side)->selectRaw('(-sum(amount))::text AS n')->get() as $r) {
+            foreach (DB::table('credit_application_reversals as r')->join('credit_applications as ca', 'ca.id', '=', 'r.application_id')
+                ->where('r.company_id', $company)->whereDate('r.reversed_at', '>', $asOf)->whereIn("ca.{$side}", $ids)
+                ->groupBy("ca.{$side}")->select("ca.{$side}")->selectRaw('(-sum(ca.amount))::text AS n')->get() as $r) {
                 $add($r->{$side}, $r->n);
             }
         }

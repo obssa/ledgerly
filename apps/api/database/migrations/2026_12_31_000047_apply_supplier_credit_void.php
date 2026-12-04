@@ -4,7 +4,7 @@ use App\Support\SchemaSql;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/** Applies database/schema/124_supplier_credit_void.sql: a supplier credit's applications reversed when it is voided. */
+/** Applies database/schema/124_supplier_credit_void.sql: a supplier credit's applications reversed (an append-only table of reversals) when it is voided. */
 return new class extends Migration
 {
     public function up(): void

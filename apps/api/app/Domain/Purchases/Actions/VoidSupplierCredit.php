@@ -11,10 +11,12 @@ use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Models\Membership;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Voids a posted supplier credit entered by mistake (124). A supplier credit is applied to its bill the moment it is
- * posted, so it is never "unpaid" the way a bill must be to be voided: its applications are reversed first (the bills
+ * posted, so it is never "unpaid" the way a bill must be to be voided: its applications are reversed first, each by a
+ * row appended to credit_application_reversals, the application itself unchanged (the bills
  * owe that much again, the credit holds its whole amount), then the credit is voided like a bill: its entry reversed
  * through PostingService, goods sent back brought in again, the number kept (InvoiceWorkflow::void). All in one
  * transaction; the database refuses a reversed application whose credit is not void by the end of it.
@@ -52,15 +54,18 @@ final class VoidSupplierCredit
             }
 
             if ($credit->isPosted()) {
+                // The applications still standing (none reversed yet): each gets a reversal of its own (124).
                 $applications = DB::table('credit_applications as ca')->join('documents as d', 'd.id', '=', 'ca.invoice_id')
-                    ->where(['ca.company_id' => $credit->company_id, 'ca.credit_note_id' => $credit->getKey()])->whereNull('ca.reversed_at')
+                    ->leftJoin('credit_application_reversals as r', 'r.application_id', '=', 'ca.id')
+                    ->where(['ca.company_id' => $credit->company_id, 'ca.credit_note_id' => $credit->getKey()])->whereNull('r.id')
                     ->orderBy('ca.created_at')->orderBy('ca.id')
                     ->get(['ca.id', 'ca.amount', 'd.id as bill_id', 'd.number as bill_number']);
                 foreach ($applications as $a) {
-                    DB::table('credit_applications')->where(['company_id' => $credit->company_id, 'id' => $a->id])->whereNull('reversed_at')
-                        ->update(['reversed_at' => now(), 'reversed_by' => $userId]);
+                    DB::table('credit_application_reversals')->insert([
+                        'id' => (string) Str::uuid7(), 'company_id' => $credit->company_id, 'application_id' => $a->id, 'reversed_by' => $userId,
+                    ]);
                     $this->audit->record($this->current->id(), 'credit_unapplied', 'vendor_credit', $credit->getKey(),
-                        ['bill' => $a->bill_number, 'amount' => (string) $a->amount], null, $reason, $userId);
+                        null, ['bill' => $a->bill_number, 'amount' => (string) $a->amount], $reason, $userId);   // named in after: the bill's history finds it
                 }
             }
 
