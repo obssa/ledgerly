@@ -30,20 +30,32 @@ export function categorisable(accounts: Account[], bankAccountId: string): Accou
     .sort((a, b) => a.code.localeCompare(b.code));
 }
 
-/** The statement from the form: an uploaded CSV file, or text pasted into the box. */
-export async function statementFrom(form: FormData): Promise<{ csv: string; fileName?: string } | { error: string }> {
+/** What a form that takes a file or pasted lines tells the user when there is nothing to read, or too much. */
+export interface TextFormWords { missing: string; fileTooLarge: string; pastedTooLarge: string }
+
+const STATEMENT_WORDS: TextFormWords = {
+  missing: "Choose the statement file your bank or wallet exported (CSV, Excel, PDF, OFX, MT940 or camt.053), or paste its lines.",
+  fileTooLarge: "The file is larger than 900 KB: export one month at a time.",
+  pastedTooLarge: "The statement is larger than 900 KB: paste one month at a time.",
+};
+
+/** The text from the form: an uploaded file (the "file" field), or lines pasted into the box (the "csv" field). */
+export async function textFrom(form: FormData, words: TextFormWords): Promise<{ csv: string; fileName?: string } | { error: string }> {
   const file = form.get("file");
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_STATEMENT_BYTES) return { error: "The file is larger than 900 KB: export one month at a time." };
+    if (file.size > MAX_STATEMENT_BYTES) return { error: words.fileTooLarge };
     return { csv: await file.text(), fileName: file.name.slice(0, 200) };
   }
   const pasted = form.get("csv");
   if (typeof pasted === "string" && pasted.trim() !== "") {
-    if (pasted.length > MAX_STATEMENT_BYTES) return { error: "The statement is larger than 900 KB: paste one month at a time." };
+    if (pasted.length > MAX_STATEMENT_BYTES) return { error: words.pastedTooLarge };
     return { csv: pasted };
   }
-  return { error: "Choose the statement file your bank or wallet exported (CSV, Excel, PDF, OFX, MT940 or camt.053), or paste its lines." };
+  return { error: words.missing };
 }
+
+/** The statement from the form: an uploaded CSV file, or text pasted into the box. */
+export const statementFrom = (form: FormData) => textFrom(form, STATEMENT_WORDS);
 
 /** "+1,250.00" for money in, "−250.00" for money out, as a statement shows them. */
 export function signed(amount: string): { text: string; direction: "in" | "out" } {
