@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { importKind, importSummary, type ImportResult } from "./imports";
+import { IMPORT_WORDS, importKind, importSummary, type ImportResult } from "./imports";
+import { MAX_STATEMENT_BYTES, textFrom } from "./statements";
 
 const result = (over: Partial<ImportResult>): ImportResult => ({ kind: "customers", checked: true, rows: 3, added: 0, errors: [], columns: ["name"], ignored_columns: [], ...over });
 
@@ -29,5 +30,22 @@ describe("imports", () => {
     expect(importSummary(result({ checked: false, added: 3 }))).toBe("3 customers added.");
     expect(importSummary(result({ checked: false, errors: [{ row: 3, name: "Tomoca", messages: ["The email field must be a valid email address."] }] })))
       .toBe("1 of 3 rows need a fix; nothing was added. Correct the file and try again.");
+  });
+});
+
+describe("the import page's messages", () => {
+  it("speak of the import, not of a bank statement", async () => {
+    const empty = await textFrom(new FormData(), IMPORT_WORDS);
+    expect(empty).toEqual({ error: IMPORT_WORDS.missing });
+    const big = new FormData();
+    big.set("csv", "x".repeat(MAX_STATEMENT_BYTES + 1));
+    expect(await textFrom(big, IMPORT_WORDS)).toEqual({ error: IMPORT_WORDS.pastedTooLarge });
+    for (const text of Object.values(IMPORT_WORDS)) expect(text).not.toMatch(/statement|bank|wallet|month|MT940/i);
+  });
+
+  it("keep the rows that were pasted", async () => {
+    const form = new FormData();
+    form.set("csv", "Name,Phone\nAbebe Kebede,0911000000");
+    expect(await textFrom(form, IMPORT_WORDS)).toEqual({ csv: "Name,Phone\nAbebe Kebede,0911000000" });
   });
 });
