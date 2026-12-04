@@ -6,7 +6,7 @@ import type { PriceListDetail } from "@/lib/api";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { formatAmount } from "@/lib/format";
-import { createPriceList, savePriceList, savePrices } from "./actions";
+import { createPriceList, savePriceList, savePrices, setPriceListActive } from "./actions";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -48,11 +48,21 @@ export function PriceListDetails({ list, readOnly }: { list: PriceListDetail; re
           </select>
         </div>
         <div><label className="field-label" htmlFor="pl-notes">Notes</label><input className="field" id="pl-notes" name="notes" defaultValue={list.notes ?? ""} maxLength={500} /></div>
-        <label className="flex items-center gap-2 text-sm" htmlFor="pl-active">
-          <input type="checkbox" id="pl-active" name="is_active" defaultChecked={list.is_active} /> In use
-        </label>
         {!readOnly && <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
       </fieldset>
+    </ActionForm>
+  );
+}
+
+/** Archive or restore a list: an archived list is no longer suggested, and keeps its prices. Not while customers are on it. */
+export function ArchivePriceList({ list }: { list: PriceListDetail }) {
+  const [state, action, pending] = useActionState(setPriceListActive, undefined);
+  return (
+    <ActionForm action={action} state={state} pending={pending}>
+      <Message state={state} />
+      <input type="hidden" name="id" value={list.id} />
+      <input type="hidden" name="is_active" value={list.is_active ? "false" : "true"} />
+      <button type="submit" className="btn" disabled={pending}>{list.is_active ? "Archive price list" : "Restore price list"}</button>
     </ActionForm>
   );
 }

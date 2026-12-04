@@ -1603,7 +1603,8 @@ export interface InvoiceWriteOff { id: string; amount: string; written_off_on: s
 export interface PriceList { id: string; name: string; currency: string; notes: string | null; is_active: boolean; items: number; customers: number }
 export interface PriceListDetail extends Omit<PriceList, "items" | "customers"> {
   prices: { item_id: string; name: string; sku: string | null; sale_price: string | null; unit_price: string }[];
-  customers: { id: string; name: string }[];
+  /** Archived customers too: while on the list they keep it in use. */
+  customers: { id: string; name: string; is_active?: boolean }[];
   can: { manage: boolean };
 }
 /** GET /invoices/{id}/interest: what charging interest on late payment would make, and what was charged before (079). */
@@ -1946,6 +1947,7 @@ export const ledgerly = {
   timeEntries: (q: { project_id?: string; from?: string; to?: string }, ctx: RequestOptions) =>
     api<{ data: TimeEntry[]; can: { manage: boolean } }>("time-entries", { ...ctx, query: q }),
   logTime: (body: Record<string, unknown>, ctx: RequestOptions) => api<TimeEntry>("time-entries", { ...ctx, method: "POST", body }),
+  updateTime: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<TimeEntry>(`time-entries/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   removeTime: (id: string, ctx: RequestOptions) => api<null>(`time-entries/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
   addMilestone: (projectId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ data: ProjectMilestone[] }>(`projects/${encodeURIComponent(projectId)}/milestones`, { ...ctx, method: "POST", body }),
@@ -2144,6 +2146,9 @@ export const ledgerly = {
       ? api<Member>(`members/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body: { role, ...(role === "custom" ? { permissions } : {}) } })
       : api<Member>(`members/${encodeURIComponent(id)}/${action}`, { ...ctx, method: "POST", body: {} }),
   createWarehouse: (name: string, ctx: RequestOptions) => api<Warehouse>("warehouses", { ...ctx, method: "POST", body: { name } }),
+  /** Renames a warehouse, or archives or restores it. */
+  updateWarehouse: (id: string, body: { name?: string; is_active?: boolean }, ctx: RequestOptions) =>
+    api<Warehouse>(`warehouses/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   stock: (ctx: RequestOptions) => api<StockOnHand>("stock", ctx),
   importRows: (kind: string, csv: string, check: boolean, ctx: RequestOptions) =>
     api<ImportResult>(`imports/${encodeURIComponent(kind)}`, { ...ctx, method: "POST", body: { csv, check } }),
@@ -2302,7 +2307,7 @@ export const ledgerly = {
   priceListPrices: (ctx: RequestOptions) => api<{ data: { id: string; currency: string; prices: Record<string, string> }[] }>("price-lists/prices", ctx),
   createPriceList: (body: { name: string; currency?: string; notes: string | null }, ctx: RequestOptions) =>
     api<PriceListDetail>("price-lists", { ...ctx, method: "POST", body }),
-  updatePriceList: (id: string, body: { name: string; currency: string; notes: string | null; is_active: boolean }, ctx: RequestOptions) =>
+  updatePriceList: (id: string, body: { name?: string; currency?: string; notes?: string | null; is_active?: boolean }, ctx: RequestOptions) =>
     api<PriceListDetail>(`price-lists/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   setPriceListPrices: (id: string, prices: { item_id: string; unit_price: string }[], ctx: RequestOptions) =>
     api<PriceListDetail>(`price-lists/${encodeURIComponent(id)}/prices`, { ...ctx, method: "PUT", body: { prices } }),

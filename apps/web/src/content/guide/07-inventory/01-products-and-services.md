@@ -92,7 +92,7 @@ account.
 
 > [!IMPORTANT]
 > Costing, tracking and type are fixed once a product has its first stock move. To change them later, add a new
-> product and use it from then on.
+> product, use it from then on, and [archive](#archive-a-product) the old one.
 
 ## Change a product
 
@@ -103,16 +103,31 @@ account.
 Prices and accounts you change apply to new documents; documents already saved keep what they had. Every change is
 kept in the [audit log](guide:settings/audit-log).
 
+## Archive a product
+
+When you stop selling or buying a product, archive it.
+
+1. Open the product.
+2. Click **Archive** at the top of its page.
+
+An archived product shows **Archived** beside its name. It leaves the products list and is no longer offered on new
+invoices, bills, orders, adjustments or moves. Documents that already use it keep it, and its history stays complete.
+To see it again, tick **Include archived** on the products list. To bring it back, open it and click **Restore**.
+
 > [!NOTE]
-> Products are never deleted, so the history of every document stays complete.
+> Products are never deleted, so the history of every document stays complete. If the product still has stock on
+> hand, Evenbooks reminds you beside the button: sell, move or adjust that stock first. Stock left in an archived
+> product stays on the books, and you restore the product to move or adjust it.
 
 ## The tabs on a product's page
 
 A product's page shows only the tabs that apply to it:
 
 - **Details**: the form above.
-- **Stock** (stock products): what is on hand in each warehouse, its bin location, **Adjust stock**, and its batches
-  or serial numbers. See [Stock adjustments and counts](guide:inventory/stock-adjustments-and-counts).
+- **Stock** (stock products): what is on hand in each warehouse, the bins it is kept in, its location notes,
+  **Adjust stock**, and its batches or serial numbers. See
+  [Stock adjustments and counts](guide:inventory/stock-adjustments-and-counts) and
+  [Bins, batches and expiry](guide:inventory/bins-batches-and-expiry).
 - **Parts** (bundles) and **Assembly** (stock products not tracked by batch): see
   [Units and assemblies](guide:inventory/units-and-assemblies).
 - **Variants**: sizes, colours or other options, each a product of its own. See

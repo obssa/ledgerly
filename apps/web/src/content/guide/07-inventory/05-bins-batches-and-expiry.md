@@ -50,10 +50,17 @@ Click **Count by bin** next to a warehouse's name, or go to **Inventory › Stoc
 The sheet then lists only what is kept in that bin. Counting the **Whole warehouse** shows each product's bin, sorted by
 bin. See [Count stock](guide:inventory/stock-adjustments-and-counts#count-stock).
 
+### Bins and location notes on a product
+
+A product's **Stock** tab shows its bins: beside the quantity in each warehouse (*Bin A-01*), and in the **Bins** line
+under the list, with a link to the Bins page to give it one or change it.
+
+The same tab also has **Location notes**: a short free-text note of where to find the product in each warehouse, such
+as *Aisle 3, top shelf*. Choose the **Warehouse**, type the **Note** and click **Set**; leave it empty to clear it.
+
 > [!NOTE]
-> A product's **Stock** tab also has **Bin locations**: a short free-text note of where it is kept in each warehouse
-> (such as *Aisle 3 / B2*), shown beside its quantity. Choose the **Warehouse**, type the **Bin** and click **Set**;
-> leave it empty to clear it. This note is separate from the bins on the Bins page, which are the ones a count uses.
+> A location note is only a note for people. It is not a bin: a count by bin uses the bins on the Bins page, never the
+> note.
 
 ## Batches and expiry
 
@@ -69,6 +76,8 @@ Every move in names its batch:
 - On a **goods received note**, each line has a batch and an expiry. See [Goods received](guide:purchases/goods-received).
 - On an **adjustment** or opening stock, fill in **Batch** and **Expires on (coming in)**. See
   [Adjust stock](guide:inventory/stock-adjustments-and-counts#adjust-stock).
+- On a **count** that finds more than the books, type the batch (and its expiry, if new) in **Batch or serial
+  numbers**. See [Batches and serial numbers in a count](guide:inventory/stock-adjustments-and-counts#batches-and-serial-numbers-in-a-count).
 
 A batch number seen for the first time creates the batch. The same number again adds to it, and its expiry must agree
 with the one already recorded. Batch numbers are matched whatever their capitals.
@@ -76,8 +85,8 @@ with the one already recorded. Batch numbers are matched whatever their capitals
 ### Stock going out
 
 Invoices, cash sales, deliveries and transfers take the batch that **expires first**, then the next, as many as
-needed. Batches without an expiry go last. On an adjustment you can name the batch to take out instead; leave
-**Batch** empty to take the first to expire.
+needed. Batches without an expiry go last. On an adjustment, a move between warehouses or a count you can name the
+batch to take out instead; leave it empty to take the first to expire.
 
 ### See what expires soon
 

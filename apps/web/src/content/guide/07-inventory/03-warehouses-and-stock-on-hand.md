@@ -12,7 +12,8 @@ The demo company keeps its stock in two warehouses, **Bole roastery** and **Hawa
 ## Before you start
 
 - Add your [stock products](guide:inventory/products-and-services) first.
-- Adding warehouses needs a role that may change items (owner, admin, accountant, bookkeeper or purchasing). Moving
+- Adding, renaming and archiving warehouses needs a role that may change items (owner, admin, accountant, bookkeeper
+  or purchasing). Moving
   stock between warehouses needs owner, admin, accountant, bookkeeper or purchasing. Issuing materials to a project
   needs a role that may adjust stock: owner, admin or accountant.
 
@@ -27,8 +28,22 @@ and adjustments.
 
 ![The Warehouses tab with Bole roastery and Hawassa shop](shot:inventory-warehouses)
 
+## Rename or archive a warehouse
+
+1. Go to **Inventory › Stock on hand** and open the **Warehouses** tab.
+2. Under the warehouse, click **Change**.
+3. To rename it, type the new name and click **Rename**. Its history and bin cards follow it.
+4. To stop using it, click **Archive**.
+
+An archived warehouse shows *archived* beside its name. It is no longer offered on new documents, counts, adjustments
+or moves into it. To use it again, click **Change** and **Restore**.
+
+A warehouse that still holds stock cannot be archived here: move its stock to another warehouse first (see
+[Move stock between warehouses](#move-stock-between-warehouses)). If an archived warehouse still holds stock, **Move
+stock** offers it under **From**, marked *(archived)*, so you can empty it.
+
 > [!NOTE]
-> Warehouses are never deleted, so their bin cards and history stay complete. Choose names you will be happy to keep.
+> Warehouses are never deleted, so their bin cards and history stay complete.
 
 ## Read stock on hand
 
@@ -81,10 +96,15 @@ The **Move stock** tab appears once you have two warehouses and some stock.
 3. Choose where it comes **From** and where it goes **To**. They must be different.
 4. Type the **Quantity** in the product's unit.
 5. Check the **Date**. It cannot be in the future.
-6. Click **Move stock**.
+6. For a product tracked by batch, type the **Batch** to move, or leave it empty to move the batches that expire
+   first. For a product tracked by serial number, type the **Serial numbers** of the units, separated by commas, or
+   leave it empty to move the oldest.
+7. Add a **Reference** if you like, such as a delivery note number. Left empty, the bin cards say *Transfer to* and
+   *Transfer from* the other warehouse.
+8. Click **Move stock**.
 
 Evenbooks says the cost of what moved. The move appears on both warehouses' bin cards as *Transfer out* and
-*Transfer in*. For a product tracked by batch, the batches that expire first move first.
+*Transfer in*. A batch keeps its number and expiry in the warehouse it moves to.
 
 ![The Move stock tab with a product, the two warehouses and a quantity](shot:inventory-move-stock)
 
@@ -103,7 +123,7 @@ The tab appears only when you have stock, an active warehouse and an active proj
 
 ## What happens in your books
 
-- **Adding a warehouse** posts nothing.
+- **Adding, renaming or archiving a warehouse** posts nothing.
 - **Moving stock** posts nothing. It leaves the first warehouse at its cost and arrives in the second at exactly that
   value, and Inventory is one account for every warehouse.
 - **Issuing to a project** debits the cost account you chose, tagged with the project, and credits **Inventory**, at
