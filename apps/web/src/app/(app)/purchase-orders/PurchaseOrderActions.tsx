@@ -53,12 +53,16 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
           <fieldset className="mt-2">
             <legend className="sr-only">Quantities that arrived</legend>
             {arriving.map((l) => (
-              <div key={l.id} className="flex items-center justify-between gap-2 border-t border-line py-1.5 text-[13px]">
-                <label htmlFor={`receive-${l.id}`} className="min-w-0 flex-1">{l.description} <span className="text-muted">({doc.arriving[l.id ?? ""]} to come)</span></label>
-                <input className="field num !w-[96px] text-right" id={`receive-${l.id}`} name={`receive_${l.id}`} defaultValue={doc.arriving[l.id ?? ""]}
-                  inputMode="decimal" pattern="\d+(\.\d{1,2})?" aria-describedby="receive-help" />
-                <input className="field !w-[96px] text-[13px]" aria-label={`Batch of ${l.description}`} name={`batch_${l.id}`} placeholder="Batch" maxLength={60} />
-                <DateInput className="field !w-[140px] text-[13px]" aria-label={`Expiry of ${l.description}`} name={`expires_${l.id}`} />
+              // The line's name on its own line, then its quantity, batch and expiry below it: three fields beside the name
+              // squeezed it to a word a line in the side column and pushed the date's calendar out of its box.
+              <div key={l.id} className="border-t border-line py-2 text-[13px]">
+                <label htmlFor={`receive-${l.id}`} className="block">{l.description} <span className="text-muted">({doc.arriving[l.id ?? ""]} to come)</span></label>
+                <div className="mt-1.5 grid grid-cols-[minmax(72px,96px)_minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
+                  <input className="field num text-right" id={`receive-${l.id}`} name={`receive_${l.id}`} defaultValue={doc.arriving[l.id ?? ""]}
+                    inputMode="decimal" pattern="\d+(\.\d{1,2})?" aria-describedby="receive-help" />
+                  <input className="field text-[13px]" aria-label={`Batch of ${l.description}`} name={`batch_${l.id}`} placeholder="Batch" maxLength={60} />
+                  <DateInput className="field text-[13px]" aria-label={`Expiry of ${l.description}`} name={`expires_${l.id}`} />
+                </div>
               </div>
             ))}
             <p id="receive-help" className="mt-1 text-[12px] text-muted">Type 0 for a line that did not come. Only stock products are received. Batch and expiry: for products tracked by batch.</p>

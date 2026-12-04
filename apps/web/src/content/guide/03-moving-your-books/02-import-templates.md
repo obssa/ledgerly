@@ -78,7 +78,7 @@ Payment terms written the way other systems write them are understood: `Net 30` 
 ## Limits
 
 - Up to **2,000 rows** below the heading line in one file.
-- A file of up to **900 KB**. Split a larger list into two files.
+- A CSV file of up to **900 KB**, or an Excel workbook of up to **5 MB**. Split a larger list into two files.
 - A journals file holds at most **200 entries**.
 - The check lists up to 100 rows that need a fix. Correct those and check again to see whether more follow.
 

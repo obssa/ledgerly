@@ -26,8 +26,6 @@ on its date, dated that day and due by the customer's terms.
    automatically.
 8. Click **Repeat it**. The **Recurring invoices** list opens.
 
-![An invoice with the Repeat this invoice panel open, showing Every, First on, Until and Name](shot:sales-invoice-repeat)
-
 Each new invoice copies the customer, lines and notes as they are when you set it up. Later changes to the original
 invoice do not change the recurring invoice.
 

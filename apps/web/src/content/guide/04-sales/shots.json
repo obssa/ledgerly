@@ -15,7 +15,6 @@
   { "name": "sales-invoice-new", "path": "/invoices/new" },
   { "name": "sales-invoice-draft", "path": "/invoices", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
   { "name": "sales-invoice-detail", "path": "/invoices", "steps": [{ "click": "main table tbody tr >> nth=1 >> a >> nth=0" }] },
-  { "name": "sales-invoice-repeat", "path": "/invoices", "steps": [{ "click": "main table tbody tr >> nth=1 >> a >> nth=0" }, { "click": "main summary:has-text('Repeat this invoice')" }] },
   { "name": "sales-recurring-invoices", "path": "/invoices/recurring" },
   { "name": "sales-cash-sales-list", "path": "/sales-receipts" },
   { "name": "sales-cash-sale-new", "path": "/sales-receipts/new" },

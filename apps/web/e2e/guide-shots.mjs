@@ -50,33 +50,58 @@ async function settle(page) {
   await page.waitForTimeout(400);
 }
 
+/** One screenshot: open the page, take the steps, then capture the window, the whole page or one element. */
+async function take(page, s) {
+  await page.goto(base + s.path, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await settle(page);
+  for (const step of s.steps ?? []) {
+    if (step.click) await page.locator(step.click).first().click();
+    else if (step.hover) await page.locator(step.hover).first().hover();
+    else if (step.fill) await page.locator(step.fill[0]).first().fill(step.fill[1]);
+    else if (step.press) await page.keyboard.press(step.press);
+    else if (step.wait) await page.waitForTimeout(step.wait);
+    await settle(page);
+  }
+  // The pointer away from anything it would highlight, unless a step pointed at something on purpose.
+  if (!(s.steps ?? []).some((x) => x.hover)) await page.mouse.move(viewport.width - 2, viewport.height - 2);
+  // The demo's "Demo · signed in as Owner" badge is the demo's, not the product's: left out of the guide.
+  await page.evaluate(() => document.querySelectorAll('p[role="status"]').forEach((p) => { if (p.textContent?.trim().startsWith("Demo ·")) p.remove(); }));
+  // So is the sign-in page's "Try the demo" section: the live site has demo sign-in off, and readers never see it.
+  await page.evaluate(() => document.querySelector('section[aria-labelledby="demo_heading"]')?.remove());
+  // An error screen is never a screenshot of the guide (the API's rate limit, a page that did not load).
+  if (await page.getByText(/This page didn.t load|Too many requests/i).count()) throw new Error(`${s.path} showed an error screen`);
+  const file = join(out, "shots", `${s.name}.png`);
+  if (s.clip) await page.locator(s.clip).first().screenshot({ path: file, animations: "disabled" });
+  else await page.screenshot({ path: file, fullPage: Boolean(s.full), animations: "disabled" });
+}
+
+const message = (e) => String(e?.message ?? e).split(/\r?\n/).filter((l) => l.trim()).slice(0, 4).join(" | ");
+
 const report = [];
 for (const s of shots) {
-  const page = await session(s.who ?? "owner");
+  const who = s.who ?? "owner";
   const started = Date.now();
-  try {
-    await page.goto(base + s.path, { waitUntil: "domcontentloaded", timeout: 60_000 });
-    await settle(page);
-    for (const step of s.steps ?? []) {
-      if (step.click) await page.locator(step.click).first().click();
-      else if (step.hover) await page.locator(step.hover).first().hover();
-      else if (step.fill) await page.locator(step.fill[0]).first().fill(step.fill[1]);
-      else if (step.press) await page.keyboard.press(step.press);
-      else if (step.wait) await page.waitForTimeout(step.wait);
-      await settle(page);
+  let error = null;
+  // A shot that fails is tried once more in a new browser, signed in again, after a minute: the script opens pages far
+  // faster than a person, so it can reach the API's limit of requests a minute for one user; a minute later it is clear.
+  for (const attempt of [1, 2]) {
+    if (attempt === 2) await new Promise((r) => setTimeout(r, 61_000));
+    const page = await session(who);
+    try {
+      await take(page, s);
+      error = null;
+      break;
+    } catch (e) {
+      error = { message: message(e), url: page.url() };
+      console.log(`${attempt === 1 ? "retry" : "FAIL "} ${s.name}: ${error.message}`);
+      await page.context().close().catch(() => {});
+      delete sessions[who];
     }
-    // The pointer away from anything it would highlight, unless a step pointed at something on purpose.
-    if (!(s.steps ?? []).some((x) => x.hover)) await page.mouse.move(viewport.width - 2, viewport.height - 2);
-    // The demo's "Demo · signed in as Owner" badge is the demo's, not the product's: left out of the guide.
-    await page.evaluate(() => document.querySelectorAll('p[role="status"]').forEach((p) => { if (p.textContent?.trim().startsWith("Demo ·")) p.remove(); }));
-    const file = join(out, "shots", `${s.name}.png`);
-    if (s.clip) await page.locator(s.clip).first().screenshot({ path: file, animations: "disabled" });
-    else await page.screenshot({ path: file, fullPage: Boolean(s.full), animations: "disabled" });
-    report.push({ name: s.name, ok: true, url: page.url(), ms: Date.now() - started });
+  }
+  if (error) report.push({ name: s.name, ok: false, url: error.url, error: error.message });
+  else {
+    report.push({ name: s.name, ok: true, url: sessions[who].url(), ms: Date.now() - started });
     console.log(`ok   ${s.name}`);
-  } catch (e) {
-    report.push({ name: s.name, ok: false, url: page.url(), error: String(e.message ?? e).split("\n")[0] });
-    console.log(`FAIL ${s.name}: ${String(e.message ?? e).split("\n")[0]}`);
   }
 }
 await browser.close();
