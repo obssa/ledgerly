@@ -30,3 +30,5 @@ try {
 }
 await browser.close();
 console.log(`Wrote ${out}`);
+// A guide without its screenshots is not a guide: written so it can be looked at, but the run fails.
+if (broken.length) process.exitCode = 1;

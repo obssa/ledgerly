@@ -88,12 +88,16 @@ jobs:
           mkdir -p .next/standalone/public/guide/shots
           cp -r public/. .next/standalone/public/ 2>/dev/null || true
           cp guide/shots/*.png .next/standalone/public/guide/shots/
-          pkill -f "node server.js" || true
-          sleep 2
+          # Next names its process next-server, so stop whatever holds the port, and wait until it is free.
+          fuser -k 3000/tcp || kill $(lsof -t -i:3000) || true
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:3000/ || break; sleep 1; done
           cd .next/standalone
           LEDGERLY_API_URL=http://127.0.0.1:8000 LEDGERLY_WEB_URL=http://localhost:3000 LEDGERLY_WEB_KEY=$WEB_SERVER_KEY PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > /tmp/web2.log 2>&1 &
           cd ../..
           for i in $(seq 1 60); do curl -sf http://localhost:3000/guide >/dev/null && break; sleep 2; done
+          # The new server serves the screenshots, or the PDF would print without them.
+          first=$(ls guide/shots | head -1)
+          curl -sf -o /dev/null "http://localhost:3000/guide/shots/$first" || { echo "The server does not serve /guide/shots/$first"; exit 1; }
           BASE=http://localhost:3000 OUT=guide/evenbooks-user-guide.pdf node e2e/guide-pdf.mjs
       - name: Server logs, when it failed
         if: failure()
