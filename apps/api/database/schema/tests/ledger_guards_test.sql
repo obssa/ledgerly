@@ -6375,6 +6375,8 @@ BEGIN
     IF SQLERRM <> 'T170 done' THEN RAISE; END IF;
   END;
   RAISE NOTICE 'PASS T170 a supplier credit''s applications are reversed by rows of their own, once, only when it is voided';
+END $$;
+
 -- T159: the scheduler passes over archived companies (126). Recurring journals, recurring invoices and scheduled reports
 -- of company A are due until A is archived, then never; company B's template is still due; the lists still answer
 -- nothing inside a company. Company A as its owner f1 (customer c1), company B as its owner f2. Rolled back at the end.
