@@ -23,6 +23,9 @@ export default function SignInCodePage() {
           },
         ]}
       />
+      <p className="mt-4 text-[13px] text-muted">
+        Lost your phone and your recovery codes too? <Link href="/help" className="font-semibold text-brand hover:underline">Get help</Link>
+      </p>
       <p className="mt-5 text-center text-sm text-muted">
         <Link href="/sign-in" className="font-bold text-brand">Back to sign in</Link>
       </p>

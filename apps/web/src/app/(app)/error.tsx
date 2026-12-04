@@ -38,6 +38,11 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
       <form action={signOut} data-signout="" className="mt-3">
         <button type="submit" className="text-[13px] font-semibold text-muted underline">Sign out</button>
       </form>
+      {/* A whole page load, outside the app's frame: it opens even when the frame is what fails. */}
+      <p className="mt-2 text-[13px] text-muted">
+        Keeps happening?{" "}
+        <a href={error.digest ? `/help?ref=${encodeURIComponent(error.digest)}` : "/help"} className="font-semibold text-brand underline">Get help</a>
+      </p>
       {error.digest ? (
         <p className="num mt-4 text-[12px] text-faint">Reference {error.digest}</p>
       ) : (

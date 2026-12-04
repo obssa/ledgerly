@@ -51,10 +51,14 @@ describe("the frame around every page never sends anyone away", () => {
     await expect(data.getDatePrefs()).resolves.toMatchObject({ calendar: "gregorian" });
   });
 
-  it("the security page can tell the person why they are there", async () => {
-    await expect(data.getMfaRequired()).resolves.toBe(true);
+  it("the security page can tell the person why they are there, and under which rule", async () => {
+    await expect(data.getMfaRequired()).resolves.toBe("owners_admins");   // the default, when the API does not say
+    state.settings = () => Promise.reject(new ApiError(403, "Set up an authenticator app", { type: "MfaEnrolmentRequired", policy: "everyone" }));
+    await expect(data.getMfaRequired()).resolves.toBe("everyone");
+    state.settings = () => Promise.reject(new ApiError(403, "Set up an authenticator app", { type: "MfaEnrolmentRequired", policy: "owners_admins" }));
+    await expect(data.getMfaRequired()).resolves.toBe("owners_admins");
     state.settings = async () => ({ timezone: "Africa/Addis_Ababa" });
-    await expect(data.getMfaRequired()).resolves.toBe(false);
+    await expect(data.getMfaRequired()).resolves.toBeNull();
   });
 });
 
