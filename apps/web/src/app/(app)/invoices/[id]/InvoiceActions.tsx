@@ -35,13 +35,13 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
           <button type="submit" className="btn w-full justify-center" disabled={pending}>Send for approval</button>
         </ActionForm>
       )}
-      {/* Awaiting approval: sent back to draft with the reason, for whoever made it to change (invoices; bills have their own). */}
-      {!bill && invoice.status === "awaiting_approval" && invoice.can.approve && (
+      {/* Awaiting approval: sent back to draft with the reason, for whoever made it to change. */}
+      {(invoice.type === "invoice" || invoice.type === "bill") && invoice.status === "awaiting_approval" && invoice.can.approve && (
         <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="reject" />
           <label className="field-label" htmlFor="reject-reason">Reject: reason</label>
-          <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder="Wrong customer" />
+          <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder={bill ? "Wrong supplier" : "Wrong customer"} />
           <p className="mt-1.5 text-[13px] text-muted">It goes back to draft, unposted. The reason is kept in its history.</p>
           <button type="submit" className="btn mt-2" disabled={pending}>Reject</button>
         </ActionForm>

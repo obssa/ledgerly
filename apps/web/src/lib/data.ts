@@ -489,7 +489,7 @@ export interface InvoiceOptions {
   taxRates: { id: string; code: string; name: string; rate: string; kind?: string }[];
   /** 120: false when the company is not registered for VAT: its sales offer no VAT rate. */
   vatRegistered?: boolean;
-  /** False when the member may not approve (post) invoices: a new invoice is saved and sent for approval instead. */
+  /** False when the member may not approve (post) invoices (or bills, on the bill form): it is saved and sent for approval instead. */
   canApprove?: boolean;
   currencies: string[];
   baseCurrency: string;
@@ -588,7 +588,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
   if (isDemoMode()) {
     return { customers: [], accounts: [], taxRates: demoTaxRates, currencies: ["ETB"], baseCurrency: "ETB", manualNumbers: false, demo: true };
   }
-  const { today, calendar, amountsAre, formContent } = await getCompanyDay();
+  const { today, calendar, amountsAre, formContent, canApproveBills } = await getCompanyDay();
   return withApi(async (ctx) => {
     const [suppliers, accounts, rates, currencies, numbering, items, warehouses, terms] = await Promise.all([
       ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
@@ -601,6 +601,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       formContent,
       tags: await activeTags(ctx),
       customers: suppliers.data.map(supplierOption),
+      canApprove: canApproveBills,
       accounts: accounts.data
         .filter((a) => a.is_active && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
         .map((a) => ({ id: a.id, code: a.code, name: a.name })),
@@ -1909,14 +1910,14 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; missingContact?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; missingContact?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered };
   try {
     // As part of the frame: this runs on every page, the security page included, so it must never send there.
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content, baseCurrency: settings.base_currency, vatRegistered: settings.vat_registered,
-      canApproveInvoices: settings.can?.approve_invoices,
+      canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills,
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
   } catch (error) {

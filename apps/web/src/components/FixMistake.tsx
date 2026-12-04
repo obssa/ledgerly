@@ -65,7 +65,7 @@ export function FixMistake({ kind, doc }: { kind: "invoice" | "bill"; doc: Doc }
             When it should never have existed and nothing is paid on it: use Void with a reason. It no longer counts in the books; its number is kept.
           </Option>
         )}
-        {kind === "invoice" && doc.status === "awaiting_approval" && doc.can.void && (
+        {doc.status === "awaiting_approval" && doc.can.void && (
           <Option title={`Void the whole ${noun}`}>
             It is waiting for approval: whoever approves rejects it back to draft first, then it can be voided with a reason.
           </Option>

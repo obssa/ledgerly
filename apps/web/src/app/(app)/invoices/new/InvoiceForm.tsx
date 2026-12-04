@@ -1077,7 +1077,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <>
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
                   {/* Only for those who may post it; anyone else sends it to someone who can (the same flow as on its page). */}
-                  {kind === "invoice" && options.canApprove === false ? (
+                  {(kind === "invoice" || kind === "bill") && options.canApprove === false ? (
                     <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and send for approval"}</button>
                   ) : (
                     <button type="submit" name="intent" value="approve" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
