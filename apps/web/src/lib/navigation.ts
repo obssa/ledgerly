@@ -92,6 +92,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/accounts", label: "Chart of accounts", keywords: "coa gl codes" },
       { href: "/journal", label: "Journal entries", keywords: "manual journals gl" },
       { href: "/journal/recurring", label: "Recurring journals", keywords: "accruals prepayments schedule" },
+      { href: "/journal/reclassify", label: "Reclassify lines", keywords: "move lines wrong account correct recode bulk" },
       { href: "/journal/review", label: "Review queue", keywords: "approval check review" },
       { href: "/fixed-assets", label: "Fixed assets", keywords: "depreciation register ppe" },
       { href: "/leases", label: "Leases", keywords: "right of use ifrs" },

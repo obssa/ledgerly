@@ -79,11 +79,13 @@ The general ledger also filters by **Project**, and the custom report by **Proje
 
 The profit and loss can be shown two ways. Below the period form, click:
 
-- **Accrual**: income when you invoice and expenses when you are billed. This is how it opens.
+- **Accrual**: income when you invoice and expenses when you are billed.
 - **Cash basis**: income and expenses when the money moved: invoices and bills as they are paid, cash sales and
   expenses on their day.
 
-The basis is printed in the report's footer. The other statements are always on the accrual basis.
+It opens on the basis chosen in **Settings › Accounting**, under **Profit and loss defaults to** (accrual unless you
+change it). The figures, the title, the footer and the CSV and Excel exports always follow the basis shown. Columns by
+month, customer and so on (**Display columns by**) are always on the accrual basis, and so are the other statements.
 
 ## Open the transactions behind a figure
 

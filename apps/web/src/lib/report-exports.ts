@@ -1,7 +1,7 @@
 import "server-only";
 import { TX_REPORTS, column, pickColumns, pickSort, sortRows, statusLabel, totals, typeLabel, type TxColumn, type TxRow } from "./transactionColumns";
 import { ledgerly } from "./api";
-import { DISPLAY_BY, columnsRequest, percentOf, pickDisplayBy } from "./pnlColumns";
+import { DISPLAY_BY, columnsRequest, percentOf, pickBasis, pickDisplayBy } from "./pnlColumns";
 import type { Calendar } from "./periods";
 import { formatDate, pickDateFormat } from "./dates";
 import { perUnit } from "./decimal";
@@ -128,7 +128,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const cmp = pickRangeComparisons(p.cq ?? {}, { from: p.open === "1" ? null : p.from ?? null, to: p.open === "1" ? null : p.to ?? null }, periodCtx(p), ["previous_period"]);
       const diff = pickDiff(p.cq ?? {}, "pct");
       const results = await Promise.all([{ from: p.from ?? "", to: p.to ?? "" }, ...cmp.periods].map((r) =>
-        ledgerly.profitAndLoss({ from: r.from, to: r.to, ...(p.basis === "cash" ? { basis: "cash" as const } : {}), ...dimsOf(p) }, ctx)));
+        ledgerly.profitAndLoss({ from: r.from, to: r.to, basis: p.basis === "cash" ? "cash" as const : "accrual" as const, ...dimsOf(p) }, ctx)));
       const own = p.from && p.to && p.open !== "1" ? periodColumnLabel({ from: p.from, to: p.to }, periodCtx(p)) : "This period";
       const income = results[0].totals.income.current;
       return { title: "profit-and-loss", rows: lineCells(profitAndLossLines(results), [cmp.periods.length ? own : "Amount", ...cmp.periods.map((c) => c.label)], diff,
@@ -402,5 +402,15 @@ export function reportTitle(report: ExportableReport, o: { group?: string; kind?
   }
 }
 
-/** Reports kept on the books' basis (accrual unless the company or the report says cash): their footer says which. */
+/** Reports with a basis in their footer: accrual, except a profit and loss on the cash basis (exportBasis). */
 export const ON_A_BASIS: readonly ExportableReport[] = ["profit-and-loss", "balance-sheet", "trial-balance", "general-ledger", "changes-in-equity", "profit-by-dimension", "custom"];
+
+/**
+ * The basis an export's figures are on, and so its footer: a profit and loss of one column on the basis asked for or
+ * else the company's default (as the page shows it); its columns by month, customer and so on, and every other
+ * report with a basis, on the accrual basis; null for reports without one.
+ */
+export function exportBasis(report: ExportableReport, asked: unknown, by: unknown, companyDefault: string | null | undefined): "accrual" | "cash" | null {
+  if (!ON_A_BASIS.includes(report)) return null;
+  return report === "profit-and-loss" && pickDisplayBy(by) === "total" ? pickBasis(asked, companyDefault) : "accrual";
+}

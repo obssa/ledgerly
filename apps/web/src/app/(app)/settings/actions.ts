@@ -163,6 +163,10 @@ export async function setPeriodLock(_: FormState | undefined, form: FormData): P
     refresh();
     return { notice: books_closed_until ? `Books are closed up to ${books_closed_until}.` : "No period is closed now." };
   } catch (error) {
+    // Closing (a later date) is for accountants, owners and admins; reopening (an earlier date, or none) for owners and admins.
+    if (error instanceof ApiError && error.status === 403) {
+      return { error: "Your role cannot do this. An accountant, owner or admin can close periods; only an owner or admin can reopen them." };
+    }
     return refusal(error);
   }
 }
@@ -192,4 +196,30 @@ export async function demoFill(): Promise<FormState> {
     return refusal(error);
   }
   return { notice: "Filling with the sample books. They are ready in a minute or two: refresh to see them." };
+}
+
+/**
+ * Archives the company being worked in (owners and admins, with its legal name typed, as the API asks): read-only from
+ * now on, nothing deleted, still exportable, and the API keeps who and why in the audit log. The person then goes on in
+ * another of their companies still in use; with none, they stay in this one, read-only.
+ */
+export async function archiveCompany(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const reason = text(form, "reason");
+  try {
+    await ledgerly.archiveCompany({ confirm: text(form, "confirm") ?? "", ...(reason ? { reason: reason.slice(0, 500) } : {}) }, ctx);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403 && (error.body as { type?: string } | null)?.type === "DemoAccount") {
+      return { error: "Not available in the demo: the demo company is shared by every visitor." };
+    }
+    // Already archived (423), or books made read-only by the subscription (402): the API says which.
+    if (error instanceof ApiError && (error.status === 402 || error.status === 423)) {
+      return { error: (error.body as { message?: string } | null)?.message ?? "This company is read-only." };
+    }
+    return refusal(error);
+  }
+  const { data } = await ledgerly.companies(ctx.token).catch(() => ({ data: [] as { id: string; status?: string | null }[] }));
+  const next = data.find((c) => c.id !== ctx.companyId && c.status !== "archived");
+  if (next) await selectCompany(next.id);
+  redirect("/settings?archived=1");
 }

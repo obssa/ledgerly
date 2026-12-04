@@ -53,7 +53,8 @@ total, and **Net income** at the foot. The totals update as you type.
 
 1. Type each amount in its period, as a positive number: income and expenses alike.
 2. To repeat an amount through the year, type it in a period and click **Copy across** at the end of the row. The
-   amount you last typed in the row is copied into every later period.
+   amount you last typed in the row is copied into every period after it. If you have typed nothing in the row since
+   the page opened, its first amount is copied instead.
 3. Tick **Only accounts with amounts** to hide the empty rows while you check your work.
 4. Click **Save budget** at the foot.
 

@@ -50,7 +50,7 @@ final class CustomerController extends Controller
                 ->where('name', 'ilike', '%' . addcslashes($s, '%_\\') . '%')
                 ->orWhere('tax_id', $s)))
             ->orderByRaw('lower(name)')->limit(500)
-            ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'credit_limit', 'is_active', 'price_list_id', 'address', 'delivery_address']);   // 112: the addresses a new invoice is filled from
+            ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'credit_limit', 'is_active', 'price_list_id', 'address', 'delivery_address', 'tax_exempt', 'tax_exempt_reason']);   // 112: the addresses a new invoice is filled from; its VAT exemption
 
         $balances = $this->balances($customers->pluck('id')->all());
         $foreign = \App\Support\ForeignBalances::of($customers->pluck('id')->all(), 'invoice', (string) app(CurrentCompany::class)->get()->base_currency);

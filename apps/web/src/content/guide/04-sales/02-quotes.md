@@ -39,10 +39,11 @@ Go to **Sales › Quotes**. Each quote shows its **Date**, **No.**, **Customer**
 2. In **Customer**, choose the customer. Their email and billing address fill in.
 3. Check the **Quote no.** (the next in the sequence, for example `QT-0007`; you can type your own if your company
    allows custom numbers), the **Quote date**, and the **Expiration date**. It starts 30 days after the quote date.
+   The quote takes its number when you first save it, even as a draft.
 4. Choose the **Currency** if it is not ETB, and check **Amounts are**: **Exclusive of tax** (the usual), **Inclusive
    of tax**, or **Out of scope of tax**.
 5. Add the lines: in each, choose a **Product/service** (or type a **Description**), then the **Qty**, **Unit price**
-   and **Tax**. Click **+ Add line** for more.
+   and **Tax**. Click **+ Add line** for more. For a customer exempt from VAT, new lines start on **VAT exempt**.
 6. Add a **Message on quote** if you want, for example how long prices hold.
 7. Click **Save draft** to keep it as a draft, or **Save and mark as sent** if you are giving it to the customer now.
 

@@ -29,9 +29,10 @@ when you need to know what you still owe customers.
 1. Go to **Sales › Sales orders** and click **+ New sales order**. You can also make one from an accepted quote with
    **Make a sales order** (see [Quotes](guide:sales/quotes)).
 2. In **Customer**, choose the customer.
-3. Check the **Order no.** and **Order date**, and enter **Deliver by** if a date was agreed.
-4. Add the lines: a **Product/service**, **Qty**, **Unit price** and **Tax** on each. When a line is a stock product,
-   choose the warehouse in **Goods leave from**.
+3. Check the **Order no.** and **Order date**, and enter **Deliver by** if a date was agreed. The order takes its
+   number when you first save it, even as a draft.
+4. Add the lines: a **Product/service**, **Qty**, **Unit price** and **Tax** on each (for a customer exempt from VAT,
+   new lines start on **VAT exempt**). When a line is a stock product, choose the warehouse in **Goods leave from**.
 5. Click **Save draft**, or **Save and confirm** if the customer has agreed.
 
 The form is the same as the invoice form; see [the invoice form fields](guide:sales/invoices#the-invoice-form). The card

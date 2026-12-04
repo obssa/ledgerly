@@ -67,20 +67,26 @@ Evenbooks says how many prices it saved. To take a product off the list, empty i
 2. In **Price list**, choose the list. **None (each product's own price)** takes them off.
 3. Save the customer.
 
-The list's **Customers** card shows everyone on it, each a link to their page. A customer is on one list at a time. See
-[Customers](guide:sales/customers).
+The list's **Customers** card shows everyone on it, each a link to their page. An archived customer still on the list
+is shown with *(archived)*. A customer is on one list at a time. See [Customers](guide:sales/customers).
 
-## Change or stop using a list
+## Change a list
 
 1. Open the list.
 2. In the **Price list** card, change the **Name**, **Currency** or **Notes**.
-3. To stop using it, untick **In use**.
-4. Click **Save**.
+3. Click **Save**.
 
-A list that is not in use shows **Archived** and is no longer suggested.
+## Archive a list
+
+1. Open the list.
+2. Click **Archive price list** at the top of its page.
+
+An archived list shows **Archived**. It is no longer suggested, and no customer can be put on it. Its prices are kept.
+To use it again, open it and click **Restore price list**.
 
 > [!NOTE]
-> You cannot stop using a list while customers are on it. Move them to another list, or to none, first.
+> You cannot archive a list while customers are on it, archived customers included. Move them to another list, or to
+> none, first: the **Customers** card shows who they are.
 
 ## What happens in your books
 

@@ -75,7 +75,7 @@ export interface CompanySettings {
   invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
-  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; test_books?: boolean };
+  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; test_books?: boolean };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: { id: string; code: string; name: string }[] };
 }
 
@@ -106,11 +106,17 @@ export interface OpeningBalances {
   conversion_date: string | null;
   base_currency: string;
   journal_entry: { id: string; number: number; entry_date: string } | null;
-  lines: { account_id: string; debit: string; credit: string }[];
+  /**
+   * Debit and credit in the company's currency; for an account kept in another currency also its balance in that
+   * currency and the rate it was entered at.
+   */
+  lines: { account_id: string; debit: string; credit: string; currency?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string | null }[];
   /** Debits minus credits of the lines; booked to Opening balance equity and flagged. */
   difference: string;
   /** System keys of control accounts whose opening balance comes from their detail, not one figure. */
   from_detail: string[];
+  /** The company's rate on the conversion date (or the week before) for each currency an account is kept in; null when none. */
+  rates?: Record<string, { rate: string; rate_date: string } | null>;
   /** Open invoices and bills brought in from the old books at conversion (057), not voided. */
   documents?: OpeningDocument[];
   can: { enter: boolean };
@@ -1028,6 +1034,8 @@ export interface SalesReceipt extends Invoice {
 
 export interface InvoiceDetail extends Invoice {
   type: "invoice" | "credit_note";
+  /** 120: what it is called on paper, as on its PDF: "Tax invoice" while the company is registered for VAT, "Credit note". */
+  title?: string;
   prices_include_tax?: boolean;
   /** Where stock lines leave from (025). */
   warehouse_id?: string | null;
@@ -1616,7 +1624,8 @@ export interface InvoiceWriteOff { id: string; amount: string; written_off_on: s
 export interface PriceList { id: string; name: string; currency: string; notes: string | null; is_active: boolean; items: number; customers: number }
 export interface PriceListDetail extends Omit<PriceList, "items" | "customers"> {
   prices: { item_id: string; name: string; sku: string | null; sale_price: string | null; unit_price: string }[];
-  customers: { id: string; name: string }[];
+  /** Archived customers too: while on the list they keep it in use. */
+  customers: { id: string; name: string; is_active?: boolean }[];
   can: { manage: boolean };
 }
 /** GET /invoices/{id}/interest: what charging interest on late payment would make, and what was charged before (079). */
@@ -1869,6 +1878,9 @@ export const ledgerly = {
   mfaEnrol: (token: string) => api<{ secret: string; otpauth_uri: string }>("auth/mfa/enrol", { method: "POST", token }),
   mfaConfirm: (code: string, token: string) => api<{ recovery_codes: string[] }>("auth/mfa/confirm", { method: "POST", body: { code }, token }),
   mfaDisable: (body: { password: string; code: string }, token: string) => api<null>("auth/mfa", { method: "DELETE", body, token }),
+  /** Ten new recovery codes; the old ones stop working. The password and a current code from the app are needed. */
+  mfaRecoveryCodes: (body: { password: string; code: string }, token: string) =>
+    api<{ recovery_codes: string[] }>("auth/mfa/recovery-codes", { method: "POST", body, token }),
   register: (body: { name: string; email: string; password: string }) => api<AuthResult>("auth/register", { method: "POST", body }),
   logout: (token: string) => api<null>("auth/logout", { method: "POST", token }),
   logoutEverywhere: (token: string) => api<null>("auth/logout-everywhere", { method: "POST", token }),
@@ -1959,6 +1971,7 @@ export const ledgerly = {
   timeEntries: (q: { project_id?: string; from?: string; to?: string }, ctx: RequestOptions) =>
     api<{ data: TimeEntry[]; can: { manage: boolean } }>("time-entries", { ...ctx, query: q }),
   logTime: (body: Record<string, unknown>, ctx: RequestOptions) => api<TimeEntry>("time-entries", { ...ctx, method: "POST", body }),
+  updateTime: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<TimeEntry>(`time-entries/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   removeTime: (id: string, ctx: RequestOptions) => api<null>(`time-entries/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
   addMilestone: (projectId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ data: ProjectMilestone[] }>(`projects/${encodeURIComponent(projectId)}/milestones`, { ...ctx, method: "POST", body }),
@@ -1994,7 +2007,7 @@ export const ledgerly = {
   openingBalances: (ctx: RequestOptions) => api<OpeningBalances>("opening-balances", ctx),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),
-  saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string }[], ctx: RequestOptions) =>
+  saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string }[], ctx: RequestOptions) =>
     api<OpeningBalances>("opening-balances", { ...ctx, method: "PUT", body: { lines } }),
   dimensions: (ctx: RequestOptions) => api<{ data: Dimension[] }>("dimensions", ctx),
   addDimension: (body: { kind: string; code: string; name: string }, ctx: RequestOptions) =>
@@ -2104,6 +2117,9 @@ export const ledgerly = {
   createBill: (body: Record<string, unknown>, ctx: RequestOptions) => api<BillDetail>("bills", { ...ctx, method: "POST", body }),
   approveBill: (id: string, ctx: RequestOptions) => api<BillDetail>(`bills/${encodeURIComponent(id)}/approve`, { ...ctx, method: "POST" }),
   submitBill: (id: string, ctx: RequestOptions) => api<BillDetail>(`bills/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST" }),
+  /** Awaiting approval, sent back to draft with the reason (bills.approve). */
+  rejectBill: (id: string, reason: string, ctx: RequestOptions) =>
+    api<BillDetail>(`bills/${encodeURIComponent(id)}/reject`, { ...ctx, method: "POST", body: { reason } }),
   voidBill: (id: string, reason: string, ctx: RequestOptions) =>
     api<BillDetail>(`bills/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
   deliverSalesOrder: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
@@ -2159,6 +2175,9 @@ export const ledgerly = {
       ? api<Member>(`members/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body: { role, ...(role === "custom" ? { permissions } : {}) } })
       : api<Member>(`members/${encodeURIComponent(id)}/${action}`, { ...ctx, method: "POST", body: {} }),
   createWarehouse: (name: string, ctx: RequestOptions) => api<Warehouse>("warehouses", { ...ctx, method: "POST", body: { name } }),
+  /** Renames a warehouse, or archives or restores it. */
+  updateWarehouse: (id: string, body: { name?: string; is_active?: boolean }, ctx: RequestOptions) =>
+    api<Warehouse>(`warehouses/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   stock: (ctx: RequestOptions) => api<StockOnHand>("stock", ctx),
   importRows: (kind: string, csv: string, check: boolean, ctx: RequestOptions) =>
     api<ImportResult>(`imports/${encodeURIComponent(kind)}`, { ...ctx, method: "POST", body: { csv, check } }),
@@ -2299,6 +2318,9 @@ export const ledgerly = {
   updateInvoice: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   approveInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/approve`, { ...ctx, method: "POST" }),
+  /** Awaiting approval, sent back to draft with the reason (invoices.approve). */
+  rejectInvoice: (id: string, reason: string, ctx: RequestOptions) =>
+    api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/reject`, { ...ctx, method: "POST", body: { reason } }),
   submitInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST" }),
   voidInvoice: (id: string, reason: string, ctx: RequestOptions) =>
     api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
@@ -2317,7 +2339,7 @@ export const ledgerly = {
   priceListPrices: (ctx: RequestOptions) => api<{ data: { id: string; currency: string; prices: Record<string, string> }[] }>("price-lists/prices", ctx),
   createPriceList: (body: { name: string; currency?: string; notes: string | null }, ctx: RequestOptions) =>
     api<PriceListDetail>("price-lists", { ...ctx, method: "POST", body }),
-  updatePriceList: (id: string, body: { name: string; currency: string; notes: string | null; is_active: boolean }, ctx: RequestOptions) =>
+  updatePriceList: (id: string, body: { name?: string; currency?: string; notes?: string | null; is_active?: boolean }, ctx: RequestOptions) =>
     api<PriceListDetail>(`price-lists/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   setPriceListPrices: (id: string, prices: { item_id: string; unit_price: string }[], ctx: RequestOptions) =>
     api<PriceListDetail>(`price-lists/${encodeURIComponent(id)}/prices`, { ...ctx, method: "PUT", body: { prices } }),

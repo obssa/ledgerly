@@ -23,8 +23,9 @@ them on the **Opening balances** page, which is easier for a short trial balance
 2. In the **Opening trial balance** card, find each account. They are grouped under **Assets**, **Liabilities**,
    **Equity**, **Income (year to date)** and **Expenses (year to date)**, each with its code.
 3. Type each balance in **Debit** or **Credit**, as on your old trial balance, in your company's currency. Leave
-   accounts with no balance empty. Thousands separators are fine.
-4. Watch the **Total** row and the line under it. It reads **Debits equal credits.** when they agree, or shows the
+   accounts with no balance empty. Thousands separators are fine. For a bank or wallet account kept in another
+   currency, see [Accounts in another currency](#accounts-in-another-currency) below.
+4. Watch the **Total, in ETB** row (in your company's currency) and the line under it. It reads **Debits equal credits.** when they agree, or shows the
    difference.
 5. Click **Post opening balances**. If balances were entered before, the button reads **Replace opening balances**.
 
@@ -46,12 +47,32 @@ Some accounts are not on this page, because their balance does not come from one
 - **Accounts receivable** comes from the open invoices.
 - **Accounts payable** comes from the open bills.
 - **Inventory** comes from the stock on hand.
-- **Bank and wallet accounts kept in another currency** are not listed either. Only accounts in your company's
-  currency take an opening balance here.
+
+### Accounts in another currency
+
+A bank, cash or wallet account kept in another currency, such as a US dollar account, is listed with **Kept in USD**
+beside its name. Its balance is entered in that currency, not in yours.
+
+1. Check the **Rate, ETB for 1 USD** under the account's name. It starts with your company's rate for the conversion
+   date (or the week before). If there is none, the page says "No USD rate for the conversion date yet: type it here."
+   Type the rate of that day.
+2. Type the balance on your bank statement, in dollars, in **Debit** (money in the account) or **Credit** (an
+   overdraft).
+3. Its value in your currency shows under the amount, such as **ETB 128,450.00** for USD 1,000.00 at 128.45, and is
+   counted in the **Total** row.
+
+The account then holds USD 1,000.00 from the conversion date, valued at ETB 128,450.00 in your books. Its later
+payments and transfers in dollars add to it, and a [revaluation](guide:accounting/currencies-and-revaluation)
+restates its value at each month end.
+
+> [!TIP]
+> Add the currency under **Settings › Accounting** and the account under **Banking › Bank and cash** first. Then the
+> account appears here. See [Currencies and revaluation](guide:accounting/currencies-and-revaluation).
 
 ## What happens in your books
 
-Posting creates one journal entry dated the conversion date, with a line for each account you filled in.
+Posting creates one journal entry dated the conversion date, with a line for each account you filled in. A line of an
+account kept in another currency is booked at its value in your currency and keeps the foreign amount and the rate.
 
 - **If debits equal credits**, the entry posts exactly as typed. The message says "Opening balances posted. They
   balance."

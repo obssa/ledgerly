@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoiceBody, parseLines } from "./invoice";
+import { exemptRateFor, invoiceBody, invoiceRecipients, parseLines } from "./invoice";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -110,5 +110,29 @@ describe("lines made from a sales order", () => {
     ]));
     expect(lines[0].unit_id).toBe("0a1b2c3d-0000-4000-8000-000000000009");
     expect("unit_id" in lines[1]).toBe(false);
+  });
+});
+
+describe("exemptRateFor", () => {
+  const rates = [{ id: "vat15", code: "VAT15" }, { id: "vat0", code: "VAT0" }, { id: "exempt", code: "EXEMPT" }];
+  it("starts an exempt customer's lines on the VAT exempt rate", () => {
+    expect(exemptRateFor({ tax_exempt: true }, rates)).toBe("exempt");
+  });
+  it("leaves anyone else, and a form without the exempt rate, on the usual rate", () => {
+    expect(exemptRateFor({ tax_exempt: false }, rates)).toBeNull();
+    expect(exemptRateFor({}, rates)).toBeNull();
+    expect(exemptRateFor(undefined, rates)).toBeNull();
+    expect(exemptRateFor({ tax_exempt: true }, rates.filter((r) => r.code !== "EXEMPT"))).toBeNull();
+  });
+});
+
+describe("invoiceRecipients", () => {
+  it("sends to the invoice's own Customer email first, every address of it", () => {
+    expect(invoiceRecipients("accounts@sheba.et; ceo@sheba.et", "info@sheba.et")).toEqual(["accounts@sheba.et", "ceo@sheba.et"]);
+    expect(invoiceRecipients("billing@sheba.et", null)).toEqual(["billing@sheba.et"]);
+  });
+  it("falls back to the customer's email, and is empty without either", () => {
+    expect(invoiceRecipients(" ", "info@sheba.et")).toEqual(["info@sheba.et"]);
+    expect(invoiceRecipients(null, null)).toEqual([]);
   });
 });

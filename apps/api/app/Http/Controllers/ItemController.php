@@ -103,6 +103,10 @@ final class ItemController extends Controller
         if (isset($data['tracking']) && $data['tracking'] !== $item->tracking && $moved) {
             throw ValidationException::withMessages(['tracking' => ['This item has stock moves: its tracking stays. Archive it and add a new item to track it by batch.']]);
         }
+        // Archived only once nothing of it is on hand in any warehouse (batches included); restoring is always allowed.
+        if (array_key_exists('is_active', $data) && ! $data['is_active'] && $item->is_active) {
+            $this->assertNoStock($item);
+        }
 
         $before = $item->only(self::FIELDS);
         $item->fill($data);
@@ -159,6 +163,21 @@ final class ItemController extends Controller
         }
 
         return $data;
+    }
+
+    /** Refuses archiving an item while some of it is still on hand, saying how much and what it is worth. */
+    private function assertNoStock(Item $item): void
+    {
+        $held = StockBalance::query()->where('item_id', $item->getKey())->where('quantity', '<>', 0)
+            ->selectRaw('count(*) AS warehouses, coalesce(sum(quantity), 0)::numeric(18,2)::text AS quantity, coalesce(sum(value), 0)::numeric(20,2)::text AS value')
+            ->first();
+        if ($held === null || (int) $held->warehouses === 0) {
+            return;
+        }
+        $currency = $this->current->get()->base_currency;
+        $where = (int) $held->warehouses === 1 ? '1 warehouse' : "{$held->warehouses} warehouses";
+        throw ValidationException::withMessages(['is_active' => ["{$item->name} still has " . number_format((float) $held->quantity, 2) . " {$item->unit} in stock in {$where}, worth {$currency} "
+            . number_format((float) $held->value, 2) . ': sell, move or adjust it to zero first, then archive it.']]);
     }
 
     /** 085: within the company a barcode names one item or one unit (the database refuses a second one too). */

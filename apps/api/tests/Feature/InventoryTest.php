@@ -92,9 +92,11 @@ final class InventoryTest extends TestCase
             ->assertCreated()->json('id');
         $this->putJson("/api/v1/items/{$service}", ['type' => 'non_inventory'], $this->h)->assertOk();   // no stock moves yet
         $this->putJson("/api/v1/items/{$this->c['stock_item']}", ['type' => 'service'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('type');
-        $this->putJson("/api/v1/items/{$this->c['stock_item']}", ['reorder_point' => '10', 'is_active' => false], $this->h)->assertOk()->assertJsonPath('balances.0.quantity', '20.00');
-        $this->getJson('/api/v1/items', $this->h)->assertOk()->assertJsonMissing(['id' => $this->c['stock_item']]);
-        $this->getJson('/api/v1/items?include_archived=1&search=RC-1K', $this->h)->assertOk()->assertJsonPath('data.0.on_hand', '20.00');
+        // Not archived while 20 bags are on hand (ArchiveWithStockTest); a product with none is.
+        $this->putJson("/api/v1/items/{$this->c['stock_item']}", ['reorder_point' => '10', 'is_active' => false], $this->h)->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->putJson("/api/v1/items/{$service}", ['is_active' => false], $this->h)->assertOk()->assertJsonPath('is_active', false);
+        $this->getJson('/api/v1/items', $this->h)->assertOk()->assertJsonMissing(['id' => $service]);
+        $this->getJson('/api/v1/items?include_archived=1&search=Cupping', $this->h)->assertOk()->assertJsonPath('data.0.id', $service)->assertJsonPath('data.0.is_active', false);
 
         $this->postJson('/api/v1/warehouses', ['name' => 'Main store'], $this->h)->assertUnprocessable();
         $van = $this->postJson('/api/v1/warehouses', ['name' => 'Delivery van'], $this->h)->assertCreated()->json('id');

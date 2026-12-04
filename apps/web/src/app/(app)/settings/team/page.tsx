@@ -29,7 +29,8 @@ export default async function TeamPage() {
             <p className="mt-1 text-[13px] text-muted">
               Owners, admins, accountants and bookkeepers can. To let someone else edit them, change their role below to Accountant or Bookkeeper, or
               choose Custom and tick &quot;Edit posted invoices and bills&quot;. Every edit keeps the earlier version and records who made it, when and why;
-              every role change is in the audit log. Once the books are closed for a period, only owners and admins can change anything in it.
+              every role change is in the audit log. Once the books are closed for a period, only owners and admins can still edit or void the invoices and
+              bills dated in it.
             </p>
           </Card>
           <Card className="!p-2" label="People">

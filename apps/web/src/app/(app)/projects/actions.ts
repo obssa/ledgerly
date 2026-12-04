@@ -73,6 +73,18 @@ export async function logTime(_: FormState | undefined, form: FormData): Promise
   }
 }
 
+/** Changes hours not billed yet. They stay logged for whoever they were logged for: without user_id they would become the editor's own. */
+export async function changeTime(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    await ledgerly.updateTime(text(form, "id") ?? "", { ...timeBody(form), user_id: text(form, "user_id") ?? null }, ctx);
+    refresh();
+    return { notice: "Saved." };
+  } catch (error) {
+    return refusal(error, "change these hours");
+  }
+}
+
 export async function removeTime(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {

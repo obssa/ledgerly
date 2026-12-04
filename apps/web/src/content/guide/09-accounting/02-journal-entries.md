@@ -121,12 +121,15 @@ books agree.
 
 ## Move lines to the right account
 
-When several lines were posted to the wrong account, you can move them in one go.
+When several lines were posted to the wrong account, you can move them in one go. You need to be an accountant, owner
+or admin.
 
-1. Open the general ledger for the account (**Reports › General ledger**) and click **Reclassify lines** beside it.
-2. Set the dates, and tick the lines to move.
-3. Choose **Move them to**, the **Date of the journal** and, if you like, a **Memo**.
-4. Click **Move the ticked lines**.
+1. Go to **Accounting › Reclassify lines**. You can also click **Reclassify lines** at the top of **Journal entries**,
+   or beside an account in the general ledger, which opens it on that account and period.
+2. In **Lines of**, choose the account the lines are on now, set the dates, and click **Run report**.
+3. Tick the lines to move.
+4. Choose **Move them to**, the **Date of the journal** and, if you like, a **Memo**.
+5. Click **Move the ticked lines**.
 
 The lines stay where they were posted. One manual journal takes each off the old account and puts it on the new one,
 keeping its description and dimensions. Like any manual journal, it may wait for approval.

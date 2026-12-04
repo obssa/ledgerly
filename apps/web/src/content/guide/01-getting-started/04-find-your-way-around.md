@@ -87,7 +87,8 @@ The company you are working in is named at the top left of the bar, with its cur
 
 The new company's overview opens; you stay signed in. A company that has been archived is listed under **Archived**,
 marked **read-only**: you can still open, read and export its books. To add a company, click **+ Add a company** (see
-[Set up your company](guide:getting-started/set-up-your-company#add-another-company)).
+[Set up your company](guide:getting-started/set-up-your-company#add-another-company)). In the shared demo the menu says
+instead that adding a company needs your own account.
 
 ## Your own menu
 
@@ -96,6 +97,8 @@ Click your name or initials at the top right for:
 - **Sign-in security**: your password, authenticator app and signed-in devices.
 - **Company settings**: the company's profile and settings.
 - **User guide**: this guide, in a new tab.
+- **Help and support**: the guide's answers, who in your company can help, and how to contact support (see
+  [Troubleshooting](guide:help/troubleshooting#still-stuck)).
 - **Sign out**.
 
 ## On a phone or tablet

@@ -125,6 +125,47 @@ final class OpeningBalanceTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_an_account_in_another_currency_is_entered_with_its_foreign_balance_at_the_rate(): void
+    {
+        $this->setConversionDate('2026-07-07');
+        $this->putJson('/api/v1/currencies', ['currency' => 'USD', 'enabled' => true], $this->h)->assertOk();
+        $usd = $this->postJson('/api/v1/bank-accounts', ['name' => 'CBE USD account', 'kind' => 'bank', 'currency' => 'USD'], $this->h)->assertCreated()->json('id');
+        $bank = $this->account('bank');
+        $equity = $this->account('retained_earnings');
+
+        // No rate for the day and none given: the person is asked for one. The company's figure is not typed for it.
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertOk()->assertJsonPath('rates.USD', null);
+        $this->enter([['account_id' => $usd, 'foreign_debit' => '1000'], ['account_id' => $equity, 'credit' => '128450']])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.fx_rate');
+        $this->enter([['account_id' => $usd, 'debit' => '128450'], ['account_id' => $equity, 'credit' => '128450']])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.debit');
+        $this->enter([['account_id' => $usd, 'foreign_debit' => '10', 'foreign_credit' => '10', 'fx_rate' => '128.45']])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.foreign_debit');
+        // A foreign amount belongs to an account kept in another currency only.
+        $this->enter([['account_id' => $bank, 'foreign_debit' => '10', 'fx_rate' => '128.45'], ['account_id' => $equity, 'credit' => '1284.50']])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.foreign_debit');
+        $this->assertSame(0, $this->owner()->table('journal_entries')->where('company_id', $this->company)->count());
+
+        // The rate given: 1,000.00 dollars at 128.45 are 128,450.00 birr, and the account holds the dollars.
+        $this->enter([
+            ['account_id' => $bank, 'debit' => '50000'],
+            ['account_id' => $usd, 'foreign_debit' => '1000', 'fx_rate' => '128.45'],
+            ['account_id' => $equity, 'credit' => '178450'],
+        ])->assertOk()->assertJsonPath('difference', '0.00')
+            ->assertJsonPath('lines.1', ['account_id' => $usd, 'debit' => '128450.00', 'credit' => '0.00', 'currency' => 'USD',
+                'foreign_debit' => '1000.00', 'foreign_credit' => '0.00', 'fx_rate' => '128.450000']);
+        $this->getJson("/api/v1/bank-accounts/{$usd}", $this->h)->assertOk()->assertJsonPath('balance', '1000.00')->assertJsonPath('balance_base', '128450.00');
+
+        // Without a rate, the company's rate for the conversion date (or the week before); entering again replaces.
+        $this->postJson('/api/v1/exchange-rates', ['currency' => 'USD', 'rate_date' => '2026-07-03', 'rate' => '130.00'], $this->h)->assertCreated();
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertOk()->assertJsonPath('rates.USD.rate', '130.000000');
+        $this->enter([['account_id' => $usd, 'foreign_debit' => '1000'], ['account_id' => $equity, 'credit' => '130000']])
+            ->assertOk()->assertJsonPath('difference', '0.00')->assertJsonPath('lines.0.fx_rate', '130.000000');
+        $this->getJson("/api/v1/bank-accounts/{$usd}", $this->h)->assertOk()->assertJsonPath('balance', '1000.00')->assertJsonPath('balance_base', '130000.00');
+        $this->getJson('/api/v1/reports/balance-sheet?as_of=2026-07-07', $this->h)->assertOk()->assertJsonPath('equation.balanced', true);
+        $this->assertSame(1, $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'opening_balances_replaced'])->count());
+    }
+
     /** @param list<array<string, string>> $lines */
     private function enter(array $lines): TestResponse
     {

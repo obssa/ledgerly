@@ -31,6 +31,10 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
               Sign out
             </button>
           </form>
+          {/* A whole page load: nothing of the app can be assumed here. */}
+          <p style={{ fontSize: 13, color: "#56665f", marginTop: 8 }}>
+            Keeps happening? <a href={error.digest ? `/help?ref=${encodeURIComponent(error.digest)}` : "/help"} style={{ color: "#0f766e", fontWeight: 600 }}>Get help</a>
+          </p>
           {error.digest ? (
             <p style={{ fontSize: 12, color: "#627069" }}>Reference {error.digest}</p>
           ) : (

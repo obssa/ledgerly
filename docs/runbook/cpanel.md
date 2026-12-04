@@ -18,12 +18,13 @@ managed PostgreSQL before the first paying customer; `deploy.yml` already publis
 | Email | confirmation and password-reset links, from `no-reply@evenbooks.net` | the server's `sendmail` (`MAIL_MAILER=sendmail` in `shared/api.env`); SPF and DKIM for `evenbooks.net` from cPanel, *Email Deliverability* |
 | DNS | `evenbooks.net` and its subdomains | the host's nameservers (`ns1/ns2.hostns.io`), edited in cPanel, *Zone Editor*. No Cloudflare proxy, so `api.env` trusts no proxy (`TRUSTED_PROXIES` unset) |
 | Demo sign-in | one button per role on the sign-in page, into a shared demo company | repository variable `DEMO_LOGINS` (`true`/`false`): each deploy writes it to `shared/api.env` and, when on, runs `ledgerly:demo-setup` as the owner (SECURITY.md, Demo sign-in) |
+| Support address | shown on the app's Help page (user menu, **Help and support**; the **Get help** link on error pages and on the sign-in code page) | `SUPPORT_EMAIL=` a team address, never a personal one, in `shared/web.env`; read on every request, so restarting the Node.js app is enough. Unset (the default) or not a plain address, the Help page shows the guide and the company's owner only |
 
 ```
 ~/ledgerly/releases/<sha>/{api,web}    one folder per release (newest 5 kept)
 ~/ledgerly/current -> releases/<sha>   what is live
 ~/ledgerly/shared/api.env              API settings: restricted login only, mode 600
-~/ledgerly/shared/web.env              LEDGERLY_API_URL, LEDGERLY_WEB_URL, LEDGERLY_WEB_KEY, LEDGERLY_BEHIND_CLOUDFLARE
+~/ledgerly/shared/web.env              LEDGERLY_API_URL, LEDGERLY_WEB_URL, LEDGERLY_WEB_KEY, LEDGERLY_BEHIND_CLOUDFLARE, SUPPORT_EMAIL (optional)
 ~/ledgerly/shared/api.htaccess         PHP 8.3 handler, put in front of every release's public/.htaccess
 ~/ledgerly/shared/storage/             uploads and logs, kept across releases
 ~/ledgerly/deploy/                     scripts, refreshed by every deploy
