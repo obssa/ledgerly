@@ -27,6 +27,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
   return (
     <>
       <PageTitle title="Journal entries" actions={<>
+        {journal.can.create && <Link href="/journal/reclassify" className="btn">Reclassify lines</Link>}
         {journal.can.create && <Link href="/journal/new" className="btn btn-primary">New journal entry</Link>}
       </>} />
       {requests.data.length > 0 && (

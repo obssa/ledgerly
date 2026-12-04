@@ -29,7 +29,7 @@ an invoice, from the first line to a bad debt.
 
 ## The invoice list
 
-Go to **Sales › Invoices** (the page is titled **Sales and invoices**). Each row shows the **Date**, **No.**,
+Go to **Sales › Invoices**. Each row shows the **Date**, **No.**,
 **Customer**, **Due date**, **Amount**, **Open balance** and **Status**. The
 list shows all dates; choose a period at the top to narrow it, and use **Newer** and **Older** under the list to page
 through.
@@ -43,10 +43,12 @@ through.
 2. In **Customer**, choose the customer. Their email, billing address, terms and usual currency fill in.
 3. Check the **Invoice date**, the **Terms** and the **Due date** that the terms work out.
 4. Add a line: choose the **Product/service**, check the **Description**, then enter the **Qty** and **Unit price** and
-   choose the **Tax**, for example VAT 15%. Click **+ Add line** for each further line, and **×** to remove one.
+   choose the **Tax**, for example VAT 15%. Click **+ Add line** for each further line, and **×** to remove one. For a
+   customer exempt from VAT, new lines start on **VAT exempt**; see [VAT and your registration](guide:sales/invoices#vat-and-your-registration).
 5. Add a **Message on invoice** if you want one printed, for example your thanks or a delivery note.
 6. Check the **Totals** card: **Subtotal**, **Tax** and **Total**.
-7. Click **Save draft** to keep it as a draft, or **Save and approve** to post it now.
+7. Click **Save draft** to keep it as a draft, or **Save and approve** to post it now. If your role cannot approve
+   invoices, the button is **Save and send for approval** instead: the invoice is saved and waits for an approver.
 
 ![A new invoice with the customer, dates and a line of roasted coffee filled in](shot:sales-invoice-new)
 
@@ -54,18 +56,18 @@ through.
 > Open **What this posts to the books** at the bottom of the form to see the entry before you save it: Accounts
 > receivable, income by account and tax payable.
 
-If **Save and approve** cannot post the invoice (your role cannot approve, it is above the approval limit, the period
-is closed), the draft is still saved, and its page says so. Click **Approve and post** there to see the reason.
+If **Save and approve** cannot post the invoice (it is above the approval limit, the period is closed), the draft is
+still saved, and its page says so. Click **Approve and post** there to see the reason.
 
 ## The invoice form
 
 | Field | What to enter |
 | --- | --- |
-| **Customer** | Who you are billing. The line under it shows their TIN and usual terms. |
+| **Customer** | Who you are billing. The line under it shows their TIN and usual terms, and, for a customer exempt from VAT, the reason. |
 | **Customer email** | Where the invoice is emailed. Separate several addresses with a comma. **Cc** and **Bcc** appear when turned on in Customize. |
 | **Billing address** | Filled from the customer; change it for this invoice only if needed. |
 | **Ship to**, **Ship via**, **Shipping date**, **Tracking no.** | Shown when shipping is turned on in Customize. |
-| **Invoice no.** | The next number in the sequence, for example `INV-0042`. You can type your own when your company allows custom numbers; if you number from a book, type it. Each number is used once. |
+| **Invoice no.** | The next number in the sequence, for example `INV-0042`, given when the invoice is first saved, draft or not. You can type your own when your company allows custom numbers; if you number from a book, type it. Each number is used once. |
 | **Invoice date** | The date of the sale. It decides the VAT period. |
 | **Terms** | Sets the due date from the invoice date. **Terms list** opens the terms in Settings. |
 | **Due date** | Worked out from the terms; you can change it. |
@@ -93,9 +95,14 @@ When turned on in Customize, the **Totals** card also offers:
 ### VAT and your registration
 
 If your company is not registered for VAT, the **Tax** list offers no VAT rate and the form says so, and an invoice
-with a VAT rate is refused. The PDF of an invoice from a registered company is titled **Tax invoice** and shows your VAT
-number; otherwise it is titled **Invoice**. The registration is
-set in [Accounting settings](guide:settings/accounting-settings). See also [VAT](guide:tax/vat).
+with a VAT rate is refused. An invoice from a registered company is titled **Tax invoice** and shows your VAT number,
+both on its PDF and when you print it from the page; otherwise it is titled **Invoice**. The registration is set in
+[Accounting settings](guide:settings/accounting-settings). See also [VAT](guide:tax/vat).
+
+When the customer is marked **Exempt from VAT** on their page, the form says so under **Customer**, with the reason, and
+every new line starts on **VAT exempt** instead of the standard rate (each such line says **Customer exempt**). To charge
+VAT on a line after all, choose another rate in its **Tax**. This applies on invoices, quotes, sales orders and cash
+sales, from the day your company is registered for VAT. A credit note takes the tax of the invoice it corrects.
 
 ## Approve and post an invoice
 
@@ -106,6 +113,10 @@ set in [Accounting settings](guide:settings/accounting-settings). See also [VAT]
 
 If your role can write invoices but not post them, you see **Send for approval** instead. The invoice becomes
 **Awaiting approval** until an approver (or an owner, admin or accountant) opens it and clicks **Approve and post**.
+
+To send it back instead, the approver types why under **Reject: reason** (at least three characters) and clicks
+**Reject**. The invoice returns to **Draft**, unposted, and the reason is kept in its **History**. Whoever wrote it can
+then change it and send it for approval again.
 
 Your company may also set an approval limit under **Approval**, **Invoices above** in
 [Accounting settings](guide:settings/accounting-settings). An invoice above that amount cannot be approved by the
@@ -122,12 +133,14 @@ Open a posted invoice. The panels on the right let you send it.
 
 ### By email
 
-1. Under **Send to the customer**, type a **Message (optional)**.
-2. Click **Email the invoice**.
+1. Under **Send to the customer**, check the address after **By email to**.
+2. Type a **Message (optional)**.
+3. Click **Email the invoice**.
 
-The email goes to the invoice's **Customer email** (or the customer's email), with **Cc** and **Bcc**, and carries the
-lines, the totals and the invoice as a PDF. Replies go to your company's email. An invoice is emailed once every few
-minutes at most. Without an email address, add one on the customer first.
+The email goes to the invoice's own **Customer email** when it has one, else to the customer's email, with **Cc** and
+**Bcc**; the panel shows the address it will use. It carries the lines, the totals and the invoice as a PDF. Replies go
+to your company's email. An invoice is emailed once every few minutes at most. When neither the invoice nor the customer
+has an email address, add one on the customer first.
 
 ### By WhatsApp
 
@@ -141,7 +154,8 @@ date shown.
 ### PDF and print
 
 At the top of the page, **Download PDF** saves the invoice as a file, and **Print or save as PDF** opens your browser's
-print dialog. Only a posted invoice has a PDF.
+print dialog. Both carry the same title: **Tax invoice** for a VAT-registered company, otherwise **Invoice**. Only a
+posted invoice has a PDF.
 
 ## Fix a mistake
 
@@ -154,7 +168,8 @@ The **Fix a mistake** card on every invoice shows the ways to put it right for t
 - **Part of it was wrong, or it is paid**: click **Issue a credit note**. See
   [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
 - **It should never have existed**: under **Void: reason**, type why (at least three characters) and click **Void
-  invoice**.
+  invoice**. This works on a draft too: nothing was posted, so nothing is reversed, and its number stays used. An
+  invoice awaiting approval is rejected back to draft first.
 
 An invoice cannot be edited or voided in place when it has a payment, is matched to a delivery note, holds retention,
 has a bad debt written off, or is registered with the tax authority. The card then says why and what to do instead. In
@@ -205,7 +220,7 @@ authority; see [E-invoicing](guide:tax/e-invoicing).
 | Owner, Admin, Accountant | Everything: write, approve, edit posted invoices, void, write off. |
 | Bookkeeper | Write and send drafts for approval, edit posted invoices, void. Cannot approve or write off. |
 | Sales | Write drafts and send them for approval, send invoices, record payments. |
-| Approver | See invoices and approve them. |
+| Approver | See invoices, and approve them or reject them back to draft. |
 | Viewer | See invoices only. |
 
 ## Related

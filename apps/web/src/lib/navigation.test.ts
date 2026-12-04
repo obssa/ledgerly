@@ -65,6 +65,9 @@ describe("navigation", () => {
     expect(activeHref(tax, "/tax", "kind=withholding&from=2026-01-01")).toBe("/tax?kind=withholding");
     expect(activeHref(tax, "/tax", "kind=vat")).toBe("/tax");
     expect(activeHref(tax, "/fixed-assets/tax", "")).toBe("/fixed-assets/tax");
+    expect(activeHref(tax, "/tax/rates", "")).toBe("/tax/rates");
+    expect(locate("/tax/rates")?.item.label).toBe("Tax rates");
+    expect(locate("/einvoicing")?.item.label).toBe("E-invoicing");
   });
 
   it("finds pages and forms by what people call them", () => {

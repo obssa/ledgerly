@@ -12,11 +12,13 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
   const [state, action, pending] = useActionState(bill ? billAction : invoiceAction, undefined);
   const open = invoice.status === "draft" || invoice.status === "awaiting_approval";
   const posted = invoice.status === "posted";
-  // 124: a supplier credit is voided as a draft, or posted even once applied (it comes off the bills it settled).
-  const supplierCredit = invoice.type === "vendor_credit";
-  const voidable = supplierCredit ? invoice.status !== "void" : posted && invoice.type !== "credit_note";
+  const draft = invoice.status === "draft";
   // A registered e-invoice is corrected with a credit note, not voided (tax-authority rule; the API refuses too).
   const registered = invoice.einvoice_submissions?.some((s) => s.status === "cleared" || s.status === "submitted") ?? false;
+  // A draft is voided as it is; a posted document has its entry reversed. 124: a supplier credit too, even once applied
+  // (it comes off the bills it settled). A credit note is never voided here, and nothing awaiting approval is (reject it first).
+  const supplierCredit = invoice.type === "vendor_credit";
+  const voidable = invoice.type !== "credit_note" && (draft || (posted && (supplierCredit || !registered)));
 
   return (
     <div className="flex flex-col gap-3">
@@ -37,20 +39,33 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
           <button type="submit" className="btn w-full justify-center" disabled={pending}>Send for approval</button>
         </ActionForm>
       )}
+      {/* Awaiting approval: sent back to draft with the reason, for whoever made it to change. */}
+      {(invoice.type === "invoice" || invoice.type === "bill") && invoice.status === "awaiting_approval" && invoice.can.approve && (
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
+          <input type="hidden" name="id" value={invoice.id} />
+          <input type="hidden" name="action" value="reject" />
+          <label className="field-label" htmlFor="reject-reason">Reject: reason</label>
+          <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder={bill ? "Wrong supplier" : "Wrong customer"} />
+          <p className="mt-1.5 text-[13px] text-muted">It goes back to draft, unposted. The reason is kept in its history.</p>
+          <button type="submit" className="btn mt-2" disabled={pending}>Reject</button>
+        </ActionForm>
+      )}
       {posted && registered && (
         <p className="rounded-xl border border-line p-3 text-[13px] text-muted">
           Registered with the tax authority: correct it with a credit note and, if needed, a new invoice.
         </p>
       )}
-      {voidable && !registered && invoice.can.void && (
+      {voidable && invoice.can.void && (
         <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="void" />
           <label className="field-label" htmlFor="reason">Void: reason</label>
           <input className="field" id="reason" name="reason" minLength={3} maxLength={500} required />
           <p className="mt-1.5 text-[13px] text-muted">
-            {supplierCredit
-              ? (open ? "Nothing was posted. The number is kept." : "It comes off the bills it was applied to, so they are owed again. The entry is reversed and the number kept.")
+            {draft
+              ? "Nothing was posted, so nothing is reversed. It no longer counts anywhere, and its number is kept."
+              : supplierCredit
+              ? "It comes off the bills it was applied to, so they are owed again. The entry is reversed and the number kept."
               : <>The entry is reversed and the number kept.{bill ? "" : " A registered e-invoice is corrected with a credit note instead."}</>}
           </p>
           <button type="submit" className="btn mt-2" disabled={pending}>{supplierCredit ? "Void supplier credit" : bill ? "Void bill" : "Void invoice"}</button>

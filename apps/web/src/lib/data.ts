@@ -7,8 +7,9 @@ import { parse, toBase, toString } from "./decimal";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { headers } from "next/headers";
-import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
+import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type TaxRate, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
 import { paged, type ListQuery, type Paged } from "./lists";
+import { refusalOf } from "./tax";
 import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
@@ -82,30 +83,39 @@ async function withApi<T>(call: (ctx: { token: string; companyId: string }) => P
   }
 }
 
+/** Which of the company's rules asks this person for an authenticator app (AuthenticatorPolicy in the API). */
+export type MfaRule = "owners_admins" | "everyone";
+
 /**
  * Whether the chosen company is waiting for this person to set up an authenticator app (an owner or admin without
- * one). The same request as the frame's date settings, so it costs nothing extra.
+ * one), and under which rule, so the page can say why: null when it is not. The same request as the frame's date
+ * settings, so it costs nothing extra.
  */
-export async function getMfaRequired(): Promise<boolean> {
+export async function getMfaRequired(): Promise<MfaRule | null> {
   await connection();
-  if (isDemoMode()) return false;
+  if (isDemoMode()) return null;
   try {
     await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
-    return false;
+    return null;
   } catch (error) {
-    if (isMfaEnrolment(error)) return true;
-    if (error instanceof ApiError) return false;
+    // The default rule when an older API does not name it.
+    if (isMfaEnrolment(error)) return ((error as ApiError).body as { policy?: string } | null)?.policy === "everyone" ? "everyone" : "owners_admins";
+    if (error instanceof ApiError) return null;
     throw error;
   }
 }
 
-/** Whether the signed-in person has an authenticator app set up. */
+/**
+ * Whether the signed-in person has an authenticator app set up. `demo` also for a shared demo account (demo sign-in):
+ * its password, authenticator and sessions belong to every visitor, and the API refuses to change them.
+ */
 export async function getSecurityStatus(): Promise<{ mfaEnabled: boolean; demo: boolean; requiredBy: string[] }> {
   await connection();
   if (isDemoMode()) return { mfaEnabled: false, demo: true, requiredBy: [] };
+  const { demo } = await getSession();
   const { user, authenticator_required_by } = await withApi(({ token }) => ledgerly.me(token));
   // The companies where it must stay on (their choice in Settings); while there are any it cannot be turned off.
-  return { mfaEnabled: user.mfa_enabled, demo: false, requiredBy: authenticator_required_by ?? [] };
+  return { mfaEnabled: user.mfa_enabled, demo: Boolean(demo), requiredBy: authenticator_required_by ?? [] };
 }
 
 /**
@@ -259,8 +269,12 @@ export async function getProject(id: string, q: { from?: string; to?: string }):
   }
 }
 
-/** Module 7: a tax worksheet and the filed returns; null in the demo, or for a role that does not see tax. */
-export async function getTaxCentre(q: { kind?: string; from?: string; to?: string }): Promise<{ sheet: TaxWorksheet; returns: TaxReturn[]; calendar: TaxCalendar } | null> {
+/**
+ * Module 7: a tax worksheet and the filed returns; null in the demo, or for a role that does not see tax. A worksheet
+ * the API refuses (a period over a year, a turnover tax the company does not have) comes back as its reason, and the
+ * field it is about.
+ */
+export async function getTaxCentre(q: { kind?: string; from?: string; to?: string }): Promise<{ sheet: TaxWorksheet; returns: TaxReturn[]; calendar: TaxCalendar } | { refused: string; field: string | null } | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -269,9 +283,20 @@ export async function getTaxCentre(q: { kind?: string; from?: string; to?: strin
       return { sheet, returns: returns.data, calendar };
     });
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 403 || error.status === 422)) return null;
+    if (error instanceof ApiError && error.status === 422) return refusalOf(error.body);
+    if (error instanceof ApiError && error.status === 403) return null;
     throw error;
   }
+}
+
+/** Tax › Tax rates: the company's rates, newest version first, and whether this person may add one (tax.manage). */
+export async function getTaxRates(): Promise<{ rates: TaxRate[]; can: { manage: boolean } } | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  return withApi(async (ctx) => {
+    const r = await ledgerly.taxRates(ctx);
+    return { rates: r.data, can: { manage: r.can?.manage ?? false } };
+  });
 }
 
 export async function getTaxReturn(id: string): Promise<TaxReturn | null> {
@@ -469,7 +494,9 @@ export interface InvoiceOptions {
   /** The customers for an invoice, the suppliers for a bill. */
   customers: { id: string; name: string; tax_id: string | null; currency: string | null; payment_terms_days: number; payment_terms_id?: string | null; default_account_id?: string | null; price_list_id?: string | null;
     /** 112: what a new document is filled from: their email, billing (or mailing) and delivery addresses. */
-    email?: string | null; address?: Address | null; delivery_address?: Address | null }[];
+    email?: string | null; address?: Address | null; delivery_address?: Address | null;
+    /** A customer exempt from VAT, and why: their new lines start on the VAT exempt rate. */
+    tax_exempt?: boolean; tax_exempt_reason?: string | null }[];
   /** 112: the company's tags in use, to tag a new invoice, bill or expense with. */
   tags?: { id: string; name: string }[];
   /** 109: the Terms list (active terms) and the company's calendar, so the form sets the due date. */
@@ -487,6 +514,8 @@ export interface InvoiceOptions {
   taxRates: { id: string; code: string; name: string; rate: string; kind?: string }[];
   /** 120: false when the company is not registered for VAT: its sales offer no VAT rate. */
   vatRegistered?: boolean;
+  /** False when the member may not approve (post) invoices (or bills, on the bill form): it is saved and sent for approval instead. */
+  canApprove?: boolean;
   currencies: string[];
   baseCurrency: string;
   /** The company's country (ISO code): a contact added on the form is from there until another is picked. */
@@ -538,7 +567,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       demo: true,
     };
   }
-  const { today, calendar, amountsAre, formContent, vatRegistered } = await getCompanyDay();
+  const { today, calendar, amountsAre, formContent, vatRegistered, canApproveInvoices } = await getCompanyDay();
   return withApi(async (ctx) => {
     const [customers, accounts, rates, currencies, numbering, items, warehouses, people, terms] = await Promise.all([
       ledgerly.customers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
@@ -564,6 +593,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
         .filter((r) => r.kind !== "withholding" && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
       vatRegistered,
+      canApprove: canApproveInvoices,
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
@@ -583,7 +613,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
   if (isDemoMode()) {
     return { customers: [], accounts: [], taxRates: demoTaxRates, currencies: ["ETB"], baseCurrency: "ETB", manualNumbers: false, demo: true };
   }
-  const { today, calendar, amountsAre, formContent } = await getCompanyDay();
+  const { today, calendar, amountsAre, formContent, canApproveBills } = await getCompanyDay();
   return withApi(async (ctx) => {
     const [suppliers, accounts, rates, currencies, numbering, items, warehouses, terms] = await Promise.all([
       ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
@@ -596,6 +626,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       formContent,
       tags: await activeTags(ctx),
       customers: suppliers.data.map(supplierOption),
+      canApprove: canApproveBills,
       accounts: accounts.data
         .filter((a) => a.is_active && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
         .map((a) => ({ id: a.id, code: a.code, name: a.name })),
@@ -1419,6 +1450,15 @@ export async function getConfirmContext(supplierId: string): Promise<{ advice: W
   });
 }
 
+/** For the pay run: what the country's rules say about withholding on a payment to each supplier (null where it cannot say). */
+export async function getWithholdingAdvices(supplierIds: string[]): Promise<Record<string, WithholdingAdvice | null>> {
+  await connection();
+  if (isDemoMode() || supplierIds.length === 0) return {};
+  return withApi(async (ctx) => Object.fromEntries(await Promise.all(
+    [...new Set(supplierIds)].map(async (id) => [id, await ledgerly.withholdingAdvice(id, ctx).catch(() => null)] as const),
+  )));
+}
+
 export async function getScheduledPayment(id: string): Promise<ScheduledPaymentDetail | null> {
   await connection();
   if (isDemoMode()) return null;
@@ -1866,6 +1906,23 @@ export async function getSavedReport(id: string) {
   }
 }
 export const getMembers = () => statement((ctx) => ledgerly.members(ctx));
+
+/**
+ * Whether the person is still alone in the company (nobody else active or invited), for the overview's "Invite your
+ * team". Null for a role that does not manage the team (the API refuses it the list): the overview then says nothing,
+ * and never sends anyone to "not in your role" for it.
+ */
+export async function getWorksAlone(): Promise<boolean | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    const { data } = await withApi((ctx) => ledgerly.members(ctx), { frame: true });
+    return !data.some((m) => !m.me && m.status !== "deactivated");
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
 export const getFinancialHealth = (q: { from: string; to: string }): Promise<FinancialHealth | null> => statement((ctx) => ledgerly.financialHealth(q, ctx));
 
 /** The profit and loss in columns (by period, customer or tag); null in the demo or when there would be too many columns. */
@@ -1890,7 +1947,10 @@ export interface ShellContext {
   companyName: string;
   companyNote: string;
   userName: string;
+  /** Demo mode: sample data, no API. */
   demo: boolean;
+  /** Signed in with a shared demo account (demo sign-in): what belongs to an account, such as adding a company, is refused. */
+  demoSession: boolean;
   /** Every company the person can switch to, the current one included; archived ones are read-only. */
   companies: { id: string; name: string; archived?: boolean }[];
   companyId: string;
@@ -1920,13 +1980,14 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; missingContact?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; missingContact?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered };
   try {
     // As part of the frame: this runs on every page, the security page included, so it must never send there.
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content, baseCurrency: settings.base_currency, vatRegistered: settings.vat_registered,
+      canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills,
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
   } catch (error) {
@@ -1970,6 +2031,7 @@ export async function getShellContext(): Promise<ShellContext> {
       companyNote: `${demoCompany.city} · ${demoCompany.base_currency} · VAT registered`,
       userName: "Hana Bekele",
       demo: true,
+      demoSession: false,
       companies: [{ id: demoCompany.id, name: demoCompany.trading_name }],
       companyId: demoCompany.id,
       organisationId: null,
@@ -1986,6 +2048,7 @@ export async function getShellContext(): Promise<ShellContext> {
     companyNote: company.base_currency,
     userName: name ?? "",
     demo: false,
+    demoSession: Boolean(demo),
     // Earlier demo companies are not listed in the demo.
     companies: data.filter((c) => !(demo && c.status === "archived")).map((c) => ({ id: c.id, name: c.trading_name ?? c.legal_name, archived: c.status === "archived" })),
     companyId: company.id,

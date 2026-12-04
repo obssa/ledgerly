@@ -135,7 +135,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
           {flash(mailed)}
           <p className="mt-1 text-[13px] text-muted">
             {doc.contact.email ? <>To <span className="font-semibold">{doc.contact.email}</span>, with its lines and totals; replies come to the company.</> : "The customer has no email address yet: add one on their page."}
-            {quote && doc.status === "draft" ? " Sending marks it as sent and numbers it." : ""}
+            {quote && doc.status === "draft" ? ` Sending marks it as sent${doc.number ? "" : " and numbers it"}.` : ""}
           </p>
           <label className="field-label mt-2" htmlFor="quote-note">Message (optional)</label>
           <input className="field" id="quote-note" name="note" maxLength={500} />
@@ -144,7 +144,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
       )}
 
       {doc.can.email && quote && ["draft", "sent"].includes(doc.status) && (
-        <ShareWhatsApp kind="quote" id={doc.id} phone={doc.contact.phone ?? null} draft={doc.status === "draft"} />
+        <ShareWhatsApp kind="quote" id={doc.id} phone={doc.contact.phone ?? null} draft={doc.status === "draft"} numbered={Boolean(doc.number)} />
       )}
 
       {doc.can.extend && (

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Purchases\Actions\VoidSupplierCredit;
 use App\Domain\Purchases\DuplicateBills;
 use App\Domain\Purchases\ThreeWayMatch;
+use App\Domain\Purchases\WithholdingBase;
 use App\Domain\Sales\Actions\ApproveInvoice;
 use App\Domain\Sales\Actions\EditPostedInvoice;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
@@ -94,6 +95,9 @@ final class BillController extends Controller
                 fn ($q) => $q->orderByDesc('issue_date'))
             ->orderBy('id')
             ->cursorPaginate(50);
+        // The goods part of each bill's subtotal: withholding has one threshold for goods and another for services.
+        $goods = app(WithholdingBase::class)->goodsSubtotals($this->current->id(), $bills->getCollection()->modelKeys());
+        $bills->through(fn (Document $b) => $b->setAttribute('goods_subtotal', $goods[$b->getKey()] ?? '0.00'));
 
         return response()->json($bills);
     }

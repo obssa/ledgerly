@@ -18,4 +18,12 @@ final class Rounding
             ? constant(RoundingMode::class . '::HalfUp')
             : constant(RoundingMode::class . '::HALF_UP');
     }
+
+    /** Toward zero: a share cut to the cent. */
+    public static function down(): RoundingMode
+    {
+        return defined(RoundingMode::class . '::Down')
+            ? constant(RoundingMode::class . '::Down')
+            : constant(RoundingMode::class . '::DOWN');
+    }
 }

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Audit\AuditLogger;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * A company's tax rates. A country pack installs the statutory ones; a company in any other country
@@ -23,13 +25,16 @@ final class TaxRateController extends Controller
     {
         $this->authorizeCompany('company.view');
 
-        return response()->json(['data' => DB::table('tax_rates')
-            ->where('company_id', $current->id())
-            ->orderBy('code')->orderByDesc('effective_from')
-            ->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to'])]);
+        return response()->json([
+            'data' => DB::table('tax_rates')
+                ->where('company_id', $current->id())
+                ->orderBy('code')->orderByDesc('effective_from')
+                ->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to']),
+            'can' => ['manage' => (bool) $current->membership()?->can('tax.manage')],
+        ]);
     }
 
-    public function store(Request $request, CurrentCompany $current): JsonResponse
+    public function store(Request $request, CurrentCompany $current, AuditLogger $audit): JsonResponse
     {
         $this->authorizeCompany('tax.manage');
 
@@ -39,14 +44,20 @@ final class TaxRateController extends Controller
             'kind' => ['required', Rule::in(['vat', 'sales_tax', 'tot', 'withholding', 'excise', 'other'])],
             'rate' => ['required', 'decimal:0,6', 'gte:0', 'lt:1'],   // 0.075 = 7.5%
             'effective_from' => ['required', 'date_format:Y-m-d'],
-        ]);
+        ], ['code.regex' => 'Use capital letters, digits and _ only (for example TOT2).']);
 
         $company = $current->get();
+        // One version of a code per day it takes effect (the database's unique index says the same, less kindly).
+        if (DB::table('tax_rates')->where(['company_id' => $company->getKey(), 'country_code' => $company->country_code,
+            'code' => $data['code'], 'effective_from' => $data['effective_from']])->exists()) {
+            throw ValidationException::withMessages(['effective_from' => ["{$data['code']} already has a rate from {$data['effective_from']}: a change in the rate takes effect on another day."]]);
+        }
         $id = (string) Str::uuid7();
         DB::table('tax_rates')->insert([...$data, 'id' => $id, 'company_id' => $company->getKey(), 'country_code' => $company->country_code]);
         if ($data['kind'] === 'tot') {
             $this->totAccount($company);   // turnover tax posts to its own account (ApproveInvoice, 052)
         }
+        $audit->record($company->getKey(), 'tax_rate_added', 'tax_rate', $id, null, $data, userId: $request->user()->getKey());
 
         return response()->json(['id' => $id, ...$data], 201);
     }

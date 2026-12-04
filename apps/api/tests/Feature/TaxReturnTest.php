@@ -136,6 +136,8 @@ final class TaxReturnTest extends TestCase
         $s = $this->sheet('withholding');
         $this->assertSame(['20.00', '0.00', '20.00'], [$s->json('output_tax'), $s->json('input_tax'), $s->json('net')]);
         $this->assertSame([['1150.00', '20.00', 'TT-55']], collect($s->json('withheld.payments'))->map(fn ($p) => [$p['gross'], $p['withheld'], $p['reference']])->all());
+        // Withholding is on the price before VAT: the 1,150.00 paid is 1,000.00 and its VAT.
+        $this->assertSame(['1000.00', '1000.00'], [$s->json('withheld.payments.0.base'), $s->json('withheld.base')]);
         $this->assertSame('0.00', $s->json('other.output'));
         $this->assertSame('WHT-0091', $s->json('withheld.payments.0.certificate'));
 
@@ -145,6 +147,112 @@ final class TaxReturnTest extends TestCase
             'allocations' => [['invoice_id' => $this->sale, 'amount' => '2300']]], $this->h)->assertCreated();
         $after = $this->sheet('withholding');
         $this->assertSame('20.00', $after->json('output_tax'));
-        $this->assertSame([['CUST-WHT-7', '2300.00', '60.00']], collect($after->json('withheld_by_customers.payments'))->map(fn ($p) => [$p['certificate'], $p['gross'], $p['withheld']])->all());
+        $this->assertSame([['CUST-WHT-7', '2300.00', '2000.00', '60.00']], collect($after->json('withheld_by_customers.payments'))
+            ->map(fn ($p) => [$p['certificate'], $p['gross'], $p['base'], $p['withheld']])->all());
+    }
+
+    /**
+     * A VAT credit carries forward until it is used. December: a credit of 1,800.00 (VAT 1,200.00 on sales, 3,000.00 on
+     * purchases). January: 1,200.00 owed, all of it covered by the credit, 600.00 left. February: 2,100.00 owed, 600.00 of
+     * it covered, 1,500.00 paid. Each settlement sets the input VAT and the credit used against the output.
+     */
+    public function test_a_vat_credit_carries_forward_until_it_is_used(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-03-05 09:00:00', 'UTC'));
+        $this->sale('2026-12-10', '8000');
+        $this->purchase('2026-12-11', '20000');
+        $this->sale('2027-01-10', '10000');
+        $this->purchase('2027-01-11', '2000');
+        $this->sale('2027-02-10', '20000');
+        $this->purchase('2027-02-11', '6000');
+        $figures = fn ($s) => [$s->json('output_tax'), $s->json('input_tax'), $s->json('net'), $s->json('credit_brought_forward'), $s->json('due'), $s->json('credit_carried_forward')];
+        $payable = $this->systemAccount('vat_payable');
+        $receivable = $this->systemAccount('vat_receivable');
+
+        // December: a credit month. Settling it sets 1,200.00 of input VAT against the output; 1,800.00 stays receivable.
+        $this->assertSame(['1200.00', '3000.00', '-1800.00', '0.00', '0.00', '1800.00'], $figures($this->sheet('vat', '2026-12-01', '2026-12-31')));
+        $december = $this->file('2026-12-01', '2026-12-31', '2027-01-05')->assertJsonPath('due', '0.00')->json('id');
+        $this->assertSame([[$payable, '1200.00', '0.00'], [$receivable, '0.00', '1200.00']], $this->settle($december, '2027-01-10'));
+
+        // January: the credit is brought forward and covers all of it; 600.00 of it is left.
+        $january = $this->sheet('vat', '2027-01-01', '2027-01-31');
+        $this->assertSame(['1500.00', '300.00', '1200.00', '1800.00', '0.00', '600.00'], $figures($january));
+        $this->assertSame($december, $january->json('brought_forward_from.id'));
+        $january = $this->file('2027-01-01', '2027-01-31', '2027-02-05')->assertJsonPath('figures.credit_brought_forward', '1800.00')->json('id');
+        $this->assertSame([[$payable, '1500.00', '0.00'], [$receivable, '0.00', '1500.00']], $this->settle($january, '2027-02-10'));
+
+        // February: what is left of the credit is used, and the rest is paid from the bank.
+        $february = $this->sheet('vat', '2027-02-01', '2027-02-28');
+        $this->assertSame(['3000.00', '900.00', '2100.00', '600.00', '1500.00', '0.00'], $figures($february));
+        $this->assertSame($january, $february->json('brought_forward_from.id'));
+        $february = $this->file('2027-02-01', '2027-02-28', '2027-03-02')->json('id');
+        $this->postJson("/api/v1/tax-returns/{$february}/settle", ['date' => '2027-03-05'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('bank_account_id');
+        $this->assertSame([[$payable, '3000.00', '0.00'], [$receivable, '0.00', '1500.00'], [$this->c['bank'], '0.00', '1500.00']],
+            $this->settle($february, '2027-03-05', $this->c['bank']));
+
+        // All the input VAT of the three months has been set against output: none of it is left in VAT receivable.
+        $left = $this->owner()->table('journal_lines')->where(['company_id' => $this->c['company'], 'account_id' => $receivable])->where('entry_date', '>=', '2026-12-01')
+            ->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS remaining')->value('remaining');
+        $this->assertSame('0.00', $left);
+        $due = collect($this->getJson('/api/v1/tax-returns', $this->h)->assertOk()->json('data'))->pluck('due', 'id');
+        $this->assertSame(['0.00', '0.00', '1500.00'], [$due[$december], $due[$january], $due[$february]]);
+    }
+
+    /** A credit is brought forward once: a return filed for a later period that used it leaves none for a period before it. */
+    public function test_a_vat_credit_is_brought_forward_once(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-03-05 09:00:00', 'UTC'));
+        $this->sale('2026-12-10', '8000');
+        $this->purchase('2026-12-11', '20000');
+        $this->file('2026-12-01', '2026-12-31', '2027-01-05');
+        $this->sale('2027-02-10', '20000');
+        $this->file('2027-02-01', '2027-02-28', '2027-03-02')->assertJsonPath('figures.credit_brought_forward', '1800.00')->assertJsonPath('due', '1200.00');
+
+        // January, filed late: February's return already used December's credit.
+        $this->sale('2027-01-10', '10000');
+        $january = $this->sheet('vat', '2027-01-01', '2027-01-31');
+        $this->assertSame(['0.00', '1500.00', null], [$january->json('credit_brought_forward'), $january->json('due'), $january->json('brought_forward_from')]);
+    }
+
+    /** A sale of $amount at VAT 15%, posted. */
+    private function sale(string $date, string $amount): void
+    {
+        $id = $this->postJson('/api/v1/invoices', ['contact_id' => $this->c['contact'], 'issue_date' => $date, 'currency' => 'ETB',
+            'lines' => [['description' => 'Roasted coffee', 'quantity' => '1', 'unit_price' => $amount, 'account_id' => $this->c['sales'], 'tax_rate_id' => $this->vat15()]]], $this->h)
+            ->assertCreated()->json('id');
+        $this->postJson("/api/v1/invoices/{$id}/approve", [], $this->h)->assertOk();
+    }
+
+    /** A bill of $amount at VAT 15%, posted. */
+    private function purchase(string $date, string $amount): void
+    {
+        $id = $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => $date, 'currency' => 'ETB', 'reference' => "B-{$date}",
+            'lines' => [['description' => 'Generator service', 'quantity' => '1', 'unit_price' => $amount, 'account_id' => $this->c['rent'], 'tax_rate_id' => $this->vat15()]]], $this->h)
+            ->assertCreated()->json('id');
+        $this->postJson("/api/v1/bills/{$id}/approve", [], $this->h)->assertOk();
+    }
+
+    private function file(string $from, string $to, string $filedOn): \Illuminate\Testing\TestResponse
+    {
+        return $this->postJson('/api/v1/tax-returns', ['kind' => 'vat', 'period_start' => $from, 'period_end' => $to, 'filed_on' => $filedOn], $this->h)->assertCreated();
+    }
+
+    /** @return list<array{0: string, 1: string, 2: string}> the settlement entry's lines: account, debit, credit */
+    private function settle(string $id, string $date, ?string $bank = null): array
+    {
+        $entry = $this->postJson("/api/v1/tax-returns/{$id}/settle", ['date' => $date, 'bank_account_id' => $bank], $this->h)->assertOk()->json('settlement.id');
+
+        return $this->owner()->table('journal_lines')->where(['company_id' => $this->c['company'], 'journal_entry_id' => $entry])->orderBy('line_no')
+            ->get(['account_id', 'debit', 'credit'])->map(fn ($l) => [$l->account_id, (string) $l->debit, (string) $l->credit])->all();
+    }
+
+    private function vat15(): string
+    {
+        return $this->owner()->table('tax_rates')->where(['company_id' => $this->c['company'], 'code' => 'VAT15'])->value('id');
+    }
+
+    private function systemAccount(string $key): string
+    {
+        return $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => $key])->value('id');
     }
 }

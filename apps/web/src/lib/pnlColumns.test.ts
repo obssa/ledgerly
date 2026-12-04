@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { columnsRequest, percentOf, pickDisplayBy } from "./pnlColumns";
+import { columnsRequest, percentOf, pickBasis, pickDisplayBy } from "./pnlColumns";
 import { splitRange } from "./periods";
+
+describe("pickBasis", () => {
+  it("takes the basis asked for, else the company's default, else accrual", () => {
+    expect(pickBasis("cash", "accrual")).toBe("cash");
+    expect(pickBasis("accrual", "cash")).toBe("accrual");
+    expect(pickBasis(undefined, "cash")).toBe("cash");
+    expect(pickBasis("weird", "cash")).toBe("cash");
+    expect(pickBasis(undefined, undefined)).toBe("accrual");
+    expect(pickBasis(["cash"], "accrual")).toBe("accrual");
+  });
+});
 
 describe("the profit and loss in columns", () => {
   it("cuts a period into the company's months, quarters and years, the ends clipped", () => {

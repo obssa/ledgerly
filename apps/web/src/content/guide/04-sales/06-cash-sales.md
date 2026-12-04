@@ -26,6 +26,7 @@ money went into.
    M-PESA …)**, **Cheque** or **Other**.
 6. Check the **Sales receipt no.** and the **Sale date**.
 7. Add the lines: **Product/service**, **Qty**, **Unit price** and **Tax** on each. Click **+ Add line** for more.
+   For a customer exempt from VAT, new lines start on **VAT exempt**.
 8. Check the **Total**, then click **Record cash sale**. The cash sale opens.
 
 ![The cash sale form with the customer, the account the money went into and a line of roasted coffee](shot:sales-cash-sale-new)

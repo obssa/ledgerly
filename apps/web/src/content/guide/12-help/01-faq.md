@@ -18,6 +18,13 @@ accountant to check the books; see [Team and roles](guide:settings/team-and-role
 Yes. Open the company menu at the top of the screen to switch between your companies, or click **+ Add a company**.
 Only an owner or admin of your organisation can add a company. Each company has its own books, settings and team.
 
+### Why must I set up an authenticator app before I can start?
+
+Every new company starts with the rule that owners and admins sign in with a code from their phone as well as their
+password, so a stolen password alone cannot open the books. Right after creating a company you are taken to
+**Sign-in security** to set one up: it takes about two minutes. An owner or admin can change the rule later under
+**Settings › Team**. See [Sign-in security](guide:getting-started/sign-in-security).
+
 ### Can I use the Ethiopian calendar?
 
 Yes. Each company chooses the Gregorian or the Ethiopian calendar (E.C.) in **Settings › Accounting**, along with the
@@ -81,7 +88,8 @@ the mistake with a document or entry dated after the period; it then appears on 
 ### How is withholding tax worked out?
 
 When you pay a supplier, Evenbooks suggests 3% of the price before VAT (30% when the supplier has no TIN) above the
-threshold, unless the supplier is exempt. You confirm the amount. See [Withholding tax](guide:tax/withholding).
+threshold: goods above ETB 20,000.00 and services above ETB 10,000.00, each counted on its own. Nothing is suggested
+for an exempt supplier. You confirm the amount. See [Withholding tax](guide:tax/withholding).
 
 ## Reports
 
@@ -107,6 +115,12 @@ carries no figures. See [Custom and saved reports](guide:reports/custom-and-save
 An owner or admin can go to **Settings › Company** and click **Download all company data**: everything the company
 keeps, as CSV files in one ZIP. Individual reports download from their own page as CSV or Excel.
 
+### Can I close a company I no longer use?
+
+Yes, by archiving it. An owner or admin goes to **Settings › Company** and clicks **Archive this company…**. Nothing is
+deleted: the company becomes read-only, and you can still open it and download its data. See
+[Company profile](guide:settings/company-profile#archive-the-company).
+
 ### What happens if my subscription is not paid?
 
 The books become read-only. You can still sign in, view everything and export it: "The books are read-only; you can
@@ -115,6 +129,17 @@ still view and export them." Pay to make them editable again. See [Plan and bill
 ### Is payroll included?
 
 Not yet. **Payroll** appears in the menu marked **Soon**.
+
+## Getting help
+
+### How do I contact support?
+
+Click your name at the top right, then **Help and support**. The page links to this guide and, where the people who run
+your Evenbooks have set one, shows the support email address with an **Email support** button. Error pages have a
+**Get help** link to the same page, and so does the page that asks for your sign-in code. Say which page you were on,
+what you clicked and the exact message. Never send anyone your password or authenticator codes.
+
+For questions about your company's books, such as your role or a closed period, ask your company's owner or admin.
 
 ## Related
 

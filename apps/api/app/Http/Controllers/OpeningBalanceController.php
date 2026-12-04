@@ -11,10 +11,13 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Ledger\Rounding;
 use App\Domain\Sales\Actions\EnterOpeningDocument;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Ledger\Currency;
+use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Tenancy\Support\CurrentCompany;
+use Brick\Math\BigDecimal;
 use DateTimeImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +35,12 @@ use Illuminate\Validation\ValidationException;
  *
  * Receivables, payables and stock are not entered here as one figure: they come from the open invoices, bills and
  * stock counts behind them, so the control account always equals its detail.
+ *
+ * A bank, cash or wallet account kept in another currency is entered with its balance in that currency
+ * (foreign_debit or foreign_credit) and the rate on the conversion date (fx_rate; the company's own rate for that
+ * day, or the week before, when none is given). Its value in the company's currency is that amount at the rate (IAS
+ * 21: a monetary item at the closing rate); the line keeps the foreign amount, so the account's balance in its own
+ * currency starts from it, as a transfer into it would.
  */
 final class OpeningBalanceController extends Controller
 {
@@ -51,7 +60,7 @@ final class OpeningBalanceController extends Controller
         return response()->json($this->present($current->get()->conversion_date?->format('Y-m-d'), $current->get()->base_currency));
     }
 
-    public function update(Request $request, CurrentCompany $current, PostingService $posting): JsonResponse
+    public function update(Request $request, CurrentCompany $current, PostingService $posting, ExchangeRates $rates): JsonResponse
     {
         $this->authorizeCompany('accounting.opening');
         $company = $current->get();
@@ -61,6 +70,10 @@ final class OpeningBalanceController extends Controller
             'lines.*.account_id' => ['required', 'uuid', 'distinct'],
             'lines.*.debit' => ['nullable', 'decimal:0,2', 'min:0', 'max:999999999999999999'],
             'lines.*.credit' => ['nullable', 'decimal:0,2', 'min:0', 'max:999999999999999999'],
+            // An account kept in another currency: its balance in that currency, and the rate (base units for one).
+            'lines.*.foreign_debit' => ['nullable', 'decimal:0,2', 'min:0', 'max:999999999999999999'],
+            'lines.*.foreign_credit' => ['nullable', 'decimal:0,2', 'min:0', 'max:999999999999999999'],
+            'lines.*.fx_rate' => ['nullable', 'decimal:0,6', 'gt:0', 'max:999999999'],
         ], ['lines.*.account_id.distinct' => 'Each account appears once.']);
 
         $date = $company->conversion_date?->format('Y-m-d');
@@ -84,7 +97,14 @@ final class OpeningBalanceController extends Controller
             } elseif (in_array($account->system_key, self::FROM_DETAIL, true)) {
                 $errors["lines.{$i}.account_id"] = ["{$account->name} comes from the open invoices, bills or stock behind it, not one figure."];
             } elseif ($account->currency !== null && $account->currency !== $base) {
-                $errors["lines.{$i}.account_id"] = ["{$account->name} is kept in {$account->currency}; its opening balance is entered with the foreign amount."];
+                $foreign = $this->foreignLine($line, $account, $i, $company->getKey(), $base, $date, $rates);
+                if (is_array($foreign)) {
+                    $errors += $foreign;
+                } elseif ($foreign !== null) {
+                    $lines[] = $foreign;
+                }
+            } elseif (isset($line['foreign_debit']) || isset($line['foreign_credit']) || isset($line['fx_rate'])) {
+                $errors["lines.{$i}.foreign_debit"] = ["{$account->name} is kept in {$base}: enter its debit or credit, without a foreign amount or rate."];
             } elseif (! $debit->isZero() && ! $credit->isZero()) {
                 $errors["lines.{$i}.debit"] = ['A line is a debit or a credit, not both.'];
             } elseif (! $debit->isZero() || ! $credit->isZero()) {
@@ -159,6 +179,42 @@ final class OpeningBalanceController extends Controller
             'total' => $document->total, 'amount_due' => $document->amount_due, 'journal_entry_id' => $document->journal_entry_id], 201);
     }
 
+    /**
+     * The line of an account kept in another currency: its balance in that currency at the rate given, or else at the
+     * company's rate for the conversion date. Null when the line is empty; the errors, by field, when it is wrong.
+     *
+     * @param array<string, mixed> $line
+     * @return JournalLineDraft|array<string, list<string>>|null
+     */
+    private function foreignLine(array $line, Account $account, int $i, string $companyId, string $base, string $date, ExchangeRates $rates): JournalLineDraft|array|null
+    {
+        $currency = (string) $account->currency;
+        $debit = Money::of($line['foreign_debit'] ?? '0', $currency);
+        $credit = Money::of($line['foreign_credit'] ?? '0', $currency);
+        if (! Money::of($line['debit'] ?? '0', $base)->isZero() || ! Money::of($line['credit'] ?? '0', $base)->isZero()) {
+            return ["lines.{$i}.debit" => ["{$account->name} is kept in {$currency}: enter its balance in {$currency} and the rate; its value in {$base} follows from them."]];
+        }
+        if (! $debit->isZero() && ! $credit->isZero()) {
+            return ["lines.{$i}.foreign_debit" => ['A line is a debit or a credit, not both.']];
+        }
+        if ($debit->isZero() && $credit->isZero()) {
+            return null;
+        }
+        $rate = isset($line['fx_rate']) && $line['fx_rate'] !== '' ? (string) $line['fx_rate'] : ($rates->on($companyId, $currency, $date)['rate'] ?? null);
+        if ($rate === null) {
+            return ["lines.{$i}.fx_rate" => ["There is no {$currency} rate for {$date} or the week before: enter the rate of the conversion date."]];
+        }
+        $amount = $debit->isZero() ? $credit : $debit;
+        $inBase = $amount->convertTo($base, $rate);
+        if ($inBase->isZero()) {
+            return ["lines.{$i}.foreign_debit" => ["At {$rate} the balance is less than 0.01 {$base}."]];
+        }
+
+        return $debit->isZero()
+            ? JournalLineDraft::credit($account->getKey(), $inBase, $amount)
+            : JournalLineDraft::debit($account->getKey(), $inBase, $amount);
+    }
+
     private function openingEntry(): ?JournalEntry
     {
         return JournalEntry::query()->where(['source_type' => 'opening', 'status' => 'posted'])->orderByDesc('number')->first();
@@ -171,12 +227,31 @@ final class OpeningBalanceController extends Controller
         $lines = [];
         $difference = Money::zero($base);
         $equity = Account::query()->where('system_key', 'opening_balance_equity')->value('id');
+        // Accounts kept in another currency, active ones and those in the entry: each line of theirs shows its foreign
+        // balance and the rate it was entered at; each currency the company's rate on the conversion date.
+        $foreign = Account::query()->whereNotNull('currency')->where('currency', '<>', $base)
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $entry?->lines->pluck('account_id')->all() ?? []))
+            ->pluck('currency', 'id');
         foreach ($entry?->lines ?? [] as $line) {
             if ($line->account_id === $equity && $line->description === self::DIFFERENCE) {
                 $difference = Money::of($line->credit, $base)->minus(Money::of($line->debit, $base));
                 continue;
             }
-            $lines[] = ['account_id' => $line->account_id, 'debit' => (string) $line->debit, 'credit' => (string) $line->credit];
+            $row = ['account_id' => $line->account_id, 'debit' => (string) $line->debit, 'credit' => (string) $line->credit];
+            if (isset($foreign[$line->account_id])) {
+                $txn = BigDecimal::of((string) $line->amount_txn);
+                $inBase = BigDecimal::of((string) $line->debit)->plus((string) $line->credit);
+                $row += ['currency' => $foreign[$line->account_id],
+                    'foreign_debit' => $txn->isPositive() ? (string) $txn : '0.00', 'foreign_credit' => $txn->isNegative() ? (string) $txn->negated() : '0.00',
+                    'fx_rate' => $txn->isZero() ? null : (string) $inBase->dividedBy($txn->abs(), 6, Rounding::halfUp())];
+            }
+            $lines[] = $row;
+        }
+        $rates = [];
+        if ($date !== null) {
+            foreach ($foreign->unique()->sort()->values() as $currency) {
+                $rates[$currency] = app(ExchangeRates::class)->on(app(CurrentCompany::class)->id(), $currency, $date);
+            }
         }
 
         return [
@@ -187,6 +262,9 @@ final class OpeningBalanceController extends Controller
             // Debits minus credits of the lines entered; booked to Opening balance equity so the books still balance.
             'difference' => $difference->toDecimalString(),
             'from_detail' => self::FROM_DETAIL,
+            // The company's rate for each currency an account is kept in, on the conversion date or the week before
+            // (null when there is none: the rate is then entered with the balance).
+            'rates' => (object) $rates,
             // Open invoices and bills brought in at conversion (057), oldest first; voided ones are left out.
             'documents' => Document::query()->where('opening', true)->where('status', '<>', 'void')->with('contact:id,name')
                 ->orderBy('type')->orderBy('issue_date')->orderBy('id')->limit(500)

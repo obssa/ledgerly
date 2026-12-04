@@ -65,24 +65,28 @@ function Documents({ rows, caption, base }: { rows: TaxDocumentRow[]; caption: s
   );
 }
 
+/** The payments with tax withheld: what was paid (gross, with VAT), what the tax is on (before VAT) and the tax. */
 function Register({ register, caption, path, who }: { register: TaxWithholdingRegister; caption: string; path: string; who: string }) {
+  const base = register.base !== undefined;   // returns filed before the base was kept show the gross only
   return (
     <Card className="mb-4 !p-2" label={caption}>
       <div className="overflow-x-auto">
         <table className="tbl">
           <caption className="px-3 pt-2 text-left text-[14px] font-bold">{caption}</caption>
-          <thead><tr><th scope="col">Date</th><th scope="col">{who}</th><th scope="col">TIN</th><th scope="col">Certificate</th><th scope="col" className="!text-right">Gross</th><th scope="col" className="!text-right">Withheld</th></tr></thead>
+          <thead><tr><th scope="col">Date</th><th scope="col">{who}</th><th scope="col">TIN</th><th scope="col">Certificate</th><th scope="col" className="!text-right">Gross</th>
+            {base && <th scope="col" className="!text-right">Before VAT</th>}<th scope="col" className="!text-right">Withheld</th></tr></thead>
           <tbody>
-            {register.payments.length === 0 && <tr><td colSpan={6} className="text-muted">None in the period.</td></tr>}
+            {register.payments.length === 0 && <tr><td colSpan={base ? 7 : 6} className="text-muted">None in the period.</td></tr>}
             {register.payments.map((p) => (
               <tr key={p.id}>
                 <td className="num"><Dt v={p.date} /></td><td><Link href={`/${path}/${encodeURIComponent(p.id)}`} className="hover:underline">{p.contact ?? "—"}</Link></td>
                 <td className="num">{p.tax_id ?? "—"}</td><td>{p.certificate ?? "—"}</td>
-                <td className="num text-right">{formatAmount(p.gross)}</td><td className="num text-right">{formatAmount(p.withheld)}</td>
+                <td className="num text-right">{formatAmount(p.gross)}</td>{base && <td className="num text-right">{formatAmount(p.base ?? p.gross)}</td>}<td className="num text-right">{formatAmount(p.withheld)}</td>
               </tr>
             ))}
           </tbody>
-          <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(register.gross)}</td><td className="num text-right">{formatAmount(register.tax)}</td></tr></tfoot>
+          <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(register.gross)}</td>
+            {base && <td className="num text-right">{formatAmount(register.base ?? register.gross)}</td>}<td className="num text-right">{formatAmount(register.tax)}</td></tr></tfoot>
         </table>
       </div>
     </Card>
@@ -94,19 +98,39 @@ export function Worksheet({ sheet }: { sheet: TaxWorksheet }) {
   const tot = sheet.kind === "tot";
   const name = vat ? "VAT" : tot ? "turnover tax" : "withholding";
   const unexplained = sheet.other.output !== "0.00" || sheet.other.input !== "0.00";
+  // A VAT credit of an earlier return set against this one; a return filed before credits carried forward has none.
+  const credit = sheet.net.startsWith("-");
+  const brought = sheet.credit_brought_forward ?? "0.00";
+  const due = sheet.due ?? (credit ? "0.00" : sheet.net);
+  const carried = sheet.credit_carried_forward ?? (vat && credit ? sheet.net.slice(1) : "0.00");
   return (
     <>
       <Card className="mb-4" label="Figures">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">{vat ? "Output VAT (sales)" : tot ? "Turnover tax (sales)" : "Withheld from suppliers"}</dt><dd className="num text-[18px] font-bold">{formatAmount(sheet.output_tax)}</dd></div>
           {vat && <div><dt className="text-muted">Input VAT (purchases)</dt><dd className="num text-[18px] font-bold">{formatAmount(sheet.input_tax)}</dd></div>}
+          {vat && brought !== "0.00" && (
+            <>
+              <div><dt className="text-muted">Net for the period</dt><dd className="num text-[18px] font-bold">{formatAmount(sheet.net)}</dd></div>
+              <div>
+                <dt className="text-muted">Credit brought forward</dt>
+                <dd className="num text-[18px] font-bold">{formatAmount(brought)}</dd>
+                {sheet.brought_forward_from && (
+                  <dd className="text-[12px] text-muted">
+                    From the <Link href={`/tax/returns/${encodeURIComponent(sheet.brought_forward_from.id)}`} className="hover:underline">return for <Dt v={sheet.brought_forward_from.period_start} /> to <Dt v={sheet.brought_forward_from.period_end} /></Link>
+                  </dd>
+                )}
+              </div>
+            </>
+          )}
           <div>
-            <dt className="text-muted">{sheet.net.startsWith("-") ? "Credit carried forward" : "Due to the authority"}</dt>
-            <dd className="num text-[18px] font-bold">{formatAmount(sheet.net.replace("-", ""))} <span className="text-[13px] font-normal text-muted">{sheet.currency}</span></dd>
+            <dt className="text-muted">{carried !== "0.00" ? "Credit carried forward" : "Due to the authority"}</dt>
+            <dd className="num text-[18px] font-bold">{formatAmount(carried !== "0.00" ? carried : due)} <span className="text-[13px] font-normal text-muted">{sheet.currency}</span></dd>
           </div>
         </dl>
         <p className="mt-3 text-[13px] text-muted">
           What the {name} accounts moved from <span className="num"><Dt v={sheet.from} /></span> to <span className="num"><Dt v={sheet.to} /></span> (settlements of earlier returns left out).
+          {vat && " A credit (more input VAT than output) is carried forward and set against the next returns until it is used."}
         </p>
       </Card>
       {vat && sheet.sales && sheet.purchases && (

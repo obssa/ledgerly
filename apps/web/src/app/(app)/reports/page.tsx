@@ -3,7 +3,7 @@ import { ledgerHref } from "@/lib/drill";
 import { Card, PageTitle, Segmented } from "@/components/ui";
 import { parse } from "@/lib/decimal";
 import { getCompanySettings, getProfitAndLoss, getProfitAndLossColumns, getReportPeriod, getReportDimensions } from "@/lib/data";
-import { DISPLAY_BY, columnsRequest, percentOf, pickDisplayBy } from "@/lib/pnlColumns";
+import { DISPLAY_BY, columnsRequest, percentOf, pickBasis, pickDisplayBy } from "@/lib/pnlColumns";
 import { ProfitAndLossColumnsView } from "./ProfitAndLossColumnsView";
 import { rangeLabel } from "@/lib/periods";
 import { periodQuery, exportPeriod } from "@/lib/periodParams";
@@ -27,28 +27,29 @@ export const metadata = { title: "Profit and loss" };
  */
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const q = await searchParams;
-  const period = await getReportPeriod(q);
-  // Accrual (when invoiced or billed), or cash (basis=cash): when the money moved.
-  const cash = q.basis === "cash";
+  const [period, settings] = await Promise.all([getReportPeriod(q), getCompanySettings()]);
   // Display columns by (accrual basis; comparisons are the one-column report's), and % of income.
   const by = pickDisplayBy(q.by);
+  // Accrual (when invoiced or billed), or cash: when the money moved. The one chosen on the page, else the company's
+  // "Profit and loss defaults to"; the columns are always accrual. The figures, the title, the footer and the export
+  // all follow this one value.
+  const cash = by === "total" && pickBasis(q.basis, settings.accounting_basis) === "cash";
   const pct = q.pct === "1";
   const split = by === "total" ? null : columnsRequest(by, { from: period.from, to: period.to }, period.ctx.calendar);
   const cmp = pickRangeComparisons(q, period.picked, period.ctx, ["previous_period"]);
   const compared = by === "total" ? cmp.periods : [];
   const diff = pickDiff(q, "pct");
-  const basis = cash ? { basis: "cash" as const } : {};
+  const basis = { basis: cash ? ("cash" as const) : ("accrual" as const) };
   // The Filter: one class and one location of the company's own.
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
-  const [results, settings, columns] = await Promise.all([
+  const [results, columns] = await Promise.all([
     Promise.all([{ from: period.from, to: period.to }, ...compared].map((p) => getProfitAndLoss({ from: p.from, to: p.to, ...basis, ...dims }))),
-    getCompanySettings(),
     split ? getProfitAndLossColumns({ from: period.from, to: period.to, by: split.by, ...(split.starts ? { starts: split.starts } : {}), ...dims }) : Promise.resolve(null),
   ]);
   const shown = { ...(by !== "total" ? { by } : {}), ...(pct ? { pct: "1" } : {}), ...compareQuery(cmp.slots, diff), ...dims };
   const link = (o: { cash?: boolean }) =>
-    `/reports?${new URLSearchParams({ ...periodQuery(period.picked), ...((o.cash ?? cash) ? { basis: "cash" } : {}), ...shown })}`;
+    `/reports?${new URLSearchParams({ ...periodQuery(period.picked), basis: (o.cash ?? cash) ? "cash" : "accrual", ...shown })}`;
   const currency = settings.base_currency;
   const t = results[0].totals;
   const lines = profitAndLossLines(results);
@@ -66,7 +67,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   return (
     <>
       <PageTitle title="Profit and loss"
-        actions={<ExportLink report="profit-and-loss" params={{ ...exportPeriod(period.picked), ...shown, ...(cash ? { basis: "cash" } : {}) }} />} />
+        actions={<ExportLink report="profit-and-loss" params={{ ...exportPeriod(period.picked), ...shown, ...basis }} />} />
       <DateRangeFilter picked={period.picked} keep={q} fields={["by", "pct", "compare", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
         <DimensionFilter choices={choices} dims={dims} />
         <div>
@@ -96,7 +97,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
               extra={pct ? { header: "% of income", value: (l) => (l.values[0] === null ? "—" : percentOf(l.values[0], t.income.current)) } : undefined} />
           </>}
           <p className="mt-3 text-[13px] text-muted">Read from the ledger. A closed year still shows the profit it made: closing entries are left out.{by !== "total" ? " Columns are on the accrual basis." : ""}</p>
-          <ReportFooter basis={cash && by === "total" ? "cash" : undefined} currency={currency} />
+          <ReportFooter basis={cash ? "cash" : "accrual"} currency={currency} />
         </Card>
         <aside className="flex min-w-0 flex-[1_1_240px] flex-col gap-4">
           <Card><div className="text-[13px] text-muted">Gross margin</div><div className="num mt-1.5 text-[26px] font-semibold">{margin(t.gross_profit.current, t.income.current)}</div></Card>

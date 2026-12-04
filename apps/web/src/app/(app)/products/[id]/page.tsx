@@ -2,9 +2,10 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
 import { pickTab, type PageTab } from "@/lib/tabs";
-import { getItem, getItemAccounts, getItemAssembly, getItems, getSupplierChoices, getWarehouses, getDateFormatter } from "@/lib/data";
+import { getBins, getItem, getItemAccounts, getItemAssembly, getItems, getSupplierChoices, getWarehouses, getDateFormatter } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { AdjustStock, ItemForm } from "../ItemForms";
+import { parse } from "@/lib/decimal";
+import { AdjustStock, ArchiveItem, ItemForm } from "../ItemForms";
 import { ItemUnits } from "./ItemUnits";
 import { BundleParts } from "./BundleParts";
 import { AssemblyPanel } from "./AssemblyPanel";
@@ -28,6 +29,10 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pro
   if (!item) notFound();
   const accounts = await getItemAccounts([item.income_account_id, item.expense_account_id]);
   const stock = item.type === "inventory";
+  // 098: the bins (Bins page) it is kept in, by warehouse: what a count by bin uses.
+  const bins = stock ? await getBins() : null;
+  const binIn = new Map((bins?.data ?? []).filter((b) => b.is_active && b.items.some((i) => i.id === item.id)).map((b) => [b.warehouse_id, b.code]));
+  const onHand = (item.balances ?? []).some((b) => parse(b.quantity) !== 0n);
   const choices = item.type === "bundle" ? (await getItems({})).data.filter((i) => i.type !== "bundle" && i.id !== item.id) : [];
   // 087: a stock item counted without batches may be assembled from other stock items.
   const assembled = stock && (item.tracking ?? "none") === "none";
@@ -48,7 +53,8 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pro
   return (
     <>
       <PageTitle crumbs={<>Product or service</>}
-        title={<>{item.name} {!item.is_active && <Pill>Archived</Pill>}</>} />
+        title={<>{item.name} {!item.is_active && <Pill>Archived</Pill>}</>}
+        actions={item.can?.edit ? <ArchiveItem item={item} onHand={onHand} /> : undefined} />
       <PageTabs label="This item" path={`/products/${encodeURIComponent(item.id)}`} query={q} tabs={tabs} open={tab} />
       <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
         {tab === "details" && (
@@ -68,15 +74,27 @@ export default async function ItemPage({ params, searchParams }: PageProps<"/pro
                 {item.balances!.map((b) => (
                   <li key={b.warehouse.id} className="flex justify-between gap-2 border-t border-line py-1.5">
                     <Link href={`/inventory/bin-card?item=${encodeURIComponent(item.id)}&warehouse=${encodeURIComponent(b.warehouse.id)}`} className="hover:underline">{b.warehouse.name}</Link>
-                    <span className="num">{b.bin && <span className="mr-2 text-[12px] text-muted">{b.bin}</span>}{formatAmount(b.quantity)} {item.unit} · {formatAmount(b.value)}</span>
+                    <span className="num">{binIn.has(b.warehouse.id) && <span className="mr-2 text-[12px] text-muted">Bin {binIn.get(b.warehouse.id)}</span>}{formatAmount(b.quantity)} {item.unit} · {formatAmount(b.value)}</span>
                   </li>
                 ))}
               </ul>
             )}
+            {bins && (
+              <p className="mt-3 border-t border-line pt-3 text-[13px]">
+                <span className="font-bold">Bins: </span>
+                {binIn.size === 0 ? <span className="text-muted">none yet. </span>
+                  : <span>{[...binIn].map(([w, code]) => `${code} (${warehouses.find((x) => x.id === w)?.name ?? ""})`).join(", ")}. </span>}
+                <Link href="/inventory/bins" className="font-semibold text-brand hover:underline">{binIn.size === 0 ? "Give it a bin" : "Change"}</Link>
+                <span className="text-muted"> on the Bins page, where stock is counted one bin at a time.</span>
+              </p>
+            )}
             {item.can?.edit && warehouses.length > 0 && (
               <BinLocations itemId={item.id} warehouses={warehouses.filter((w) => w.is_active).map((w) => ({ id: w.id, name: w.name }))} locations={item.locations ?? []} />
             )}
-            {item.can?.adjust && warehouses.length > 0 && (
+            {item.can?.adjust && !item.is_active && (item.balances ?? []).length > 0 && (
+              <p className="mt-5 border-t border-line pt-4 text-[13px] text-muted">Archived: restore it to adjust its stock.</p>
+            )}
+            {item.can?.adjust && item.is_active && warehouses.length > 0 && (
               <div className="mt-5 border-t border-line pt-4">
                 <h3 className="mb-2 text-[14px] font-bold">Adjust stock</h3>
                 <AdjustStock item={item} warehouses={warehouses.filter((w) => w.is_active)} />

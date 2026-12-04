@@ -38,6 +38,19 @@ final class InvoicePdf
         return (string) $dompdf->output();
     }
 
+    /**
+     * What the document is called on paper: a credit note, or (120) a tax invoice when the company is registered for
+     * VAT on its date, else an invoice. The PDF and the printed page (the invoice's "title") say the same.
+     */
+    public static function title(Company $company, Document $invoice): string
+    {
+        if ($invoice->type === 'credit_note') {
+            return 'Credit note';
+        }
+
+        return \App\Domain\Tax\VatRegistration::on($company, $invoice->issue_date->format('Y-m-d')) ? 'Tax invoice' : 'Invoice';
+    }
+
     public function html(Company $company, Document $invoice): string
     {
         $invoice->loadMissing(['lines', 'contact:id,name,tax_id', 'einvoiceSubmissions']);
@@ -45,7 +58,7 @@ final class InvoicePdf
         $money = fn ($v) => number_format((float) $v, 2);
         // 120: a company registered for VAT on the invoice's date issues a tax invoice, with its VAT registration number.
         $vat = \App\Domain\Tax\VatRegistration::on($company, $invoice->issue_date->format('Y-m-d'));
-        $title = $invoice->type === 'credit_note' ? 'Credit note' : ($vat ? 'Tax invoice' : 'Invoice');
+        $title = self::title($company, $invoice);
         $registration = implode(' · ', array_filter([$company->tin ? 'TIN ' . $e($company->tin) : null, $vat && $company->vat_number ? 'VAT ' . $e($company->vat_number) : null]));
         $address = implode(', ', array_filter([$company->address_line1 ?? null, $company->address_line2 ?? null, $company->city ?? null]));
         $contactLine = implode(' · ', array_filter([$company->phone ?? null, $company->email ?? null]));

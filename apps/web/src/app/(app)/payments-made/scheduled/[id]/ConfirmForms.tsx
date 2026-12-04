@@ -6,7 +6,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { WithholdingAdvice } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
-import { paymentTotals, suggestedWithholding, withholdingBasis } from "@/lib/payments";
+import { paymentTotals, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { cancelScheduledPayment, confirmScheduledPayment } from "../actions";
 
 /**
@@ -16,11 +16,12 @@ import { cancelScheduledPayment, confirmScheduledPayment } from "../actions";
  */
 export function ConfirmForm({ id, planned, currency, baseCurrency, method, today, bills, advice, throughBase = false }: {
   id: string; planned: string; currency: string; baseCurrency: string; method: string; today: string; throughBase?: boolean;
-  bills: { amount: string; subtotal: string; total: string }[]; advice: WithholdingAdvice | null;
+  bills: { amount: string; subtotal: string; goods_subtotal?: string; total: string }[]; advice: WithholdingAdvice | null;
 }) {
   const [state, action, pending] = useActionState(confirmScheduledPayment, undefined);
+  // Goods and services of what is paid, before VAT, each against its own threshold (lib/payments.ts).
   const basis = withholdingBasis(bills.map((b) => b.amount), bills);
-  const suggestion = advice?.applies ? suggestedWithholding(advice.rate, basis, advice.services_above) : "";
+  const suggestion = advice?.applies ? suggestedWithholding(advice, basis) : "";
   const [withholding, setWithholding] = useState(suggestion);
   const leaves = paymentTotals(planned, "0", [withholding || "0"]).credit;
   const bad = (name: string) => Boolean(state?.fields?.[name]);
@@ -49,7 +50,7 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
               value={withholding} onChange={(e) => setWithholding(e.target.value)} aria-describedby="withholding-hint"
               disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
             <p id="withholding-hint" className="mt-1.5 text-[13px] text-muted">
-              {advice?.applies ? `${advice.code}: ${+(Number(advice.rate) * 100).toFixed(2)}% of the price before VAT${suggestion ? `, suggested ${formatAmount(suggestion)}` : ", below the threshold"}` : advice?.note}
+              {advice?.applies ? withholdingHint(advice, basis) : advice?.note}
             </p>
           </div>
           <div>

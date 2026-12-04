@@ -64,6 +64,9 @@ final class ResolveCompany
                     ? 'Set up an authenticator app to work in this company: it asks everyone to use one.'
                     : 'Set up an authenticator app to work in this company: it is required for owners and admins.',
                 'type' => 'MfaEnrolmentRequired',
+                // Which rule asks for it, so the screen can say why (owners and admins, or everyone): the company's
+                // own choice, which every active member may read in its settings anyway.
+                'policy' => $policy,
             ], 403);
         }
 

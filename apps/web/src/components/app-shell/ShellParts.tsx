@@ -17,7 +17,7 @@ export async function PrintedCompany() {
  * list of companies drops down over the page.
  */
 export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "bar" }) {
-  const { companyName, companyNote, companies, companyId, organisationId, demo } = await getShellContext();
+  const { companyName, companyNote, companies, companyId, organisationId, demo, demoSession } = await getShellContext();
   const others = companies.filter((c) => c.id !== companyId && !c.archived);
   const archived = companies.filter((c) => c.id !== companyId && c.archived);
   const bar = variant === "bar";
@@ -69,7 +69,13 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
             ))}
           </details>
         )}
-        {!demo && (
+        {/* A shared demo account adds no company (the API refuses it): said, rather than offered and then refused. */}
+        {demoSession && (
+          <p className={`px-2 py-1.5 text-[12.5px] ${bar ? "mt-1 border-t border-line-soft pt-2 text-muted" : "text-[#a9bdb7]"}`}>
+            Adding a company needs your own account: the demo is shared.
+          </p>
+        )}
+        {!demo && !demoSession && (
           <Link
             href={organisationId ? `/onboarding?organisation=${encodeURIComponent(organisationId)}` : "/onboarding"}
             className={`block rounded-md px-2 py-1.5 text-sm font-semibold ${bar ? "mt-1 border-t border-line-soft pt-2 text-brand hover:bg-canvas" : "text-mint hover:bg-side"}`}
@@ -105,6 +111,8 @@ export async function UserMenu() {
         <Link href="/security" className="mt-1 block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Sign-in security</Link>
         <Link href="/settings" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Company settings</Link>
         <Link href="/guide" target="_blank" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">User guide</Link>
+        {/* The guide, who can help, and the support address when this deployment set one (src/lib/support.ts). */}
+        <Link href="/help" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Help and support</Link>
         {!demo && (
           <form action={signOut} data-signout="">
             <button type="submit" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold text-bad hover:bg-bad-tint">

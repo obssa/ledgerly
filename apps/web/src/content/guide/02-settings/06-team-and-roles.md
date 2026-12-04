@@ -103,7 +103,8 @@ else do it, give them the accountant or bookkeeper role, or a custom role with *
 change is kept in the history)** ticked.
 
 Every edit keeps the earlier version and records who made it, when and why. Once the books are closed for a period, only
-owners and admins can change anything in it.
+owners and admins can still edit or void the invoices and bills dated in it. See
+[Close the books](guide:accounting/close-the-books#what-can-still-change-in-a-closed-period).
 
 ## Choose who needs an authenticator app
 

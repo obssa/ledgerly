@@ -39,7 +39,10 @@ export function FileReturn({ kind, from, to }: { kind: TaxKind; from: string; to
   );
 }
 
-/** Settle a filed return: VAT payable against VAT receivable, and the rest paid from a bank, wallet or cash account. */
+/**
+ * Settle a filed return: VAT payable against VAT receivable (its input VAT and any credit brought forward), and the rest
+ * paid from a bank, wallet or cash account. `due` is what is owed after the credit.
+ */
 export function SettleReturn({ id, periodEnd, due, banks }: { id: string; periodEnd: string; due: string; banks: BankAccount[] }) {
   const [state, action, pending] = useActionState(settleTaxReturn, undefined);
   const today = todayIn();
@@ -59,7 +62,7 @@ export function SettleReturn({ id, periodEnd, due, banks }: { id: string; period
             </select>
           </div>
         )}
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Settling…" : paying ? `Record payment of ${due}` : "Set the input VAT against it"}</button>
+        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Settling…" : paying ? `Record payment of ${due}` : "Set the input VAT and any credit against it"}</button>
       </div>
     </ActionForm>
   );

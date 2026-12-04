@@ -213,7 +213,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
         <FiscalStartFields calendars={settings.options.calendars} defaultCalendar={settings.calendar} defaultMonth={settings.fiscal_year_start_month}
           calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} calendarRequired monthRequired today={today} />
         {field("conversion_date", "Conversion date", { type: "date", hint: "Last bank statement date before Evenbooks" })}
-        <Select name="accounting_basis" label="Reports default to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
+        <Select name="accounting_basis" label="Profit and loss defaults to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
           <option value="accrual">Accrual basis</option>
           <option value="cash">Cash basis (a view of the same books)</option>
         </Select>

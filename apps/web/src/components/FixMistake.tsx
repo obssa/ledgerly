@@ -105,9 +105,14 @@ export function FixMistake({ kind, doc }: { kind: "invoice" | "bill" | "supplier
             For part of it (goods returned, a discount agreed later), or when it has been paid. The {noun} stays as it was; the {creditWord} reduces what is owed.
           </Option>
         )}
-        {(draft || doc.status === "posted") && doc.can.void && (
+        {(doc.status === "draft" || doc.status === "posted") && doc.can.void && (
           <Option title={`Void the whole ${noun}`}>
             When it should never have existed and nothing is paid on it: use Void with a reason. It no longer counts in the books; its number is kept.
+          </Option>
+        )}
+        {doc.status === "awaiting_approval" && doc.can.void && (
+          <Option title={`Void the whole ${noun}`}>
+            It is waiting for approval: whoever approves rejects it back to draft first, then it can be voided with a reason.
           </Option>
         )}
         {kind === "invoice" && ["posted", "part_paid"].includes(doc.status) && (

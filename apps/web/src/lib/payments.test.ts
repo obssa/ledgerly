@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocateOldestFirst, paymentBody, paymentTotals, settleProblem as problemOf, suggestedWithholding, withholdingBasis } from "./payments";
+import { allocateOldestFirst, paymentBody, paymentTotals, settleProblem as problemOf, suggestedWithholding, withholdingBasis, withholdingHint, withholdingRate } from "./payments";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -36,17 +36,46 @@ describe("paymentTotals", () => {
 });
 
 describe("withholding on a payment made", () => {
-  it("is worked out on the pre-VAT share of what is paid on each bill", () => {
+  it("is worked out on the pre-VAT share of what is paid on each bill, as goods and services", () => {
     // 23,000.00 bill of which 20,000.00 before VAT; paying all of it, and half of a 1,150.00 bill (1,000.00 before VAT).
-    expect(withholdingBasis(["23000", "575"], [{ subtotal: "20000.00", total: "23000.00" }, { subtotal: "1000.00", total: "1150.00" }])).toBe("20500.00");
-    expect(withholdingBasis(["", "0"], [{ subtotal: "100.00", total: "115.00" }, { subtotal: "1.00", total: "0.00" }])).toBe("0.00");
+    expect(withholdingBasis(["23000", "575"], [{ subtotal: "20000.00", total: "23000.00" }, { subtotal: "1000.00", total: "1150.00" }]))
+      .toEqual({ goods: "0.00", services: "20500.00" });
+    expect(withholdingBasis(["", "0"], [{ subtotal: "100.00", total: "115.00" }, { subtotal: "1.00", total: "0.00" }])).toEqual({ goods: "0.00", services: "0.00" });
+    // 22,000.00 + VAT = 25,300.00, 17,000.00 of it goods; 10,000.00 paid: 8,695.65 before VAT, 6,719.36 goods (as the API's WithholdingBase).
+    expect(withholdingBasis(["10000"], [{ subtotal: "22000.00", goods_subtotal: "17000.00", total: "25300.00" }])).toEqual({ goods: "6719.36", services: "1976.29" });
   });
 
-  it("is suggested only above the threshold, at the rate, half-cents up", () => {
-    expect(suggestedWithholding("0.030000", "20500.00", "10000.00")).toBe("615.00");
-    expect(suggestedWithholding("0.03", "10000.00", "10000.00")).toBe("");
-    expect(suggestedWithholding("0.03", "10000.50", "10000.00")).toBe("300.02");
-    expect(suggestedWithholding(null, "50000.00", "10000.00")).toBe("");
+  const ET = { rate: "0.030000", goods_above: "20000.00", services_above: "10000.00" };
+
+  it("holds goods and services each against its own threshold, at the rate, half-cents up", () => {
+    expect(suggestedWithholding(ET, { goods: "0.00", services: "20500.00" })).toBe("615.00");
+    expect(suggestedWithholding(ET, { goods: "0.00", services: "10000.00" })).toBe("");
+    expect(suggestedWithholding(ET, { goods: "0.00", services: "10000.50" })).toBe("300.02");
+    // Goods between the two thresholds: nothing (the services threshold does not apply to them).
+    expect(suggestedWithholding(ET, { goods: "15000.00", services: "0.00" })).toBe("");
+    expect(suggestedWithholding(ET, { goods: "20000.01", services: "0.00" })).toBe("600.00");
+    // Mixed: only the part above its own threshold is withheld on.
+    expect(suggestedWithholding(ET, { goods: "15000.00", services: "12000.00" })).toBe("360.00");
+    expect(suggestedWithholding(ET, { goods: "25000.00", services: "4000.00" })).toBe("750.00");
+    expect(suggestedWithholding(ET, { goods: "25000.00", services: "12000.00" })).toBe("1110.00");
+    expect(suggestedWithholding({ ...ET, rate: null }, { goods: "50000.00", services: "50000.00" })).toBe("");
+    expect(suggestedWithholding({ ...ET, goods_above: null }, { goods: "50000.00", services: "0.00" })).toBe("");
+  });
+
+  it("shows the rate of the tax withheld over its base before VAT", () => {
+    const p = (v: string) => BigInt(v.replace(".", ""));
+    expect(withholdingRate(p("600.00"), p("20000.00"))).toBe("3");     // the base before VAT: the rate applied
+    expect(withholdingRate(p("600.00"), p("23000.00"))).toBe("2.61");  // what the certificate showed on the total with VAT
+    expect(withholdingRate(p("399.13"), p("13304.34"))).toBe("3");
+    expect(withholdingRate(p("75.00"), p("1000.00"))).toBe("7.5");
+    expect(withholdingRate(p("10.00"), p("0.00"))).toBe("0");
+  });
+
+  it("says what the payment is and what is suggested", () => {
+    expect(withholdingHint({ ...ET, code: "WHT3" }, { goods: "15000.00", services: "0.00" }))
+      .toBe("WHT3: 3% of the price before VAT. This payment: goods 15,000.00, services 0.00; within the thresholds, nothing to withhold.");
+    expect(withholdingHint({ ...ET, code: "WHT3" }, { goods: "0.00", services: "20500.00" }))
+      .toBe("WHT3: 3% of the price before VAT. This payment: goods 0.00, services 20,500.00; suggested 615.00.");
   });
 });
 

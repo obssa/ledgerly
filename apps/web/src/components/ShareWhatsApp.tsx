@@ -9,7 +9,7 @@ import { shareOnWhatsApp, type ShareState } from "@/app/(app)/share-actions";
  * WhatsApp with the message written, to the customer's number when it is in international form. Nothing goes until the
  * sender presses send in WhatsApp.
  */
-export function ShareWhatsApp({ kind, id, phone, draft }: { kind: "invoice" | "quote"; id: string; phone: string | null; draft?: boolean }) {
+export function ShareWhatsApp({ kind, id, phone, draft, numbered = true }: { kind: "invoice" | "quote"; id: string; phone: string | null; draft?: boolean; numbered?: boolean }) {
   const [state, action, pending] = useActionState<ShareState | undefined, FormData>(shareOnWhatsApp, undefined);
   return (
     <div className="rounded-xl border border-line p-3">
@@ -28,7 +28,8 @@ export function ShareWhatsApp({ kind, id, phone, draft }: { kind: "invoice" | "q
           <input type="hidden" name="id" value={id} />
           <p className="text-[13px] text-muted">
             {phone ? <>To {phone}{phone.trim().startsWith("+") ? "" : " (not in international form, so you choose the chat)"}.</> : "The customer has no phone number: you choose the chat in WhatsApp."}
-            {draft ? " Sharing marks the quote as sent and numbers it." : ""}
+            {/* A draft is numbered when it is saved; only one saved before that takes its number now. */}
+            {draft ? ` Sharing marks the quote as sent${numbered ? "" : " and numbers it"}.` : ""}
           </p>
           <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Preparing…" : "Write the WhatsApp message"}</button>
         </ActionForm>

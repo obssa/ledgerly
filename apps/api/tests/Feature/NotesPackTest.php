@@ -29,7 +29,11 @@ final class NotesPackTest extends TestCase
         $post('Roaster bought on the bank loan', $code('1500'), $code('2500'), '120000');
         $post('Depreciation for November', $key('depreciation'), $code('1590'), '2000');
 
+        // With the profit and loss defaulting to the cash basis, the statements and their notes stay on the accrual basis.
+        $version = $this->getJson('/api/v1/company', $h)->json('version');
+        $this->putJson('/api/v1/company', ['version' => $version, 'accounting_basis' => 'cash'], $h)->assertOk();
         $n = $this->getJson('/api/v1/reports/notes?from=2026-11-12&to=2026-11-30', $h)->assertOk()
+            ->assertJsonPath('policies.basis', 'accrual')
             ->assertJsonPath('policies.framework', 'IFRS for SMEs')->assertJsonPath('currency', 'ETB')->json();
         $cost = $n['ppe']['cost'];
         $dep = $n['ppe']['depreciation'];

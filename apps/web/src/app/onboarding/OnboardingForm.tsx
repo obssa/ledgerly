@@ -98,7 +98,7 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
         <p role="alert" className="mb-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>
       )}
       {organisation && <input type="hidden" name="organisation_id" value={organisation} />}
-      <div className="text-[13px] font-bold text-muted">{organisation ? "Another company in your organisation" : "Step 2 of 6"}</div>
+      <div className="text-[13px] font-bold text-muted">{organisation ? "Another company in your organisation" : "Step 2 of 3"}</div>
       <h2 className="mb-6 mt-1.5 text-[26px] font-extrabold tracking-tight">{organisation ? "Add a company" : "Tell us about your business"}</h2>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-[18px]">

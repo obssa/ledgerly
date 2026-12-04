@@ -9,7 +9,10 @@ use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Ledger\Rounding;
+use App\Domain\Purchases\WithholdingBase;
 use App\Domain\Tenancy\Models\Company;
+use Brick\Math\BigDecimal;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -25,8 +28,12 @@ use Illuminate\Validation\ValidationException;
  *                withheld from the company (withholding receivable) is a credit against profit tax, not part of it.
  *
  * Filing records the return with its figures (039); its period is then locked for that tax's accounts. Settling posts
- * one entry: VAT payable against VAT receivable and the bank for what is due (a VAT credit carries forward), or
- * withholding payable against the bank.
+ * one entry: VAT payable against VAT receivable and the bank for what is due, or withholding payable against the bank.
+ *
+ * A VAT credit (input above output) carries forward: the next VAT return brings it forward and sets it against what it
+ * owes, and whatever is still left carries on to the one after. The credit stays in VAT receivable until a settlement
+ * sets it against VAT payable, so each settlement credits VAT receivable with all of the output it does not pay from
+ * the bank: its own input VAT and the credit brought forward, up to the output.
  */
 final class TaxReturns
 {
@@ -41,7 +48,7 @@ final class TaxReturns
 
     private const ACCOUNTS = ['vat' => ['vat_payable', 'vat_receivable'], 'withholding' => ['withholding_payable', 'withholding_receivable'], 'tot' => ['tot_payable', null]];
 
-    public function __construct(private readonly PostingService $posting)
+    public function __construct(private readonly PostingService $posting, private readonly WithholdingBase $withholdingBase)
     {
     }
 
@@ -102,10 +109,17 @@ final class TaxReturns
             ->selectRaw('sum(CASE WHEN l.account_id = ? THEN l.credit - l.debit ELSE 0 END)::numeric(20,2)::text AS output', [$payable])
             ->selectRaw('sum(CASE WHEN l.account_id = ? THEN l.debit - l.credit ELSE 0 END)::numeric(20,2)::text AS input', [$receivable])
             ->limit(500)->get();
+        // A VAT credit of an earlier return, set against this one: what is due is the net less it; what it does not use
+        // carries on to the next return.
+        [$brought, $broughtFrom] = $kind === 'vat' ? $this->creditBroughtForward($id, $from, $to, $base) : [Money::zero($base), null];
+        $owed = $output->minus($input)->minus($brought);
 
         return [
             'kind' => $kind, 'from' => $from, 'to' => $to, 'currency' => $base,
             'output_tax' => $output->toDecimalString(), 'input_tax' => $input->toDecimalString(), 'net' => $output->minus($input)->toDecimalString(),
+            'credit_brought_forward' => $brought->toDecimalString(), 'brought_forward_from' => $broughtFrom,
+            'due' => ($owed->isNegative() ? Money::zero($base) : $owed)->toDecimalString(),
+            'credit_carried_forward' => ($kind === 'vat' && $owed->isNegative() ? $owed->negated() : Money::zero($base))->toDecimalString(),
             ...$sides,
             'other' => [
                 'output' => $output->minus($documentsOutput)->toDecimalString(), 'input' => $input->minus($documentsInput)->toDecimalString(),
@@ -152,7 +166,10 @@ final class TaxReturns
         $base = $company->base_currency;
         $output = Money::of((string) $return->output_tax, $base);
         $input = Money::of((string) $return->input_tax, $base);
-        $due = $output->minus($input);
+        // The credit brought forward as filed (a return filed before credits carried forward has none).
+        $figures = json_decode((string) $return->figures, true, 512, JSON_THROW_ON_ERROR);
+        $brought = Money::of((string) ($return->kind === 'vat' ? ($figures['credit_brought_forward'] ?? '0') : '0'), $base);
+        $due = $output->minus($input)->minus($brought);
         [$payableKey, $receivableKey] = self::ACCOUNTS[$return->kind];
         if ($output->isZero() || $output->isNegative()) {
             throw ValidationException::withMessages(['date' => ['Nothing is due on this return: there is nothing to settle (a credit carries forward).']]);
@@ -169,9 +186,12 @@ final class TaxReturns
         $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1',
             "{$label} return {$return->period_start} to {$return->period_end} settled" . ($return->reference ? " ({$return->reference})" : ''), 'tax_settlement', $return->id);
         $draft->add(JournalLineDraft::debit(Account::system($payableKey)->getKey(), $output, null, "{$label} due for the period"));
-        if ($return->kind === 'vat' && ! $input->isZero()) {
-            $offset = $due->isNegative() ? $output : $input;   // a credit beyond the output stays receivable, carried forward
-            $draft->add(JournalLineDraft::credit(Account::system($receivableKey)->getKey(), $offset, null, 'Input VAT set against it'));
+        // VAT: what the bank does not pay is the input VAT and the credit brought forward, set against the output (never
+        // more than it); a credit beyond it stays receivable and carries forward to the next return.
+        $offset = $output->minus($paid);
+        if ($return->kind === 'vat' && ! $offset->isZero()) {
+            $draft->add(JournalLineDraft::credit(Account::system($receivableKey)->getKey(), $offset, null,
+                $brought->isZero() ? 'Input VAT set against it' : 'Input VAT and the credit brought forward set against it'));
         }
         if ($bank !== null) {
             $draft->add(JournalLineDraft::credit($bank->getKey(), $paid, null, "Paid to the tax authority"));
@@ -184,6 +204,36 @@ final class TaxReturns
 
             return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'paid' => $paid->toDecimalString()];
         });
+    }
+
+    /**
+     * The VAT credit an earlier return carries forward to the period: that of the last VAT return filed before it,
+     * unless a return filed for a later period already brought it forward (a credit is used once). A return filed
+     * before credits carried forward kept none in its figures: its own credit (input above output) is what it carries.
+     *
+     * @return array{0: Money, 1: ?array{id: string, period_start: string, period_end: string}}
+     */
+    private function creditBroughtForward(string $companyId, string $from, string $to, string $base): array
+    {
+        $previous = DB::table('tax_returns')->where(['company_id' => $companyId, 'kind' => 'vat'])->where('period_end', '<', $from)
+            ->orderByDesc('period_end')->first(['id', 'period_start', 'period_end', 'output_tax', 'input_tax', 'figures']);
+        if ($previous === null) {
+            return [Money::zero($base), null];
+        }
+        $figures = json_decode((string) $previous->figures, true, 512, JSON_THROW_ON_ERROR);
+        $carried = isset($figures['credit_carried_forward'])
+            ? Money::of((string) $figures['credit_carried_forward'], $base)
+            : Money::of((string) $previous->input_tax, $base)->minus(Money::of((string) $previous->output_tax, $base));
+        if ($carried->isZero() || $carried->isNegative()) {
+            return [Money::zero($base), null];
+        }
+        $taken = DB::table('tax_returns')->where(['company_id' => $companyId, 'kind' => 'vat'])->where('period_start', '>', $to)
+            ->where('figures->brought_forward_from->id', $previous->id)->exists();
+        if ($taken) {
+            return [Money::zero($base), null];
+        }
+
+        return [$carried, ['id' => $previous->id, 'period_start' => $previous->period_start, 'period_end' => $previous->period_end]];
     }
 
     /**
@@ -241,16 +291,23 @@ final class TaxReturns
         $rows = DB::table('payments as p')->leftJoin('contacts as c', 'c.id', '=', 'p.contact_id')
             ->where(['p.company_id' => $companyId, 'p.direction' => $direction === 'in' ? 'in' : 'out', 'p.status' => 'posted'])->where('p.withholding', '>', 0)
             ->whereBetween('p.payment_date', [$from, $to])->orderBy('p.payment_date')
-            ->select('p.id', 'p.payment_date', 'p.reference', 'p.withholding_certificate', 'c.name as contact', 'c.tax_id', 'p.journal_entry_id')
+            ->select('p.id', 'p.payment_date', 'p.reference', 'p.withholding_certificate', 'c.name as contact', 'c.tax_id', 'p.journal_entry_id', 'p.fx_rate')
             ->selectRaw('round((p.amount + p.withholding) * p.fx_rate, 2)::numeric(20,2)::text AS gross')
             ->selectRaw('round(p.withholding * p.fx_rate, 2)::numeric(20,2)::text AS withheld')
             ->limit(2000)->get();
-        $sum = fn (string $col) => $rows->reduce(fn ($t, $r) => $t->plus((string) $r->{$col}), \Brick\Math\BigDecimal::zero())->toScale(2)->__toString();
+        // What the tax was withheld on: the price before VAT of what was paid (WithholdingBase), in the company's currency.
+        $bases = $this->withholdingBase->ofPayments($companyId, $rows->pluck('id')->all());
+        foreach ($rows as $r) {
+            $r->base = isset($bases[$r->id])
+                ? (string) BigDecimal::of($bases[$r->id]['base'])->multipliedBy((string) $r->fx_rate)->toScale(2, Rounding::halfUp())
+                : (string) $r->gross;
+        }
+        $sum = fn (string $col) => $rows->reduce(fn ($t, $r) => $t->plus((string) $r->{$col}), BigDecimal::zero())->toScale(2)->__toString();
 
         return [
             'payments' => $rows->map(fn ($p) => ['id' => $p->id, 'date' => $p->payment_date, 'contact' => $p->contact, 'tax_id' => $p->tax_id,
-                'reference' => $p->reference, 'certificate' => $p->withholding_certificate, 'gross' => $p->gross, 'withheld' => $p->withheld])->values()->all(),
-            'gross' => $sum('gross'), 'tax' => $sum('withheld'),
+                'reference' => $p->reference, 'certificate' => $p->withholding_certificate, 'gross' => $p->gross, 'base' => $p->base, 'withheld' => $p->withheld])->values()->all(),
+            'gross' => $sum('gross'), 'base' => $sum('base'), 'tax' => $sum('withheld'),
             'entries' => $rows->pluck('journal_entry_id')->filter()->values()->all(),
         ];
     }

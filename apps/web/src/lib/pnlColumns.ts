@@ -9,6 +9,14 @@ export type DisplayBy = (typeof DISPLAY_BY)[number][0];
 export const pickDisplayBy = (v: unknown): DisplayBy => (DISPLAY_BY.some(([k]) => k === v) ? (v as DisplayBy) : "total");
 
 /**
+ * The basis of the profit and loss: the one asked for (basis=accrual or basis=cash), else the company's "Profit and
+ * loss defaults to" setting, else accrual. The page, its export and its footer all take it from here, so the figures
+ * and the label always agree.
+ */
+export const pickBasis = (asked: unknown, companyDefault: string | null | undefined): "accrual" | "cash" =>
+  asked === "cash" || asked === "accrual" ? asked : companyDefault === "cash" ? "cash" : "accrual";
+
+/**
  * What to ask the API for: the grouping, and for a period grouping the first day of each column with its header in
  * the company's calendar. null when there would be more than 60 columns (a shorter period, or longer columns).
  */

@@ -29,7 +29,7 @@ Everyone else can read the page.
 | **Calendar** | Gregorian or, for an Ethiopian company, the Ethiopian calendar (E.C.). |
 | **Fiscal year starts in** | The first month of your financial year. **Fiscal year now** under it shows the year this gives. |
 | **Conversion date** | The last bank statement date before Evenbooks. Opening balances are entered as at this date. |
-| **Reports default to** | **Accrual basis** (income and costs when invoiced or billed), or **Cash basis (a view of the same books)** (when the money moved). |
+| **Profit and loss defaults to** | **Accrual basis** (income and costs when invoiced or billed), or **Cash basis (a view of the same books)** (when the money moved). The profit and loss opens on this basis, and its footer and exports say so; you can switch it on the report. The other statements are always on the accrual basis. |
 
 The label at the top of the **Books** card tells you whether you can still change the first four:
 
@@ -71,10 +71,11 @@ remind them. It is on unless you turn it off. See
 
 The box under the fields explains what your choice does. Under **What VAT registration turns on**:
 
-- Sales forms offer the VAT rates (standard, zero-rated, exempt) and charge VAT from the registration date.
+- Sales forms offer the VAT rates (standard, zero-rated, exempt) and charge VAT from the registration date. A customer
+  marked **Exempt from VAT** has new lines start on the exempt rate.
 - The VAT on bills and expenses is reclaimed as input VAT, instead of staying in their cost.
 - VAT returns, the filing calendar and reminders appear in the **Tax centre**.
-- Invoices print as a **Tax invoice** with the VAT registration number.
+- Invoices print as a **Tax invoice** with the VAT registration number, on the PDF and when printed from the page.
 
 When the company is **Not registered for VAT**, sales carry no VAT, the VAT paid on bills and expenses is part of their
 cost, there are no VAT returns, and invoices print as **Invoice**. Withholding tax is not affected either way.
@@ -108,7 +109,10 @@ opens, the framework (IFRS for SMEs) and the country.
 
 ## Closed periods
 
-Closing a period locks it: nothing can be posted, edited or voided on or before the lock date.
+Closing a period locks it: nothing new can be posted on or before the lock date. An owner or admin can still edit a
+posted invoice, credit note or bill dated in a closed period, and void a posted document, giving a reason each time; a
+void is booked on the first open day. Payments and journals are corrected with a reversal dated after the lock date.
+See [What can still change in a closed period](guide:accounting/close-the-books#what-can-still-change-in-a-closed-period).
 
 1. In **Closed periods**, enter the last day to lock in **Close the books up to**, for example 30 Nov 2026.
 2. Click **Save lock date**.

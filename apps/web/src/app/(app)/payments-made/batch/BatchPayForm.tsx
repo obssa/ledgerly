@@ -5,18 +5,28 @@ import { DateInput } from "@/components/DateInput";
 import { Dt } from "@/components/Dt";
 
 import { useActionState, useMemo, useState } from "react";
-import type { Bill } from "@/lib/api";
+import type { Bill, WithholdingAdvice } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/format";
+import { suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBatch } from "../actions";
 
 const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other" };
 
-/** The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number. */
-export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; accounts: { id: string; code: string; name: string; subtype?: string }[]; currency: string }) {
+/**
+ * The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number.
+ * The withholding is suggested per supplier as on a single payment (lib/payments.ts) until something else is typed.
+ */
+export function BatchPayForm({ bills, accounts, currency, advice = {} }: {
+  bills: Bill[]; accounts: { id: string; code: string; name: string; subtype?: string }[]; currency: string;
+  /** The country's withholding rule for each supplier, by id. */
+  advice?: Record<string, WithholdingAdvice | null>;
+}) {
   const [state, action, pending] = useActionState(payBatch, undefined);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  // Tax withheld as typed, per supplier; until then, the suggestion.
+  const [withheld, setWithheld] = useState<Record<string, string>>({});
   const today = todayIn();
   const suppliers = useMemo(() => {
     const by = new Map<string, { id: string; name: string; bills: Bill[] }>();
@@ -82,10 +92,9 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
             </tbody>
           </table>
           </div>
-          <div className="mt-2 flex flex-wrap items-end gap-2">
-            <div><label className="field-label" htmlFor={`wh-${s.id}`}>Tax withheld</label><input className="field num w-[120px]" id={`wh-${s.id}`} name={`wh.${s.id}`} inputMode="decimal" /></div>
-            <div><label className="field-label" htmlFor={`whcert-${s.id}`}>Withholding receipt</label><input className="field w-[160px]" id={`whcert-${s.id}`} name={`whcert.${s.id}`} maxLength={60} /></div>
-          </div>
+          <SupplierWithholding supplierId={s.id} advice={advice[s.id] ?? null} typed={withheld[s.id]}
+            onType={(v) => setWithheld((w) => ({ ...w, [s.id]: v }))}
+            paid={s.bills.map((b) => (ticked.has(b.id) ? (amounts[b.id] ?? "").replace(/[,\s]/g, "") || b.amount_due : ""))} bills={s.bills} />
         </fieldset>
       ))}
 
@@ -96,5 +105,32 @@ export function BatchPayForm({ bills, accounts, currency }: { bills: Bill[]; acc
         </div>
       )}
     </ActionForm>
+  );
+}
+
+/**
+ * One supplier's tax withheld and receipt number. What is paid on their ticked bills, before VAT, as goods and services,
+ * gives the suggestion (the same as on a single payment); it fills the field until something else is typed there.
+ */
+function SupplierWithholding({ supplierId, advice, typed, onType, paid, bills }: {
+  supplierId: string; advice: WithholdingAdvice | null; typed: string | undefined; onType: (v: string) => void; paid: string[]; bills: Bill[];
+}) {
+  const basis = withholdingBasis(paid, bills);
+  const suggestion = advice?.applies ? suggestedWithholding(advice, basis) : "";
+  const exempt = advice !== null && !advice.applies && advice.note.startsWith("Exempt");
+  const anyPaid = paid.some((p) => p !== "");
+  const hint = advice?.applies ? (anyPaid ? withholdingHint(advice, basis) : null) : advice?.note;
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <div>
+          <label className="field-label" htmlFor={`wh-${supplierId}`}>Tax withheld</label>
+          <input className="field num w-[120px]" id={`wh-${supplierId}`} name={`wh.${supplierId}`} inputMode="decimal" disabled={exempt}
+            value={exempt ? "" : typed ?? suggestion} onChange={(e) => onType(e.target.value)} aria-describedby={hint ? `wh-hint-${supplierId}` : undefined} />
+        </div>
+        <div><label className="field-label" htmlFor={`whcert-${supplierId}`}>Withholding receipt</label><input className="field w-[160px]" id={`whcert-${supplierId}`} name={`whcert.${supplierId}`} maxLength={60} /></div>
+      </div>
+      {hint && <p id={`wh-hint-${supplierId}`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
+    </div>
   );
 }

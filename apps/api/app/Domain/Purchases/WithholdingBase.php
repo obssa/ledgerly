@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Purchases;
+
+use App\Domain\Ledger\Rounding;
+use Brick\Math\BigDecimal;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What withholding tax is worked out on: the price before VAT, split into goods and services, because a country pack
+ * may set a different threshold for each (Ethiopia: goods above ETB 20,000, services above ETB 10,000).
+ *
+ * A bill line is goods when its product is one (stock, non-stock or a bundle), or, with no product, when it goes to
+ * stock, cost of sales or a fixed asset. Every other line (a service product, an expense category) is a service.
+ *
+ * For a payment, each bill's share is what was paid on it times the bill's subtotal (or goods part) over its total,
+ * cut to the cent, as the payment forms suggest it (apps/web/src/lib/payments.ts withholdingBasis). An advance (paid
+ * and on no bill) has no VAT to take out: it counts in full, as a service.
+ */
+final class WithholdingBase
+{
+    public const GOODS_ITEM_TYPES = ['inventory', 'non_inventory', 'bundle'];
+
+    public const GOODS_ACCOUNT_SUBTYPES = ['inventory', 'cogs', 'fixed_asset'];
+
+    /**
+     * The goods part of each document's subtotal, in the document's currency.
+     *
+     * @param list<string> $documentIds the company's own (already loaded through a company-scoped query)
+     * @return array<string, string> document id => goods subtotal ("0.00" when it has no goods)
+     */
+    public function goodsSubtotals(string $companyId, array $documentIds): array
+    {
+        if ($documentIds === []) {
+            return [];
+        }
+        $goods = DB::table('document_lines as dl')
+            ->leftJoin('items as i', fn ($j) => $j->on('i.company_id', '=', 'dl.company_id')->on('i.id', '=', 'dl.item_id'))
+            ->join('accounts as a', fn ($j) => $j->on('a.company_id', '=', 'dl.company_id')->on('a.id', '=', 'dl.account_id'))
+            ->where('dl.company_id', $companyId)->whereIn('dl.document_id', $documentIds)
+            ->where(fn ($q) => $q->whereIn('i.type', self::GOODS_ITEM_TYPES)
+                ->orWhere(fn ($q) => $q->whereNull('dl.item_id')->whereIn('a.subtype', self::GOODS_ACCOUNT_SUBTYPES)))
+            ->groupBy('dl.document_id')
+            ->select('dl.document_id')->selectRaw('sum(dl.line_subtotal)::numeric(20,2)::text AS goods')
+            ->pluck('goods', 'document_id')->all();
+
+        return array_map(fn (string $id) => (string) ($goods[$id] ?? '0.00'), array_combine($documentIds, $documentIds));
+    }
+
+    /**
+     * The base of each payment, in the payment's currency: before VAT, as goods and services.
+     *
+     * @param list<string> $paymentIds the company's own
+     * @return array<string, array{base: string, goods: string, services: string}>
+     */
+    public function ofPayments(string $companyId, array $paymentIds): array
+    {
+        if ($paymentIds === []) {
+            return [];
+        }
+        $payments = DB::table('payments')->where('company_id', $companyId)->whereIn('id', $paymentIds)->get(['id', 'amount', 'withholding'])->keyBy('id');
+        $allocations = DB::table('payment_allocations as pa')
+            ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'pa.company_id')->on('d.id', '=', 'pa.document_id'))
+            ->where('pa.company_id', $companyId)->whereIn('pa.payment_id', $paymentIds)
+            ->get(['pa.payment_id', 'pa.document_id', 'pa.amount', 'd.subtotal', 'd.total']);
+        $goodsOf = $this->goodsSubtotals($companyId, array_values(array_unique($allocations->pluck('document_id')->all())));
+
+        $out = [];
+        foreach ($payments as $id => $p) {
+            $base = BigDecimal::zero();
+            $goods = BigDecimal::zero();
+            $allocated = BigDecimal::zero();
+            foreach ($allocations->where('payment_id', $id) as $a) {
+                $allocated = $allocated->plus((string) $a->amount);
+                $total = BigDecimal::of((string) $a->total);
+                if (! $total->isPositive()) {
+                    continue;
+                }
+                $base = $base->plus(BigDecimal::of((string) $a->amount)->multipliedBy((string) $a->subtotal)->dividedBy($total, 2, Rounding::down()));
+                $goods = $goods->plus(BigDecimal::of((string) $a->amount)->multipliedBy($goodsOf[$a->document_id] ?? '0')->dividedBy($total, 2, Rounding::down()));
+            }
+            $advance = BigDecimal::of((string) $p->amount)->plus((string) ($p->withholding ?? '0'))->minus($allocated);
+            if ($advance->isPositive()) {
+                $base = $base->plus($advance);
+            }
+            $out[$id] = ['base' => (string) $base->toScale(2), 'goods' => (string) $goods->toScale(2), 'services' => (string) $base->minus($goods)->toScale(2)];
+        }
+
+        return $out;
+    }
+}

@@ -53,8 +53,8 @@ selling equipment (investing), and from loans and owners (financing).
 **Class.** A label you put on transactions to split your figures, for example by department or product line. See
 [Tracking](guide:settings/tracking).
 
-**Closed period.** Dates on or before the period lock. Nothing can be posted, edited or voided in them unless an owner
-or admin reopens the period.
+**Closed period.** Dates on or before the period lock. Nothing new can be posted in them. Only an owner or admin can
+still edit or void a posted document dated in them, giving a reason, or reopen the period.
 
 **Conversion date.** The day your books start in Evenbooks: the date of your last bank statement before you moved in.
 Your opening balances are at this date.
@@ -81,7 +81,7 @@ each month. See [Fixed assets](guide:accounting/fixed-assets).
 
 ## E
 
-**E-invoicing.** Registering each invoice with the tax authority's system. Marked **Soon** in Evenbooks. See
+**E-invoicing.** Registering each invoice with the tax authority's system. In Evenbooks, posting queues each invoice for it; the connection waits on the tax authority. See
 [E-invoicing](guide:tax/e-invoicing).
 
 **Equity.** What the business is worth to its owners: what they put in, plus the profits kept in the business.

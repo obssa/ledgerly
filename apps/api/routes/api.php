@@ -192,9 +192,11 @@ Route::prefix('v1')->group(function () {
                 }
                 Route::post('sales-orders/{salesOrder}/email', [QuoteController::class, 'email']);
                 Route::post('journal-entries/{entry}/attachments', [AttachmentController::class, 'storeJournal']);   // 086
+                // The company kept, read-only. Not by a shared demo account: one visitor would close the demo for all
+                // (the demo's owner has Start fresh instead, below).
+                Route::post('company/archive', [CompanySettingsController::class, 'archive']);
             });
             Route::put('company', [CompanySettingsController::class, 'update']);
-            Route::post('company/archive', [CompanySettingsController::class, 'archive']);   // the company kept, read-only
             Route::post('demo/start-fresh', [\App\Http\Controllers\DemoBooksController::class, 'startFresh']);   // 101: the demo's owner only
             Route::post('demo/fill', [\App\Http\Controllers\DemoBooksController::class, 'fill']);
             Route::put('company/period-lock', [CompanySettingsController::class, 'periodLock']);

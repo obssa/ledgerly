@@ -34,7 +34,7 @@ To see the period alone, open **Compare with**, choose **No comparison** and cli
 | **Display columns by** | **Total only** (one column), or a column per **Months**, **Quarters** or **Years**, or per **Customers and suppliers**, **Locations**, **Classes** or **Projects**. Up to 60 columns. |
 | **% of income** | Adds a column with each line as a share of income. |
 | **Compare with** | Up to three other periods, with change columns. Only with **Total only**. |
-| **Accrual** / **Cash basis** | When income and expenses count. Only with **Total only**. |
+| **Accrual** / **Cash basis** | When income and expenses count. Only with **Total only**. It opens on the basis set in **Settings › Accounting**, **Profit and loss defaults to**. |
 
 A closed year still shows the profit it made: the closing entries are left out.
 

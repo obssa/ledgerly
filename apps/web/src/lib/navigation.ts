@@ -92,6 +92,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/accounts", label: "Chart of accounts", keywords: "coa gl codes" },
       { href: "/journal", label: "Journal entries", keywords: "manual journals gl" },
       { href: "/journal/recurring", label: "Recurring journals", keywords: "accruals prepayments schedule" },
+      { href: "/journal/reclassify", label: "Reclassify lines", keywords: "move lines wrong account correct recode bulk" },
       { href: "/journal/review", label: "Review queue", keywords: "approval check review" },
       { href: "/fixed-assets", label: "Fixed assets", keywords: "depreciation register ppe" },
       { href: "/leases", label: "Leases", keywords: "right of use ifrs" },
@@ -107,8 +108,10 @@ export const SECTIONS: NavSection[] = [
     items: [
       { href: "/tax", label: "Tax centre", keywords: "vat return calendar erca mor" },
       { href: "/tax?kind=withholding", label: "Withholding", keywords: "wht withholding tax register" },
+      { href: "/tax/rates", label: "Tax rates", keywords: "vat tot turnover withholding percentage add rate" },
       { href: "/fixed-assets/tax", label: "Tax depreciation", keywords: "capital allowances" },
-      { href: "/einvoicing", label: "E-invoicing", keywords: "einvoice mor", soon: true },
+      // Posting an invoice queues it for the tax authority today; the page says what works and what waits on the authority.
+      { href: "/einvoicing", label: "E-invoicing", keywords: "einvoice mor irn queued registration" },
     ],
   },
   {

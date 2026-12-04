@@ -59,4 +59,29 @@ final class JournalImportTest extends TestCase
         $this->postJson('/api/v1/imports/journals', ['csv' => $csv, 'check' => true], ['X-Company-Id' => $b['company']])->assertOk()->assertJsonPath('errors', []);
         $this->assertSame($before + 2, $entries());
     }
+
+    public function test_a_journal_on_or_before_the_conversion_date_is_refused_by_its_row(): void
+    {
+        $this->actingAs($this->createUser('Hana', 'hana@example.test'), 'sanctum');
+        $company = $this->postJson('/api/v1/companies', ['legal_name' => 'Abyssinia Coffee', 'country_code' => 'ET', 'fiscal_year_start_month' => 7,
+            'tin' => '0012345678', 'phone' => '+251 11 000 0000'])->assertCreated()->json('id');
+        $h = ['X-Company-Id' => $company];
+        $version = $this->getJson('/api/v1/company', $h)->json('version');
+        $this->putJson('/api/v1/company', ['version' => $version, 'conversion_date' => '2026-10-31'], $h)->assertOk();
+        $csv = "Date,Reference,Memo,Account,Debit,Credit\n"
+            . "2026-11-30,ACC-11,Audit fee accrued,6900,15000,\n"
+            . "2026-11-30,ACC-11,,2100,,15000\n"
+            . "2026-10-31,OLD-1,Accrual from the old books,6900,500,\n"
+            . "2026-10-31,OLD-1,,2100,,500\n";
+
+        // The opening balances hold everything up to the end of the conversion date: a journal dated then would count it twice.
+        $errors = $this->postJson('/api/v1/imports/journals', ['csv' => $csv, 'check' => true], $h)->assertOk()->assertJsonPath('added', 0)->json('errors');
+        $this->assertSame([4, 5], array_column($errors, 'row'));
+        $this->assertStringContainsString('conversion date, 2026-10-31', $errors[0]['messages'][0]);
+        $this->postJson('/api/v1/imports/journals', ['csv' => $csv], $h)->assertOk()->assertJsonPath('added', 0);
+        $this->assertSame(0, $this->owner()->table('journal_entries')->where(['company_id' => $company, 'source_type' => 'manual'])->count());
+
+        // Dated after it, the same file posts.
+        $this->postJson('/api/v1/imports/journals', ['csv' => str_replace('2026-10-31', '2026-11-01', $csv)], $h)->assertCreated()->assertJsonPath('added', 2);
+    }
 }

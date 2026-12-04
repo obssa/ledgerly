@@ -4,7 +4,7 @@ import { ApiError, ledgerly } from "@/lib/api";
 import { toCsv } from "@/lib/csv";
 import { getReportPeriod } from "@/lib/data";
 import { asOfLabel, rangeLabel } from "@/lib/periods";
-import { EXPORTABLE, ON_A_BASIS, exportRows, reportTitle, type ExportableReport } from "@/lib/report-exports";
+import { EXPORTABLE, exportBasis, exportRows, reportTitle, type ExportableReport } from "@/lib/report-exports";
 import { exportFileName, footerRows, headerRows, preparedLabel, type ReportIdentity } from "@/lib/reportHeader";
 import { isDate } from "@/lib/reports";
 import { getSession } from "@/lib/session";
@@ -32,7 +32,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
 
   try {
     // The period as the page had it: a preset ("All dates", "Last month") or dates (lib/periodParams.ts).
-    const period = await getReportPeriod(Object.fromEntries(q.entries()));
+    const [period, settings] = await Promise.all([getReportPeriod(Object.fromEntries(q.entries())), ledgerly.companySettings(ctx).catch(() => null)]);
+    // The basis of the figures and of the footer alike: the one asked for, else the company's default (lib/report-exports.ts).
+    const basis = exportBasis(report as ExportableReport, q.get("basis"), q.get("by"), settings?.accounting_basis);
     const pointInTime = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "inventory-valuation", "cash-forecast", "unrealized-gains"].includes(report);
     const asOf = isDate(q.get("as_of")) ? (q.get("as_of") as string) : (period.picked.to ?? period.ctx.today);
     const options = { kind: word("kind"), group: word("group"), account_id: id, action: word("action"), user_id: uuid("user_id"), warehouse_id: uuid("warehouse_id"),
@@ -43,7 +45,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       // The ageing's view and periods (lib/ageing.ts checks the ranges).
       view: word("view"), source: word("source"), by: word("by"), pct: q.get("pct") === "1" ? "1" : undefined,
       // The profit and loss as the page had it: its comparison and basis; an open period ("All dates") has none to compare with.
-      compare: ["year", "quarter", "month"].includes(q.get("compare") ?? "") ? (q.get("compare") as string) : undefined, basis: q.get("basis") === "cash" ? "cash" : undefined,
+      compare: ["year", "quarter", "month"].includes(q.get("compare") ?? "") ? (q.get("compare") as string) : undefined, basis: basis ?? undefined,
       open: period.picked.from && period.picked.to ? undefined : "1",
       // The cash flow method, the forecast's weeks, and a statement's customer or supplier (loaded by the API through the company).
       method: q.get("method") === "direct" ? "direct" : undefined, weeks: /^\d{1,2}$/.test(q.get("weeks") ?? "") ? (q.get("weeks") as string) : undefined,
@@ -56,10 +58,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       // The comparisons as the page had them (lib/compare.ts reads them; dates as stored or typed the company's way).
       ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, /^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? (q.get(k) as string) : undefined])) };
     const cq = Object.fromEntries([...COMPARE_FIELDS, "compare", "pct", "fx"].flatMap((k) => (/^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? [[k, q.get(k) as string]] : [])));
-    const [{ rows, heading, period: periodText }, settings] = await Promise.all([
-      exportRows(report as ExportableReport, { from: period.from, to: period.to, as_of: asOf, ...options, cq, periodCtx: period.ctx, calendar: period.ctx.calendar, dateFormat: period.ctx.dateFormat }, ctx),
-      ledgerly.companySettings(ctx).catch(() => null),
-    ]);
+    const { rows, heading, period: periodText } = await exportRows(report as ExportableReport,
+      { from: period.from, to: period.to, as_of: asOf, ...options, cq, periodCtx: period.ctx, calendar: period.ctx.calendar, dateFormat: period.ctx.dateFormat }, ctx);
     await ledgerly.recordExport({
       report, format, ...(pointInTime ? { as_of: asOf } : { from: period.from, to: period.to }),
       options: Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined)), rows: Math.max(0, rows.length - 1),
@@ -71,7 +71,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       company: settings?.trading_name || settings?.legal_name || "Evenbooks", legalName: settings?.legal_name ?? null,
       title,
       period: periodText ?? (pointInTime ? asOfLabel(asOf, calendar) : rangeLabel(period.picked, calendar)),
-      basis: ON_A_BASIS.includes(report as ExportableReport) ? (q.get("basis") === "cash" ? "cash" : settings?.accounting_basis ?? "accrual") : null,
+      basis,
       currency: settings?.base_currency ?? null,
       prepared: preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", calendar),
     };

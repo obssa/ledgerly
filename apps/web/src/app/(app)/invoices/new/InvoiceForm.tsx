@@ -25,6 +25,7 @@ import { savePurchaseOrder } from "../../purchase-orders/actions";
 import { todayIn } from "@/lib/dates";
 import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
+import { exemptRateFor } from "@/lib/invoice";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -102,6 +103,8 @@ interface Line {
   auto?: boolean;
   /** Purchase forms: a Category details line (an account) or an Item details line (a product or service). */
   section?: "category" | "item";
+  /** The tax was chosen on the line (or saved with it): choosing another customer leaves it as it is. */
+  taxTyped?: boolean;
   /** 074: the batch a bill line brings in (an item tracked by batch). */
   batchNumber?: string;
   batchExpires?: string;
@@ -136,6 +139,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const noVat = options.vatRegistered === false && (kind === "invoice" || kind === "quote" || kind === "sales_order" || kind === "sales_receipt");
   const offeredRates = noVat ? options.taxRates.filter((r) => r.kind !== "vat") : options.taxRates;
   const firstRate = offeredRates[0]?.id ?? "";
+  // A customer exempt from VAT: their new lines start on the VAT exempt rate, as the API gives a line sent without
+  // one (CustomerExemption). Any line can be changed to another rate.
+  const taxedSale = kind === "invoice" || kind === "quote" || kind === "sales_order" || kind === "sales_receipt";
+  const startRate = (contact: { tax_exempt?: boolean } | undefined) => (taxedSale ? exemptRateFor(contact, offeredRates) : null) ?? firstRate;
   const anyAccount = options.accounts[0]?.id ?? "";
   // What a bill, expense or purchase order is for starts blank (the first of the
   // chart was "1400 Prepaid expenses"); the supplier's usual expense account fills it when one is chosen.
@@ -217,12 +224,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const [lines, setLines] = useState<Line[]>(() => draft && draft.lines.length > 0
     ? draft.lines.map((l, i) => ({ key: i + 1, section: sectionOf(l.item_id), itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price,
         taxRateId: l.tax_rate_id ?? "", accountId: l.account_id, projectId: l.project_id ?? "", serviceDate: l.service_date ?? "", classId: l.class_id ?? "", locationId: l.location_id ?? "", sourceLineId: l.source_line_id ?? undefined, unitId: l.unit_id ?? "",
-        batchNumber: l.batch_number ?? "", batchExpires: l.batch_expires_on ?? "" }))
+        batchNumber: l.batch_number ?? "", batchExpires: l.batch_expires_on ?? "", taxTyped: true }))
       .map((l) => (l.section === "category" && l.quantity !== "1" && /^\d/.test(l.quantity) ? { ...l, unitPrice: timesFactor(l.unitPrice, l.quantity) ?? l.unitPrice, quantity: "1" } : l))
     : sections
       ? [{ key: 1, section: "category", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount },
         { key: 2, section: "item", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]
-      : [{ key: 1, section: sectionOf(null), itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]);
+      : [{ key: 1, section: sectionOf(null), itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: startRate(seed), accountId: firstAccount }]);
   const [items, setItems] = useState(options.items ?? []);
   // Products and services are offered on every line but an expense's; in the demo, only when it has some.
   const itemsShown = kind !== "expense" && (items.length > 0 || !options.demo);
@@ -309,6 +316,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   };
 
   const customer = contacts.find((c) => c.id === customerId);
+  /** The VAT exempt rate when this customer is exempt from VAT (and it is offered): shown with the reason on the form. */
+  const exemptRate = taxedSale ? exemptRateFor(customer, offeredRates) : null;
   const rateOf = (id: string) => (untaxed ? "0" : options.taxRates.find((t) => t.id === id)?.rate ?? "0");
   const valid = lines.filter((l) => isDecimal(l.quantity) && isDecimal(l.unitPrice));
   const totals = useMemo(
@@ -357,6 +366,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
 
   /** Choosing a customer (or supplier) fills the form from them: email, addresses, terms, currency, usual account. */
   const chooseContact = (c: ContactOption | undefined) => {
+    // Lines still on the rate the last customer started them on move to this one's (exempt from VAT, or not).
+    const [from, to] = [startRate(customer), startRate(c)];
+    if (from !== to) setLines((ls) => ls.map((l) => (!l.taxTyped && l.taxRateId === from ? { ...l, taxRateId: to } : l)));
     setCustomerId(c?.id ?? "");
     setEmailTo(c?.email ?? "");
     setBillTo(addressText(c?.address));
@@ -375,7 +387,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
     }
   };
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const blankLine = (key: number, section: Line["section"]): Line => ({ key, section, itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: lastAccount.current || firstAccount });
+  const blankLine = (key: number, section: Line["section"]): Line => ({ key, section, itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: startRate(customer), accountId: lastAccount.current || firstAccount });
   // A supplier's usual account is where new category lines start (it replaced the first account on the lines there).
   const lastAccount = useRef("");
   const addLine = (section: Line["section"] = sectionOf(null)) => setLines((ls) => [...ls, blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, section)]);
@@ -405,7 +417,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
       const filled = { itemId: item.id, unitId: hit.unitId ?? "", description: item.name, quantity: "1", unitPrice: price, accountId: account, auto: follows(item) };
       const empty = [...ls].reverse().find((l) => l.section === sectionOf(item.id) && !l.itemId && l.description.trim() === "" && l.unitPrice === "");
       if (empty) return ls.map((l) => (l.key === empty.key ? { ...l, ...filled } : l));
-      return [...ls, { key: Math.max(0, ...ls.map((l) => l.key)) + 1, taxRateId: firstRate, section: sectionOf(item.id), ...filled }];
+      return [...ls, { key: Math.max(0, ...ls.map((l) => l.key)) + 1, taxRateId: startRate(customer), section: sectionOf(item.id), ...filled }];
     });
   };
   const filled = (l: Line) => Boolean(l.itemId || l.description.trim() || l.unitPrice.trim());
@@ -556,6 +568,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               {customer && <p className="mt-1.5 text-[13px] text-muted">{customer.tax_id ? <>TIN <span className="num">{customer.tax_id}</span> · </> : "No TIN · "}Usual terms: {terms.find((t) => t.id === customer.payment_terms_id)?.name ?? `${customer.payment_terms_days} days`}</p>}
+              {customer && taxedSale && customer.tax_exempt && (
+                <p id="exempt-why" className="mt-1 text-[13px] font-semibold text-muted">
+                  Exempt from VAT{customer.tax_exempt_reason ? `: ${customer.tax_exempt_reason}` : ""}.
+                  {exemptRate ? " New lines are VAT exempt; change a line's tax to charge VAT on it." : ""}
+                </p>
+              )}
             </div>
             {sale && kind !== "sales_receipt" && (
               <div>
@@ -828,10 +846,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                         )}
                         {!untaxed && (
                           <td data-label="Tax">
-                            <select aria-label="Tax" className="field w-[136px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value })}>
+                            <select aria-label="Tax" className="field w-[136px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value, taxTyped: true })}
+                              aria-describedby={exemptRate && l.taxRateId === exemptRate ? "exempt-why" : undefined}>
                               <option value="">No tax</option>
                               {offeredRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                             </select>
+                            {exemptRate && l.taxRateId === exemptRate && <span className="mt-1 block text-[12px] text-muted">Customer exempt</span>}
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
@@ -921,11 +941,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
           <Card label="What happens next">
             <h2 className="text-[15px] font-bold">{kind === "quote" ? "A quote posts nothing" : "An order posts nothing"}</h2>
             <p className="mt-1.5 text-[13px] text-muted">
+              {manual ? "The number is the one you type. " : `It is numbered when it is saved: the next in the sequence, or your own. `}
               {kind === "quote"
-                ? "Send it to the customer (it is numbered then). When they accept, turn it into a sales order or an invoice. Unanswered after its date, it expires."
+                ? "Send it to the customer. When they accept, turn it into a sales order or an invoice. Unanswered after its date, it expires."
                 : purchase
-                  ? "Issue it to the supplier (it is numbered then), and turn it into a bill as their invoices come in, in as many bills as it takes."
-                  : "Confirm it (it is numbered then), and turn it into an invoice when the goods or the work are delivered."}
+                  ? "Issue it to the supplier, and turn it into a bill as their invoices come in, in as many bills as it takes."
+                  : "Confirm it, and turn it into an invoice when the goods or the work are delivered."}
             </p>
           </Card>
         ) : (
@@ -958,7 +979,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                   {kind === "bill" ? "The Bill no. is the supplier's; our reference is given when it is saved."
                     : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
                   {kind === "invoice"
-                    ? "Where e-invoicing applies, posting also sends it to the tax authority."
+                    ? "Where e-invoicing applies, posting also queues it for the tax authority."
                     : kind === "sales_receipt"
                       ? "Recorded and posted at once: the money is already in. Stock products leave at their cost."
                       : "VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost."}
@@ -1055,7 +1076,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
               ) : (
                 <>
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
-                  <button type="submit" name="intent" value="approve" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
+                  {/* Only for those who may post it; anyone else sends it to someone who can (the same flow as on its page). */}
+                  {(kind === "invoice" || kind === "bill") && options.canApprove === false ? (
+                    <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and send for approval"}</button>
+                  ) : (
+                    <button type="submit" name="intent" value="approve" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
+                  )}
                 </>
               )}
             </div>
