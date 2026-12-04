@@ -12,6 +12,7 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
   const [state, action, pending] = useActionState(bill ? billAction : invoiceAction, undefined);
   const open = invoice.status === "draft" || invoice.status === "awaiting_approval";
   const posted = invoice.status === "posted";
+  const draft = invoice.status === "draft";
   // A registered e-invoice is corrected with a credit note, not voided (tax-authority rule; the API refuses too).
   const registered = invoice.einvoice_submissions?.some((s) => s.status === "cleared" || s.status === "submitted") ?? false;
 
@@ -34,19 +35,32 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
           <button type="submit" className="btn w-full justify-center" disabled={pending}>Send for approval</button>
         </ActionForm>
       )}
+      {/* Awaiting approval: sent back to draft with the reason, for whoever made it to change (invoices; bills have their own). */}
+      {!bill && invoice.status === "awaiting_approval" && invoice.can.approve && (
+        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
+          <input type="hidden" name="id" value={invoice.id} />
+          <input type="hidden" name="action" value="reject" />
+          <label className="field-label" htmlFor="reject-reason">Reject: reason</label>
+          <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder="Wrong customer" />
+          <p className="mt-1.5 text-[13px] text-muted">It goes back to draft, unposted. The reason is kept in its history.</p>
+          <button type="submit" className="btn mt-2" disabled={pending}>Reject</button>
+        </ActionForm>
+      )}
       {posted && registered && (
         <p className="rounded-xl border border-line p-3 text-[13px] text-muted">
           Registered with the tax authority: correct it with a credit note and, if needed, a new invoice.
         </p>
       )}
-      {posted && !registered && invoice.can.void && invoice.type !== "credit_note" && invoice.type !== "vendor_credit" && (
+      {((posted && !registered) || draft) && invoice.can.void && invoice.type !== "credit_note" && invoice.type !== "vendor_credit" && (
         <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="void" />
           <label className="field-label" htmlFor="reason">Void: reason</label>
           <input className="field" id="reason" name="reason" minLength={3} maxLength={500} required />
           <p className="mt-1.5 text-[13px] text-muted">
-            The entry is reversed and the number kept.{bill ? "" : " A registered e-invoice is corrected with a credit note instead."}
+            {draft
+              ? "Nothing was posted, so nothing is reversed. It no longer counts anywhere, and its number is kept."
+              : <>The entry is reversed and the number kept.{bill ? "" : " A registered e-invoice is corrected with a credit note instead."}</>}
           </p>
           <button type="submit" className="btn mt-2" disabled={pending}>{bill ? "Void bill" : "Void invoice"}</button>
         </ActionForm>

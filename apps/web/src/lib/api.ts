@@ -75,7 +75,7 @@ export interface CompanySettings {
   invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
-  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; test_books?: boolean };
+  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; test_books?: boolean };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: { id: string; code: string; name: string }[] };
 }
 
@@ -1015,6 +1015,8 @@ export interface SalesReceipt extends Invoice {
 
 export interface InvoiceDetail extends Invoice {
   type: "invoice" | "credit_note";
+  /** 120: what it is called on paper, as on its PDF: "Tax invoice" while the company is registered for VAT, "Credit note". */
+  title?: string;
   prices_include_tax?: boolean;
   /** Where stock lines leave from (025). */
   warehouse_id?: string | null;
@@ -2284,6 +2286,9 @@ export const ledgerly = {
   updateInvoice: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   approveInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/approve`, { ...ctx, method: "POST" }),
+  /** Awaiting approval, sent back to draft with the reason (invoices.approve). */
+  rejectInvoice: (id: string, reason: string, ctx: RequestOptions) =>
+    api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/reject`, { ...ctx, method: "POST", body: { reason } }),
   submitInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST" }),
   voidInvoice: (id: string, reason: string, ctx: RequestOptions) =>
     api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
