@@ -103,14 +103,24 @@ export async function billAction(_: FormState | undefined, form: FormData): Prom
   return { notice: action === "approve" ? "Posted." : action === "submit" ? "Sent for approval." : "Voided. It no longer counts in the books; the number is kept." };
 }
 
-/** A draft supplier credit for a posted bill; it opens on its own page, where it is approved like a bill. */
+/**
+ * A draft supplier credit for a posted bill, or the draft being changed (credit_id, with the version it was read at);
+ * it opens on its own page, where it is approved like a bill.
+ */
 export async function createSupplierCredit(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const billId = text(form, "invoice_id") ?? "";
+  const creditId = text(form, "credit_id");
   const body = invoiceBody(form);
+  const fields = { issue_date: body.issue_date, notes: body.notes, reference: body.reference, lines: body.lines, restock: form.get("restock") === "1" };
   let id: string;
   try {
-    id = (await ledgerly.createSupplierCredit(billId, { issue_date: body.issue_date, notes: body.notes, reference: body.reference, lines: body.lines, restock: form.get("restock") === "1" }, ctx)).id;
+    if (creditId) {
+      const version = Number(text(form, "lock_version"));
+      id = (await ledgerly.updateSupplierCredit(creditId, { ...fields, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id;
+    } else {
+      id = (await ledgerly.createSupplierCredit(billId, fields, ctx)).id;
+    }
   } catch (error) {
     return refusal(error);
   }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Purchases\Actions\VoidSupplierCredit;
 use App\Domain\Purchases\DuplicateBills;
 use App\Domain\Purchases\ThreeWayMatch;
 use App\Domain\Sales\Actions\ApproveInvoice;
@@ -17,7 +18,6 @@ use App\Http\Requests\SaveBillRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Module 3, bills: what suppliers invoice the company. Saved as a draft, optionally sent for approval, then posted
@@ -37,6 +37,8 @@ final class BillController extends Controller
     {
         $membership = $this->current->membership();
         $blocked = $bill->isPosted() ? app(EditPostedInvoice::class)->blockedReason($bill) : null;
+        // 124: why a posted supplier credit cannot be voided now (a refund taken from it); null when it can.
+        $voidBlocked = $bill->type === 'vendor_credit' ? app(VoidSupplierCredit::class)->blockedReason($bill) : null;
 
         return response()->json([
             ...$bill->toArray(),
@@ -44,6 +46,7 @@ final class BillController extends Controller
             'payment_terms' => $bill->payment_terms_id ? \App\Domain\Sales\Models\PaymentTerm::query()->find($bill->payment_terms_id, ['id', 'name'])?->only(['id', 'name']) : null,
             // Why it cannot be corrected in place (a payment, goods received…); null when it can.
             'correct_blocked' => $blocked,
+            'void_blocked' => $voidBlocked,
             'warnings' => $bill->type === 'bill' ? $this->duplicates->warnings($bill) : [],
             // 069: against its purchase order and the goods received, line by line (warnings only).
             'match' => $this->match->forBill($bill),
@@ -56,7 +59,7 @@ final class BillController extends Controller
                 // The supplier's number (Bill no.) changed after posting, kept in its history (117).
                 'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($bill),
                 'approve' => (bool) $membership?->can('bills.approve'),
-                'void' => (bool) $membership?->can('transactions.edit'),
+                'void' => (bool) $membership?->can('transactions.edit') && $voidBlocked === null,
                 'credit' => (bool) $membership?->can('bills.create'),
                 'apply' => (bool) $membership?->can('payments.pay'),
                 'refund' => (bool) $membership?->can('payments.receive'),   // a supplier paying credit back
@@ -168,14 +171,18 @@ final class BillController extends Controller
         return $this->present($approve->handle($bill, $request->user()->getKey(), $version === null ? null : (int) $version));
     }
 
-    /** Void a posted, unpaid bill: its entry is reversed, the number is kept, the reason is audited. */
+    /**
+     * Void a posted, unpaid bill: its entry is reversed, the number is kept, the reason is audited. A draft is voided
+     * the same way (nothing was posted). A posted supplier credit is voided even though it is applied: its applications
+     * are reversed first (VoidSupplierCredit).
+     */
     public function void(Request $request, Document $bill, InvoiceWorkflow $workflow): JsonResponse
     {
         $this->authorizeCompany('transactions.edit');
         $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
         if ($bill->type === 'vendor_credit' && $bill->isPosted()) {
-            // It may already be applied to bills: a posted supplier credit stays, like a credit note.
-            throw ValidationException::withMessages(['reason' => ['A posted supplier credit is not voided. Enter a bill for the difference instead.']]);
+            // 124: applied to its bill when it was posted; the applications are reversed with it, the bills owe that again.
+            return $this->present(app(VoidSupplierCredit::class)->handle($bill, $reason, $request->user()->getKey(), $this->current->membership()));
         }
 
         return $this->present($workflow->void($bill, $reason, $request->user()->getKey(), $this->current->membership()));

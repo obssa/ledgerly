@@ -79,12 +79,13 @@ final class RecordHistory
                 return $row;
             });
 
-        // Credits applied to it: the credit's own "credit applied" record naming this document.
+        // Credits applied to it: the credit's own "credit applied" record naming this document, and "credit unapplied" when
+        // the credit was voided (124).
         $credits = DB::table('credit_applications')->where('company_id', $company)->where('invoice_id', $id)->distinct()->pluck('credit_note_id');
         if ($credits->isNotEmpty()) {
             $key = $document->type === 'bill' ? 'bill' : 'invoice';
             $related = $related->merge($this->rows($company, ['credit_note', 'vendor_credit'], $credits->all())
-                ->filter(fn ($row) => $row->action === 'credit_applied' && $this->names($row->after, (string) $document->number, $key))
+                ->filter(fn ($row) => in_array($row->action, ['credit_applied', 'credit_unapplied'], true) && $this->names($row->after, (string) $document->number, $key))
                 ->map(function ($row) use ($document) {
                     $row->via = ['type' => $document->type === 'bill' ? 'vendor_credit' : 'credit_note', 'id' => $row->subject_id];
 

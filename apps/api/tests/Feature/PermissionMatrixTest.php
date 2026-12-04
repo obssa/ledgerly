@@ -27,7 +27,7 @@ final class PermissionMatrixTest extends TestCase
     use CompanyFixtures;
     use RefreshLedgerDatabase;
 
-    /** "METHOD uri" => the permission its controller asks for first. */
+    /** "METHOD uri" => the permission its controller asks for first ("a|b": any one of them; refused, it names the first). */
     private const ROUTES = [
         'GET api/v1/company' => 'company.view',
         'GET api/v1/people' => 'company.view',
@@ -330,6 +330,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/bills/{bill}/landed-costs' => 'bills.view',
         'POST api/v1/bills/{bill}/landed-costs' => 'inventory.adjust',
         'GET api/v1/supplier-credits' => 'bills.view',
+        'PUT api/v1/supplier-credits/{supplierCredit}' => 'bills.create',   // the fixture's credit is a draft
         'POST api/v1/supplier-credits/{supplierCredit}/apply' => 'payments.pay',
 
         'GET api/v1/suppliers/{supplier}/statement' => 'contacts.view',
@@ -395,7 +396,7 @@ final class PermissionMatrixTest extends TestCase
         'PUT api/v1/scheduled-payments/{scheduledPayment}' => 'payments.pay',
         'POST api/v1/scheduled-payments/{scheduledPayment}/confirm' => 'payments.pay',
         'POST api/v1/scheduled-payments/{scheduledPayment}/cancel' => 'payments.pay',
-        'GET api/v1/post-dated-cheques' => 'banking.view',
+        'GET api/v1/post-dated-cheques' => 'banking.view|payments.receive|payments.pay',   // any one: banking sees all, the others their side
         'POST api/v1/post-dated-cheques' => 'payments.receive',   // direction in, as the control call sends it; out asks for payments.pay
         'POST api/v1/post-dated-cheques/{cheque}/present' => 'payments.receive',   // the fixture's cheque is one received
         'POST api/v1/post-dated-cheques/{cheque}/cancel' => 'payments.receive',
@@ -487,7 +488,8 @@ final class PermissionMatrixTest extends TestCase
             $this->actingAs($this->member($role), 'sanctum');
 
             foreach (self::ROUTES as $name => $permission) {
-                $allowed = self::grants(config("permissions.roles.{$role}"), $permission);
+                $alternatives = explode('|', $permission);
+                $allowed = array_filter($alternatives, fn (string $p) => self::grants(config("permissions.roles.{$role}"), $p)) !== [];
 
                 // Rolled back, so a role that may approve or void does not change what the next role meets.
                 DB::beginTransaction();
@@ -502,7 +504,7 @@ final class PermissionMatrixTest extends TestCase
                     $this->assertLessThan(500, $response->getStatusCode(), "{$name} as {$role}: " . substr((string) $response->getContent(), 0, 300));
                 } else {
                     $this->assertSame(403, $response->getStatusCode(), "{$role} lacks {$permission} but got {$response->getStatusCode()} on {$name}");
-                    $this->assertStringContainsString($permission, (string) $response->json('message'));
+                    $this->assertStringContainsString($alternatives[0], (string) $response->json('message'));
                 }
                 $checked++;
             }

@@ -37,15 +37,21 @@ export async function recordPostDatedCheque(_: FormState | undefined, form: Form
   return { notice: "Held until its date. It is not in the books yet." };
 }
 
+/** Presented today, applied to the invoices or bills given an amount (alloc:<id>); the API checks each one again. */
 export async function presentPostDatedCheque(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
+  const allocations: { document_id: string; amount: string }[] = [];
+  for (const [key, value] of form.entries()) {
+    const amount = typeof value === "string" ? value.replace(/[\s,]/g, "") : "";
+    if (key.startsWith("alloc:") && amount !== "" && Number(amount) !== 0) allocations.push({ document_id: key.slice("alloc:".length), amount });
+  }
   try {
-    await ledgerly.presentPostDatedCheque(text(form, "id") ?? "", ctx);
+    await ledgerly.presentPostDatedCheque(text(form, "id") ?? "", allocations, ctx);
   } catch (error) {
     return refusal(error);
   }
   refresh();
-  return { notice: "Presented: recorded as a cheque payment today." };
+  return { notice: allocations.length > 0 ? "Presented: recorded as a cheque payment today and applied." : "Presented: recorded as a cheque payment today." };
 }
 
 export async function cancelPostDatedCheque(_: FormState | undefined, form: FormData): Promise<FormState> {

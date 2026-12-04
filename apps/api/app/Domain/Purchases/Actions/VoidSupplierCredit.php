@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Purchases\Actions;
+
+use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Exceptions\LedgerException;
+use App\Domain\Sales\Actions\InvoiceWorkflow;
+use App\Domain\Sales\Models\Document;
+use App\Domain\Tenancy\Models\Membership;
+use App\Domain\Tenancy\Support\CurrentCompany;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Voids a posted supplier credit entered by mistake (124). A supplier credit is applied to its bill the moment it is
+ * posted, so it is never "unpaid" the way a bill must be to be voided: its applications are reversed first (the bills
+ * owe that much again, the credit holds its whole amount), then the credit is voided like a bill: its entry reversed
+ * through PostingService, goods sent back brought in again, the number kept (InvoiceWorkflow::void). All in one
+ * transaction; the database refuses a reversed application whose credit is not void by the end of it.
+ *
+ * A refund the supplier paid out of the credit is money that moved: it is reversed on its own page first.
+ */
+final class VoidSupplierCredit
+{
+    public function __construct(
+        private readonly CurrentCompany $current,
+        private readonly InvoiceWorkflow $workflow,
+        private readonly AuditLogger $audit,
+    ) {
+    }
+
+    /** Why this posted supplier credit cannot be voided, in words for the screen; null when it can. */
+    public function blockedReason(Document $credit): ?string
+    {
+        if ($credit->type !== 'vendor_credit' || ! $credit->isPosted()) {
+            return null;
+        }
+        if (DB::table('payment_allocations')->where(['company_id' => $credit->company_id, 'document_id' => $credit->getKey()])->exists()) {
+            return "The supplier refunded part of {$credit->number}: reverse that refund first, then void the supplier credit.";
+        }
+
+        return null;
+    }
+
+    public function handle(Document $credit, string $reason, string $userId, Membership $membership): Document
+    {
+        return DB::transaction(function () use ($credit, $reason, $userId, $membership) {
+            $credit = Document::query()->where('type', 'vendor_credit')->lockForUpdate()->findOrFail($credit->getKey());
+            if (($blocked = $this->blockedReason($credit)) !== null) {
+                throw new LedgerException($blocked);
+            }
+
+            if ($credit->isPosted()) {
+                $applications = DB::table('credit_applications as ca')->join('documents as d', 'd.id', '=', 'ca.invoice_id')
+                    ->where(['ca.company_id' => $credit->company_id, 'ca.credit_note_id' => $credit->getKey()])->whereNull('ca.reversed_at')
+                    ->orderBy('ca.created_at')->orderBy('ca.id')
+                    ->get(['ca.id', 'ca.amount', 'd.id as bill_id', 'd.number as bill_number']);
+                foreach ($applications as $a) {
+                    DB::table('credit_applications')->where(['company_id' => $credit->company_id, 'id' => $a->id])->whereNull('reversed_at')
+                        ->update(['reversed_at' => now(), 'reversed_by' => $userId]);
+                    $this->audit->record($this->current->id(), 'credit_unapplied', 'vendor_credit', $credit->getKey(),
+                        ['bill' => $a->bill_number, 'amount' => (string) $a->amount], null, $reason, $userId);
+                }
+            }
+
+            return $this->workflow->void($credit, $reason, $userId, $membership);
+        });
+    }
+}

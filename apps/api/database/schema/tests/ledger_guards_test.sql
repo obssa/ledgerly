@@ -6271,6 +6271,88 @@ BEGIN
   RAISE NOTICE 'PASS T154 budgets are of the company''s income and expense accounts, one amount per period, kept to their year and subdivision';
 END $$;
 
+-- T170: a posted supplier credit is voided (124). Its applications are only marked reversed, once, and only as part of
+-- voiding the credit; both amounts due move back. A credit note's application is never reversed, nothing else of an
+-- application changes, none is removed, and company B cannot reverse company A's. Company A as f1, supplier c8,
+-- credit note CN-T44 (T44). Rolled back.
+DO $$
+DECLARE
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  bill constant uuid := '00000000-0000-0000-0000-000000000d70';
+  vc   constant uuid := '00000000-0000-0000-0000-000000000d71';
+  app  uuid;
+  n    int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', f1::text, true);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES ('00000000-0000-0000-0000-00000000e170', app_company_id(), 9170, '2027-06-30', 'ETB', 'bill');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (app_company_id(), '00000000-0000-0000-0000-00000000e170', 1, '00000000-0000-0000-0000-000000000a40', 1000, 0),
+      (app_company_id(), '00000000-0000-0000-0000-00000000e170', 2, '00000000-0000-0000-0000-000000000a22', 0, 1000);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due)
+      VALUES (bill, app_company_id(), 'bill', 'BILL-T170', c8, '2027-06-30', 'ETB', 1000, 1000);
+    UPDATE documents SET status = 'posted', journal_entry_id = '00000000-0000-0000-0000-00000000e170' WHERE id = bill;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES ('00000000-0000-0000-0000-00000000e171', app_company_id(), 9171, '2027-06-30', 'ETB', 'vendor_credit');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (app_company_id(), '00000000-0000-0000-0000-00000000e171', 1, '00000000-0000-0000-0000-000000000a22', 300, 0),
+      (app_company_id(), '00000000-0000-0000-0000-00000000e171', 2, '00000000-0000-0000-0000-000000000a40', 0, 300);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, original_document_id)
+      VALUES (vc, app_company_id(), 'vendor_credit', 'VC-T170', c8, '2027-06-30', 'ETB', 300, 300, bill);
+    UPDATE documents SET status = 'posted', journal_entry_id = '00000000-0000-0000-0000-00000000e171' WHERE id = vc;
+    INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount) VALUES (app_company_id(), vc, bill, 300) RETURNING id INTO app;
+
+    BEGIN
+      UPDATE credit_applications SET reversed_at = now() WHERE id = app;
+      RAISE EXCEPTION 'FAIL T170a: an application was reversed without saying who reversed it';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- Reversed while the credit stays posted: refused when the transaction ends.
+    BEGIN
+      UPDATE credit_applications SET reversed_at = now(), reversed_by = f1 WHERE id = app;
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T170b: an application was reversed and its supplier credit not voided';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+    BEGIN
+      UPDATE credit_applications SET reversed_at = now(), reversed_by = f1 WHERE credit_note_id = '00000000-0000-0000-0000-0000000000d7';
+      RAISE EXCEPTION 'FAIL T170c: a credit note''s application was reversed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- Company B cannot reach it.
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+    UPDATE credit_applications SET reversed_at = now(), reversed_by = '00000000-0000-0000-0000-0000000000f2' WHERE id = app;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T170d: company B reversed company A''s credit application'; END IF;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', f1::text, true);
+
+    -- Voided: reversed, both amounts due back, then the credit void.
+    UPDATE credit_applications SET reversed_at = now(), reversed_by = f1 WHERE id = app;
+    IF (SELECT (amount_due, status) FROM documents WHERE id = bill) <> (1000.00::numeric(20,2), 'posted'::text)
+       OR (SELECT (amount_due, status) FROM documents WHERE id = vc) <> (300.00::numeric(20,2), 'posted'::text) THEN
+      RAISE EXCEPTION 'FAIL T170e: reversing the application did not give the bill and the credit their amounts back';
+    END IF;
+    UPDATE documents SET status = 'void' WHERE id = vc;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+    BEGIN
+      UPDATE credit_applications SET reversed_at = now(), reversed_by = f1 WHERE id = app;
+      RAISE EXCEPTION 'FAIL T170f: an application was reversed twice';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE credit_applications SET amount = 1 WHERE id = app;
+      RAISE EXCEPTION 'FAIL T170g: a reversed application was changed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      DELETE FROM credit_applications WHERE id = app;
+      RAISE EXCEPTION 'FAIL T170h: a reversed application was removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    RAISE EXCEPTION 'T170 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T170 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T170 a supplier credit''s applications are reversed once, only when it is voided, and kept';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

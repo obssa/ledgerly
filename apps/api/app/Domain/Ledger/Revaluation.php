@@ -189,6 +189,11 @@ final class Revaluation
                 ->groupBy($side)->select($side)->selectRaw('sum(amount)::text AS n')->get() as $r) {
                 $add($r->{$side}, $r->n);
             }
+            // 124: an application reversed after the date (its supplier credit voided) gave back what it took off.
+            foreach (DB::table('credit_applications')->where('company_id', $company)->whereNotNull('reversed_at')->whereDate('reversed_at', '>', $asOf)->whereIn($side, $ids)
+                ->groupBy($side)->select($side)->selectRaw('(-sum(amount))::text AS n')->get() as $r) {
+                $add($r->{$side}, $r->n);
+            }
         }
 
         return $out;
