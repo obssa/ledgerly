@@ -7,9 +7,10 @@ import { DatePrefsBoundary } from "@/components/DatePrefsBoundary";
 import { CompanyBadge, PrintedCompany, UserMenu } from "@/components/app-shell/ShellParts";
 import { isDemoMode } from "@/lib/api";
 import { getSession } from "@/lib/session";
-import { getDateFormatter, getSubscription } from "@/lib/data";
+import { getDateFormatter, getIssueStatus, getSubscription } from "@/lib/data";
 import { subscriptionNotice } from "@/lib/subscription";
 import { SessionTimer } from "@/components/SessionTimer";
+import { ReportIssue } from "@/components/issues/ReportIssue";
 
 /**
  * Signs a person out after an hour without activity, and when the session's 12 hours are up, warning first. The hour
@@ -21,6 +22,16 @@ async function SessionEnd() {
   if (!token) return null;
   const minutes = Number(process.env.SESSION_IDLE_MINUTES ?? 60);
   return <SessionTimer idleMinutes={Number.isFinite(minutes) && minutes >= 0 ? minutes : 60} />;
+}
+
+/**
+ * Report an issue (127): the button at the bottom right, while the testing phase and the company allow it, for anyone
+ * signed in (not the shared demo). Its badge counts the person's reports fixed and waiting for them to check.
+ */
+async function IssueReporter() {
+  const status = await getIssueStatus();
+  if (!status?.enabled) return null;
+  return <ReportIssue awaiting={status.awaiting} />;
 }
 
 /** The subscription's notice: read-only books, an overdue payment, a trial ending soon (src/lib/subscription.ts). */
@@ -98,6 +109,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           {/* Pages read the session and call the API per request (src/lib/data.ts). */}
           <Suspense fallback={<PageLoading />}><DatePrefsBoundary>{children}</DatePrefsBoundary></Suspense>
           <Suspense fallback={null}><SessionEnd /></Suspense>
+          <Suspense fallback={null}><IssueReporter /></Suspense>
         </main>
       </div>
     </div>

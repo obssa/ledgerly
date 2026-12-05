@@ -18,7 +18,7 @@ import { INDUSTRIES, dialOf, taxIdOf } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
-import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN } from "@/lib/settings";
+import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
@@ -68,7 +68,7 @@ function SaveBar({ label, pending, state, dirty }: { label: string; pending: boo
     : state?.notice ? <span className="text-[13px] font-semibold text-good">✓ {state.notice}</span>
     : null;
   return (
-    <div className="sticky bottom-0 z-10 -mx-5 mt-7 flex flex-wrap items-center gap-3 border-t border-line bg-surface px-5 py-3 shadow-[0_-6px_12px_-10px_rgba(0,0,0,0.25)]">
+    <div data-sticky-actions className="sticky bottom-0 z-10 -mx-5 mt-7 flex flex-wrap items-center gap-3 border-t border-line bg-surface px-5 py-3 shadow-[0_-6px_12px_-10px_rgba(0,0,0,0.25)]">
       <button type="submit" className="btn btn-primary min-w-[180px] justify-center" disabled={pending}>
         {pending ? "Saving…" : label}
       </button>
@@ -191,6 +191,20 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
         {field("region", "Region")}
         {field("postal_code", "Postal code")}
       </fieldset>
+
+      {settings.options.issue_reports && (
+        <>
+          <h3 className="mb-1 mt-7 text-[15px] font-bold">Testing</h3>
+          <fieldset disabled={!editable} className="flex flex-col gap-3">
+            <legend className="sr-only">Report an issue</legend>
+            <label className="flex items-start gap-2.5 text-sm" htmlFor="issue-reports">
+              <input type="hidden" name={ISSUE_REPORTS_SHOWN} value="1" />
+              <input type="checkbox" id="issue-reports" name="issue_reports" defaultChecked={settings.issue_reports ?? true} className="mt-0.5 size-4" />
+              <span>Show <b>Report an issue</b> to everyone in this company: a button at the bottom right of every page to send Evenbooks support a screenshot, a voice message and the page&apos;s link.</span>
+            </label>
+          </fieldset>
+        </>
+      )}
     </SettingsForm>
   );
 }

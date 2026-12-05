@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
-import { api } from "./api";
+import { ApiError, api, apiBaseUrl } from "./api";
+import type { IssueEvent, IssueFile, IssueStatus } from "./issues";
 
 /*
  * The staff console (SECURITY.md S8): Evenbooks' own support staff, apart from customers. Their sign-in lives in its
@@ -44,4 +45,35 @@ export const staffApi = {
   startSession: (token: string, body: { company_id: string; reason: string; minutes?: number }) => api<{ id: string }>("staff/sessions", { token, method: "POST", body }),
   session: (token: string, id: string) => api<StaffSessionView>(`staff/sessions/${encodeURIComponent(id)}`, { token }),
   endSession: (token: string, id: string) => api<unknown>(`staff/sessions/${encodeURIComponent(id)}/end`, { token, method: "POST", body: {} }),
+  // Report an issue (127): every company's reports, one with its files and thread, and the staff's answer.
+  issues: (token: string, q: { group?: string; search?: string; page?: string }) =>
+    api<{ data: StaffIssueRow[]; total: number; page: number }>("staff/issues", { token, query: q }),
+  issue: (token: string, id: string) => api<StaffIssue>(`staff/issues/${encodeURIComponent(id)}`, { token }),
+  updateIssue: (token: string, id: string, body: { status?: "in_progress" | "fixed" | "declined"; body?: string }) =>
+    api<{ id: string; status: IssueStatus; emailed: boolean }>(`staff/issues/${encodeURIComponent(id)}`, { token, method: "POST", body }),
 };
+
+export interface StaffIssueRow {
+  id: string; number: number; company_id: string; company_name: string; reporter_name: string; status: IssueStatus;
+  page_path: string; page_title: string | null; tab_label: string | null; note: string | null;
+  has_screenshot: boolean; has_voice: boolean; created_at: string; updated_at: string;
+}
+
+export interface StaffIssue extends Omit<StaffIssueRow, "has_screenshot" | "has_voice"> {
+  context: Record<string, unknown> | null;
+  files: IssueFile[];
+  events: IssueEvent[];
+}
+
+/** A report's screenshot or voice message, for a staff token (the API checks it and the address). */
+export async function staffFile(token: string, path: string): Promise<Response> {
+  const base = apiBaseUrl();
+  if (!base) throw new ApiError(0, "LEDGERLY_API_URL is not set (demo mode)");
+  const visitor = await import("./visitor").then((m) => m.visitorHeaders()).catch(() => ({}));
+  const res = await fetch(new URL(`/api/v1/${path.replace(/^\//, "")}`, base), {
+    headers: { Accept: "application/json", ...visitor, Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  return res;
+}

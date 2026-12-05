@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
 import { ApiError } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import { STAFF_COOKIE, STAFF_COOKIE_OPTIONS, staffApi, staffToken } from "@/lib/staff";
@@ -64,4 +65,26 @@ export async function staffEndSession(form: FormData): Promise<void> {
   const token = await staffToken();
   if (token) await staffApi.endSession(token, value(form, "id")).catch(() => null);
   redirect("/staff");
+}
+
+/** Report an issue (127): a report moved on (in progress, fixed, declined) and/or a reply; the reporter is emailed. */
+export async function staffUpdateIssue(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const token = await staffToken();
+  if (!token) redirect("/staff/sign-in");
+  const id = value(form, "id");
+  const status = value(form, "status");
+  const body = value(form, "body");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "That report is not found." };
+  let done;
+  try {
+    done = await staffApi.updateIssue(token, id, {
+      ...(status === "in_progress" || status === "fixed" || status === "declined" ? { status } : {}),
+      ...(body ? { body } : {}),
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/staff/sign-in");
+    return refusal(error, "The report could not be changed.");
+  }
+  refresh();
+  return { notice: done.emailed ? "Saved. The reporter was emailed." : "Saved." };
 }

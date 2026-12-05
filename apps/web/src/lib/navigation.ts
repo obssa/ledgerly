@@ -245,6 +245,9 @@ export const SEARCH_INDEX: SearchEntry[] = [
     href: c.href, label: `New ${c.label.toLowerCase()}`, context: c.group, kind: "create" as const,
     terms: `new create add ${c.label} ${c.group} ${c.keywords ?? ""}`.toLowerCase(),
   })),
+  // 127: Report an issue's own list, from the user menu (not a settings tab).
+  { href: "/issues", label: "My reports", context: "Report an issue", kind: "page" as const,
+    terms: "my reports report an issue bug problem feedback testing screenshot voice message fixed support" },
 ];
 
 /**

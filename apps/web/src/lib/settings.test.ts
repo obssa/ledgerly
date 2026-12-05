@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiredUnder, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN } from "./settings";
+import { requiredUnder, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN } from "./settings";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -91,6 +91,8 @@ describe("tax return reminders", () => {
     expect(settingsBody(form([["version", "v1"], [TAX_REMINDERS_SHOWN, "1"]])).tax_reminders).toBe(false);
     expect(settingsBody(form([["version", "v1"], [TAX_REMINDERS_SHOWN, "1"], ["tax_reminders", "on"]])).tax_reminders).toBe(true);
     expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("tax_reminders");
+    expect(settingsBody(form([["version", "v1"], [ISSUE_REPORTS_SHOWN, "1"]])).issue_reports).toBe(false);
+    expect(settingsBody(form([["version", "v1"], [ISSUE_REPORTS_SHOWN, "1"], ["issue_reports", "on"]])).issue_reports).toBe(true);
   });
 });
 

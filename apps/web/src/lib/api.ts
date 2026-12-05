@@ -63,6 +63,8 @@ export interface CompanySettings {
   reminders?: { enabled: boolean; days: number[] };
   /** Email reminders of tax returns due (054): on unless turned off. */
   tax_reminders?: boolean;
+  /** 127: Report an issue shown to everyone in the company (on unless turned off). */
+  issue_reports?: boolean;
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
   authenticator?: AuthenticatorPolicy;
   /** 110: the default Amounts are of new documents. */
@@ -76,7 +78,7 @@ export interface CompanySettings {
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
   can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; test_books?: boolean };
-  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: { id: string; code: string; name: string }[] };
+  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: { id: string; code: string; name: string }[]; issue_reports?: boolean };
 }
 
 /** GET /currencies: the base currency and the foreign currencies a company works in, with each one's latest rate. */

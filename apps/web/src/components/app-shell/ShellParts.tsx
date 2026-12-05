@@ -113,6 +113,8 @@ export async function UserMenu() {
         <Link href="/guide" target="_blank" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">User guide</Link>
         {/* The guide, who can help, and the support address when this deployment set one (src/lib/support.ts). */}
         <Link href="/help" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Help and support</Link>
+        {/* 127: what this person reported with Report an issue, and what support did about it. */}
+        {!demo && <Link href="/issues" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">My reports</Link>}
         {!demo && (
           <form action={signOut} data-signout="">
             <button type="submit" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold text-bad hover:bg-bad-tint">
