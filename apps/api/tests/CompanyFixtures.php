@@ -70,6 +70,10 @@ trait CompanyFixtures
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
         $ids['attachment'] = $this->post("/api/v1/invoices/{$ids['draft']}/attachments",
             ['file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('receipt.png', $png)], [...$h, 'Accept' => 'application/json'])->assertCreated()->json('id');
+        // The owner's own issue report (127), with its screenshot.
+        $ids['issue_report'] = $this->post('/api/v1/issue-reports', ['page_path' => '/invoices?tab=draft', 'page_title' => 'Invoices', 'note' => "{$name}: the button is too small",
+            'screenshot' => \Illuminate\Http\UploadedFile::fake()->createWithContent('shot.png', $png)], [...$h, 'Accept' => 'application/json'])->assertCreated()->json('id');
+        $ids['issue_file'] = $this->getJson("/api/v1/issue-reports/{$ids['issue_report']}", $h)->assertOk()->json('files.0.id');
         // A customer's post-dated cheque held for next year (062).
         $ids['post_dated_cheque'] = $this->postJson('/api/v1/post-dated-cheques', ['direction' => 'in', 'contact_id' => $ids['contact'], 'account_id' => $ids['bank'],
             'cheque_number' => '700001', 'handed_on' => '2026-11-03', 'cheque_date' => '2027-12-31', 'currency' => 'ETB', 'amount' => '100'], $h)->assertCreated()->json('id');
@@ -286,9 +290,9 @@ trait CompanyFixtures
             'fixedAsset' => $ids['fixed_asset'],
             'savedReport' => $ids['saved_report'],
             'membership' => $ids['membership'],
-            // 127: someone's own issue report, never found by another member (each role reaches the controller, then 404).
-            'report' => '00000000-0000-4000-8000-000000000127',
-            'file' => '00000000-0000-4000-8000-000000000128',
+            // 127: the owner's own issue report, never found by another member (each other role reaches the controller, then 404).
+            'report' => $ids['issue_report'] ?? '00000000-0000-4000-8000-000000000127',
+            'file' => $ids['issue_file'] ?? '00000000-0000-4000-8000-000000000128',
         ];
         $uri = preg_replace_callback('/\{(\w+)\??\}/', function ($m) use ($params, $route) {
             $this->assertArrayHasKey($m[1], $params, "Route {$route->uri()} has parameter {{$m[1]}}: add a fixture for it in Tests\\CompanyFixtures.");

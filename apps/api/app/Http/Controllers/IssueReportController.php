@@ -124,7 +124,7 @@ final class IssueReportController extends Controller
         $userId = (string) auth()->id();
         $row = ['company_id' => $company->getKey(), 'reporter_id' => $userId, 'page_path' => $path,
             'page_title' => self::text($data['page_title'] ?? null, 200), 'tab_label' => self::text($data['tab_label'] ?? null, 100),
-            'note' => $note === '' ? null : $note, 'context' => json_encode(IssueReports::cleanContext($data['context'] ?? null), JSON_THROW_ON_ERROR)];
+            'note' => $note === '' ? null : $note, 'context' => json_encode((object) IssueReports::cleanContext($data['context'] ?? null), JSON_THROW_ON_ERROR)];
         $made = DB::table('issue_reports')->insertGetId($row, 'id');
         $number = (int) DB::table('issue_reports')->where(['company_id' => $company->getKey(), 'id' => $made])->value('number');
         $files = $this->storeFiles($request, $company->getKey(), (string) $made, null, $userId);
