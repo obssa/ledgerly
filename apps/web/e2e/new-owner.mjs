@@ -139,12 +139,12 @@ try {
 
   // Report an issue (127): from a page with its tab, a screenshot marked up, a voice message and a note; then it is
   // under My reports with the page's link, the screenshot and the recording.
-  await page.goto(`${base}/settings/team`);
-  await settled("/settings/team");
+  await page.goto(`${base}/settings/forms`);
+  await settled("/settings/forms");
   await page.getByRole("button", { name: /^Report an issue/ }).click();
   const panel = page.getByRole("dialog", { name: "Report an issue" });
   await panel.waitFor();
-  if (!(await panel.getByText("/settings/team").count())) problems.push("the report panel does not show the page's link");
+  if (!(await panel.getByText("/settings/forms").count())) problems.push("the report panel does not show the page's link");
   if (await panel.getByRole("img", { name: /^Screenshot of the page/ }).count()) {
     await panel.getByRole("button", { name: "Mark up", exact: true }).click();
     const canvas = page.getByRole("img", { name: "The screenshot, to mark up" });
@@ -168,7 +168,7 @@ try {
   await panel.getByRole("link", { name: "Open the report" }).click();
   await page.waitForURL((u) => /^\/issues\/[0-9a-f-]{36}$/.test(new URL(u).pathname));
   await settled("the report");
-  if (!(await page.getByText("/settings/team").count())) problems.push("the report does not keep the page's link");
+  if (!(await page.getByText("/settings/forms").count())) problems.push("the report does not keep the page's link");
   if (!(await page.locator("audio").count())) problems.push("the report has no voice message");
   if (!(await page.getByRole("img", { name: "Screenshot sent with the report" }).count())) problems.push("the report has no screenshot");
   if (!(await page.getByText("Sent", { exact: true }).count())) problems.push("the report's status is not shown");
