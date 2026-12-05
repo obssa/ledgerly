@@ -2,7 +2,7 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
-import { staffCompleteSetup, staffSignIn, staffStartSession } from "./actions";
+import { staffCompleteSetup, staffSignIn, staffStartSession, staffUpdateIssue } from "./actions";
 
 const Alert = ({ text, good }: { text?: string; good?: boolean }) =>
   text ? <p role={good ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-[13px] font-semibold ${good ? "bg-good-tint text-good" : "bg-bad-tint text-bad"}`}>{text}</p> : null;
@@ -50,6 +50,34 @@ export function StartSessionForm({ companyId, name }: { companyId: string; name:
           <input className="field num w-[90px]" id={`minutes-${companyId}`} name="minutes" inputMode="numeric" defaultValue="60" /></div>
         <button type="submit" className="btn btn-primary" disabled={pending}>Open a read-only session</button>
       </div>
+    </ActionForm>
+  );
+}
+
+/** Report an issue (127): move a report on and/or reply. Fixed and declined say what was done or why: the reporter reads it. */
+export function StaffIssueForm({ id, status }: { id: string; status: string }) {
+  const [state, action, pending] = useActionState(staffUpdateIssue, undefined);
+  const done = status === "confirmed" || status === "closed" || status === "withdrawn";
+  return (
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
+      <Alert text={state?.error} />
+      <Alert text={state?.notice} good />
+      <input type="hidden" name="id" value={id} />
+      {!done && (
+        <fieldset className="flex flex-wrap gap-3 text-[13.5px]">
+          <legend className="field-label">Status</legend>
+          <label className="flex items-center gap-1.5"><input type="radio" name="status" value="" defaultChecked /> Reply only</label>
+          <label className="flex items-center gap-1.5"><input type="radio" name="status" value="in_progress" /> In progress</label>
+          <label className="flex items-center gap-1.5"><input type="radio" name="status" value="fixed" /> Fixed</label>
+          <label className="flex items-center gap-1.5"><input type="radio" name="status" value="declined" /> Declined</label>
+        </fieldset>
+      )}
+      <div>
+        <label className="field-label" htmlFor="issue-body">Reply to the reporter</label>
+        <textarea className="field min-h-[90px]" id="issue-body" name="body" maxLength={2000}
+          placeholder="Fixed: what was done, and where to check it. Declined: why." />
+      </div>
+      <button type="submit" className="btn btn-primary justify-self-start" disabled={pending}>{pending ? "Saving…" : "Save and tell the reporter"}</button>
     </ActionForm>
   );
 }

@@ -1048,7 +1048,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(12,36,32,0.35)] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 print:hidden">
+      <div data-sticky-actions className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(12,36,32,0.35)] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">
             <span className="text-muted">{footerLabel}</span>{" "}

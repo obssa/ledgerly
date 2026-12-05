@@ -13,7 +13,9 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",   // the Manrope and IBM Plex Mono stylesheet
   "img-src 'self' data: blob:",
   "font-src 'self' https://fonts.gstatic.com",
-  "connect-src 'self'",
+  // Google Fonts too: Report an issue draws the page into its screenshot with the fonts it shows (components/issues).
+  "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
+  "media-src 'self' blob:",   // a voice message played back before it is sent, and on the report's page
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -25,7 +27,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },   // the microphone: Report an issue's voice message
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
 ];

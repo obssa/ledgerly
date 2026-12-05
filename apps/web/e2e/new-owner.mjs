@@ -22,8 +22,9 @@ const problems = [];
 const steps = [];
 const step = (what) => { steps.push(what); console.log(`· ${what}`); };
 
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
+// A fake microphone, allowed without a prompt: Report an issue records a voice message below.
+const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+const page = await browser.newPage({ viewport: { width: 1366, height: 860 }, permissions: ["microphone"] });
 page.setDefaultTimeout(Number(process.env.WAIT_MS ?? 60_000));
 page.on("pageerror", (e) => problems.push(`page error on ${path()}: ${String(e).slice(0, 200)}`));
 // Every page load and in-app navigation, by address: a loop shows as the same address over and over.
@@ -135,6 +136,43 @@ try {
   await page.selectOption("#authenticator", "everyone");
   await page.getByText("Everyone this applies to already signs in with an authenticator app.").waitFor();
   step("settings choices stay as saved");
+
+  // Report an issue (127): from a page with its tab, a screenshot marked up, a voice message and a note; then it is
+  // under My reports with the page's link, the screenshot and the recording.
+  await page.goto(`${base}/settings/forms`);
+  await settled("/settings/forms");
+  await page.getByRole("button", { name: /^Report an issue/ }).click();
+  const panel = page.getByRole("dialog", { name: "Report an issue" });
+  await panel.waitFor();
+  if (!(await panel.getByText("/settings/forms").count())) problems.push("the report panel does not show the page's link");
+  if (await panel.getByRole("img", { name: /^Screenshot of the page/ }).count()) {
+    await panel.getByRole("button", { name: "Mark up", exact: true }).click();
+    const canvas = page.getByRole("img", { name: "The screenshot, to mark up" });
+    const box = await canvas.boundingBox();
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 120, { steps: 5 });
+    await page.mouse.up();
+    await page.getByRole("button", { name: "Done" }).click();
+    await panel.getByRole("img", { name: /with 1 mark/ }).waitFor();
+  } else {
+    problems.push("Report an issue took no screenshot");
+  }
+  await panel.getByRole("button", { name: "Record a voice message" }).click();
+  await page.waitForTimeout(2500);
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await panel.locator("audio").waitFor();
+  await panel.getByLabel(/^Note/).fill("The journey test: the Save button looks fine.");
+  await panel.getByRole("button", { name: "Send report" }).click();
+  await panel.getByText(/^Sent as R-\d+/).waitFor();
+  await panel.getByRole("link", { name: "Open the report" }).click();
+  await page.waitForURL((u) => /^\/issues\/[0-9a-f-]{36}$/.test(new URL(u).pathname));
+  await settled("the report");
+  if (!(await page.getByText("/settings/forms").count())) problems.push("the report does not keep the page's link");
+  if (!(await page.locator("audio").count())) problems.push("the report has no voice message");
+  if (!(await page.getByRole("img", { name: "Screenshot sent with the report" }).count())) problems.push("the report has no screenshot");
+  if (!(await page.getByText("Sent", { exact: true }).count())) problems.push("the report's status is not shown");
+  step("an issue reported with a screenshot, a voice message and the page's link");
 } catch (error) {
   const shown = await page.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
   problems.push(`stopped on ${path()} after "${steps.at(-1) ?? "start"}": ${String(error).split("\n")[0]}${shown.length ? ` (the page says: ${shown.join(" | ").slice(0, 300)})` : ""}`);

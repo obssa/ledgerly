@@ -81,7 +81,7 @@ export function SessionTimer({ idleMinutes }: { idleMinutes: number }) {
   };
   return (
     <div role="alertdialog" aria-modal="false" aria-labelledby="session-title" aria-describedby="session-text"
-      className="fixed bottom-4 right-4 z-[60] w-[min(400px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-4 text-ink shadow-[0_16px_48px_rgba(12,36,32,0.25)] print:hidden">
+      className="fixed bottom-20 right-4 z-[60] w-[min(400px,calc(100vw-32px))] rounded-2xl border border-line bg-surface p-4 text-ink shadow-[0_16px_48px_rgba(12,36,32,0.25)] print:hidden">
       <p id="session-title" className="text-[15px] font-bold">
         {phase.kind === "warn-idle" ? "Are you still there?" : "Your session is ending"}
       </p>

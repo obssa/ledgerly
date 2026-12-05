@@ -13,6 +13,8 @@ import { refusalOf } from "./tax";
 import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
+import { api } from "./api";
+import type { IssueGroup, IssueReport, IssueReportList, IssueStatusSummary } from "./issues";
 import { DEFAULT_DATE_PREFS, formatDate, formatDateTime, pickDateFormat, todayIn, type DatePrefs } from "@/lib/dates";
 import type { AsOfPreset, PeriodContext, RangePreset } from "./periods";
 import { apiDates, pickAsOf, pickRange, type PickedAsOf, type PickedRange } from "./periodParams";
@@ -2081,4 +2083,27 @@ export async function getBudgetAccounts(): Promise<Account[]> {
   if (isDemoMode()) return [];
   const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
   return data.filter((a) => a.type === "income" || a.type === "expense").sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/*
+ * Report an issue (API schema 127). Whether the button is offered here and how many of one's reports wait to be
+ * checked; never for the shared demo accounts (they cannot send). Then the person's own reports (My reports).
+ */
+export async function getIssueStatus(): Promise<IssueStatusSummary | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  const { token, companyId, demo } = await getSession();
+  if (!token || !companyId || demo) return null;
+  return api<IssueStatusSummary>("issue-reports/status", { token, companyId }).catch(() => null);
+}
+export const getIssueReports = (group: IssueGroup): Promise<IssueReportList | null> =>
+  statement((ctx) => api<IssueReportList>("issue-reports", { ...ctx, query: { group } }));
+export async function getIssueReport(id: string): Promise<IssueReport | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  try {
+    return await statement((ctx) => api<IssueReport>(`issue-reports/${encodeURIComponent(id)}`, ctx));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }

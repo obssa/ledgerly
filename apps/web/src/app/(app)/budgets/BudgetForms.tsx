@@ -222,7 +222,7 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
         </table>
       </div>
       {manage && (
-        <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-surface py-3">
+        <div data-sticky-actions className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-line bg-surface py-3">
           <button type="submit" className="btn btn-primary" disabled={pending || invalid}>{pending ? "Saving…" : "Save budget"}</button>
           {invalid && <span role="alert" className="text-[13px] text-bad">An amount is not a number with at most two decimals.</span>}
           {state?.notice && <span role="status" className="text-[13px] font-semibold text-good">{state.notice}</span>}
