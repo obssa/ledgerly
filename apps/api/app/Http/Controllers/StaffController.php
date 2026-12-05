@@ -12,13 +12,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 /**
  * The staff console (SECURITY.md S8, schema 066), for Evenbooks' own support staff only, from allow-listed addresses
- * (StaffOnly). Signing in always takes the password and an authenticator code. Looking into a customer's books takes a
+ * (StaffOnly). Signing in takes the password and, unless the owner turned it off (STAFF_REQUIRE_CODE, S8c), an
+ * authenticator code; five wrong tries for one email make it wait 15 minutes. Looking into a customer's books takes a
  * support session for that one company, with a reason, for up to two hours, and inside it everything is read in a
  * read-only transaction under row-level security for that company: staff can never post, change or delete anything in
  * a customer's books. Every step goes in the staff log, failures included.
@@ -29,29 +31,43 @@ final class StaffController extends Controller
 
     public function signIn(Request $request): JsonResponse
     {
-        $data = $request->validate(['email' => ['required', 'string', 'max:190'], 'password' => ['required', 'string', 'max:200'], 'code' => ['required', 'string', 'regex:/^[0-9]{6}$/']]);
+        $data = $request->validate(['email' => ['required', 'string', 'max:190'], 'password' => ['required', 'string', 'max:200'], 'code' => ['nullable', 'string', 'regex:/^[0-9]{6}$/']]);
         $ip = ClientAddress::of($request);
+        $emailHash = hash('sha256', mb_strtolower(trim($data['email'])));
+        $lock = 'staff-sign-in:' . $emailHash;
+        if (RateLimiter::tooManyAttempts($lock, (int) config('staff.tries'))) {
+            $minutes = max(1, (int) ceil(RateLimiter::availableIn($lock) / 60));
+            throw ValidationException::withMessages(['email' => ["Too many wrong tries: wait {$minutes} minute" . ($minutes === 1 ? '' : 's') . ' and sign in again.']]);
+        }
 
         $signedIn = DB::transaction(function () use ($data, $ip) {
             $row = DB::selectOne('SELECT staff_id, password, mfa_secret, mfa_last_step FROM staff_sign_in_find(?)', [$data['email']]);
-            $step = null;
-            if ($row !== null && Hash::check($data['password'], (string) $row->password)) {
-                $step = Totp::verify(Crypt::decryptString((string) $row->mfa_secret), $data['code'], $row->mfa_last_step === null ? null : (int) $row->mfa_last_step, now()->getTimestamp());
-            }
-            if ($row === null || $step === null) {
+            if ($row === null || ! Hash::check($data['password'], (string) $row->password)) {
                 return null;
+            }
+            $step = null;
+            if ($row->mfa_secret !== null) {
+                // An account with an authenticator always needs its code, whatever the setting.
+                $step = Totp::verify(Crypt::decryptString((string) $row->mfa_secret), (string) ($data['code'] ?? ''), $row->mfa_last_step === null ? null : (int) $row->mfa_last_step, now()->getTimestamp());
+                if ($step === null) {
+                    return null;
+                }
+            } elseif (config('staff.require_code')) {
+                return null;   // codes are required and this account has none: the operator re-sends its setup link
             }
             $token = bin2hex(random_bytes(32));
             $expires = DB::selectOne('SELECT staff_sign_in_complete(?, ?, ?, ?, ?) AS ends', [$row->staff_id, $step, hash('sha256', $token), (int) config('staff.token_hours'), $ip])->ends;
-            $this->log($row->staff_id, null, null, 'signed_in', [], $ip);
+            $this->log($row->staff_id, null, null, 'signed_in', ['code' => $step !== null], $ip);
 
             return ['token' => $token, 'expires_at' => $expires];
         });
         if ($signedIn === null) {
+            RateLimiter::hit($lock, 60 * (int) config('staff.lock_minutes'));
             // Kept although the sign-in is refused: written in a transaction of its own (who tried, by a hash of the address typed).
-            DB::transaction(fn () => $this->log(null, null, null, 'sign_in_failed', ['email' => hash('sha256', mb_strtolower(trim($data['email'])))], $ip));
+            DB::transaction(fn () => $this->log(null, null, null, 'sign_in_failed', ['email' => $emailHash], $ip));
             throw ValidationException::withMessages(['email' => [self::WRONG]]);
         }
+        RateLimiter::clear($lock);
 
         return response()->json($signedIn);
     }
@@ -81,33 +97,40 @@ final class StaffController extends Controller
         if ($row === null) {
             return response()->json(['message' => 'This setup link is not valid any more: ask the operator for a new one.'], 404);
         }
+        if (! config('staff.require_code')) {
+            return response()->json(['email' => $row->email, 'name' => $row->name, 'code_required' => false, 'secret' => null, 'otpauth_uri' => null]);
+        }
         $secret = Totp::generateSecret();
 
-        return response()->json(['email' => $row->email, 'name' => $row->name, 'secret' => $secret, 'otpauth_uri' => Totp::uri($secret, $row->email, 'Evenbooks staff')]);
+        return response()->json(['email' => $row->email, 'name' => $row->name, 'code_required' => true, 'secret' => $secret, 'otpauth_uri' => Totp::uri($secret, $row->email, 'Evenbooks staff')]);
     }
 
-    /** A password and the authenticator, proved with its first code: the account can then sign in. */
+    /** A password and, when codes are required, the authenticator proved with its first code: the account can then sign in. */
     public function setupComplete(Request $request): JsonResponse
     {
+        $withCode = (bool) config('staff.require_code');
         $data = $request->validate([
             'token' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/'],
             'password' => ['required', 'string', 'max:200', Password::min(14)->mixedCase()->numbers()],
-            'secret' => ['required', 'string', 'regex:/^[A-Z2-7]{32}$/'],
-            'code' => ['required', 'string', 'regex:/^[0-9]{6}$/'],
+            'secret' => [$withCode ? 'required' : 'prohibited', 'string', 'regex:/^[A-Z2-7]{32}$/'],
+            'code' => [$withCode ? 'required' : 'prohibited', 'string', 'regex:/^[0-9]{6}$/'],
         ]);
-        $step = Totp::verify($data['secret'], $data['code'], null, now()->getTimestamp());   // the app's clock, as for customers (Mfa)
-        if ($step === null) {
-            throw ValidationException::withMessages(['code' => ['That code does not match: scan the code again and type the six digits it shows.']]);
+        $step = null;
+        if ($withCode) {
+            $step = Totp::verify($data['secret'], $data['code'], null, now()->getTimestamp());   // the app's clock, as for customers (Mfa)
+            if ($step === null) {
+                throw ValidationException::withMessages(['code' => ['That code does not match: scan the code again and type the six digits it shows.']]);
+            }
         }
         $ip = ClientAddress::of($request);
 
-        return DB::transaction(function () use ($data, $step, $ip) {
+        return DB::transaction(function () use ($data, $step, $withCode, $ip) {
             $id = DB::selectOne('SELECT staff_setup_complete(?, ?, ?, ?) AS id', [hash('sha256', $data['token']), Hash::make($data['password']),
-                Crypt::encryptString($data['secret']), $step])->id;
+                $withCode ? Crypt::encryptString($data['secret']) : null, $step])->id;
             if ($id === null) {
                 throw ValidationException::withMessages(['token' => ['This setup link is not valid any more: ask the operator for a new one.']]);
             }
-            $this->log($id, null, null, 'account_set_up', [], $ip);
+            $this->log($id, null, null, 'account_set_up', ['code' => $withCode], $ip);
 
             return response()->json(['set_up' => true]);
         });

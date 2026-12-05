@@ -28,7 +28,7 @@ final class StaffSetupLink extends Notification
         return (new MailMessage)
             ->subject('Your Evenbooks staff account')
             ->greeting("Hello {$this->name},")
-            ->line("An Evenbooks staff account was made for you. Set its password and authenticator within {$this->hours} hours, from an allowed address.")
+            ->line('An Evenbooks staff account was made for you. Set its password' . (config('staff.require_code') ? ' and authenticator' : '') . " within {$this->hours} hours.")
             ->action('Set up the account', self::url($this->token))
             ->line('If you did not expect this, tell the operator and do not open the link.');
     }

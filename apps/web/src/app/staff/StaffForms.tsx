@@ -14,24 +14,24 @@ export function StaffSignInForm() {
       <Alert text={state?.error} />
       <div><label className="field-label" htmlFor="email">Email</label><input className="field" id="email" name="email" type="email" autoComplete="username" required /></div>
       <div><label className="field-label" htmlFor="password">Password</label><input className="field" id="password" name="password" type="password" autoComplete="current-password" required /></div>
-      <div><label className="field-label" htmlFor="code">Authenticator code</label><input className="field num" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required /></div>
+      <div><label className="field-label" htmlFor="code">Authenticator code <span className="font-normal text-muted">(only if your account has one)</span></label><input className="field num" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} /></div>
       <button type="submit" className="btn btn-primary justify-center" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
     </ActionForm>
   );
 }
 
-export function StaffSetupForm({ token, secret }: { token: string; secret: string }) {
+export function StaffSetupForm({ token, secret }: { token: string; secret: string | null }) {
   const [state, action, pending] = useActionState(staffCompleteSetup, undefined);
   if (state?.notice) return <Alert text={state.notice} good />;
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Alert text={state?.error} />
       <input type="hidden" name="token" value={token} />
-      <input type="hidden" name="secret" value={secret} />
+      {secret && <input type="hidden" name="secret" value={secret} />}
       <div><label className="field-label" htmlFor="password">A password (14 characters or more, upper and lower case, a number)</label>
         <input className="field" id="password" name="password" type="password" autoComplete="new-password" minLength={14} required /></div>
-      <div><label className="field-label" htmlFor="code">The code your authenticator shows now</label>
-        <input className="field num" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required /></div>
+      {secret && <div><label className="field-label" htmlFor="code">The code your authenticator shows now</label>
+        <input className="field num" id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required /></div>}
       <button type="submit" className="btn btn-primary justify-center" disabled={pending}>{pending ? "Setting up…" : "Set up the account"}</button>
     </ActionForm>
   );

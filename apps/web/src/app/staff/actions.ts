@@ -24,7 +24,8 @@ function refusal(error: unknown, fallback: string): FormState {
 export async function staffSignIn(_: FormState | undefined, form: FormData): Promise<FormState> {
   let token: string;
   try {
-    token = (await staffApi.signIn({ email: value(form, "email"), password: String(form.get("password") ?? ""), code: value(form, "code") })).token;
+    const code = value(form, "code");
+    token = (await staffApi.signIn({ email: value(form, "email"), password: String(form.get("password") ?? ""), ...(code ? { code } : {}) })).token;
   } catch (error) {
     return refusal(error, "Wrong email, password or code.");
   }
@@ -41,7 +42,8 @@ export async function staffSignOut(): Promise<void> {
 
 export async function staffCompleteSetup(_: FormState | undefined, form: FormData): Promise<FormState> {
   try {
-    await staffApi.completeSetup({ token: value(form, "token"), password: String(form.get("password") ?? ""), secret: value(form, "secret"), code: value(form, "code") });
+    const secret = value(form, "secret");
+    await staffApi.completeSetup({ token: value(form, "token"), password: String(form.get("password") ?? ""), ...(secret ? { secret, code: value(form, "code") } : {}) });
   } catch (error) {
     return refusal(error, "The setup could not be finished.");
   }
