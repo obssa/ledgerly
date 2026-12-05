@@ -135,6 +135,7 @@ final class CompanySettingsController extends Controller
             'late_interest.account_id' => ['nullable', 'uuid', 'required_with:late_interest.rate'],
             // Reminders of tax returns due (054): on unless turned off.
             'tax_reminders' => ['sometimes', 'boolean'],
+            'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
             // Who must use an authenticator app to work here (SECURITY.md S2): owners and admins, everyone, or nobody.
             'authenticator' => ['sometimes', 'required', Rule::in(\App\Domain\Identity\AuthenticatorPolicy::POLICIES)],
             // How dates are written everywhere (Date format); day first unless chosen otherwise.
@@ -216,6 +217,10 @@ final class CompanySettingsController extends Controller
         if (array_key_exists('tax_reminders', $data)) {
             $company->settings = [...($company->settings ?? []), 'tax_reminders' => (bool) $data['tax_reminders']];
             unset($data['tax_reminders']);
+        }
+        if (array_key_exists('issue_reports', $data)) {
+            $company->settings = [...($company->settings ?? []), 'issue_reports' => (bool) $data['issue_reports']];
+            unset($data['issue_reports']);
         }
         $company->fill($data);
         $changes = AuditLogger::diff($before, $this->editable($company));
@@ -335,6 +340,7 @@ final class CompanySettingsController extends Controller
                 'calendars' => array_values(array_unique(['gregorian', ...$pack->calendars])),
                 'legal_forms' => self::LEGAL_FORMS,
                 'date_formats' => \App\Support\DateFormat::FORMATS,
+                'issue_reports' => (bool) config('issue_reports.enabled'),   // 127: offered at all (the testing phase)
                 // Where interest on late payment may go (079): the company's own income accounts in use.
                 'income_accounts' => \App\Domain\Ledger\Models\Account::query()->where(['type' => 'income', 'is_active' => true])->orderBy('code')
                     ->get(['id', 'code', 'name'])->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name])->all(),
@@ -359,6 +365,7 @@ final class CompanySettingsController extends Controller
         $fields['approval'] = array_intersect_key($company->settings['approval'] ?? [], array_flip(self::APPROVAL_LIMITS));
         $fields['reminders'] = \App\Domain\Sales\InvoiceReminders::settingsOf($company);
         $fields['tax_reminders'] = (bool) ($company->settings['tax_reminders'] ?? true);
+        $fields['issue_reports'] = (bool) ($company->settings['issue_reports'] ?? true);
         $fields['authenticator'] = \App\Domain\Identity\AuthenticatorPolicy::forCompany($company);
         $fields['date_format'] = \App\Support\DateFormat::of($company);
         $fields['amounts_are'] = (string) ($company->settings['amounts_are'] ?? 'exclusive');
