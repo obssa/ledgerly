@@ -26,6 +26,8 @@ use App\Http\Controllers\FinancialStatementController;
 use App\Http\Controllers\FixedAssetController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StaffIssueController;
+use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\QuoteLinkController;
 use App\Http\Controllers\ShareController;
@@ -129,6 +131,11 @@ Route::prefix('v1')->group(function () {
             Route::post('sessions', [StaffController::class, 'startSession']);
             Route::get('sessions/{session}', [StaffController::class, 'session']);
             Route::post('sessions/{session}/end', [StaffController::class, 'endSession']);
+            // 127: the reports sent with Report an issue, across companies.
+            Route::get('issues', [StaffIssueController::class, 'index']);
+            Route::get('issues/{report}', [StaffIssueController::class, 'show']);
+            Route::get('issues/{report}/files/{file}', [StaffIssueController::class, 'file']);
+            Route::post('issues/{report}', [StaffIssueController::class, 'update']);
         });
     });
     // A quote seen and answered by the customer through its emailed link (065): no account, the token's hash checked.
@@ -167,6 +174,11 @@ Route::prefix('v1')->group(function () {
         Route::middleware(['company', 'idempotent'])->group(function () {
             Route::get('company', [CompanySettingsController::class, 'show']);
             Route::get('company/logo', [LogoController::class, 'show']);   // 100: the company's logo
+            // 127: Report an issue; each person's own reports (My reports).
+            Route::get('issue-reports/status', [IssueReportController::class, 'status']);
+            Route::get('issue-reports', [IssueReportController::class, 'index']);
+            Route::get('issue-reports/{report}', [IssueReportController::class, 'show'])->whereUuid('report');
+            Route::get('issue-reports/{report}/files/{file}', [IssueReportController::class, 'file'])->whereUuid(['report', 'file']);
             Route::get('subscription', [SubscriptionController::class, 'show']);
             Route::get('people', [PeopleController::class, 'index']);
             Route::get('members', [TeamController::class, 'index']);
@@ -192,6 +204,9 @@ Route::prefix('v1')->group(function () {
                 }
                 Route::post('sales-orders/{salesOrder}/email', [QuoteController::class, 'email']);
                 Route::post('journal-entries/{entry}/attachments', [AttachmentController::class, 'storeJournal']);   // 086
+                // 127: a report and the reporter's answers carry files; not from the shared demo accounts.
+                Route::post('issue-reports', [IssueReportController::class, 'store']);
+                Route::post('issue-reports/{report}/answer', [IssueReportController::class, 'answer'])->whereUuid('report');
                 // The company kept, read-only. Not by a shared demo account: one visitor would close the demo for all
                 // (the demo's owner has Start fresh instead, below).
                 Route::post('company/archive', [CompanySettingsController::class, 'archive']);

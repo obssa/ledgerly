@@ -113,4 +113,14 @@ return [
         '' => ['scheduled'],
         'scheduled' => ['paid', 'cancelled'],
     ],
+
+    // Report an issue (127). Staff move it in progress, fixed or declined; its reporter confirms, closes, reopens or withdraws.
+    'issue_report' => [
+        '' => ['new'],
+        'new' => ['in_progress', 'fixed', 'declined', 'withdrawn'],
+        'in_progress' => ['fixed', 'declined'],
+        'fixed' => ['in_progress', 'confirmed', 'reopened'],
+        'declined' => ['closed', 'reopened'],
+        'reopened' => ['in_progress', 'fixed', 'declined'],
+    ],
 ];
