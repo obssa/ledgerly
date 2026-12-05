@@ -286,6 +286,9 @@ trait CompanyFixtures
             'fixedAsset' => $ids['fixed_asset'],
             'savedReport' => $ids['saved_report'],
             'membership' => $ids['membership'],
+            // 127: someone's own issue report, never found by another member (each role reaches the controller, then 404).
+            'report' => '00000000-0000-4000-8000-000000000127',
+            'file' => '00000000-0000-4000-8000-000000000128',
         ];
         $uri = preg_replace_callback('/\{(\w+)\??\}/', function ($m) use ($params, $route) {
             $this->assertArrayHasKey($m[1], $params, "Route {$route->uri()} has parameter {{$m[1]}}: add a fixture for it in Tests\\CompanyFixtures.");

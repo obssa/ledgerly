@@ -6443,6 +6443,127 @@ BEGIN
   RAISE NOTICE 'PASS T159 the scheduler never picks up recurring journals, recurring invoices or scheduled reports of an archived company';
 END $$;
 
+-- T171: issue reports (127). A report is its reporter's own: a colleague in the same company or another company sees
+-- none of it. The application never sets a status itself, never changes or deletes a report, a file or the thread;
+-- the reporter answers only through issue_report_answer (confirm a fix, reopen with a reason, withdraw a new one), staff
+-- move it only through staff_issue_update with a valid staff token. The page is a path of the app. Rolled back.
+DO $$
+DECLARE
+  rep uuid;
+  ev uuid;
+  n int;
+  tok constant text := repeat('7c', 32);
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO issue_reports (company_id, reporter_id, page_path, tab_label, note)
+    VALUES (app_company_id(), app_user_id(), '/reports/profit-and-loss?tab=compare', 'Compare', 'Last column cut off') RETURNING id INTO rep;
+    INSERT INTO issue_report_files (company_id, report_id, kind, content_type, size_bytes, sha256, storage_key, created_by)
+    VALUES (app_company_id(), rep, 'screenshot', 'image/png', 10, repeat('a', 64), repeat('b', 40), app_user_id());
+    BEGIN
+      INSERT INTO issue_report_files (company_id, report_id, kind, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES (app_company_id(), rep, 'screenshot', 'image/png', 10, repeat('a', 64), repeat('c', 40), app_user_id());
+      RAISE EXCEPTION 'FAIL T171a: a report took two screenshots';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO issue_report_files (company_id, report_id, kind, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES (app_company_id(), rep, 'voice', 'image/png', 10, repeat('a', 64), repeat('d', 40), app_user_id());
+      RAISE EXCEPTION 'FAIL T171b: a picture was kept as a voice message';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO issue_reports (company_id, reporter_id, page_path) VALUES (app_company_id(), app_user_id(), '//evil.example/x');
+      RAISE EXCEPTION 'FAIL T171c: a report kept another site''s address';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO issue_reports (company_id, reporter_id, page_path, status) VALUES (app_company_id(), app_user_id(), '/invoices', 'fixed');
+      RAISE EXCEPTION 'FAIL T171d: a report was made fixed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO issue_reports (company_id, reporter_id, page_path) VALUES (app_company_id(), '00000000-0000-0000-0000-0000000000f2', '/invoices');
+      RAISE EXCEPTION 'FAIL T171e: a report was made in someone else''s name';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE issue_reports SET status = 'fixed' WHERE id = rep;
+      RAISE EXCEPTION 'FAIL T171f: the application set a report''s status itself';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      DELETE FROM issue_report_files WHERE report_id = rep;
+      RAISE EXCEPTION 'FAIL T171g: the application removed a report''s file';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      PERFORM issue_report_answer(rep, 'confirmed', NULL);
+      RAISE EXCEPTION 'FAIL T171h: a report was confirmed before it was fixed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM issue_report_answer(rep, 'fixed', NULL);
+      RAISE EXCEPTION 'FAIL T171i: the reporter marked their own report fixed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      PERFORM * FROM staff_issue_update(repeat('00', 32), rep, 'fixed', 'Done');
+      RAISE EXCEPTION 'FAIL T171j: a report was marked fixed without a staff token';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    IF EXISTS (SELECT 1 FROM staff_issue_reports(repeat('00', 32), 'all', '', 50, 0)) OR EXISTS (SELECT 1 FROM staff_issue_report(repeat('00', 32), rep))
+       OR EXISTS (SELECT 1 FROM staff_issue_files(repeat('00', 32), rep)) THEN
+      RAISE EXCEPTION 'FAIL T171k: the reports were read without a staff token';
+    END IF;
+
+    -- Staff, signed in, see it and mark it fixed; the reporter must say why when reopening, then confirms.
+    PERFORM staff_sign_in_complete('00000000-0000-0000-0000-0000000005f1', 5000000, tok, 1, '192.0.2.10');
+    IF NOT EXISTS (SELECT 1 FROM staff_issue_reports(tok, 'open', 'cut off', 50, 0) WHERE id = rep) THEN
+      RAISE EXCEPTION 'FAIL T171l: staff did not find the report';
+    END IF;
+    PERFORM * FROM staff_issue_update(tok, rep, 'fixed', 'Columns fit now');
+    BEGIN
+      PERFORM issue_report_answer(rep, 'reopened', ' ');
+      RAISE EXCEPTION 'FAIL T171m: a report was reopened without a reason';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    ev := issue_report_answer(rep, 'reopened', 'Still cut off at 1280');
+    INSERT INTO issue_report_files (company_id, report_id, event_id, kind, content_type, size_bytes, sha256, storage_key, created_by)
+    VALUES (app_company_id(), rep, ev, 'screenshot', 'image/webp', 10, repeat('a', 64), repeat('e', 40), app_user_id());
+    PERFORM * FROM staff_issue_update(tok, rep, 'fixed', 'Fixed at every width');
+    PERFORM issue_report_answer(rep, 'confirmed', NULL);
+    IF (SELECT status FROM issue_reports WHERE id = rep) <> 'confirmed' THEN
+      RAISE EXCEPTION 'FAIL T171n: the confirmed report is not confirmed';
+    END IF;
+    SELECT count(*) INTO n FROM issue_report_events WHERE report_id = rep;
+    IF n <> 4 THEN RAISE EXCEPTION 'FAIL T171o: the thread has % events, not 4', n; END IF;
+    BEGIN
+      PERFORM * FROM staff_issue_update(tok, rep, 'in_progress', NULL);
+      RAISE EXCEPTION 'FAIL T171p: a confirmed report was moved again';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE issue_report_events SET body = 'changed' WHERE report_id = rep;
+      RAISE EXCEPTION 'FAIL T171q: the application changed the thread';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM staff_sign_out(tok);
+
+    -- A colleague in the same company, and another company, see none of it.
+    PERFORM set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+    SELECT count(*) INTO n FROM issue_reports;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T171r: a colleague sees someone else''s report'; END IF;
+    SELECT count(*) INTO n FROM issue_report_files;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T171s: a colleague sees someone else''s files'; END IF;
+    SELECT count(*) INTO n FROM issue_report_events;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T171t: a colleague sees someone else''s thread'; END IF;
+    BEGIN
+      PERFORM issue_report_answer(rep, 'withdrawn', NULL);
+      RAISE EXCEPTION 'FAIL T171u: a colleague answered someone else''s report';
+    EXCEPTION WHEN no_data_found THEN NULL; END;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
+    SELECT count(*) INTO n FROM issue_reports;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T171v: company B sees company A''s reports'; END IF;
+    BEGIN
+      INSERT INTO issue_report_files (company_id, report_id, kind, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES (app_company_id(), rep, 'voice', 'audio/webm', 10, repeat('a', 64), repeat('f', 40), app_user_id());
+      RAISE EXCEPTION 'FAIL T171w: company B added a file to company A''s report';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RAISE EXCEPTION 'T171 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T171 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T171 issue reports are their reporter''s own; statuses move only through the reporter''s answers and staff with a token';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

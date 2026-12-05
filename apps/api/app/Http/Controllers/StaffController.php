@@ -208,7 +208,6 @@ final class StaffController extends Controller
     /** @param array<string, mixed> $detail */
     private function log(?string $staffId, ?string $sessionId, ?string $companyId, string $action, array $detail, string $ip): void
     {
-        DB::table('staff_log')->insert(['staff_id' => $staffId, 'session_id' => $sessionId, 'company_id' => $companyId, 'action' => $action,
-            'detail' => json_encode($detail, JSON_THROW_ON_ERROR), 'ip' => mb_substr($ip, 0, 64)]);
+        \App\Domain\Staff\StaffLog::write($staffId, $sessionId, $companyId, $action, $detail, $ip);
     }
 }

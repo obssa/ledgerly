@@ -29,13 +29,9 @@ final class Attachments
     /** The type by the file's first bytes, or null when it is none of the four kept. */
     public static function detect(string $bytes): ?string
     {
-        return match (true) {
-            str_starts_with($bytes, '%PDF-') => 'application/pdf',
-            str_starts_with($bytes, "\x89PNG\r\n\x1a\n") => 'image/png',
-            str_starts_with($bytes, "\xFF\xD8\xFF") => 'image/jpeg',
-            strlen($bytes) >= 12 && substr($bytes, 0, 4) === 'RIFF' && substr($bytes, 8, 4) === 'WEBP' => 'image/webp',
-            default => null,
-        };
+        $type = FileType::detect($bytes);   // 127: also knows voice recordings, which are not attached to documents
+
+        return isset(self::TYPES[$type ?? '']) ? $type : null;
     }
 
     /** A PDF that could run something when opened: JavaScript, a launch action, embedded files or rich media. */

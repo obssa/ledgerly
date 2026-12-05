@@ -33,6 +33,13 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/people' => 'company.view',
         'GET api/v1/members' => 'users.manage',
         'GET api/v1/subscription' => 'company.view',
+        // 127: Report an issue, for everyone who works in the company; each sees only their own reports.
+        'GET api/v1/issue-reports/status' => 'company.view',
+        'GET api/v1/issue-reports' => 'company.view',
+        'GET api/v1/issue-reports/{report}' => 'company.view',
+        'GET api/v1/issue-reports/{report}/files/{file}' => 'company.view',
+        'POST api/v1/issue-reports' => 'company.view',
+        'POST api/v1/issue-reports/{report}/answer' => 'company.view',
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',
