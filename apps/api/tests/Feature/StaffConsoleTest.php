@@ -86,4 +86,50 @@ final class StaffConsoleTest extends TestCase
         $this->artisan('ledgerly:staff', ['email' => 'support@ledgerly.example', '--deactivate' => true])->assertSuccessful();
         $this->getJson('/api/v1/staff/me', $staff)->assertUnauthorized();
     }
+
+    /** S8c: the owner's testing-phase choice, a password only and any address; five wrong tries make the email wait. */
+    public function test_staff_may_sign_in_with_a_password_only_when_codes_are_off(): void
+    {
+        $this->app['auth']->forgetGuards();
+        $this->defaultHeaders = [];
+        config(['staff.allowed_ips' => ['*'], 'staff.require_code' => false]);
+
+        Notification::fake();
+        $this->artisan('ledgerly:staff', ['email' => 'help@ledgerly.example', '--name' => 'Abel Help'])->assertSuccessful();
+        $setup = null;
+        Notification::assertSentOnDemand(StaffSetupLink::class, function (StaffSetupLink $n) use (&$setup) {
+            $setup = $n->token;
+
+            return true;
+        });
+        $this->getJson("/api/v1/staff/setup?token={$setup}")->assertOk()->assertJsonPath('code_required', false)->assertJsonPath('secret', null);
+        $password = 'Correct-Horse-Battery-9';
+        $this->postJson('/api/v1/staff/setup', ['token' => $setup, 'password' => $password, 'secret' => str_repeat('A', 32), 'code' => '123456'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['secret', 'code']);
+        $this->postJson('/api/v1/staff/setup', ['token' => $setup, 'password' => $password])->assertOk();
+        $this->assertNull($this->owner()->table('staff_users')->where('email', 'help@ledgerly.example')->value('mfa_secret'));
+
+        // A password alone signs in, from an address on no list (127.0.0.1: the list is only "*").
+        $token = $this->postJson('/api/v1/staff/login', ['email' => 'help@ledgerly.example', 'password' => $password])
+            ->assertOk()->json('token');
+        $this->getJson('/api/v1/staff/me', ['Authorization' => "Bearer {$token}"])->assertOk()->assertJsonPath('name', 'Abel Help');
+
+        // Five wrong passwords: the email waits, even with the right one.
+        $this->travel(61)->seconds();   // past the ten-a-minute limit on every sign-in route, which is not what this checks
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/staff/login', ['email' => 'help@ledgerly.example', 'password' => 'wrong-password'])->assertUnprocessable();
+        }
+        $this->postJson('/api/v1/staff/login', ['email' => 'help@ledgerly.example', 'password' => $password])
+            ->assertUnprocessable()->assertJsonPath('errors.email.0', 'Too many wrong tries: wait 15 minutes and sign in again.');
+        $this->travel(16)->minutes();
+        $this->postJson('/api/v1/staff/login', ['email' => 'help@ledgerly.example', 'password' => $password])->assertOk();
+
+        // Codes turned back on: a password-only account no longer signs in, until its setup link is sent again.
+        config(['staff.require_code' => true]);
+        $this->postJson('/api/v1/staff/login', ['email' => 'help@ledgerly.example', 'password' => $password])->assertUnprocessable();
+
+        // Closed again when the list is empty.
+        config(['staff.allowed_ips' => []]);
+        $this->postJson('/api/v1/staff/login', ['email' => 'help@ledgerly.example', 'password' => $password])->assertNotFound();
+    }
 }

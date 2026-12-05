@@ -28,11 +28,17 @@ async function Setup({ searchParams }: Pick<PageProps<"/staff/setup">, "searchPa
   }
   return (
     <>
-      <p className="mb-3 text-sm">For <strong>{setup.name}</strong> ({setup.email}). Add this key to your authenticator app, then choose a password and type the code it shows.</p>
-      <p className="mb-1 text-[13px] text-muted">Key</p>
-      <p className="num mb-1 break-all rounded-lg border border-line bg-[#f7f7f7] px-3 py-2 text-[15px] font-bold tracking-wider">{setup.secret}</p>
-      <p className="mb-4 break-all text-[12px] text-muted">{setup.otpauth_uri}</p>
-      <StaffSetupForm token={token} secret={setup.secret} />
+      {setup.code_required && setup.secret ? (
+        <>
+          <p className="mb-3 text-sm">For <strong>{setup.name}</strong> ({setup.email}). Add this key to your authenticator app, then choose a password and type the code it shows.</p>
+          <p className="mb-1 text-[13px] text-muted">Key</p>
+          <p className="num mb-1 break-all rounded-lg border border-line bg-[#f7f7f7] px-3 py-2 text-[15px] font-bold tracking-wider">{setup.secret}</p>
+          <p className="mb-4 break-all text-[12px] text-muted">{setup.otpauth_uri}</p>
+        </>
+      ) : (
+        <p className="mb-3 text-sm">For <strong>{setup.name}</strong> ({setup.email}). Choose a password: it is all you need to sign in.</p>
+      )}
+      <StaffSetupForm token={token} secret={setup.code_required ? setup.secret : null} />
     </>
   );
 }

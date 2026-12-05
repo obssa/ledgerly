@@ -21,7 +21,8 @@ final class StaffOnly
     public function handle(Request $request, Closure $next, string $mode = 'signed-in'): Response
     {
         $allowed = (array) config('staff.allowed_ips');
-        if ($allowed === [] || ! in_array(ClientAddress::of($request), $allowed, true)) {
+        // "*" opens it to any address (S8c): the password, the lock on wrong tries and the staff log still stand.
+        if ($allowed === [] || (! in_array('*', $allowed, true) && ! in_array(ClientAddress::of($request), $allowed, true))) {
             return response()->json(['message' => 'Not found.'], 404);
         }
         if ($mode === 'open') {

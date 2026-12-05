@@ -2,7 +2,7 @@ import { StaffSignInForm } from "../StaffForms";
 
 export const metadata = { title: "Staff sign in" };
 
-/** Staff sign in with their own account: password and an authenticator code, from an allowed address only. */
+/** Staff sign in with their own account: a password, and the authenticator code when the account has one (S8c). */
 export default function StaffSignInPage() {
   return (
     <div className="mx-auto max-w-[380px]">

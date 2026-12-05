@@ -6564,6 +6564,52 @@ BEGIN
   RAISE NOTICE 'PASS T171 issue reports are their reporter''s own; statuses move only through the reporter''s answers and staff with a token';
 END $$;
 
+-- T172: staff accounts without an authenticator (128, S8c). A setup link may set a password only, never a secret
+-- without the step of its first code; a password-only account signs in without a step, one with an authenticator never
+-- does; a secret still needs a password.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO staff_users (email, name, mfa_secret) VALUES ('nopass@ledgerly.example', 'No Password', repeat('x', 40));
+    RAISE EXCEPTION 'FAIL T172a: an authenticator secret was kept without a password';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+INSERT INTO staff_users (id, email, name, setup_hash, setup_expires_at) VALUES
+  ('00000000-0000-0000-0000-0000000005f3', 'password.only@ledgerly.example', 'Password Only', repeat('6e', 32), now() + interval '1 day');
+SET ROLE ledgerly_web;
+DO $$
+DECLARE
+  s3 constant uuid := '00000000-0000-0000-0000-0000000005f3';
+  s1 constant uuid := '00000000-0000-0000-0000-0000000005f1';
+  bcrypt constant text := '$2y$12$zyxwvutsrqponmlkjihgfeuNw2oSj1lB8rM7i3e6t4mY2wQyQ1rS2u';
+BEGIN
+  BEGIN
+    PERFORM staff_setup_complete(repeat('6e', 32), bcrypt, repeat('y', 40), NULL);
+    RAISE EXCEPTION 'FAIL T172b: an authenticator was kept without its first code';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM staff_setup_complete(repeat('6e', 32), NULL, NULL, NULL);
+    RAISE EXCEPTION 'FAIL T172c: an account was set up without a password';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF staff_setup_complete(repeat('6e', 32), bcrypt, NULL, NULL) IS DISTINCT FROM s3 THEN
+    RAISE EXCEPTION 'FAIL T172d: a password-only setup was refused';
+  END IF;
+  PERFORM staff_sign_in_complete(s3, NULL, repeat('8a', 32), 8, '192.0.2.11');
+  IF (SELECT name FROM staff_token_check(repeat('8a', 32))) IS DISTINCT FROM 'Password Only' THEN
+    RAISE EXCEPTION 'FAIL T172e: a password-only account did not sign in';
+  END IF;
+  BEGIN
+    PERFORM staff_sign_in_complete(s3, 7000000, repeat('8b', 32), 8, '192.0.2.11');
+    RAISE EXCEPTION 'FAIL T172f: a code was used for an account without an authenticator';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM staff_sign_in_complete(s1, NULL, repeat('8c', 32), 8, '192.0.2.11');
+    RAISE EXCEPTION 'FAIL T172g: an account with an authenticator signed in without a code';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM staff_sign_out(repeat('8a', 32));
+  RAISE NOTICE 'PASS T172 a staff account may be set up with a password only; one with an authenticator still needs its code';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

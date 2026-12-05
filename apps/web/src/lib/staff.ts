@@ -36,9 +36,9 @@ export interface StaffSessionView {
 }
 
 export const staffApi = {
-  signIn: (body: { email: string; password: string; code: string }) => api<{ token: string; expires_at: string }>("staff/login", { method: "POST", body }),
-  setup: (token: string) => api<{ email: string; name: string; secret: string; otpauth_uri: string }>("staff/setup", { query: { token } }),
-  completeSetup: (body: { token: string; password: string; secret: string; code: string }) => api<{ set_up: boolean }>("staff/setup", { method: "POST", body }),
+  signIn: (body: { email: string; password: string; code?: string }) => api<{ token: string; expires_at: string }>("staff/login", { method: "POST", body }),
+  setup: (token: string) => api<{ email: string; name: string; code_required: boolean; secret: string | null; otpauth_uri: string | null }>("staff/setup", { query: { token } }),
+  completeSetup: (body: { token: string; password: string; secret?: string; code?: string }) => api<{ set_up: boolean }>("staff/setup", { method: "POST", body }),
   me: (token: string) => api<{ name: string; email: string }>("staff/me", { token }),
   signOut: (token: string) => api<unknown>("staff/logout", { token, method: "POST", body: {} }),
   companies: (token: string, search: string) => api<{ data: StaffCompany[] }>("staff/companies", { token, query: { search } }),
