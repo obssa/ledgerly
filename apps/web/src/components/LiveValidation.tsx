@@ -9,7 +9,6 @@ import { isBarePrefix, normalisePhone, normaliseWebsite, problemFor, type FieldF
  *  - leaving a field checks it and says what is wrong right under it; while it is wrong, every keystroke checks it
  *    again, so the message goes the moment the field is right;
  *  - sending a form checks every field first, and stops at the first one that is wrong instead of sending;
- *  - a required field's label gets an asterisk, and in a form with required fields the others say "(optional)";
  *  - websites ("example.com") and phone numbers ("0911…") are written out in full when the field is left.
  * The rules come from the field's own attributes (lib/validate.ts). The API checks everything again; this only makes
  * mistakes visible sooner. A form or field marked data-validate="off" is left alone.
@@ -173,23 +172,13 @@ function check(el: Control): boolean {
   return problem === null;
 }
 
-/** Required fields get an asterisk; in a form with any, the rest say "(optional)". */
+/**
+ * No asterisks and no "(optional)" (the owner's decision, 6 Dec 2026): a field says it is needed only when it is left
+ * or sent empty, beside the field itself. Forms use our messages, not the browser's bubbles.
+ */
 function mark(root: ParentNode) {
   for (const form of Array.from(root.querySelectorAll("form"))) {
-    if (!form.dataset.validate) form.noValidate = true; // our messages, not the browser's bubbles
-    const controls = Array.from(form.querySelectorAll<Control>("input, select, textarea")).filter((c) => !(c instanceof HTMLInputElement && SKIP_TYPES.has(c.type)));
-    const anyRequired = controls.some((c) => c.required);
-    for (const c of controls) {
-      for (const label of Array.from(c.labels ?? [])) {
-        const optionalAlready = /optional/i.test(label.textContent ?? "");
-        const choice = c instanceof HTMLInputElement && (c.type === "checkbox" || c.type === "radio");
-        const req = c.required && !c.disabled;
-        const opt = !req && anyRequired && !choice && !optionalAlready && !c.disabled && !(c as HTMLInputElement).readOnly
-          && !c.closest("table") && !c.closest('[data-validate="off"]') && !label.contains(c);
-        if (req) label.dataset.req = ""; else delete label.dataset.req;
-        if (opt) label.dataset.opt = ""; else delete label.dataset.opt;
-      }
-    }
+    if (!form.dataset.validate) form.noValidate = true;
   }
   // fields that left the page take their messages with them
   for (const [el, p] of shown) if (!el.isConnected) { p.remove(); shown.delete(el); }

@@ -67,11 +67,11 @@ export function BankRuleForm({ money, targets, contacts = [], contains, account,
         </select>
       </div>
       <div>
-        <label className="field-label" htmlFor={`${p}-min`}>Amount from <span className="font-normal text-muted">(optional)</span></label>
+        <label className="field-label" htmlFor={`${p}-min`}>Amount from</label>
         <input className={`field num ${bad("amount_min") ? "!border-bad" : ""}`} id={`${p}-min`} name="amount_min" inputMode="decimal" defaultValue={rule?.amount_min ?? ""} />
       </div>
       <div>
-        <label className="field-label" htmlFor={`${p}-max`}>Amount up to <span className="font-normal text-muted">(optional)</span></label>
+        <label className="field-label" htmlFor={`${p}-max`}>Amount up to</label>
         <input className={`field num ${bad("amount_max") ? "!border-bad" : ""}`} id={`${p}-max`} name="amount_max" inputMode="decimal" defaultValue={rule?.amount_max ?? ""} />
       </div>
       <div>
@@ -83,7 +83,7 @@ export function BankRuleForm({ money, targets, contacts = [], contains, account,
       </div>
       {contactOptions.length > 0 && (
         <div>
-          <label className="field-label" htmlFor={`${p}-contact`}>Contact <span className="font-normal text-muted">(optional)</span></label>
+          <label className="field-label" htmlFor={`${p}-contact`}>Contact</label>
           <select className={`field ${bad("contact_id") ? "!border-bad" : ""}`} id={`${p}-contact`} name="contact_id" defaultValue={rule?.contact_id ?? ""}>
             <option value="">No contact</option>
             {contactOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -91,12 +91,12 @@ export function BankRuleForm({ money, targets, contacts = [], contains, account,
         </div>
       )}
       <div>
-        <label className="field-label" htmlFor={`${p}-memo`}>Memo <span className="font-normal text-muted">(optional)</span></label>
+        <label className="field-label" htmlFor={`${p}-memo`}>Memo</label>
         <input className="field" id={`${p}-memo`} name="memo" maxLength={255} defaultValue={rule?.memo ?? ""} placeholder="The line's own words" />
       </div>
       {classOptions.length > 0 && (
         <div>
-          <label className="field-label" htmlFor={`${p}-class`}>Class <span className="font-normal text-muted">(optional)</span></label>
+          <label className="field-label" htmlFor={`${p}-class`}>Class</label>
           <select className={`field ${bad("class_id") ? "!border-bad" : ""}`} id={`${p}-class`} name="class_id" defaultValue={rule?.class_id ?? ""}>
             <option value="">—</option>
             {classOptions.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

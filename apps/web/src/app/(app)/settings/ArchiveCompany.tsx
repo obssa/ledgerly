@@ -37,7 +37,7 @@ export function ArchiveCompany({ legalName }: { legalName: string }) {
           <ActionForm action={action} state={state} pending={pending} draft={false} className="mt-4 grid gap-4">
             {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
             <div>
-              <label className="field-label" htmlFor="archive_reason">Reason (optional)</label>
+              <label className="field-label" htmlFor="archive_reason">Reason</label>
               <input className="field" id="archive_reason" name="reason" type="text" maxLength={500} autoComplete="off" placeholder="The business was sold" />
             </div>
             <div>

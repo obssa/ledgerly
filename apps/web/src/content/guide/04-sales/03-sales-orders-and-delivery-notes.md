@@ -44,7 +44,7 @@ The form is the same as the invoice form; see [the invoice form fields](guide:sa
 
 Open a draft order and click **Confirm the order**. From now on its quantities count as reserved on the
 **Back-orders** page, and you can deliver and invoice against it. You can email a confirmed order to the customer from
-**Email to the customer**: type a **Message (optional)** if you like, then click **Send**.
+**Email to the customer**: type a **Message** if you like, then click **Send**.
 
 A confirmed order can still be revised while nothing has been delivered or invoiced: click **Revise**. Saving keeps the
 earlier version with what changed, and the number stays.
@@ -56,7 +56,7 @@ When goods leave for the customer, record them on a delivery note from the order
 1. Open the confirmed order. The panel **Goods leaving?** lists each stock line with what is still to deliver.
 2. Set **Delivered on** (today or earlier) and, if you have one, the **Waybill or their order** number.
 3. For each line, type the quantity that leaves now. Type `0` for a line that does not go now.
-4. Add a **Note (optional)** if needed.
+4. Add a **Note** if needed.
 5. Click **Record the delivery note**. The delivery note opens.
 
 ![A confirmed sales order with what was delivered and what is left on each line, and the delivery and invoice panels](shot:sales-order-detail)
@@ -83,7 +83,7 @@ amount. Click **See its journal entry** to see what it posted.
 ### Void a delivery note
 
 1. Open the delivery note.
-2. Under **Recorded by mistake?**, type a **Reason (optional)**.
+2. Under **Recorded by mistake?**, type a **Reason**.
 3. Click **Void the note**.
 
 The goods come back into stock at the cost they left with, and the entry is reversed. A note whose goods are already
@@ -119,7 +119,7 @@ out. When nothing is left, the order becomes **Invoiced**. The invoice shows **M
 - **Close the order** (under **Nothing more to deliver?**) when part was invoiced and the customer no longer wants the
   rest. What is left is no longer owed to the customer, nor reserved in stock. It is offered once an invoice was made
   from the order and every delivered good is invoiced.
-- **Cancel the order** (under **Cancel: reason (optional)**) when nothing was delivered or invoiced. An order with an
+- **Cancel the order** (under **Cancel: reason**) when nothing was delivered or invoiced. An order with an
   invoice or a delivery note is closed instead.
 
 ## What happens in your books

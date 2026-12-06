@@ -15,7 +15,7 @@ export function EmailStatements({ ids, type, from, to, withEmail }: { ids: strin
       <input type="hidden" name="from" value={from} />
       <input type="hidden" name="to" value={to} />
       <div className="min-w-[240px] flex-1">
-        <label className="field-label" htmlFor="statement_note">Message with the statements (optional)</label>
+        <label className="field-label" htmlFor="statement_note">Message with the statements</label>
         <input className="field" id="statement_note" name="note" maxLength={1000} />
       </div>
       <button type="submit" className="btn btn-primary" disabled={pending || withEmail === 0}>

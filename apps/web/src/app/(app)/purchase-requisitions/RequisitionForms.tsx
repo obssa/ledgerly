@@ -27,7 +27,7 @@ export function NewRequisition() {
         <div><label className="field-label" htmlFor="needed_by">Needed by</label><DateInput className="field num" id="needed_by" name="needed_by" min={today} /></div>
       </div>
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-[12px] text-muted"><th className="py-1 pr-2">What</th><th className="py-1 pr-2">How many</th><th className="py-1">About, each (optional)</th></tr></thead>
+        <thead><tr className="text-left text-[12px] text-muted"><th className="py-1 pr-2">What</th><th className="py-1 pr-2">How many</th><th className="py-1">About, each</th></tr></thead>
         <tbody>
           {Array.from({ length: rows }, (_, i) => (
             <tr key={i}>

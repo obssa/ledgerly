@@ -134,7 +134,7 @@ Open a posted invoice. The panels on the right let you send it.
 ### By email
 
 1. Under **Send to the customer**, check the address after **By email to**.
-2. Type a **Message (optional)**.
+2. Type a **Message**.
 3. Click **Email the invoice**.
 
 The email goes to the invoice's own **Customer email** when it has one, else to the customer's email, with **Cc** and

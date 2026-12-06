@@ -244,12 +244,12 @@ export function ReportIssue({ awaiting }: { awaiting: number }) {
               </section>
 
               <section aria-label="Voice message">
-                <p className="field-label">Voice message <span className="font-normal text-muted">(optional)</span></p>
+                <p className="field-label">Voice message</p>
                 <VoiceRecorder voice={voice} onChange={setVoice} />
               </section>
 
               <div>
-                <label htmlFor="issue-note" className="field-label">Note <span className="font-normal text-muted">(optional)</span></label>
+                <label htmlFor="issue-note" className="field-label">Note</label>
                 <textarea id="issue-note" className="field min-h-[72px]" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
                   placeholder="For example: the Save button is too small on this tab." />
               </div>

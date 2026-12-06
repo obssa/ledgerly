@@ -56,7 +56,7 @@ export function ItemUnits({ item }: { item: Item }) {
               <input className="field num" id="unit-factor" name="factor" inputMode="decimal" placeholder="12" required />
             </div>
             <div className="col-span-2">
-              <label className="field-label" htmlFor="unit-barcode">Its barcode (optional)</label>
+              <label className="field-label" htmlFor="unit-barcode">Its barcode</label>
               <input className="field num" id="unit-barcode" name="barcode" maxLength={64} />
             </div>
           </div>
