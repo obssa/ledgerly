@@ -1,4 +1,4 @@
-import type { BalanceSheet, CashFlowStatement, DirectCashFlow, ProfitAndLoss, TrialBalanceRow } from "./api";
+import type { BalanceSheet, CashFlowStatement, DirectCashFlow, ProfitAndLoss } from "./api";
 import { amountChange, mergeRows, pctChange, shows, type Diff, type Line } from "./compare";
 import type { Cell } from "./csv";
 import { parse, toString } from "./decimal";
@@ -90,18 +90,6 @@ export function directCashFlowLines(results: DirectCashFlow[]): Line[] {
     out.push(total(key, `Cash from ${title.toLowerCase()}`, results.map((r) => r.totals[key])));
   }
   return [...out, ...cashFoot(results)];
-}
-
-/** The trial balance: each account's debit and credit at each date (values: debit, credit, debit, credit …). */
-export function trialBalanceLines(results: TrialBalanceRow[][]): { code: string; name: string; account_id: string; values: (string | null)[] }[] {
-  const order: string[] = [];
-  const first = new Map<string, TrialBalanceRow>();
-  results.forEach((rows) => rows.forEach((r) => { if (!first.has(r.code)) { first.set(r.code, r); order.push(r.code); } }));
-  const maps = results.map((rows) => new Map(rows.map((r) => [r.code, r])));
-  return order.sort((a, b) => a.localeCompare(b)).map((code) => {
-    const r = first.get(code)!;
-    return { code, name: r.name, account_id: r.account_id, values: maps.flatMap((m) => [m.get(code)?.debit ?? null, m.get(code)?.credit ?? null]) };
-  });
 }
 
 /** The lines as a file's rows: Code, Account, a column per period, then the change columns asked for. */

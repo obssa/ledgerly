@@ -18,46 +18,128 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReportService
 {
+    /** Which accounts a trial balance lists: every account, those with any posting up to the date, or those with a balance. */
+    public const TB_ROWS = ['all', 'active', 'non_zero'];
+
     /**
      * Every account's balance at a date, debit or credit, in the company's currency; an account kept in another currency
-     * (a dollar bank account) also with that currency and its balance in it.
+     * (a dollar bank account) also with that currency and its balance in it. Each row carries its parent account, so a
+     * report can put sub-accounts under their parent with a total.
      *
-     * @return list<array{account_id: string, code: string, name: string, type: string, debit: string, credit: string, currency: ?string, foreign_balance: ?string}>
+     * Rows: `non_zero` (the default) lists the accounts with a balance; `active` those with any posting up to the date
+     * (a balance of nil included); `all` every active account, and an inactive one that still has a balance. Whatever
+     * is asked, a listed account's parents are listed too, so a sub-account always sits under its parent.
+     *
+     * @return list<array{account_id: string, code: string, name: string, type: string, parent_id: ?string, debit: string, credit: string, has_activity: bool, currency: ?string, foreign_balance: ?string}>
      */
-    public function trialBalance(string $companyId, string $asOf, array $dims = []): array
+    public function trialBalance(string $companyId, string $asOf, array $dims = [], string $rows = 'non_zero'): array
     {
+        if (! in_array($rows, self::TB_ROWS, true)) {
+            throw new \InvalidArgumentException('rows');
+        }
         $base = (string) DB::table('companies')->where('id', $companyId)->value('base_currency');
         if ($dims !== []) {
             // The filter by class or location: only the lines that carry it, so the totals may not balance.
             [$and, $bind] = DimensionFilter::sql($dims);
-
-            return DB::select(<<<SQL
-                SELECT a.id AS account_id, a.code, a.name, a.type,
-                       greatest(sum(l.debit) - sum(l.credit), 0)::numeric(20,2)::text AS debit,
-                       greatest(sum(l.credit) - sum(l.debit), 0)::numeric(20,2)::text AS credit,
+            $found = DB::select(<<<SQL
+                SELECT a.id AS account_id, a.code, a.name, a.type, a.parent_id, a.is_active,
+                       greatest(coalesce(t.debit, 0) - coalesce(t.credit, 0), 0)::numeric(20,2)::text AS debit,
+                       greatest(coalesce(t.credit, 0) - coalesce(t.debit, 0), 0)::numeric(20,2)::text AS credit,
+                       (t.account_id IS NOT NULL) AS has_activity,
+                       (coalesce(t.debit, 0) <> coalesce(t.credit, 0)) AS has_balance,
                        CASE WHEN a.currency <> ? THEN a.currency END AS currency,
-                       CASE WHEN a.currency <> ? THEN sum(l.amount_txn)::numeric(20,2)::text END AS foreign_balance
-                  FROM journal_lines l
-                  JOIN accounts a ON a.company_id = l.company_id AND a.id = l.account_id
-                 WHERE l.company_id = ?::uuid AND l.entry_date <= ?::date{$and}
-                 GROUP BY a.id, a.code, a.name, a.type, a.currency
-                HAVING sum(l.debit) <> sum(l.credit)
+                       CASE WHEN a.currency <> ? THEN coalesce(t.amount_txn, 0)::numeric(20,2)::text END AS foreign_balance
+                  FROM accounts a
+                  LEFT JOIN (SELECT l.account_id, sum(l.debit) AS debit, sum(l.credit) AS credit, sum(l.amount_txn) AS amount_txn
+                               FROM journal_lines l
+                              WHERE l.company_id = ?::uuid AND l.entry_date <= ?::date{$and}
+                              GROUP BY l.account_id) t ON t.account_id = a.id
+                 WHERE a.company_id = ?::uuid
                  ORDER BY a.code
-                SQL, [$base, $base, $companyId, $asOf, ...$bind]);
+                SQL, [$base, $base, $companyId, $asOf, ...$bind, $companyId]);
+        } else {
+            $found = DB::select(<<<'SQL'
+                SELECT a.id AS account_id, a.code, a.name, a.type, a.parent_id, a.is_active,
+                       greatest(coalesce(t.debit, 0) - coalesce(t.credit, 0), 0)::numeric(20,2)::text AS debit,
+                       greatest(coalesce(t.credit, 0) - coalesce(t.debit, 0), 0)::numeric(20,2)::text AS credit,
+                       (t.account_id IS NOT NULL) AS has_activity,
+                       (coalesce(t.debit, 0) <> coalesce(t.credit, 0)) AS has_balance,
+                       CASE WHEN a.currency <> ? THEN a.currency END AS currency,
+                       CASE WHEN a.currency <> ? THEN (SELECT coalesce(sum(l.amount_txn), 0)::numeric(20,2)::text FROM journal_lines l
+                         WHERE l.company_id = a.company_id AND l.account_id = a.id AND l.entry_date <= ?::date) END AS foreign_balance
+                  FROM accounts a
+                  LEFT JOIN trial_balance(?::uuid, ?::date) t ON t.account_id = a.id
+                 WHERE a.company_id = ?::uuid
+                 ORDER BY a.code
+                SQL, [$base, $base, $asOf, $companyId, $asOf, $companyId]);
         }
 
-        return DB::select(<<<'SQL'
-            SELECT a.id AS account_id, a.code, a.name, a.type,
-                   greatest(t.debit - t.credit, 0)::numeric(20,2)::text AS debit,
-                   greatest(t.credit - t.debit, 0)::numeric(20,2)::text AS credit,
-                   CASE WHEN a.currency <> ? THEN a.currency END AS currency,
-                   CASE WHEN a.currency <> ? THEN (SELECT coalesce(sum(l.amount_txn), 0)::numeric(20,2)::text FROM journal_lines l
-                     WHERE l.company_id = a.company_id AND l.account_id = a.id AND l.entry_date <= ?::date) END AS foreign_balance
-              FROM trial_balance(?::uuid, ?::date) t
-              JOIN accounts a ON a.id = t.account_id
-             WHERE t.debit <> t.credit
-             ORDER BY a.code
-            SQL, [$base, $base, $asOf, $companyId, $asOf]);
+        return $this->tbRows($found, $rows);
+    }
+
+    /**
+     * The rows asked for, and every parent of a row kept (a parent with nothing of its own still heads its sub-accounts).
+     *
+     * @param  list<object>  $found
+     * @return list<array<string, mixed>>
+     */
+    private function tbRows(array $found, string $rows): array
+    {
+        $byId = [];
+        foreach ($found as $r) {
+            $byId[$r->account_id] = $r;
+        }
+        $keep = [];
+        foreach ($found as $r) {
+            $wanted = match ($rows) {
+                'non_zero' => (bool) $r->has_balance,
+                'active' => (bool) $r->has_activity || (bool) $r->has_balance,
+                'all' => (bool) $r->is_active || (bool) $r->has_balance,
+            };
+            if (! $wanted) {
+                continue;
+            }
+            // The account and its parents, up the chain (the chart refuses a loop; the guard stops at 20 levels anyway).
+            for ($id = $r->account_id, $n = 0; $id !== null && isset($byId[$id]) && ! isset($keep[$id]) && $n < 20; $n++) {
+                $keep[$id] = true;
+                $id = $byId[$id]->parent_id;
+            }
+        }
+
+        $out = [];
+        foreach ($found as $r) {
+            if (! isset($keep[$r->account_id])) {
+                continue;
+            }
+            $out[] = [
+                'account_id' => $r->account_id, 'code' => $r->code, 'name' => $r->name, 'type' => $r->type,
+                // A parent that is not listed (the chart allows none, but a row must never point nowhere) is left out.
+                'parent_id' => $r->parent_id !== null && isset($keep[$r->parent_id]) ? $r->parent_id : null,
+                'debit' => $r->debit, 'credit' => $r->credit, 'has_activity' => (bool) $r->has_activity,
+                'currency' => $r->currency, 'foreign_balance' => $r->foreign_balance,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * An account and every account under it (its sub-accounts, theirs, and so on), for a ledger of a parent with its
+     * sub-accounts. Read through the company, so an id of another company gives nothing.
+     *
+     * @return list<string>
+     */
+    public function withSubAccounts(string $companyId, string $accountId): array
+    {
+        $ids = [$accountId];
+        $level = [$accountId];
+        for ($n = 0; $level !== [] && $n < 20; $n++) {
+            $level = DB::table('accounts')->where('company_id', $companyId)->whereIn('parent_id', $level)->pluck('id')
+                ->map(fn ($id) => (string) $id)->diff($ids)->values()->all();
+            $ids = [...$ids, ...$level];
+        }
+
+        return $ids;
     }
 
     /**
@@ -349,10 +431,12 @@ final class ReportService
      * @param array{location_id?: string, class_id?: string, project_id?: string} $dimensions
      * @return array{accounts: list<array<string, mixed>>, truncated: bool}
      */
-    public function generalLedger(string $companyId, string $base, string $from, string $to, ?string $accountId = null, array $dimensions = []): array
+    public function generalLedger(string $companyId, string $base, string $from, string $to, ?string $accountId = null, array $dimensions = [], bool $withSubs = false): array
     {
-        $scoped = function ($q) use ($companyId, $accountId, $dimensions) {
-            $q->where('l.company_id', $companyId)->when($accountId, fn ($b, $id) => $b->where('l.account_id', $id));
+        // One account, or (from a parent's total on a report) the account with its sub-accounts, each under its own heading.
+        $only = $accountId === null ? null : ($withSubs ? $this->withSubAccounts($companyId, $accountId) : [$accountId]);
+        $scoped = function ($q) use ($companyId, $only, $dimensions) {
+            $q->where('l.company_id', $companyId)->when($only, fn ($b, $ids) => $b->whereIn('l.account_id', $ids));
             foreach ($dimensions as $column => $id) {
                 $q->where("l.{$column}", $id);   // column names come from a fixed list (Dimension::COLUMNS), never the request
             }

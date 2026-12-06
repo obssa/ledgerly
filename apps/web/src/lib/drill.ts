@@ -7,8 +7,10 @@ import type { Dims } from "./dims";
  * The general ledger of one account (by its code) for a period, with the report's class and location, and the report
  * to come back to. An open end (All dates, a balance at a date) is left open.
  */
-export function ledgerHref(o: { code: string; from?: string | null; to?: string | null; dims?: Dims; back?: string }): string {
+export function ledgerHref(o: { code: string; from?: string | null; to?: string | null; dims?: Dims; back?: string; subs?: boolean }): string {
   const q = new URLSearchParams({ account_code: o.code, range: "custom" });
+  // A parent's total: the parent with its sub-accounts.
+  if (o.subs) q.set("subs", "1");
   if (o.from && o.from > OPEN_FROM) q.set("from", o.from);
   if (o.to && o.to < OPEN_TO) q.set("to", o.to);
   if (o.dims?.class_id) q.set("class_id", o.dims.class_id);

@@ -6,7 +6,8 @@ import type { Calendar } from "./periods";
 import { formatDate, pickDateFormat } from "./dates";
 import { perUnit } from "./decimal";
 import { pickAsOfComparisons, pickDiff, pickRangeComparisons, periodColumnLabel } from "./compare";
-import { balanceSheetLines, cashFlowLines, directCashFlowLines, lineCells, profitAndLossLines, trialBalanceLines } from "./compareLines";
+import { balanceSheetLines, cashFlowLines, directCashFlowLines, lineCells, profitAndLossLines } from "./compareLines";
+import { pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "./trialTree";
 import { measureLines } from "./compareLinesMeasure";
 import { trialTotals } from "./ledger";
 import { customTotalMeans } from "./reports";
@@ -29,7 +30,9 @@ type Ctx = { token: string; companyId: string };
 type Params = { cq?: Record<string, string>; periodCtx?: PeriodContext; from?: string; to?: string; as_of?: string; kind?: string; group?: string; account_id?: string; action?: string; user_id?: string; warehouse_id?: string;
   rows?: string; columns?: string; measure?: string; account_type?: string; project_id?: string; location_id?: string; class_id?: string;
   cols?: string; sort?: string; dir?: string; status?: string; view?: string; interval?: string; periods?: string; source?: string; by?: string; pct?: string; calendar?: Calendar; dateFormat?: string; compare?: string; basis?: string; open?: string; method?: string; weeks?: string; contact_id?: string;
-  budget_id?: string; dimension_id?: string; from_period?: string; to_period?: string; months?: string };
+  budget_id?: string; dimension_id?: string; from_period?: string; to_period?: string; months?: string;
+  /** The trial balance: account codes hidden, folded parents; the general ledger: with sub-accounts. */
+  codes?: string; collapse?: string; subs?: string };
 /** A report's rows; a heading or period line when the report names them itself (a statement's customer, a forecast's weeks). */
 export type Export = { title: string; rows: Cell[][]; heading?: string; period?: string };
 
@@ -146,23 +149,28 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       return { title: "balance-sheet", rows: lineCells(balanceSheetLines(results), [day(p, asOf), ...cmp.dates.map((d) => d.label)], diff, fx) };
     }
     case "trial-balance": {
-      // Each account's debit and credit at the date, and at each date compared with.
+      // Each account's debit and credit at the date, and at each date compared with: the accounts the page listed,
+      // sub-accounts under their parent (indented) with its total, folded parents as one line, codes as shown.
       const asOf = p.as_of ?? p.to ?? "";
       const cmp = pickAsOfComparisons(p.cq ?? {}, asOf, periodCtx(p));
       const dates = [asOf, ...cmp.dates.map((d) => d.asOf)];
-      const results = await Promise.all(dates.map((d) => ledgerly.trialBalance(d, ctx, dimsOf(p)).then((r) => r.data)));
+      const results = await Promise.all(dates.map((d) => ledgerly.trialBalance(d, ctx, dimsOf(p), pickTbRows(p.rows)).then((r) => r.data)));
       const compared = dates.length > 1;
       const fx = p.cq?.fx === "1";
+      const codes = pickShowCodes(p.codes);
       const foreign = new Map(results[0].filter((r) => r.currency).map((r) => [r.code, r]));
-      return { title: "trial-balance", rows: [["Code", "Account", ...(fx ? ["Currency", "Foreign balance"] : []),
+      const own = (l: { kind: string; folded: boolean; code: string }) => (l.kind === "account" && !l.folded ? foreign.get(l.code) : undefined);
+      return { title: "trial-balance", rows: [[...(codes ? ["Code"] : []), "Account", ...(fx ? ["Currency", "Foreign balance"] : []),
         ...dates.flatMap((d) => (compared ? [`Debit ${day(p, d)}`, `Credit ${day(p, d)}`] : ["Debit", "Credit"]))],
-        ...trialBalanceLines(results).map((r) => [r.code, r.name, ...(fx ? [foreign.get(r.code)?.currency ?? null, foreign.get(r.code)?.foreign_balance ?? null] : []), ...r.values]),
-        ["", "Total", ...(fx ? [null, null] : []), ...results.flatMap((r) => { const t = trialTotals(r); return [t.debit, t.credit]; })]] };
+        ...trialBalanceTree(results, pickCollapse(p.collapse)).map((l) => [...(codes ? [l.kind === "total" ? null : l.code] : []), `${"    ".repeat(l.depth)}${l.name}`,
+          ...(fx ? [own(l)?.currency ?? null, own(l)?.foreign_balance ?? null] : []), ...l.values]),
+        [...(codes ? [""] : []), "Total", ...(fx ? [null, null] : []), ...results.flatMap((r) => { const t = trialTotals(r); return [t.debit, t.credit]; })]] };
     }
     case "general-ledger": {
       // The same lines as on screen: the location, class and project filters too.
       // And the columns chosen on screen (Customize), after the account each line is on.
-      const gl = await ledgerly.generalLedger({ from: p.from, to: p.to, account_id: p.account_id, location_id: p.location_id, class_id: p.class_id, project_id: p.project_id }, ctx);
+      const gl = await ledgerly.generalLedger({ from: p.from, to: p.to, account_id: p.account_id, location_id: p.location_id, class_id: p.class_id, project_id: p.project_id,
+        subs: p.account_id && p.subs === "1" ? "1" : undefined }, ctx);
       const q = { cols: p.cols };
       const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_DEFAULTS), gl.accounts.flatMap((a) => a.lines).map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
       const value = (v: string | null, c: GlColumn): Cell => (v === "" ? null : c === "type" && v ? typeLabel(v) : v);

@@ -70,12 +70,14 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
     from: period.from, to: period.to,
     account_id: uuid(q.account_id) ?? byCode, location_id: uuid(q.location_id), class_id: uuid(q.class_id), project_id: uuid(q.project_id),
   };
-  const [gl, dimensions] = await Promise.all([getGeneralLedger(filters), getDimensions()]);
+  // One account with its sub-accounts (a parent's total on the trial balance opens this way).
+  const subs = filters.account_id && q.subs === "1" ? "1" : undefined;
+  const [gl, dimensions] = await Promise.all([getGeneralLedger({ ...filters, subs }), getDimensions()]);
   const kinds = [["location", "location_id", "Location"], ["class", "class_id", "Class"], ["project", "project_id", "Project"]] as const;
   const lines = gl?.accounts.flatMap((a) => a.lines) ?? [];
   const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_SCREEN_DEFAULTS), lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
   const custom = Boolean(q.cols) || q.customize === "1";
-  const keep = { ...periodQuery(period.picked), account_id: filters.account_id, location_id: filters.location_id, class_id: filters.class_id, project_id: filters.project_id };
+  const keep = { ...periodQuery(period.picked), account_id: filters.account_id, subs, location_id: filters.location_id, class_id: filters.class_id, project_id: filters.project_id };
   const href = (extra: Record<string, string | undefined>) =>
     `/reports/general-ledger?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
   const align = (c: GlColumn) => (rightAligned(def(c).kind) || c === "balance" ? "num text-right" : c === "date" || c === "due_date" || c === "number" ? "num" : "");
@@ -83,10 +85,10 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
   return (
     <>
       <PageTitle title="General ledger"
-        actions={<ExportLink report="general-ledger" params={{ ...exportPeriod(period.picked), account_id: filters.account_id, location_id: filters.location_id, class_id: filters.class_id, project_id: filters.project_id,
+        actions={<ExportLink report="general-ledger" params={{ ...exportPeriod(period.picked), account_id: filters.account_id, subs, location_id: filters.location_id, class_id: filters.class_id, project_id: filters.project_id,
           cols: custom ? cols.join(",") : undefined }} />} />
       {back && <p className="mb-3 print:hidden"><Link href={back} className="text-[13px] font-semibold text-primary hover:underline">‹ Back to the report</Link></p>}
-      <DateRangeFilter picked={period.picked} keep={{ ...q, account_code: undefined, account_id: filters.account_id, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={["account_id", "location_id", "class_id", "project_id"]}>
+      <DateRangeFilter picked={period.picked} keep={{ ...q, account_code: undefined, account_id: filters.account_id, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={["account_id", "subs", "location_id", "class_id", "project_id"]}>
         <div className="min-w-[220px]">
           <label className="field-label" htmlFor="account_id">Account</label>
           <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
@@ -94,6 +96,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
             {chart.data.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
           </select>
         </div>
+        <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="subs" value="1" defaultChecked={Boolean(subs)} className="size-4" /> With its sub-accounts</label>
         {kinds.filter(([kind]) => dimensions.some((d) => d.kind === kind)).map(([kind, column, label]) => (
           <div key={kind}>
             <label className="field-label" htmlFor={column}>{label}</label>
@@ -109,7 +112,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
       {gl?.truncated && <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Only the first lines of a long period are shown: choose a shorter period or one account.</p>}
       {gl && gl.accounts.length === 0 && <p className="text-[14px] text-muted">Nothing posted in this period.</p>}
       {gl && gl.accounts.length > 0 && <ReportHeader title="General ledger" period={rangeLabel(period.picked, period.ctx)}
-        filters={[filters.account_id ? chart.data.find((c) => c.id === filters.account_id)?.name : "Every account"]} />}
+        filters={[filters.account_id ? `${chart.data.find((c) => c.id === filters.account_id)?.name ?? ""}${subs ? " and its sub-accounts" : ""}` : "Every account"]} />}
       {gl?.accounts.map((a) => { const acols = a.currency ? cols : withoutUnusedForeign(cols, a.lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN); return (
         <Card key={a.account_id} className="mb-4 !p-2" label={`${a.code} ${a.name}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2">

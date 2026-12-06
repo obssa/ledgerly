@@ -20,6 +20,8 @@ export async function recordPrint(report: string, params: Record<string, string 
     action: word(params.action), user_id: uuid(params.user_id), warehouse_id: uuid(params.warehouse_id),
     // What the page showed: its basis, method, columns and comparisons (each checked against its own list by the API).
     by: word(params.by), pct: params.pct === "1" ? "1" : undefined, basis: word(params.basis), method: word(params.method),
+    rows: word(params.rows), codes: params.codes === "hide" ? "hide" : undefined, subs: params.subs === "1" ? "1" : undefined,
+    collapse: params.collapse && /^[A-Za-z0-9._,-]{1,400}$/.test(params.collapse) ? params.collapse : undefined,
     ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, params[k] && /^[A-Za-z0-9_./-]{1,40}$/.test(params[k]!) ? params[k] : undefined])) }).filter(([, v]) => v !== undefined));
   const dates = POINT_IN_TIME.includes(report)
     ? { as_of: isDate(params.as_of) ? params.as_of : undefined }

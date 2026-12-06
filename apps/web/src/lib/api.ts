@@ -1479,8 +1479,12 @@ export interface TrialBalanceRow {
   code: string;
   name: string;
   type: string;
+  /** The account it is a sub-account of (listed too), or null. */
+  parent_id?: string | null;
   debit: string;
   credit: string;
+  /** Any posting up to the date (a balance of nil included). */
+  has_activity?: boolean;
   /** An account kept in another currency: that currency and its balance in it at the date. */
   currency?: string | null;
   foreign_balance?: string | null;
@@ -2512,7 +2516,8 @@ export const ledgerly = {
   closeChecklist: (periodEnd: string | undefined, ctx: RequestOptions) => api<CloseChecklist>("close-checklist", { ...ctx, query: { period_end: periodEnd } }),
   generalLedger: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<GeneralLedger>("reports/general-ledger", { ...ctx, query: q }),
   journalReport: (q: { from?: string; to?: string; source?: string } & Dims, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
-  trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}) => api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf, ...dims } }),
+  trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
+    api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
   balanceSheet: (asOf: string, ctx: RequestOptions, dims: Dims = {}) => api<BalanceSheet>("reports/balance-sheet", { ...ctx, query: { as_of: asOf, ...dims } }),
   cashFlow: (q: { from?: string; to?: string } & Dims, ctx: RequestOptions) => api<CashFlowStatement>("reports/cash-flow", { ...ctx, query: q }),
   notes: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<FinancialNotes>("reports/notes", { ...ctx, query: q }),

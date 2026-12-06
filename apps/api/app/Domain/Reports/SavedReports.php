@@ -34,7 +34,7 @@ final class SavedReports
             'basis' => ['accrual', 'cash']] + self::COMPARE_RANGE,
         'cash-flow' => ['method' => ['indirect', 'direct']] + self::COMPARE_RANGE,
         'balance-sheet' => ['pct' => ['1'], 'fx' => ['1']] + self::COMPARE_AS_OF,
-        'trial-balance' => ['fx' => ['1']] + self::COMPARE_AS_OF,
+        'trial-balance' => ['fx' => ['1'], 'rows' => ReportService::TB_ROWS, 'codes' => ['hide']] + self::COMPARE_AS_OF,
         'general-ledger' => ['account_id' => 'uuid', 'location_id' => 'uuid', 'class_id' => 'uuid', 'project_id' => 'uuid',
             'cols' => ['columns' => ReportService::LEDGER_COLUMNS]],
         // The ageing: summary or detail, the periods (days per period, how many), the detail's columns and grouping.

@@ -9,6 +9,10 @@ describe("drill-down links", () => {
   it("leave an open end open (a balance at a date)", () => {
     expect(ledgerHref({ code: "1100", from: "1900-01-01", to: "2026-11-30" })).toBe("/reports/general-ledger?account_code=1100&range=custom&to=2026-11-30");
   });
+  it("open a parent's total with its sub-accounts", () => {
+    expect(ledgerHref({ code: "6900", to: "2026-11-30", subs: true })).toBe("/reports/general-ledger?account_code=6900&range=custom&subs=1&to=2026-11-30");
+    expect(safeBack("/reports/trial-balance?as_of=2026-11-30&collapse=6900,6910")).toBe("/reports/trial-balance?as_of=2026-11-30&collapse=6900,6910");
+  });
   it("come back only to a report of this app", () => {
     expect(safeBack("/reports/balance-sheet?as_of=2026-11-30")).toBe("/reports/balance-sheet?as_of=2026-11-30");
     expect(safeBack("https://evil.example")).toBeNull();
