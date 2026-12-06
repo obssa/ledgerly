@@ -49,6 +49,13 @@ return [
         'posted' => ['reversed'],
     ],
 
+    // Manual journal waiting for approval (journal_requests, 033 and 130): decided once. An edit of a posted journal
+    // above the approval limit waits here too.
+    'journal_request' => [
+        '' => ['pending'],
+        'pending' => ['approved', 'rejected', 'withdrawn'],
+    ],
+
     // Invoice, bill, credit note, supplier credit, cash sale. part_paid and paid follow amount_due.
     'invoice' => [
         '' => ['draft'],

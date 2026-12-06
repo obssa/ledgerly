@@ -6564,6 +6564,93 @@ BEGIN
   RAISE NOTICE 'PASS T171 issue reports are their reporter''s own; statuses move only through the reporter''s answers and staff with a token';
 END $$;
 
+-- T174: journal numbers, edits and requests (130). Two standing manual journals never share a number (letters compared
+-- without case); a reversed one frees it; only manual journals have one. A journal version names a reversed manual
+-- journal and the standing one that replaced it, in order, edited by the person signed in; the application never
+-- changes or removes a version, and another company sees none. A request moves only along journal_request's
+-- transitions. Rolled back.
+DO $$
+DECLARE
+  e1 constant uuid := '00000000-0000-0000-0000-00000000e741';
+  e2 constant uuid := '00000000-0000-0000-0000-00000000e742';
+  e3 constant uuid := '00000000-0000-0000-0000-00000000e743';
+  req uuid;
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (e1, app_company_id(), 91741, '2027-06-30', 'ETB', 'manual', 'JE-1');
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (e2, app_company_id(), 91742, '2027-06-30', 'ETB', 'manual', 'je-1');
+      RAISE EXCEPTION 'FAIL T174a: two standing journals took one number';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (e2, app_company_id(), 91742, '2027-06-30', 'ETB', 'bill', 'JE-2');
+      RAISE EXCEPTION 'FAIL T174b: a bill''s entry took a journal number';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (e2, app_company_id(), 91742, '2027-06-30', 'ETB', 'manual', ' JE-2');
+      RAISE EXCEPTION 'FAIL T174c: a number was kept with spaces around it';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- The edit: e1 reversed, e3 posted in its place with its number.
+    UPDATE journal_entries SET status = 'reversed' WHERE id = e1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (e3, app_company_id(), 91743, '2027-06-30', 'ETB', 'manual', 'JE-1');
+    BEGIN
+      INSERT INTO journal_versions (company_id, chain_id, version, journal_entry_id, replaced_by, snapshot, reason, edited_by)
+      VALUES (app_company_id(), e3, 1, e3, e1, '{}', 'Backwards', app_user_id());
+      RAISE EXCEPTION 'FAIL T174d: a standing journal was kept as a replaced version';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_versions (company_id, chain_id, version, journal_entry_id, replaced_by, snapshot, reason, edited_by)
+      VALUES (app_company_id(), e1, 2, e1, e3, '{}', 'Skipping one', app_user_id());
+      RAISE EXCEPTION 'FAIL T174e: a version skipped its place';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_versions (company_id, chain_id, version, journal_entry_id, replaced_by, snapshot, reason, edited_by)
+      VALUES (app_company_id(), e1, 1, e1, e3, '{}', 'Someone else', '00000000-0000-0000-0000-0000000000f2');
+      RAISE EXCEPTION 'FAIL T174f: an edit was put on another person''s name';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_versions (company_id, chain_id, version, journal_entry_id, replaced_by, snapshot, reason, edited_by)
+    VALUES (app_company_id(), e1, 1, e1, e3, '{"memo": "as it was"}', 'Amount corrected', app_user_id());
+    BEGIN
+      UPDATE journal_versions SET reason = 'Rewritten' WHERE journal_entry_id = e1;
+      RAISE EXCEPTION 'FAIL T174g: a version was changed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      DELETE FROM journal_versions WHERE journal_entry_id = e1;
+      RAISE EXCEPTION 'FAIL T174h: a version was removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
+    SELECT count(*) INTO n FROM journal_versions WHERE journal_entry_id = e1;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T174i: another company saw a journal version'; END IF;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true);
+
+    -- A request: pending, then decided once.
+    INSERT INTO journal_requests (company_id, entry_date, memo, lines, total, requested_by, reference, replaces_entry_id, edit_reason)
+    VALUES (app_company_id(), '2027-06-30', 'Edit it', '[{"a":1},{"b":2}]', 10, app_user_id(), 'JE-1', e3, 'Wrong month') RETURNING id INTO req;
+    BEGIN
+      INSERT INTO journal_requests (company_id, entry_date, memo, lines, total, requested_by, replaces_entry_id, edit_reason)
+      VALUES (app_company_id(), '2027-06-30', 'Edit the old one', '[{"a":1},{"b":2}]', 10, app_user_id(), e1, 'Too late');
+      RAISE EXCEPTION 'FAIL T174j: an edit was asked of a replaced journal';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_requests (company_id, entry_date, memo, lines, total, requested_by, replaces_entry_id)
+      VALUES (app_company_id(), '2027-06-30', 'No reason', '[{"a":1},{"b":2}]', 10, app_user_id(), e3);
+      RAISE EXCEPTION 'FAIL T174k: an edit was asked without a reason';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE journal_requests SET status = 'withdrawn', decided_by = app_user_id(), decided_at = now() WHERE id = req;
+    BEGIN
+      UPDATE journal_requests SET status = 'pending', decided_by = NULL, decided_at = NULL WHERE id = req;
+      RAISE EXCEPTION 'FAIL T174l: a withdrawn request waited again';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    IF NOT state_transition_allowed('journal_request', 'pending', 'approved') OR state_transition_allowed('journal_request', 'rejected', 'pending') THEN
+      RAISE EXCEPTION 'FAIL T174m: journal_request''s transitions are not as configured';
+    END IF;
+    RAISE SQLSTATE 'P0174';
+  EXCEPTION WHEN SQLSTATE 'P0174' THEN NULL; END;
+  RAISE NOTICE 'PASS T174 journal numbers are unique among standing journals, versions follow one another and are kept, requests are decided once';
+END $$;
+
 -- T172: staff accounts without an authenticator (128, S8c). A setup link may set a password only, never a secret
 -- without the step of its first code; a password-only account signs in without a step, one with an authenticator never
 -- does; a secret still needs a password.

@@ -96,6 +96,8 @@ const ACTIONS: Record<string, string> = {
   journal_approved: "Approved and posted",
   journal_rejected: "Sent back from approval",
   journal_withdrawn: "Request withdrawn",
+  journal_edited: "Edited",
+  journal_edit_requested: "Edit sent for approval",
   goods_delivered: "Delivered",
   delivery_note_voided: "Delivery voided",
   goods_received: "Goods received",
@@ -151,6 +153,15 @@ const FIELDS: Record<string, string> = {
   total: "Total",
 };
 
+/** A journal's fields (130): its number is the journal number, and its memo is compared too. */
+const JOURNAL_FIELDS: Record<string, string> = {
+  reference: "Journal no.",
+  date: "Date",
+  memo: "Memo",
+  currency: "Currency",
+  fx_rate: "Exchange rate",
+};
+
 /** The API stores before/after as JSON text; older rows may already be objects. */
 function parse(value: unknown): Record<string, unknown> | null {
   if (value === null || value === undefined || value === "") return null;
@@ -171,6 +182,11 @@ function lineText(line: unknown): string {
   if (typeof line === "string") return line.replace(/(\d+)\.0+(?= @)/, "$1");
   if (!line || typeof line !== "object") return "";
   const l = line as Record<string, unknown>;
+  // A journal line: "6100 Rent · Dr 450.00 · November · Abebe Traders".
+  if ("account" in l && ("debit" in l || "credit" in l)) {
+    const side = l.debit && l.debit !== "0.00" ? `Dr ${show(l.debit)}` : `Cr ${show(l.credit)}`;
+    return [show(l.account), side, l.description, l.contact, l.class, l.project, l.location].filter((v) => v !== null && v !== undefined && v !== "").join(" · ");
+  }
   const qty = String(l.quantity ?? "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
   return `${show(l.description)} × ${qty} @ ${show(l.unit_price)}`;
 }
@@ -195,7 +211,8 @@ function lineChanges(before: unknown, after: unknown): Change[] {
 export function diffStates(before: Record<string, unknown> | null, after: Record<string, unknown> | null): Change[] {
   if (!before || !after) return [];
   const out: Change[] = [];
-  for (const [key, label] of Object.entries(FIELDS)) {
+  const journal = "memo" in before || "memo" in after;
+  for (const [key, label] of Object.entries(journal ? JOURNAL_FIELDS : FIELDS)) {
     if (!(key in before) && !(key in after)) continue;
     const from = show(before[key]);
     const to = show(after[key]);
@@ -217,6 +234,6 @@ export function changesOf(row: HistoryAuditRow): Change[] {
     }
     return diffStates(before, next);
   }
-  if (row.action === "draft_saved" || row.action === "document_renumbered") return diffStates(parse(row.before), after);
+  if (row.action === "draft_saved" || row.action === "document_renumbered" || row.action === "journal_edited") return diffStates(parse(row.before), after);
   return [];
 }

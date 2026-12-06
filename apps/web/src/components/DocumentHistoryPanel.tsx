@@ -46,8 +46,9 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
         <ol className="relative mt-3 border-l border-line pl-4">
           {history.audit.map((row) => {
             const changes = changesOf(row);
-            const version = row.action === "edited_after_posting" ? versionFor(row.after) : undefined;
-            const tone = row.action === "voided" ? "bg-bad" : row.action === "edited_after_posting" ? "bg-[#d97706]" : row.action === "posted" ? "bg-brand" : "bg-[#9fb0a9]";
+            const edited = row.action === "edited_after_posting" || row.action === "journal_edited";
+            const version = edited ? versionFor(row.after) : undefined;
+            const tone = row.action === "voided" ? "bg-bad" : edited ? "bg-[#d97706]" : row.action === "posted" ? "bg-brand" : "bg-[#9fb0a9]";
             return (
               <li key={row.id} className="relative pb-4 last:pb-0">
                 <span aria-hidden="true" className={`absolute -left-[21px] top-1.5 size-2.5 rounded-full ring-2 ring-surface ${tone}`} />
@@ -87,6 +88,30 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
 function VersionSnapshot({ snapshot }: { snapshot: Record<string, unknown> }) {
   const lines = Array.isArray(snapshot.lines) ? (snapshot.lines as Record<string, unknown>[]) : [];
   const f = (k: string) => (snapshot[k] === null || snapshot[k] === undefined || snapshot[k] === "" ? "—" : String(snapshot[k]));
+  if ("memo" in snapshot && !("issue_date" in snapshot)) {
+    // A journal as it was: its number, date, currency, memo and every line with its side.
+    const side = (l: Record<string, unknown>) => (l.debit && l.debit !== "0.00" ? ["Dr", String(l.debit)] : ["Cr", String(l.credit ?? "")]);
+    return (
+      <div className="mt-1.5 rounded-lg border border-line-soft p-2">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+          <dt className="text-muted">Entry</dt><dd className="num">#{f("number")}{snapshot.reference ? ` · Journal no. ${f("reference")}` : ""}</dd>
+          <dt className="text-muted">Date</dt><dd className="num"><Dt v={f("date")} /></dd>
+          <dt className="text-muted">Currency</dt><dd className="num">{f("currency")}{snapshot.fx_rate && !String(snapshot.fx_rate).startsWith("1.000000") ? ` at ${f("fx_rate")}` : ""}</dd>
+          <dt className="text-muted">Memo</dt><dd className="whitespace-pre-line">{f("memo")}</dd>
+        </dl>
+        {lines.length > 0 && (
+          <ul className="mt-1.5 border-t border-line-soft pt-1.5">
+            {lines.map((l, i) => (
+              <li key={i} className="flex justify-between gap-2">
+                <span>{String(l.account ?? "")}{l.description ? ` · ${String(l.description)}` : ""}{l.contact ? ` · ${String(l.contact)}` : ""}</span>
+                <span className="num whitespace-nowrap">{side(l)[0]} {side(l)[1]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="mt-1.5 rounded-lg border border-line-soft p-2">
       <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">

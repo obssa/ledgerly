@@ -36,7 +36,9 @@ final class RecurringJournals
     public static function rules(): array
     {
         $journal = ManualJournal::rules('2999-12-31');
-        unset($journal['date']);
+        // A template is in the company's currency, without a journal number (each posting is its own), memo as kept (036).
+        unset($journal['date'], $journal['reference'], $journal['currency'], $journal['fx_rate']);
+        $journal['memo'] = ['required', 'string', 'min:3', 'max:500'];
         $journal['lines'] = ['required', 'array', 'min:2', 'max:200'];
 
         return [

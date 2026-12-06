@@ -7,6 +7,8 @@ export interface JournalLineInput {
   debit: string;
   credit: string;
   description: string;
+  /** The customer or supplier the line is about (the Name column); a note only, never a receivable or payable. */
+  contact_id?: string;
   location_id?: string;
   class_id?: string;
   project_id?: string;
@@ -28,8 +30,12 @@ export function journalTotals(lines: JournalLineInput[]): { debit: string; credi
   return { debit: toString(d), credit: toString(c), difference: toString(d - c), balanced: d === c && d > 0n };
 }
 
-/** The request body from the form: the date and memo, the lines that have an account and an amount, and when it reverses. */
-export function journalBody(form: FormData): { date: string; memo: string; lines: Record<string, string>[]; reverse_on?: string } {
+/**
+ * The request body from the form: the date, journal number and memo, the currency and rate when another, the lines that
+ * have an account and an amount (blank rows are left out), when it reverses, and an edit's reason.
+ */
+export function journalBody(form: FormData): { date: string; memo: string; lines: Record<string, string>[]; reverse_on?: string; reference?: string | null;
+  currency?: string; fx_rate?: string; reason?: string } {
   const value = (n: string) => (typeof form.get(n) === "string" ? String(form.get(n)).trim() : "");
   let raw: unknown = [];
   try {
@@ -44,11 +50,19 @@ export function journalBody(form: FormData): { date: string; memo: string; lines
     const out: Record<string, string> = { account_id: String(l.account_id) };
     if (debit !== "") out.debit = debit;
     if (credit !== "") out.credit = credit;
-    for (const k of ["description", "location_id", "class_id", "project_id"] as const) if (l[k]) out[k] = String(l[k]).trim();
+    for (const k of ["description", "contact_id", "location_id", "class_id", "project_id"] as const) if (l[k]) out[k] = String(l[k]).trim();
     return [out];
   });
   const reverseOn = value("reverse_on");
-  return { date: value("date"), memo: value("memo"), lines, ...(reverseOn ? { reverse_on: reverseOn } : {}) };
+  const currency = value("currency");
+  const rate = value("fx_rate").replace(/[,\s]/g, "");
+  const reason = value("reason");
+  return {
+    date: value("date"), memo: value("memo"), lines, ...(reverseOn ? { reverse_on: reverseOn } : {}),
+    // Sent only when the form has the field: an edit that leaves it out keeps the journal's own number.
+    ...(form.has("reference") ? { reference: value("reference") || null } : {}),
+    ...(currency ? { currency } : {}), ...(currency && rate ? { fx_rate: rate } : {}), ...(reason ? { reason } : {}),
+  };
 }
 
 /** The body of a bulk reclassification: the ticked lines (each once), the account they move to, the date and memo. */
@@ -72,8 +86,22 @@ export function recurringBody(form: FormData): { name: string; memo: string; fre
 const KEPT_KINDS = ["receivable", "payable", "inventory"];
 const KEPT_KEYS = ["accounts_receivable", "accounts_payable", "inventory", "grni", "undeposited_funds", "retained_earnings"];
 
-export function journalAccounts<T extends { is_active: boolean; subtype?: string | null; system_key: string | null; currency: string | null; code: string }>(accounts: T[], base: string): T[] {
+export function journalAccounts<T extends { is_active: boolean; subtype?: string | null; system_key: string | null; currency: string | null; code: string }>(accounts: T[], base: string, currency: string = base): T[] {
   return accounts
-    .filter((a) => a.is_active && !KEPT_KINDS.includes(a.subtype ?? "") && !KEPT_KEYS.includes(a.system_key ?? "") && (a.currency === null || a.currency === base))
+    .filter((a) => a.is_active && !KEPT_KINDS.includes(a.subtype ?? "") && !KEPT_KEYS.includes(a.system_key ?? "")
+      && (a.currency === null || a.currency === base || a.currency === currency))
     .sort((a, b) => a.code.localeCompare(b.code));
 }
+
+/**
+ * What is left to balance, for the next line: the side and amount that would make debits equal credits, or null when
+ * balanced. Offered on a new line when its account is chosen, as the line's amount.
+ */
+export function balancingAmount(lines: JournalLineInput[]): { side: "debit" | "credit"; amount: string } | null {
+  const t = journalTotals(lines);
+  if (t.difference === "0.00") return null;
+  return t.difference.startsWith("-") ? { side: "debit", amount: t.difference.slice(1) } : { side: "credit", amount: t.difference };
+}
+
+/** Whether a line has nothing in it yet (a blank row of the form). */
+export const blankLine = (l: JournalLineInput) => !l.account_id && !l.debit && !l.credit && !l.description && !l.contact_id;

@@ -130,15 +130,25 @@ final class RecordHistory
     {
         $company = (string) $entry->company_id;
         $id = (string) $entry->getKey();
-        $own = $this->rows($company, ['journal_entry'], [$id]);
-        $request = DB::table('journal_requests')->where('company_id', $company)->where('journal_entry_id', $id)->first(['id', 'requested_by', 'created_at']);
-        if ($request !== null) {
-            $own = $own->merge($this->rows($company, ['journal_request'], [(string) $request->id]))->sortByDesc('id')->values();
+        // An edited journal is one journal through all its entries (130): every version's records are its history, and
+        // it was made by whoever made the first.
+        $chain = DB::table('journal_versions')->where('company_id', $company)
+            ->where(fn ($q) => $q->where('replaced_by', $id)->orWhere('journal_entry_id', $id))->value('chain_id');
+        $versions = $chain === null ? collect() : DB::table('journal_versions')->where(['company_id' => $company, 'chain_id' => $chain])
+            ->orderByDesc('version')->get(['id', 'version', 'journal_entry_id', 'replaced_by', 'snapshot', 'reason', 'edited_by', 'created_at']);
+        $ids = $versions->pluck('journal_entry_id')->merge($versions->pluck('replaced_by'))->push($id)->map(fn ($v) => (string) $v)->unique()->values()->all();
+        $own = $this->rows($company, ['journal_entry'], $ids);
+        $requests = DB::table('journal_requests')->where('company_id', $company)
+            ->where(fn ($q) => $q->whereIn('journal_entry_id', $ids)->orWhereIn('replaces_entry_id', $ids))->orderBy('created_at')->get(['id', 'journal_entry_id', 'requested_by', 'created_at']);
+        if ($requests->isNotEmpty()) {
+            $own = $own->merge($this->rows($company, ['journal_request'], $requests->pluck('id')->map(fn ($v) => (string) $v)->all()))->sortByDesc('id')->values();
         }
-        $by = $request->requested_by ?? $entry->posted_by;
-        $at = $request->created_at ?? $entry->posted_at;
+        $first = $chain === null ? $entry : (JournalEntry::query()->where('company_id', $company)->find($chain) ?? $entry);
+        $request = $requests->firstWhere('journal_entry_id', (string) $first->getKey());
+        $by = $request->requested_by ?? $first->posted_by;
+        $at = $request->created_at ?? $first->posted_at;
 
-        return $this->shape($company, (string) ($by ?? ''), $at, $own, collect(), collect());
+        return $this->shape($company, (string) ($by ?? ''), $at, $own, collect(), $versions);
     }
 
     /**
@@ -261,7 +271,10 @@ final class RecordHistory
         return [
             'created' => $created,
             'modified' => $modified,
-            'versions' => $versions->map(fn (DocumentVersion $v) => [...$v->toArray(), 'edited_by_name' => $names[$v->edited_by] ?? null])->all(),
+            // A document's versions are models; a journal's are rows whose snapshot is still JSON text.
+            'versions' => $versions->map(fn (object $v) => $v instanceof DocumentVersion
+                ? [...$v->toArray(), 'edited_by_name' => $names[$v->edited_by] ?? null]
+                : [...(array) $v, 'snapshot' => $this->decode($v->snapshot), 'created_at' => self::iso((string) $v->created_at), 'edited_by_name' => $names[$v->edited_by] ?? null])->all(),
             'audit' => $all->map(fn ($row) => [...(array) $row, 'user_name' => $row->user_id ? ($names[$row->user_id] ?? null) : null])->all(),
         ];
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journalAccounts, journalBody, journalTotals, reclassifyBody, recurringBody } from "./journal";
+import { balancingAmount, blankLine, emptyLine, journalAccounts, journalBody, journalTotals, reclassifyBody, recurringBody } from "./journal";
 
 describe("journalTotals", () => {
   it("adds debits and credits exactly and says when the entry balances", () => {
@@ -70,5 +70,46 @@ describe("reclassifyBody", () => {
     expect(reclassifyBody(f)).toEqual({ line_ids: [a, b], to_account_id: "acc", date: "2026-11-12" });
     f.set("memo", "Repairs, not rent");
     expect(reclassifyBody(f).memo).toBe("Repairs, not rent");
+  });
+});
+
+describe("a journal's number, currency and name (130)", () => {
+  it("sends the journal number as typed, or none when cleared; the currency and rate only when another", () => {
+    const f = new FormData();
+    f.append("date", "2026-11-10");
+    f.append("memo", "Loan interest\nNovember");
+    f.append("reference", " JE-0042 ");
+    f.append("currency", "USD");
+    f.append("fx_rate", "134.5233");
+    f.append("lines", JSON.stringify([
+      { account_id: "interest", debit: "10", credit: "", description: "", contact_id: "bank-c" },
+      { account_id: "loan", debit: "", credit: "10", description: "" },
+      { account_id: "", debit: "", credit: "", description: "" },
+    ]));
+    expect(journalBody(f)).toEqual({
+      date: "2026-11-10", memo: "Loan interest\nNovember", reference: "JE-0042", currency: "USD", fx_rate: "134.5233",
+      lines: [{ account_id: "interest", debit: "10", contact_id: "bank-c" }, { account_id: "loan", credit: "10" }],
+    });
+    const cleared = new FormData();
+    cleared.append("reference", "  ");
+    cleared.append("reason", " Wrong month ");
+    expect(journalBody(cleared)).toMatchObject({ reference: null, reason: "Wrong month" });
+    expect("reference" in journalBody(new FormData())).toBe(false);   // an edit without the field keeps its number
+  });
+
+  it("offers what is left to balance, on the side that balances it", () => {
+    const line = (debit: string, credit: string) => ({ ...emptyLine(), account_id: "a", debit, credit });
+    expect(balancingAmount([line("450", ""), line("", "100")])).toEqual({ side: "credit", amount: "350.00" });
+    expect(balancingAmount([line("", "75.50")])).toEqual({ side: "debit", amount: "75.50" });
+    expect(balancingAmount([line("10", ""), line("", "10")])).toBeNull();
+    expect(blankLine(emptyLine())).toBe(true);
+    expect(blankLine({ ...emptyLine(), contact_id: "c" })).toBe(false);
+  });
+
+  it("offers accounts in the company's currency, and those in the journal's when it is another", () => {
+    const a = (code: string, currency: string | null) => ({ code, currency, is_active: true, system_key: null, subtype: null });
+    const all = [a("2510", "USD"), a("6100", null), a("2520", "EUR"), a("1000", "ETB")];
+    expect(journalAccounts(all, "ETB").map((x) => x.code)).toEqual(["1000", "6100"]);
+    expect(journalAccounts(all, "ETB", "USD").map((x) => x.code)).toEqual(["1000", "2510", "6100"]);
   });
 });

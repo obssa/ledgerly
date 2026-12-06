@@ -57,3 +57,21 @@ describe("document history", () => {
     expect(changesOf(row("draft_saved", "not json", "{}"))).toEqual([]);
   });
 });
+
+describe("a journal's history (130)", () => {
+  it("shows an edit's fields and lines, before and after, with the journal's own names", () => {
+    const before = { reference: "JE-7", date: "2026-11-10", memo: "Accrued rent", currency: "ETB", fx_rate: "1.000000", entry: 41,
+      lines: [{ account: "6100 Rent", description: null, debit: "400.00", credit: "0.00", contact: null }, { account: "3000 Equity", debit: "0.00", credit: "400.00" }] };
+    const after = { ...before, date: "2026-11-12", memo: "Accrued rent, corrected", entry: 44, version_saved: 1,
+      lines: [{ account: "6100 Rent", description: "Rent", debit: "450.00", credit: "0.00", contact: "Abebe Traders" }, { account: "3000 Equity", debit: "0.00", credit: "450.00" }] };
+    expect(actionLabel("journal_edited")).toBe("Edited");
+    expect(changesOf(row("journal_edited", JSON.stringify(before), JSON.stringify(after)))).toEqual([
+      { kind: "field", label: "Date", from: "2026-11-10", to: "2026-11-12" },
+      { kind: "field", label: "Memo", from: "Accrued rent", to: "Accrued rent, corrected" },
+      { kind: "line", change: "removed", text: "6100 Rent · Dr 400.00" },
+      { kind: "line", change: "removed", text: "3000 Equity · Cr 400.00" },
+      { kind: "line", change: "added", text: "6100 Rent · Dr 450.00 · Rent · Abebe Traders" },
+      { kind: "line", change: "added", text: "3000 Equity · Cr 450.00" },
+    ]);
+  });
+});

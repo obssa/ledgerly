@@ -41,23 +41,34 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
   return (
     <>
       <PageTitle crumbs={<>Entry</>}
-        title={<>Entry <span className="num">#{e.number}</span> {e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}</>} />
+        title={<>Entry <span className="num">#{e.number}</span> {e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
+          {(e.versions ?? 0) > 1 && !e.replaced_by ? <span className="ml-2 align-middle"><Pill>Edited · version {e.versions}</Pill></span> : null}</>}
+        actions={e.can.edit ? <Link href={`/journal/${encodeURIComponent(e.id)}/edit`} className="btn btn-primary">Edit</Link> : undefined} />
+      {e.replaced_by && (
+        <p role="note" className="mb-3 rounded-lg border border-line bg-brand-tint/40 px-3 py-2 text-[14px]">
+          This is version {e.replaced_by.version} of the journal, kept as it was. It was edited:{" "}
+          <Link href={`/journal/${encodeURIComponent(e.replaced_by.id)}`} className="font-semibold text-brand hover:underline">open it as it stands (entry #{e.replaced_by.number})</Link>.
+        </p>
+      )}
+      {e.edit_blocked && <p role="note" className="mb-3 text-[13px] text-muted">{e.edit_blocked}</p>}
       <RecordStamp kind="journal_entry" id={id} />
       <Card className="mb-4" label="Entry">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={e.date} /></dd></div>
+          {e.reference && <div><dt className="text-muted">Journal no.</dt><dd className="num">{e.reference}</dd></div>}
+          {foreign && <div><dt className="text-muted">Currency</dt><dd>{e.currency}</dd></div>}
           <div><dt className="text-muted">Source</dt><dd>{from ? <Link href={from} className="font-semibold text-brand hover:underline">{e.source_label}{e.document?.number ? ` ${e.document.number}` : ""}</Link> : e.source_label}</dd></div>
           <div><dt className="text-muted">Posted by</dt><dd>{e.posted_by ?? "—"}</dd></div>
           {foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {e.currency} = {e.fx_rate} {base}</dd></div>}
           {e.reverses && <div><dt className="text-muted">Reverses</dt><dd><Link href={`/journal/${encodeURIComponent(e.reverses.id)}`} className="num hover:underline">#{e.reverses.number}</Link></dd></div>}
           {e.reversed_by && <div><dt className="text-muted">Reversed by</dt><dd><Link href={`/journal/${encodeURIComponent(e.reversed_by.id)}`} className="num hover:underline">#{e.reversed_by.number}</Link> on <span className="num"><Dt v={e.reversed_by.date} /></span></dd></div>}
         </dl>
-        {e.memo && <p className="mt-3 text-[14px]">{e.memo}</p>}
+        {e.memo && <p className="mt-3 whitespace-pre-line text-[14px]">{e.memo}</p>}
       </Card>
       <Card className="mb-4 !p-2" label="Lines">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Who</th><th scope="col">Dimensions</th><th scope="col" className="!text-right">Debit{foreign ? ` (${base})` : ""}</th><th scope="col" className="!text-right">Credit{foreign ? ` (${base})` : ""}</th>
+            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Name</th><th scope="col">Dimensions</th><th scope="col" className="!text-right">Debit{foreign ? ` (${base})` : ""}</th><th scope="col" className="!text-right">Credit{foreign ? ` (${base})` : ""}</th>
               {foreign && <><th scope="col" className="!text-right">Foreign debit ({e.currency})</th><th scope="col" className="!text-right">Foreign credit ({e.currency})</th></>}</tr></thead>
             <tbody>
               {e.lines.map((l) => (
@@ -82,7 +93,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       {e.can.reverse && (
         <Card className="max-w-[900px]" label="Reverse">
           <h2 className="mb-1 text-[15px] font-bold">Reverse this entry</h2>
-          <p className="mb-3 text-[13px] text-muted">A mirror entry is posted on the day you choose; this one is kept and marked reversed. The reason goes in the audit log.</p>
+          <p className="mb-3 text-[13px] text-muted">A mirror entry is posted on the day you choose; this one is kept and marked reversed. The reason goes in the audit log. To correct an amount, an account or the date instead, use Edit.</p>
           <ReverseJournal id={e.id} date={e.date} />
         </Card>
       )}
