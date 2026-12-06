@@ -46,7 +46,7 @@ final class ExpenseClaimController extends Controller
             'options' => [
                 'accounts' => \App\Domain\Ledger\Models\Account::query()->where(['type' => 'expense', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name']),
                 'tax_rates' => DB::table('tax_rates')->whereIn('kind', ['vat', 'tot'])->where('effective_from', '<=', $today)
-                    ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today))->orderBy('code')->get(['id', 'code', 'name']),
+                    ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today))->orderBy('code')->get(['id', 'code', 'name', 'rate']),   // the rate: the form shows the tax in each receipt
             ]]);
     }
 

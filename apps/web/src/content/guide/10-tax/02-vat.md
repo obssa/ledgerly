@@ -45,6 +45,12 @@ their cost, and files no VAT return. Withholding tax is not affected either way.
 On an invoice, quote, sales order or cash sale, choose a tax rate on each line. **Amounts are** says whether the prices
 you type are **Exclusive of tax** or **Inclusive of tax**; the company's default is set in **Settings › Accounting**.
 
+Under each line's amount the form shows its tax: **+ VAT 15%: 150.00** when the tax is added, or **Includes VAT 15%:
+150.00 · Net 1,000.00** when the amount already includes it. It works the same on bills, expenses, purchase orders
+and the category lines of a bill or expense. The totals show the tax of each rate and what it is on (**VAT 15% on
+1,000.00**) and, with amounts that include tax, **Tax included in the amounts**. A credit note or supplier credit is
+worked out the way the invoice or bill it corrects was.
+
 Choose **Out of scope of tax** for a sale that is outside VAT altogether: it carries no tax and never appears on the
 return.
 

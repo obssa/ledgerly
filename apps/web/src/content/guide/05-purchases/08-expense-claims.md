@@ -42,7 +42,8 @@ Go to **Purchases › Expense claims**. Each claim shows its **Date**, **Employe
    - **Receipt**: what it was, for example "Bus to Hawassa and back".
    - **Amount paid**: the amount on the receipt, tax included.
    - **Expense**: the account it belongs to, for example 6400 Vehicle and fuel.
-   - **Tax**: the VAT on the receipt, if it shows VAT; otherwise leave **None**.
+   - **Tax**: the VAT on the receipt, if it shows VAT; otherwise leave **None**. The tax in the amount and the net
+     amount show under it as you type.
 5. Click **+ Another receipt** for more rows (up to 20). Rows left empty are ignored.
 6. Click **Save claim**. The claim is saved as a draft and opens.
 
