@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * Journal drafts for money moving between the company's own accounts.
  *
  *   Transfer: Dr destination account            Cr source account          (+ Dr fees, Cr source)
- *   Deposit:  Dr bank (receipts - fee) + Dr fee  Cr undeposited funds (receipts)
+ *   Deposit:  Dr bank (lines - cash back) + Dr cash back account   Cr undeposited funds (each payment) + Cr other accounts
  *
  * Receipts (cash, cheques, mobile-money settlements) first land in "Undeposited funds"; a deposit moves
  * one or many of them into the bank in a single line, so the ledger matches the bank's deposit slip.
@@ -113,31 +113,47 @@ final class BankingPostingBuilder
         return $draft;
     }
 
-    /** @param list<Money> $receipts amounts of the receipts grouped on this deposit slip */
+    /**
+     * A bank deposit (131): one debit to the bank for what reached it, a debit for cash kept back, and a credit (or, for
+     * money taken out on another line, a debit) per line: each payment back out of undeposited funds, other money to the
+     * account it came from. One line per payment, named, so undeposited funds shows what left it and for whom.
+     *
+     * @param list<array{account_id: string, amount: Money, description?: ?string, contact_id?: ?string, dimensions?: array<string, string>}> $lines
+     */
     public function deposit(
         string $companyId,
         DateTimeImmutable $date,
+        string $depositId,
         string $bankAccountId,
-        string $undepositedFundsAccountId,
-        array $receipts,
-        ?Money $fee = null,
-        ?string $feeAccountId = null,
-        ?string $slipNumber = null,
+        array $lines,
+        ?string $cashBackAccountId = null,
+        ?Money $cashBack = null,
+        ?string $memo = null,
+        ?string $cashBackMemo = null,
     ): JournalDraft {
-        if ($receipts === []) {
-            throw new InvalidArgumentException('A deposit needs at least one receipt.');
+        if ($lines === []) {
+            throw new InvalidArgumentException('A deposit needs at least one line.');
+        }
+        $currency = $lines[0]['amount']->currency;
+        $total = array_reduce($lines, fn (Money $sum, array $l) => $sum->plus($l['amount']), Money::zero($currency));
+        $cashBack ??= Money::zero($currency);
+        $banked = $total->minus($cashBack);
+        $this->assertPositive($banked);
+        if ($cashBack->isNegative()) {
+            throw new InvalidArgumentException('Cash back cannot be negative.');
         }
 
-        $total = array_reduce($receipts, fn (Money $sum, Money $r) => $sum->plus($r), Money::zero($receipts[0]->currency));
-        $this->assertPositive($total);
-        $fee ??= Money::zero($total->currency);
-
-        $draft = new JournalDraft($companyId, $date, $total->currency, $total->currency, '1', 'Bank deposit ' . ($slipNumber ?? ''), 'deposit');
-        $draft->add(JournalLineDraft::debit($bankAccountId, $total->minus($fee), description: 'Deposit ' . ($slipNumber ?? '')));
-        if (! $fee->isZero()) {
-            $draft->add(JournalLineDraft::debit($feeAccountId ?? throw new InvalidArgumentException('Fee needs a fee account'), $fee, description: 'Deposit fee'));
+        $draft = new JournalDraft($companyId, $date, $currency, $currency, '1', $memo ?? 'Bank deposit', 'deposit', $depositId);
+        $draft->add(JournalLineDraft::debit($bankAccountId, $banked, description: 'Deposit'));
+        if (! $cashBack->isZero()) {
+            $draft->add(JournalLineDraft::debit($cashBackAccountId ?? throw new InvalidArgumentException('Cash back needs an account'), $cashBack,
+                description: $cashBackMemo ?? 'Cash back'));
         }
-        $draft->add(JournalLineDraft::credit($undepositedFundsAccountId, $total, description: count($receipts) . ' receipt(s)'));
+        foreach ($lines as $l) {
+            $draft->add($l['amount']->isNegative()
+                ? JournalLineDraft::debit($l['account_id'], $l['amount']->negated(), null, $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? [])
+                : JournalLineDraft::credit($l['account_id'], $l['amount'], null, $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? []));
+        }
 
         $draft->assertBalanced();
 

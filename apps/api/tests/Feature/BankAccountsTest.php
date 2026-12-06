@@ -140,16 +140,6 @@ final class BankAccountsTest extends TestCase
         $this->assertNull($birr['currency']);
     }
 
-    public function test_a_deposit_banks_undeposited_receipts(): void
-    {
-        $this->postJson('/api/v1/banking/deposits', ['date' => '2026-11-10', 'bank_account_id' => $this->c['bank'], 'slip_number' => 'DS-0041',
-            'receipts' => ['300', '200'], 'fee' => '5'], $this->h)->assertCreated();
-        $undeposited = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'undeposited_funds'])->value('id');
-        $this->getJson("/api/v1/bank-accounts/{$undeposited}/register?from=2026-11-10&to=2026-11-10", $this->h)->assertOk()->assertJsonPath('lines.0.out', '500.00');
-        $this->postJson('/api/v1/banking/deposits', ['date' => '2026-11-10', 'bank_account_id' => $undeposited, 'receipts' => ['1']], $this->h)
-            ->assertUnprocessable()->assertJsonValidationErrors('bank_account_id');
-    }
-
     public function test_viewers_see_the_accounts_and_cannot_open_one(): void
     {
         $user = $this->createUser('Viewer', 'viewer@example.test');

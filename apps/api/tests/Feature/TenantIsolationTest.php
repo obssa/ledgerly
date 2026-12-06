@@ -51,9 +51,24 @@ final class TenantIsolationTest extends TestCase
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
 
         $this->b = $this->companyWithRecords('b@example.test', 'Company B Trading');
+        $this->b['bank_deposit'] = $this->depositIn($this->b);
         $this->a = $this->companyWithRecords('a@example.test', 'Company A Trading');
+        $this->a['bank_deposit'] = $this->depositIn($this->a);
         $this->userA = $this->lastUser;
         $this->actingAs($this->userA, 'sanctum');
+    }
+
+    /**
+     * A bank deposit in the company (as its owner, signed in last): 5.00 of the owner's money banked. Made here, not in
+     * the shared fixture, so the other tests' ledger figures stay as they are.
+     *
+     * @param  array<string, string>  $ids
+     */
+    private function depositIn(array $ids): string
+    {
+        return $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $ids['bank'],
+            'lines' => [['account_id' => $ids['equity'], 'amount' => '5', 'description' => 'Owner put in']]], ['X-Company-Id' => $ids['company']])
+            ->assertCreated()->json('id');
     }
 
     public function test_another_companys_id_in_the_header_is_refused_on_every_company_route(): void
@@ -174,7 +189,18 @@ final class TenantIsolationTest extends TestCase
             'account moved under B\'s account' => ['PUT', "/api/v1/accounts/{$this->a['rent']}", ['parent_id' => $this->b['rent']]],
             'transfer out of B\'s bank' => ['POST', '/api/v1/banking/transfers', ['date' => '2026-11-05', 'from_account_id' => $this->b['bank'], 'to_account_id' => $this->a['bank'], 'amount' => '10']],
             'transfer into B\'s bank' => ['POST', '/api/v1/banking/transfers', ['date' => '2026-11-05', 'from_account_id' => $this->a['bank'], 'to_account_id' => $this->b['bank'], 'amount' => '10']],
-            'deposit into B\'s bank' => ['POST', '/api/v1/banking/deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->b['bank'], 'receipts' => ['10']]],
+            'deposit into B\'s bank' => ['POST', '/api/v1/bank-deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->b['bank'],
+                'lines' => [['account_id' => $this->a['equity'], 'amount' => '10']]]],
+            'deposit of money from B\'s account' => ['POST', '/api/v1/bank-deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->a['bank'],
+                'lines' => [['account_id' => $this->b['equity'], 'amount' => '10']]]],
+            'deposit of B\'s payment' => ['POST', '/api/v1/bank-deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->a['bank'], 'payments' => [$this->b['payment']]]],
+            'deposit line from B\'s customer' => ['POST', '/api/v1/bank-deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->a['bank'],
+                'lines' => [['account_id' => $this->a['equity'], 'amount' => '10', 'contact_id' => $this->b['contact']]]]],
+            'deposit line at B\'s location' => ['POST', '/api/v1/bank-deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->a['bank'],
+                'lines' => [['account_id' => $this->a['equity'], 'amount' => '10', 'location_id' => $this->b['dimension']]]]],
+            'deposit with cash back to B\'s account' => ['POST', '/api/v1/bank-deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->a['bank'],
+                'lines' => [['account_id' => $this->a['equity'], 'amount' => '10']], 'cash_back_account_id' => $this->b['rent'], 'cash_back_amount' => '5']],
+            'bank account under B\'s bank' => ['POST', '/api/v1/bank-accounts', ['name' => 'Planted', 'kind' => 'bank', 'parent_id' => $this->b['bank']]],
             'statement into B\'s bank' => ['POST', "/api/v1/bank-accounts/{$this->b['bank']}/statements", ['csv' => "Date,Description,Amount\n05/11/2026,Planted,-10\n"]],
             'statement line matched to B\'s entry' => ['POST', "/api/v1/statement-lines/{$this->a['statement_fuel']}/match", ['journal_line_id' => $this->b['bank_line']]],
             'statement line categorised to B\'s account' => ['POST', "/api/v1/statement-lines/{$this->a['statement_line']}/categorise", ['account_id' => $this->b['rent']]],

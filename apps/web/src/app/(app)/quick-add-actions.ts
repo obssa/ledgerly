@@ -158,3 +158,32 @@ export async function quickAddDimension(kind: DimensionKind, form: FormData): Pr
     return refusal(error, kind === "class" ? "classes" : "locations");
   }
 }
+
+/** A bank, wallet or cash account added from a deposit's list: the account, the kind, and (when chosen) the one it sits under. */
+export type BankAccountOption = { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string };
+
+/**
+ * A new bank, wallet or cash account, from the account list of a deposit, in the company's currency; a sub-account when
+ * "Sub-account of" is chosen (the API checks the parent is of the same kind). The API checks who may open one
+ * (banking.manage) and records it.
+ */
+export async function quickAddBankAccount(form: FormData): Promise<Added<BankAccountOption>> {
+  const ctx = await context();
+  const kind = text(form, "kind");
+  if (kind !== "bank" && kind !== "mobile_money" && kind !== "cash") return { error: "Choose the kind of account.", fields: { kind: ["Choose the kind of account."] } };
+  const details: Record<string, string> = {};
+  for (const d of ["bank_name", "account_number"] as const) {
+    const v = text(form, d);
+    if (v) details[d] = v;
+  }
+  try {
+    const a = await ledgerly.createBankAccount({ name: text(form, "name") ?? "", kind, ...(text(form, "parent_id") ? { parent_id: text(form, "parent_id") } : {}),
+      ...(Object.keys(details).length ? { bank_details: details } : {}) }, ctx);
+    return { added: { id: a.id, code: a.code, name: a.name, kind, parent_id: a.parent_id ?? null, balance: a.balance } };
+  } catch (error) {
+    const refused = refusal(error, "bank accounts");
+    // The API names the details by their place in bank_details; the dialog's fields are named without it.
+    if (refused.fields) refused.fields = Object.fromEntries(Object.entries(refused.fields).map(([k, v]) => [k.replace(/^bank_details\./, ""), v]));
+    return refused;
+  }
+}

@@ -6,7 +6,7 @@ import { dialOf } from "@/lib/countries";
 import Link from "@/components/Link";
 import { useEffect, useId, useRef, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { accountPlaces, quickAddAccount, quickAddContact, quickAddDimension, quickAddItem, type AccountPlaces, type Added } from "@/app/(app)/quick-add-actions";
+import { accountPlaces, quickAddAccount, quickAddBankAccount, quickAddContact, quickAddDimension, quickAddItem, type AccountPlaces, type Added, type BankAccountOption } from "@/app/(app)/quick-add-actions";
 import type { DimensionKind, DimensionOption } from "@/lib/dimensions";
 import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
@@ -340,5 +340,59 @@ export function DimensionSelect({ id, name, kind, options, defaultValue = "", ca
           }} />
       )}
     </div>
+  );
+}
+
+const BANK_KINDS = { bank: "Bank account", mobile_money: "Mobile-money wallet", cash: "Cash box or petty cash" } as const;
+
+/**
+ * A new bank, wallet or cash account, the "+ Add new" in a deposit's account list: its name, its kind and, when it sits
+ * under another (a savings account under the current account), that account. In the company's currency.
+ */
+export function AddBankAccount({ banks, onAdded, onClose }: {
+  banks: BankAccountOption[]; onAdded: (account: BankAccountOption) => void; onClose: () => void;
+}) {
+  const [state, setState] = useState<Added<BankAccountOption>>();
+  const [pending, start] = useTransition();
+  const [kind, setKind] = useState<keyof typeof BANK_KINDS>("bank");
+  const [sub, setSub] = useState(false);
+  const id = useId();
+  const parents = banks.filter((b) => b.kind === kind);
+  return (
+    <QuickDialog title="New bank account" intro="Added to your bank and cash accounts and chosen here." submit="Save account" pending={pending} state={state} onClose={onClose}
+      more={<Link href="/banking?tab=new" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">Full details ↗</Link>}
+      onSave={(form) => start(async () => {
+        const result = await quickAddBankAccount(form);
+        if (result.added) onAdded(result.added);
+        else setState(result);
+      })}>
+      <Text id={`${id}-name`} name="name" label="Account name" state={state} wide required maxLength={120} placeholder="CBE Bole current account" />
+      <div>
+        <label className="field-label" htmlFor={`${id}-kind`}>Kind</label>
+        <select className={`field ${state?.fields?.kind ? "!border-bad" : ""}`} id={`${id}-kind`} name="kind" value={kind} required
+          onChange={(e) => setKind(e.target.value as keyof typeof BANK_KINDS)}>
+          {Object.entries(BANK_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      {kind === "bank" && <Text id={`${id}-bank`} name="bank_name" label="Bank" state={state} maxLength={100} placeholder="Commercial Bank of Ethiopia" />}
+      {kind === "bank" && <Text id={`${id}-number`} name="account_number" label="Account number" state={state} maxLength={40} inputMode="numeric" />}
+      <div className="col-span-full">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4" checked={sub} disabled={parents.length === 0} onChange={(e) => setSub(e.target.checked)} />
+          Is a sub-account
+        </label>
+        {parents.length === 0 && <p className="mt-1 text-[12px] text-muted">No {BANK_KINDS[kind].toLowerCase()} to put it under yet.</p>}
+      </div>
+      {sub && parents.length > 0 && (
+        <div className="col-span-full">
+          <label className="field-label" htmlFor={`${id}-parent`}>Sub-account of</label>
+          <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" required defaultValue="">
+            <option value="" disabled>Choose the account it sits under</option>
+            {parents.map((b) => <option key={b.id} value={b.id}>{b.code} {b.name}</option>)}
+          </select>
+          {state?.fields?.parent_id && <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>}
+        </div>
+      )}
+    </QuickDialog>
   );
 }

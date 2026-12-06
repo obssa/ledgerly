@@ -258,7 +258,93 @@ export interface BankAccount {
   /** A petty cash float, and what it takes to bring the box back up to it. */
   float_amount?: string | null;
   top_up?: string | null;
+  /** A sub-account's parent (a savings account under its current account). */
+  parent_id?: string | null;
   can?: { manage: boolean; transfer: boolean; deposit: boolean };
+}
+
+/** A bank deposit in the list (131): as it stands; an edited one shows its latest version. */
+export interface BankDepositRow {
+  id: string;
+  number: number;
+  version: number;
+  date: string;
+  status: "posted" | "voided";
+  slip_number: string | null;
+  memo: string | null;
+  total: string;
+  currency: string;
+  account: { id: string; code: string; name: string };
+  entry_number: number | null;
+  lines: number;
+}
+
+/** A payment received into undeposited funds, waiting to be banked. amount: what it put there (less the bank's fee). */
+export interface WaitingPayment {
+  id: string;
+  date: string;
+  contact_id: string | null;
+  received_from: string | null;
+  method: string;
+  reference: string | null;
+  amount: string;
+}
+
+export interface BankDepositLine {
+  line_no: number;
+  kind: "payment" | "other";
+  payment_id: string | null;
+  payment_date: string | null;
+  contact_id: string | null;
+  received_from: string | null;
+  account: { id: string; code: string | null; name: string | null } | null;
+  description: string | null;
+  method: string | null;
+  reference: string | null;
+  amount: string;
+  location_id: string | null;
+  class_id: string | null;
+  project_id: string | null;
+  location: string | null;
+  class: string | null;
+  project: string | null;
+}
+
+export interface BankDepositDetail {
+  id: string;
+  number: number;
+  version: number;
+  status: "posted" | "voided" | "replaced";
+  date: string;
+  currency: string;
+  bank_account: { id: string; code: string | null; name: string | null };
+  memo: string | null;
+  slip_number: string | null;
+  cash_back: { account: { id: string; code: string | null; name: string | null } | null; amount: string; memo: string | null } | null;
+  total: string;
+  lines: BankDepositLine[];
+  journal_entry: { id: string; number: number } | null;
+  created_by: string | null;
+  created_at: string;
+  voided: { at: string; by: string | null; reason: string } | null;
+  edit_reason: string | null;
+  replaced_by: { id: string; version: number } | null;
+  versions: { id: string; version: number; status: string; at: string; by: string | null; reason: string | null }[];
+  blocked: string | null;
+  can: { edit: boolean; void: boolean };
+}
+
+/** What the deposit form offers. */
+export interface BankDepositOptions {
+  base_currency: string;
+  next_number: number;
+  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string }[];
+  undeposited_balance: string;
+  waiting: WaitingPayment[];
+  accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null }[];
+  names: { id: string; name: string; kind: "customer" | "supplier" | "other" }[];
+  dimensions: { id: string; kind: "location" | "class" | "project"; name: string }[];
+  can: { create: boolean };
 }
 
 /** Module 5: one count of a cash box, by a named person; a difference was posted to cash over and short. */
@@ -2276,7 +2362,16 @@ export const ledgerly = {
     api<{ categorised: number; skipped: { line_id: string; rule: string; reason: string }[] }>(`bank-accounts/${encodeURIComponent(accountId)}/apply-rules`, { ...ctx, method: "POST", body: {} }),
   reviewStatementLine: (id: string, step: "match" | "categorise" | "split" | "exclude" | "undo", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<StatementLine>(`statement-lines/${encodeURIComponent(id)}/${step}`, { ...ctx, method: "POST", body }),
-  depositReceipts: (body: Record<string, unknown>, ctx: RequestOptions) => api<{ number: number }>("banking/deposits", { ...ctx, method: "POST", body }),
+  bankDeposits: (query: { from?: string; to?: string; bank_account_id?: string; status?: string; search?: string }, ctx: RequestOptions) =>
+    api<{ data: BankDepositRow[]; waiting: { count: number; total: string }; can: { create: boolean } }>("bank-deposits", { ...ctx, query }),
+  bankDepositOptions: (depositId: string | undefined, ctx: RequestOptions) =>
+    api<BankDepositOptions>("bank-deposits/options", { ...ctx, query: depositId ? { deposit_id: depositId } : {} }),
+  bankDeposit: (id: string, ctx: RequestOptions) => api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}`, ctx),
+  makeDeposit: (body: Record<string, unknown>, ctx: RequestOptions) => api<BankDepositDetail>("bank-deposits", { ...ctx, method: "POST", body }),
+  editDeposit: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  voidDeposit: (id: string, reason: string, ctx: RequestOptions) =>
+    api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
   invoices: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Invoice[] } & ListCursor>("invoices", { ...ctx, query }),
   invoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}`, ctx),
   createInvoice: (body: Record<string, unknown>, ctx: RequestOptions) => api<InvoiceDetail>("invoices", { ...ctx, method: "POST", body }),

@@ -6443,6 +6443,136 @@ BEGIN
   RAISE NOTICE 'PASS T159 the scheduler never picks up recurring journals, recurring invoices or scheduled reports of an archived company';
 END $$;
 
+-- T175: bank deposits (131). A deposit goes into a bank, wallet or cash account, never undeposited funds, on its own
+-- entry's date; a payment line takes a payment received into undeposited funds for what it put there, and one payment is
+-- on one standing deposit only; lines less cash back make the total; a posted deposit is not rewritten; it is voided or
+-- replaced only once its entry is reversed, and the replacement is the next version under its number; a deposited
+-- payment is not reversed; lines are never removed; another company sees none. Rolled back.
+DO $$
+DECLARE
+  ba  constant uuid := '00000000-0000-0000-0000-000000000d51';
+  uf  constant uuid := '00000000-0000-0000-0000-000000000d52';
+  inc constant uuid := '00000000-0000-0000-0000-000000000d53';
+  p1  constant uuid := '00000000-0000-0000-0000-000000000d54';
+  p2  constant uuid := '00000000-0000-0000-0000-000000000d55';
+  d1  constant uuid := '00000000-0000-0000-0000-000000000d61';
+  d2  constant uuid := '00000000-0000-0000-0000-000000000d62';
+  d3  constant uuid := '00000000-0000-0000-0000-000000000d63';
+  d4  constant uuid := '00000000-0000-0000-0000-000000000d64';
+  e1  constant uuid := '00000000-0000-0000-0000-00000000e751';
+  e2  constant uuid := '00000000-0000-0000-0000-00000000e752';
+  e3  constant uuid := '00000000-0000-0000-0000-00000000e753';
+  e4  constant uuid := '00000000-0000-0000-0000-00000000e754';
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+      (ba, app_company_id(), '1075', 'Deposit bank T175', 'asset', 'bank', NULL),
+      (uf, app_company_id(), '1076', 'Undeposited funds T175', 'asset', NULL, 'undeposited_funds'),
+      (inc, app_company_id(), '4075', 'Other income T175', 'income', NULL, NULL);
+    INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, amount) VALUES
+      (p1, app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', uf, '2027-07-01', 'cheque', 'ETB', 1000),
+      (p2, app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', ba, '2027-07-01', 'bank_transfer', 'ETB', 500);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES
+      (e1, app_company_id(), 91751, '2027-07-02', 'ETB', 'deposit', d1);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e1, 1, ba, 1200, 0, 1200), (app_company_id(), e1, 2, uf, 0, 1000, -1000), (app_company_id(), e1, 3, inc, 0, 200, -200);
+    BEGIN
+      INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+      VALUES (d1, app_company_id(), 1, '2027-07-02', uf, 'ETB', 1200, e1, app_user_id());
+      RAISE EXCEPTION 'FAIL T175a: money was deposited into undeposited funds';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+      VALUES (d1, app_company_id(), 1, '2027-07-03', ba, 'ETB', 1200, e1, app_user_id());
+      RAISE EXCEPTION 'FAIL T175b: a deposit was dated off its entry';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+    VALUES (d1, app_company_id(), 1, '2027-07-02', ba, 'ETB', 1200, e1, app_user_id());
+    BEGIN
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (app_company_id(), d1, 1, 'payment', p2, 500);
+      RAISE EXCEPTION 'FAIL T175c: a payment already in the bank was deposited';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (app_company_id(), d1, 1, 'payment', p1, 999);
+      RAISE EXCEPTION 'FAIL T175d: a payment was deposited for another amount';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (app_company_id(), d1, 1, 'payment', p1, 1000);
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, description, amount) VALUES (app_company_id(), d1, 2, 'other', inc, 'Refund', 200);
+    IF (SELECT method FROM bank_deposit_lines WHERE deposit_id = d1 AND line_no = 1) IS DISTINCT FROM 'cheque' THEN
+      RAISE EXCEPTION 'FAIL T175e: a payment line did not take the payment''s method';
+    END IF;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e2, app_company_id(), 91752, '2027-07-02', 'ETB', 'deposit', d2);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+        (app_company_id(), e2, 1, ba, 1000, 0, 1000), (app_company_id(), e2, 2, uf, 0, 1000, -1000);
+      INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+      VALUES (d2, app_company_id(), 2, '2027-07-02', ba, 'ETB', 1000, e2, app_user_id());
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (app_company_id(), d2, 1, 'payment', p1, 1000);
+      RAISE EXCEPTION 'FAIL T175f: one payment went on two standing deposits';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;   -- d1 adds up
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e3, app_company_id(), 91753, '2027-07-02', 'ETB', 'deposit', d3);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+        (app_company_id(), e3, 1, ba, 50, 0, 50), (app_company_id(), e3, 2, inc, 0, 50, -50);
+      INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+      VALUES (d3, app_company_id(), 3, '2027-07-02', ba, 'ETB', 50, e3, app_user_id());
+      RAISE EXCEPTION 'FAIL T175g: a deposit without lines was kept';
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%less the cash back%' THEN RAISE; END IF;
+    END;
+    SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+    BEGIN
+      UPDATE bank_deposits SET memo = 'Rewritten' WHERE id = d1;
+      RAISE EXCEPTION 'FAIL T175h: a posted deposit was rewritten';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE payments SET status = 'reversed' WHERE id = p1;
+      RAISE EXCEPTION 'FAIL T175i: a deposited payment was reversed';
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%on bank deposit%' THEN RAISE; END IF;
+    END;
+    BEGIN
+      UPDATE bank_deposits SET status = 'voided', voided_at = now(), voided_by = app_user_id(), void_reason = 'Wrong bank' WHERE id = d1;
+      RAISE EXCEPTION 'FAIL T175j: a deposit was voided with its entry standing';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- The edit: d1's entry reversed, d1 replaced by d4, version 2 under number 1.
+    UPDATE journal_entries SET status = 'reversed' WHERE id = e1;
+    UPDATE bank_deposits SET status = 'replaced' WHERE id = d1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e4, app_company_id(), 91754, '2027-07-02', 'ETB', 'deposit', d4);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e4, 1, ba, 1000, 0, 1000), (app_company_id(), e4, 2, uf, 0, 1000, -1000);
+    BEGIN
+      INSERT INTO bank_deposits (id, company_id, number, version, replaces_id, edit_reason, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+      VALUES (d4, app_company_id(), 1, 3, d1, 'Refund was not banked', '2027-07-02', ba, 'ETB', 1000, e4, app_user_id());
+      RAISE EXCEPTION 'FAIL T175k: an edit skipped a version';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO bank_deposits (id, company_id, number, version, replaces_id, edit_reason, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+    VALUES (d4, app_company_id(), 1, 2, d1, 'Refund was not banked', '2027-07-02', ba, 'ETB', 1000, e4, app_user_id());
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (app_company_id(), d4, 1, 'payment', p1, 1000);
+    BEGIN
+      INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount) VALUES (app_company_id(), d1, 3, 'other', inc, 5);
+      RAISE EXCEPTION 'FAIL T175l: a line was added to a replaced deposit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      DELETE FROM bank_deposit_lines WHERE deposit_id = d1;
+      RAISE EXCEPTION 'FAIL T175m: a deposit line was removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;   -- d4 adds up
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
+    SELECT count(*) INTO n FROM bank_deposits WHERE id IN (d1, d4);
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T175n: another company saw a deposit'; END IF;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true);
+    IF NOT state_transition_allowed('bank_deposit', 'posted', 'voided') OR state_transition_allowed('bank_deposit', 'voided', 'posted') THEN
+      RAISE EXCEPTION 'FAIL T175o: bank_deposit''s transitions are not as configured';
+    END IF;
+    RAISE SQLSTATE 'P0175';
+  EXCEPTION WHEN SQLSTATE 'P0175' THEN NULL; END;
+  RAISE NOTICE 'PASS T175 deposits take waiting payments once, add up, are never rewritten, and are voided or replaced only with their entry reversed';
+END $$;
+
 -- T171: issue reports (127). A report is its reporter's own: a colleague in the same company or another company sees
 -- none of it. The application never sets a status itself, never changes or deletes a report, a file or the thread;
 -- the reporter answers only through issue_report_answer (confirm a fix, reopen with a reason, withdraw a new one), staff

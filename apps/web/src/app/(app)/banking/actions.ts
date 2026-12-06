@@ -46,7 +46,8 @@ export async function createBankAccount(_: FormState | undefined, form: FormData
   let id: string;
   try {
     id = (await ledgerly.createBankAccount({ name: text(form, "name") ?? "", kind: text(form, "kind") ?? "bank",
-      ...(text(form, "currency") ? { currency: text(form, "currency") } : {}), ...(details(form) ? { bank_details: details(form) } : {}) }, ctx)).id;
+      ...(text(form, "currency") ? { currency: text(form, "currency") } : {}), ...(text(form, "parent_id") ? { parent_id: text(form, "parent_id") } : {}),
+      ...(details(form) ? { bank_details: details(form) } : {}) }, ctx)).id;
   } catch (error) {
     return refusal(error);
   }
@@ -80,19 +81,6 @@ export async function transferMoney(_: FormState | undefined, form: FormData): P
   }
   refresh();
   return { notice: "Transferred and posted." };
-}
-
-export async function depositReceipts(_: FormState | undefined, form: FormData): Promise<FormState> {
-  const ctx = await context();
-  const receipts = (text(form, "receipts") ?? "").split(/[\n;]+/).map((r) => amount(r)).filter((r) => r !== "");
-  try {
-    await ledgerly.depositReceipts({ bank_account_id: text(form, "bank_account_id") ?? "", date: text(form, "date") ?? "", receipts,
-      ...(text(form, "slip_number") ? { slip_number: text(form, "slip_number") } : {}), ...(amount(text(form, "fee")) ? { fee: amount(text(form, "fee")) } : {}) }, ctx);
-  } catch (error) {
-    return refusal(error);
-  }
-  refresh();
-  return { notice: "Deposited and posted." };
 }
 
 const fileName = (form: FormData) => {

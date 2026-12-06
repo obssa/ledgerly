@@ -34,6 +34,12 @@ final class ReversePayment
             if (Payment::query()->where(['refunds_payment_id' => $payment->getKey(), 'status' => 'posted'])->exists()) {
                 throw new LedgerException('Part of this payment was refunded: reverse the refund first.');
             }
+            // A payment banked on a deposit left undeposited funds with it (131): the deposit lets it go first.
+            $deposit = DB::table('bank_deposit_lines as l')->join('bank_deposits as d', 'd.id', '=', 'l.deposit_id')
+                ->where(['l.payment_id' => $payment->getKey(), 'd.status' => 'posted'])->value('d.number');
+            if ($deposit !== null) {
+                throw new LedgerException("This payment is on bank deposit {$deposit}: take it off the deposit (edit or void the deposit) first.");
+            }
 
             $reversal = $this->posting->reverse($payment->journal_entry_id, new DateTimeImmutable($date), $userId, laterEvent: $bounced);
             // Exchange differences booked when the payment was applied later go with it.

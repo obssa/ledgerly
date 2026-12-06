@@ -773,6 +773,31 @@ export async function getBankAccounts(): Promise<{ data: BankAccount[]; can: { m
   return { ...(await withApi((ctx) => ledgerly.bankAccounts(ctx))), demo: false };
 }
 
+/** Bank deposits (131), newest first, with what is waiting to be deposited; null in the demo. */
+export async function getBankDeposits(q: { from?: string; to?: string; bank_account_id?: string; status?: string; search?: string }) {
+  await connection();
+  if (isDemoMode()) return null;
+  return withApi((ctx) => ledgerly.bankDeposits(q, ctx));
+}
+
+/** What the deposit form offers; for an edit, that deposit's own payments are among those waiting. */
+export async function getBankDepositOptions(depositId?: string) {
+  await connection();
+  if (isDemoMode()) return null;
+  return withApi((ctx) => ledgerly.bankDepositOptions(depositId, ctx));
+}
+
+export async function getBankDeposit(id: string) {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    return await withApi((ctx) => ledgerly.bankDeposit(id, ctx));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 export async function getBankRegister(id: string, q: { from?: string; to?: string }): Promise<BankRegister | null> {
   await connection();
   if (isDemoMode()) return null;

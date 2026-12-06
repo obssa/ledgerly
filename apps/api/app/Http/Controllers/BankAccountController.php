@@ -65,10 +65,25 @@ final class BankAccountController extends Controller
             'kind' => ['required', Rule::in(self::KINDS)],
             'currency' => ['nullable', Rule::in(Currency::all())],
             'float_amount' => ['nullable', 'decimal:0,2', 'gt:0'],
+            'parent_id' => ['nullable', 'uuid'],
             ...$this->detailRules(),
         ]);
         if (isset($data['float_amount']) && $data['kind'] !== 'cash') {
             throw ValidationException::withMessages(['float_amount' => ['Only a cash box or petty cash account keeps a float.']]);
+        }
+        // A sub-account (a CBE account's savings sub-account): under an active money account of the same kind, in its
+        // currency, loaded through the company-scoped model (CLAUDE.md rule 4).
+        $parent = null;
+        if (isset($data['parent_id'])) {
+            $parent = Account::query()->where('is_active', true)->find($data['parent_id']);
+            if ($parent === null || $parent->subtype !== $data['kind']) {
+                throw ValidationException::withMessages(['parent_id' => ['Choose an active ' . str_replace('_', ' ', $data['kind']) . ' account of this company to put it under.']]);
+            }
+            $parentCurrency = $parent->currency ?? $company->base_currency;
+            if (isset($data['currency']) && $data['currency'] !== $parentCurrency) {
+                throw ValidationException::withMessages(['currency' => ["A sub-account of {$parent->name} is kept in {$parentCurrency}, as it is."]]);
+            }
+            $data['currency'] = $parentCurrency;
         }
         $currency = $data['currency'] ?? $company->base_currency;
         if ($currency !== $company->base_currency
@@ -90,13 +105,14 @@ final class BankAccountController extends Controller
         }
 
         $account = Account::query()->create([
-            'code' => $code, 'name' => $data['name'], 'type' => 'asset', 'subtype' => $data['kind'],
+            'code' => $code, 'name' => $data['name'], 'type' => 'asset', 'subtype' => $data['kind'], 'parent_id' => $parent?->getKey(),
             'currency' => $currency === $company->base_currency ? null : $currency,
             'bank_details' => $this->details($data) ?: (object) [],   // an empty object, never a list (026)
             'float_amount' => $data['float_amount'] ?? null,
         ]);
         $this->audit->record($company->getKey(), 'created', 'bank_account', $account->getKey(), null,
-            ['code' => $code, 'name' => $data['name'], 'kind' => $data['kind'], 'currency' => $currency, 'bank_details' => $this->details($data)],
+            ['code' => $code, 'name' => $data['name'], 'kind' => $data['kind'], 'currency' => $currency, 'bank_details' => $this->details($data),
+                ...($parent !== null ? ['sub_account_of' => "{$parent->code} {$parent->name}"] : [])],
             userId: $request->user()->getKey());
 
         return response()->json($this->present($account->refresh(), null), 201);
@@ -200,6 +216,7 @@ final class BankAccountController extends Controller
         return [
             'id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'kind' => $a->system_key === 'undeposited_funds' ? 'undeposited_funds' : $a->subtype,
             'currency' => $a->currency ?? $base, 'is_active' => (bool) $a->is_active, 'bank_details' => (object) ($a->bank_details ?? []),
+            'parent_id' => $a->parent_id,
             'balance' => $foreign ? ($balance->txn ?? '0.00') : ($balance->base ?? '0.00'),
             'balance_base' => $balance->base ?? '0.00',
             // A petty cash float, and what it takes to bring the box back up to it.

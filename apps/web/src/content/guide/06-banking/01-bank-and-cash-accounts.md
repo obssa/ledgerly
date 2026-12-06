@@ -30,22 +30,24 @@ Go to **Banking › Bank and cash**. The page, **Banking and cash**, opens on th
 | **In ETB** | Shown when you hold accounts in more than one currency: each balance in birr, with **Cash and bank held, in ETB** at the foot. |
 
 **Not yet banked** is the **Undeposited funds** account: cash and cheques you have received but not yet taken to the
-bank. When you bank them, use the **Bank deposit** tab. See
-[Transfers and cash counts](guide:banking/transfers-and-cash-counts#bank-the-cash-and-cheques-you-received).
+bank. When you bank them, click **Make a deposit**. See [Bank deposits](guide:banking/bank-deposits).
 
 ![The Banking and cash page with Abyssinia Coffee's accounts and their balances](shot:banking-accounts)
 
-The other tabs, **Transfer**, **Bank deposit** and **New account**, appear when your role can use them.
+The other tabs, **Transfer** and **New account**, appear when your role can use them. **Bank deposits** at the top
+opens the list of deposits.
 
 ## Open a new account
 
 1. Go to **Banking › Bank and cash** and click the **New account** tab.
 2. Type the **Name**, for example "CBE Bole current account" or "Telebirr wallet".
 3. Choose the **Kind**: **Bank account**, **Mobile-money wallet** or **Cash box or petty cash**.
-4. Choose the **Currency**. It cannot be changed later.
-5. For a bank account, fill in **Bank**, **Account number** and **Branch**.
-6. For a wallet, fill in **Wallet provider** (for example telebirr, M-PESA or CBE Birr) and **Wallet number**.
-7. Click **Open account**.
+4. To put it under another account of the same kind (a savings account under its current account, a till under the
+   shop's cash), choose it in **Sub-account of**. A sub-account takes that account's currency.
+5. Otherwise choose the **Currency**. It cannot be changed later.
+6. For a bank account, fill in **Bank**, **Account number** and **Branch**.
+7. For a wallet, fill in **Wallet provider** (for example telebirr, M-PESA or CBE Birr) and **Wallet number**.
+8. Click **Open account**.
 
 ![The form to open a bank, wallet or cash account](shot:banking-new-account)
 

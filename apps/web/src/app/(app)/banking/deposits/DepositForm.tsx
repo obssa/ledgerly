@@ -1,0 +1,358 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import { ActionForm } from "@/components/ActionForm";
+import { DateInput } from "@/components/DateInput";
+import { Dt } from "@/components/Dt";
+import { useStateDraft } from "@/components/FormDrafts";
+import Link from "@/components/Link";
+import { ADD_NEW, AddAccount, AddBankAccount, withAccount } from "@/components/QuickAdd";
+import { Card } from "@/components/ui";
+import type { BankAccountOption } from "@/app/(app)/quick-add-actions";
+import type { BankDepositDetail, BankDepositOptions } from "@/lib/api";
+import { NEW_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
+import { todayIn } from "@/lib/dates";
+import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, newDepositLine, rowOfSentLine, type DepositLineInput } from "@/lib/deposit";
+import { methodLabel } from "@/lib/docStatus";
+import { formatAmount } from "@/lib/format";
+import { saveDeposit } from "./actions";
+
+const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
+/** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
+const LINE_ACCOUNT_CHOICES = Object.keys(NEW_ACCOUNT_CHOICES) as NewAccountChoice[];
+const KIND: Record<string, string> = { bank: "Bank", mobile_money: "Wallet", cash: "Cash" };
+
+/**
+ * A bank deposit, as on the bank's slip: the account it goes into, the payments waiting in undeposited funds that are
+ * banked (ticked), other money banked with them (a line each), cash kept back, and the total. The same form edits a
+ * deposit, with the reason; the API keeps the deposit as it was.
+ */
+export function DepositForm({ options, deposit, saved }: { options: BankDepositOptions; deposit?: BankDepositDetail; saved?: string | null }) {
+  const [state, action, pending] = useActionState(saveDeposit, undefined);
+  const base = options.base_currency;
+  const [banks, setBanks] = useState<BankAccountOption[]>(options.bank_accounts);
+  const [bankId, setBankId] = useState(deposit?.bank_account.id ?? options.bank_accounts.find((b) => b.kind === "bank")?.id ?? options.bank_accounts[0]?.id ?? "");
+  const [addingBank, setAddingBank] = useState(false);
+  const [accounts, setAccounts] = useState(options.accounts);
+  const [addingFor, setAddingFor] = useState<string | null>(null);   // the line key (or "cash_back") whose list is adding an account
+  const [selected, setSelected] = useState<string[]>(deposit ? deposit.lines.filter((l) => l.payment_id).map((l) => l.payment_id as string) : []);
+  const [method, setMethod] = useState("");
+  const [lines, setLines] = useState<DepositLineInput[]>(() => {
+    const kept = deposit ? depositLinesFrom(deposit.lines) : [];
+    return [...kept, ...Array.from({ length: Math.max(3 - kept.length, 1) }, newDepositLine)];
+  });
+  const [cashBackAccount, setCashBackAccount] = useState(deposit?.cash_back?.account?.id ?? "");
+  const [cashBack, setCashBack] = useState(deposit?.cash_back?.amount ?? "");
+  const [tried, setTried] = useState(false);
+  const drafts = [
+    useStateDraft("deposit-payments", selected, setSelected),
+    useStateDraft("deposit-lines", lines, setLines),
+  ];
+
+  const bank = banks.find((b) => b.id === bankId);
+  const waiting = options.waiting;
+  const shown = waiting.filter((p) => !method || p.method === method);
+  const methods = [...new Set(waiting.map((p) => p.method))];
+  const chosen = waiting.filter((p) => selected.includes(p.id));
+  const totals = depositTotals(chosen.map((p) => p.amount), lines, cashBack);
+  const sentLines = depositLinesBody(lines);
+  const nothing = chosen.length === 0 && sentLines.length === 0;
+  const notPositive = !nothing && (totals.total.startsWith("-") || totals.total === "0.00");
+  const cashBackBad = cleanAmount(cashBack || "0") === null || (cleanAmount(cashBack || "0") ?? "0").startsWith("-");
+  const lineBad = (l: DepositLineInput) => !blankDepositLine(l) && (!l.account_id || cleanAmount(l.amount) === null || Number(cleanAmount(l.amount)) === 0);
+  const problem = nothing ? "Tick a payment to deposit, or add other money on a line."
+    : lines.some(lineBad) ? "Each line needs an account and an amount (remove a line you do not need)."
+      : cashBackBad ? "Cash back is an amount of zero or more."
+        : cashBack && Number(cleanAmount(cashBack)) > 0 && !cashBackAccount ? "Choose where the cash back goes."
+          : notPositive ? "What goes into the account must be more than nothing: lower the cash back." : null;
+
+  // The API's messages, mapped to the rows they are about.
+  const fields = state?.fields ?? {};
+  const lineError = (key: string, field: string) => {
+    for (const [k, v] of Object.entries(fields)) {
+      const m = /^lines\.(\d+)\.(\w+)$/.exec(k);
+      if (m && m[2] === field && rowOfSentLine(lines, Number(m[1])) === key) return v[0];
+    }
+    return null;
+  };
+  const paymentError = (id: string) => {
+    for (const [k, v] of Object.entries(fields)) {
+      const m = /^payments\.(\d+)$/.exec(k);
+      if (m && chosen[Number(m[1])]?.id === id) return v[0];
+    }
+    return null;
+  };
+
+  const setLine = (key: string, change: Partial<DepositLineInput>) => setLines((ls) => {
+    const next = ls.map((l) => (l.key === key ? { ...l, ...change } : l));
+    // Typing on the last line opens another.
+    return blankDepositLine(next[next.length - 1]) ? next : [...next, newDepositLine()];
+  });
+  const accountOptions = useMemo(() => accounts.filter((a) => a.id !== bankId), [accounts, bankId]);
+  const dims = { location: options.dimensions.filter((d) => d.kind === "location"), class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project") };
+  const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
+  const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
+
+  return (
+    <ActionForm action={action} state={state} pending={pending} resetOnSuccess={false} drafts={drafts} className="flex flex-col gap-4"
+      onSubmit={(e) => {
+        if (problem) {
+          e.preventDefault();
+          setTried(true);
+        }
+      }}>
+      {saved && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">Deposit {saved} is saved and posted. This is a new one.</p>}
+      {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
+      {deposit && <input type="hidden" name="id" value={deposit.id} />}
+      <input type="hidden" name="payments" value={JSON.stringify(chosen.map((p) => p.id))} />
+      <input type="hidden" name="lines" value={JSON.stringify(sentLines)} />
+
+      <Card label="Deposit">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-start gap-4">
+          <div>
+            <label className="field-label" htmlFor="bank_account_id">Account</label>
+            <select className={`field ${fields.bank_account_id ? "!border-bad" : ""}`} id="bank_account_id" name="bank_account_id" value={bankId} required
+              aria-describedby="bank_balance" onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setBankId(e.target.value))}>
+              {bankId === "" && <option value="">Choose the account</option>}
+              <option value={ADD_NEW}>+ Add new</option>
+              {banks.map((b) => (
+                <option key={b.id} value={b.id}>{b.parent_id ? "  " : ""}{b.code} {b.name} ({KIND[b.kind]})</option>
+              ))}
+            </select>
+            <p id="bank_balance" className="mt-1.5 text-[13px] text-muted">
+              {fields.bank_account_id ? <span className="text-bad">{fields.bank_account_id[0]}</span> : bank ? <>Balance <span className="num">{formatAmount(bank.balance)}</span> {base}</> : "Where the money is banked."}
+            </p>
+          </div>
+          <div>
+            <label className="field-label" htmlFor="date">Date</label>
+            <DateInput className={`field ${fields.date ? "!border-bad" : ""}`} id="date" name="date" defaultValue={deposit?.date ?? todayIn()} max={todayIn()} required />
+            {fields.date && <p className="mt-1 text-[12px] text-bad">{fields.date[0]}</p>}
+          </div>
+          <div>
+            <label className="field-label" htmlFor="slip_number">Deposit slip no.</label>
+            <input className={`field ${fields.slip_number ? "!border-bad" : ""}`} id="slip_number" name="slip_number" maxLength={40} autoComplete="off"
+              defaultValue={deposit?.slip_number ?? ""} placeholder="As on the bank's slip" />
+          </div>
+          <div className="self-end text-right">
+            <div className="text-[13px] text-muted">{deposit ? `Deposit ${deposit.number}, version ${deposit.version + 1}` : `Deposit ${options.next_number}`}</div>
+            <div className="text-[13px] font-semibold text-muted">Amount</div>
+            <div className="num text-[28px] font-bold leading-tight">{formatAmount(totals.total)} <span className="text-[15px] text-muted">{base}</span></div>
+          </div>
+        </div>
+      </Card>
+
+      <Card label="Payments waiting" className="!p-2">
+        <div className="flex flex-wrap items-end justify-between gap-3 px-3 pt-2">
+          <div>
+            <h2 className="text-[15px] font-bold">Select the payments included in this deposit</h2>
+            <p className="text-[13px] text-muted">Payments received into undeposited funds that are not on a deposit yet.</p>
+          </div>
+          {methods.length > 1 && (
+            <div>
+              <label className="field-label" htmlFor="method_filter">Payment method</label>
+              <select className="field" id="method_filter" value={method} onChange={(e) => setMethod(e.target.value)}>
+                <option value="">All methods</option>
+                {methods.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+        {fields.payments && <p role="alert" className="mx-3 mt-2 text-[13px] text-bad">{fields.payments[0]}</p>}
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead><tr>
+              <th scope="col" className="w-10">
+                <input type="checkbox" className="size-4" aria-label="Select all shown" disabled={shown.length === 0}
+                  checked={shown.length > 0 && shown.every((p) => selected.includes(p.id))}
+                  onChange={(e) => setSelected((s) => (e.target.checked ? [...new Set([...s, ...shown.map((p) => p.id)])] : s.filter((id) => !shown.some((p) => p.id === id))))} />
+              </th>
+              <th scope="col">Received from</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Ref no.</th><th scope="col" className="!text-right">Amount</th>
+            </tr></thead>
+            <tbody>
+              {shown.length === 0 && <tr><td colSpan={6} className="text-muted">{waiting.length === 0 ? "No payments are waiting to be deposited." : "No payments by this method."}</td></tr>}
+              {shown.map((p) => {
+                const bad = paymentError(p.id);
+                return (
+                  <tr key={p.id} className={bad ? "bg-bad-tint" : undefined}>
+                    <td><input type="checkbox" className="size-4" aria-label={`Deposit ${formatAmount(p.amount)} from ${p.received_from ?? "a customer"}`}
+                      checked={selected.includes(p.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, p.id] : s.filter((id) => id !== p.id)))} /></td>
+                    <td>{p.received_from ?? "—"}{bad && <div className="text-[12px] text-bad">{bad}</div>}</td>
+                    <td className="num"><Dt v={p.date} /></td>
+                    <td>{methodLabel(p.method)}</td>
+                    <td className="num">{p.reference ?? "—"}</td>
+                    <td className="num text-right">{formatAmount(p.amount)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            {waiting.length > 0 && (
+              <tfoot><tr className="font-semibold"><td colSpan={5}>{chosen.length} of {waiting.length} selected</td><td className="num text-right">{formatAmount(totals.payments)}</td></tr></tfoot>
+            )}
+          </table>
+        </div>
+      </Card>
+
+      <Card label="Other funds" className="!p-2">
+        <div className="px-3 pt-2">
+          <h2 className="text-[15px] font-bold">Add funds to this deposit</h2>
+          <p className="text-[13px] text-muted">Other money banked on the same slip: a loan, a refund from a supplier, money the owner put in. A negative amount takes money out (a bank fee).</p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead><tr>
+              <th scope="col" className="w-8">#</th><th scope="col">Received from</th><th scope="col">Account</th><th scope="col">Description</th>
+              <th scope="col">Method</th><th scope="col">Ref no.</th><th scope="col" className="!text-right">Amount</th>
+              {dimCols.map((k) => <th key={k} scope="col">{k === "class" ? "Class" : k === "location" ? "Location" : "Project"}</th>)}
+              <th scope="col"><span className="sr-only">Remove</span></th>
+            </tr></thead>
+            <tbody>
+              {lines.map((l, i) => {
+                const accountBad = lineError(l.key, "account_id") ?? (tried && !blankDepositLine(l) && !l.account_id ? "Choose the account." : null);
+                const amountBad = lineError(l.key, "amount") ?? (tried && !blankDepositLine(l) && (cleanAmount(l.amount) === null || Number(cleanAmount(l.amount)) === 0) ? "Enter the amount." : null);
+                const nameBad = lineError(l.key, "contact_id");
+                return (
+                  <tr key={l.key}>
+                    <td className="num text-muted">{i + 1}</td>
+                    <td>
+                      <select className={`field min-w-[160px] ${nameBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} received from`} value={l.contact_id}
+                        onChange={(e) => setLine(l.key, { contact_id: e.target.value })}>
+                        <option value="">—</option>
+                        {(["customer", "supplier", "other"] as const).map((k) => {
+                          const names = options.names.filter((n) => n.kind === k);
+                          return names.length ? <optgroup key={k} label={nameKind[k]}>{names.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</optgroup> : null;
+                        })}
+                      </select>
+                      {nameBad && <div className="mt-1 text-[12px] text-bad">{nameBad}</div>}
+                    </td>
+                    <td>
+                      <select className={`field min-w-[200px] ${accountBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} account`} value={l.account_id}
+                        aria-invalid={Boolean(accountBad) || undefined}
+                        onChange={(e) => (e.target.value === ADD_NEW ? setAddingFor(l.key) : setLine(l.key, { account_id: e.target.value }))}>
+                        <option value="">Choose an account</option>
+                        <option value={ADD_NEW}>+ Add new</option>
+                        {accountOptions.map((a) => <option key={a.id} value={a.id}>{a.parent_id ? "  " : ""}{a.code} {a.name}</option>)}
+                      </select>
+                      {accountBad && <div className="mt-1 text-[12px] text-bad">{accountBad}</div>}
+                    </td>
+                    <td><input className="field min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
+                      onChange={(e) => setLine(l.key, { description: e.target.value })} /></td>
+                    <td>
+                      <select className="field min-w-[130px]" aria-label={`Line ${i + 1} method`} value={l.method} onChange={(e) => setLine(l.key, { method: e.target.value })}>
+                        <option value="">—</option>
+                        {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+                      </select>
+                    </td>
+                    <td><input className="field min-w-[100px]" aria-label={`Line ${i + 1} reference`} value={l.reference} maxLength={60}
+                      onChange={(e) => setLine(l.key, { reference: e.target.value })} /></td>
+                    <td>
+                      <input className={`field num min-w-[110px] text-right ${amountBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} amount`} inputMode="decimal" autoComplete="off"
+                        value={l.amount} aria-invalid={Boolean(amountBad) || undefined} onChange={(e) => setLine(l.key, { amount: e.target.value })} />
+                      {amountBad && <div className="mt-1 text-[12px] text-bad">{amountBad}</div>}
+                    </td>
+                    {dimCols.map((k) => {
+                      const col = `${k}_id` as "location_id" | "class_id" | "project_id";
+                      return (
+                        <td key={k}>
+                          <select className={`field min-w-[120px] ${lineError(l.key, col) ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} ${k}`} value={l[col]}
+                            onChange={(e) => setLine(l.key, { [col]: e.target.value })}>
+                            <option value="">—</option>
+                            {dims[k].map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                          </select>
+                        </td>
+                      );
+                    })}
+                    <td>
+                      <button type="button" className="rounded px-2 text-lg text-muted hover:text-bad" aria-label={`Remove line ${i + 1}`}
+                        onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [newDepositLine()]))}>×</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot><tr className="font-semibold"><td colSpan={6}>Other funds total</td><td className="num text-right">{formatAmount(totals.other)}</td><td colSpan={dimCols.length + 1} /></tr></tfoot>
+          </table>
+        </div>
+        <div className="flex flex-wrap gap-2 px-3 pb-2">
+          <button type="button" className="btn" onClick={() => setLines((ls) => [...ls, newDepositLine(), newDepositLine()])}>Add lines</button>
+          <button type="button" className="btn" onClick={() => setLines([newDepositLine(), newDepositLine(), newDepositLine()])}>Clear all lines</button>
+        </div>
+      </Card>
+
+      <Card label="Memo and cash back">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-6">
+          <div>
+            <label className="field-label" htmlFor="memo">Memo</label>
+            <textarea className="field min-h-[84px] [field-sizing:content]" id="memo" name="memo" maxLength={4000} defaultValue={deposit?.memo ?? ""} />
+          </div>
+          <div className="grid gap-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
+              <div>
+                <label className="field-label" htmlFor="cash_back_account_id">Cash back goes to</label>
+                <select className={`field ${fields.cash_back_account_id || (tried && Number(cleanAmount(cashBack) ?? 0) > 0 && !cashBackAccount) ? "!border-bad" : ""}`}
+                  id="cash_back_account_id" name="cash_back_account_id" value={cashBackAccount}
+                  onChange={(e) => (e.target.value === ADD_NEW ? setAddingFor("cash_back") : setCashBackAccount(e.target.value))}>
+                  <option value="">—</option>
+                  <option value={ADD_NEW}>+ Add new</option>
+                  {accountOptions.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="field-label" htmlFor="cash_back_amount">Cash back amount</label>
+                <input className={`field num text-right ${fields.cash_back_amount || (tried && cashBackBad) ? "!border-bad" : ""}`} id="cash_back_amount" name="cash_back_amount"
+                  inputMode="decimal" autoComplete="off" value={cashBack} onChange={(e) => setCashBack(e.target.value)} />
+                {fields.cash_back_amount && <p className="mt-1 text-[12px] text-bad">{fields.cash_back_amount[0]}</p>}
+              </div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="cash_back_memo">Cash back memo</label>
+              <input className="field" id="cash_back_memo" name="cash_back_memo" maxLength={255} defaultValue={deposit?.cash_back?.memo ?? ""} />
+            </div>
+          </div>
+        </div>
+        <dl className="ml-auto mt-4 grid w-full max-w-[360px] grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+          <dt className="text-muted">Payments</dt><dd className="num text-right">{formatAmount(totals.payments)}</dd>
+          <dt className="text-muted">Other funds</dt><dd className="num text-right">{formatAmount(totals.other)}</dd>
+          <dt className="text-muted">Cash back</dt><dd className="num text-right">{totals.cashBack === "0.00" ? "0.00" : `−${formatAmount(totals.cashBack)}`}</dd>
+          <dt className="border-t-2 border-ink pt-1 font-bold">Total</dt><dd className="num border-t-2 border-ink pt-1 text-right font-bold">{formatAmount(totals.total)}</dd>
+        </dl>
+      </Card>
+
+      {deposit && (
+        <Card label="Reason">
+          <label className="field-label" htmlFor="reason">What changed and why</label>
+          <textarea className={`field min-h-[64px] [field-sizing:content] ${fields.reason ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
+            placeholder="The second cheque was banked the next week" />
+          {fields.reason && <p className="mt-1 text-[12px] text-bad">{fields.reason[0]}</p>}
+          <p className="mt-1.5 text-[13px] text-muted">The deposit as it is now is kept: its entry is reversed and the corrected deposit is posted under the same number.</p>
+        </Card>
+      )}
+
+      {tried && problem && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem}</p>}
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href={deposit ? `/banking/deposits/${encodeURIComponent(deposit.id)}` : "/banking/deposits"} className="btn">Cancel</Link>
+        <span className="ml-auto" />
+        {!deposit && <button type="submit" name="then" value="new" className="btn" disabled={pending}>Save and new</button>}
+        <button type="submit" name="then" value="close" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : deposit ? "Save changes" : "Save and close"}</button>
+      </div>
+
+      {addingBank && (
+        <AddBankAccount banks={banks} onClose={() => setAddingBank(false)}
+          onAdded={(b) => {
+            setBanks((l) => [...l.filter((x) => x.id !== b.id), b].sort((x, y) => x.code.localeCompare(y.code, undefined, { numeric: true })));
+            setBankId(b.id);
+            setAddingBank(false);
+          }} />
+      )}
+      {addingFor && (
+        <AddAccount choices={LINE_ACCOUNT_CHOICES} onClose={() => setAddingFor(null)}
+          onAdded={(a) => {
+            const added = { ...a, type: "", subtype: null, system_key: null, parent_id: null };
+            setAccounts((l) => withAccount(l, added) as typeof l);
+            if (addingFor === "cash_back") setCashBackAccount(a.id);
+            else setLine(addingFor, { account_id: a.id });
+            setAddingFor(null);
+          }} />
+      )}
+    </ActionForm>
+  );
+}

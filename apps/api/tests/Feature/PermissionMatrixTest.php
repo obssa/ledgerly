@@ -425,7 +425,12 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/reconciliations/{reconciliation}/undo' => 'banking.reconcile',
         'DELETE api/v1/reconciliations/{reconciliation}' => 'banking.reconcile',
         'POST api/v1/banking/transfers' => 'banking.transfer',
-        'POST api/v1/banking/deposits' => 'banking.deposit',
+        'GET api/v1/bank-deposits' => 'banking.view',
+        'GET api/v1/bank-deposits/options' => 'banking.view',
+        'POST api/v1/bank-deposits' => 'banking.deposit',
+        'GET api/v1/bank-deposits/{bankDeposit}' => 'banking.view',
+        'PUT api/v1/bank-deposits/{bankDeposit}' => 'banking.deposit',
+        'POST api/v1/bank-deposits/{bankDeposit}/void' => 'banking.deposit',
 
         'GET api/v1/reports/trial-balance' => 'reports.view',
         'GET api/v1/reports/general-ledger' => 'reports.view',
