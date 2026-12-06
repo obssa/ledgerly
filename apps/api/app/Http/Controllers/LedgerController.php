@@ -33,9 +33,13 @@ final class LedgerController extends Controller
     public function trialBalance(Request $request, ReportService $reports): JsonResponse
     {
         $this->authorizeCompany('reports.view');
-        $asOf = $request->validate(['as_of' => ['required', 'date_format:Y-m-d']])['as_of'];
+        $q = $request->validate([
+            'as_of' => ['required', 'date_format:Y-m-d'],
+            // Which accounts: with a balance (the default), with any posting, or all of them (lib/trialTree.ts).
+            'rows' => ['nullable', Rule::in(ReportService::TB_ROWS)],
+        ]);
 
-        return response()->json(['data' => $reports->trialBalance($this->current->id(), $asOf, \App\Domain\Reports\DimensionFilter::from($request))]);
+        return response()->json(['data' => $reports->trialBalance($this->current->id(), $q['as_of'], \App\Domain\Reports\DimensionFilter::from($request), $q['rows'] ?? 'non_zero')]);
     }
 
     /**
@@ -52,6 +56,8 @@ final class LedgerController extends Controller
             'location_id' => ['nullable', 'uuid'],
             'class_id' => ['nullable', 'uuid'],
             'project_id' => ['nullable', 'uuid'],
+            // With the account's sub-accounts (a parent's total on the trial balance or balance sheet).
+            'subs' => ['nullable', 'in:1'],
         ]);
         if (isset($q['account_id']) && ! Account::query()->whereKey($q['account_id'])->exists()) {
             throw ValidationException::withMessages(['account_id' => ['Choose an account of this company.']]);
@@ -68,7 +74,7 @@ final class LedgerController extends Controller
         $company = $this->current->get();
 
         return response()->json(['from' => $q['from'], 'to' => $q['to'], 'currency' => $company->base_currency,
-            ...$reports->generalLedger($company->getKey(), $company->base_currency, $q['from'], $q['to'], $q['account_id'] ?? null, $dimensions)]);
+            ...$reports->generalLedger($company->getKey(), $company->base_currency, $q['from'], $q['to'], $q['account_id'] ?? null, $dimensions, isset($q['account_id'], $q['subs']))]);
     }
 
     /**

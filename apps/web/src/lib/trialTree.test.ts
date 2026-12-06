@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import type { TrialBalanceRow } from "./api";
+import { collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbRows, toggleCollapse, trialBalanceTree } from "./trialTree";
+
+const row = (o: Partial<TrialBalanceRow> & { account_id: string; code: string }): TrialBalanceRow => ({
+  name: o.code, type: "expense", parent_id: null, debit: "0.00", credit: "0.00", has_activity: true, ...o,
+});
+
+// Office costs 6900 (5.00 of its own), Printing 6910 under it (40.00), Toner 6911 under Printing (12.00), a refund
+// credited to Printing at the second date, and the bank.
+const first = [
+  row({ account_id: "bank", code: "1010", name: "Bank", type: "asset", credit: "57.00" }),
+  row({ account_id: "office", code: "6900", name: "Office costs", debit: "5.00" }),
+  row({ account_id: "print", code: "6910", name: "Printing", parent_id: "office", debit: "40.00" }),
+  row({ account_id: "toner", code: "6911", name: "Toner", parent_id: "print", debit: "12.00" }),
+];
+const second = [
+  row({ account_id: "bank", code: "1010", name: "Bank", type: "asset", debit: "50.00" }),
+  row({ account_id: "print", code: "6910", name: "Printing", parent_id: "office", credit: "50.00" }),
+];
+
+describe("trialBalanceTree", () => {
+  it("puts each sub-account under its parent, with the parent's total after them", () => {
+    const lines = trialBalanceTree([first]);
+    expect(lines.map((l) => [l.kind, l.name, l.depth, l.values])).toEqual([
+      ["account", "Bank", 0, ["0.00", "57.00"]],
+      ["account", "Office costs", 0, ["5.00", "0.00"]],
+      ["account", "Printing", 1, ["40.00", "0.00"]],
+      ["account", "Toner", 2, ["12.00", "0.00"]],
+      ["total", "Total Printing", 1, ["52.00", "0.00"]],
+      ["total", "Total Office costs", 0, ["57.00", "0.00"]],
+    ]);
+    expect(lines.filter((l) => l.parent).map((l) => l.code)).toEqual(["6900", "6910", "6910", "6900"]);
+    expect(parentCodes(lines)).toEqual(["6900", "6910"]);
+  });
+
+  it("folds a parent into one line of its total, or every parent", () => {
+    const one = trialBalanceTree([first], pickCollapse("6910"));
+    expect(one.map((l) => [l.name, l.values, l.folded])).toEqual([
+      ["Bank", ["0.00", "57.00"], false],
+      ["Office costs", ["5.00", "0.00"], false],
+      ["Printing", ["52.00", "0.00"], true],
+      ["Total Office costs", ["57.00", "0.00"], false],
+    ]);
+    const all = trialBalanceTree([first], pickCollapse("all"));
+    expect(all.map((l) => [l.name, l.values])).toEqual([["Bank", ["0.00", "57.00"]], ["Office costs", ["57.00", "0.00"]]]);
+  });
+
+  it("nets a total to one side, and leaves a date with nothing for an account blank", () => {
+    const lines = trialBalanceTree([first, second]);
+    const total = lines.find((l) => l.name === "Total Office costs")!;
+    // 57.00 debit at the first date; at the second, Printing's 50.00 credit alone.
+    expect(total.values).toEqual(["57.00", "0.00", "0.00", "50.00"]);
+    expect(lines.find((l) => l.name === "Toner")!.values).toEqual(["12.00", "0.00", null, null]);
+  });
+
+  it("lists a sub-account whose parent is missing at the top, and survives a loop", () => {
+    expect(trialBalanceTree([[row({ account_id: "a", code: "1", parent_id: "gone" })]]).map((l) => [l.code, l.depth])).toEqual([["1", 0]]);
+    const loop = trialBalanceTree([[row({ account_id: "a", code: "1", parent_id: "b" }), row({ account_id: "b", code: "2", parent_id: "a" })]]);
+    expect(loop.length).toBeLessThanOrEqual(4);
+  });
+});
+
+describe("the options", () => {
+  it("reads rows, codes and folded parents, and drops what is not a code", () => {
+    expect([pickTbRows(undefined), pickTbRows("active"), pickTbRows("non_zero"), pickTbRows("x")]).toEqual(["all", "active", "non_zero", "all"]);
+    expect([pickShowCodes(undefined), pickShowCodes("hide")]).toEqual([true, false]);
+    expect([...pickCollapse("6900,<b>,6910").codes]).toEqual(["6900", "6910"]);
+    expect(collapseParam(pickCollapse(""))).toBeUndefined();
+    expect(collapseParam(pickCollapse("all"))).toBe("all");
+  });
+
+  it("toggles one parent, and unfolding one of all folds the others", () => {
+    expect(collapseParam(toggleCollapse(pickCollapse(""), "6900", ["6900", "6910"]))).toBe("6900");
+    expect(collapseParam(toggleCollapse(pickCollapse("6900"), "6900", ["6900", "6910"]))).toBeUndefined();
+    expect(collapseParam(toggleCollapse(pickCollapse("all"), "6900", ["6900", "6910"]))).toBe("6910");
+  });
+});

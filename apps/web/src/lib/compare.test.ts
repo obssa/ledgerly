@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { amountChange, compareQuery, mergeRows, pctChange, periodColumnLabel, pickAsOfComparisons, pickDiff, pickRangeComparisons } from "./compare";
-import { balanceSheetLines, lineCells, profitAndLossLines, trialBalanceLines } from "./compareLines";
+import { balanceSheetLines, lineCells, profitAndLossLines } from "./compareLines";
 import type { BalanceSheet, ProfitAndLoss } from "./api";
 import type { PeriodContext } from "./periods";
 
@@ -99,9 +99,6 @@ describe("a statement with a column per period", () => {
     const labels = withProfit.map((l) => l.label);
     expect(labels.indexOf("Profit for the year, not yet closed")).toBeLessThan(labels.indexOf("Total equity"));
     expect(withProfit.find((l) => l.label === "Total equity")?.values).toEqual(["700.00"]);
-    const tb = trialBalanceLines([[{ account_id: "a", code: "1110", name: "Cash", type: "asset", debit: "500.00", credit: "0.00" }],
-      [{ account_id: "b", code: "2100", name: "Payables", type: "liability", debit: "0.00", credit: "40.00" }]]);
-    expect(tb.map((r) => [r.code, r.values])).toEqual([["1110", ["500.00", "0.00", null, null]], ["2100", [null, null, "0.00", "40.00"]]]);
     expect(mergeRows([[{ k: "a" }], [{ k: "b" }, { k: "a" }]], (x) => x.k, () => "1.00", (x) => x.k).map((l) => l.key)).toEqual(["a", "b"]);
   });
 });

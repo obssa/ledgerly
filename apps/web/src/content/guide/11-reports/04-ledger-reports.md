@@ -11,15 +11,24 @@ before a month or year end; you can use them to find any transaction and see exa
 Every account with its debit or credit balance at a date. The debits and credits must be equal.
 
 1. Go to **Reports › Trial balance**.
-2. In **As of**, keep **Today** or choose a date such as **End of last month**, and click **Run report**.
+2. In **As of**, keep **Today** or choose a date such as **End of last month**.
+3. In **Rows**, keep **All accounts** to list every account, those at nil too, or choose **Accounts with activity**
+   (anything posted up to the date) or **Accounts with a balance**.
+4. Click **Run report**.
 
 ![The trial balance at today's date, marked Balanced](shot:reports-trial-balance)
 
 Each account shows its **Code**, **Account**, **Debit** and **Credit**. Beside the title, **Balanced** in green
 confirms that the totals agree; **Out of balance** in red should be looked into.
 
+A sub-account is listed under its parent, indented, and the parent's sub-accounts end with a **Total** line: the parent
+and everything under it, as one debit or credit. The grand total counts each account once.
+
+- Click the arrow beside a parent to fold it into one line of its total, and again to open it. **Collapse all** and
+  **Expand all** fold or open every parent. The report prints and downloads as you see it.
 - Click any amount to see the transactions behind it: the general ledger opens on that account, from the start of the
-  fiscal year to the date.
+  fiscal year to the date. A total, or a folded parent, opens the parent with its sub-accounts.
+- In **Account codes**, choose **Hide** to list the accounts by name alone.
 - Tick **Show foreign currency** to add each foreign-currency account's **Currency** and **Foreign balance**.
 - Use **Compare with** to set the debits and credits of up to three other dates side by side.
 
@@ -34,7 +43,8 @@ Every line posted to each account in a period, with the running balance.
 
 1. Go to **Reports › General ledger**.
 2. Choose the **Report period**.
-3. In **Account**, keep **Every account** or choose one account.
+3. In **Account**, keep **Every account** or choose one account. Tick **With its sub-accounts** to add the accounts
+   under it, each with its own lines.
 4. If your company uses them, narrow it by **Location**, **Class** or **Project**.
 5. Click **Run report**.
 

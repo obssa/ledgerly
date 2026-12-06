@@ -1746,10 +1746,10 @@ export async function getCloseChecklist(periodEnd?: string): Promise<CloseCheckl
   }
 }
 
-export async function getTrialBalance(asOf: string, dims: Dims = {}): Promise<TrialBalanceRow[] | null> {
+export async function getTrialBalance(asOf: string, dims: Dims = {}, rows?: "all" | "active" | "non_zero"): Promise<TrialBalanceRow[] | null> {
   await connection();
   if (isDemoMode()) return null;
-  return (await withApi((ctx) => ledgerly.trialBalance(asOf, ctx, dims))).data;
+  return (await withApi((ctx) => ledgerly.trialBalance(asOf, ctx, dims, rows))).data;
 }
 
 /**

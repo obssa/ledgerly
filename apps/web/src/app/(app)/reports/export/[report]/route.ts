@@ -53,6 +53,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       periods: /^\d{1,2}$/.test(q.get("periods") ?? "") ? (q.get("periods") as string) : undefined,
       // Budget vs actuals (119): the budget, its periods (1 to 12), one location, class or project, by month.
       budget_id: uuid("budget_id"), dimension_id: uuid("dimension_id"), months: q.get("months") === "1" ? "1" : undefined,
+      // The trial balance's account codes and folded parents (lib/trialTree.ts checks each code); a ledger with sub-accounts.
+      codes: q.get("codes") === "hide" ? "hide" : undefined, collapse: /^[A-Za-z0-9._,-]{1,400}$/.test(q.get("collapse") ?? "") ? (q.get("collapse") as string) : undefined,
+      subs: q.get("subs") === "1" ? "1" : undefined,
       from_period: /^(?:[1-9]|1[0-2])$/.test(q.get("from_period") ?? "") ? (q.get("from_period") as string) : undefined,
       to_period: /^(?:[1-9]|1[0-2])$/.test(q.get("to_period") ?? "") ? (q.get("to_period") as string) : undefined,
       // The comparisons as the page had them (lib/compare.ts reads them; dates as stored or typed the company's way).
