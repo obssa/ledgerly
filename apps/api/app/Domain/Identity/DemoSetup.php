@@ -449,8 +449,12 @@ final class DemoSetup
             $roastery = collect($this->call('GET', 'warehouses')['data'])->firstWhere('name', 'Bole roastery')['id'];
             $this->call('POST', 'purchase-orders', ['contact_id' => $supplier('Addis Packaging PLC'), 'issue_date' => $day(0.88), 'currency' => 'ETB', 'reference' => 'PO-REQ-88',
                 'warehouse_id' => $roastery, 'lines' => [[...$line('Coffee bags, 1 kg, printed', '3000', '12', '6800', purchase: true), 'item_id' => $bags]]]);
-            $this->call('POST', 'purchase-requisitions', ['reason' => 'Takeaway cups for the Hawassa shop',
-                'lines' => [['description' => 'Paper cups, box of 1,000', 'quantity' => '4', 'estimated_price' => '350'], ['description' => 'Napkins, pack of 500', 'quantity' => '10']]]);
+            // A requisition (132) as the shop writes it: from the usual packaging supplier, each line what it is bought as, submitted.
+            $this->call('POST', 'purchase-requisitions', ['reason' => 'Takeaway cups for the Hawassa shop', 'contact_id' => $supplier('Addis Packaging PLC'),
+                'currency' => 'ETB', 'needed_by' => $today->modify('+10 days')->format('Y-m-d'), 'submit' => true, 'lines' => [
+                    ['description' => 'Paper cups, box of 1,000', 'quantity' => '4', 'unit_price' => '350', 'account_id' => $account('6800')],
+                    ['description' => 'Napkins, pack of 500', 'quantity' => '10', 'unit_price' => '25', 'account_id' => $account('6800')],
+                ]]);
             $issued = $day(0.93);
             $bill = $this->call('POST', 'bills', ['contact_id' => $supplier('Ethio Telecom'), 'issue_date' => $issued, 'reference' => 'ET-8901177', 'currency' => 'ETB',
                 'due_date' => (new DateTimeImmutable($issued))->modify('+15 days')->format('Y-m-d'), 'lines' => [$line('Internet and phone lines', '1', '3200', '6300', purchase: true)]])['id'];
