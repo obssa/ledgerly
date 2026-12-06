@@ -12,7 +12,9 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
   const archived = (await searchParams).archived === "1";
   const [chart, currencies] = await Promise.all([getChart(archived), getCurrencies().catch(() => null)]);
   const base = currencies?.base_currency;
-  const foreign = chart.data.some((a) => a.foreign_balance !== undefined);
+  const enabled = (currencies?.data ?? []).filter((c) => c.is_enabled).map((c) => c.currency);
+  // The currency column, once the company works in another currency or keeps an account in one.
+  const foreign = enabled.length > 0 || chart.data.some((a) => a.foreign_balance !== undefined);
 
   return (
     <>
@@ -68,7 +70,7 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
       {chart.can.manage && (
         <Card className="max-w-[1000px] scroll-mt-24" label="Add an account">
           <h2 id="new-account" className="mb-2 scroll-mt-24 text-[15px] font-bold">New account</h2>
-          <AddAccount accounts={chart.data} kinds={chart.kinds} />
+          <AddAccount accounts={chart.data} kinds={chart.kinds} base={base} currencies={enabled} />
         </Card>
       )}
     </>

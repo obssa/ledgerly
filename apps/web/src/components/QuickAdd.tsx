@@ -6,7 +6,7 @@ import { dialOf } from "@/lib/countries";
 import Link from "@/components/Link";
 import { useEffect, useId, useRef, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { quickAddAccount, quickAddContact, quickAddDimension, quickAddItem, type Added } from "@/app/(app)/quick-add-actions";
+import { accountPlaces, quickAddAccount, quickAddContact, quickAddDimension, quickAddItem, type AccountPlaces, type Added } from "@/app/(app)/quick-add-actions";
 import type { DimensionKind, DimensionOption } from "@/lib/dimensions";
 import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
@@ -188,7 +188,20 @@ export function AddAccount({ choices, onAdded, onClose }: {
 }) {
   const [state, setState] = useState<Added<AccountOption>>();
   const [pending, start] = useTransition();
+  const [choice, setChoice] = useState<NewAccountChoice>(choices[0]);
+  const [parentId, setParentId] = useState("");
+  const [places, setPlaces] = useState<AccountPlaces | null>(null);
   const id = useId();
+  useEffect(() => {
+    let live = true;
+    accountPlaces(choices).then((p) => { if (live) setPlaces(p); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [choices]);
+  const type: string | undefined = NEW_ACCOUNT_CHOICES[choice]?.type;
+  const parents = (places?.parents ?? []).filter((a) => a.type === type);
+  const parent = parents.find((a) => a.id === parentId);
+  // Another currency only for money owed or held (a fixed asset, a prepayment), and a sub-account is in its parent's.
+  const foreign = places && places.currencies.length > 0 && (type === "asset" || type === "liability");
   return (
     <QuickDialog title="New account" intro="Added to your chart of accounts and chosen here." submit="Save account" pending={pending} state={state} onClose={onClose}
       more={<Link href="/accounts" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">Chart of accounts ↗</Link>}
@@ -200,11 +213,38 @@ export function AddAccount({ choices, onAdded, onClose }: {
       <Text id={`${id}-name`} name="name" label="Account name" state={state} wide required maxLength={120} />
       <div>
         <label className="field-label" htmlFor={`${id}-choice`}>Account type</label>
-        <select className={`field ${state?.fields?.choice ? "!border-bad" : ""}`} id={`${id}-choice`} name="choice" defaultValue={choices[0]} required>
+        <select className={`field ${state?.fields?.choice ? "!border-bad" : ""}`} id={`${id}-choice`} name="choice" value={choice} required
+          onChange={(e) => { setChoice(e.target.value as NewAccountChoice); setParentId(""); }}>
           {choices.map((c) => <option key={c} value={c}>{NEW_ACCOUNT_CHOICES[c].label}</option>)}
         </select>
       </div>
       <Text id={`${id}-code`} name="code" label="Code" state={state} maxLength={20} placeholder="Next free code" />
+      {parents.length > 0 && (
+        <div>
+          <label className="field-label" htmlFor={`${id}-parent`}>Sub-account of</label>
+          <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" value={parentId}
+            onChange={(e) => setParentId(e.target.value)}>
+            <option value="">None (top level)</option>
+            {parents.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+          </select>
+          {state?.fields?.parent_id && <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>}
+        </div>
+      )}
+      {foreign && places && (
+        <div>
+          <label className="field-label" htmlFor={`${id}-currency`}>Currency</label>
+          {parent ? (
+            <input className="field" id={`${id}-currency`} value={parent.currency} readOnly aria-describedby={`${id}-currency-hint`} />
+          ) : (
+            <select className={`field ${state?.fields?.currency ? "!border-bad" : ""}`} id={`${id}-currency`} name="currency" defaultValue={places.base}>
+              <option value={places.base}>{places.base} (the company&apos;s currency)</option>
+              {places.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          )}
+          {state?.fields?.currency ? <p className="mt-1 text-[12px] text-bad">{state.fields.currency[0]}</p>
+            : parent ? <p id={`${id}-currency-hint`} className="mt-1 text-[12px] text-muted">As the account it sits under.</p> : null}
+        </div>
+      )}
     </QuickDialog>
   );
 }

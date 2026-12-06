@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Tenancy\Support\CountryPack;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -192,19 +193,22 @@ final class ChartController extends Controller
             'type' => ['required', Rule::in(array_keys(self::KINDS))],
             'kind' => ['nullable', 'string'],
             'parent_id' => ['nullable', 'uuid'],
+            'currency' => ['nullable', 'string', Rule::in(Currency::all())],
         ]);
         $this->assertKind($data['type'], $data['kind'] ?? null);
         if (Account::query()->where('code', $data['code'])->exists()) {
             throw ValidationException::withMessages(['code' => ["Code {$data['code']} is already used in this chart."]]);
         }
         $parent = $this->parent($data['parent_id'] ?? null, $data['type']);
+        $currency = $this->currency($data['currency'] ?? null, $data['type'], $parent);
 
         $account = $this->saving(fn () => Account::query()->create([
             'code' => $data['code'], 'name' => trim($data['name']), 'type' => $data['type'], 'subtype' => $data['kind'] ?? null,
-            'parent_id' => $parent?->getKey(), 'bank_details' => (object) [],
+            'parent_id' => $parent?->getKey(), 'currency' => $currency, 'bank_details' => (object) [],
         ]));
         $this->audit->record($this->current->id(), 'created', 'account', $account->getKey(), null,
-            ['code' => $account->code, 'name' => $account->name, 'type' => $account->type, 'kind' => $account->subtype, 'parent' => $parent?->code],
+            ['code' => $account->code, 'name' => $account->name, 'type' => $account->type, 'kind' => $account->subtype, 'parent' => $parent?->code,
+                'currency' => $account->currency ?? $this->current->get()->base_currency],
             userId: $request->user()->getKey());
 
         return response()->json($this->present($account->refresh(), '0.00', false), 201);
@@ -218,6 +222,7 @@ final class ChartController extends Controller
             'name' => ['sometimes', 'string', 'max:120'],
             'kind' => ['sometimes', 'nullable', 'string'],
             'parent_id' => ['sometimes', 'nullable', 'uuid'],
+            'currency' => ['sometimes', 'nullable', 'string', Rule::in(Currency::all())],
             'is_active' => ['sometimes', 'boolean'],
         ]);
         $money = in_array($account->subtype, BankAccountController::KINDS, true) || $account->system_key === 'undeposited_funds';
@@ -233,20 +238,42 @@ final class ChartController extends Controller
         if (isset($data['code']) && $data['code'] !== $account->code && Account::query()->where('code', $data['code'])->exists()) {
             throw ValidationException::withMessages(['code' => ["Code {$data['code']} is already used in this chart."]]);
         }
-        if (array_key_exists('parent_id', $data)) {
-            $this->parent($data['parent_id'], $account->type, $account);
+        $base = (string) $this->current->get()->base_currency;
+        $was = $account->currency ?? $base;
+        $currencyChanges = array_key_exists('currency', $data) && ($data['currency'] ?? $base) !== $was;
+        if ($currencyChanges) {
+            if ($money) {
+                throw ValidationException::withMessages(['currency' => ["{$account->name} is a bank, wallet or cash account: its currency is set when it is opened under Banking."]]);
+            }
+            if ($account->system_key !== null) {
+                throw ValidationException::withMessages(['currency' => ["{$account->name} is a system account: it is kept in {$base}."]]);
+            }
+            if (DB::table('journal_lines')->where(['company_id' => $this->current->id(), 'account_id' => $account->getKey()])->exists()) {
+                throw ValidationException::withMessages(['currency' => ["{$account->name} has entries in {$was}: its currency stays. Open a new account in the other currency instead."]]);
+            }
+            if (Account::query()->where('parent_id', $account->getKey())->exists()) {
+                throw ValidationException::withMessages(['currency' => ["{$account->name} has sub-accounts in {$was}: move them first, or keep its currency."]]);
+            }
+        }
+        $parent = array_key_exists('parent_id', $data) ? $this->parent($data['parent_id'], $account->type, $account)
+            : ($account->parent_id !== null ? Account::query()->find($account->parent_id) : null);
+        if ($currencyChanges || array_key_exists('parent_id', $data)) {
+            // Moving keeps the account's currency: one that does not match its new parent is refused, not converted.
+            $data['currency'] = $this->currency($currencyChanges ? ($data['currency'] ?? $base) : $was, $account->type, $parent, $currencyChanges);
+        } else {
+            unset($data['currency']);
         }
         if (array_key_exists('is_active', $data) && ! $data['is_active'] && $account->system_key !== null) {
             throw ValidationException::withMessages(['is_active' => ["{$account->name} is a system account: it stays active."]]);
         }
 
-        $before = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'is_active' => $account->is_active];
+        $before = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'currency' => $was, 'is_active' => $account->is_active];
         $account->fill(array_intersect_key([...$data, ...(array_key_exists('kind', $data) ? ['subtype' => $data['kind']] : [])],
-            array_flip(['code', 'name', 'subtype', 'parent_id', 'is_active'])));
+            array_flip(['code', 'name', 'subtype', 'parent_id', 'currency', 'is_active'])));
         if (isset($data['name'])) {
             $account->name = trim($data['name']);
         }
-        $after = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'is_active' => $account->is_active];
+        $after = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'currency' => $account->currency ?? $base, 'is_active' => $account->is_active];
         $changes = AuditLogger::diff($before, $after);
         if ($changes !== []) {
             $this->saving(fn () => $account->save());
@@ -281,6 +308,34 @@ final class ChartController extends Controller
         }
 
         return $parent;
+    }
+
+    /**
+     * The currency an account is kept in, as stored: null for the company's own. A sub-account takes its parent's
+     * (given none) and may not differ from it (129); another currency is for asset and liability accounts only (money
+     * owed or held in it: income, expenses and equity are always in the company's currency), and must be turned on.
+     */
+    private function currency(?string $currency, string $type, ?Account $parent, bool $new = true): ?string
+    {
+        $base = (string) $this->current->get()->base_currency;
+        if ($parent !== null) {
+            $theirs = $parent->currency ?? $base;
+            if ($currency !== null && $currency !== $theirs) {
+                throw ValidationException::withMessages(['currency' => ["A sub-account is kept in its parent's currency: {$parent->code} {$parent->name} is in {$theirs}."]]);
+            }
+            $currency = $theirs;
+        }
+        if ($currency === null || $currency === $base) {
+            return null;
+        }
+        if (! in_array($type, ['asset', 'liability'], true)) {
+            throw ValidationException::withMessages(['currency' => ["Only asset and liability accounts are kept in another currency: this one is kept in {$base}."]]);
+        }
+        if ($new && ! DB::table('company_currencies')->where(['company_id' => $this->current->id(), 'currency' => $currency, 'is_enabled' => true])->exists()) {
+            throw ValidationException::withMessages(['currency' => ["Turn on {$currency} in company settings first."]]);
+        }
+
+        return $currency;
     }
 
     /** A chart rule the database checks (031), answered as a 422 instead of a server error. */

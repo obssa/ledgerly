@@ -81,4 +81,48 @@ final class ChartTest extends TestCase
         $this->getJson('/api/v1/chart', $this->h)->assertOk()->assertJsonPath('can.manage', false);
         $this->postJson('/api/v1/accounts', ['code' => '6170', 'name' => 'x', 'type' => 'expense'], $this->h)->assertForbidden();
     }
+
+    public function test_an_asset_or_liability_account_is_kept_in_a_currency_its_sub_accounts_share(): void
+    {
+        $owner = $this->lastUser;
+        $add = fn (array $body) => $this->postJson('/api/v1/accounts', $body, $this->h);
+
+        // A loan in dollars: kept in USD; its sub-account takes USD without being told, and may not be in birr.
+        $loan = $add(['code' => '2510', 'name' => 'Loan from parent company', 'type' => 'liability', 'kind' => 'loan', 'currency' => 'USD'])
+            ->assertCreated()->assertJsonPath('currency', 'USD')->json('id');
+        $this->assertSame('USD', $this->owner()->table('audit_log')->where(['subject_id' => $loan, 'action' => 'created'])->value('after->currency'));
+        $add(['code' => '2511', 'name' => 'Interest due', 'type' => 'liability', 'kind' => 'loan', 'parent_id' => $loan])
+            ->assertCreated()->assertJsonPath('currency', 'USD');
+        $add(['code' => '2512', 'name' => 'Birr part', 'type' => 'liability', 'parent_id' => $loan, 'currency' => 'ETB'])
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+        // The company's own currency is stored as none; income and expenses stay in it; a currency must be turned on.
+        $add(['code' => '2520', 'name' => 'Birr loan', 'type' => 'liability', 'currency' => 'ETB'])->assertCreated()->assertJsonPath('currency', null);
+        $add(['code' => '6180', 'name' => 'Dollar costs', 'type' => 'expense', 'currency' => 'USD'])->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $add(['code' => '2530', 'name' => 'Euro loan', 'type' => 'liability', 'currency' => 'EUR'])->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $add(['code' => '2540', 'name' => 'Bad code', 'type' => 'liability', 'currency' => 'XYZ'])->assertUnprocessable()->assertJsonValidationErrors('currency');
+
+        // Changing it: fine while empty and alone, recorded; refused with sub-accounts, with entries, for system and bank accounts.
+        $spare = $add(['code' => '1450', 'name' => 'Deposit held abroad', 'type' => 'asset', 'kind' => 'deposit'])->assertCreated()->json('id');
+        $this->putJson("/api/v1/accounts/{$spare}", ['currency' => 'USD'], $this->h)->assertOk()->assertJsonPath('currency', 'USD');
+        $changed = $this->owner()->table('audit_log')->where(['subject_id' => $spare, 'action' => 'updated'])->first();
+        $this->assertSame(['currency' => 'ETB'], json_decode((string) $changed->before, true));
+        $this->putJson("/api/v1/accounts/{$spare}", ['currency' => null], $this->h)->assertOk()->assertJsonPath('currency', null);
+        $this->putJson("/api/v1/accounts/{$loan}", ['currency' => null], $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $receivable = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'accounts_receivable'])->value('id');
+        $this->putJson("/api/v1/accounts/{$receivable}", ['currency' => 'USD'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->putJson("/api/v1/accounts/{$this->c['bank']}", ['currency' => 'USD'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
+        // Moving keeps the currency: a birr account does not go under the dollar loan.
+        $birr = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'code' => '2520'])->value('id');
+        $this->putJson("/api/v1/accounts/{$birr}", ['parent_id' => $loan], $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->putJson("/api/v1/accounts/{$this->c['rent']}", ['currency' => 'USD'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
+
+        // Another company's dollar account is not a parent here (loaded through this company only).
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $theirs = $this->postJson('/api/v1/accounts', ['code' => '2510', 'name' => 'Their loan', 'type' => 'liability', 'currency' => 'USD'], ['X-Company-Id' => $b['company']])
+            ->assertCreated()->json('id');
+        $this->actingAs($owner, 'sanctum');
+        $add(['code' => '2513', 'name' => 'Under theirs', 'type' => 'liability', 'parent_id' => $theirs])->assertUnprocessable()->assertJsonValidationErrors('parent_id');
+        $this->putJson("/api/v1/accounts/{$theirs}", ['currency' => null], $this->h)->assertNotFound();
+        $this->assertSame('USD', $this->owner()->table('accounts')->where('id', $theirs)->value('currency'));
+    }
 }

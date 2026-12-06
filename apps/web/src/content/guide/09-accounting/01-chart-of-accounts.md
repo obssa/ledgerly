@@ -51,17 +51,21 @@ You need to be an accountant, owner or admin.
 4. Choose the **Type**.
 5. Choose the **Kind**, or leave it **General**. The choices follow the type.
 6. In **Under**, choose the account it sits under, or leave **Top level**. Only accounts of the same type are offered.
-7. Click **Add account**.
+7. For an asset or liability account, choose its **Currency** when your company works in more than one (turned on
+   in the **Currencies** card of **Settings › Accounting**). A loan in dollars or a deposit held abroad is kept in that currency. A sub-account
+   is always in the currency of the account it sits under, so the field shows that currency instead of a choice.
+8. Click **Add account**.
 
 > [!NOTE]
 > Bank, wallet and cash accounts are not added here: open them under **Banking › Bank and cash**, where they get their
 > bank details, statements and reconciliation. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
-> Many forms also let you add an income or expense account on the spot, from their account list.
+> Many forms also let you add an income or expense account on the spot, from their account list. The **+ Add new**
+> dialog has a **Sub-account of** choice, and for an asset account a **Currency** choice.
 
 ## Open an account
 
-Click an account's name. The account page shows its **Type**, **Kind**, the account it sits **Under** and its
-**Balance**. Click **Transactions on this account** to open its general ledger.
+Click an account's name. The account page shows its **Type**, **Kind**, the account it sits **Under**, its
+**Currency** and its **Balance**. Click **Transactions on this account** to open its general ledger.
 
 ![One account's page, with its type, kind, balance and the Edit account form](shot:accounting-account-detail)
 
@@ -70,8 +74,13 @@ A bank, wallet or cash account opens under Banking instead, with its register an
 ## Rename, re-code or move an account
 
 1. Open the account.
-2. Under **Edit account**, change the **Code**, the **Name**, the **Kind** or **Under**.
+2. Under **Edit account**, change the **Code**, the **Name**, the **Kind**, **Under** or the **Currency**.
 3. Click **Save**.
+
+An account's currency can be changed only while nothing is posted to it and nothing sits under it. Once it has entries,
+its currency stays: what was posted was posted in that currency. Open a new account for the other currency instead.
+Income, expense and equity accounts are always in your company's currency. Bank, wallet and cash accounts get their
+currency when they are opened under Banking.
 
 Everything already posted to the account stays on it: renaming or re-coding changes how it is shown, not what it holds.
 The change is recorded in the audit log.
