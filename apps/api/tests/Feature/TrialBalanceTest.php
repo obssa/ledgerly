@@ -29,8 +29,8 @@ final class TrialBalanceTest extends TestCase
 
     public function test_rows_choose_the_accounts_and_a_listed_sub_account_brings_its_parent(): void
     {
-        $parent = $this->postJson('/api/v1/accounts', ['code' => '6900', 'name' => 'Office costs', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
-        $child = $this->postJson('/api/v1/accounts', ['code' => '6910', 'name' => 'Printing', 'type' => 'expense', 'parent_id' => $parent], $this->h)->assertCreated()->json('id');
+        $parent = $this->postJson('/api/v1/accounts', ['code' => '6970', 'name' => 'Office costs', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
+        $child = $this->postJson('/api/v1/accounts', ['code' => '6971', 'name' => 'Printing', 'type' => 'expense', 'parent_id' => $parent], $this->h)->assertCreated()->json('id');
         $tb = fn (string $rows = '') => collect($this->getJson('/api/v1/reports/trial-balance?as_of=2026-12-31'.($rows ? "&rows={$rows}" : ''), $this->h)->assertOk()->json('data'))->keyBy('account_id');
 
         // Nothing posted to either: listed only when every account is asked for, at nil, the sub-account under its parent.
@@ -62,28 +62,28 @@ final class TrialBalanceTest extends TestCase
 
     public function test_a_parent_ledger_with_its_sub_accounts(): void
     {
-        $parent = $this->postJson('/api/v1/accounts', ['code' => '6900', 'name' => 'Office costs', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
-        $child = $this->postJson('/api/v1/accounts', ['code' => '6910', 'name' => 'Printing', 'type' => 'expense', 'parent_id' => $parent], $this->h)->assertCreated()->json('id');
-        $grandchild = $this->postJson('/api/v1/accounts', ['code' => '6911', 'name' => 'Toner', 'type' => 'expense', 'parent_id' => $child], $this->h)->assertCreated()->json('id');
+        $parent = $this->postJson('/api/v1/accounts', ['code' => '6970', 'name' => 'Office costs', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
+        $child = $this->postJson('/api/v1/accounts', ['code' => '6971', 'name' => 'Printing', 'type' => 'expense', 'parent_id' => $parent], $this->h)->assertCreated()->json('id');
+        $grandchild = $this->postJson('/api/v1/accounts', ['code' => '6972', 'name' => 'Toner', 'type' => 'expense', 'parent_id' => $child], $this->h)->assertCreated()->json('id');
         foreach ([[$parent, '5'], [$child, '40'], [$grandchild, '12']] as [$account, $amount]) {
             $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-20', 'memo' => 'Office', 'lines' => [
                 ['account_id' => $account, 'debit' => $amount], ['account_id' => $this->c['bank'], 'credit' => $amount]]], $this->h)->assertCreated();
         }
 
         $own = $this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$parent}", $this->h)->assertOk();
-        $this->assertSame(['6900'], collect($own->json('accounts'))->pluck('code')->all());
+        $this->assertSame(['6970'], collect($own->json('accounts'))->pluck('code')->all());
         $subs = $this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$parent}&subs=1", $this->h)->assertOk();
-        $this->assertSame(['6900', '6910', '6911'], collect($subs->json('accounts'))->pluck('code')->all());
+        $this->assertSame(['6970', '6971', '6972'], collect($subs->json('accounts'))->pluck('code')->all());
         $this->assertSame('57.00', number_format(collect($subs->json('accounts'))->sum(fn ($a) => (float) $a['closing']), 2, '.', ''));
         // From the sub-account: it and its own sub-account, never its parent.
-        $this->assertSame(['6910', '6911'], collect($this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$child}&subs=1", $this->h)
+        $this->assertSame(['6971', '6972'], collect($this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$child}&subs=1", $this->h)
             ->assertOk()->json('accounts'))->pluck('code')->all());
         $this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$parent}&subs=yes", $this->h)->assertStatus(422);
     }
 
     public function test_another_company_reads_neither_the_rows_nor_a_parent_ledger(): void
     {
-        $parent = $this->postJson('/api/v1/accounts', ['code' => '6900', 'name' => 'Office costs', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
+        $parent = $this->postJson('/api/v1/accounts', ['code' => '6970', 'name' => 'Office costs', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
         $other = $this->companyWithRecords('other@example.test', 'Other Coffee');
         $h = ['X-Company-Id' => $other['company']];
 
