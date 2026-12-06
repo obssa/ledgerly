@@ -7,7 +7,7 @@ import { Card } from "@/components/ui";
 import { DimensionSelect, withDimension } from "@/components/QuickAdd";
 import type { DimensionOption } from "@/lib/dimensions";
 import type { BillDetail, InvoiceDetail, InvoiceLine, SalesReceipt } from "@/lib/api";
-import { documentAmounts } from "@/lib/decimal";
+import { documentAmounts, taxByRate } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { createSupplierCredit } from "../../../bills/actions";
 import { createCreditNote } from "../../actions";
@@ -51,13 +51,20 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
     classId: l.class_id ?? "", locationId: l.location_id ?? "",
   })));
   const batches = lines.some((l) => l.batchNumber !== "");
-  const rateOf = (id: string) => taxRates.find((t) => t.id === id)?.rate ?? "0";
+  // The credit is worked out as the document it corrects was (the API sends its tax mode): amounts that include tax
+  // have the tax taken out of them; out of scope of tax carries none.
+  const source = invoice as { tax_mode?: string; prices_include_tax?: boolean };
+  const mode = source.tax_mode ?? (source.prices_include_tax ? "inclusive" : "exclusive");
+  const inclusive = mode === "inclusive";
+  const rateOf = (id: string) => (mode === "out_of_scope" ? "0" : taxRates.find((t) => t.id === id)?.rate ?? "0");
   const valid = lines.filter((l) => isDecimal(l.quantity) && isDecimal(l.unitPrice));
+  const inputs = valid.map((l) => ({ quantity: l.quantity.replace(/,/g, ""), unitPrice: l.unitPrice.replace(/,/g, ""), taxRate: rateOf(l.taxRateId), taxRateId: mode === "out_of_scope" ? "" : l.taxRateId }));
   const totals = useMemo(
-    () => documentAmounts(valid.map((l) => ({ quantity: l.quantity.replace(/,/g, ""), unitPrice: l.unitPrice.replace(/,/g, ""), taxRate: rateOf(l.taxRateId) })), invoice.currency, false),
+    () => documentAmounts(inputs, invoice.currency, inclusive),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lines],
+    [lines, inclusive],
   );
+  const byRate = taxByRate(inputs, inclusive).filter((g) => g.tax !== 0n || g.base !== 0n);
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const json = JSON.stringify(lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: l.taxRateId || null, project_id: l.projectId || null, item_id: l.itemId || null, class_id: classesBy === "line" ? l.classId || null : null, location_id: locationsBy === "line" ? l.locationId || null : null, ...(l.batchNumber.trim() ? { batch_number: l.batchNumber.trim() } : {}) })));
   // Lines that name an item: those goods may have come back into stock (058), or gone back to the supplier (059).
@@ -158,9 +165,14 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           </table>
         </div>
         <dl className="ml-auto max-w-[320px] px-3 pb-2 pt-3 text-sm">
-          <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(totals.subtotal)}</dd></div>
-          <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(totals.tax)}</dd></div>
+          <div className="flex justify-between py-1"><dt>{inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(totals.subtotal)}</dd></div>
+          {byRate.length > 0 ? byRate.map((g) => (
+            <div key={g.taxRateId} className="flex justify-between gap-3 py-1">
+              <dt>{taxRates.find((t) => t.id === g.taxRateId)?.name ?? "Tax"} <span className="text-muted">on {formatAmount(g.base)}</span></dt><dd className="num">{formatAmount(g.tax)}</dd>
+            </div>
+          )) : <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(totals.tax)}</dd></div>}
           <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 font-extrabold"><dt>Credit</dt><dd className="num">{formatMoney(totals.total, invoice.currency)}</dd></div>
+          {inclusive && totals.tax !== 0n && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(totals.tax)}</dd></div>}
         </dl>
       </Card>
       <div><button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button></div>

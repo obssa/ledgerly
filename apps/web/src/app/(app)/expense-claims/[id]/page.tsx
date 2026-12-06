@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle } from "@/components/ui";
 import { getExpenseClaim } from "@/lib/data";
+import { parse, toString } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { SubmitClaim } from "../ClaimForms";
@@ -24,14 +25,19 @@ export default async function ExpenseClaimPage({ params, searchParams }: PagePro
         <Card className="min-w-0 flex-[2_1_560px]" label="Receipts">
           {claim.notes && <p className="mb-3 text-sm">{claim.notes}</p>}
           <table className="tbl">
-            <thead><tr><th scope="col">Receipt</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Paid</th></tr></thead>
+            {/* Each receipt's amount includes its tax: the tax taken out of it, and what is left before tax. */}
+            <thead><tr><th scope="col">Receipt</th><th scope="col" className="!text-right">Net</th><th scope="col" className="!text-right">Tax included</th><th scope="col" className="!text-right">Paid</th></tr></thead>
             <tbody>
               {(claim.lines ?? []).map((l) => (
-                <tr key={l.line_no}><td>{l.description}</td><td className="num text-right">{formatAmount(l.line_tax)}</td><td className="num text-right">{formatAmount(l.unit_price)}</td></tr>
+                <tr key={l.line_no}><td>{l.description}</td><td className="num text-right">{formatAmount(l.line_subtotal)}</td><td className="num text-right">{formatAmount(l.line_tax)}</td><td className="num text-right">{formatAmount(l.unit_price)}</td></tr>
               ))}
             </tbody>
           </table>
           <div className="mt-3 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><span>Claimed</span><span className="num">{formatMoney(claim.total, claim.currency)}</span></div>
+          {(claim.lines ?? []).some((l) => Number(l.line_tax) !== 0) && (
+            <p className="mt-1 flex justify-between text-[13px] text-muted"><span>Tax included</span>
+              <span className="num">{formatAmount(toString((claim.lines ?? []).reduce((t, l) => t + parse(l.line_tax), 0n)))}</span></p>
+          )}
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           {claim.can?.submit && <SubmitClaim id={claim.id} />}

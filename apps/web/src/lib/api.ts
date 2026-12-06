@@ -1824,7 +1824,7 @@ export interface ItemAssembly {
 }
 export interface ExpenseClaimList {
   data: ExpenseClaim[]; can: { see_all: boolean; approve: boolean };
-  options: { accounts: { id: string; code: string; name: string }[]; tax_rates: { id: string; code: string; name: string }[] };
+  options: { accounts: { id: string; code: string; name: string }[]; tax_rates: { id: string; code: string; name: string; rate?: string }[] };
 }
 
 /** GET public/quote (065): a quote as its customer sees it through the emailed link. */

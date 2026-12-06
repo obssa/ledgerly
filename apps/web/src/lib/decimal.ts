@@ -155,6 +155,24 @@ export function discountedAmounts(lines: LineInput[], currency?: string, inclusi
   return { subtotal, discount: off, taxable: subtotal - off, tax, total: subtotal - off + tax };
 }
 
+/**
+ * The tax of a document by rate, for the totals ("VAT 15% on 1,000.00: 150.00"): each rate's lines, in the order the
+ * rates first appear, with what the tax is on (before tax) and the tax. Lines without a rate are left out. Inclusive
+ * amounts are split the same way as on the line (lineAmounts), so the parts add up to the document's tax.
+ */
+export function taxByRate(lines: (LineInput & { taxRateId: string })[], inclusive = false): { taxRateId: string; base: Scaled; tax: Scaled }[] {
+  const out = new Map<string, { taxRateId: string; base: Scaled; tax: Scaled }>();
+  for (const l of lines) {
+    if (!l.taxRateId) continue;
+    const a = lineAmounts(l, undefined, inclusive);
+    const g = out.get(l.taxRateId) ?? { taxRateId: l.taxRateId, base: 0n, tax: 0n };
+    g.base += a.subtotal;
+    g.tax += a.tax;
+    out.set(l.taxRateId, g);
+  }
+  return [...out.values()];
+}
+
 export function documentAmounts(lines: LineInput[], currency?: string, inclusive = false): Amounts {
   return lines.reduce<Amounts>(
     (sum, l) => {
