@@ -6,13 +6,20 @@ namespace App\Domain\Ledger;
 
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
+use App\Domain\Sales\Models\Contact;
 use App\Domain\Tenancy\Models\Company;
+use Brick\Math\BigDecimal;
 use DateTimeImmutable;
 use Illuminate\Validation\ValidationException;
 
 /**
- * A manual journal checked and drafted the same way whether it posts at once or after approval: balanced lines in the
- * company's currency, on its own active accounts, never on accounts kept by documents (032), with active dimensions.
+ * A manual journal checked and drafted the same way whether it posts at once or after approval: balanced lines on the
+ * company's own active accounts, never on accounts kept by documents (032), with active dimensions and names.
+ *
+ * A journal is in the company's currency or in one of its other currencies at a rate (base units for one unit). In
+ * another currency its lines are typed in that currency and balance in it; each line's value in the company's currency
+ * is its amount at the rate, rounded to cents, and a cent left over by rounding goes on the largest line of the lighter
+ * side, so the books balance too. Its accounts are in the company's currency or the journal's.
  */
 final class ManualJournal
 {
@@ -26,12 +33,16 @@ final class ManualJournal
     {
         return [
             'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $today],
-            'memo' => ['required', 'string', 'min:3', 'max:500'],
+            'memo' => ['required', 'string', 'min:3', 'max:4000'],
+            'reference' => ['nullable', 'string', 'max:40'],
+            'currency' => ['nullable', 'string', 'size:3', 'regex:/^[A-Z]{3}$/'],
+            'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0', 'max:1000000'],
             'lines' => ['required', 'array', 'min:2', 'max:500'],
             'lines.*.account_id' => ['required', 'uuid'],
             'lines.*.debit' => ['nullable', 'decimal:0,2', 'min:0'],
             'lines.*.credit' => ['nullable', 'decimal:0,2', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
+            'lines.*.contact_id' => ['nullable', 'uuid'],
             'lines.*.location_id' => ['nullable', 'uuid'],
             'lines.*.class_id' => ['nullable', 'uuid'],
             'lines.*.project_id' => ['nullable', 'uuid'],
@@ -39,31 +50,44 @@ final class ManualJournal
     }
 
     /**
-     * The draft of the journal, every line checked (accounts and dimensions loaded through the company scope).
+     * The draft of the journal, every line checked (accounts, names and dimensions loaded through the company scope).
+     * $currency and $fxRate as already settled by the caller (rate()); the company's currency at 1 when left out.
      *
      * @param list<array<string, mixed>> $lines
      *
      * @throws ValidationException naming the lines that are wrong
      */
-    public static function draft(Company $company, string $date, string $memo, array $lines, ?string $sourceId = null, string $sourceType = 'manual'): JournalDraft
+    public static function draft(Company $company, string $date, string $memo, array $lines, ?string $sourceId = null, string $sourceType = 'manual',
+        ?string $currency = null, ?string $fxRate = null, ?string $reference = null): JournalDraft
     {
         $base = $company->base_currency;
+        $currency ??= $base;
+        $rate = $currency === $base ? '1' : (string) ($fxRate ?? '1');
         $lines = array_values($lines);
         $accounts = Account::query()->whereIn('id', array_unique(array_column($lines, 'account_id')))->get()->keyBy('id');
+        $contactIds = array_values(array_unique(array_filter(array_column($lines, 'contact_id'))));
+        $contacts = $contactIds === [] ? collect() : Contact::query()->whereIn('id', $contactIds)->get(['id', 'is_active'])->keyBy('id');
         $errors = [];
         foreach ($lines as $i => $line) {
             $account = $accounts[$line['account_id'] ?? ''] ?? null;
-            $debit = Money::of($line['debit'] ?? '0', $base);
-            $credit = Money::of($line['credit'] ?? '0', $base);
+            $debit = Money::of($line['debit'] ?? '0', $currency);
+            $credit = Money::of($line['credit'] ?? '0', $currency);
+            $kept = $account?->currency ?? $base;
             if ($account === null || ! $account->is_active) {
                 $errors["lines.{$i}.account_id"] = ['Choose an active account of this company.'];
             } elseif (in_array($account->subtype, self::KEPT_KINDS, true) || in_array($account->system_key, self::KEPT_KEYS, true)) {
                 $errors["lines.{$i}.account_id"] = ["{$account->code} {$account->name} is kept by its documents: use a credit note, a stock adjustment or a deposit instead."];
-            } elseif ($account->currency !== null && $account->currency !== $base) {
-                $errors["lines.{$i}.account_id"] = ["{$account->code} {$account->name} is kept in {$account->currency}: move money in it with a transfer."];
+            } elseif ($kept !== $base && $kept !== $currency) {
+                $errors["lines.{$i}.account_id"] = [$currency === $base
+                    ? "{$account->code} {$account->name} is kept in {$kept}: make the journal in {$kept}."
+                    : "{$account->code} {$account->name} is kept in {$kept}: a journal in {$currency} uses accounts in {$currency} or {$base}."];
             }
             if ($debit->isZero() === $credit->isZero()) {
                 $errors["lines.{$i}.debit"] = ['A line is a debit or a credit, above zero.'];
+            }
+            $contact = ! empty($line['contact_id']) ? ($contacts[$line['contact_id']] ?? null) : null;
+            if (! empty($line['contact_id']) && ($contact === null || ! $contact->is_active)) {
+                $errors["lines.{$i}.contact_id"] = ['Choose an active customer or supplier of this company.'];
             }
         }
         if ($errors !== []) {
@@ -71,18 +95,58 @@ final class ManualJournal
         }
         $dimensions = self::activeDimensions($lines);
 
-        $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1', $memo, $sourceType, $sourceId);
+        // Each line's value in the company's currency, and what it is in the journal's.
+        $txn = [];
+        $values = [];
         foreach ($lines as $i => $line) {
-            $debit = Money::of($line['debit'] ?? '0', $base);
-            $draft->add($debit->isZero()
-                ? JournalLineDraft::credit($line['account_id'], Money::of($line['credit'], $base), null, $line['description'] ?? null, null, $dimensions[$i])
-                : JournalLineDraft::debit($line['account_id'], $debit, null, $line['description'] ?? null, null, $dimensions[$i]));
+            $amount = BigDecimal::of((string) (! Money::of($line['debit'] ?? '0', $currency)->isZero() ? $line['debit'] : $line['credit']));
+            $txn[$i] = $amount->toScale(2, Rounding::halfUp());
+            $values[$i] = $amount->multipliedBy($rate)->toScale(2, Rounding::halfUp());
         }
-        if (! $draft->totalDebit()->equals($draft->totalCredit())) {
-            throw ValidationException::withMessages(['lines' => ["Debits ({$draft->totalDebit()->toDecimalString()}) and credits ({$draft->totalCredit()->toDecimalString()}) must be equal."]]);
+        $isDebit = fn (int $i) => ! Money::of($lines[$i]['debit'] ?? '0', $currency)->isZero();
+        $sum = fn (bool $debits, array $of) => array_reduce(array_keys($lines), fn (BigDecimal $t, int $i) => $isDebit($i) === $debits ? $t->plus($of[$i]) : $t, BigDecimal::zero());
+        if (! $sum(true, $txn)->isEqualTo($sum(false, $txn))) {
+            $what = $currency === $base ? '' : " {$currency}";
+            throw ValidationException::withMessages(['lines' => ["Debits ({$sum(true, $txn)}{$what}) and credits ({$sum(false, $txn)}{$what}) must be equal."]]);
+        }
+        $gap = $sum(true, $values)->minus($sum(false, $values));
+        if (! $gap->isZero()) {
+            // Rounding at the rate left a cent or two: the largest line of the lighter side takes it.
+            $lighter = $gap->isNegative();
+            $largest = null;
+            foreach (array_keys($lines) as $i) {
+                if ($isDebit($i) === $lighter && ($largest === null || $values[$i]->isGreaterThan($values[$largest]))) {
+                    $largest = $i;
+                }
+            }
+            $values[$largest] = $values[$largest]->plus($gap->abs());
+        }
+
+        $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $currency, $rate, $memo, $sourceType, $sourceId,
+            $reference !== null && trim($reference) !== '' ? trim($reference) : null);
+        foreach ($lines as $i => $line) {
+            $value = Money::of($values[$i], $base);
+            $inTxn = Money::of($txn[$i], $currency);
+            $contactId = ! empty($line['contact_id']) ? (string) $line['contact_id'] : null;
+            $draft->add($isDebit($i)
+                ? JournalLineDraft::debit($line['account_id'], $value, $inTxn, $line['description'] ?? null, $contactId, $dimensions[$i])
+                : JournalLineDraft::credit($line['account_id'], $value, $inTxn, $line['description'] ?? null, $contactId, $dimensions[$i]));
         }
 
         return $draft;
+    }
+
+    /**
+     * The currency and rate a journal is entered at: the company's at 1, or another of its currencies at the rate given,
+     * else the company's rate for the date (as documents take theirs).
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function rate(Company $company, string $date, ?string $currency, ?string $given): array
+    {
+        $currency = $currency === null || $currency === '' ? $company->base_currency : $currency;
+
+        return [$currency, app(ExchangeRates::class)->forDocument($company, $currency, $date, $given)];
     }
 
     /** The approval limit for manual journals (base currency), or null when the company has none. */

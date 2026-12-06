@@ -352,6 +352,18 @@ export async function getJournalRequest(id: string): Promise<JournalRequest | nu
   }
 }
 
+/** The journal number to suggest for a new journal (the one after the last), or null in the demo or when it cannot be read. */
+export async function getNextJournalReference(): Promise<string | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    return (await withApi((ctx) => ledgerly.journalReference({}, ctx))).next;
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
 export async function getJournalEntry(id: string): Promise<JournalDetail | null> {
   await connection();
   if (isDemoMode()) return null;
@@ -397,12 +409,22 @@ export async function getDocumentJournal(entryId: string | null | undefined): Pr
 }
 
 /** What the manual journal form needs: the accounts it may use, the active dimensions, and the company's currency. */
-export async function getJournalOptions(): Promise<{ accounts: Account[]; dimensions: Dimension[]; baseCurrency: string } | null> {
+export async function getJournalOptions(): Promise<{ accounts: Account[]; dimensions: Dimension[]; baseCurrency: string; currencies: string[];
+  names: { id: string; name: string }[] } | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const [accounts, dimensions, currencies] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx), ledgerly.currencies(ctx)]);
-    return { accounts: accounts.data, dimensions: dimensions.data.filter((d) => d.is_active), baseCurrency: currencies.base_currency };
+    const [accounts, dimensions, currencies, customers, suppliers] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx), ledgerly.currencies(ctx),
+      ledgerly.customers({}, ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] })),
+      ledgerly.suppliers({}, ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] }))]);
+    // The Name column: every active customer and supplier once (a company can be both), by name.
+    const names = new Map<string, string>();
+    for (const c of [...customers.data, ...suppliers.data]) if (c.is_active !== false) names.set(c.id, c.name);
+    return {
+      accounts: accounts.data, dimensions: dimensions.data.filter((d) => d.is_active), baseCurrency: currencies.base_currency,
+      currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled && c.currency !== currencies.base_currency).map((c) => c.currency)],
+      names: [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
   });
 }
 

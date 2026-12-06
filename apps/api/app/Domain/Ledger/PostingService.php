@@ -73,6 +73,7 @@ final class PostingService
                 'memo' => $draft->memo,
                 'source_type' => $draft->sourceType,
                 'source_id' => $draft->sourceId,
+                'reference' => $draft->reference,
                 'currency' => $draft->currency,
                 'fx_rate' => $draft->fxRate,
                 'posted_by' => $userId,

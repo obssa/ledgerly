@@ -22,17 +22,48 @@ function refusal(error: unknown): FormState {
   return formStateFromError(error);
 }
 
+/** Post a journal; "Save and new" opens a fresh form, saying which entry was saved. */
 export async function postJournal(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   let to: string;
   try {
     const result = await ledgerly.postJournal(journalBody(form), ctx);
     // Above the company's approval limit the journal waits for someone else instead of posting.
-    to = "request" in result ? `/journal/requests/${encodeURIComponent(result.request.id)}` : `/journal/${encodeURIComponent(result.id)}`;
+    if (text(form, "then") === "new") {
+      to = "request" in result ? "/journal/new?saved=request" : `/journal/new?saved=${encodeURIComponent(String(result.number))}`;
+    } else {
+      to = "request" in result ? `/journal/requests/${encodeURIComponent(result.request.id)}` : `/journal/${encodeURIComponent(result.id)}`;
+    }
   } catch (error) {
     return refusal(error);
   }
   redirect(to);
+}
+
+/** Save the edit of a posted journal: reversed and posted as corrected (or, above the limit, sent for approval). */
+export async function editJournal(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  let to: string;
+  try {
+    const result = await ledgerly.editJournal(text(form, "id") ?? "", journalBody(form), ctx);
+    to = "request" in result ? `/journal/requests/${encodeURIComponent(result.request.id)}` : `/journal/${encodeURIComponent(result.id)}`;
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  redirect(to);
+}
+
+/** The journal number as it is typed: free, or taken (by which entry) with the next free one; and the next to suggest. */
+export async function checkJournalReference(reference: string, entryId?: string): Promise<{ free: boolean; next: string; suggestion: string | null; message: string | null } | null> {
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return await ledgerly.journalReference({ ...(reference.trim() ? { reference: reference.trim().slice(0, 40) } : {}), ...(entryId ? { entry_id: entryId } : {}) }, { token, companyId });
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
 }
 
 export async function reverseJournal(_: FormState | undefined, form: FormData): Promise<FormState> {

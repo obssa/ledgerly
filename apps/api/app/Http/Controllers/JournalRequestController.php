@@ -60,8 +60,18 @@ final class JournalRequestController extends Controller
             if ($r->requested_by === $userId) {
                 throw ValidationException::withMessages(['status' => ['You asked for this journal: someone else approves it.']]);
             }
-            $draft = ManualJournal::draft($company, $r->entry_date, $r->memo, json_decode((string) $r->lines, true, 512, JSON_THROW_ON_ERROR), $r->id);
-            $entry = $journals->guarded(fn () => $this->posting->post($draft, $userId));
+            $lines = json_decode((string) $r->lines, true, 512, JSON_THROW_ON_ERROR);
+            $currency = $r->currency !== null ? trim((string) $r->currency) : $company->base_currency;
+            if ($r->replaces_entry_id !== null) {
+                // An edit of a posted journal: done now, as asked, by the person approving it (who is recorded).
+                $old = \App\Domain\Ledger\Models\JournalEntry::query()->findOrFail($r->replaces_entry_id);
+                $entry = $journals->guarded(fn () => app(\App\Domain\Ledger\EditPostedJournal::class)->handle($old,
+                    ['date' => (string) $r->entry_date, 'memo' => (string) $r->memo, 'lines' => $lines, 'currency' => $currency, 'fx_rate' => (string) $r->fx_rate, 'reference' => $r->reference],
+                    (string) $r->edit_reason, $userId, $this->current->membership(), $r->id));
+            } else {
+                $draft = ManualJournal::draft($company, (string) $r->entry_date, (string) $r->memo, $lines, $r->id, 'manual', $currency, (string) $r->fx_rate, $r->reference);
+                $entry = $journals->guarded(fn () => $this->posting->post($draft, $userId));
+            }
             if ($r->reverse_on !== null) {
                 $journals->autoReverse($entry, (string) $r->reverse_on, $userId);
             }
@@ -139,17 +149,21 @@ final class JournalRequestController extends Controller
         $lines = json_decode((string) $r->lines, true, 512, JSON_THROW_ON_ERROR);
         $accounts = $withLines ? DB::table('accounts')->where('company_id', $this->current->id())->whereIn('id', array_column($lines, 'account_id'))->get(['id', 'code', 'name'])->keyBy('id') : collect();
         $entry = $r->journal_entry_id ? DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'id' => $r->journal_entry_id])->value('number') : null;
+        $replaces = $r->replaces_entry_id ? DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'id' => $r->replaces_entry_id])->value('number') : null;
+        $base = $this->current->get()->base_currency;
         $membership = $this->current->membership();
         $userId = auth()->id();
 
         return [
             'id' => $r->id, 'date' => $r->entry_date, 'memo' => $r->memo, 'total' => (string) $r->total, 'status' => $r->status, 'reverse_on' => $r->reverse_on,
+            'reference' => $r->reference, 'currency' => $r->currency !== null ? trim((string) $r->currency) : $base, 'base_currency' => $base, 'fx_rate' => (string) $r->fx_rate,
+            'replaces' => $r->replaces_entry_id ? ['id' => $r->replaces_entry_id, 'number' => (int) $replaces, 'reason' => $r->edit_reason] : null,
             'requested_by' => $names[$r->requested_by] ?? null, 'requested_at' => $r->created_at,
             'decided_by' => $r->decided_by ? ($names[$r->decided_by] ?? null) : null, 'decided_at' => $r->decided_at, 'note' => $r->decision_note,
             'journal_entry' => $r->journal_entry_id ? ['id' => $r->journal_entry_id, 'number' => (int) $entry] : null,
             'lines' => $withLines ? array_map(fn (array $l) => [
                 'account_id' => $l['account_id'], 'code' => $accounts[$l['account_id']]->code ?? null, 'account' => $accounts[$l['account_id']]->name ?? null,
-                'debit' => $l['debit'] ?? null, 'credit' => $l['credit'] ?? null, 'description' => $l['description'] ?? null,
+                'debit' => $l['debit'] ?? null, 'credit' => $l['credit'] ?? null, 'description' => $l['description'] ?? null, 'contact_id' => $l['contact_id'] ?? null,
             ], $lines) : null,
             'can' => [
                 'approve' => $r->status === 'pending' && $r->requested_by !== $userId && (bool) $membership?->can('journals.approve'),

@@ -455,6 +455,8 @@ export interface ChartAccount {
 export interface JournalRow {
   id: string;
   number: number;
+  /** The journal number the accountant gave it (manual journals), beside the books' own number. */
+  reference?: string | null;
   date: string;
   memo: string | null;
   source_type: string;
@@ -469,23 +471,32 @@ export interface JournalRow {
 export interface JournalDetail {
   id: string;
   number: number;
+  reference?: string | null;
   date: string;
   memo: string | null;
   source_type: string;
   source_label: string;
   status: "posted" | "reversed";
   currency: string;
+  base_currency?: string;
   fx_rate: string;
   posted_by: string | null;
   posted_at: string;
   lines: { line_no: number; account_id: string; code: string; account: string; type: string; description: string | null; debit: string; credit: string;
-    amount_txn: string; contact: string | null; location: string | null; class: string | null; project: string | null }[];
+    amount_txn: string; contact_id?: string | null; contact: string | null; location_id?: string | null; location: string | null;
+    class_id?: string | null; class: string | null; project_id?: string | null; project: string | null }[];
   total: string;
   document: { id: string; type: string; number: string | null } | null;
   payment: { id: string; direction: "in" | "out"; kind: string } | null;
   reversed_by: { id: string; number: number; date: string } | null;
   reverses: { id: string; number: number; date: string } | null;
-  can: { reverse: boolean };
+  /** An edited journal: the entry that replaced this one, and which version this one was. */
+  replaced_by?: { id: string; number: number; version: number } | null;
+  /** How many versions the journal has had (0 for one never edited). */
+  versions?: number;
+  /** Why a standing manual journal cannot be edited now (an edit waiting for approval), else null. */
+  edit_blocked?: string | null;
+  can: { reverse: boolean; edit?: boolean };
 }
 
 /** Module 6: a manual journal above the approval limit, waiting for (or decided by) someone other than the asker. */
@@ -502,6 +513,12 @@ export interface JournalRequest {
   note: string | null;
   journal_entry: { id: string; number: number } | null;
   reverse_on: string | null;
+  reference?: string | null;
+  currency?: string;
+  base_currency?: string;
+  fx_rate?: string;
+  /** An edit of a posted journal waiting for approval: the entry it replaces and why. */
+  replaces?: { id: string; number: number; reason: string | null } | null;
   lines: { account_id: string; code: string | null; account: string | null; debit: string | null; credit: string | null; description: string | null }[] | null;
   can: { approve: boolean; withdraw: boolean };
 }
@@ -1943,6 +1960,10 @@ export const ledgerly = {
     api<{ data: JournalRow[]; page: number; more: boolean; can: { create: boolean } }>("journal-entries", { ...ctx, query: q }),
   journalEntry: (id: string, ctx: RequestOptions) => api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}`, ctx),
   postJournal: (body: Record<string, unknown>, ctx: RequestOptions) => api<JournalDetail | { request: JournalRequest }>("journal-entries", { ...ctx, method: "POST", body }),
+  editJournal: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<JournalDetail | { request: JournalRequest }>(`journal-entries/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  journalReference: (q: { reference?: string; entry_id?: string }, ctx: RequestOptions) =>
+    api<{ free: boolean; next: string; suggestion: string | null; message: string | null }>("journal-entries/reference", { ...ctx, query: q }),
   reclassify: (body: { line_ids: string[]; to_account_id: string; date: string; memo?: string }, ctx: RequestOptions) =>
     api<JournalDetail | { request: JournalRequest }>("journal-entries/reclassify", { ...ctx, method: "POST", body }),
   journalRequests: (status: string, ctx: RequestOptions) =>

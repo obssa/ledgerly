@@ -102,7 +102,7 @@ final class FiscalYearController extends Controller
         $this->authorizeCompany('periods.reopen');
         $this->year($fiscalYear);
         $rules = ManualJournal::rules('2999-12-31');
-        unset($rules['date']);
+        unset($rules['date'], $rules['reference'], $rules['currency'], $rules['fx_rate']);
         $data = $request->validate($rules, ['memo.required' => 'Say what the adjustment is, such as the auditor\'s reference.']);
         $result = $this->yearEnd->adjust($this->current->get(), $fiscalYear, $data['memo'], $data['lines'], $request->user()->getKey());
         $this->audit->record($this->current->id(), 'audit_adjustment_posted', 'fiscal_year', $fiscalYear, null,

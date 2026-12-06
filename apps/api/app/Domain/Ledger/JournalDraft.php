@@ -25,6 +25,8 @@ final class JournalDraft
         public readonly ?string $memo = null,
         public readonly string $sourceType = 'manual',
         public readonly ?string $sourceId = null,
+        /** A manual journal's own number (130), shown beside the books' number. */
+        public readonly ?string $reference = null,
     ) {
     }
 

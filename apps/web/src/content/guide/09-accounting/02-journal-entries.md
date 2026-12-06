@@ -1,6 +1,6 @@
 ---
 title: Journal entries
-summary: See every entry in your books, post a manual journal, have large journals approved, reverse an entry and move lines to the right account.
+summary: See every entry in your books, post a manual journal with its own number and currency, edit it with its history kept, have large journals approved, reverse an entry and move lines to the right account.
 ---
 
 Every transaction in Evenbooks becomes a journal entry: an invoice, a bill, a payment, a stock adjustment. The
@@ -11,13 +11,14 @@ their own: an accrual at month end, a loan's interest, a correction. Those you p
 
 1. Go to **Accounting › Journal entries**. Entries are listed newest first.
 2. To narrow the list, set the dates, choose a **Source** (such as **Manual journals**, **Invoices**, **Bills**,
-   **Payments**, **Reversals**, **Opening balances** or **Year-end close**) or type in **Memo contains**, and apply the
-   filter.
+   **Payments**, **Reversals**, **Opening balances** or **Year-end close**) or type in **Memo contains** (it finds a
+   journal number too), and apply the filter.
 3. Click the entry number, such as **#42**, to open it.
 
 | Column | What it shows |
 | --- | --- |
 | **Entry** | The entry's number. Entries are numbered in the order they are posted |
+| **Journal no.** | The number you gave a manual journal, such as JE-0042 |
 | **Date** | The date it is dated in the books |
 | **Memo** | What it is for. A **Reversed** badge marks an entry that has been reversed |
 | **Source** | What made it: manual, invoice, bill, payment, transfer, and so on |
@@ -28,8 +29,8 @@ their own: an accrual at month end, a loan's interest, a correction. Those you p
 
 ### Edited documents
 
-An invoice or bill can be edited after it is posted, while its fiscal year is open. When it is, its entry is replaced,
-and the list shows the entry as it stands now. Tick **Show earlier entries of edited documents** to list the entries
+An invoice, a bill or a manual journal can be edited after it is posted, while its fiscal year is open. When it is,
+its entry is replaced, and the list shows the entry as it stands now. Tick **Show earlier entries of edited documents** to list the entries
 each edit replaced as well. They are always kept, so you can see exactly what changed.
 
 ## Post a manual journal
@@ -37,15 +38,23 @@ each edit replaced as well. They are always kept, so you can see exactly what ch
 You need to be an accountant, owner or admin.
 
 1. Click **New journal entry**.
-2. Enter the **Date**. It can be today or earlier, not later.
-3. In **Memo**, say what the entry is for, such as "November rent accrued". The memo is how it is found again, so it
-   is required.
-4. On each line, choose the **Account** and type the amount in **Debit** or **Credit** (one or the other, never both).
-   Add a **Description** if the line needs its own words.
-5. If your company uses classes, projects or locations, choose them on the lines that need them.
-6. Click **Add a line** for more lines. Each entry needs at least two.
-7. Check the foot of the table: it reads **Balanced** when debits equal credits, or **Out by** and the difference.
-8. Click **Post entry**.
+2. Enter the **Journal date**. It can be today or earlier, not later.
+3. Check the **Journal no.** It is filled in with the number after your last journal (JE-0041 is followed by JE-0042).
+   Change it if you number journals your own way. If another journal already has the number you type, the field says
+   which entry has it at once and offers the next free number: click **Use** to take it.
+4. If your company works in more than one currency, choose the **Currency**. In another currency, check the
+   **Exchange rate**: it starts as your company's rate for the date, and you can type the rate you were given.
+5. The form opens with eight lines. On each line you use, choose the **Account** and type the amount in **Debit** or
+   **Credit** (one or the other, never both). When you choose an account on an empty line, the amount still needed to
+   balance is filled in for you.
+6. Add a **Description** if the line needs its own words, and a **Name** (a customer or supplier) if it is about one.
+7. If your company uses classes, projects or locations, choose them on the lines that need them.
+8. Typing on the last line opens another. **Add lines** adds four more; **Clear all lines** starts the lines again.
+   The ⧉ button copies a line below it, and × removes it.
+9. In **Memo**, say what the entry is for, such as "November rent accrued". The memo is how it is found again, so it
+   is required. It can run to several lines: the box grows as you type.
+10. Check the foot of the table: it reads **Balanced** when debits equal credits, or **Out by** and the difference.
+11. Click **Save and close** to open the posted entry, or **Save and new** to post it and start the next one.
 
 ![The New journal entry form with its date, memo, reverse-on date and two lines](shot:accounting-journal-new)
 
@@ -62,11 +71,20 @@ and within a year of it.
 
 Accounts kept by their documents are not offered: the receivable, the payable, inventory, goods received not invoiced,
 undeposited funds and retained earnings. Correct them with a credit note, a stock adjustment or a deposit instead.
-Bank and wallet accounts kept in another currency are not offered either: move money in them with a transfer.
+An account kept in another currency is offered only on a journal in that currency.
 
-> [!WARNING]
-> A posted journal is never edited. To correct one, reverse it and post it again. Nothing can be posted on or before
-> the date the books are closed through.
+If the account you need is missing, choose **+ Add new** at the top of the account list. The new account is added to
+your chart (as a sub-account, if you choose one) and put on the line.
+
+> [!NOTE]
+> Nothing can be posted on or before the date the books are closed through.
+
+## A journal in another currency
+
+Choose the **Currency** and check the **Exchange rate**, then type every amount in that currency. The journal must
+balance in it. Each line is also booked in your company's currency at the rate, rounded to the cent. If rounding leaves
+a cent over, it goes on the largest line of the lighter side, so the books balance too. The entry's page shows both
+amounts.
 
 ## What happens in your books
 
@@ -77,7 +95,7 @@ those include it.
 ## Journals that need approval
 
 Your company can set an approval limit for manual journals under **Settings › Accounting**, in **Manual journals
-above**. A journal above that amount is not posted when you click **Post entry**. Instead it waits for someone else to
+above**. A journal above that amount is not posted when you click **Save and close**. Instead it waits for someone else to
 approve it, and you see its request page.
 
 Journals waiting appear at the top of **Journal entries**, under **Waiting for approval**, with their **Date**,
@@ -97,7 +115,7 @@ The person who asked can click **Withdraw my request** while it waits.
 
 ## Open an entry
 
-The entry's page shows its **Date**, its **Source** (a link to the invoice, bill or payment that made it), who it was
+The entry's page shows its **Date**, its **Journal no.**, its **Source** (a link to the invoice, bill or payment that made it), who it was
 **Posted by**, and every line with its account, description, customer or supplier, dimensions, debit and credit. For an
 entry in another currency, it shows the exchange rate and the foreign amounts too.
 
@@ -106,9 +124,38 @@ Below the lines you can attach files (a board minute, a loan schedule) and, if y
 
 ![A journal entry's page with its lines, attachments and history](shot:accounting-journal-entry)
 
+## Edit a journal
+
+You can correct a posted manual journal: an amount, an account, the date, the memo, its number or its currency. You need
+to be an accountant, owner or admin.
+
+1. Open the entry and click **Edit**.
+2. Change what was wrong. The lines open as they were posted, in the journal's own currency.
+3. In **What changed and why**, give the reason, such as "the landlord billed 450, not 400". It is required.
+4. Click **Save changes**.
+
+Nothing is deleted. The journal as it was is reversed on its own date, and the corrected journal is posted with the same
+journal number (unless you changed it). The entry's page then shows **Edited · version 2**. Opening the earlier entry
+shows **Replaced by an edit** and links to the journal as it stands.
+
+The **History** at the foot of the page lists every edit: who made it, when (to the second), the reason, each field that
+changed (date, memo, journal number, currency, rate) and each line removed or added. Click **Show version 1 as it was** to
+see the earlier journal in full.
+
+Some journals cannot be edited:
+
+- one made by a document or payment: correct that document instead;
+- one already reversed;
+- one whose edit is waiting for approval.
+
+A journal dated in closed books can be edited by an admin only. The books are reopened for the edit and closed again,
+and both steps are recorded. An edit whose new total is above your approval limit waits for approval like a new journal.
+The person who approves it makes the edit.
+
 ## Reverse an entry
 
-A manual journal is corrected by reversing it: a mirror entry swaps every debit and credit, so the two cancel out.
+A manual journal can also be cancelled by reversing it: a mirror entry swaps every debit and credit, so the two cancel
+out.
 
 1. Open the entry.
 2. Under **Reverse this entry**, choose **Reverse on**: the entry's own date or later, up to today.

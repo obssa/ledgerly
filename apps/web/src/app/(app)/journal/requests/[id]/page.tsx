@@ -22,8 +22,12 @@ export default async function JournalRequestPage({ params }: PageProps<"/journal
         title={<>{r.memo} <Pill tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Pill></>} />
       <Card className="mb-4" label="Request">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
+          {r.replaces && <div><dt className="text-muted">Edit of</dt><dd><Link href={`/journal/${encodeURIComponent(r.replaces.id)}`} className="num hover:underline">entry #{r.replaces.number}</Link></dd></div>}
+          {r.replaces?.reason && <div className="col-span-full"><dt className="text-muted">What changed and why</dt><dd className="whitespace-pre-line">{r.replaces.reason}</dd></div>}
           <div><dt className="text-muted">Date of the entry</dt><dd className="num"><Dt v={r.date} /></dd></div>
-          <div><dt className="text-muted">Amount</dt><dd className="num font-semibold">{formatAmount(r.total)}</dd></div>
+          {r.reference && <div><dt className="text-muted">Journal no.</dt><dd className="num">{r.reference}</dd></div>}
+          {r.currency && r.base_currency && r.currency !== r.base_currency && <div><dt className="text-muted">Currency</dt><dd className="num">{r.currency} at {r.fx_rate} {r.base_currency}</dd></div>}
+          <div><dt className="text-muted">Amount{r.base_currency ? ` (${r.base_currency})` : ""}</dt><dd className="num font-semibold">{formatAmount(r.total)}</dd></div>
           <div><dt className="text-muted">Asked by</dt><dd>{r.requested_by ?? "—"}</dd></div>
           {r.reverse_on && <div><dt className="text-muted">Reverses on</dt><dd className="num"><Dt v={r.reverse_on} /></dd></div>}
           {r.decided_by && <div><dt className="text-muted">{r.status === "withdrawn" ? "Withdrawn by" : "Decided by"}</dt><dd>{r.decided_by}</dd></div>}
@@ -34,7 +38,7 @@ export default async function JournalRequestPage({ params }: PageProps<"/journal
       <Card className="mb-4 !p-2" label="Lines">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></tr></thead>
+            <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col" className="!text-right">Debit{r.currency ? ` (${r.currency})` : ""}</th><th scope="col" className="!text-right">Credit{r.currency ? ` (${r.currency})` : ""}</th></tr></thead>
             <tbody>
               {(r.lines ?? []).map((l, i) => (
                 <tr key={i}>

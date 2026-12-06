@@ -5,12 +5,17 @@ import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
 
-import { useActionState, useState } from "react";
-import type { Account, Dimension, RecurringJournal } from "@/lib/api";
+import Link from "@/components/Link";
+import { CurrencyRateFields } from "@/components/CurrencyRateFields";
+import { ADD_NEW, AddAccount, withAccount } from "@/components/QuickAdd";
+import { useActionState, useEffect, useRef, useState } from "react";
+import type { Account, Dimension, JournalDetail, RecurringJournal } from "@/lib/api";
+import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
-import { emptyLine, FREQUENCIES, journalTotals, type JournalLineInput } from "@/lib/journal";
-import { decideJournalRequest, postDueRecurring, postJournal, reclassify, recurringStep, reverseJournal, reviewEntry, saveRecurring } from "./actions";
+import { balancingAmount, blankLine, emptyLine, FREQUENCIES, journalAccounts, journalTotals, type JournalLineInput } from "@/lib/journal";
+import type { AccountOption } from "@/lib/options";
+import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reverseJournal, reviewEntry, saveRecurring } from "./actions";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -21,13 +26,36 @@ function Message({ state }: { state: FormState | undefined }) {
 /** Tracking columns, last on the line and in this order: class, project, location. */
 const KINDS = [["class", "class_id", "Class"], ["project", "project_id", "Project"], ["location", "location_id", "Location"]] as const;
 
-/** The lines of a journal: accounts, descriptions, dimensions when the company uses them, and the running balance. */
-export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
+/** Every kind of account a journal's "+ Add new" may open: income, expense, cost of sales and asset accounts. */
+const JOURNAL_ACCOUNT_CHOICES: NewAccountChoice[] = ["operating", "cogs", "sales", "other_income", "fixed_asset", "prepayment"];
+
+/** Rows a new journal opens with, as on paper: enough for most entries without adding any. */
+export const START_ROWS = 8;
+const blankRows = (n: number) => Array.from({ length: n }, emptyLine);
+
+/**
+ * The lines of a journal: number, account (with "+ Add new"), debit, credit, description, name, dimensions when the
+ * company uses them, and the running balance. With grow, a blank row is always kept at the end (typing in the last row
+ * opens the next), and choosing an account on an empty row fills in what is left to balance.
+ */
+export function JournalLines({ lines, setLines, accounts, dimensions, bad, names, currency, grow = false, canAddAccount = false }: {
   lines: JournalLineInput[]; setLines: (lines: JournalLineInput[]) => void; accounts: Account[]; dimensions: Dimension[]; bad: (name: string) => boolean;
+  names?: { id: string; name: string }[]; currency?: string; grow?: boolean; canAddAccount?: boolean;
 }) {
+  const [added, setAdded] = useState<AccountOption[]>([]);
+  const [adding, setAdding] = useState<number | null>(null);
   const totals = journalTotals(lines);
   const used = KINDS.filter(([kind]) => dimensions.some((d) => d.kind === kind));
-  const set = (i: number, patch: Partial<JournalLineInput>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const list: AccountOption[] = [...accounts, ...added.filter((a) => !accounts.some((b) => b.id === a.id))];
+  const keep = (next: JournalLineInput[]) => setLines(grow && next.length > 0 && !blankLine(next[next.length - 1]) ? [...next, emptyLine()] : next);
+  const set = (i: number, patch: Partial<JournalLineInput>) => keep(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const chooseAccount = (i: number, accountId: string) => {
+    const l = lines[i];
+    // A new row's amount: what is left to balance, on the side that balances it.
+    const fill = !l.debit && !l.credit ? balancingAmount(lines.filter((_, j) => j !== i)) : null;
+    set(i, { account_id: accountId, ...(fill ? { [fill.side]: fill.amount } : {}) });
+  };
+  const columns = 6 + used.length + (names ? 1 : 0);
 
   return (
     <>
@@ -36,36 +64,53 @@ export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
         <table className="tbl line-cards">
           <thead>
             <tr>
+              <th scope="col" className="w-8">#</th>
               <th scope="col" className="min-w-[220px]">Account</th>
-              <th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th><th scope="col">Description</th>
+              <th scope="col" className="!text-right">Debit{currency ? ` (${currency})` : ""}</th><th scope="col" className="!text-right">Credit{currency ? ` (${currency})` : ""}</th>
+              <th scope="col" className="min-w-[180px]">Description</th>
+              {names && <th scope="col" className="min-w-[160px]">Name</th>}
               {used.map(([, , label]) => <th key={label} scope="col">{label}</th>)}
-              <th scope="col"><span className="sr-only">Remove</span></th>
+              <th scope="col"><span className="sr-only">Copy or remove</span></th>
             </tr>
           </thead>
           <tbody>
             {lines.map((l, i) => (
               <tr key={i}>
+                <td className="num text-[13px] text-muted max-sm:hidden">{i + 1}</td>
                 <td data-label="Account" className="line-wide">
                   <label className="sr-only" htmlFor={`account-${i}`}>Account, line {i + 1}</label>
-                  <select className={`field ${bad(`lines.${i}.account_id`) ? "!border-bad" : ""}`} id={`account-${i}`} value={l.account_id} onChange={(e) => set(i, { account_id: e.target.value })}>
+                  <select className={`field ${bad(`lines.${i}.account_id`) ? "!border-bad" : ""}`} id={`account-${i}`} value={l.account_id}
+                    aria-invalid={bad(`lines.${i}.account_id`) || undefined}
+                    onChange={(e) => (e.target.value === ADD_NEW ? setAdding(i) : chooseAccount(i, e.target.value))}>
                     <option value="">Choose…</option>
-                    {accounts.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
+                    {canAddAccount && <option value={ADD_NEW}>+ Add new</option>}
+                    {list.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
                   </select>
                 </td>
                 <td data-label="Debit">
                   <label className="sr-only" htmlFor={`debit-${i}`}>Debit, line {i + 1}</label>
-                  <input className={`field num text-right ${bad(`lines.${i}.debit`) ? "!border-bad" : ""}`} id={`debit-${i}`} inputMode="decimal" value={l.debit}
+                  <input className={`field num text-right ${bad(`lines.${i}.debit`) ? "!border-bad" : ""}`} id={`debit-${i}`} inputMode="decimal" autoComplete="off" value={l.debit}
                     onChange={(e) => set(i, { debit: e.target.value, credit: e.target.value ? "" : l.credit })} />
                 </td>
                 <td data-label="Credit">
                   <label className="sr-only" htmlFor={`credit-${i}`}>Credit, line {i + 1}</label>
-                  <input className="field num text-right" id={`credit-${i}`} inputMode="decimal" value={l.credit}
+                  <input className="field num text-right" id={`credit-${i}`} inputMode="decimal" autoComplete="off" value={l.credit}
                     onChange={(e) => set(i, { credit: e.target.value, debit: e.target.value ? "" : l.debit })} />
                 </td>
                 <td data-label="Description" className="line-wide">
                   <label className="sr-only" htmlFor={`desc-${i}`}>Description, line {i + 1}</label>
                   <input className="field" id={`desc-${i}`} value={l.description} maxLength={255} onChange={(e) => set(i, { description: e.target.value })} />
                 </td>
+                {names && (
+                  <td data-label="Name">
+                    <label className="sr-only" htmlFor={`name-${i}`}>Name, line {i + 1}</label>
+                    <select className={`field ${bad(`lines.${i}.contact_id`) ? "!border-bad" : ""}`} id={`name-${i}`} value={l.contact_id ?? ""}
+                      onChange={(e) => set(i, { contact_id: e.target.value || undefined })}>
+                      <option value="">—</option>
+                      {names.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+                    </select>
+                  </td>
+                )}
                 {used.map(([kind, column, label]) => (
                   <td key={kind} data-label={label}>
                     <label className="sr-only" htmlFor={`${kind}-${i}`}>{label}, line {i + 1}</label>
@@ -75,53 +120,182 @@ export function JournalLines({ lines, setLines, accounts, dimensions, bad }: {
                     </select>
                   </td>
                 ))}
-                <td className="line-remove">{lines.length > 2 && <button type="button" className="btn" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>×</button>}</td>
+                <td className="line-remove whitespace-nowrap">
+                  {!blankLine(l) && (
+                    <button type="button" className="btn !px-2" aria-label={`Copy line ${i + 1}`} title="Copy the line below it"
+                      onClick={() => keep([...lines.slice(0, i + 1), { ...l }, ...lines.slice(i + 1)])}>⧉</button>
+                  )}
+                  {lines.length > 2 && <button type="button" className="btn !px-2" onClick={() => keep(lines.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>×</button>}
+                </td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ink font-bold">
+              <td className="max-sm:hidden" />
               <td className="line-wide">{totals.balanced ? "Balanced" : totals.difference === "0.00" ? "Total" : `Out by ${totals.difference.replace("-", "")}`}</td>
-              <td data-label="Total debit" className="num text-right">{totals.debit}</td><td data-label="Total credit" className="num text-right">{totals.credit}</td><td colSpan={2 + used.length} className="max-sm:hidden" />
+              <td data-label="Total debit" className="num text-right">{totals.debit}</td><td data-label="Total credit" className="num text-right">{totals.credit}</td>
+              <td colSpan={columns - 4} className="max-sm:hidden" />
             </tr>
           </tfoot>
         </table>
       </div>
-      <div><button type="button" className="btn" onClick={() => setLines([...lines, emptyLine()])}>Add a line</button></div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => setLines([...lines, ...blankRows(grow ? 4 : 1)])}>{grow ? "Add lines" : "Add a line"}</button>
+        {grow && <button type="button" className="btn" onClick={() => setLines(blankRows(START_ROWS))}>Clear all lines</button>}
+      </div>
+      {adding !== null && (
+        <AddAccount choices={JOURNAL_ACCOUNT_CHOICES} onClose={() => setAdding(null)}
+          onAdded={(a) => {
+            setAdded((as) => withAccount(as, a));
+            chooseAccount(adding, a.id);
+            setAdding(null);
+          }} />
+      )}
     </>
   );
 }
 
-/** A manual journal: date, memo, and balanced lines; optionally the day it reverses (an accrual, a prepayment). */
-export function NewJournal({ accounts, dimensions }: { accounts: Account[]; dimensions: Dimension[] }) {
-  const [state, action, pending] = useActionState(postJournal, undefined);
+/**
+ * The journal number, checked as it is typed: a number another standing journal has is flagged at once, with the next
+ * free one to use instead. An edited journal may keep its own.
+ */
+function JournalNumberField({ defaultValue, entryId, invalid, error }: { defaultValue: string; entryId?: string; invalid?: boolean; error?: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(defaultValue);
+  const [answer, setAnswer] = useState<{ key: string; message: string; suggestion: string | null } | null>(null);
+  const key = typed.trim().toLowerCase();
+  useEffect(() => {
+    if (key === "") return;
+    let gone = false;
+    const timer = setTimeout(async () => {
+      const check = await checkJournalReference(typed, entryId);
+      if (gone) return;
+      setAnswer(check && !check.free ? { key, message: check.message ?? "That number is used.", suggestion: check.suggestion } : null);
+    }, 400);
+    return () => { gone = true; clearTimeout(timer); };
+  }, [typed, entryId, key]);
+  const clash = answer?.key === key ? answer : null;
+  const use = (n: string) => {
+    if (input.current) { input.current.value = n; input.current.focus(); }
+    setTyped(n);
+  };
+  const flagged = invalid || clash !== null;
+  return (
+    <div>
+      <label className="field-label" htmlFor="reference">Journal no.</label>
+      <input ref={input} className={`field num ${flagged ? "!border-bad" : ""}`} id="reference" name="reference" defaultValue={defaultValue} maxLength={40} autoComplete="off"
+        aria-invalid={flagged || undefined} aria-describedby="reference-hint"
+        onInput={(e) => setTyped(e.currentTarget.value)} onBlur={(e) => setTyped(e.currentTarget.value)} />
+      {clash ? (
+        <div id="reference-hint" role="alert" className="mt-1.5 text-[13px] text-bad">
+          <p>{clash.message}</p>
+          {clash.suggestion && <button type="button" className="btn mt-1.5" onClick={() => use(clash.suggestion!)}>Use {clash.suggestion}</button>}
+        </div>
+      ) : error ? (
+        <p id="reference-hint" role="alert" className="mt-1.5 text-[13px] text-bad">{error}</p>
+      ) : (
+        <p id="reference-hint" className="mt-1.5 text-[13px] text-muted">Filled in with the next number; change it if you number journals your own way.</p>
+      )}
+    </div>
+  );
+}
+
+type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: { id: string; name: string }[]; baseCurrency: string; currencies: string[] };
+
+/**
+ * A manual journal: date, journal number, currency and rate when another, a memo of several lines, and balanced lines
+ * (opening with eight rows). New: optionally the day it reverses, then "Save and close" or "Save and new". Edit: the
+ * journal as posted, and what changed and why; saving reverses it and posts the corrected one, keeping this version.
+ */
+export function JournalForm({ options, nextReference, entry, saved }: {
+  options: JournalOptions; nextReference?: string; entry?: JournalDetail; saved?: string;
+}) {
+  const editing = entry !== undefined;
+  const [state, action, pending] = useActionState(editing ? editJournal : postJournal, undefined);
   const today = todayIn();
-  const [lines, setLines] = useState<JournalLineInput[]>([emptyLine(), emptyLine()]);
-  const keptLines = useStateDraft("lines", lines, setLines); // the lines, kept with the rest until posted
+  const base = options.baseCurrency;
+  const [date, setDate] = useState(entry?.date ?? today);
+  const [currency, setCurrency] = useState(entry?.currency ?? base);
+  const [rate, setRate] = useState(entry && entry.currency !== base ? entry.fx_rate : "1");
+  const foreign = currency !== base;
+  const [lines, setLines] = useState<JournalLineInput[]>(() => {
+    if (!entry) return blankRows(START_ROWS);
+    // As posted: the amounts in the journal's own currency (amount_txn), so a dollar journal opens in dollars.
+    const posted = entry.lines.map((l): JournalLineInput => {
+      const own = entry.currency !== (entry.base_currency ?? base) ? l.amount_txn.replace(/^-/, "") : l.debit !== "0.00" ? l.debit : l.credit;
+      const debit = l.debit !== "0.00";
+      return {
+        account_id: l.account_id, debit: debit ? own : "", credit: debit ? "" : own, description: l.description ?? "",
+        ...(l.contact_id ? { contact_id: l.contact_id } : {}), ...(l.location_id ? { location_id: l.location_id } : {}),
+        ...(l.class_id ? { class_id: l.class_id } : {}), ...(l.project_id ? { project_id: l.project_id } : {}),
+      };
+    });
+    return [...posted, ...blankRows(Math.max(2, START_ROWS - posted.length))];
+  });
+  const keptLines = useStateDraft("lines", lines, setLines, !editing); // a new journal's lines, kept with the rest until posted
   const bad = (n: string) => Boolean(state?.fields?.[n]);
+  const accounts = journalAccounts(options.accounts, base, currency);
+  const then = useRef<HTMLInputElement>(null);
 
   return (
-    <ActionForm action={action} state={state} pending={pending} drafts={[keptLines]} className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} drafts={editing ? [] : [keptLines]} className="grid gap-4">
       <Message state={state} />
+      {saved && !state && (
+        <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
+          {saved === "request" ? "Saved: the journal waits for approval." : `Saved as entry #${saved}. Enter the next journal.`}
+        </p>
+      )}
+      {editing && <input type="hidden" name="id" value={entry.id} />}
+      <input ref={then} type="hidden" name="then" value="" />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <div>
-          <label className="field-label" htmlFor="date">Date</label>
-          <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="date" name="date" max={today} defaultValue={today} required />
+          <label className="field-label" htmlFor="date">Journal date</label>
+          <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="date" name="date" max={today} defaultValue={date} required
+            onValue={setDate} />
         </div>
-        <div className="col-span-2 min-w-0">
-          <label className="field-label" htmlFor="memo">Memo</label>
-          <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} required placeholder="What the entry is for, such as November rent accrued" />
-        </div>
-        <div>
-          <label className="field-label" htmlFor="reverse_on">Reverse on</label>
-          <DateInput className={`field ${bad("reverse_on") ? "!border-bad" : ""}`} id="reverse_on" name="reverse_on" aria-describedby="reverse_on_help" />
-          <p id="reverse_on_help" className="mt-1 text-[12px] text-muted">For an accrual: its reversal posts with it, dated this day.</p>
-        </div>
+        <JournalNumberField defaultValue={entry ? entry.reference ?? "" : nextReference ?? ""} entryId={entry?.id} invalid={bad("reference")} error={state?.fields?.reference?.[0]} />
+        <CurrencyRateFields currencies={options.currencies} base={base} currency={currency} onCurrency={setCurrency} date={date} rate={rate} onRate={setRate}
+          invalidCurrency={bad("currency")} invalidRate={bad("fx_rate")} typedAtStart={editing && foreign} />
+        {!editing && (
+          <div>
+            <label className="field-label" htmlFor="reverse_on">Reverse on</label>
+            <DateInput className={`field ${bad("reverse_on") ? "!border-bad" : ""}`} id="reverse_on" name="reverse_on" aria-describedby="reverse_on_help" />
+            <p id="reverse_on_help" className="mt-1 text-[12px] text-muted">For an accrual: its reversal posts with it, dated this day.</p>
+          </div>
+        )}
       </div>
-      <JournalLines lines={lines} setLines={setLines} accounts={accounts} dimensions={dimensions} bad={bad} />
+      <JournalLines lines={lines} setLines={setLines} accounts={accounts} dimensions={options.dimensions} bad={bad} names={options.names}
+        currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount />
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="min-w-0">
+          <label className="field-label" htmlFor="memo">Memo</label>
+          <textarea className={`field min-h-[76px] resize-y [field-sizing:content] ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" rows={3} maxLength={4000} required
+            defaultValue={entry?.memo ?? ""} placeholder="What the entry is for, such as November rent accrued. Several lines are fine." />
+        </div>
+        {editing && (
+          <div className="min-w-0">
+            <label className="field-label" htmlFor="reason">What changed and why</label>
+            <textarea className={`field min-h-[76px] resize-y [field-sizing:content] ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" rows={3} maxLength={500} required minLength={3}
+              placeholder="Such as: the landlord billed 450, not 400" />
+            <p className="mt-1 text-[12px] text-muted">Kept with this version in the journal&apos;s history, with your name and the time.</p>
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Post entry"}</button>
-        <span className="text-[13px] text-muted">A posted entry is never edited: to correct it, reverse it and post again.</span>
+        {editing ? (
+          <>
+            <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+            <Link href={`/journal/${encodeURIComponent(entry.id)}`} className="btn">Cancel</Link>
+            <span className="text-[13px] text-muted">Entry #{entry.number} is reversed on its date and the corrected journal posted; nothing is deleted.</span>
+          </>
+        ) : (
+          <>
+            <button type="submit" className="btn btn-primary" disabled={pending} onClick={() => { if (then.current) then.current.value = ""; }}>{pending ? "Saving…" : "Save and close"}</button>
+            <button type="submit" className="btn" disabled={pending} onClick={() => { if (then.current) then.current.value = "new"; }}>Save and new</button>
+            <span className="text-[13px] text-muted">A posted journal can be edited later; every version is kept.</span>
+          </>
+        )}
       </div>
     </ActionForm>
   );

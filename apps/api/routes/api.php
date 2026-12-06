@@ -266,11 +266,13 @@ Route::prefix('v1')->group(function () {
             Route::get('journal-entries', [JournalController::class, 'index']);
             Route::post('journal-entries', [JournalController::class, 'store']);
             Route::post('journal-entries/reclassify', [JournalController::class, 'reclassify']);
+            Route::get('journal-entries/reference', [JournalController::class, 'reference']);   // 130: the journal number, as typed
             Route::get('journal-entries/review', [ReviewQueueController::class, 'index']);
             Route::get('journal-entries/{entry}', [JournalController::class, 'show']);
             Route::get('journal-entries/{entry}/history', [JournalController::class, 'history']);
             Route::post('journal-entries/{entry}/review', [ReviewQueueController::class, 'review']);
             Route::post('journal-entries/{entry}/reverse', [JournalController::class, 'reverse']);
+            Route::put('journal-entries/{entry}', [JournalController::class, 'update']);   // 130: edit, keeping every version
             Route::get('journal-requests', [JournalRequestController::class, 'index']);
             Route::get('revaluations', [RevaluationController::class, 'index']);
             Route::get('revaluations/preview', [RevaluationController::class, 'preview']);

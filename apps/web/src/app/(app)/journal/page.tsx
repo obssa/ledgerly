@@ -63,14 +63,15 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
       <Card className="!p-2" label="Entries">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Source</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+            <thead><tr><th scope="col">Entry</th><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Source</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
             <tbody>
-              {journal.data.length === 0 && <tr><td colSpan={6} className="text-muted">{journal.demo ? "Not available in the demo." : "No entries."}</td></tr>}
+              {journal.data.length === 0 && <tr><td colSpan={7} className="text-muted">{journal.demo ? "Not available in the demo." : "No entries."}</td></tr>}
               {journal.data.map((e) => (
                 <tr key={e.id}>
                   <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">#{e.number}</Link></td>
+                  <td className="num">{e.reference ?? ""}</td>
                   <td className="num"><Dt v={e.date} /></td>
-                  <td>{e.memo ?? "—"}{e.status === "reversed" && <span className="ml-2"><Pill>Reversed</Pill></span>}</td>
+                  <td className="max-w-[420px] truncate" title={e.memo ?? undefined}>{e.memo ?? "—"}{e.status === "reversed" && <span className="ml-2"><Pill>Reversed</Pill></span>}</td>
                   <td className="text-[13px] text-muted">{e.source_type.replace(/_/g, " ")}</td>
                   <td className="text-[13px]">{e.posted_by ?? "—"}</td>
                   <td className="num text-right">{formatAmount(e.total)}</td>
