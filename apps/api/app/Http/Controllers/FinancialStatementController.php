@@ -87,6 +87,6 @@ final class FinancialStatementController extends Controller
         $this->authorizeCompany('reports.view');
         $company = $this->current->get();
 
-        return response()->json($kpis->figures($company->getKey(), $company->base_currency, $this->current->today()));
+        return response()->json($kpis->figures($company->getKey(), $company->base_currency, $this->current->today(), (string) $company->calendar));
     }
 }

@@ -57,7 +57,7 @@ final class AnalysisReportController extends Controller
         }
 
         return response()->json(['from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency, 'options' => $options,
-            ...$report->run($this->current->id(), $from, $to, $options)]);
+            ...$report->run($this->current->id(), $from, $to, $options, (string) $this->current->get()->calendar)]);
     }
 
     public function sales(Request $request): JsonResponse

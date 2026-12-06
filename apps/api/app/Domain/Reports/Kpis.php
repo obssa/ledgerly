@@ -22,7 +22,7 @@ final class Kpis
     }
 
     /** @return array<string, mixed> */
-    public function figures(string $companyId, string $currency, string $today): array
+    public function figures(string $companyId, string $currency, string $today, string $calendar = 'gregorian'): array
     {
         $at = new DateTimeImmutable($today);
         $monthAgo = $at->modify('-1 month')->format('Y-m-d');
@@ -42,9 +42,13 @@ final class Kpis
         $dueSoon = $open('bill')->where('due_date', '<=', $at->modify('+7 days')->format('Y-m-d'))
             ->selectRaw('count(*) AS n, coalesce(sum(round(amount_due * fx_rate, 2)), 0)::numeric(20,2)::text AS amount')->first();
 
-        $monthStart = $at->modify('first day of this month')->format('Y-m-d');
-        $lastStart = $at->modify('first day of last month')->format('Y-m-d');
-        $lastEnd = $at->modify('last day of last month')->format('Y-m-d');
+        // This month and last, in the company's calendar (an E.C. month runs Meskerem 1-30; Nehase takes in Pagume).
+        $months = new \App\Support\FiscalCalendar($calendar, 1);
+        $this_ = $months->monthContaining($at);
+        $last = $months->monthContaining($this_['start']->modify('-1 day'));
+        $monthStart = $this_['start']->format('Y-m-d');
+        $lastStart = $last['start']->format('Y-m-d');
+        $lastEnd = $last['end']->format('Y-m-d');
         $pl = $this->reports->profitAndLoss($companyId, $currency, $monthStart, $today, $lastStart, $lastEnd);
 
         $cash = $balance($today, ['bank', 'cash', 'mobile_money'], null);

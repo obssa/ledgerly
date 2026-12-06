@@ -74,4 +74,29 @@ final class FiscalCalendarTest extends TestCase
         $this->assertSame('2027-06-30', $periods[11]['end']->format('Y-m-d'));
         $this->assertSame('2026', (new FiscalCalendar('gregorian', 1))->yearContaining(new DateTimeImmutable('2026-03-01'))['label']);
     }
+
+    public function test_a_month_in_the_ethiopian_calendar_takes_in_pagume_and_columns_follow_it(): void
+    {
+        $ec = new FiscalCalendar('ethiopian', 11);
+        // 8 Sep 2026 is 3 Pagume 2018: it is in Nehase 2018, which runs 7 Aug to 10 Sep 2026.
+        $nehase = $ec->monthContaining(new DateTimeImmutable('2026-09-08'));
+        $this->assertSame(['2026-08-07', '2026-09-10', 'Nehase 2018'], [$nehase['start']->format('Y-m-d'), $nehase['end']->format('Y-m-d'), $nehase['label']]);
+
+        $this->assertSame([
+            ['start' => '2026-08-01', 'label' => 'Hamle 2018'],
+            ['start' => '2026-08-07', 'label' => 'Nehase 2018'],
+            ['start' => '2026-09-11', 'label' => 'Meskerem 2019'],
+        ], $ec->columns('2026-08-01', '2026-09-30', 'month'));
+        $this->assertSame([
+            ['start' => '2026-08-01', 'label' => '2018-Q4'],
+            ['start' => '2026-09-11', 'label' => '2019-Q1'],
+        ], $ec->columns('2026-08-01', '2026-09-30', 'quarter'));
+
+        // Gregorian columns keep their names, starting on the period's first day.
+        $this->assertSame([
+            ['start' => '2026-07-15', 'label' => '2026-07'],
+            ['start' => '2026-08-01', 'label' => '2026-08'],
+            ['start' => '2026-09-01', 'label' => '2026-09'],
+        ], (new FiscalCalendar('gregorian', 1))->columns('2026-07-15', '2026-09-02', 'month'));
+    }
 }

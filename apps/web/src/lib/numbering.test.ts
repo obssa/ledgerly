@@ -12,6 +12,11 @@ describe("document number date parts (same as DocumentNumbers::stem)", () => {
     expect(numberStems("2026-11-02", "ethiopian", 11)).toEqual({ month_year: "02-2019-", fiscal_year: "2019-", none: "" });
   });
 
+  it("Ethiopian: a Pagume date is numbered with Nehase, month 12 (twelve months in the books)", () => {
+    // 8 Sep 2026 is 3 Pagume 2018 E.C.
+    expect(numberStems("2026-09-08", "ethiopian", 11).month_year).toBe("12-2018-");
+  });
+
   it("pads the counter to the company's digits", () => {
     expect(exampleNumber("INV-", "12-2026-", 4)).toBe("INV-12-2026-0001");
     expect(exampleNumber("INV-", "12-2026-", 6, 42)).toBe("INV-12-2026-000042");
