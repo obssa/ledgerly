@@ -137,7 +137,9 @@ export function problemFor(f: FieldFacts): string | null {
   if (f.pattern) {
     try {
       // The browser's rule: the whole value must match (the v flag of HTML patterns, read as u here).
-      if (!new RegExp(`^(?:${f.pattern})$`, "u").test(v)) return f.message || "Check the format";
+      // an amount is checked without its thousands separators (components/AmountFormat.tsx adds them as it is typed)
+      const typed = f.inputMode === "decimal" ? v.replace(/,/g, "") : v;
+      if (!new RegExp(`^(?:${f.pattern})$`, "u").test(typed)) return f.message || "Check the format";
     } catch {
       /* a pattern the browser itself would ignore */
     }

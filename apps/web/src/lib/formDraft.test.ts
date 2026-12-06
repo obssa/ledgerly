@@ -35,6 +35,10 @@ describe("form drafts", () => {
     expect(sameFields([["a", "1"], ["b", "x", false]], [["a", "1"], ["b", "x"]])).toBe(true);
     expect(sameFields([["a", "1"]], [["a", "2"]])).toBe(false);
     expect(sameFields([["b", "on", true]], [["b", "on", false]])).toBe(false);
+    // an amount shown with thousands separators as the form opens is not a change
+    expect(sameFields([["amount", "1,234.50"]], [["amount", "1234.50"]])).toBe(true);
+    expect(sameFields([["amount", "1,234.50"]], [["amount", "1234.5"]])).toBe(false);
+    expect(sameFields([["memo", "1,2"]], [["memo", "12"]])).toBe(false);
   });
 
   it("never keeps secrets, tokens, files or hidden fields", () => {

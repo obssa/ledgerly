@@ -61,7 +61,7 @@ export function LeaseForm({ options }: { options: { liability: Choice[]; expense
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          <div><label className="field-label" htmlFor="lease-rate">Interest rate (% a year)</label><input className={`field num ${bad("annual_rate") ? "!border-bad" : ""}`} id="lease-rate" name="rate_percent" inputMode="decimal" placeholder="12" /></div>
+          <div><label className="field-label" htmlFor="lease-rate">Interest rate (% a year)</label><input className={`field num ${bad("annual_rate") ? "!border-bad" : ""}`} id="lease-rate" name="rate_percent" inputMode="decimal" data-format="off" placeholder="12" /></div>
           <Pick id="lease-liability" name="liability_account_id" label="Lease liability" choices={options.liability} bad={bad("liability_account_id")} />
           <Pick id="lease-interest" name="interest_account_id" label="Interest expense" choices={options.expense} bad={bad("interest_account_id")} />
           <Pick id="lease-asset" name="asset_account_id" label="Asset account" choices={options.fixedAsset} bad={bad("asset_account_id")} />

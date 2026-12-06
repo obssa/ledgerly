@@ -158,7 +158,8 @@ function Field({ name, label, value, onChange, required, invalid, hint }: { name
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
-      <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} inputMode={["reference"].includes(name) ? undefined : "decimal"}
+      <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} inputMode={["reference", "withholding_certificate", "cheque_number"].includes(name) ? undefined : "decimal"}
+        data-format={name === "fx_rate" ? "off" : undefined}
         {...(controlled ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value) } : {})}
         required={required} aria-invalid={invalid || undefined} aria-describedby={hint ? `${name}-hint` : undefined} />
       {hint && <p id={`${name}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}

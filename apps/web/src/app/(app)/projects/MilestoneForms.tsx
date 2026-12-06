@@ -28,7 +28,7 @@ export function AddMilestone({ projectId, hasContractValue }: { projectId: strin
           <input className="field" id="m-name" name="name" maxLength={200} required placeholder="For example: Foundations complete" /></div>
         <div><label className="field-label" htmlFor="m-amount">Amount</label><input className="field num w-[140px]" id="m-amount" name="amount" inputMode="decimal" /></div>
         {hasContractValue && (
-          <div><label className="field-label" htmlFor="m-percent">or % of contract</label><input className="field num w-[110px]" id="m-percent" name="percent" inputMode="decimal" /></div>
+          <div><label className="field-label" htmlFor="m-percent">or % of contract</label><input className="field num w-[110px]" id="m-percent" name="percent" inputMode="decimal" data-format="off" /></div>
         )}
         <div><label className="field-label" htmlFor="m-due">Due</label><DateInput className="field" id="m-due" name="due_on" /></div>
         <button type="submit" className="btn" disabled={pending}>{pending ? "Adding…" : "Add milestone"}</button>

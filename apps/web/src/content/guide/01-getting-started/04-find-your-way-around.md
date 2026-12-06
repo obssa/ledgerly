@@ -78,6 +78,13 @@ Opening a form creates nothing: the document is saved only when you save it on t
 
 ![The New menu with the four most used forms as tiles and the others grouped by area](shot:getting-started-new-menu)
 
+## Typing amounts
+
+Amounts and quantities show thousands separators as you type: type 1234567.5 and the field shows 1,234,567.5. When
+you leave an amount field it shows two decimals, 1,234,567.50. Quantities and hours keep the decimals you typed, and
+exchange rates and percentages stay exactly as you type them. A comma is always a thousands separator: type a point
+for decimals.
+
 ## Switch company
 
 The company you are working in is named at the top left of the bar, with its currency under the name.

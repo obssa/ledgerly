@@ -15,11 +15,11 @@ export function projectBody(form: FormData, creating: boolean): Record<string, u
   return body;
 }
 
-/** The body of POST /time-entries: hours as typed (a comma for decimals is accepted), billable unless unticked. */
+/** The body of POST /time-entries: hours as typed (thousands separators dropped, as every amount), billable unless unticked. */
 export function timeBody(form: FormData): Record<string, unknown> {
   const value = (n: string) => (typeof form.get(n) === "string" ? String(form.get(n)).trim() : "");
   return {
-    project_id: value("project_id"), work_date: value("work_date"), hours: value("hours").replace(",", "."),
+    project_id: value("project_id"), work_date: value("work_date"), hours: clean(value("hours")),
     billable: form.get("billable") === "on", rate: clean(value("rate")) || null, note: value("note") || null,
   };
 }
