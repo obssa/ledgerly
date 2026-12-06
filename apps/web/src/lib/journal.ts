@@ -1,3 +1,4 @@
+import { ancestorsOf, type AccountLine, type NamedAccount } from "./accountTree";
 import { parse, toString } from "./decimal";
 
 /* Module 6, manual journals: the lines the form keeps, their totals, and what is sent. The API checks everything again. */
@@ -91,6 +92,12 @@ export function journalAccounts<T extends { is_active: boolean; subtype?: string
     .filter((a) => a.is_active && !KEPT_KINDS.includes(a.subtype ?? "") && !KEPT_KEYS.includes(a.system_key ?? "")
       && (a.currency === null || a.currency === base || a.currency === currency))
     .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** A journal's account list, and the main accounts above it that a journal may not use: shown as headings over their sub-accounts. */
+export function journalChoices<T extends Parameters<typeof journalAccounts>[0][number] & NamedAccount>(accounts: T[], base: string): { accounts: T[]; above: AccountLine[] } {
+  const listed = journalAccounts(accounts, base);
+  return { accounts: listed, above: ancestorsOf(listed, accounts) };
 }
 
 /**

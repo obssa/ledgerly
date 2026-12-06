@@ -27,7 +27,7 @@ import { todayIn } from "@/lib/dates";
 import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -516,7 +516,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
           }} />
       )}
       {adding?.what === "item" && (
-        <AddItem side={purchase_ ? "purchase" : "sale"} accounts={accounts} onClose={() => setAdding(null)}
+        <AddItem side={purchase_ ? "purchase" : "sale"} accounts={accounts} above={options.accountsAbove} onClose={() => setAdding(null)}
           account={lines.find((l) => l.key === adding.line)?.accountId || firstAccount}
           onAccountAdded={(a) => setAccounts((as) => withAccount(as, a))}
           onAdded={(item) => {
@@ -650,7 +650,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <div>
                   <label className="field-label" htmlFor="paid_from_account_id">{kind === "expense" ? "Paid from" : "Received into"}</label>
                   <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id" required>
-                    {inTreeOrder((options.moneyAccounts ?? []).filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency))).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
+                    <AccountOptions accounts={(options.moneyAccounts ?? []).filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency))} all={options.accountsAbove} />
                   </select>
                 </div>
                 <div>
@@ -817,7 +817,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "account", line: l.key }) : update(l.key, { accountId: e.target.value }))}>
                           {l.accountId === "" && <option value="">—</option>}
                           {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                          {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                          <AccountOptions accounts={accounts} all={options.accountsAbove} />
                         </select>
                       </td>
                     );
@@ -1075,7 +1075,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                       <label className="field-label" htmlFor="deposit_account_id">Deposit received into</label>
                       <select className={`field ${bad("deposit_account_id") ? "!border-bad" : ""}`} id="deposit_account_id" name="deposit_account_id" defaultValue={draft?.deposit_account_id ?? ""}>
                         <option value="">Choose an account</option>
-                        {inTreeOrder((options.moneyAccounts ?? []).filter((a) => (a.currency ?? options.baseCurrency) === currency)).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
+                        <AccountOptions accounts={(options.moneyAccounts ?? []).filter((a) => (a.currency ?? options.baseCurrency) === currency)} all={options.accountsAbove} />
                       </select>
                     </div>
                   )}

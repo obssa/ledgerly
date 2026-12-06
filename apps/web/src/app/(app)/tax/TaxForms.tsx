@@ -7,7 +7,7 @@ import type { BankAccount, TaxKind } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { fileTaxReturn, settleTaxReturn } from "./actions";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -59,7 +59,7 @@ export function SettleReturn({ id, periodEnd, due, banks }: { id: string; period
             <label className="field-label" htmlFor="bank_account_id">Paid from</label>
             <select className="field" id="bank_account_id" name="bank_account_id" defaultValue="">
               <option value="">Choose…</option>
-              {inTreeOrder(banks).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}
+              <AccountOptions accounts={banks} />
             </select>
           </div>
         )}

@@ -9,6 +9,7 @@ import { formatAmount } from "@/lib/format";
 import { paymentTotals } from "@/lib/payments";
 import { METHOD_LABEL } from "@/lib/scheduledPayments";
 import { schedulePayment, updateScheduledPayment } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
 
 export interface ScheduleBill { id: string; number: string | null; reference: string | null; due_date: string | null; amount_due: string; currency: string }
 
@@ -21,7 +22,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
   supplier: { id: string; name: string };
   currency: string;
   bills: ScheduleBill[];
-  accounts: { id: string; code: string; name: string }[];
+  accounts: { id: string; code: string; name: string; parent_id?: string | null }[];
   today: string;
   /** Editing a plan: its id, values and the bills it has (bill id → amount). */
   initial?: { id: string; pay_on: string; account_id: string; method: string; reference: string | null; note: string | null; bills: Record<string, string> };
@@ -108,7 +109,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
           <div>
             <label className="field-label" htmlFor="account_id">Pay from</label>
             <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" defaultValue={initial?.account_id}>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+              <AccountOptions accounts={accounts} />
             </select>
           </div>
           <div>

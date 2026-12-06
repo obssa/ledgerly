@@ -5,7 +5,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getJournalOptions, getRecurringJournal, getDateFormatter } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
-import { FREQUENCIES, journalAccounts } from "@/lib/journal";
+import { FREQUENCIES, journalChoices } from "@/lib/journal";
 import { RecurringForm, RecurringStep } from "../../JournalForms";
 
 export const metadata = { title: "Recurring journal" };
@@ -58,7 +58,7 @@ export default async function RecurringJournalPage({ params }: PageProps<"/journ
       {t.can.edit && options ? (
         <Card label="Edit">
           <h2 className="mb-3 text-[15px] font-bold">Edit</h2>
-          <RecurringForm accounts={journalAccounts(options.accounts, options.baseCurrency)} dimensions={options.dimensions} template={t} />
+          <RecurringForm {...journalChoices(options.accounts, options.baseCurrency)} dimensions={options.dimensions} template={t} />
         </Card>
       ) : (
         <Card className="!p-2" label="Lines">

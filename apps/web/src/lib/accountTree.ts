@@ -30,6 +30,61 @@ export function inTreeOrder<T extends TreeAccount>(rows: T[]): (T & { depth: num
   return out;
 }
 
+export type NamedAccount = TreeAccount & { name: string };
+
+/** An account as an account list needs it to show its place: what it is called and what it sits under. */
+export type AccountLine = { id: string; code: string; name: string; parent_id: string | null };
+
+/**
+ * The accounts above the listed ones that the list itself leaves out (an expense list's sub-account whose parent is
+ * archived, or of another kind), found in `all`: what the list shows as headings so no sub-account is ever without
+ * its main account. Each once, however many listed accounts sit under it.
+ */
+export function ancestorsOf(listed: TreeAccount[], all: NamedAccount[]): AccountLine[] {
+  const byId = new Map(all.map((a) => [a.id, a]));
+  const have = new Set(listed.map((a) => a.id));
+  const out: AccountLine[] = [];
+  for (const row of listed) {
+    let up = row.parent_id;
+    while (up && !have.has(up)) {
+      const a = byId.get(up);
+      if (!a) break;
+      have.add(a.id);   // also stops a loop in bad data
+      out.push({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null });
+      up = a.parent_id;
+    }
+  }
+  return out;
+}
+
+/**
+ * ancestorsOf for several lists a form shows apart (an asset list and an accumulated depreciation list), each list
+ * on its own, so a main account that one list offers is still a heading in another; each account once.
+ */
+export function ancestorsOfLists(lists: TreeAccount[][], all: NamedAccount[]): AccountLine[] {
+  const out = new Map<string, AccountLine>();
+  for (const listed of lists) for (const a of ancestorsOf(listed, all)) out.set(a.id, a);
+  return [...out.values()];
+}
+
+/** A row of an account list: a listed account, or (heading) a main account above some that may not itself be chosen. */
+export type AccountChoice<T extends NamedAccount> =
+  | (T & { depth: number; heading: false })
+  | (AccountLine & { depth: number; heading: true });
+
+/**
+ * An account list in tree order with every main account above its sub-accounts: the listed accounts, and each of
+ * their ancestors found in `all` (the full chart, or just the ancestors a loader sent) that is not listed, as a
+ * heading that cannot be chosen.
+ */
+export function accountChoices<T extends NamedAccount>(listed: T[], all: NamedAccount[] = []): AccountChoice<T>[] {
+  const rows = [
+    ...listed.map((a) => ({ ...a, heading: false as const })),
+    ...ancestorsOf(listed, all).map((a) => ({ ...a, heading: true as const })),
+  ];
+  return inTreeOrder(rows) as AccountChoice<T>[];
+}
+
 /** Non-breaking spaces: a list option keeps them, where ordinary spaces at the start are dropped. */
 const STEP = "    ";
 

@@ -7,8 +7,9 @@ import type { TimeEntry } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { billTime, changeTime, logTime, removeTime } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
 
-type Option = { id: string; code: string; name: string };
+type Option = { id: string; code: string; name: string; parent_id?: string | null };
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -114,7 +115,11 @@ export function RemoveTime({ id }: { id: string }) {
 }
 
 /** Bill the billable, unbilled hours (up to a day, if given) on a draft invoice for the project's customer. */
-export function BillTime({ projectId, incomeAccounts }: { projectId: string; incomeAccounts: Option[] }) {
+export function BillTime({ projectId, incomeAccounts, above }: {
+  projectId: string; incomeAccounts: Option[];
+  /** The main accounts above the income accounts that the list leaves out: headings. */
+  above?: Option[];
+}) {
   const [state, action, pending] = useActionState(billTime, undefined);
   const today = todayIn();
   return (
@@ -126,7 +131,7 @@ export function BillTime({ projectId, incomeAccounts }: { projectId: string; inc
         <div><label className="field-label" htmlFor="up_to">Hours up to</label><DateInput className="field" id="up_to" name="up_to" /></div>
         <div className="min-w-[200px]">
           <label className="field-label" htmlFor="income_account_id">Income account</label>
-          <select className="field" id="income_account_id" name="income_account_id" required>{incomeAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+          <select className="field" id="income_account_id" name="income_account_id" required><AccountOptions accounts={incomeAccounts} all={above} /></select>
         </div>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Billing…" : "Bill the hours"}</button>
       </div>

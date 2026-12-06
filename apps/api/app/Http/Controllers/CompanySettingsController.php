@@ -307,6 +307,7 @@ final class CompanySettingsController extends Controller
         $booksStarted = $this->booksStarted($company);
         $membership = app(CurrentCompany::class)->membership();
         $testCompany = DB::table('test_companies')->where('company_id', $company->getKey())->exists();
+        $income = \App\Domain\Ledger\Models\Account::query()->where(['type' => 'income', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
 
         return [
             'id' => $company->getKey(),
@@ -341,9 +342,10 @@ final class CompanySettingsController extends Controller
                 'legal_forms' => self::LEGAL_FORMS,
                 'date_formats' => \App\Support\DateFormat::FORMATS,
                 'issue_reports' => (bool) config('issue_reports.enabled'),   // 127: offered at all (the testing phase)
-                // Where interest on late payment may go (079): the company's own income accounts in use.
-                'income_accounts' => \App\Domain\Ledger\Models\Account::query()->where(['type' => 'income', 'is_active' => true])->orderBy('code')
-                    ->get(['id', 'code', 'name'])->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name])->all(),
+                // Where interest on late payment may go (079): the company's own income accounts in use, each under the
+                // account it sits under (a heading, in income_accounts_above, when that one is archived).
+                'income_accounts' => $income->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'parent_id' => $a->parent_id])->all(),
+                'income_accounts_above' => \App\Domain\Ledger\Models\Account::above($income),
             ],
         ];
     }

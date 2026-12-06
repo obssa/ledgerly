@@ -17,6 +17,7 @@ import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns
 import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, glRow, transactionHref, type GlColumn, type GlRow } from "@/lib/ledgerColumns";
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
+import { AccountOptions } from "@/components/AccountOptions";
 
 export const metadata = { title: "General ledger" };
 
@@ -93,7 +94,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
           <label className="field-label" htmlFor="account_id">Account</label>
           <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
             <option value="">Every account</option>
-            {chart.data.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
+            <AccountOptions accounts={chart.data} />
           </select>
         </div>
         <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="subs" value="1" defaultChecked={Boolean(subs)} className="size-4" /> With its sub-accounts</label>

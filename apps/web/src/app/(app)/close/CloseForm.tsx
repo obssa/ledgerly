@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { Dt } from "@/components/Dt";
 import { useActionState, useState } from "react";
 import type { Account, Dimension } from "@/lib/api";
+import type { NamedAccount } from "@/lib/accountTree";
 import { emptyLine, type JournalLineInput } from "@/lib/journal";
 import { JournalLines } from "../journal/JournalForms";
 import { setPeriodLock } from "../settings/actions";
@@ -59,7 +60,11 @@ export function ReopenYear({ id }: { id: string }) {
 }
 
 /** An audit adjustment: the auditor's reference and balanced lines, dated the year's last day. */
-export function AdjustmentForm({ id, endsOn, accounts, dimensions }: { id: string; endsOn: string; accounts: Account[]; dimensions: Dimension[] }) {
+export function AdjustmentForm({ id, endsOn, accounts, above, dimensions }: {
+  id: string; endsOn: string; accounts: Account[]; dimensions: Dimension[];
+  /** The main accounts above the listed ones that a journal may not use, shown as headings. */
+  above?: NamedAccount[];
+}) {
   const [state, action, pending] = useActionState(postAdjustment, undefined);
   const [lines, setLines] = useState<JournalLineInput[]>([emptyLine(), emptyLine()]);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
@@ -72,7 +77,7 @@ export function AdjustmentForm({ id, endsOn, accounts, dimensions }: { id: strin
         <label className="field-label" htmlFor="adj_memo">Memo</label>
         <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="adj_memo" name="memo" maxLength={500} required placeholder="The auditor's reference, such as AJE 3: audit fee accrued" />
       </div>
-      <JournalLines lines={lines} setLines={setLines} accounts={accounts} dimensions={dimensions} bad={bad} />
+      <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={above} dimensions={dimensions} bad={bad} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Post adjustment"}</button>
         <span className="text-[13px] text-muted">Dated <span className="num">{endsOn}</span>. The year stays closed: its closing entry is posted again with the adjustment in it.</span>

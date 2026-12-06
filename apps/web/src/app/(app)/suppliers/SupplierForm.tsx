@@ -21,8 +21,10 @@ function Message({ state }: { state: FormState | undefined }) {
 }
 
 /** New supplier (no `supplier`) or edit. Read-only when the role cannot edit; the API checks again. */
-export function SupplierForm({ supplier, accounts, readOnly = false, terms = [], canAddAccount = false, companyCountry }: {
-  supplier?: Supplier; accounts: { id: string; code: string; name: string }[]; readOnly?: boolean;
+export function SupplierForm({ supplier, accounts, above, readOnly = false, terms = [], canAddAccount = false, companyCountry }: {
+  supplier?: Supplier; accounts: { id: string; code: string; name: string; parent_id?: string | null }[]; readOnly?: boolean;
+  /** The main accounts above the listed ones that the list leaves out: headings in the account list. */
+  above?: { id: string; code: string; name: string; parent_id: string | null }[];
   terms?: PaymentTerm[];
   /** The "+ Add new" in the account list (not in the demo). */
   canAddAccount?: boolean;
@@ -60,7 +62,7 @@ export function SupplierForm({ supplier, accounts, readOnly = false, terms = [],
           </select>
         </div>
         <AccountSelect className="sm:col-span-2" id="default_expense_account_id" name="default_expense_account_id" label="Usual expense account"
-          accounts={accounts} defaultValue={supplier?.default_expense_account_id ?? ""} none="None: choose on each bill"
+          accounts={accounts} above={above} defaultValue={supplier?.default_expense_account_id ?? ""} none="None: choose on each bill"
           choices={COST_ACCOUNT_CHOICES} canAdd={canAddAccount && !readOnly} invalid={bad("default_expense_account_id")} />
       </fieldset>
 

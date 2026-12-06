@@ -16,6 +16,8 @@ import type { FormState } from "@/lib/forms";
 import { balancingAmount, blankLine, emptyLine, FREQUENCIES, journalAccounts, journalTotals, type JournalLineInput } from "@/lib/journal";
 import type { AccountOption } from "@/lib/options";
 import { entryLabel } from "@/lib/journal";
+import { AccountOptions } from "@/components/AccountOptions";
+import type { NamedAccount } from "@/lib/accountTree";
 import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reverseJournal, reviewEntry, saveRecurring } from "./actions";
 
 function Message({ state }: { state: FormState | undefined }) {
@@ -39,8 +41,10 @@ const blankRows = (n: number) => Array.from({ length: n }, emptyLine);
  * company uses them, and the running balance. With grow, a blank row is always kept at the end (typing in the last row
  * opens the next), and choosing an account on an empty row fills in what is left to balance.
  */
-export function JournalLines({ lines, setLines, accounts, dimensions, bad, names, currency, grow = false, canAddAccount = false }: {
+export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, grow = false, canAddAccount = false }: {
   lines: JournalLineInput[]; setLines: (lines: JournalLineInput[]) => void; accounts: Account[]; dimensions: Dimension[]; bad: (name: string) => boolean;
+  /** Where the main accounts a journal may not use are found, to show them above their sub-accounts. */
+  all?: NamedAccount[];
   names?: { id: string; name: string }[]; currency?: string; grow?: boolean; canAddAccount?: boolean;
 }) {
   const [added, setAdded] = useState<AccountOption[]>([]);
@@ -85,7 +89,7 @@ export function JournalLines({ lines, setLines, accounts, dimensions, bad, names
                     onChange={(e) => (e.target.value === ADD_NEW ? setAdding(i) : chooseAccount(i, e.target.value))}>
                     <option value="">Choose…</option>
                     {canAddAccount && <option value={ADD_NEW}>+ Add new</option>}
-                    {list.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
+                    <AccountOptions accounts={list} all={all} />
                   </select>
                 </td>
                 <td data-label="Debit">
@@ -266,7 +270,7 @@ export function JournalForm({ options, nextReference, entry, saved }: {
           </div>
         )}
       </div>
-      <JournalLines lines={lines} setLines={setLines} accounts={accounts} dimensions={options.dimensions} bad={bad} names={options.names}
+      <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names}
         currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount />
       <div className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0">
@@ -303,7 +307,11 @@ export function JournalForm({ options, nextReference, entry, saved }: {
 }
 
 /** Set up or edit a recurring journal: a name, a schedule, and the lines each posting carries. */
-export function RecurringForm({ accounts, dimensions, template }: { accounts: Account[]; dimensions: Dimension[]; template?: RecurringJournal }) {
+export function RecurringForm({ accounts, above, dimensions, template }: {
+  accounts: Account[]; dimensions: Dimension[]; template?: RecurringJournal;
+  /** The main accounts above the listed ones that a journal may not use (lib/accountTree.ts ancestorsOf). */
+  above?: NamedAccount[];
+}) {
   const [state, action, pending] = useActionState(saveRecurring, undefined);
   const today = todayIn();
   const [lines, setLines] = useState<JournalLineInput[]>(template?.lines?.map((l) => ({
@@ -340,7 +348,7 @@ export function RecurringForm({ accounts, dimensions, template }: { accounts: Ac
           <DateInput className={`field ${bad("ends_on") ? "!border-bad" : ""}`} id="ends_on" name="ends_on" defaultValue={template?.ends_on ?? ""} />
         </div>
       </div>
-      <JournalLines lines={lines} setLines={setLines} accounts={accounts} dimensions={dimensions} bad={bad} />
+      <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={above} dimensions={dimensions} bad={bad} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : template ? "Save changes" : "Set up recurring journal"}</button>
         <span className="text-[13px] text-muted">
@@ -354,7 +362,11 @@ export function RecurringForm({ accounts, dimensions, template }: { accounts: Ac
 type ReclassLine = { line_id: string; date: string; entry: number; journal_no?: string | null; entry_id: string; description: string | null; memo: string | null; debit: string; credit: string; movable: boolean };
 
 /** Reclassify in bulk: tick lines of one account, choose where they go; one manual journal moves them. */
-export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: ReclassLine[]; accounts: Account[]; fromAccountId: string }) {
+export function ReclassifyForm({ lines, accounts, above = [], fromAccountId }: {
+  lines: ReclassLine[]; accounts: Account[]; fromAccountId: string;
+  /** The main accounts above the listed ones that a journal may not use (lib/accountTree.ts ancestorsOf). */
+  above?: NamedAccount[];
+}) {
   const [state, action, pending] = useActionState(reclassify, undefined);
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
@@ -389,7 +401,8 @@ export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: Recl
           <label className="field-label" htmlFor="to_account_id">Move them to</label>
           <select className={`field ${bad("to_account_id") || bad("lines.1.account_id") ? "!border-bad" : ""}`} id="to_account_id" name="to_account_id" defaultValue="" required>
             <option value="">Choose…</option>
-            {accounts.filter((a) => a.id !== fromAccountId).map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
+            {/* The account the lines leave is not offered, but still heads its sub-accounts. */}
+            <AccountOptions accounts={accounts.filter((a) => a.id !== fromAccountId)} all={[...accounts, ...above]} />
           </select>
         </div>
         <div>

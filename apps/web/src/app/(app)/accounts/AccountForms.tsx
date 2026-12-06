@@ -6,6 +6,8 @@ import type { ChartAccount } from "@/lib/api";
 import { KIND_LABELS, TYPE_LABELS, type AccountType } from "@/lib/chart";
 import type { FormState } from "@/lib/forms";
 import { addAccount, addIndustryAccounts, addStandardAccounts, changeAccount } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
+import { treeLabel } from "@/lib/accountTree";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -13,7 +15,6 @@ function Message({ state }: { state: FormState | undefined }) {
   return null;
 }
 
-const label = (a: ChartAccount) => `${a.code} ${a.name}`;
 
 /** Only money owed or held can be in another currency: income, expenses and equity are in the company's. */
 const CAN_BE_FOREIGN: AccountType[] = ["asset", "liability"];
@@ -122,7 +123,7 @@ export function AddAccount({ accounts, kinds, base, currencies = [] }: {
         <label className="field-label" htmlFor="parent_id">Under</label>
         <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId} onChange={(e) => setParentId(e.target.value)}>
           <option value="">Top level</option>
-          {parents.map((a) => <option key={a.id} value={a.id}>{label(a)}{base && a.currency && a.currency !== base ? ` (${a.currency})` : ""}</option>)}
+          <AccountOptions accounts={parents} all={accounts} label={(a) => `${treeLabel(a)}${base && a.currency && a.currency !== base ? ` (${a.currency})` : ""}`} />
         </select>
       </div>
       {foreign && base && (
@@ -144,7 +145,8 @@ export function EditAccount({ account, accounts, kinds, base, currencies = [] }:
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   const mine = account.currency ?? base;
   // A sub-account is in its parent's currency: only accounts in this one's are offered to sit under.
-  const parents = accounts.filter((a) => a.type === account.type && a.is_active && a.id !== account.id && (a.depth ?? 0) < 3
+  // The one it sits under now stays choosable even when archived, so saving does not move it.
+  const parents = accounts.filter((a) => a.type === account.type && (a.is_active || a.id === account.parent_id) && a.id !== account.id && (a.depth ?? 0) < 3
     && (!base || (a.currency ?? base) === mine));
   const children = accounts.some((a) => a.parent_id === account.id);
   const parent = accounts.find((a) => a.id === account.parent_id);
@@ -180,7 +182,8 @@ export function EditAccount({ account, accounts, kinds, base, currencies = [] }:
           <label className="field-label" htmlFor="parent_id">Under</label>
           <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" defaultValue={account.parent_id ?? ""}>
             <option value="">Top level</option>
-            {parents.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
+            {/* This account is not offered, but still heads its own sub-accounts. */}
+            <AccountOptions accounts={parents} all={accounts} />
           </select>
         </div>
         {showCurrency && base && mine && (

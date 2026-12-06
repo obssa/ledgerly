@@ -67,6 +67,16 @@ account: open a new sub-account under the bank account instead and move the bala
 > Many forms also let you add an income or expense account on the spot, from their account list. The **+ Add new**
 > dialog has a **Sub-account of** choice, and for an asset account a **Currency** choice.
 
+## Sub-accounts in the lists you choose from
+
+Every list of accounts in Evenbooks shows the chart's shape: on an invoice or bill line, in a journal, a deposit, a bank
+rule, a report filter and everywhere else, each sub-account sits straight under its main account, a step further in for
+each level. When a list does not offer the main account itself (one of a kind the list leaves out, a system account,
+an archived one, or the bank account a deposit goes into), the main account is still shown above its sub-accounts,
+greyed, so you always see where an account belongs. It cannot be chosen there.
+
+When you type in a list to search it, each account found keeps the accounts it sits under above it.
+
 ## Open an account
 
 Click an account's name. The account page shows its **Type**, **Kind**, the account it sits **Under**, its

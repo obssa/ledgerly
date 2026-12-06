@@ -9,7 +9,7 @@ import type { Account, Dimension, FixedAsset } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { disposeAsset, impairAsset, revalueAsset, runDepreciation, saveAsset } from "./actions";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -17,7 +17,9 @@ function Message({ state }: { state: FormState | undefined }) {
   return null;
 }
 
-type Options = { assetAccounts: Account[]; depreciationAccounts: Account[]; expenseAccounts: Account[]; locations: Dimension[] };
+type Options = { assetAccounts: Account[]; depreciationAccounts: Account[]; expenseAccounts: Account[]; locations: Dimension[];
+  /** The main accounts above the listed ones that the lists leave out: headings. */
+  above?: { id: string; code: string; name: string; parent_id: string | null }[] };
 
 /** Register an asset, or edit one. Once depreciated, only its name, category, location and keeper change. */
 export function AssetForm({ asset, options, locked }: { asset?: FixedAsset; options: Options; locked?: boolean }) {
@@ -44,7 +46,7 @@ export function AssetForm({ asset, options, locked }: { asset?: FixedAsset; opti
     <div className="min-w-0">
       <label className="field-label" htmlFor={name}>{label}</label>
       <select className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} defaultValue={value} disabled={locked} required>
-        {list.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+        <AccountOptions accounts={list} all={options.above} />
       </select>
       {locked && <input type="hidden" name={name} value={value} />}
     </div>
@@ -113,7 +115,11 @@ export function AssetForm({ asset, options, locked }: { asset?: FixedAsset; opti
 }
 
 /** 092: revalue an asset to its fair value (a valuer's report, a market price); the surplus is kept on an equity account. */
-export function RevalueAsset({ id, bookValue, accounts, kept }: { id: string; bookValue: string; accounts: { id: string; code: string; name: string }[]; kept?: string }) {
+export function RevalueAsset({ id, bookValue, accounts, above, kept }: {
+  id: string; bookValue: string; accounts: { id: string; code: string; name: string; parent_id?: string | null }[]; kept?: string;
+  /** The main accounts above the equity accounts offered that are not offered themselves: headings. */
+  above?: { id: string; code: string; name: string; parent_id: string | null }[];
+}) {
   const [state, action, pending] = useActionState(revalueAsset, undefined);
   const today = todayIn();
   const usual = kept ?? accounts.find((a) => /revaluation/i.test(a.name))?.id;
@@ -132,7 +138,7 @@ export function RevalueAsset({ id, bookValue, accounts, kept }: { id: string; bo
           <label className="field-label" htmlFor="rev-surplus">Surplus kept on</label>
           <select className="field" id="rev-surplus" name="surplus_account_id" defaultValue={usual ?? ""} disabled={Boolean(kept)} required>
             <option value="" disabled>Choose an equity account</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+            <AccountOptions accounts={accounts} all={above} />
           </select>
           {kept && <input type="hidden" name="surplus_account_id" value={kept} />}
         </div>
@@ -178,7 +184,7 @@ export function DisposeAsset({ id, bookValue, banks }: { id: string; bookValue: 
           <label className="field-label" htmlFor="bank_account_id">Paid into</label>
           <select className={`field ${bad("bank_account_id") ? "!border-bad" : ""}`} id="bank_account_id" name="bank_account_id" defaultValue="">
             <option value="">— (scrapped)</option>
-            {inTreeOrder(banks).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}
+            <AccountOptions accounts={banks} />
           </select>
         </div>
         <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="reason">Why</label><input className="field" id="reason" name="reason" maxLength={500} /></div>

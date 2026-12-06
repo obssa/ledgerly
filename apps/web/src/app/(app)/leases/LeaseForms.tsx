@@ -6,9 +6,9 @@ import { useActionState, useState } from "react";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { addLease, endLease, payLease } from "./actions";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
-type Choice = { id: string; code: string; name: string };
+type Choice = { id: string; code: string; name: string; parent_id?: string | null };
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -16,20 +16,20 @@ function Message({ state }: { state: FormState | undefined }) {
   return null;
 }
 
-function Pick({ id, name, label, choices, bad }: { id: string; name: string; label: string; choices: Choice[]; bad: boolean }) {
+function Pick({ id, name, label, choices, above, bad }: { id: string; name: string; label: string; choices: Choice[]; above?: Choice[]; bad: boolean }) {
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
       <select className={`field ${bad ? "!border-bad" : ""}`} id={id} name={name} defaultValue="">
         <option value="" disabled>Choose</option>
-        {choices.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}
+        <AccountOptions accounts={choices} all={above} />
       </select>
     </div>
   );
 }
 
 /** 095: set a lease up: finance (the asset and liability are recognised) or operating (an expense as it is paid). */
-export function LeaseForm({ options }: { options: { liability: Choice[]; expense: Choice[]; fixedAsset: Choice[]; accumulated: Choice[]; lessors: { id: string; name: string }[] } }) {
+export function LeaseForm({ options }: { options: { liability: Choice[]; expense: Choice[]; fixedAsset: Choice[]; accumulated: Choice[]; above?: Choice[]; lessors: { id: string; name: string }[] } }) {
   const [state, action, pending] = useActionState(addLease, undefined);
   const [kind, setKind] = useState<"finance" | "operating">("operating");
   const bad = (n: string) => Boolean(state?.fields?.[n]);
@@ -57,16 +57,16 @@ export function LeaseForm({ options }: { options: { liability: Choice[]; expense
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="in_advance" />Paid in advance (at the start of each month)</label>
       {kind === "operating" ? (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          <Pick id="lease-expense" name="expense_account_id" label="Rent or lease expense" choices={options.expense} bad={bad("expense_account_id")} />
+          <Pick id="lease-expense" name="expense_account_id" label="Rent or lease expense" choices={options.expense} above={options.above} bad={bad("expense_account_id")} />
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
           <div><label className="field-label" htmlFor="lease-rate">Interest rate (% a year)</label><input className={`field num ${bad("annual_rate") ? "!border-bad" : ""}`} id="lease-rate" name="rate_percent" inputMode="decimal" data-format="off" placeholder="12" /></div>
-          <Pick id="lease-liability" name="liability_account_id" label="Lease liability" choices={options.liability} bad={bad("liability_account_id")} />
-          <Pick id="lease-interest" name="interest_account_id" label="Interest expense" choices={options.expense} bad={bad("interest_account_id")} />
-          <Pick id="lease-asset" name="asset_account_id" label="Asset account" choices={options.fixedAsset} bad={bad("asset_account_id")} />
-          <Pick id="lease-acc" name="depreciation_account_id" label="Accumulated depreciation" choices={options.accumulated} bad={bad("depreciation_account_id")} />
-          <Pick id="lease-dep" name="depreciation_expense_account_id" label="Depreciation expense" choices={options.expense} bad={bad("depreciation_expense_account_id")} />
+          <Pick id="lease-liability" name="liability_account_id" label="Lease liability" choices={options.liability} above={options.above} bad={bad("liability_account_id")} />
+          <Pick id="lease-interest" name="interest_account_id" label="Interest expense" choices={options.expense} above={options.above} bad={bad("interest_account_id")} />
+          <Pick id="lease-asset" name="asset_account_id" label="Asset account" choices={options.fixedAsset} above={options.above} bad={bad("asset_account_id")} />
+          <Pick id="lease-acc" name="depreciation_account_id" label="Accumulated depreciation" choices={options.accumulated} above={options.above} bad={bad("depreciation_account_id")} />
+          <Pick id="lease-dep" name="depreciation_expense_account_id" label="Depreciation expense" choices={options.expense} above={options.above} bad={bad("depreciation_expense_account_id")} />
           <div><label className="field-label" htmlFor="lease-life">Depreciate over (months)</label><input className="field num" id="lease-life" name="useful_life_months" inputMode="numeric" placeholder="the lease term" /></div>
         </div>
       )}
@@ -93,7 +93,7 @@ export function PayLease({ id, banks, next }: { id: string; banks: Choice[]; nex
         <div><label className="field-label" htmlFor="pay-date">Paid on</label><DateInput className="field num" id="pay-date" name="date" max={today} defaultValue={today} required /></div>
         <div>
           <label className="field-label" htmlFor="pay-bank">Paid from</label>
-          <select className="field" id="pay-bank" name="bank_account_id" defaultValue="" required><option value="" disabled>Choose</option>{inTreeOrder(banks).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}</select>
+          <select className="field" id="pay-bank" name="bank_account_id" defaultValue="" required><option value="" disabled>Choose</option><AccountOptions accounts={banks} /></select>
         </div>
       </div>
       <button type="submit" className="btn btn-primary self-start" disabled={pending}>{pending ? "Posting…" : "Post the payment"}</button>

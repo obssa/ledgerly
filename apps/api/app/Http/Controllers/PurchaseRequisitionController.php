@@ -75,6 +75,7 @@ final class PurchaseRequisitionController extends Controller
         $dimensions = DB::table('dimensions')->where('is_active', true)->orderBy('code')->get(['id', 'kind', 'code', 'name']);
         $of = fn (string $kind) => $dimensions->where('kind', $kind)->map(fn ($d) => ['id' => $d->id, 'code' => $d->code, 'name' => $d->name])->values();
         $numbering = $numbers->settings($company->getKey(), 'purchase_requisition');
+        $accounts = $this->purchaseAccounts()->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
 
         return response()->json([
             'suppliers' => Contact::query()->where(['is_vendor' => true, 'is_active' => true])->whereNull('employee_user_id')->orderBy('name')->limit(1000)
@@ -82,7 +83,9 @@ final class PurchaseRequisitionController extends Controller
                 ->map(fn (Contact $c) => ['id' => $c->id, 'name' => $c->name, 'tax_id' => $c->tax_id, 'currency' => $c->currency,
                     'payment_terms_days' => $c->payment_terms_days, 'payment_terms_id' => $c->payment_terms_id, 'default_account_id' => $c->default_expense_account_id,
                     'email' => $c->email]),
-            'accounts' => $this->purchaseAccounts()->orderBy('code')->get(['id', 'code', 'name']),
+            // Each under the account it sits under, which comes as a heading when it is not offered itself.
+            'accounts' => $accounts,
+            'accounts_above' => Account::above($accounts),
             'tax_rates' => DB::table('tax_rates')->where('company_id', $company->getKey())->whereIn('kind', ['vat', 'tot'])
                 ->where('effective_from', '<=', $today)->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today))
                 ->orderBy('code')->get(['id', 'code', 'name', 'rate']),
@@ -252,6 +255,8 @@ final class PurchaseRequisitionController extends Controller
         $own = $r['requested_by'] === $request->user()->getKey();
         $m = $this->current->membership();
         $order = $r['status'] === 'approved' && (bool) $m?->can('bills.create');
+        $accounts = $order ? Account::query()->where('is_active', true)->where(fn ($w) => $w->where('type', 'expense')
+            ->orWhere(fn ($a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment', 'inventory'])))->orderBy('code')->get(['id', 'code', 'name', 'parent_id']) : null;
 
         return [...$r, 'can' => [
             'edit' => $own && $r['status'] === 'draft',
@@ -264,8 +269,8 @@ final class PurchaseRequisitionController extends Controller
             'suppliers' => Contact::query()->where(['is_vendor' => true, 'is_active' => true])->whereNull('employee_user_id')
                 ->orderBy('name')->limit(500)->get(['id', 'name']),
             'needs_account' => collect($r['lines'])->contains(fn (array $l) => $l['account_id'] === null),
-            'accounts' => Account::query()->where('is_active', true)->where(fn ($w) => $w->where('type', 'expense')
-                ->orWhere(fn ($a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment', 'inventory'])))->orderBy('code')->get(['id', 'code', 'name']),
+            'accounts' => $accounts,
+            'accounts_above' => Account::above($accounts ?? []),
         ] : null];
     }
 }

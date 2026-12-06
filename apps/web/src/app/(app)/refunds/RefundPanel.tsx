@@ -7,7 +7,8 @@ import { Card } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
 import { recordRefund } from "./actions";
 import { todayIn } from "@/lib/dates";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { treeLabel } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
@@ -49,7 +50,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           <div>
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
             <select className="field" id="refund_account" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
-              {inTreeOrder(accounts).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}{a.currency && a.currency !== currency ? ` (${a.currency})` : ""}</option>)}
+              <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${a.currency && a.currency !== currency ? ` (${a.currency})` : ""}`} />
             </select>
           </div>
           {cross && (

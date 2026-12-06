@@ -83,7 +83,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
             <Card className="max-w-[1000px]" label="Issue to a project">
               <h2 className="mb-1 text-[15px] font-bold">Issue materials to a project</h2>
               <p className="mb-3 text-[13px] text-muted">They leave the warehouse at its average cost and post to the cost account, tagged with the project, so they count in its profit.</p>
-              <IssueToProject items={stockItems} warehouses={active} projects={issue.projects} costAccounts={issue.costAccounts} />
+              <IssueToProject items={stockItems} warehouses={active} projects={issue.projects} costAccounts={issue.costAccounts} above={issue.above} />
             </Card>
           )}
           {tab === "warehouses" && (

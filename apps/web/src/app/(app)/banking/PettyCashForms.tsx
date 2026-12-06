@@ -8,6 +8,8 @@ import { countTotal, DENOMINATIONS } from "@/lib/cash";
 import type { FormState } from "@/lib/forms";
 import { countCash, saveBankAccount, transferMoney } from "./actions";
 import { todayIn } from "@/lib/dates";
+import { AccountOptions } from "@/components/AccountOptions";
+import type { AccountLine } from "@/lib/accountTree";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -32,7 +34,11 @@ export function FloatForm({ account }: { account: BankAccount }) {
 }
 
 /** Top the box back up to its float from a bank or wallet: an ordinary transfer, filled in. */
-export function TopUpForm({ account, sources }: { account: BankAccount; sources: BankAccount[] }) {
+export function TopUpForm({ account, sources, above }: {
+  account: BankAccount; sources: BankAccount[];
+  /** The main accounts above the sources that are not sources themselves (this box, when they sit under it): headings. */
+  above?: AccountLine[];
+}) {
   const [state, action, pending] = useActionState(transferMoney, undefined);
   const today = todayIn();
   return (
@@ -41,7 +47,7 @@ export function TopUpForm({ account, sources }: { account: BankAccount; sources:
       <input type="hidden" name="to_account_id" value={account.id} />
       <div>
         <label className="field-label" htmlFor="topup_from">From</label>
-        <select className="field" id="topup_from" name="from_account_id" required>{sources.map((s) => <option key={s.id} value={s.id}>{`${s.code} ${s.name}`}</option>)}</select>
+        <select className="field" id="topup_from" name="from_account_id" required><AccountOptions accounts={sources} all={above} /></select>
       </div>
       <div>
         <label className="field-label" htmlFor="topup_amount">Amount</label>

@@ -4,6 +4,7 @@ import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
 import { AccountSelect } from "@/components/QuickAdd";
+import { AccountOptions } from "@/components/AccountOptions";
 import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { AccountOption } from "@/lib/options";
 import type { Item } from "@/lib/api";
@@ -26,7 +27,9 @@ const TYPES: Record<string, string> = {
 export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
   item?: Item; readOnly?: boolean; suppliers?: { id: string; name: string }[];
   /** Its income and expense accounts to choose from, and whether "+ Add new" may add one (not in the demo). */
-  accounts?: { income: AccountOption[]; cost: AccountOption[]; canAdd: boolean };
+  accounts?: { income: AccountOption[]; cost: AccountOption[]; canAdd: boolean;
+    /** The main accounts above the listed ones that the lists leave out (another kind, archived): headings. */
+    above?: { id: string; code: string; name: string; parent_id: string | null }[] };
 }) {
   const [state, action, pending] = useActionState(item ? saveItem : createItem, undefined);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
@@ -49,14 +52,14 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
         <Field name="unit" label="Unit" defaultValue={item?.unit ?? "each"} hint="each, kg, bag, carton" />
         <Field name="sale_price" label="Sale price" defaultValue={item?.sale_price ?? ""} invalid={bad("sale_price")} />
         {accounts && (
-          <AccountSelect id="income_account_id" name="income_account_id" label="Income account" accounts={accounts.income}
+          <AccountSelect id="income_account_id" name="income_account_id" label="Income account" accounts={accounts.income} above={accounts.above}
             defaultValue={item?.income_account_id ?? ""} none="None" choices={SALE_ACCOUNT_CHOICES}
             canAdd={accounts.canAdd && !readOnly} invalid={bad("income_account_id")}
             hint={<p className="mt-1 text-[12px] text-muted">Where its sales go on invoices and sales receipts. None: chosen on each one.</p>} />
         )}
         <Field name="purchase_price" label="Purchase price" defaultValue={item?.purchase_price ?? ""} invalid={bad("purchase_price")} />
         {accounts && (
-          <AccountSelect id="expense_account_id" name="expense_account_id" label="Expense account" accounts={accounts.cost}
+          <AccountSelect id="expense_account_id" name="expense_account_id" label="Expense account" accounts={accounts.cost} above={accounts.above}
             defaultValue={item?.expense_account_id ?? ""} none="None" choices={COST_ACCOUNT_CHOICES}
             canAdd={accounts.canAdd && !readOnly} invalid={bad("expense_account_id")}
             hint={<p className="mt-1 text-[12px] text-muted">Where its cost goes on bills and expenses. None: chosen on each one.</p>} />
@@ -244,9 +247,11 @@ export function TransferStock({ items, warehouses, from = warehouses }: {
 }
 
 /** Module 9a: materials from a warehouse for a project; they leave at the warehouse's cost and count in its profit. */
-export function IssueToProject({ items, warehouses, projects, costAccounts }: {
+export function IssueToProject({ items, warehouses, projects, costAccounts, above }: {
   items: { id: string; name: string }[]; warehouses: { id: string; name: string }[];
-  projects: { id: string; code: string; name: string }[]; costAccounts: { id: string; code: string; name: string }[];
+  projects: { id: string; code: string; name: string }[]; costAccounts: { id: string; code: string; name: string; parent_id: string | null }[];
+  /** The main accounts above the cost accounts that the list leaves out: headings. */
+  above?: { id: string; code: string; name: string; parent_id: string | null }[];
 }) {
   const [state, action, pending] = useActionState(issueStock, undefined);
   const today = todayIn();
@@ -268,7 +273,7 @@ export function IssueToProject({ items, warehouses, projects, costAccounts }: {
       </div>
       <div>
         <label className="field-label" htmlFor="i_account">Cost account</label>
-        <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="i_account" name="account_id" required>{costAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+        <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="i_account" name="account_id" required><AccountOptions accounts={costAccounts} all={above} /></select>
       </div>
       <Field name="quantity" label="Quantity" required invalid={bad("quantity")} />
       <Field name="date" label="Date" type="date" defaultValue={today} required />

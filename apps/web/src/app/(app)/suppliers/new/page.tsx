@@ -12,7 +12,7 @@ export default async function NewSupplierPage() {
     <>
       <PageTitle title="New supplier" />
       <Card className="max-w-[900px]" label="New supplier">
-        <SupplierForm accounts={accounts} terms={terms} canAddAccount={!isDemoMode()} companyCountry={country} />
+        <SupplierForm accounts={accounts.accounts} above={accounts.above} terms={terms} canAddAccount={!isDemoMode()} companyCountry={country} />
       </Card>
     </>
   );

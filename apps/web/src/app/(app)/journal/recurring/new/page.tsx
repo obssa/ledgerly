@@ -1,6 +1,6 @@
 import { Card, PageTitle } from "@/components/ui";
 import { getJournalOptions } from "@/lib/data";
-import { journalAccounts } from "@/lib/journal";
+import { journalChoices } from "@/lib/journal";
 import { RecurringForm } from "../../JournalForms";
 
 export const metadata = { title: "New recurring journal" };
@@ -14,7 +14,7 @@ export default async function NewRecurringJournalPage() {
       <PageTitle crumbs={<>New</>} title="New recurring journal" />
       {!options ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <Card label="Recurring journal">
-          <RecurringForm accounts={journalAccounts(options.accounts, options.baseCurrency)} dimensions={options.dimensions} />
+          <RecurringForm {...journalChoices(options.accounts, options.baseCurrency)} dimensions={options.dimensions} />
           <p className="mt-4 text-[13px] text-muted">
             A date late in a month stays late: an entry on the 31st posts on the last day of shorter months, and a month-end date stays at month-end.
           </p>

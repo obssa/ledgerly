@@ -9,6 +9,8 @@ import type { Account, StatementLine } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import Link from "@/components/Link";
 import { applyBankRules, importStatement, reviewStatementLine } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
+import type { AccountLine } from "@/lib/accountTree";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -52,8 +54,8 @@ export function ImportStatement({ accountId }: { accountId: string }) {
 }
 
 /** 077: one statement line over several accounts, in one entry; the parts add up to the line. */
-function SplitLine({ line, accounts, action, pending, hidden, foreign }: {
-  line: StatementLine; accounts: Account[]; action: (form: FormData) => void; pending: boolean; hidden: React.ReactNode; foreign?: { currency: string; base: string };
+function SplitLine({ line, accounts, above, action, pending, hidden, foreign }: {
+  line: StatementLine; accounts: Account[]; above?: AccountLine[]; action: (form: FormData) => void; pending: boolean; hidden: React.ReactNode; foreign?: { currency: string; base: string };
 }) {
   const [rows, setRows] = useState([0, 1]);
   const [amounts, setAmounts] = useState<Record<number, string>>({});
@@ -71,7 +73,7 @@ function SplitLine({ line, accounts, action, pending, hidden, foreign }: {
               <label className="field-label" htmlFor={`part-account-${line.id}-${r}`}>Account {i + 1}</label>
               <select className="field" id={`part-account-${line.id}-${r}`} name={`part_account_${r}`} defaultValue="">
                 <option value="" disabled>Choose…</option>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
+                <AccountOptions accounts={accounts} all={above} />
               </select>
             </div>
             <div className="w-[120px]">
@@ -116,8 +118,10 @@ export function ApplyRules({ accountId }: { accountId: string }) {
 }
 
 /** What to do with one statement line: match it, categorise it, exclude it, or undo what was done. */
-export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }: {
+export function ReviewLine({ line, accounts, above, canReview, foreign, classes = [] }: {
   line: StatementLine; accounts: Account[]; canReview: boolean;
+  /** The main accounts above the listed ones that may not be chosen (the statement's own bank account): headings. */
+  above?: AccountLine[];
   /** The class on a categorised line (114): offered when the company has classes. */
   classes?: { id: string; code: string; name: string }[];
   /** A foreign-currency account: its lines are entered in that currency at the day's rate, or the one given. */
@@ -192,7 +196,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
             <label className="field-label" htmlFor={`account-${line.id}`}>Account</label>
             <select className="field" id={`account-${line.id}`} name="account_id" defaultValue="" required>
               <option value="" disabled>Choose…</option>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
+              <AccountOptions accounts={accounts} all={above} />
             </select>
           </div>
           <div className="min-w-[200px] flex-1">
@@ -221,7 +225,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
             className="mt-1 inline-block text-[13px] text-brand underline">Make a rule for lines like this</Link>
         )}
       </details>
-      <SplitLine line={line} accounts={accounts} action={action} pending={pending} hidden={hidden("split")} foreign={foreign} />
+      <SplitLine line={line} accounts={accounts} above={above} action={action} pending={pending} hidden={hidden("split")} foreign={foreign} />
       <details>
         <summary className="cursor-pointer text-[13px] font-semibold text-brand">Exclude</summary>
         <ActionForm action={action} state={state} pending={pending} className="mt-2 flex flex-wrap items-end gap-2">

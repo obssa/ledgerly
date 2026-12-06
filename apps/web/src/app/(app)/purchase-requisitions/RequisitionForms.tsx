@@ -6,6 +6,7 @@ import type { PurchaseRequisition } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import { formatAmount } from "@/lib/format";
 import { decideRequisition, orderRequisition, submitRequisition, withdrawRequisition } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
 
 /* The steps on a requisition's page (084, 132); writing and changing one is the purchase form (InvoiceForm). */
 
@@ -75,7 +76,7 @@ export function OrderRequisition({ r }: { r: PurchaseRequisition }) {
       {options.needs_account && (
         <div>
           <label className="field-label" htmlFor="account_id">Bought as</label>
-          <select className="field" id="account_id" name="account_id" required>{options.accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+          <select className="field" id="account_id" name="account_id" required><AccountOptions accounts={options.accounts} all={options.accounts_above} /></select>
         </div>
       )}
       {r.lines.map((l, i) => (
