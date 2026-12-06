@@ -33,7 +33,12 @@ final class AccountListTreeTest extends TestCase
         $paper = $add('X611', 'expense', $office);
         $reserve = $add('X310', 'equity', $c['equity']);   // under opening balance equity, a system account
 
-        $parentOf = fn (array $list, string $id) => collect($list)->firstWhere('id', $id)['parent_id'] ?? 'missing';
+        // What the listed account sits under ('missing' when it is not listed or says nothing; null at the top).
+        $parentOf = function (array $list, string $id) {
+            $row = collect($list)->firstWhere('id', $id);
+
+            return is_array($row) && array_key_exists('parent_id', $row) ? $row['parent_id'] : 'missing';
+        };
 
         $settings = $this->getJson('/api/v1/company', $h)->assertOk()->json('options');
         $this->assertSame($services, $parentOf($settings['income_accounts'], $consulting));
