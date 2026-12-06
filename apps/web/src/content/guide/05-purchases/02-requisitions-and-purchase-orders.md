@@ -18,7 +18,7 @@ Anyone who works in the company can make a request, whatever their role (viewers
 1. Go to **Purchases › Requisitions** and click **+ New request**.
 2. In **What it is for**, say why it is needed, for example "Takeaway cups for the Hawassa shop".
 3. In **Needed by**, pick the date you need it, if there is one.
-4. On each line, fill in **What**, **How many** and, if you know it, **About, each (optional)**: the price you expect.
+4. On each line, fill in **What**, **How many** and, if you know it, **About, each**: the price you expect.
    Click **+ Another line** for more lines (up to 30). Lines with no description are left out.
 5. Click **Submit request**. The request opens with the status **Waiting for a decision**.
 
@@ -70,7 +70,7 @@ While a request is waiting, the person who made it can click **Withdraw the requ
 6. Add lines. Under **Category details**, choose an account and type an amount, for services and costs. Under
    **Item details**, choose a product, the **Qty** and the **Rate**, for goods you keep in stock.
 7. Pick the **Tax** on each line, for example VAT 15%.
-8. Add **Notes for the supplier (optional)**.
+8. Add **Notes for the supplier**.
 9. Click **Save draft** to keep working on it, or **Save and issue** to number it and mark it as sent to the supplier.
 
 An order is numbered when it is issued. It can become as many bills as it takes: the supplier may deliver and invoice

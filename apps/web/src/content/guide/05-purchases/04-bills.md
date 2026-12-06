@@ -48,7 +48,7 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
 5. Check the **Currency**. For a foreign-currency bill, check the **Exchange rate**.
 6. Choose whether **Amounts are** **Exclusive of tax**, **Inclusive of tax** or **Out of scope of tax**.
 7. Add the lines (see below), each with its **Tax**, for example VAT 15%.
-8. Add **Notes (optional)**, tick any **Tags**, and attach a photo or PDF of the invoice under **Attachments**.
+8. Add **Notes**, tick any **Tags**, and attach a photo or PDF of the invoice under **Attachments**.
 9. Click **Save draft**, or **Save and approve** to post it now. If your role cannot approve bills, the button is
    **Save and send for approval** instead: the bill is saved and waits for someone who approves bills.
 

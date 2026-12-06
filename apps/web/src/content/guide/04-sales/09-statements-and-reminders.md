@@ -58,7 +58,7 @@ Click **Print or save as PDF**. Each statement prints on its own page.
 ### Email statements
 
 1. Show the statements you want to send, as above.
-2. Type a **Message with the statements (optional)**.
+2. Type a **Message with the statements**.
 3. Click **Email N statements** (the button counts the customers with an email address).
 
 Each customer receives their own statement. The message after sending says how many were sent, and names customers who

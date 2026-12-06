@@ -38,7 +38,7 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
    tax**.
 8. Under **Category details**, add a line for each thing bought: the **Category** (the account), a **Description**,
    the **Amount** and the **Tax**.
-9. Add **Notes (optional)**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
+9. Add **Notes**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
 10. Click **Record expense**. The expense is posted and its page opens.
 
 ![A new expense paid from cash](shot:purchases-expense-new)

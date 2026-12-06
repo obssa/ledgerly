@@ -67,7 +67,7 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
             ))}
             <p id="receive-help" className="mt-1 text-[12px] text-muted">Type 0 for a line that did not come. Only stock products are received. Batch and expiry: for products tracked by batch.</p>
           </fieldset>
-          <label className="field-label mt-2" htmlFor="received-note">Note (optional)</label>
+          <label className="field-label mt-2" htmlFor="received-note">Note</label>
           <input className="field" id="received-note" name="note" maxLength={500} />
           <button type="submit" className="btn btn-primary mt-2" disabled={receiving}>{receiving ? "Recording…" : "Record the goods received"}</button>
         </ActionForm>
@@ -112,7 +112,7 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
           {hidden("close")}
           <h2 className="text-[15px] font-bold">Nothing more coming?</h2>
           <p className="mt-1 text-[13px] text-muted">Close the order: what is left is no longer on order from the supplier.</p>
-          <label className="field-label mt-2" htmlFor="close-note">Reason (optional)</label>
+          <label className="field-label mt-2" htmlFor="close-note">Reason</label>
           <input className="field" id="close-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Close the order</button>
         </ActionForm>
@@ -120,7 +120,7 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
       {doc.can.cancel && (
         <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("cancel")}
-          <label className="field-label" htmlFor="cancel-note">Cancel: reason (optional)</label>
+          <label className="field-label" htmlFor="cancel-note">Cancel: reason</label>
           <input className="field" id="cancel-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Cancel the order</button>
         </ActionForm>

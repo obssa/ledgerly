@@ -74,11 +74,11 @@ export function IssueAnswer({ id, status, page }: { id: string; status: IssueSta
             <textarea id="reopen-body" className="field min-h-[72px]" maxLength={2000} required value={body} onChange={(e) => setBody(e.target.value)} />
           </div>
           <div>
-            <p className="field-label">Voice message <span className="font-normal text-muted">(optional)</span></p>
+            <p className="field-label">Voice message</p>
             <VoiceRecorder voice={voice} onChange={setVoice} />
           </div>
           <div>
-            <label htmlFor="reopen-picture" className="field-label">A screenshot <span className="font-normal text-muted">(optional: PNG, JPEG or WebP, 5 MB at most)</span></label>
+            <label htmlFor="reopen-picture" className="field-label">A screenshot <span className="font-normal text-muted">(PNG, JPEG or WebP, 5 MB at most)</span></label>
             <input id="reopen-picture" type="file" accept="image/png,image/jpeg,image/webp" className="block text-[13px]"
               onChange={(e) => setPicture(e.target.files?.[0] ?? null)} />
           </div>

@@ -69,7 +69,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
             ))}
             <p id="leave-help" className="mt-1 text-[12px] text-muted">Type 0 for a line that does not go now. Only stock products go on a delivery note.</p>
           </fieldset>
-          <label className="field-label mt-2" htmlFor="delivered-note">Note (optional)</label>
+          <label className="field-label mt-2" htmlFor="delivered-note">Note</label>
           <input className="field" id="delivered-note" name="note" maxLength={500} />
           <button type="submit" className="btn btn-primary mt-2" disabled={delivering}>{delivering ? "Recording…" : "Record the delivery note"}</button>
         </ActionForm>
@@ -137,7 +137,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
             {doc.contact.email ? <>To <span className="font-semibold">{doc.contact.email}</span>, with its lines and totals; replies come to the company.</> : "The customer has no email address yet: add one on their page."}
             {quote && doc.status === "draft" ? ` Sending marks it as sent${doc.number ? "" : " and numbers it"}.` : ""}
           </p>
-          <label className="field-label mt-2" htmlFor="quote-note">Message (optional)</label>
+          <label className="field-label mt-2" htmlFor="quote-note">Message</label>
           <input className="field" id="quote-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={mailing || !doc.contact.email}>{mailing ? "Sending…" : "Send"}</button>
         </ActionForm>
@@ -158,7 +158,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
       {doc.can.decline && (
         <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("decline")}
-          <label className="field-label" htmlFor="decline-note">The customer declined: why (optional)</label>
+          <label className="field-label" htmlFor="decline-note">The customer declined: why</label>
           <input className="field" id="decline-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Mark as declined</button>
         </ActionForm>
@@ -168,7 +168,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
           {hidden("close")}
           <h2 className="text-[15px] font-bold">Nothing more to deliver?</h2>
           <p className="mt-1 text-[13px] text-muted">Close the order: what is left is no longer owed to the customer, nor reserved in stock.</p>
-          <label className="field-label mt-2" htmlFor="close-note">Reason (optional)</label>
+          <label className="field-label mt-2" htmlFor="close-note">Reason</label>
           <input className="field" id="close-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>Close the order</button>
         </ActionForm>
@@ -176,7 +176,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
       {doc.can.cancel && (
         <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
           {hidden("cancel")}
-          <label className="field-label" htmlFor="cancel-note">Cancel: reason (optional)</label>
+          <label className="field-label" htmlFor="cancel-note">Cancel: reason</label>
           <input className="field" id="cancel-note" name="note" maxLength={500} />
           <button type="submit" className="btn mt-2" disabled={pending}>{quote ? "Cancel the quote" : "Cancel the order"}</button>
         </ActionForm>

@@ -31,34 +31,34 @@ import { exemptRateFor } from "@/lib/invoice";
 const KIND = {
   invoice: {
     party: "Customer", who: "customer", parties: "customers", newParty: "/customers/new", account: "Income account", numberLabel: "Invoice no.",
-    notes: "Notes for the customer (optional)", noun: "invoice", posting: [["Dr Accounts receivable", "total"], ["Cr Income", "subtotal"], ["Cr Tax payable", "tax"]],
+    notes: "Notes for the customer", noun: "invoice", posting: [["Dr Accounts receivable", "total"], ["Cr Income", "subtotal"], ["Cr Tax payable", "tax"]],
   },
   bill: {
     party: "Supplier", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Ref no.",
-    notes: "Notes (optional)", noun: "bill", posting: [["Dr Expense or asset", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Accounts payable", "total"]],
+    notes: "Notes", noun: "bill", posting: [["Dr Expense or asset", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Accounts payable", "total"]],
   },
   // A cash sale (070): paid at once, posted at once into the money account it went into.
   sales_receipt: {
     party: "Customer", who: "customer", parties: "customers", newParty: "/customers/new", account: "Income account", numberLabel: "Sales receipt no.",
-    notes: "Notes for the customer (optional)", noun: "cash sale", posting: [["Dr Received into", "total"], ["Cr Income", "subtotal"], ["Cr Tax payable", "tax"]],
+    notes: "Notes for the customer", noun: "cash sale", posting: [["Dr Received into", "total"], ["Cr Income", "subtotal"], ["Cr Tax payable", "tax"]],
   },
   expense: {
     party: "Paid to", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Expense no.",
-    notes: "Notes (optional)", noun: "expense", posting: [["Dr Expense or asset", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Paid from", "total"]],
+    notes: "Notes", noun: "expense", posting: [["Dr Expense or asset", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Paid from", "total"]],
   },
   // Quotes and sales orders post nothing (056): no posting preview.
   quote: {
     party: "Customer", who: "customer", parties: "customers", newParty: "/customers/new", account: "Income account", numberLabel: "Quote no.",
-    notes: "Notes for the customer (optional)", noun: "quote", posting: [],
+    notes: "Notes for the customer", noun: "quote", posting: [],
   },
   sales_order: {
     party: "Customer", who: "customer", parties: "customers", newParty: "/customers/new", account: "Income account", numberLabel: "Order no.",
-    notes: "Notes for the customer (optional)", noun: "sales order", posting: [],
+    notes: "Notes for the customer", noun: "sales order", posting: [],
   },
   // A purchase order posts nothing either (068): its bills do.
   purchase_order: {
     party: "Supplier", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Order no.",
-    notes: "Notes for the supplier (optional)", noun: "purchase order", posting: [],
+    notes: "Notes for the supplier", noun: "purchase order", posting: [],
   },
 } as const;
 

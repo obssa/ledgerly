@@ -17,7 +17,7 @@ export function AnswerQuote({ token }: { token: string }) {
         <input className="field" id="name" name="name" autoComplete="name" maxLength={120} required />
       </div>
       <div>
-        <label className="field-label" htmlFor="note">A note to the company (optional)</label>
+        <label className="field-label" htmlFor="note">A note to the company</label>
         <input className="field" id="note" name="note" maxLength={300} />
       </div>
       <div className="flex gap-2">

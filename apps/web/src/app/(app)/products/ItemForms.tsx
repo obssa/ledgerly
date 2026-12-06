@@ -235,9 +235,9 @@ export function TransferStock({ items, warehouses, from = warehouses }: {
       </div>
       <Field name="quantity" label="Quantity" required invalid={bad("quantity")} />
       <Field name="date" label="Date" type="date" defaultValue={today} required />
-      {tracking === "batch" && <Field name="batch" label="Batch (optional)" invalid={bad("batch")} hint="Empty moves the first to expire" />}
-      {tracking === "serial" && <Field name="batch" label="Serial numbers (optional)" invalid={bad("batch")} hint="One per unit, separated by commas. Empty moves the oldest" />}
-      <Field name="reference" label="Reference (optional)" invalid={bad("reference")} hint="Such as a delivery note number. Empty: Transfer to the warehouse" />
+      {tracking === "batch" && <Field name="batch" label="Batch" invalid={bad("batch")} hint="Empty moves the first to expire" />}
+      {tracking === "serial" && <Field name="batch" label="Serial numbers" invalid={bad("batch")} hint="One per unit, separated by commas. Empty moves the oldest" />}
+      <Field name="reference" label="Reference" invalid={bad("reference")} hint="Such as a delivery note number. Empty: Transfer to the warehouse" />
       <button type="submit" className="btn" disabled={pending}>{pending ? "Moving…" : "Move stock"}</button>
     </ActionForm>
   );

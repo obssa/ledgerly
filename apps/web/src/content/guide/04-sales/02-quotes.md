@@ -64,7 +64,7 @@ Open the quote from **Sales › Quotes**. The panel on the right shows what you 
 
 ### By email
 
-1. In **Email to the customer**, type a **Message (optional)**.
+1. In **Email to the customer**, type a **Message**.
 2. Click **Send**.
 
 The customer receives the quote with its lines and totals, and a link to accept or decline it online. Their answer is
@@ -88,7 +88,7 @@ If you printed the quote or handed it over another way, click **Mark as sent**.
 ## Record the customer's answer
 
 - They agreed: click **The customer accepted**.
-- They said no: under **The customer declined: why (optional)**, type the reason and click **Mark as declined**.
+- They said no: under **The customer declined: why**, type the reason and click **Mark as declined**.
 - It expired and they still want it: under **Offer it again until**, choose a new date and click **Extend**. The quote
   goes back to **Sent**.
 
@@ -112,7 +112,7 @@ sent quote is marked accepted first.
 - A sent quote: click **Revise**. Evenbooks keeps the earlier version with what changed, and the number stays. Type
   what changed in **What changed (kept with the earlier version)** and click **Save the revision**. The quote's page
   then says how many times it was revised.
-- To withdraw it: under **Cancel: reason (optional)**, type the reason and click **Cancel the quote**.
+- To withdraw it: under **Cancel: reason**, type the reason and click **Cancel the quote**.
 
 An accepted, declined or converted quote can no longer be changed.
 

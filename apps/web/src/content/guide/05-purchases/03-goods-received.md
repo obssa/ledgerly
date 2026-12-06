@@ -24,7 +24,7 @@ are simply billed.
 4. For each line, check the quantity. It starts with everything still to come. Type what actually arrived, or **0**
    for a line that did not come.
 5. For a product tracked by batch, type the **Batch** and its expiry date beside the quantity.
-6. Add a **Note (optional)** if something was damaged or short.
+6. Add a **Note** if something was damaged or short.
 7. Click **Record the goods received**. The goods received note opens with its number.
 
 The purchase order now shows the quantity under **Received**, and the note is listed in its **Goods received** panel.
@@ -89,7 +89,7 @@ order's date, the VAT is part of the cost.
 ## Void a note recorded by mistake
 
 1. Open the goods received note.
-2. In **Recorded by mistake?**, type a **Reason (optional)**.
+2. In **Recorded by mistake?**, type a **Reason**.
 3. Click **Void the note**.
 
 Voiding takes the goods out of stock again and reverses the entry. If the stock's value has changed since, the

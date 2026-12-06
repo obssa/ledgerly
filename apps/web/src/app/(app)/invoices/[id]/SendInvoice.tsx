@@ -35,7 +35,7 @@ export function SendInvoice({ invoiceId, recipients, cc, label }: { invoiceId: s
           <p className="text-[13px] text-muted">
             By email to <span className="font-semibold">{recipients.join(", ")}</span>{cc ? <>, copy to {cc}</> : null}, with its lines and totals; replies come to the company&apos;s email.
           </p>
-          <label className="field-label" htmlFor="send-note">Message (optional)</label>
+          <label className="field-label" htmlFor="send-note">Message</label>
           <textarea className="field min-h-[64px]" id="send-note" name="note" maxLength={500} placeholder="Thank you for your order." />
           <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Sending…" : `Email the ${label.toLowerCase()}`}</button>
         </ActionForm>

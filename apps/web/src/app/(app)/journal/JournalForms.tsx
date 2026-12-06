@@ -242,7 +242,7 @@ export function ReviewEntry({ id, number }: { id: string; number: number }) {
     <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="id" value={id} />
       <label className="sr-only" htmlFor={`note-${id}`}>Note on entry #{number}</label>
-      <input className="field !w-44 !py-1 text-[13px]" id={`note-${id}`} name="note" maxLength={500} placeholder="Note (optional)" />
+      <input className="field !w-44 !py-1 text-[13px]" id={`note-${id}`} name="note" maxLength={500} placeholder="Note" />
       <button type="submit" className="btn !py-1 text-[13px]" disabled={pending}>Reviewed</button>
       {state?.error && <span role="alert" className="text-[12px] font-semibold text-bad">{state.error}</span>}
     </ActionForm>

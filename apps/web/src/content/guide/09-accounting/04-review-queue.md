@@ -48,7 +48,7 @@ and ETB 25,000.00 is a large round amount.
 You need to be an accountant, approver, owner or admin. Others can see the queue but not mark entries reviewed.
 
 1. Click the entry number to open it, and check it: the lines, the source document, any attachments.
-2. Back on the queue, type a note in **Note (optional)** if it helps, such as "Cash withdrawn for the coffee
+2. Back on the queue, type a note in **Note** if it helps, such as "Cash withdrawn for the coffee
    ceremony, receipt attached".
 3. Click **Reviewed**.
 

@@ -143,7 +143,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
             {hidden("undo")}
             <div className="min-w-[200px] flex-1">
               <label className="sr-only" htmlFor={`undo-${line.id}`}>Why undo</label>
-              <input className="field" id={`undo-${line.id}`} name="reason" placeholder={line.status === "categorised" ? "Why (the entry is reversed)" : "Why (optional)"} maxLength={300} />
+              <input className="field" id={`undo-${line.id}`} name="reason" placeholder={line.status === "categorised" ? "Why (the entry is reversed)" : "Why"} maxLength={300} />
             </div>
             <button type="submit" className="btn" disabled={pending}>Undo</button>
           </ActionForm>

@@ -20,7 +20,7 @@ each a fixed number of the product's own unit: a carton of 12, a 25 kg sack.
 1. Open the product and its **Units** tab. It shows *Counted in …* with the units it has.
 2. In **Unit**, type the name, such as *Carton*.
 3. In **… in one**, type how many of the product's own unit are in one, such as *12*.
-4. If the carton has its own barcode, type it in **Its barcode (optional)**.
+4. If the carton has its own barcode, type it in **Its barcode**.
 5. Click **Add unit**.
 
 On invoices, bills and orders you can then choose the unit on each line. A line of 2 cartons moves 24 of the product's

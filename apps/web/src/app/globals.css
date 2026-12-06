@@ -268,17 +268,3 @@ fieldset {
   left: 0;
 }
 
-/* Required fields: an asterisk after the label; in a form with required fields, the others say "(optional)".
-   Set by components/LiveValidation.tsx from each field's own `required`. The asterisk is not read out: the field
-   itself says it is required. */
-label[data-req]::after {
-  content: " *";
-  content: " *" / "";
-  color: var(--color-bad);
-  font-weight: 700;
-}
-label[data-opt]::after {
-  content: " (optional)";
-  color: var(--color-muted);
-  font-weight: 500;
-}
