@@ -98,6 +98,8 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/journal-entries' => 'journals.create',
         'POST api/v1/journal-entries/reclassify' => 'journals.create',
         'GET api/v1/journal-entries/{entry}' => 'accounting.view',
+        'PUT api/v1/journal-entries/{entry}' => 'journals.create',
+        'GET api/v1/journal-entries/reference' => 'accounting.view',
         'GET api/v1/journal-entries/{entry}/history' => 'accounting.view',
         'GET api/v1/journal-entries/review' => 'accounting.view',
         'POST api/v1/journal-entries/{entry}/review' => 'journals.review',

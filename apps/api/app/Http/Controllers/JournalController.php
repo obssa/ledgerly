@@ -174,7 +174,8 @@ final class JournalController extends Controller
         if ($taken === null) {
             return response()->json(['free' => true, 'next' => $next, 'message' => null, 'suggestion' => null]);
         }
-        $suggestion = $this->following($typed) ?? $next;
+        // Counting on from the number as it was written ("JE-0041", not the "je-0041" typed).
+        $suggestion = $this->following((string) $taken->reference) ?? $next;
 
         return response()->json(['free' => false, 'next' => $next, 'suggestion' => $suggestion,
             'message' => "Journal no. {$typed} is already used by entry #{$taken->number} of {$taken->entry_date}." . ($suggestion ? " Use {$suggestion}?" : '')]);
@@ -186,7 +187,7 @@ final class JournalController extends Controller
         return DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'source_type' => 'manual', 'status' => 'posted'])
             ->where(DB::raw('lower(reference)'), mb_strtolower($reference))   // a fixed expression; the number is a bound value
             ->when($except !== null, fn ($q) => $q->where('id', '!=', $except))
-            ->first(['id', 'number', 'entry_date']);
+            ->first(['id', 'number', 'entry_date', 'reference']);
     }
 
     /** A number given for a journal, trimmed (empty is none), refused when another standing journal has it. */
@@ -197,7 +198,7 @@ final class JournalController extends Controller
             return null;
         }
         if (($taken = $this->taken($reference, $except)) !== null) {
-            $suggestion = $this->following($reference) ?? $this->nextReference();
+            $suggestion = $this->following((string) $taken->reference) ?? $this->nextReference();
             throw ValidationException::withMessages(['reference' => ["Journal no. {$reference} is already used by entry #{$taken->number}." . ($suggestion ? " Use {$suggestion}?" : '')]]);
         }
 
