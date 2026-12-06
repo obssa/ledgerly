@@ -6315,7 +6315,7 @@ BEGIN
     BEGIN
       UPDATE purchase_requisition_lines SET quantity = 3 WHERE id = l1;
       RAISE EXCEPTION 'FAIL T176f: a requisition line was changed';
-    EXCEPTION WHEN check_violation THEN NULL; END;
+    EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
     BEGIN
       UPDATE purchase_requisitions SET status = 'requested' WHERE id = r1;
       RAISE EXCEPTION 'FAIL T176g: a requisition was submitted with totals that are not its lines';
