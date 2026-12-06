@@ -6271,6 +6271,106 @@ BEGIN
   RAISE NOTICE 'PASS T154 budgets are of the company''s income and expense accounts, one amount per period, kept to their year and subdivision';
 END $$;
 
+-- T176: purchase requisitions as a purchase document (132). A requisition starts as a draft (or, as before 132, a
+-- request carrying its lines) and is numbered; while a draft only its requester changes it and adds or removes lines,
+-- which name only the company's accounts; a line is never changed; it is submitted with a line or more and totals that
+-- are its lines'; then nothing it asked for changes and no line is added or removed; its number never changes; it moves
+-- only forward; another company sees neither it nor its lines. Rolled back.
+DO $$
+DECLARE
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  acc constant uuid := '00000000-0000-0000-0000-000000000a40';
+  r1  constant uuid := '00000000-0000-0000-0000-000000000f76';
+  r2  constant uuid := '00000000-0000-0000-0000-000000000f77';
+  l1  constant uuid := '00000000-0000-0000-0000-000000000f78';
+  num text;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', f1::text, true);
+    BEGIN
+      INSERT INTO purchase_requisitions (company_id, requested_by, reason) VALUES (app_company_id(), f1, 'For the office');
+      RAISE EXCEPTION 'FAIL T176a: a request was made without its lines';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO purchase_requisitions (company_id, requested_by, reason, status) VALUES (app_company_id(), f1, 'For the office', 'approved');
+      RAISE EXCEPTION 'FAIL T176b: a requisition started approved';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO purchase_requisitions (id, company_id, requested_by, reason, status) VALUES (r1, app_company_id(), f1, 'For the office', 'draft');
+    SELECT number INTO num FROM purchase_requisitions WHERE id = r1;
+    IF num IS NULL OR num !~ '^PR-[0-9]{4,}$' THEN
+      RAISE EXCEPTION 'FAIL T176c: a requisition was not numbered (%)', num;
+    END IF;
+    UPDATE purchase_requisitions SET reason = 'For the front office', notes = 'Blue ones' WHERE id = r1;   -- a draft changes
+    BEGIN
+      UPDATE purchase_requisitions SET status = 'requested' WHERE id = r1;
+      RAISE EXCEPTION 'FAIL T176d: a requisition was submitted with no line';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO purchase_requisition_lines (company_id, requisition_id, line_no, account_id, description, quantity, unit_price, line_subtotal)
+      VALUES (app_company_id(), r1, 1, '00000000-0000-0000-0000-000000000b11', 'Paper', 2, 50, 100);
+      RAISE EXCEPTION 'FAIL T176e: a line named another company''s account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO purchase_requisition_lines (id, company_id, requisition_id, line_no, account_id, description, quantity, unit_price, line_subtotal)
+    VALUES (l1, app_company_id(), r1, 1, acc, 'Paper', 2, 50, 100);
+    BEGIN
+      UPDATE purchase_requisition_lines SET quantity = 3 WHERE id = l1;
+      RAISE EXCEPTION 'FAIL T176f: a requisition line was changed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE purchase_requisitions SET status = 'requested' WHERE id = r1;
+      RAISE EXCEPTION 'FAIL T176g: a requisition was submitted with totals that are not its lines';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM set_config('app.user_id', '00000000-0000-0000-0000-0000000000c2', true);
+    BEGIN
+      UPDATE purchase_requisitions SET reason = 'Something else' WHERE id = r1;
+      RAISE EXCEPTION 'FAIL T176h: someone other than the requester changed a draft';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      DELETE FROM purchase_requisition_lines WHERE id = l1;
+      RAISE EXCEPTION 'FAIL T176i: someone other than the requester removed a draft''s line';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM set_config('app.user_id', f1::text, true);
+    BEGIN
+      UPDATE purchase_requisitions SET status = 'approved', decided_by = f1, decided_at = now() WHERE id = r1;
+      RAISE EXCEPTION 'FAIL T176j: a draft was approved';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE purchase_requisitions SET subtotal = 100, total = 100, status = 'requested' WHERE id = r1;
+    BEGIN
+      UPDATE purchase_requisitions SET notes = 'Red ones' WHERE id = r1;
+      RAISE EXCEPTION 'FAIL T176k: a submitted requisition was changed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO purchase_requisition_lines (company_id, requisition_id, line_no, account_id, description, quantity, unit_price, line_subtotal)
+      VALUES (app_company_id(), r1, 2, acc, 'Pens', 1, 10, 10);
+      RAISE EXCEPTION 'FAIL T176l: a line was added to a submitted requisition';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      DELETE FROM purchase_requisition_lines WHERE id = l1;
+      RAISE EXCEPTION 'FAIL T176m: a line was removed from a submitted requisition';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE purchase_requisitions SET number = 'PR-9999' WHERE id = r1;
+      RAISE EXCEPTION 'FAIL T176n: a requisition''s number changed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO purchase_requisitions (id, company_id, requested_by, reason, status) VALUES (r2, app_company_id(), f1, 'Not needed', 'draft');
+    UPDATE purchase_requisitions SET status = 'withdrawn' WHERE id = r2;   -- a draft is withdrawn by its requester
+    BEGIN
+      UPDATE purchase_requisitions SET status = 'draft' WHERE id = r2;
+      RAISE EXCEPTION 'FAIL T176o: a withdrawn requisition went back to draft';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+    IF EXISTS (SELECT 1 FROM purchase_requisitions WHERE id = r1) OR EXISTS (SELECT 1 FROM purchase_requisition_lines WHERE id = l1) THEN
+      RAISE EXCEPTION 'FAIL T176p: company B saw company A''s requisition or its lines';
+    END IF;
+    RAISE EXCEPTION 'T176 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T176 done' THEN RAISE; END IF;
+  END;
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+  RAISE NOTICE 'PASS T176 a requisition is a numbered draft its requester completes, then kept as submitted, with its lines';
+END $$;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it, and both amounts due move back. A reversal is never changed or removed, a credit note's application is never

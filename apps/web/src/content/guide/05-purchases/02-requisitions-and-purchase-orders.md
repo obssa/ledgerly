@@ -3,9 +3,9 @@ title: Requisitions and purchase orders
 summary: Ask for something to be bought, get it approved, order it from a supplier and follow what is still to come.
 ---
 
-A **requisition** is a request from someone on your team: "we need takeaway cups for the Hawassa shop". Someone who
-approves bills decides on it, and an approved request becomes a **purchase order**: the order you send to the
-supplier, with quantities and prices. Neither of them posts anything to your books. The books change only when the
+A **requisition** is a request from someone on your team: "we need takeaway cups for the Hawassa shop". It is written
+like a purchase order, with its own number, lines, tax and totals. Someone who approves bills decides on it, and an
+approved requisition becomes a **purchase order**: the order you send to the supplier, each line as it was asked for. Neither of them posts anything to your books. The books change only when the
 goods arrive on a [goods received note](guide:purchases/goods-received) or when the supplier's
 [bill](guide:purchases/bills) is approved.
 
@@ -13,29 +13,40 @@ You do not have to use requisitions. Many businesses start straight from a purch
 
 ## Ask for something to be bought
 
-Anyone who works in the company can make a request, whatever their role (viewers cannot).
+Anyone who works in the company can make a requisition, whatever their role (viewers cannot).
 
-1. Go to **Purchases › Requisitions** and click **+ New request**.
+1. Go to **Purchases › Requisitions** and click **+ New requisition**.
 2. In **What it is for**, say why it is needed, for example "Takeaway cups for the Hawassa shop".
 3. In **Needed by**, pick the date you need it, if there is one.
-4. On each line, fill in **What**, **How many** and, if you know it, **About, each**: the price you expect.
-   Click **+ Another line** for more lines (up to 30). Lines with no description are left out.
-5. Click **Submit request**. The request opens with the status **Waiting for a decision**.
+4. Choose the **Supplier** if you know one. Leave it empty otherwise: whoever orders it chooses.
+5. The **Requisition no.** is the next in the sequence. If your company allows its own numbers, you can type another.
+6. Choose the **Currency** and whether **Amounts are** **Exclusive of tax**, **Inclusive of tax** or **Out of scope of tax**.
+7. Add lines, as on a purchase order. Under **Category details**, choose what it is bought as (an expense, a fixed
+   asset or a prepayment account) and type the amount you expect. Under **Item details**, choose a product or service,
+   the **Qty** and the **Rate** you expect. Pick the **Tax** on each line, and a class, project or location if your
+   company tracks them.
+8. Click **Save draft** to finish it later, or **Submit for approval**.
+
+A draft is yours alone: nobody else sees it, and you can open it and click **Edit draft** as often as you like. When it
+is ready, click **Submit for approval** on its page. Once submitted it stays as you asked for it.
 
 ![The list of purchase requisitions](shot:purchases-requisitions-list)
 
-On the list you see your own requests. Someone who approves or orders sees everyone's. Each request shows its **Date**,
-**Requested by**, **Description**, **Needed by** and **Status**.
+On the list you see your own requisitions. Someone who approves or orders sees everyone's once they are submitted. Each
+shows its **Date**, **No.**, **Requested by**, **What it is for**, **Supplier**, **Needed by**, **Total** and **Status**.
+
+Click **Print or save as PDF** on a requisition to print it, or keep it as a PDF.
 
 | Status | What it means |
 | --- | --- |
-| **Waiting for a decision** | Sent; nobody has approved or rejected it yet. |
+| **Draft** | Saved, not submitted. Only the person who wrote it sees it and can change it. |
+| **Waiting for a decision** | Submitted; nobody has approved or rejected it yet. |
 | **Approved, to order** | Approved; someone who enters bills can now turn it into a purchase order. |
 | **Ordered** | A purchase order was made from it. The request links to the order. |
 | **Rejected** | Turned down, with the reason given. |
 | **Withdrawn** | The person who asked took it back. |
 
-While a request is waiting, the person who made it can click **Withdraw the request**.
+While a requisition is a draft or waiting for a decision, the person who made it can withdraw it.
 
 ## Approve or reject a request
 
@@ -48,13 +59,19 @@ While a request is waiting, the person who made it can click **Withdraw the requ
 > You never decide on your own request: it waits for someone else who approves bills. If you made it, the page says
 > "Waiting for someone who approves bills."
 
-## Turn an approved request into a purchase order
+## Turn an approved requisition into a purchase order
 
-1. Open the approved request.
-2. In the **Order it** panel, choose the **Supplier**.
-3. In **Bought as**, choose the account the purchase goes to, for example 6800 Office supplies.
-4. Check **Price each** for every line. Empty, it takes the estimate from the request.
-5. Click **Make the purchase order**. A draft purchase order opens, for you to check and send. Nothing posts.
+1. Open the approved requisition.
+2. In the **Order it** panel, check the **Supplier**. It is the one on the requisition; choose another if you like.
+3. Check **Price each** for every line. Empty, it takes the price on the requisition.
+4. Click **Make the purchase order**. A draft purchase order opens, for you to check and send. Nothing posts.
+
+The order keeps what the requisition asked for: each line's account, tax, project, class and location, the currency,
+whether amounts include tax, and the **Needed by** date as its expected date.
+
+> [!NOTE]
+> A requisition made before requisitions had accounts on their lines asks for one more thing: in **Bought as**, choose
+> the account its lines go to, for example 6800 Office supplies.
 
 ![A purchase requisition with what was asked for and what can be done with it next](shot:purchases-requisition-detail)
 

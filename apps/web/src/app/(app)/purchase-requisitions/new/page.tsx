@@ -1,15 +1,18 @@
-import { Card, PageTitle } from "@/components/ui";
-import { NewRequisition } from "../RequisitionForms";
+import { redirect } from "next/navigation";
+import { PageTitle, Pill } from "@/components/ui";
+import { getRequisitionOptions } from "@/lib/data";
+import { InvoiceForm } from "../../invoices/new/InvoiceForm";
 
-export const metadata = { title: "New purchase request" };
+export const metadata = { title: "New purchase requisition" };
 
-export default function NewRequisitionPage() {
+/** A new requisition (132): the purchase form, with what it is for and when it is needed; saved as a draft or submitted. */
+export default async function NewRequisitionPage() {
+  const options = await getRequisitionOptions();
+  if (!options) redirect("/no-access");
   return (
     <>
-      <PageTitle title="New purchase request" />
-      <Card className="max-w-[900px]" label="New requisition">
-        <NewRequisition />
-      </Card>
+      <PageTitle crumbs="New" title={<>New purchase requisition <Pill>Draft</Pill></>} />
+      <InvoiceForm options={options} kind="purchase_requisition" />
     </>
   );
 }

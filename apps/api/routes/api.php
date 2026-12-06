@@ -466,7 +466,10 @@ Route::prefix('v1')->group(function () {
             Route::get('payments-made/bank-file', [PaymentMadeController::class, 'bankFile']);   // Module 3: the bank payment file
             Route::get('purchase-requisitions', [PurchaseRequisitionController::class, 'index']);   // 084
             Route::post('purchase-requisitions', [PurchaseRequisitionController::class, 'store']);
+            Route::get('purchase-requisitions/options', [PurchaseRequisitionController::class, 'options']);   // 132: the form, for anyone who may ask
             Route::get('purchase-requisitions/{purchaseRequisition}', [PurchaseRequisitionController::class, 'show'])->whereUuid('purchaseRequisition');
+            Route::put('purchase-requisitions/{purchaseRequisition}', [PurchaseRequisitionController::class, 'update'])->whereUuid('purchaseRequisition');
+            Route::post('purchase-requisitions/{purchaseRequisition}/submit', [PurchaseRequisitionController::class, 'submit'])->whereUuid('purchaseRequisition');
             Route::post('purchase-requisitions/{purchaseRequisition}/approve', [PurchaseRequisitionController::class, 'approve'])->whereUuid('purchaseRequisition');
             Route::post('purchase-requisitions/{purchaseRequisition}/reject', [PurchaseRequisitionController::class, 'reject'])->whereUuid('purchaseRequisition');
             Route::post('purchase-requisitions/{purchaseRequisition}/withdraw', [PurchaseRequisitionController::class, 'withdraw'])->whereUuid('purchaseRequisition');

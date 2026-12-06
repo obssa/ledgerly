@@ -4,9 +4,10 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 
-/* Server Functions behind purchase requisitions (084). The API checks who may ask, decide and order. */
+/* Server Functions behind purchase requisitions (084, 132). The API checks who may ask, decide and order, and works out every amount. */
 
 async function context(): Promise<{ token: string; companyId: string }> {
   const { token, companyId } = await getSession();
@@ -22,25 +23,45 @@ function refusal(error: unknown): FormState {
 }
 
 const amount = (v: string | undefined) => (v ?? "").replace(/[,\s]/g, "");
+const pageOf = (id: string) => `/purchase-requisitions/${encodeURIComponent(id)}`;
 
-/** Rows `desc.N`, `qty.N`, `price.N`; a row without a description is left out. */
-export async function requestPurchase(_: FormState | undefined, form: FormData): Promise<FormState> {
+/**
+ * Saves a requisition from the purchase form (new, or the draft being edited); with intent=submit it goes for approval
+ * too. What it is for (reason) and when it is needed (needed_by) are its own; the rest is a purchase document's.
+ */
+export async function saveRequisition(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  const lines: Record<string, string>[] = [];
-  for (let i = 0; i < 30; i++) {
-    const description = text(form, `desc.${i}`);
-    if (!description) continue;
-    const price = amount(text(form, `price.${i}`));
-    lines.push({ description, quantity: amount(text(form, `qty.${i}`)) || "1", ...(price ? { estimated_price: price } : {}) });
-  }
-  if (lines.length === 0) return { error: "Say what is to be bought." };
+  const existing = text(form, "id");
+  const doc = invoiceBody(form);
+  const body: Record<string, unknown> = {
+    reason: text(form, "reason") ?? "",
+    needed_by: text(form, "needed_by") || null,
+    contact_id: doc.contact_id || null,
+    currency: doc.currency,
+    prices_include_tax: doc.prices_include_tax,
+    lines: doc.lines,
+    submit: form.get("intent") === "submit",
+  };
+  for (const name of ["tax_mode", "fx_rate", "notes", "number", "class_id", "location_id"]) if (doc[name] !== undefined) body[name] = doc[name];
   let id: string;
   try {
-    id = (await ledgerly.createRequisition({ reason: text(form, "reason") ?? "", needed_by: text(form, "needed_by") || null, lines }, ctx)).id;
+    id = (existing ? await ledgerly.updateRequisition(existing, body, ctx) : await ledgerly.createRequisition(body, ctx)).id;
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/purchase-requisitions/${encodeURIComponent(id)}`);
+  redirect(pageOf(id));
+}
+
+/** A draft sent for approval from its page. */
+export async function submitRequisition(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    await ledgerly.submitRequisition(text(form, "id") ?? "", ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: "Submitted for approval." };
 }
 
 export async function decideRequisition(_: FormState | undefined, form: FormData): Promise<FormState> {
@@ -74,7 +95,7 @@ export async function orderRequisition(_: FormState | undefined, form: FormData)
   let orderId: string | null;
   try {
     orderId = (await ledgerly.orderRequisition(text(form, "id") ?? "", {
-      contact_id: text(form, "contact_id") ?? "", account_id: text(form, "account_id") ?? "", prices,
+      contact_id: text(form, "contact_id") || null, account_id: text(form, "account_id") || null, prices,
     }, ctx)).purchase_order_id;
   } catch (error) {
     return refusal(error);
