@@ -85,6 +85,34 @@ final class ReportService
      */
     private function tbRows(array $found, string $rows): array
     {
+        $keep = $this->listed($found, $rows);
+
+        $out = [];
+        foreach ($found as $r) {
+            if (! isset($keep[$r->account_id])) {
+                continue;
+            }
+            $out[] = [
+                'account_id' => $r->account_id, 'code' => $r->code, 'name' => $r->name, 'type' => $r->type,
+                // A parent that is not listed (the chart allows none, but a row must never point nowhere) is left out.
+                'parent_id' => $r->parent_id !== null && isset($keep[$r->parent_id]) ? $r->parent_id : null,
+                'debit' => $r->debit, 'credit' => $r->credit, 'has_activity' => (bool) $r->has_activity,
+                'currency' => $r->currency, 'foreign_balance' => $r->foreign_balance,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The accounts a report lists for its `rows` choice (each found row has account_id, parent_id, is_active,
+     * has_activity and has_balance), with every parent of one listed.
+     *
+     * @param  list<object>  $found
+     * @return array<string, true>
+     */
+    private function listed(array $found, string $rows): array
+    {
         $byId = [];
         foreach ($found as $r) {
             $byId[$r->account_id] = $r;
@@ -106,21 +134,7 @@ final class ReportService
             }
         }
 
-        $out = [];
-        foreach ($found as $r) {
-            if (! isset($keep[$r->account_id])) {
-                continue;
-            }
-            $out[] = [
-                'account_id' => $r->account_id, 'code' => $r->code, 'name' => $r->name, 'type' => $r->type,
-                // A parent that is not listed (the chart allows none, but a row must never point nowhere) is left out.
-                'parent_id' => $r->parent_id !== null && isset($keep[$r->parent_id]) ? $r->parent_id : null,
-                'debit' => $r->debit, 'credit' => $r->credit, 'has_activity' => (bool) $r->has_activity,
-                'currency' => $r->currency, 'foreign_balance' => $r->foreign_balance,
-            ];
-        }
-
-        return $out;
+        return $keep;
     }
 
     /**
@@ -204,45 +218,65 @@ final class ReportService
     }
 
     /**
-     * Balance sheet as at a date, with the accounting equation checked.
+     * The balance sheet at a date. `sections` lists the asset, liability and equity accounts with a balance, flat (the
+     * notes pack reads it). `accounts` lists the accounts the `rows` choice asks for (see trialBalance), each with its
+     * parent and its group, and `layout` the groups in order (config/balance_sheet.php): the page and its files put
+     * each account under its group and its parent. `equation` checks Assets = Liabilities + Equity, the profit not yet
+     * closed to retained earnings counted in equity.
      *
-     * @return array{sections: array<string, list<array{code: string, name: string, amount: string}>>, equation: array<string, mixed>}
+     * @return array{sections: array<string, list<array<string, mixed>>>, accounts: list<array<string, mixed>>, layout: list<array<string, mixed>>, equation: array<string, mixed>, filtered: bool}
      */
-    public function balanceSheet(string $companyId, string $currency, string $asOf, array $dims = []): array
+    public function balanceSheet(string $companyId, string $currency, string $asOf, array $dims = [], string $rows = 'non_zero'): array
     {
+        if (! in_array($rows, self::TB_ROWS, true)) {
+            throw new \InvalidArgumentException('rows');
+        }
         // Each account's balance in its natural sign: assets debit-positive, the rest credit-positive.
         [$and, $bind] = DimensionFilter::sql($dims);
+        $natural = "CASE WHEN a.type IN ('asset', 'expense') THEN 1 ELSE -1 END";
         // The filter by class or location: only the lines that carry it (the equation may then not hold).
-        $rows = $dims !== [] ? DB::select(<<<SQL
-            SELECT a.code, a.name, a.type,
-                   (CASE WHEN a.type IN ('asset', 'expense') THEN sum(l.debit) - sum(l.credit) ELSE sum(l.credit) - sum(l.debit) END)::numeric(20,2)::text AS amount,
+        $found = $dims !== [] ? DB::select(<<<SQL
+            SELECT a.id AS account_id, a.code, a.name, a.type, a.subtype, a.system_key, a.parent_id, a.is_active,
+                   ({$natural} * (coalesce(t.debit, 0) - coalesce(t.credit, 0)))::numeric(20,2)::text AS amount,
+                   (t.account_id IS NOT NULL) AS has_activity,
+                   (coalesce(t.debit, 0) <> coalesce(t.credit, 0)) AS has_balance,
                    CASE WHEN a.currency <> ? THEN a.currency END AS currency,
-                   CASE WHEN a.currency <> ? THEN (CASE WHEN a.type IN ('asset', 'expense') THEN 1 ELSE -1 END * sum(l.amount_txn))::numeric(20,2)::text END AS foreign_balance
-              FROM journal_lines l
-              JOIN accounts a ON a.company_id = l.company_id AND a.id = l.account_id
-             WHERE l.company_id = ?::uuid AND l.entry_date <= ?::date{$and}
-             GROUP BY a.code, a.name, a.type, a.currency
+                   CASE WHEN a.currency <> ? THEN ({$natural} * coalesce(t.amount_txn, 0))::numeric(20,2)::text END AS foreign_balance
+              FROM accounts a
+              LEFT JOIN (SELECT l.account_id, sum(l.debit) AS debit, sum(l.credit) AS credit, sum(l.amount_txn) AS amount_txn
+                           FROM journal_lines l
+                          WHERE l.company_id = ?::uuid AND l.entry_date <= ?::date{$and}
+                          GROUP BY l.account_id) t ON t.account_id = a.id
+             WHERE a.company_id = ?::uuid
              ORDER BY a.code
-            SQL, [$currency, $currency, $companyId, $asOf, ...$bind]) : DB::select(<<<'SQL'
-            SELECT a.code, a.name, a.type,
-                   (CASE WHEN a.type IN ('asset', 'expense') THEN t.debit - t.credit ELSE t.credit - t.debit END)::numeric(20,2)::text AS amount,
+            SQL, [$currency, $currency, $companyId, $asOf, ...$bind, $companyId]) : DB::select(<<<SQL
+            SELECT a.id AS account_id, a.code, a.name, a.type, a.subtype, a.system_key, a.parent_id, a.is_active,
+                   ({$natural} * (coalesce(t.debit, 0) - coalesce(t.credit, 0)))::numeric(20,2)::text AS amount,
+                   (t.account_id IS NOT NULL) AS has_activity,
+                   (coalesce(t.debit, 0) <> coalesce(t.credit, 0)) AS has_balance,
                    CASE WHEN a.currency <> ? THEN a.currency END AS currency,
-                   CASE WHEN a.currency <> ? THEN (SELECT (CASE WHEN a.type IN ('asset', 'expense') THEN 1 ELSE -1 END * coalesce(sum(l.amount_txn), 0))::numeric(20,2)::text
+                   CASE WHEN a.currency <> ? THEN (SELECT ({$natural} * coalesce(sum(l.amount_txn), 0))::numeric(20,2)::text
                      FROM journal_lines l WHERE l.company_id = a.company_id AND l.account_id = a.id AND l.entry_date <= ?::date) END AS foreign_balance
-              FROM trial_balance(?::uuid, ?::date) t
-              JOIN accounts a ON a.id = t.account_id
+              FROM accounts a
+              LEFT JOIN trial_balance(?::uuid, ?::date) t ON t.account_id = a.id
+             WHERE a.company_id = ?::uuid
              ORDER BY a.code
-            SQL, [$currency, $currency, $asOf, $companyId, $asOf]);
+            SQL, [$currency, $currency, $asOf, $companyId, $asOf, $companyId]);
 
         $sections = ['assets' => [], 'liabilities' => [], 'equity' => []];
         $sum = ['asset' => Money::zero($currency), 'liability' => Money::zero($currency), 'equity' => Money::zero($currency), 'income' => Money::zero($currency), 'expense' => Money::zero($currency)];
+        $sheet = [];
 
-        foreach ($rows as $row) {
+        foreach ($found as $row) {
             $amount = Money::of($row->amount, $currency);
             $sum[$row->type] = $sum[$row->type]->plus($amount);
 
             $key = match ($row->type) { 'asset' => 'assets', 'liability' => 'liabilities', 'equity' => 'equity', default => null };
-            if ($key !== null && ! $amount->isZero()) {
+            if ($key === null) {
+                continue;
+            }
+            $sheet[] = $row;
+            if (! $amount->isZero()) {
                 $sections[$key][] = ['code' => $row->code, 'name' => $row->name, 'amount' => $amount->toDecimalString(),
                     // An account kept in another currency: its balance in that currency too (foreign balance).
                     ...($row->currency !== null ? ['currency' => $row->currency, 'foreign_balance' => $row->foreign_balance] : [])];
@@ -250,8 +284,97 @@ final class ReportService
         }
 
         $equation = new AccountingEquation($sum['asset'], $sum['liability'], $sum['equity'], $sum['income']->minus($sum['expense']));
+        $layout = (array) config('balance_sheet.layout');
 
-        return ['sections' => $sections, 'equation' => $equation->toArray(), 'filtered' => $dims !== []];
+        return ['sections' => $sections, 'accounts' => $this->sheetAccounts($sheet, $rows, $layout), 'layout' => self::layoutOut($layout),
+            'equation' => $equation->toArray(), 'filtered' => $dims !== []];
+    }
+
+    /**
+     * The balance sheet's accounts for the `rows` choice, each in the group of its top parent.
+     *
+     * @param  list<object>  $sheet
+     * @param  list<array<string, mixed>>  $layout
+     * @return list<array<string, mixed>>
+     */
+    private function sheetAccounts(array $sheet, string $rows, array $layout): array
+    {
+        $keep = $this->listed($sheet, $rows);
+        $byId = [];
+        foreach ($sheet as $r) {
+            $byId[$r->account_id] = $r;
+        }
+        $out = [];
+        foreach ($sheet as $r) {
+            if (! isset($keep[$r->account_id])) {
+                continue;
+            }
+            $top = $r;
+            for ($n = 0; $top->parent_id !== null && isset($byId[$top->parent_id]) && $n < 20; $n++) {
+                $top = $byId[$top->parent_id];
+            }
+            $out[] = [
+                'account_id' => $r->account_id, 'code' => $r->code, 'name' => $r->name, 'type' => $r->type,
+                'parent_id' => $r->parent_id !== null && isset($keep[$r->parent_id]) ? $r->parent_id : null,
+                'group' => self::groupOf($top, $layout), 'amount' => $r->amount, 'has_activity' => (bool) $r->has_activity,
+                ...($r->currency !== null ? ['currency' => $r->currency, 'foreign_balance' => $r->foreign_balance] : []),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The group an account goes in: the first group of its type naming its system key, else its kind, else the type's
+     * default group.
+     *
+     * @param  list<array<string, mixed>>  $layout
+     */
+    public static function groupOf(object $account, array $layout): string
+    {
+        $leaves = [];
+        $walk = function (array $nodes) use (&$walk, &$leaves) {
+            foreach ($nodes as $g) {
+                if (isset($g['children'])) {
+                    $walk($g['children']);
+                } else {
+                    $leaves[] = $g;
+                }
+            }
+        };
+        foreach ($layout as $section) {
+            if (($section['type'] ?? null) === $account->type) {
+                $walk([$section]);
+            }
+        }
+        foreach ($leaves as $g) {
+            if ($account->system_key !== null && in_array($account->system_key, $g['system_keys'] ?? [], true)) {
+                return $g['key'];
+            }
+        }
+        foreach ($leaves as $g) {
+            if ($account->subtype !== null && in_array($account->subtype, $g['subtypes'] ?? [], true)) {
+                return $g['key'];
+            }
+        }
+        foreach ($leaves as $g) {
+            if ($g['default'] ?? false) {
+                return $g['key'];
+            }
+        }
+
+        return $leaves[0]['key'] ?? (string) $account->type;
+    }
+
+    /**
+     * The groups as the page needs them: key, label and the groups under each.
+     *
+     * @param  list<array<string, mixed>>  $layout
+     * @return list<array{key: string, label: string, children: list<array<string, mixed>>}>
+     */
+    private static function layoutOut(array $layout): array
+    {
+        return array_map(fn (array $g) => ['key' => $g['key'], 'label' => $g['label'], 'children' => self::layoutOut($g['children'] ?? [])], $layout);
     }
 
     /**

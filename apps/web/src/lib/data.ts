@@ -1863,7 +1863,8 @@ async function statement<T>(call: (ctx: { token: string; companyId: string }) =>
   }
 }
 
-export const getBalanceSheet = (asOf: string, dims: Dims = {}): Promise<BalanceSheet | null> => statement((ctx) => ledgerly.balanceSheet(asOf, ctx, dims));
+export const getBalanceSheet = (asOf: string, dims: Dims = {}, rows?: "all" | "active" | "non_zero"): Promise<BalanceSheet | null> =>
+  statement((ctx) => ledgerly.balanceSheet(asOf, ctx, dims, rows));
 export const getCashFlow = (q: { from: string; to: string } & Dims): Promise<CashFlowStatement | null> => statement((ctx) => ledgerly.cashFlow(q, ctx));
 
 /** The active classes and locations a report may be filtered by (Filter); none in the demo. */

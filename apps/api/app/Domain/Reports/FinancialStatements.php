@@ -350,7 +350,9 @@ final class FinancialStatements
         $balances = $this->movements($companyId, null, $to);
         $sum = fn (callable $pick, bool $creditPositive = false) => array_reduce($balances, fn (BigDecimal $t, object $a) => $pick($a)
             ? $t->plus($creditPositive ? BigDecimal::of($a->amount)->negated() : $a->amount) : $t, BigDecimal::zero());
-        $currentAssets = $sum(fn ($a) => $a->type === 'asset' && $a->subtype !== 'fixed_asset' && ! self::isDepreciation($a));
+        // Current assets as the balance sheet groups them (config/balance_sheet.php): not fixed assets, their
+        // depreciation, or deposits held long-term (Other assets).
+        $currentAssets = $sum(fn ($a) => $a->type === 'asset' && ! in_array($a->subtype, ['fixed_asset', 'deposit'], true) && ! self::isDepreciation($a));
         $inventory = $sum(fn ($a) => $a->type === 'asset' && $a->subtype === 'inventory');
         $cash = $sum(fn ($a) => self::isCash($a));
         $receivables = $sum(fn ($a) => $a->system_key === 'accounts_receivable');

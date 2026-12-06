@@ -5,7 +5,7 @@ import { DISPLAY_BY, columnsRequest, percentOf, pickBasis, pickDisplayBy } from 
 import type { Calendar } from "./periods";
 import { formatDate, pickDateFormat } from "./dates";
 import { perUnit } from "./decimal";
-import { pickAsOfComparisons, pickDiff, pickRangeComparisons, periodColumnLabel } from "./compare";
+import { pickAsOfComparisons, pickDiff, pickRangeComparisons, periodColumnLabel, type Line } from "./compare";
 import { balanceSheetLines, cashFlowLines, directCashFlowLines, lineCells, profitAndLossLines } from "./compareLines";
 import { pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "./trialTree";
 import { measureLines } from "./compareLinesMeasure";
@@ -142,11 +142,12 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const asOf = p.as_of ?? p.to ?? "";
       const cmp = pickAsOfComparisons(p.cq ?? {}, asOf, periodCtx(p));
       const diff = pickDiff(p.cq ?? {}, p.cq?.pct === "1" ? "pct" : "none");
-      const results = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => ledgerly.balanceSheet(d, ctx, dimsOf(p))));
-      // Show foreign currency: an account kept in another currency, its balance in that currency.
+      // The accounts the page listed (Rows), in their groups, folded as on the page, with or without codes.
+      const results = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => ledgerly.balanceSheet(d, ctx, dimsOf(p), pickTbRows(p.rows))));
+      // Show foreign currency: an account kept in another currency, its balance in that currency (on its own line, not a total).
       const foreign = new Map([...results[0].sections.assets, ...results[0].sections.liabilities, ...results[0].sections.equity].filter((r) => r.currency).map((r) => [r.code, r]));
-      const fx = p.cq?.fx === "1" ? { header: "Foreign balance", value: (l: { code?: string }) => { const f = l.code ? foreign.get(l.code) : undefined; return f ? `${f.currency} ${f.foreign_balance}` : ""; } } : undefined;
-      return { title: "balance-sheet", rows: lineCells(balanceSheetLines(results), [day(p, asOf), ...cmp.dates.map((d) => d.label)], diff, fx) };
+      const fx = p.cq?.fx === "1" ? { header: "Foreign balance", value: (l: Line) => { const f = l.code && l.kind === "row" && !l.subs ? foreign.get(l.code) : undefined; return f ? `${f.currency} ${f.foreign_balance}` : ""; } } : undefined;
+      return { title: "balance-sheet", rows: lineCells(balanceSheetLines(results, pickCollapse(p.collapse)), [day(p, asOf), ...cmp.dates.map((d) => d.label)], diff, fx, "Account", pickShowCodes(p.codes)) };
     }
     case "trial-balance": {
       // Each account's debit and credit at the date, and at each date compared with: the accounts the page listed,

@@ -57,9 +57,10 @@ export default async function CashFlowPage({ searchParams }: PageProps<"/reports
         <ReportsNav current="/reports/cash-flow" />
         {!first || !all ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label={direct ? "Cash flow statement, direct method" : "Cash flow statement"}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <ReportHeader title={direct ? "Cash flow statement (direct method)" : "Cash flow statement (indirect method)"} period={rangeLabel(period.picked, period.ctx)}
-                filters={[cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null, ...(direct ? [] : dimLabels)]} />
+            {/* The header across the whole card, the logo and names centred; the check under it. */}
+            <ReportHeader title={direct ? "Cash flow statement (direct method)" : "Cash flow statement (indirect method)"} period={rangeLabel(period.picked, period.ctx)}
+              filters={[cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null, ...(direct ? [] : dimLabels)]} />
+            <div className="mb-3 flex flex-wrap items-center justify-center gap-3">
               {!direct && <FilteredNote dims={dims} />}
               {first.balanced ? <Pill tone="good">Agrees with the cash accounts</Pill> : <Pill tone="bad">Does not agree with the cash accounts</Pill>}
             </div>
