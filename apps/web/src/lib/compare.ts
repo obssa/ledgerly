@@ -167,7 +167,18 @@ export function compareQuery(slots: Slot[], diff: Diff | null): Record<string, s
 
 export type LineKind = "heading" | "row" | "total" | "key" | "grand";
 /** One line of a statement: a section heading, an account, a total; a value per period (null: nothing there). */
-export interface Line { key: string; label: string; kind: LineKind; values: (string | null)[]; code?: string }
+export interface Line {
+  key: string; label: string; kind: LineKind; values: (string | null)[]; code?: string;
+  /** How far in it sits: under its group, or under its parent account (the balance sheet). */
+  depth?: number;
+  /** Shown though nil: the report was asked for every account. */
+  keep?: boolean;
+  /** A group or parent account that folds into one line: its key in `collapse`, and whether it is folded now. */
+  fold?: { key: string; folded: boolean };
+  /** Its amounts open the account's transactions; with `subs`, its sub-accounts' too (a parent's total). */
+  drill?: boolean;
+  subs?: boolean;
+}
 
 /**
  * Rows of the same section from N results, joined by `key` (an account's code), in the order they first appear (the
@@ -197,4 +208,4 @@ export function pctChange(values: (string | null)[]): string {
 }
 
 /** Whether a line shows: a heading always, an account or total when any period has something. */
-export const shows = (l: Line) => l.kind === "heading" || l.values.some((v) => v !== null && v !== "0.00") || l.kind === "grand" || l.kind === "key";
+export const shows = (l: Line) => l.kind === "heading" || l.keep === true || l.values.some((v) => v !== null && v !== "0.00") || l.kind === "grand" || l.kind === "key";
