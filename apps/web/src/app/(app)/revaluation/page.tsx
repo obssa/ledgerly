@@ -5,6 +5,7 @@ import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
 import { getRevaluationPreview, getRevaluations, getDatePrefs } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { drCr } from "@/lib/ledger";
 import { PostRevaluation } from "./PostRevaluation";
 
@@ -81,15 +82,15 @@ export default async function RevaluationPage({ searchParams }: PageProps<"/reva
             <h2 className="px-3 pt-2 text-[15px] font-bold">Revaluations</h2>
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">At</th><th scope="col">Rates</th><th scope="col">Entry</th><th scope="col">Reversed</th><th scope="col">By</th><th scope="col" className="!text-right">Net</th></tr></thead>
+                <thead><tr><th scope="col">At</th><th scope="col">Rates</th><th scope="col">Journal no.</th><th scope="col">Reversed</th><th scope="col">By</th><th scope="col" className="!text-right">Net</th></tr></thead>
                 <tbody>
                   {runs.data.length === 0 && <tr><td colSpan={6} className="text-muted">No revaluation yet.</td></tr>}
                   {runs.data.map((r) => (
                     <tr key={r.id}>
                       <td className="num"><Dt v={r.as_of} /></td>
                       <td className="num text-[13px]">{Object.entries(r.rates).map(([c, v]) => `${c} ${v}`).join(", ")}</td>
-                      <td className="num"><Link href={`/journal/${encodeURIComponent(r.entry.id)}`} className="hover:underline">#{r.entry.number}</Link></td>
-                      <td className="num"><Link href={`/journal/${encodeURIComponent(r.reversal.id)}`} className="hover:underline">#{r.reversal.number}</Link> on <Dt v={r.reversal.date} /></td>
+                      <td className="num"><Link href={`/journal/${encodeURIComponent(r.entry.id)}`} className="hover:underline">{entryLabel(r.entry)}</Link></td>
+                      <td className="num"><Link href={`/journal/${encodeURIComponent(r.reversal.id)}`} className="hover:underline">{entryLabel(r.reversal)}</Link> on <Dt v={r.reversal.date} /></td>
                       <td>{r.by ?? "—"}</td>
                       <td className="num text-right">{r.net.startsWith("-") ? `loss ${formatAmount(r.net.slice(1))}` : `gain ${formatAmount(r.net)}`}</td>
                     </tr>

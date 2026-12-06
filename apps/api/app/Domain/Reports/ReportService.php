@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Reports;
 
 use App\Domain\Audit\RecordHistory;
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -578,13 +579,14 @@ final class ReportService
         $truncated = $lines->count() > self::GL_MAX_LINES;
         $lines = $lines->take(self::GL_MAX_LINES);
         $changes = RecordHistory::lastChanges($companyId, $lines->map(fn ($l) => (string) ($l->document_id ?? $l->payment_id ?? $l->entry_id))->all());
+        $numbers = EntryNumbers::for($companyId, $lines->pluck('entry_id'));
         $lines = $lines->groupBy('account_id');
 
         $ids = collect([...$opening->keys(), ...$lines->keys(), ...($accountId ? [$accountId] : [])])->unique()->values();
         $accounts = DB::table('accounts')->where('company_id', $companyId)->whereIn('id', $ids->all())->orderBy('code')->get(['id', 'code', 'name', 'type', 'currency']);
 
         return [
-            'accounts' => $accounts->map(function ($a) use ($opening, $foreignOpening, $lines, $base, $changes) {
+            'accounts' => $accounts->map(function ($a) use ($opening, $foreignOpening, $lines, $base, $changes, $numbers) {
                 $balance = Money::of((string) ($opening[$a->id] ?? '0'), $base);
                 $start = $balance;
                 $debits = Money::zero($base);
@@ -592,7 +594,7 @@ final class ReportService
                 $foreign = $a->currency !== null && $a->currency !== $base;
                 $fx = Money::of((string) ($foreignOpening[$a->id] ?? '0'), $foreign ? $a->currency : $base);
                 $fxStart = $fx;
-                $rows = collect($lines[$a->id] ?? [])->map(function ($l) use (&$balance, &$debits, &$credits, &$fx, $foreign, $base, $changes) {
+                $rows = collect($lines[$a->id] ?? [])->map(function ($l) use (&$balance, &$debits, &$credits, &$fx, $foreign, $base, $changes, $numbers) {
                     $d = Money::of((string) $l->debit, $base);
                     $c = Money::of((string) $l->credit, $base);
                     $balance = $balance->plus($d)->minus($c);
@@ -602,7 +604,7 @@ final class ReportService
                         $fx = $fx->plus(Money::of((string) $l->amount_txn, $fx->currency));
                     }
 
-                    return [...$this->lineFields($l, $d, $c, $changes), 'balance' => $balance->toDecimalString(), ...($foreign ? ['foreign_balance' => $fx->toDecimalString()] : [])];
+                    return [...$this->lineFields($l, $d, $c, $changes, $numbers), 'balance' => $balance->toDecimalString(), ...($foreign ? ['foreign_balance' => $fx->toDecimalString()] : [])];
                 })->values()->all();
 
                 return ['account_id' => $a->id, 'code' => $a->code, 'name' => $a->name, 'type' => $a->type, 'opening' => $start->toDecimalString(),
@@ -641,13 +643,14 @@ final class ReportService
         $truncated = $lines->count() > self::GL_MAX_LINES;
         $lines = $lines->take(self::GL_MAX_LINES);
         $changes = RecordHistory::lastChanges($companyId, $lines->map(fn ($l) => (string) ($l->document_id ?? $l->payment_id ?? $l->entry_id))->all());
+        $numbers = EntryNumbers::for($companyId, $lines->pluck('entry_id'));
 
         return [
-            'lines' => $lines->map(function ($l) use ($base, $changes) {
+            'lines' => $lines->map(function ($l) use ($base, $changes, $numbers) {
                 $d = Money::of((string) $l->debit, $base);
                 $c = Money::of((string) $l->credit, $base);
 
-                return [...$this->lineFields($l, $d, $c, $changes), 'account_id' => $l->account_id, 'account_code' => $l->account_code, 'account_name' => $l->account_name];
+                return [...$this->lineFields($l, $d, $c, $changes, $numbers), 'account_id' => $l->account_id, 'account_code' => $l->account_code, 'account_name' => $l->account_name];
             })->values()->all(),
             'truncated' => $truncated,
         ];
@@ -706,17 +709,20 @@ final class ReportService
 
     /**
      * A line's fields, as the general ledger and the journal show them. Last modified: the latest change to the line's
-     * transaction (its document, payment or entry), else when and by whom it was made ("Last modified by").
+     * transaction (its document, payment or entry), else when and by whom it was made ("Last modified by"). The journal
+     * number (journal_no) is the one people see (EntryNumbers); null when the entry has none, shown as JE- and its number.
      *
      * @param  array<string, array{by: ?string, at: string, system: bool}>  $changes
+     * @param  array<string, array{display_number: ?string}>  $numbers
      * @return array<string, mixed>
      */
-    private function lineFields(object $l, Money $d, Money $c, array $changes = []): array
+    private function lineFields(object $l, Money $d, Money $c, array $changes = [], array $numbers = []): array
     {
         $created = RecordHistory::iso($l->created_at ?? null);
         $change = $changes[(string) ($l->document_id ?? $l->payment_id ?? $l->entry_id)] ?? null;
 
-        return ['line_id' => $l->line_id, 'date' => $l->date, 'entry_id' => $l->entry_id, 'entry' => (int) $l->entry, 'source_type' => $l->source_type, 'status' => $l->status, 'memo' => $l->memo,
+        return ['line_id' => $l->line_id, 'date' => $l->date, 'entry_id' => $l->entry_id, 'entry' => (int) $l->entry,
+            'journal_no' => $numbers[(string) $l->entry_id]['display_number'] ?? null, 'source_type' => $l->source_type, 'status' => $l->status, 'memo' => $l->memo,
             'description' => $l->description, 'contact' => $l->contact, 'debit' => $d->toDecimalString(), 'credit' => $c->toDecimalString(),
             'amount' => $d->minus($c)->toDecimalString(),
             'type' => $l->type, 'number' => $l->number, 'document_id' => $l->document_id, 'payment_id' => $l->payment_id, 'due_date' => $l->due_date,

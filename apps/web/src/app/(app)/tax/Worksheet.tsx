@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { Card } from "@/components/ui";
 import type { TaxDocumentRow, TaxRateRow, TaxWithholdingRegister, TaxWorksheet } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { parse, toString } from "@/lib/decimal";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
@@ -158,11 +159,11 @@ export function Worksheet({ sheet }: { sheet: TaxWorksheet }) {
           <p className="px-3 text-[13px] text-muted">Manual journals, voids and edits on the tax accounts. They are part of the figures above.</p>
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col" className="!text-right">{vat ? "Output" : "Withheld"}</th>{vat && <th scope="col" className="!text-right">Input</th>}</tr></thead>
+              <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col" className="!text-right">{vat ? "Output" : "Withheld"}</th>{vat && <th scope="col" className="!text-right">Input</th>}</tr></thead>
               <tbody>
                 {sheet.other.entries.map((e) => (
                   <tr key={e.id}>
-                    <td className="num"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">#{e.number}</Link></td>
+                    <td className="num"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">{entryLabel(e)}</Link></td>
                     <td className="num"><Dt v={e.date} /></td><td>{e.memo ?? e.source_type.replace(/_/g, " ")}</td>
                     <td className="num text-right">{formatAmount(e.output)}</td>{vat && <td className="num text-right">{formatAmount(e.input)}</td>}
                   </tr>

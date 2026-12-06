@@ -93,8 +93,8 @@ Posting makes two entries:
 The reversal means documents keep their own rates, and each month starts again from them. Your month-end balance sheet
 and profit and loss show the restated amounts; payments in the new month are matched against the original rates.
 
-Each run is listed under **Revaluations** with its date (**At**), the **Rates** used, the **Entry** and the entry that
-**Reversed** it, who posted it (**By**) and the **Net** gain or loss. A month end can be revalued only once.
+Each run is listed under **Revaluations** with its date (**At**), the **Rates** used, the **Journal no.** of its entry and of the
+entry that **Reversed** it, who posted it (**By**) and the **Net** gain or loss. A month end can be revalued only once.
 
 > [!TIP]
 > Revalue after the last foreign transactions of the month are entered and before you close the period. See

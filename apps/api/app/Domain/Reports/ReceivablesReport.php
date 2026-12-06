@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -174,9 +175,10 @@ final class ReceivablesReport
         $openingBalance = $sign(Money::of($opening, $currency));
         $balance = $openingBalance;
         $lines = [];
+        $numbers = EntryNumbers::for($companyId, array_map(fn ($r) => $r->entry_id, $rows));   // the journal numbers people see
         foreach ($rows as $r) {
             $balance = $balance->plus($sign(Money::of($r->debit, $currency)->minus(Money::of($r->credit, $currency))));
-            $lines[] = [...(array) $r, 'balance' => $balance->toDecimalString()];
+            $lines[] = [...(array) $r, 'journal_no' => $numbers[(string) $r->entry_id]['display_number'] ?? null, 'balance' => $balance->toDecimalString()];
         }
 
         return ['from' => $from, 'to' => $to, 'opening' => $openingBalance->toDecimalString(), 'lines' => $lines, 'closing' => $balance->toDecimalString()];

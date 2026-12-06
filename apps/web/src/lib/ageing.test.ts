@@ -70,8 +70,8 @@ describe("the ledger and statement columns", () => {
 
   it("read a supplier's bills as charges and payments as payments, the foreign amount with them", () => {
     const line = { date: "2026-11-02", entry: 7, source_type: "bill", memo: null, reference: "BILL-1", document_id: "b1", debit: "0.00", credit: "500.00", balance: "500.00",
-      type: "bill", foreign_amount: "-10.00", currency: "USD" };
-    expect(statementRow(line, 0, true)).toMatchObject({ charge: "500.00", payment: "0.00", foreign_amount: "10.00", number: "BILL-1", entry: "#7" });
+      type: "bill", journal_no: "BILL-1", foreign_amount: "-10.00", currency: "USD" };
+    expect(statementRow(line, 0, true)).toMatchObject({ charge: "500.00", payment: "0.00", foreign_amount: "10.00", number: "BILL-1", entry: "BILL-1" });
     expect(statementRow({ ...line, debit: "500.00", credit: "0.00", foreign_amount: "10.00", type: "invoice" }, 0, false)).toMatchObject({ charge: "500.00", foreign_amount: "10.00" });
   });
 

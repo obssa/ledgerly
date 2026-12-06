@@ -6,6 +6,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import type { ReviewFlag } from "@/lib/api";
 import { getReviewQueue, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { ReviewEntry } from "../JournalForms";
 
 export const metadata = { title: "Review queue" };
@@ -47,7 +48,7 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/jour
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Why</th><th scope="col">Posted</th>
+                    <th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Why</th><th scope="col">Posted</th>
                     <th scope="col" className="!text-right">Amount</th><th scope="col">Review</th>
                   </tr>
                 </thead>
@@ -55,7 +56,7 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/jour
                   {queue.data.length === 0 && <tr><td colSpan={7} className="text-muted">Nothing to review in this period.</td></tr>}
                   {queue.data.map((e) => (
                     <tr key={e.id}>
-                      <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">#{e.number}</Link></td>
+                      <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">{entryLabel(e)}</Link></td>
                       <td className="num"><Dt v={e.date} /></td>
                       <td>{e.memo ?? e.source_type.replace(/_/g, " ")}{e.status === "reversed" && <span className="ml-2"><Pill>Reversed</Pill></span>}</td>
                       <td><span className="flex flex-wrap gap-1">{e.flags.map((f) => <Pill key={f} tone="warn">{LABELS[f] ?? f}</Pill>)}</span></td>
@@ -64,7 +65,7 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/jour
                       <td>
                         {e.review ? (
                           <span className="text-[13px]">By {e.review.by ?? "—"}{e.review.note && <span className="block text-muted">{e.review.note}</span>}</span>
-                        ) : queue.can.review ? <ReviewEntry id={e.id} number={e.number} /> : <span className="text-[13px] text-muted">Not reviewed</span>}
+                        ) : queue.can.review ? <ReviewEntry id={e.id} label={entryLabel(e)} /> : <span className="text-[13px] text-muted">Not reviewed</span>}
                       </td>
                     </tr>
                   ))}

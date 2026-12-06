@@ -394,7 +394,8 @@ final class ImportController extends Controller
                     $sub->setUserResolver(fn () => $request->user());
                     try {
                         $result = app()->call([app(JournalController::class), 'store'], ['request' => $sub])->getData(true);
-                        $made[] = ['reference' => $e['reference'], 'date' => $e['date'], 'status' => $result['status'] ?? null, 'number' => $result['number'] ?? null];
+                        $made[] = ['reference' => $e['reference'], 'date' => $e['date'], 'status' => $result['status'] ?? null, 'number' => $result['number'] ?? null,
+                            'display_number' => $result['display_number'] ?? null];
                         $added++;
                     } catch (ValidationException $ex) {
                         foreach ($ex->errors() as $field => $messages) {

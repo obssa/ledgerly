@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { assetBody } from "@/lib/assets";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { entryLabel } from "@/lib/journal";
 import { getSession } from "@/lib/session";
 
 /* Server Functions behind the fixed asset register. The API checks who may register assets (assets.manage) and post
@@ -88,7 +89,7 @@ export async function runDepreciation(_: FormState | undefined, form: FormData):
   try {
     const done = await ledgerly.runDepreciation(text(form, "period_end") ?? "", ctx);
     refresh();
-    return { notice: `Depreciation of ${done.total} posted for ${done.assets} asset${done.assets === 1 ? "" : "s"} (entry #${done.entry.number}).` };
+    return { notice: `Depreciation of ${done.total} posted for ${done.assets} asset${done.assets === 1 ? "" : "s"} (journal ${entryLabel(done.entry)}).` };
   } catch (error) {
     return refusal(error, "post depreciation");
   }

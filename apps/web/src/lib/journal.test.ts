@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balancingAmount, blankLine, emptyLine, journalAccounts, journalBody, journalTotals, reclassifyBody, recurringBody } from "./journal";
+import { balancingAmount, blankLine, emptyLine, entryLabel, entryTitle, journalAccounts, journalBody, journalTotals, reclassifyBody, recurringBody, sourceHref, sourceWord } from "./journal";
 
 describe("journalTotals", () => {
   it("adds debits and credits exactly and says when the entry balances", () => {
@@ -111,5 +111,38 @@ describe("a journal's number, currency and name (130)", () => {
     const all = [a("2510", "USD"), a("6100", null), a("2520", "EUR"), a("1000", "ETB")];
     expect(journalAccounts(all, "ETB").map((x) => x.code)).toEqual(["1000", "6100"]);
     expect(journalAccounts(all, "ETB", "USD").map((x) => x.code)).toEqual(["1000", "2510", "6100"]);
+  });
+});
+
+describe("an entry's journal number", () => {
+  it("shows the journal number, else JE- and the books' own number, never #", () => {
+    expect(entryLabel({ number: 9, display_number: "JV-1809-001" })).toBe("JV-1809-001");
+    expect(entryLabel({ number: 9, display_number: "BILL-09-2018-0001" })).toBe("BILL-09-2018-0001");
+    expect(entryLabel({ number: 9, display_number: null })).toBe("JE-9");
+    expect(entryLabel({ number: 12 })).toBe("JE-12");
+    expect(entryLabel({ number: 12, display_number: "" })).toBe("JE-12");
+  });
+
+  it("names the entry page by what made it", () => {
+    expect(entryTitle({ number: 9, display_number: "JV-1809-001", source_type: "manual", source: null })).toBe("Journal JV-1809-001");
+    expect(entryTitle({ number: 9, display_number: "BILL-09-2018-0001", source_type: "bill", source: { type: "bill", id: "b1", number: "BILL-09-2018-0001" } }))
+      .toBe("Bill BILL-09-2018-0001 · journal");
+    expect(entryTitle({ number: 9, display_number: "DEP-3", source_type: "deposit", source: { type: "deposit", id: "d1", number: "DEP-3" } })).toBe("Deposit DEP-3 · journal");
+    expect(entryTitle({ number: 9, display_number: null, source_type: "transfer" })).toBe("Journal JE-9");
+  });
+
+  it("links to the record that made it, and says what it is", () => {
+    expect(sourceHref({ type: "bill", id: "b 1" })).toBe("/bills/b%201");
+    expect(sourceHref({ type: "credit_note", id: "c1" })).toBe("/invoices/c1");
+    expect(sourceHref({ type: "payment_received", id: "p1" })).toBe("/payments/p1");
+    expect(sourceHref({ type: "payment_made", id: "p2" })).toBe("/payments-made/p2");
+    expect(sourceHref({ type: "refund", id: "r1" })).toBe("/refunds/r1");
+    expect(sourceHref({ type: "deposit", id: "d1" })).toBe("/banking/deposits/d1");
+    expect(sourceHref({ type: "something_else", id: "x" })).toBeNull();
+    expect(sourceHref(null)).toBeNull();
+    expect(sourceWord({ source_type: "bill", source: { type: "bill", id: "b1" } })).toBe("Bill");
+    expect(sourceWord({ source_type: "payment", source: { type: "payment_made", id: "p" } })).toBe("Payment made");
+    expect(sourceWord({ source_type: "manual" })).toBe("Manual journal");
+    expect(sourceWord({ source_type: "fx_gain" })).toBe("Fx gain");
   });
 });

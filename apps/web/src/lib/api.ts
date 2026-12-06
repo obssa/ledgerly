@@ -3,6 +3,7 @@
  * Without LEDGERLY_API_URL the app runs in demo mode on sample data (src/lib/demo.ts).
  */
 import type { Dims } from "./dims";
+import type { EntrySource } from "./journal";
 
 export interface Company {
   id: string;
@@ -542,13 +543,19 @@ export interface ChartAccount {
 /** Module 6: an entry of the books, as listed. */
 export interface JournalRow {
   id: string;
+  /** The books' own number: internal, for order and links only; never shown (entryLabel shows display_number). */
   number: number;
+  /** The journal number people see (a manual journal's own, the document's, DEP- and a deposit's); null: none of its own. */
+  display_number?: string | null;
   /** The journal number the accountant gave it (manual journals), beside the books' own number. */
   reference?: string | null;
   date: string;
   memo: string | null;
   source_type: string;
+  source_label?: string;
   source_id: string | null;
+  /** The record that made the entry (a document, payment, refund or bank deposit), when it has one. */
+  source?: EntrySource | null;
   status: "posted" | "reversed";
   currency: string;
   total: string;
@@ -559,11 +566,13 @@ export interface JournalRow {
 export interface JournalDetail {
   id: string;
   number: number;
+  display_number?: string | null;
   reference?: string | null;
   date: string;
   memo: string | null;
   source_type: string;
   source_label: string;
+  source?: EntrySource | null;
   status: "posted" | "reversed";
   currency: string;
   base_currency?: string;
@@ -576,10 +585,10 @@ export interface JournalDetail {
   total: string;
   document: { id: string; type: string; number: string | null } | null;
   payment: { id: string; direction: "in" | "out"; kind: string } | null;
-  reversed_by: { id: string; number: number; date: string } | null;
-  reverses: { id: string; number: number; date: string } | null;
+  reversed_by: { id: string; number: number; display_number?: string | null; date: string } | null;
+  reverses: { id: string; number: number; display_number?: string | null; date: string } | null;
   /** An edited journal: the entry that replaced this one, and which version this one was. */
-  replaced_by?: { id: string; number: number; version: number } | null;
+  replaced_by?: { id: string; number: number; display_number?: string | null; version: number } | null;
   /** How many versions the journal has had (0 for one never edited). */
   versions?: number;
   /** Why a standing manual journal cannot be edited now (an edit waiting for approval), else null. */
@@ -599,14 +608,14 @@ export interface JournalRequest {
   decided_by: string | null;
   decided_at: string | null;
   note: string | null;
-  journal_entry: { id: string; number: number } | null;
+  journal_entry: { id: string; number: number; display_number?: string | null } | null;
   reverse_on: string | null;
   reference?: string | null;
   currency?: string;
   base_currency?: string;
   fx_rate?: string;
   /** An edit of a posted journal waiting for approval: the entry it replaces and why. */
-  replaces?: { id: string; number: number; reason: string | null } | null;
+  replaces?: { id: string; number: number; display_number?: string | null; reason: string | null } | null;
   lines: { account_id: string; code: string | null; account: string | null; debit: string | null; credit: string | null; description: string | null }[] | null;
   can: { approve: boolean; withdraw: boolean };
 }
@@ -786,7 +795,7 @@ export interface TaxWorksheet {
   purchases?: { rates: TaxRateRow[]; documents: TaxDocumentRow[]; taxable: string; tax: string };
   withheld?: TaxWithholdingRegister;
   withheld_by_customers?: TaxWithholdingRegister;
-  other: { output: string; input: string; entries: { id: string; number: number; date: string; memo: string | null; source_type: string; output: string; input: string }[] };
+  other: { output: string; input: string; entries: { id: string; number: number; display_number?: string | null; date: string; memo: string | null; source_type: string; output: string; input: string }[] };
   filed?: { id: string; period_start: string; period_end: string; filed_on: string }[];
   can?: { file: boolean };
 }
@@ -834,7 +843,7 @@ export type ReviewFlag = "manual_cash" | "round_amount" | "large" | "backdated" 
 export interface ReviewQueue {
   from: string;
   to: string;
-  data: { id: string; number: number; date: string; memo: string | null; source_type: string; status: string; total: string; posted_by: string | null;
+  data: { id: string; number: number; display_number?: string | null; date: string; memo: string | null; source_type: string; status: string; total: string; posted_by: string | null;
     posted_at: string; flags: ReviewFlag[]; review: { by: string | null; at: string; note: string | null } | null }[];
   counts: Record<ReviewFlag, number>;
   flags: Record<ReviewFlag, string>;
@@ -858,7 +867,7 @@ export interface RecurringJournal {
   posts_as: string | null;
   lines: { account_id: string; code: string | null; account: string | null; debit: string | null; credit: string | null; description: string | null;
     location_id: string | null; class_id: string | null; project_id: string | null }[] | null;
-  entries: { id: string; number: number; date: string; status: string }[] | null;
+  entries: { id: string; number: number; display_number?: string | null; date: string; status: string }[] | null;
   can: { edit: boolean };
 }
 
@@ -1431,7 +1440,7 @@ export interface ArAgeing {
 
 /** GET /customers/{id}/statement: the receivable account's lines for the customer, with a running balance. */
 /** A statement line: the ledger line with its transaction (type, number, due date, open balance, foreign amount, who made it). */
-export type PartyStatementLine = { date: string; entry_id?: string; entry: number; source_type: string; memo: string | null; reference: string | null; their_reference?: string | null; document_id: string | null;
+export type PartyStatementLine = { date: string; entry_id?: string; entry: number; journal_no?: string | null; source_type: string; memo: string | null; reference: string | null; their_reference?: string | null; document_id: string | null;
   payment_id?: string | null; debit: string; credit: string; balance: string; type?: string; due_date?: string | null; open_balance?: string | null;
   foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null; created_by?: string | null; posted_by?: string | null };
 
@@ -1447,7 +1456,9 @@ export interface CustomerStatement {
 
 /** Module 6: the general ledger for a period, account by account (amounts are debit minus credit, base currency). */
 /** A general ledger line, with its transaction and the other side of the entry (`split`). */
-export type LedgerLine = { line_id: string; date: string; entry_id: string; entry: number; source_type: string; status: string; memo: string | null; description: string | null;
+export type LedgerLine = { line_id: string; date: string; entry_id: string; entry: number;
+  /** The journal number people see (entryLabel); `entry` is the books' own, internal. */
+  journal_no?: string | null; source_type: string; status: string; memo: string | null; description: string | null;
   contact: string | null; debit: string; credit: string; balance: string; amount?: string; type?: string; number?: string | null; document_id?: string | null;
   payment_id?: string | null; due_date?: string | null; split?: string | null; foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null;
   location?: string | null; class?: string | null; project?: string | null; created_by?: string | null; posted_by?: string | null;

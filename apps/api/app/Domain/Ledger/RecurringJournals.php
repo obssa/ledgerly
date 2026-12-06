@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Recurring manual journals (Module 6, 036): a template's lines posted on a schedule, monthly, quarterly or yearly, as an
- * ordinary manual journal naming the template. Each run posts every date that has come due (at most 24 at once, so a
+ * ordinary manual journal naming the template, with the next journal number. Each run posts every date that has come due (at most 24 at once, so a
  * template left for years does not flood the books), then moves the next date on; past its end date the template stops.
  *
  * A template that can no longer post (an account closed, a period locked, the total now above the approval limit, the
@@ -83,7 +83,9 @@ final class RecurringJournals
 
         while ($error === null && $next <= $today && count($posted) < self::CATCH_UP && ($t->ends_on === null || $next <= $t->ends_on)) {
             try {
-                $entry = DB::transaction(fn () => $this->posting->post(ManualJournal::draft($company, $next, $t->memo, $lines, $t->id), $userId));
+                // Each posting is a journal of its own, with the next journal number.
+                $draft = ManualJournal::draft($company, $next, $t->memo, $lines, $t->id);
+                $entry = JournalReferences::postWithNext($company->getKey(), fn (string $reference) => $this->posting->post($draft->withReference($reference), $userId));
             } catch (ValidationException $e) {
                 $error = collect($e->errors())->flatten()->first() ?? 'The journal no longer checks out.';
                 break;

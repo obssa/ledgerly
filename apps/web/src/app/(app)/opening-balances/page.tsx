@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getOpeningBalances } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { OpeningBalancesForm } from "./OpeningBalancesForm";
 import { OpeningDocumentForm } from "./OpeningDocumentForm";
 
@@ -34,7 +35,7 @@ export default async function OpeningBalancesPage() {
       <PageTitle
        
         title="Opening balances"
-        actions={opening.journal_entry ? <Pill tone="good">Posted as entry {opening.journal_entry.number}</Pill> : <Pill tone="warn">Not entered yet</Pill>}
+        actions={opening.journal_entry ? <Pill tone="good">Posted as journal {entryLabel(opening.journal_entry)}</Pill> : <Pill tone="warn">Not entered yet</Pill>}
       />
       <Card className="max-w-[1000px]" label="Opening trial balance">
         {opening.conversion_date === null ? (

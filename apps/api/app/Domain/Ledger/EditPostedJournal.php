@@ -39,13 +39,13 @@ final class EditPostedJournal
     public function blockedReason(JournalEntry $entry): ?string
     {
         if ($entry->source_type !== 'manual') {
-            return "Entry #{$entry->number} was made by another part of the books: correct it where it was made (the document, payment or transfer).";
+            return 'This entry was made by another part of the books: correct it where it was made (the document, payment or transfer).';
         }
         if ($entry->status !== 'posted') {
-            return "Entry #{$entry->number} is reversed: a reversed journal is not edited. Enter a new journal instead.";
+            return 'This journal is reversed: a reversed journal is not edited. Enter a new journal instead.';
         }
         if (DB::table('journal_requests')->where(['company_id' => $entry->company_id, 'replaces_entry_id' => $entry->getKey(), 'status' => 'pending'])->exists()) {
-            return "An edit of entry #{$entry->number} is waiting for approval: withdraw it, or wait for the decision.";
+            return 'An edit of this journal is waiting for approval: withdraw it, or wait for the decision.';
         }
 
         return null;
@@ -82,17 +82,17 @@ final class EditPostedJournal
         $company = $this->current->get();
         $closedUntil = $this->closedUntil($entry, $data['date']);
         if ($closedUntil !== null && ! $membership->can('periods.reopen')) {
-            throw new PeriodLocked("Books are closed until {$closedUntil}. Only an admin can edit entry #{$entry->number}.");
+            throw new PeriodLocked("Books are closed until {$closedUntil}. Only an admin can edit journal " . EntryNumbers::label($entry->reference, $entry->number) . '.');
         }
 
         return DB::transaction(function () use ($entry, $data, $reason, $userId, $company, $closedUntil, $sourceId) {
             $entry = JournalEntry::query()->with('lines')->lockForUpdate()->findOrFail($entry->getKey());
             if ($entry->status !== 'posted' || $entry->source_type !== 'manual') {
-                throw new LedgerException("Entry #{$entry->number} was changed meanwhile: open it again.");
+                throw new LedgerException('Journal ' . EntryNumbers::label($entry->reference, $entry->number) . ' was changed meanwhile: open it again.');
             }
             if ($closedUntil !== null) {
                 $this->audit->record($company->getKey(), 'period_reopened', 'company', $company->getKey(),
-                    ['books_closed_until' => $closedUntil], ['books_closed_until' => null], "To edit entry #{$entry->number}: {$reason}", $userId);
+                    ['books_closed_until' => $closedUntil], ['books_closed_until' => null], 'To edit journal ' . EntryNumbers::label($entry->reference, $entry->number) . ": {$reason}", $userId);
                 DB::table('companies')->where('id', $company->getKey())->update(['books_closed_until' => null]);
             }
             $before = $this->snapshot($entry);
@@ -124,7 +124,7 @@ final class EditPostedJournal
             if ($closedUntil !== null) {
                 DB::table('companies')->where('id', $company->getKey())->update(['books_closed_until' => $closedUntil]);
                 $this->audit->record($company->getKey(), 'period_relocked', 'company', $company->getKey(),
-                    ['books_closed_until' => null], ['books_closed_until' => $closedUntil], "After editing entry #{$entry->number}", $userId);
+                    ['books_closed_until' => null], ['books_closed_until' => $closedUntil], 'After editing journal ' . EntryNumbers::label($entry->reference, $entry->number), $userId);
             }
 
             return $edited->refresh();

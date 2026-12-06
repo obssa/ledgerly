@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getFixedAssets } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { RunDepreciation } from "./AssetForms";
 
 export const metadata = { title: "Fixed assets" };
@@ -59,11 +60,11 @@ export default async function FixedAssetsPage({ searchParams }: PageProps<"/fixe
             <h2 className="px-3 pt-2 text-[15px] font-bold">Depreciation posted</h2>
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">Month to</th><th scope="col">Entry</th><th scope="col" className="!text-right">Total</th></tr></thead>
+                <thead><tr><th scope="col">Month to</th><th scope="col">Journal no.</th><th scope="col" className="!text-right">Total</th></tr></thead>
                 <tbody>
                   {fa.register.runs.length === 0 && <tr><td colSpan={3} className="text-muted">None yet.</td></tr>}
                   {fa.register.runs.map((r) => (
-                    <tr key={r.id}><td className="num">{r.period_end}</td><td><Link href={`/journal/${encodeURIComponent(r.entry.id)}`} className="num hover:underline">#{r.entry.number}</Link></td><td className="num text-right">{formatAmount(r.total)}</td></tr>
+                    <tr key={r.id}><td className="num">{r.period_end}</td><td><Link href={`/journal/${encodeURIComponent(r.entry.id)}`} className="num hover:underline">{entryLabel(r.entry)}</Link></td><td className="num text-right">{formatAmount(r.total)}</td></tr>
                   ))}
                 </tbody>
               </table>

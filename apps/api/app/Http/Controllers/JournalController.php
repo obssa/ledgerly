@@ -6,6 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\EditPostedJournal;
+use App\Domain\Ledger\EntryNumbers;
+use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
@@ -64,11 +66,15 @@ final class JournalController extends Controller
             ->get(['e.id', 'e.number', 'e.reference', 'e.entry_date', 'e.memo', 'e.source_type', 'e.source_id', 'e.status', 'e.currency', 'u.name as posted_by']);
         $totals = DB::table('journal_lines')->where('company_id', $companyId)->whereIn('journal_entry_id', $rows->pluck('id')->all())
             ->groupBy('journal_entry_id')->select('journal_entry_id')->selectRaw('sum(debit)::numeric(20,2)::text AS total')->pluck('total', 'journal_entry_id');
+        // The journal number people see (the entry's own number is internal), and the record that made the entry.
+        $numbers = EntryNumbers::for($companyId, $rows->take(50)->pluck('id'));
 
         return response()->json([
             'data' => $rows->take(50)->map(fn ($e) => [
-                'id' => $e->id, 'number' => (int) $e->number, 'reference' => $e->reference, 'date' => $e->entry_date, 'memo' => $e->memo, 'source_type' => $e->source_type,
-                'source_id' => $e->source_id, 'status' => $e->status, 'currency' => $e->currency, 'total' => $totals[$e->id] ?? '0.00', 'posted_by' => $e->posted_by,
+                'id' => $e->id, 'number' => (int) $e->number, 'display_number' => $numbers[$e->id]['display_number'] ?? null, 'reference' => $e->reference,
+                'date' => $e->entry_date, 'memo' => $e->memo, 'source_type' => $e->source_type, 'source_label' => $this->sourceLabel($e->source_type),
+                'source_id' => $e->source_id, 'source' => $numbers[$e->id]['source'] ?? null,
+                'status' => $e->status, 'currency' => $e->currency, 'total' => $totals[$e->id] ?? '0.00', 'posted_by' => $e->posted_by,
             ])->values(),
             'page' => $page,
             'more' => $rows->count() > 50,
@@ -111,6 +117,7 @@ final class JournalController extends Controller
         }
 
         [$currency, $rate] = ManualJournal::rate($this->current->get(), $data['date'], $data['currency'] ?? null, isset($data['fx_rate']) ? (string) $data['fx_rate'] : null);
+        // Every journal has a number: the form suggests the next; left blank, the next free one is given as it posts.
         $reference = $this->freeReference($data['reference'] ?? null);
 
         return $this->submit($request, $data['date'], $data['memo'], $data['lines'], $reverseOn, $currency, $rate, $reference);
@@ -136,10 +143,11 @@ final class JournalController extends Controller
         }
         $company = $this->current->get();
         [$currency, $rate] = ManualJournal::rate($company, $data['date'], $data['currency'] ?? null, isset($data['fx_rate']) ? (string) $data['fx_rate'] : null);
-        $reference = $this->freeReference(array_key_exists('reference', $data) ? $data['reference'] : $entry->reference, $entry->getKey());
+        // An edit keeps the journal's number unless another is typed.
+        $reference = $this->freeReference(array_key_exists('reference', $data) ? $data['reference'] : null, $entry->getKey()) ?? $entry->reference;
         $closed = $edit->closedUntil($entry, $data['date']);
         if ($closed !== null && ! $this->current->membership()?->can('periods.reopen')) {
-            throw ValidationException::withMessages(['date' => ["Books are closed until {$closed}: only an admin can edit entry #{$entry->number}."]]);
+            throw ValidationException::withMessages(['date' => ["Books are closed until {$closed}: only an admin can edit journal " . EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number) . '.']]);
         }
         $draft = ManualJournal::draft($company, $data['date'], $data['memo'], $data['lines'], null, 'manual', $currency, $rate, $reference);
         $limit = ManualJournal::approvalLimit($company);
@@ -166,28 +174,19 @@ final class JournalController extends Controller
         $this->authorizeCompany('accounting.view');
         $data = $request->validate(['reference' => ['nullable', 'string', 'max:40'], 'entry_id' => ['nullable', 'uuid']]);
         $typed = trim((string) ($data['reference'] ?? ''));
-        $next = $this->nextReference();
+        $next = JournalReferences::next($this->current->id());
         if ($typed === '') {
             return response()->json(['free' => true, 'next' => $next, 'message' => null, 'suggestion' => null]);
         }
-        $taken = $this->taken($typed, $data['entry_id'] ?? null);
+        $taken = JournalReferences::taken($this->current->id(), $typed, $data['entry_id'] ?? null);
         if ($taken === null) {
             return response()->json(['free' => true, 'next' => $next, 'message' => null, 'suggestion' => null]);
         }
         // Counting on from the number as it was written ("JE-0041", not the "je-0041" typed).
-        $suggestion = $this->following((string) $taken->reference) ?? $next;
+        $suggestion = JournalReferences::following($this->current->id(), (string) $taken->reference) ?? $next;
 
         return response()->json(['free' => false, 'next' => $next, 'suggestion' => $suggestion,
-            'message' => "Journal no. {$typed} is already used by entry #{$taken->number} of {$taken->entry_date}." . ($suggestion ? " Use {$suggestion}?" : '')]);
-    }
-
-    /** The standing manual journal that already has this number (another than $except), or null. */
-    private function taken(string $reference, ?string $except = null): ?object
-    {
-        return DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'source_type' => 'manual', 'status' => 'posted'])
-            ->where(DB::raw('lower(reference)'), mb_strtolower($reference))   // a fixed expression; the number is a bound value
-            ->when($except !== null, fn ($q) => $q->where('id', '!=', $except))
-            ->first(['id', 'number', 'entry_date', 'reference']);
+            'message' => "Journal no. {$typed} is already used by the journal of {$taken->entry_date}." . ($suggestion ? " Use {$suggestion}?" : '')]);
     }
 
     /** A number given for a journal, trimmed (empty is none), refused when another standing journal has it. */
@@ -197,43 +196,19 @@ final class JournalController extends Controller
         if ($reference === null || $reference === '') {
             return null;
         }
-        if (($taken = $this->taken($reference, $except)) !== null) {
-            $suggestion = $this->following((string) $taken->reference) ?? $this->nextReference();
-            throw ValidationException::withMessages(['reference' => ["Journal no. {$reference} is already used by entry #{$taken->number}." . ($suggestion ? " Use {$suggestion}?" : '')]]);
+        if (($taken = JournalReferences::taken($this->current->id(), $reference, $except)) !== null) {
+            throw ValidationException::withMessages(['reference' => [$this->takenMessage($reference, (string) $taken->reference)]]);
         }
 
         return $reference;
     }
 
-    /**
-     * The number to suggest for a new journal: the one after the latest journal's number ("JE-0041" → "JE-0042", "7" →
-     * "8"), or 1 for the first; never one already used.
-     */
-    private function nextReference(): string
+    /** "Journal no. JV-7 is already used. Use JV-8?" */
+    private function takenMessage(string $typed, string $existing): string
     {
-        $last = DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'source_type' => 'manual'])->whereNotNull('reference')
-            ->orderByDesc('number')->value('reference');
+        $suggestion = JournalReferences::following($this->current->id(), $existing) ?? JournalReferences::next($this->current->id());
 
-        return ($last !== null ? $this->following((string) $last) : null) ?? ($this->taken('1') === null ? '1' : (string) (DB::table('journal_entries')
-            ->where('company_id', $this->current->id())->max('number') + 1));
-    }
-
-    /** The first free number counting on from $reference's last digits, keeping its prefix and width; null without digits. */
-    private function following(string $reference): ?string
-    {
-        if (! preg_match('/^(.*?)(\d+)(\D*)$/', $reference, $m)) {
-            return null;
-        }
-        [$prefix, $digits, $suffix] = [$m[1], $m[2], $m[3]];
-        $n = (int) $digits;
-        for ($i = 1; $i <= 50; $i++) {
-            $candidate = $prefix . str_pad((string) ($n + $i), strlen($digits), '0', STR_PAD_LEFT) . $suffix;
-            if (mb_strlen($candidate) <= 40 && $this->taken($candidate) === null) {
-                return $candidate;
-            }
-        }
-
-        return null;
+        return "Journal no. {$typed} is already used." . ($suggestion ? " Use {$suggestion}?" : '');
     }
 
     /**
@@ -259,7 +234,7 @@ final class JournalController extends Controller
             ->where('l.company_id', $companyId)->whereIn('l.id', $data['line_ids'])
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')
             ->get(['l.id', 'l.account_id', 'a.code', 'a.name', 'l.entry_date', 'l.debit', 'l.credit', 'l.description', 'l.location_id', 'l.class_id', 'l.project_id',
-                'e.number', 'e.status', 'e.source_type']);
+                'e.id as entry_id', 'e.number', 'e.status', 'e.source_type']);
         if ($lines->count() !== count($data['line_ids'])) {
             throw ValidationException::withMessages(['line_ids' => ['Choose lines of this company\'s books.']]);
         }
@@ -277,11 +252,14 @@ final class JournalController extends Controller
             throw ValidationException::withMessages(['date' => ["The latest line is dated {$lines->max('entry_date')}: the reclassification is dated on or after it."]]);
         }
         $journal = [];
+        // Each line says which journal it came from, by the number people see.
+        $numbers = EntryNumbers::for($companyId, $lines->pluck('entry_id'));
         foreach ($lines as $l) {
             $debit = Money::of((string) $l->debit, $this->current->get()->base_currency);
             $amount = $debit->isZero() ? (string) $l->credit : (string) $l->debit;
             $dims = array_filter(['location_id' => $l->location_id, 'class_id' => $l->class_id, 'project_id' => $l->project_id]);
-            $description = mb_substr("#{$l->number}" . ($l->description ? ": {$l->description}" : ''), 0, 255);
+            $came = EntryNumbers::label($numbers[$l->entry_id]['display_number'] ?? null, $l->number);
+            $description = mb_substr($came . ($l->description ? ": {$l->description}" : ''), 0, 255);
             $journal[] = [...$dims, 'account_id' => $l->account_id, ($debit->isZero() ? 'debit' : 'credit') => $amount, 'description' => $description];
             $journal[] = [...$dims, 'account_id' => $data['to_account_id'], ($debit->isZero() ? 'credit' : 'debit') => $amount, 'description' => $description];
         }
@@ -315,9 +293,12 @@ final class JournalController extends Controller
 
             return response()->json(['request' => app(JournalRequestController::class)->present($id)], 202);
         }
-        $entry = $this->guarded(fn () => $this->posting->post($draft, $request->user()->getKey()));
+        // Without a number of its own (left blank, a reclassification), the journal gets the next free one as it posts.
+        $entry = $this->guarded(fn () => $reference !== null
+            ? $this->posting->post($draft, $request->user()->getKey())
+            : JournalReferences::postWithNext($company->getKey(), fn (string $next) => $this->posting->post($draft->withReference($next), $request->user()->getKey())));
         $this->audit->record($company->getKey(), 'journal_posted', 'journal_entry', $entry->getKey(), null,
-            ['number' => $entry->number, 'reference' => $reference, 'date' => $date, 'memo' => $memo, 'currency' => $currency, 'fx_rate' => $rate,
+            ['number' => $entry->number, 'reference' => $entry->reference, 'date' => $date, 'memo' => $memo, 'currency' => $currency, 'fx_rate' => $rate,
                 'total' => $draft->totalDebit()->toDecimalString(), 'reverse_on' => $reverseOn],
             userId: $request->user()->getKey());
         if ($reverseOn !== null) {
@@ -368,10 +349,10 @@ final class JournalController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:500'],
         ], ['date.after_or_equal' => 'A reversal is dated on or after the entry (' . substr((string) $entry->entry_date, 0, 10) . ').']);
         if ($entry->source_type !== 'manual') {
-            throw ValidationException::withMessages(['date' => ["Entry #{$entry->number} was made by a {$this->sourceLabel($entry->source_type)}: correct it there (void, reverse or credit it), so the document and the books agree."]]);
+            throw ValidationException::withMessages(['date' => ["This entry was made by a {$this->sourceLabel($entry->source_type)}: correct it there (void, reverse or credit it), so the document and the books agree."]]);
         }
         if ($entry->status !== 'posted') {
-            throw ValidationException::withMessages(['date' => ["Entry #{$entry->number} is already reversed."]]);
+            throw ValidationException::withMessages(['date' => ['Journal ' . EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number) . ' is already reversed.']]);
         }
         $reversal = $this->guarded(fn () => $this->posting->reverse($entry->getKey(), new DateTimeImmutable($data['date']), $request->user()->getKey()));
         $this->audit->record($this->current->id(), 'journal_reversed', 'journal_entry', $entry->getKey(), ['status' => 'posted'],
@@ -406,10 +387,15 @@ final class JournalController extends Controller
         $membership = $this->current->membership();
         $blocked = $editor->blockedReason($entry);
         $base = $this->current->get()->base_currency;
+        // The journal numbers people see, for this entry and the ones it links to (the entry's own number is internal).
+        $numbers = EntryNumbers::for($companyId, [$entry->getKey(), $reversedBy?->id, $reverses?->id, $replacedBy?->id]);
+        $shown = fn (?object $e) => $e === null ? null : ($numbers[$e->id]['display_number'] ?? null);
 
         return [
-            'id' => $entry->getKey(), 'number' => (int) $entry->number, 'reference' => $entry->reference, 'date' => substr((string) $entry->entry_date, 0, 10), 'memo' => $entry->memo,
-            'source_type' => $entry->source_type, 'source_label' => $this->sourceLabel($entry->source_type), 'status' => $entry->status,
+            'id' => $entry->getKey(), 'number' => (int) $entry->number, 'display_number' => $numbers[$entry->getKey()]['display_number'] ?? null,
+            'reference' => $entry->reference, 'date' => substr((string) $entry->entry_date, 0, 10), 'memo' => $entry->memo,
+            'source_type' => $entry->source_type, 'source_label' => $this->sourceLabel($entry->source_type), 'source' => $numbers[$entry->getKey()]['source'] ?? null,
+            'status' => $entry->status,
             'currency' => $entry->currency, 'base_currency' => $base, 'fx_rate' => (string) $entry->fx_rate, 'posted_by' => $postedBy, 'posted_at' => $entry->posted_at,
             'lines' => $lines->map(fn ($l) => [
                 'line_no' => (int) $l->line_no, 'account_id' => $l->account_id, 'code' => $l->code, 'account' => $l->account, 'type' => $l->type,
@@ -420,9 +406,9 @@ final class JournalController extends Controller
             'total' => (string) $lines->reduce(fn ($t, $l) => $t->plus((string) $l->debit), \Brick\Math\BigDecimal::zero())->toScale(2),
             'document' => $document ? ['id' => $document->id, 'type' => $document->type, 'number' => $document->number] : null,
             'payment' => $payment ? ['id' => $payment->id, 'direction' => $payment->direction, 'kind' => $payment->kind] : null,
-            'reversed_by' => $reversedBy ? ['id' => $reversedBy->id, 'number' => (int) $reversedBy->number, 'date' => $reversedBy->entry_date] : null,
-            'reverses' => $reverses ? ['id' => $reverses->id, 'number' => (int) $reverses->number, 'date' => $reverses->entry_date] : null,
-            'replaced_by' => $replacedBy ? ['id' => $replacedBy->id, 'number' => (int) $replacedBy->number, 'version' => (int) $replacedBy->version] : null,
+            'reversed_by' => $reversedBy ? ['id' => $reversedBy->id, 'number' => (int) $reversedBy->number, 'display_number' => $shown($reversedBy), 'date' => $reversedBy->entry_date] : null,
+            'reverses' => $reverses ? ['id' => $reverses->id, 'number' => (int) $reverses->number, 'display_number' => $shown($reverses), 'date' => $reverses->entry_date] : null,
+            'replaced_by' => $replacedBy ? ['id' => $replacedBy->id, 'number' => (int) $replacedBy->number, 'display_number' => $shown($replacedBy), 'version' => (int) $replacedBy->version] : null,
             'versions' => $versions,
             'edit_blocked' => $entry->source_type === 'manual' && $entry->status === 'posted' ? $blocked : null,
             'can' => [
@@ -449,8 +435,10 @@ final class JournalController extends Controller
         try {
             return $post();
         } catch (QueryException $e) {
-            if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'Journal no.')) {
-                $message = preg_match('/ERROR:\s+(.+?)(?:\s+CONTEXT:|\s+\(Connection:|\s+\(SQL:|$)/s', $e->getMessage(), $m) ? trim($m[1]) : 'That journal number is already used.';
+            if (JournalReferences::isTaken($e)) {
+                // The database names the entry by its internal number: leave that out. (No query here: the statement failed.)
+                $message = preg_match('/Journal no\. (.+?) is already used/s', $e->getMessage(), $m)
+                    ? "Journal no. {$m[1]} is already used: give the journal another number." : 'That journal number is already used.';
                 throw ValidationException::withMessages(['reference' => [$message]]);
             }
             if ($e->getCode() === '23514') {

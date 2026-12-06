@@ -87,6 +87,9 @@ final class RecurringJournalTest extends TestCase
         $this->assertSame(['2026-12-31', '2026-11-30', '2026-10-31'], collect($shown->json('entries'))->pluck('date')->all());
         $entries = $this->owner()->table('journal_entries')->where(['company_id' => $this->c['company'], 'source_type' => 'manual', 'source_id' => $id])->get();
         $this->assertCount(3, $entries);
+        // Each posting is a journal of its own, with the next journal number, shown as it.
+        $this->assertCount(3, $entries->pluck('reference')->filter()->unique());
+        $this->assertEqualsCanonicalizing($entries->pluck('reference')->all(), collect($shown->json('entries'))->pluck('display_number')->all());
         $this->assertSame([$this->ownerUser->getKey()], $entries->pluck('posted_by')->unique()->values()->all());
         $this->assertSame(3, $this->owner()->table('audit_log')->where(['subject_id' => $id, 'action' => 'recurring_journal_posted'])->count());
 

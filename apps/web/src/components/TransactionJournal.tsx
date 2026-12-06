@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { Card } from "@/components/ui";
 import type { JournalDetail } from "@/lib/api";
 import { formatAmount, formatMoney } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { foreignSide } from "@/lib/ledgerColumns";
 
 const money = (v: string) => (v === "" ? "" : formatAmount(v));
@@ -19,7 +20,7 @@ export function TransactionJournal({ found }: { found: { entry: JournalDetail; b
     <Card className="!p-2" label="Transaction journal">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 pb-1 pt-2">
         <h2 className="text-[15px] font-bold">Transaction journal</h2>
-        <Link href={`/journal/${encodeURIComponent(e.id)}`} className="text-[13px] font-semibold text-primary hover:underline">Journal entry <span className="num">#{e.number}</span></Link>
+        <Link href={`/journal/${encodeURIComponent(e.id)}`} className="text-[13px] font-semibold text-primary hover:underline">Journal <span className="num">{entryLabel(e)}</span></Link>
       </div>
       {foreign && <p className="px-3 pb-2 text-[13px] text-muted">Booked at <span className="num">1 {e.currency} = {e.fx_rate} {baseCurrency}</span>.</p>}
       <div className="overflow-x-auto">

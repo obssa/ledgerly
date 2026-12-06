@@ -15,6 +15,7 @@ import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { balancingAmount, blankLine, emptyLine, FREQUENCIES, journalAccounts, journalTotals, type JournalLineInput } from "@/lib/journal";
 import type { AccountOption } from "@/lib/options";
+import { entryLabel } from "@/lib/journal";
 import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reverseJournal, reviewEntry, saveRecurring } from "./actions";
 
 function Message({ state }: { state: FormState | undefined }) {
@@ -184,7 +185,7 @@ function JournalNumberField({ defaultValue, entryId, invalid, error }: { default
   return (
     <div>
       <label className="field-label" htmlFor="reference">Journal no.</label>
-      <input ref={input} className={`field num ${flagged ? "!border-bad" : ""}`} id="reference" name="reference" defaultValue={defaultValue} maxLength={40} autoComplete="off"
+      <input ref={input} className={`field num ${flagged ? "!border-bad" : ""}`} id="reference" name="reference" defaultValue={defaultValue} maxLength={40} autoComplete="off" required
         aria-invalid={flagged || undefined} aria-describedby="reference-hint"
         onInput={(e) => setTyped(e.currentTarget.value)} onBlur={(e) => setTyped(e.currentTarget.value)} />
       {clash ? (
@@ -243,7 +244,7 @@ export function JournalForm({ options, nextReference, entry, saved }: {
       <Message state={state} />
       {saved && !state && (
         <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
-          {saved === "request" ? "Saved: the journal waits for approval." : `Saved as entry #${saved}. Enter the next journal.`}
+          {saved === "request" ? "Saved: the journal waits for approval." : `Saved as journal ${saved}. Enter the next journal.`}
         </p>
       )}
       {editing && <input type="hidden" name="id" value={entry.id} />}
@@ -254,7 +255,7 @@ export function JournalForm({ options, nextReference, entry, saved }: {
           <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="date" name="date" max={today} defaultValue={date} required
             onValue={setDate} />
         </div>
-        <JournalNumberField defaultValue={entry ? entry.reference ?? "" : nextReference ?? ""} entryId={entry?.id} invalid={bad("reference")} error={state?.fields?.reference?.[0]} />
+        <JournalNumberField defaultValue={(entry ? entry.reference : null) ?? nextReference ?? ""} entryId={entry?.id} invalid={bad("reference")} error={state?.fields?.reference?.[0]} />
         <CurrencyRateFields currencies={options.currencies} base={base} currency={currency} onCurrency={setCurrency} date={date} rate={rate} onRate={setRate}
           invalidCurrency={bad("currency")} invalidRate={bad("fx_rate")} typedAtStart={editing && foreign} />
         {!editing && (
@@ -287,7 +288,7 @@ export function JournalForm({ options, nextReference, entry, saved }: {
           <>
             <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
             <Link href={`/journal/${encodeURIComponent(entry.id)}`} className="btn">Cancel</Link>
-            <span className="text-[13px] text-muted">Entry #{entry.number} is reversed on its date and the corrected journal posted; nothing is deleted.</span>
+            <span className="text-[13px] text-muted">Journal {entryLabel(entry)} is reversed on its date and the corrected journal posted; nothing is deleted.</span>
           </>
         ) : (
           <>
@@ -350,7 +351,7 @@ export function RecurringForm({ accounts, dimensions, template }: { accounts: Ac
   );
 }
 
-type ReclassLine = { line_id: string; date: string; entry: number; entry_id: string; description: string | null; memo: string | null; debit: string; credit: string; movable: boolean };
+type ReclassLine = { line_id: string; date: string; entry: number; journal_no?: string | null; entry_id: string; description: string | null; memo: string | null; debit: string; credit: string; movable: boolean };
 
 /** Reclassify in bulk: tick lines of one account, choose where they go; one manual journal moves them. */
 export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: ReclassLine[]; accounts: Account[]; fromAccountId: string }) {
@@ -362,19 +363,19 @@ export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: Recl
       <Message state={state} />
       <div className="overflow-x-auto">
         <table className="tbl">
-          <thead><tr><th scope="col"><span className="sr-only">Move</span></th><th scope="col">Date</th><th scope="col">Entry</th><th scope="col">What</th><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></tr></thead>
+          <thead><tr><th scope="col"><span className="sr-only">Move</span></th><th scope="col">Date</th><th scope="col">Journal no.</th><th scope="col">What</th><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></tr></thead>
           <tbody>
             {lines.length === 0 && <tr><td colSpan={6} className="text-muted">No lines in this period.</td></tr>}
             {lines.map((l) => (
               <tr key={l.line_id}>
                 <td>
                   {l.movable ? (
-                    <><label className="sr-only" htmlFor={`line-${l.line_id}`}>Move the line of entry #{l.entry}</label>
+                    <><label className="sr-only" htmlFor={`line-${l.line_id}`}>Move the line of journal {entryLabel({ number: l.entry, display_number: l.journal_no })}</label>
                     <input type="checkbox" id={`line-${l.line_id}`} name="line_ids" value={l.line_id} /></>
                   ) : <span className="text-[12px] text-muted">reversed</span>}
                 </td>
                 <td className="num"><Dt v={l.date} /></td>
-                <td className="num">#{l.entry}</td>
+                <td className="num"><Link href={`/journal/${encodeURIComponent(l.entry_id)}`} className="hover:underline">{entryLabel({ number: l.entry, display_number: l.journal_no })}</Link></td>
                 <td>{l.description ?? l.memo ?? ""}</td>
                 <td className="num text-right">{l.debit === "0.00" ? "" : l.debit}</td>
                 <td className="num text-right">{l.credit === "0.00" ? "" : l.credit}</td>
@@ -409,13 +410,13 @@ export function ReclassifyForm({ lines, accounts, fromAccountId }: { lines: Recl
 }
 
 /** Mark one entry of the review queue reviewed, with an optional note. */
-export function ReviewEntry({ id, number }: { id: string; number: number }) {
+export function ReviewEntry({ id, label }: { id: string; label: string }) {
   const [state, action, pending] = useActionState(reviewEntry, undefined);
   if (state?.notice) return <p role="status" className="text-[13px] font-semibold text-good">{state.notice}</p>;
   return (
     <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="id" value={id} />
-      <label className="sr-only" htmlFor={`note-${id}`}>Note on entry #{number}</label>
+      <label className="sr-only" htmlFor={`note-${id}`}>Note on journal {label}</label>
       <input className="field !w-44 !py-1 text-[13px]" id={`note-${id}`} name="note" maxLength={500} placeholder="Note" />
       <button type="submit" className="btn !py-1 text-[13px]" disabled={pending}>Reviewed</button>
       {state?.error && <span role="alert" className="text-[12px] font-semibold text-bad">{state.error}</span>}

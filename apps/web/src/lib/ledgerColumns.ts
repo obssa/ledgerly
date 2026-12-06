@@ -1,6 +1,7 @@
 import type { ColumnDef } from "./columns";
 import { parse, toString } from "./decimal";
 import type { BinCard, JournalReport, LedgerLine, PartyStatementLine } from "./api";
+import { entryLabel } from "./journal";
 
 /**
  * The general ledger's and the customer and supplier statements' columns (Customize, Columns), with the
@@ -76,7 +77,7 @@ export const GL_FOREIGN: GlColumn[] = ["foreign_debit", "foreign_credit", "forei
 export function glRow(l: LedgerLine): GlRow {
   return {
     id: l.line_id, entry_id: l.entry_id, document_id: l.document_id ?? null, payment_id: l.payment_id ?? null, date: l.date, type: l.type ?? l.source_type,
-    number: l.number ?? null, entry: `#${l.entry}`, name: l.contact, memo: l.description ?? l.memo, split: l.split ?? null, due_date: l.due_date ?? null,
+    number: l.number ?? null, entry: entryLabel({ number: l.entry, display_number: l.journal_no }), name: l.contact, memo: l.description ?? l.memo, split: l.split ?? null, due_date: l.due_date ?? null,
     debit: l.debit, credit: l.credit, amount: l.amount ?? "", balance: l.balance,
     foreign_debit: foreignSide(l.foreign_amount, "debit"), foreign_credit: foreignSide(l.foreign_amount, "credit"), foreign_amount: l.foreign_amount ?? null, foreign_balance: l.foreign_balance ?? null, currency: l.currency ?? null,
     exchange_rate: l.exchange_rate ?? null, location: l.location ?? null, class: l.class ?? null, project: l.project ?? null,
@@ -124,7 +125,7 @@ export function statementRow(l: PartyStatementLine, i: number, payable: boolean)
   const foreign = l.foreign_amount ? (payable ? negate(l.foreign_amount) : l.foreign_amount) : null;
   return {
     id: `${l.entry}-${i}`, entry_id: l.entry_id ?? null, document_id: l.document_id, payment_id: l.payment_id ?? null, date: l.date, type, number: l.reference, their_reference: l.their_reference ?? null,
-    entry: `#${l.entry}`, memo: l.memo, due_date: l.due_date ?? null, charge: payable ? l.credit : l.debit, payment: payable ? l.debit : l.credit, balance: l.balance,
+    entry: entryLabel({ number: l.entry, display_number: l.journal_no }), memo: l.memo, due_date: l.due_date ?? null, charge: payable ? l.credit : l.debit, payment: payable ? l.debit : l.credit, balance: l.balance,
     open_balance: l.open_balance ?? null, foreign_amount: foreign, currency: l.currency ?? null, exchange_rate: l.exchange_rate ?? null, created_by: l.created_by ?? null,
   };
 }

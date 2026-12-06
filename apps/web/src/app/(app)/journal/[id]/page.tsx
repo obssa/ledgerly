@@ -6,6 +6,7 @@ import type { JournalDetail } from "@/lib/api";
 import { getCurrencies, getJournalEntry } from "@/lib/data";
 import { foreignSide } from "@/lib/ledgerColumns";
 import { formatAmount } from "@/lib/format";
+import { entryLabel, entryTitle, sourceHref } from "@/lib/journal";
 import { ReverseJournal } from "../JournalForms";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
@@ -13,25 +14,15 @@ import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Journal entry" };
 
-/** Where an entry came from, as a link to the document or payment that made it. */
-function sourceHref(e: JournalDetail): string | null {
-  const d = e.document;
-  if (d) {
-    const base = { invoice: "/invoices", credit_note: "/invoices", bill: "/bills", vendor_credit: "/bills", expense: "/expenses", sales_receipt: "/sales-receipts" }[d.type];
-    return base ? `${base}/${encodeURIComponent(d.id)}` : null;
-  }
-  const p = e.payment;
-  if (p) return p.kind === "refund" ? `/refunds/${encodeURIComponent(p.id)}` : p.direction === "in" ? `/payments/${encodeURIComponent(p.id)}` : `/payments-made/${encodeURIComponent(p.id)}`;
-  return null;
-}
-
 /** Module 6: one entry of the books, its lines and dimensions, where it came from, and its reversal. */
 export default async function JournalEntryPage({ params, searchParams }: PageProps<"/journal/[id]">) {
   const { id } = await params;
   const { attachment } = await searchParams;
   const e = await getJournalEntry(id);
   if (!e) notFound();
-  const from = sourceHref(e);
+  // Where it came from: the document, payment or deposit that made it (lib/journal sourceHref).
+  const from = sourceHref(e.source);
+  const title = entryTitle(e);
   const dims = (l: JournalDetail["lines"][number]) => [l.location, l.class, l.project].filter(Boolean).join(" · ");
   // The Foreign debit and Foreign credit: each line in the entry's own currency, beside the company's.
   const base = (await getCurrencies()).base_currency;
@@ -40,14 +31,14 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
 
   return (
     <>
-      <PageTitle crumbs={<>Entry</>}
-        title={<>Entry <span className="num">#{e.number}</span> {e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
+      <PageTitle crumbs={<><Link href="/journal" className="hover:underline">Journal entries</Link> › <span className="num">{entryLabel(e)}</span></>}
+        title={<>{title} {e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
           {(e.versions ?? 0) > 1 && !e.replaced_by ? <span className="ml-2 align-middle"><Pill>Edited · version {e.versions}</Pill></span> : null}</>}
         actions={e.can.edit ? <Link href={`/journal/${encodeURIComponent(e.id)}/edit`} className="btn btn-primary">Edit</Link> : undefined} />
       {e.replaced_by && (
         <p role="note" className="mb-3 rounded-lg border border-line bg-brand-tint/40 px-3 py-2 text-[14px]">
           This is version {e.replaced_by.version} of the journal, kept as it was. It was edited:{" "}
-          <Link href={`/journal/${encodeURIComponent(e.replaced_by.id)}`} className="font-semibold text-brand hover:underline">open it as it stands (entry #{e.replaced_by.number})</Link>.
+          <Link href={`/journal/${encodeURIComponent(e.replaced_by.id)}`} className="font-semibold text-brand hover:underline">open it as it stands ({entryLabel(e.replaced_by)})</Link>.
         </p>
       )}
       {e.edit_blocked && <p role="note" className="mb-3 text-[13px] text-muted">{e.edit_blocked}</p>}
@@ -55,13 +46,13 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       <Card className="mb-4" label="Entry">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={e.date} /></dd></div>
-          {e.reference && <div><dt className="text-muted">Journal no.</dt><dd className="num">{e.reference}</dd></div>}
+          <div><dt className="text-muted">Journal no.</dt><dd className="num">{entryLabel(e)}</dd></div>
           {foreign && <div><dt className="text-muted">Currency</dt><dd>{e.currency}</dd></div>}
-          <div><dt className="text-muted">Source</dt><dd>{from ? <Link href={from} className="font-semibold text-brand hover:underline">{e.source_label}{e.document?.number ? ` ${e.document.number}` : ""}</Link> : e.source_label}</dd></div>
+          <div><dt className="text-muted">Source</dt><dd>{from ? <Link href={from} className="font-semibold text-brand hover:underline">{e.source_label}{e.source?.number ? ` ${e.source.number}` : ""}</Link> : e.source_label}</dd></div>
           <div><dt className="text-muted">Posted by</dt><dd>{e.posted_by ?? "—"}</dd></div>
           {foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {e.currency} = {e.fx_rate} {base}</dd></div>}
-          {e.reverses && <div><dt className="text-muted">Reverses</dt><dd><Link href={`/journal/${encodeURIComponent(e.reverses.id)}`} className="num hover:underline">#{e.reverses.number}</Link></dd></div>}
-          {e.reversed_by && <div><dt className="text-muted">Reversed by</dt><dd><Link href={`/journal/${encodeURIComponent(e.reversed_by.id)}`} className="num hover:underline">#{e.reversed_by.number}</Link> on <span className="num"><Dt v={e.reversed_by.date} /></span></dd></div>}
+          {e.reverses && <div><dt className="text-muted">Reverses</dt><dd><Link href={`/journal/${encodeURIComponent(e.reverses.id)}`} className="num hover:underline">{entryLabel(e.reverses)}</Link></dd></div>}
+          {e.reversed_by && <div><dt className="text-muted">Reversed by</dt><dd><Link href={`/journal/${encodeURIComponent(e.reversed_by.id)}`} className="num hover:underline">{entryLabel(e.reversed_by)}</Link> on <span className="num"><Dt v={e.reversed_by.date} /></span></dd></div>}
         </dl>
         {e.memo && <p className="mt-3 whitespace-pre-line text-[14px]">{e.memo}</p>}
       </Card>

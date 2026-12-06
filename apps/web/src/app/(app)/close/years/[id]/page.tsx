@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getAdjustedTrialBalance, getJournalOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { journalAccounts } from "@/lib/journal";
 import { AdjustmentForm, FinaliseAudit } from "../../CloseForm";
 
@@ -55,12 +56,12 @@ export default async function AuditAdjustmentsPage({ params }: PageProps<"/close
         <h2 className="px-3 pt-2 text-[15px] font-bold">Audit adjustments ({tb.adjustments.length})</h2>
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Entry</th><th scope="col">Memo</th><th scope="col">Posted by</th></tr></thead>
+            <thead><tr><th scope="col">Journal no.</th><th scope="col">Memo</th><th scope="col">Posted by</th></tr></thead>
             <tbody>
               {tb.adjustments.length === 0 && <tr><td colSpan={3} className="text-muted">None yet.</td></tr>}
               {tb.adjustments.map((e) => (
                 <tr key={e.id}>
-                  <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">#{e.number}</Link></td>
+                  <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">{entryLabel(e)}</Link></td>
                   <td>{e.memo ?? "—"}</td>
                   <td>{e.posted_by ?? "—"}</td>
                 </tr>

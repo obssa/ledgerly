@@ -54,7 +54,8 @@ Each account opens with its balance at the start of the period, then one row per
 **No.**, **Name**, **Memo/Description**, **Split** (the other account of the entry), **Debit**, **Credit** and
 **Balance**. Click the account's name to open it in the chart of accounts.
 
-Open **Customize: columns** to add columns such as **Journal no.**, **Due date**, **Location**, **Class**, **Project**,
+Open **Customize: columns** to add columns such as **Journal no.** (the entry's journal number: a manual journal's own,
+the document's number, or JE- and a number), **Due date**, **Location**, **Class**, **Project**,
 **Created by**, **Posted by** or **Last modified by**, and to change their order.
 
 A long period with every account may show only its first lines; Evenbooks says so. Choose a shorter period or one

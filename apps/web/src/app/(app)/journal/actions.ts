@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
-import { journalBody, reclassifyBody, recurringBody } from "@/lib/journal";
+import { entryLabel, journalBody, reclassifyBody, recurringBody } from "@/lib/journal";
 import { getSession } from "@/lib/session";
 
 /* Server Functions behind manual journals. The API checks who may post (journals.create) and every rule. */
@@ -30,7 +30,7 @@ export async function postJournal(_: FormState | undefined, form: FormData): Pro
     const result = await ledgerly.postJournal(journalBody(form), ctx);
     // Above the company's approval limit the journal waits for someone else instead of posting.
     if (text(form, "then") === "new") {
-      to = "request" in result ? "/journal/new?saved=request" : `/journal/new?saved=${encodeURIComponent(String(result.number))}`;
+      to = "request" in result ? "/journal/new?saved=request" : `/journal/new?saved=${encodeURIComponent(entryLabel(result))}`;
     } else {
       to = "request" in result ? `/journal/requests/${encodeURIComponent(result.request.id)}` : `/journal/${encodeURIComponent(result.id)}`;
     }
@@ -97,9 +97,9 @@ export async function reclassify(_: FormState | undefined, form: FormData): Prom
 export async function reviewEntry(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    const done = await ledgerly.reviewEntry(text(form, "id") ?? "", text(form, "note") ?? null, ctx);
+    await ledgerly.reviewEntry(text(form, "id") ?? "", text(form, "note") ?? null, ctx);
     refresh();
-    return { notice: `Entry #${done.number} marked reviewed.` };
+    return { notice: "Marked reviewed." };
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return { error: "Your role does not review entries." };
     return refusal(error);

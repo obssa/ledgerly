@@ -178,7 +178,7 @@ final class RecurringJournalController extends Controller
         $lines = json_decode((string) $t->lines, true, 512, JSON_THROW_ON_ERROR);
         $accounts = $withLines ? DB::table('accounts')->where('company_id', $companyId)->whereIn('id', array_column($lines, 'account_id'))->get(['id', 'code', 'name'])->keyBy('id') : collect();
         $entries = $withLines ? DB::table('journal_entries')->where(['company_id' => $companyId, 'source_type' => 'manual', 'source_id' => $t->id])
-            ->orderByDesc('number')->limit(24)->get(['id', 'number', 'entry_date', 'status']) : collect();
+            ->orderByDesc('number')->limit(24)->get(['id', 'number', 'reference', 'entry_date', 'status']) : collect();
 
         return [
             'id' => $t->id, 'name' => $t->name, 'memo' => $t->memo, 'total' => (string) $t->total, 'frequency' => $t->frequency,
@@ -190,7 +190,7 @@ final class RecurringJournalController extends Controller
                 'debit' => $l['debit'] ?? null, 'credit' => $l['credit'] ?? null, 'description' => $l['description'] ?? null,
                 'location_id' => $l['location_id'] ?? null, 'class_id' => $l['class_id'] ?? null, 'project_id' => $l['project_id'] ?? null,
             ], $lines) : null,
-            'entries' => $withLines ? $entries->map(fn ($e) => ['id' => $e->id, 'number' => (int) $e->number, 'date' => $e->entry_date, 'status' => $e->status])->values() : null,
+            'entries' => $withLines ? $entries->map(fn ($e) => ['id' => $e->id, 'number' => (int) $e->number, 'display_number' => $e->reference, 'date' => $e->entry_date, 'status' => $e->status])->values() : null,
             'can' => ['edit' => (bool) $this->current->membership()?->can('journals.create')],
         ];
     }

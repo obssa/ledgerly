@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly, type TaxRate } from "@/lib/api";
 import { rateFromPercent } from "@/lib/tax";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { entryLabel } from "@/lib/journal";
 import { getSession } from "@/lib/session";
 
 /* Server Functions behind the tax centre. The API checks who may file and settle returns (tax.file) and every rule. */
@@ -65,7 +66,7 @@ export async function settleTaxReturn(_: FormState | undefined, form: FormData):
   try {
     const done = await ledgerly.settleTaxReturn(text(form, "id") ?? "", { date: text(form, "date") ?? "", bank_account_id: text(form, "bank_account_id") ?? null }, ctx);
     refresh();
-    return { notice: `Settled on ${await companyDate(done.settled_on)}${done.settlement ? ` (entry #${done.settlement.number})` : ""}.` };
+    return { notice: `Settled on ${await companyDate(done.settled_on)}${done.settlement ? ` (journal ${entryLabel(done.settlement)})` : ""}.` };
   } catch (error) {
     return refusal(error);
   }

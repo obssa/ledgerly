@@ -35,7 +35,7 @@ and ETB 25,000.00 is a large round amount.
 
 | Column | What it shows |
 | --- | --- |
-| **Entry** | The entry's number. Click it to open the entry |
+| **Journal no.** | The entry's journal number. Click it to open the entry |
 | **Date** | The date it is dated in the books |
 | **Memo** | What it is for (or its source). **Reversed** marks a reversed entry |
 | **Why** | Each reason it is flagged |
@@ -47,7 +47,7 @@ and ETB 25,000.00 is a large round amount.
 
 You need to be an accountant, approver, owner or admin. Others can see the queue but not mark entries reviewed.
 
-1. Click the entry number to open it, and check it: the lines, the source document, any attachments.
+1. Click the journal number to open the entry, and check it: the lines, the source document, any attachments.
 2. Back on the queue, type a note in **Note** if it helps, such as "Cash withdrawn for the coffee
    ceremony, receipt attached".
 3. Click **Reviewed**.

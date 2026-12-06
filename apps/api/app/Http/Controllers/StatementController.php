@@ -138,7 +138,7 @@ final class StatementController extends Controller
         }
         $amount = $this->amountOn($account, $line);
         if ($amount !== $this->decimal($statementLine->amount)) {
-            throw ValidationException::withMessages(['journal_line_id' => ["Entry #{$line->entry} is for {$amount}; the bank line is for {$this->decimal($statementLine->amount)}."]]);
+            throw ValidationException::withMessages(['journal_line_id' => ["Journal " . \App\Domain\Ledger\EntryNumbers::label($line->ref_number, $line->entry) . " is for {$amount}; the bank line is for {$this->decimal($statementLine->amount)}."]]);
         }
 
         $this->explain($statementLine, 'matched', $line->id);

@@ -4,6 +4,7 @@ import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
 import { typeLabel } from "@/lib/transactionColumns";
+import { entryLabel } from "@/lib/journal";
 
 import { useActionState, useState } from "react";
 import type { Reconciliation } from "@/lib/api";
@@ -94,7 +95,7 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
                 <tr key={id}>
                   <td><input type="checkbox" name="cleared" value={id} id={`c-${id}`} checked={Boolean(ticked[id])} onChange={(e) => setTicked({ ...ticked, [id]: e.target.checked })} /></td>
                   <td className="num"><label htmlFor={`c-${id}`}><Dt v={l.date} /></label></td>
-                  <td className="whitespace-nowrap" title={`Journal entry ${l.entry}`}>{typeLabel(l.type ?? l.source_type)}</td>
+                  <td className="whitespace-nowrap" title={`Journal ${entryLabel({ number: l.entry, display_number: l.number })}`}>{typeLabel(l.type ?? l.source_type)}</td>
                   <td className="num whitespace-nowrap">{l.number ?? ""}</td>
                   <td>{l.memo ?? l.source_type}{l.on_statement && <span className="ml-2 text-[12px] font-semibold text-brand">on the statement</span>}</td>
                   <td>{l.contact ?? "—"}</td>

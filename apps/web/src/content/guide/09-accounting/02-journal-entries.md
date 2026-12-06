@@ -11,21 +11,33 @@ their own: an accrual at month end, a loan's interest, a correction. Those you p
 
 1. Go to **Accounting › Journal entries**. Entries are listed newest first.
 2. To narrow the list, set the dates, choose a **Source** (such as **Manual journals**, **Invoices**, **Bills**,
-   **Payments**, **Reversals**, **Opening balances** or **Year-end close**) or type in **Memo contains** (it finds a
-   journal number too), and apply the filter.
-3. Click the entry number, such as **#42**, to open it.
+   **Payments**, **Reversals**, **Opening balances** or **Year-end close**) or type in **Memo or journal no.**, and
+   apply the filter.
+3. Click the journal number, such as **JV-1809-001**, to open the entry.
 
 | Column | What it shows |
 | --- | --- |
-| **Entry** | The entry's number. Entries are numbered in the order they are posted |
-| **Journal no.** | The number you gave a manual journal, such as JE-0042 |
+| **Journal no.** | The entry's journal number (see below). Click it to open the entry |
 | **Date** | The date it is dated in the books |
 | **Memo** | What it is for. A **Reversed** badge marks an entry that has been reversed |
-| **Source** | What made it: manual, invoice, bill, payment, transfer, and so on |
+| **Source** | What made it: a manual journal, an invoice, a bill, a payment, a deposit, a transfer, and so on. When a document, payment or deposit made it, click it to open that |
 | **Posted by** | Who posted it |
 | **Amount** | The total of its debits (which always equals its credits) |
 
 ![The Journal entries list with its filters, the journals waiting for approval and the entries below](shot:accounting-journal-list)
+
+### Journal numbers
+
+Every entry shows a journal number, wherever it appears: in this list, on the entry's page, in the general ledger, the
+Journal report, statements and downloads.
+
+- A manual journal shows the number it was given, such as **JV-1809-001**.
+- An entry made by a document shows the document's number: a bill's **BILL-09-2018-0001**, an invoice's, a credit
+  note's, a supplier credit's, an expense's or a cash sale's.
+- A bank deposit's entry shows **DEP-** and the deposit's number, such as **DEP-12**. A payment's entry shows the
+  payment's reference, when it has one.
+- Anything else (a transfer, a reversal, a year-end close, a depreciation run) shows **JE-** and a number, such as
+  **JE-215**.
 
 ### Edited documents
 
@@ -39,9 +51,9 @@ You need to be an accountant, owner or admin.
 
 1. Click **New journal entry**.
 2. Enter the **Journal date**. It can be today or earlier, not later.
-3. Check the **Journal no.** It is filled in with the number after your last journal (JE-0041 is followed by JE-0042).
-   Change it if you number journals your own way. If another journal already has the number you type, the field says
-   which entry has it at once and offers the next free number: click **Use** to take it.
+3. Check the **Journal no.** Every journal has one. It is filled in with the number after your last journal
+   (JV-1809-001 is followed by JV-1809-002). Change it if you number journals your own way. If another journal already
+   has the number you type, the field says so at once and offers the next free number: click **Use** to take it.
 4. If your company works in more than one currency, choose the **Currency**. In another currency, check the
    **Exchange rate**: it starts as your company's rate for the date, and you can type the rate you were given.
 5. The form opens with eight lines. On each line you use, choose the **Account** and type the amount in **Debit** or
@@ -115,7 +127,9 @@ The person who asked can click **Withdraw my request** while it waits.
 
 ## Open an entry
 
-The entry's page shows its **Date**, its **Journal no.**, its **Source** (a link to the invoice, bill or payment that made it), who it was
+The entry's page is titled by its journal number: **Journal JV-1809-001** for a manual journal, or **Bill
+BILL-09-2018-0001 · journal** for an entry a document made. It shows its **Date**, its **Journal no.**, its **Source** (a
+link to the invoice, bill, payment or deposit that made it), who it was
 **Posted by**, and every line with its account, description, customer or supplier, dimensions, debit and credit. For an
 entry in another currency, it shows the exchange rate and the foreign amounts too.
 
@@ -179,7 +193,8 @@ or admin.
 5. Click **Move the ticked lines**.
 
 The lines stay where they were posted. One manual journal takes each off the old account and puts it on the new one,
-keeping its description and dimensions. Like any manual journal, it may wait for approval.
+keeping its description and dimensions, with the journal number of the entry it came from in front. The journal gets
+the next journal number. Like any manual journal, it may wait for approval.
 
 ## Related
 

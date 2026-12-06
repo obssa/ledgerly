@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseColumns } from "./columns";
-import { BIN_COLUMNS, BIN_DEFAULTS, GL_DEFAULTS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, binRow, foreignSide, journalEntries } from "./ledgerColumns";
+import { BIN_COLUMNS, BIN_DEFAULTS, GL_DEFAULTS, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, binRow, foreignSide, glRow, journalEntries, statementRow } from "./ledgerColumns";
 import type { JournalReport } from "./api";
 
 const line = (o: Partial<JournalReport["lines"][number]>): JournalReport["lines"][number] => ({
@@ -17,14 +17,26 @@ describe("the journal report", () => {
 
   it("puts each entry's lines together with their totals", () => {
     const entries = journalEntries([
-      line({ line_id: "1", debit: "1150.00" }),
-      line({ line_id: "2", account_code: "4000", account_name: "Sales", credit: "1000.00" }),
+      line({ line_id: "1", debit: "1150.00", journal_no: "INV-1" }),
+      line({ line_id: "2", account_code: "4000", account_name: "Sales", credit: "1000.00", journal_no: "INV-1" }),
       line({ line_id: "3", account_code: "2200", account_name: "VAT payable", credit: "150.00" }),
       line({ line_id: "4", entry_id: "e2", entry: 8, debit: "50.00" }),
       line({ line_id: "5", entry_id: "e2", entry: 8, credit: "50.00" }),
     ]);
     expect(entries.map((e) => [e.entryId, e.rows.length, e.debits, e.credits])).toEqual([["e1", 3, "1150.00", "1150.00"], ["e2", 2, "50.00", "50.00"]]);
-    expect(entries[0].rows[1]).toMatchObject({ account: "4000 Sales", entry: "#7", name: "Abebe" });
+    expect(entries[0].rows[1]).toMatchObject({ account: "4000 Sales", entry: "INV-1", name: "Abebe" });
+    // An entry without a journal number of its own (a transfer, a reversal): JE- and the books' number.
+    expect(entries[1].rows[0].entry).toBe("JE-8");
+  });
+});
+
+describe("the Journal no. column", () => {
+  it("shows the journal number people see, never the books' own number", () => {
+    expect(glRow({ ...line({ journal_no: "JV-1809-001", type: "manual", number: null }) }).entry).toBe("JV-1809-001");
+    expect(glRow(line({ journal_no: null })).entry).toBe("JE-7");
+    const st = { date: "2026-11-02", entry_id: "e1", entry: 9, source_type: "deposit", memo: null, reference: null, document_id: null, debit: "10.00", credit: "0.00", balance: "10.00" };
+    expect(statementRow({ ...st, journal_no: "DEP-4" }, 0, false).entry).toBe("DEP-4");
+    expect(statementRow(st, 0, false).entry).toBe("JE-9");
   });
 });
 
