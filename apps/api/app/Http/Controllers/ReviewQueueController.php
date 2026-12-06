@@ -61,7 +61,7 @@ final class ReviewQueueController extends Controller
                 'flags' => '{' . implode(',', $flags) . '}', 'note' => $note,
             ]));
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['entry' => ["Entry #{$entry->number} is already reviewed."]]);
+            throw ValidationException::withMessages(['entry' => ['Journal ' . \App\Domain\Ledger\EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number) . ' is already reviewed.']]);
         }
         $this->audit->record($this->current->id(), 'journal_reviewed', 'journal_entry', $entry->getKey(), null, ['flags' => $flags, 'note' => $note],
             userId: $request->user()->getKey());

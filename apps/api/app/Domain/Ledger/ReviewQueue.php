@@ -69,6 +69,7 @@ final class ReviewQueue
         $reviews = DB::table('journal_entry_reviews as r')->leftJoin('users as u', 'u.id', '=', 'r.reviewed_by')->where('r.company_id', $id)
             ->whereIn('r.journal_entry_id', $ids)->get(['r.journal_entry_id', 'u.name', 'r.reviewed_at', 'r.note', 'r.flags'])->keyBy('journal_entry_id');
         $average = $this->averageManual($id, $to);
+        $numbers = EntryNumbers::for($id, $ids);   // the journal numbers people see
 
         $data = [];
         $counts = array_fill_keys(array_keys(self::FLAGS), 0);
@@ -91,7 +92,7 @@ final class ReviewQueue
                 $counts[$f]++;
             }
             $data[] = [
-                'id' => $e->id, 'number' => (int) $e->number, 'date' => $e->entry_date, 'memo' => $e->memo, 'source_type' => $e->source_type,
+                'id' => $e->id, 'number' => (int) $e->number, 'display_number' => $numbers[$e->id]['display_number'] ?? null, 'date' => $e->entry_date, 'memo' => $e->memo, 'source_type' => $e->source_type,
                 'status' => $e->status, 'total' => $total->toScale(2)->__toString(), 'posted_by' => $e->posted_by_name, 'posted_at' => $e->posted_local,
                 'flags' => $flags,
                 'review' => $review ? ['by' => $review->name, 'at' => $review->reviewed_at, 'note' => $review->note] : null,

@@ -49,6 +49,7 @@ The demo company has one: **Warehouse rent**, ETB 25,000.00 every month, debitin
 ## How and when it posts
 
 - **Every hour**, Evenbooks posts each recurring journal that has come due, on its date, then moves **Next entry** on.
+  Each posting is a journal of its own, with the next journal number.
 - **Right away:** on the list, click **Post what is due** (the button shows how many are due) to post them now instead
   of waiting. The page also says what is due posts by itself within the hour.
 - **Catching up:** if dates were missed, each run posts every date that has come due, up to 24 at once.
@@ -60,8 +61,9 @@ If it is above the limit, setting it up is refused.
 
 ## What happens in your books
 
-Each posting is an ordinary manual journal, dated the scheduled day, with the memo and lines of the template. It shows
-in **Journal entries** with source "manual", and on the recurring journal's page under **Entries posted**.
+Each posting is an ordinary manual journal, dated the scheduled day, with the memo and lines of the template and the
+next journal number. It shows in **Journal entries** with the source **Manual journal**, and on the recurring journal's
+page under **Entries posted**.
 
 ## When a recurring journal pauses itself
 
@@ -79,7 +81,7 @@ then resume it.
 ## Pause, resume or change one
 
 Open the recurring journal from the list. Its page shows the schedule (**Repeats**, **Next entry**, **Last entry by**,
-**Amount**, **Posted**, **Posts as**) and the **Entries posted** so far, each linked to its journal entry.
+**Amount**, **Posted**, **Posts as**) and the **Entries posted** so far, each by its journal number, linked to the entry.
 
 ![A recurring journal's page with its schedule, the entries it has posted and the edit form](shot:accounting-recurring-detail)
 

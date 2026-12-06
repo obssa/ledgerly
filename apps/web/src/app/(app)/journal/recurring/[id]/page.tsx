@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getJournalOptions, getRecurringJournal, getDateFormatter } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { FREQUENCIES, journalAccounts } from "@/lib/journal";
 import { RecurringForm, RecurringStep } from "../../JournalForms";
 
@@ -40,12 +41,12 @@ export default async function RecurringJournalPage({ params }: PageProps<"/journ
         <h2 className="px-3 pt-2 text-[15px] font-bold">Entries posted</h2>
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Status</th></tr></thead>
             <tbody>
               {(t.entries ?? []).length === 0 && <tr><td colSpan={3} className="text-muted">Nothing posted yet.</td></tr>}
               {(t.entries ?? []).map((e) => (
                 <tr key={e.id}>
-                  <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">#{e.number}</Link></td>
+                  <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">{entryLabel(e)}</Link></td>
                   <td className="num"><Dt v={e.date} /></td>
                   <td>{e.status === "reversed" ? <Pill>Reversed</Pill> : "Posted"}</td>
                 </tr>

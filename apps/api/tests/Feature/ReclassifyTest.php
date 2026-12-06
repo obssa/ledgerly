@@ -55,6 +55,11 @@ final class ReclassifyTest extends TestCase
             ->assertJsonPath('lines.1.code', '6150')->assertJsonPath('lines.1.debit', '1200.00');
         $this->assertStringStartsWith('Reclassification from 6100', $entry->json('memo'));
         $this->assertStringEndsWith(': Roof fixed', (string) $entry->json('lines.0.description'));
+        // A journal like any other: it gets the next journal number, and each line names the journal it came from by its number.
+        $this->assertNotNull($entry->json('reference'));
+        $this->assertSame($entry->json('reference'), $entry->json('display_number'));
+        $roofJournal = $this->owner()->table('journal_entries')->where('id', $this->owner()->table('journal_lines')->where('id', $roof)->value('journal_entry_id'))->value('reference');
+        $this->assertSame("{$roofJournal}: Roof fixed", $entry->json('lines.0.description'));
 
         $gl = $this->getJson("/api/v1/reports/general-ledger?from=2026-11-01&to=2026-11-30&account_id={$this->repairs}", $this->h)->assertOk();
         $this->assertSame('1500.50', $gl->json('accounts.0.closing'));

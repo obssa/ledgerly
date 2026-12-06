@@ -51,7 +51,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
           <div><dt className="text-[13px] text-muted">Deposited to</dt><dd className="font-semibold">{account(d.bank_account)}</dd></div>
           <div><dt className="text-[13px] text-muted">Date</dt><dd className="num"><Dt v={d.date} /></dd></div>
           <div><dt className="text-[13px] text-muted">Deposit slip no.</dt><dd className="num">{d.slip_number ?? "—"}</dd></div>
-          <div><dt className="text-[13px] text-muted">Entry</dt><dd className="num">{d.journal_entry ? <Link href={`/journal/${encodeURIComponent(d.journal_entry.id)}`} className="hover:underline">#{d.journal_entry.number}</Link> : "—"}</dd></div>
+          <div><dt className="text-[13px] text-muted">Journal no.</dt><dd className="num">{d.journal_entry ? <Link href={`/journal/${encodeURIComponent(d.journal_entry.id)}`} className="hover:underline">DEP-{d.number}</Link> : "—"}</dd></div>
           <div className="text-right"><dt className="text-[13px] text-muted">Amount</dt><dd className="num text-[22px] font-bold">{formatAmount(d.total)} <span className="text-[13px] text-muted">{d.currency}</span></dd></div>
         </dl>
         {d.memo && <p className="mt-4 whitespace-pre-line text-sm"><span className="text-[13px] text-muted">Memo: </span>{d.memo}</p>}

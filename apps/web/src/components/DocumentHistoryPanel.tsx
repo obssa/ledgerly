@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { Dt } from "@/components/Dt";
 import { Card } from "@/components/ui";
 import { actionLabel, changesOf, viaHref, viaLabel, type DocumentHistory } from "@/lib/history";
+import { entryLabel } from "@/lib/journal";
 
 /**
  * Who did what to a document, newest first: created, changed, posted, corrected (with the reason and every field and
@@ -94,7 +95,7 @@ function VersionSnapshot({ snapshot }: { snapshot: Record<string, unknown> }) {
     return (
       <div className="mt-1.5 rounded-lg border border-line-soft p-2">
         <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-          <dt className="text-muted">Entry</dt><dd className="num">#{f("number")}{snapshot.reference ? ` · Journal no. ${f("reference")}` : ""}</dd>
+          <dt className="text-muted">Journal no.</dt><dd className="num">{entryLabel({ number: f("number"), display_number: snapshot.reference ? f("reference") : null })}</dd>
           <dt className="text-muted">Date</dt><dd className="num"><Dt v={f("date")} /></dd>
           <dt className="text-muted">Currency</dt><dd className="num">{f("currency")}{snapshot.fx_rate && !String(snapshot.fx_rate).startsWith("1.000000") ? ` at ${f("fx_rate")}` : ""}</dd>
           <dt className="text-muted">Memo</dt><dd className="whitespace-pre-line">{f("memo")}</dd>

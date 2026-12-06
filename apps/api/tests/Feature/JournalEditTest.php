@@ -53,7 +53,8 @@ final class JournalEditTest extends TestCase
 
     public function test_a_journal_number_is_suggested_checked_as_typed_and_never_used_twice(): void
     {
-        $this->getJson('/api/v1/journal-entries/reference', $this->h)->assertOk()->assertJsonPath('next', '1');
+        // The fixture's journal took 1 (a journal left without a number gets the next one).
+        $this->getJson('/api/v1/journal-entries/reference', $this->h)->assertOk()->assertJsonPath('next', '2');
         $first = $this->journal('400.00', ['reference' => ' JE-0041 '])->assertCreated()
             ->assertJsonPath('reference', 'JE-0041')->assertJsonPath('memo', "Accrued rent\nNovember, second floor")
             ->assertJsonPath('lines.0.contact_id', $this->c['contact'])->json();
@@ -63,7 +64,8 @@ final class JournalEditTest extends TestCase
         // The journal being edited keeps its own number.
         $this->getJson("/api/v1/journal-entries/reference?reference=JE-0041&entry_id={$first['id']}", $this->h)->assertOk()->assertJsonPath('free', true);
         $this->journal('10.00', ['reference' => 'je-0041'])->assertUnprocessable()->assertJsonValidationErrors('reference');
-        $this->journal('10.00')->assertCreated()->assertJsonPath('reference', null);   // a number is optional
+        // Left blank, the journal gets the next free number: every journal has one.
+        $this->journal('10.00')->assertCreated()->assertJsonPath('reference', 'JE-0042')->assertJsonPath('display_number', 'JE-0042');
         $this->assertSame(1, $this->owner()->table('journal_entries')->where(['company_id' => $this->c['company'], 'reference' => 'JE-0041'])->count());
 
         // Searching the list finds it by its number.

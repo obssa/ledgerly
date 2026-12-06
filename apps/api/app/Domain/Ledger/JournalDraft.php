@@ -30,6 +30,15 @@ final class JournalDraft
     ) {
     }
 
+    /** The same journal with another journal number (the next free one, when the one chosen was taken meanwhile). */
+    public function withReference(?string $reference): self
+    {
+        $copy = new self($this->companyId, $this->date, $this->baseCurrency, $this->currency, $this->fxRate, $this->memo, $this->sourceType, $this->sourceId, $reference);
+        $copy->lines = $this->lines;
+
+        return $copy;
+    }
+
     public function add(JournalLineDraft $line): self
     {
         if ($line->debit->currency !== $this->baseCurrency) {

@@ -18,8 +18,8 @@ them on the **Opening balances** page, which is easier for a short trial balance
 
 ## Enter the opening trial balance
 
-1. Go to **Accounting › Opening balances**. The badge at the top right says **Not entered yet**, or **Posted as entry**
-   with its number once balances are in.
+1. Go to **Accounting › Opening balances**. The badge at the top right says **Not entered yet**, or **Posted as journal**
+   with its journal number once balances are in.
 2. In the **Opening trial balance** card, find each account. They are grouped under **Assets**, **Liabilities**,
    **Equity**, **Income (year to date)** and **Expenses (year to date)**, each with its code.
 3. Type each balance in **Debit** or **Credit**, as on your old trial balance, in your company's currency. Leave

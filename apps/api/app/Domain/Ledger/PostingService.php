@@ -139,26 +139,28 @@ final class PostingService
     {
         return DB::transaction(function () use ($entryId, $date, $userId, $laterEvent) {
             $entry = JournalEntry::query()->with('lines')->lockForUpdate()->findOrFail($entryId);
+            // The journal number people see (a manual journal's, the document's); the entry's own number is internal.
+            $label = EntryNumbers::labelOf((string) $entry->company_id, (string) $entry->getKey(), $entry->number);
 
             if ($entry->status !== 'posted') {
-                throw new LedgerException("Journal entry {$entry->number} is already reversed.");
+                throw new LedgerException("Journal {$label} is already reversed.");
             }
             $afterwards = $laterEvent && $date->format('Y-m-d') > substr((string) $entry->entry_date, 0, 10);
             // A reconciled entry is part of a statement the books agreed with (028): undo the reconciliation first.
             if (! $afterwards && DB::table('reconciliation_lines as rl')
                 ->join('reconciliations as r', fn ($j) => $j->on('r.company_id', '=', 'rl.company_id')->on('r.id', '=', 'rl.reconciliation_id'))
                 ->where(['rl.company_id' => $entry->company_id, 'r.status' => 'completed'])->whereIn('rl.journal_line_id', $entry->lines->pluck('id')->all())->exists()) {
-                throw new LedgerException("Journal entry {$entry->number} is in a completed bank reconciliation: undo the reconciliation first.");
+                throw new LedgerException("Journal {$label} is in a completed bank reconciliation: undo the reconciliation first.");
             }
             // A bank statement line explained by this entry would be left pointing at money that never moved (027).
             if (! $afterwards && DB::table('bank_transactions')->where('company_id', $entry->company_id)->whereIn('journal_line_id', $entry->lines->pluck('id')->all())->exists()) {
-                throw new LedgerException("Journal entry {$entry->number} is matched to a bank statement line: undo the match on the statement first.");
+                throw new LedgerException("Journal {$label} is matched to a bank statement line: undo the match on the statement first.");
             }
 
             $baseCurrency = DB::table('companies')->where('id', $entry->company_id)->value('base_currency');
             $reversal = new JournalDraft(
                 $entry->company_id, $date, $baseCurrency, $entry->currency, (string) $entry->fx_rate,
-                "Reversal of #{$entry->number}" . ($entry->memo ? ": {$entry->memo}" : ''), 'reversal', $entry->id,
+                "Reversal of {$label}" . ($entry->memo ? ": {$entry->memo}" : ''), 'reversal', $entry->id,
             );
 
             // Swap every side; amount_txn flips sign with it.

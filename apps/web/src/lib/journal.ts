@@ -105,3 +105,47 @@ export function balancingAmount(lines: JournalLineInput[]): { side: "debit" | "c
 
 /** Whether a line has nothing in it yet (a blank row of the form). */
 export const blankLine = (l: JournalLineInput) => !l.account_id && !l.debit && !l.credit && !l.description && !l.contact_id;
+
+/*
+ * An entry's own number (journal_entries.number) is internal and never shown. People see its journal number: a manual
+ * journal's own (JV-1809-001), the document's number for an entry a document made (BILL-09-2018-0001), DEP- and the
+ * number for a bank deposit, a payment's reference; anything else JE- and the entry's number.
+ */
+
+/** What an entry is called on screen and in downloads: its journal number, else JE- and its own number. */
+export function entryLabel(e: { number: number | string; display_number?: string | null }): string {
+  return e.display_number ? e.display_number : `JE-${e.number}`;
+}
+
+/** The record that made an entry (the API's `source`): a document, a payment, a refund or a bank deposit. */
+export type EntrySource = { type: string; id: string; number?: string | null };
+
+const SOURCE_PATHS: Record<string, string> = {
+  invoice: "/invoices", credit_note: "/invoices", bill: "/bills", vendor_credit: "/bills", expense: "/expenses", sales_receipt: "/sales-receipts",
+  payment_received: "/payments", payment_made: "/payments-made", refund: "/refunds", deposit: "/banking/deposits",
+};
+
+const SOURCE_WORDS: Record<string, string> = {
+  invoice: "Invoice", credit_note: "Credit note", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", sales_receipt: "Cash sale",
+  payment_received: "Payment received", payment_made: "Payment made", refund: "Refund", deposit: "Deposit",
+  manual: "Manual journal", reversal: "Reversal", opening: "Opening balances", closing: "Year-end close", adjustment: "Audit adjustment",
+  transfer: "Transfer", payment: "Payment", payment_allocation: "Payment applied later", stock_adjustment: "Stock adjustment",
+  bank_transaction: "Bank statement line", cash_count: "Cash count", bounced_cheque: "Bounced cheque",
+};
+
+/** Where the record that made an entry opens; null when it has no page of its own (a manual journal, a transfer). */
+export function sourceHref(s: EntrySource | null | undefined): string | null {
+  const base = s ? SOURCE_PATHS[s.type] : undefined;
+  return s && base ? `${base}/${encodeURIComponent(s.id)}` : null;
+}
+
+/** What made an entry, in words: its record's kind when it has one ("Bill"), else the kind of entry ("Manual journal"). */
+export function sourceWord(e: { source_type: string; source?: EntrySource | null }): string {
+  const t = e.source?.type ?? e.source_type;
+  return SOURCE_WORDS[t] ?? t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, " ");
+}
+
+/** The entry page's title: "Journal JV-1809-001"; for an entry a record made, "Bill BILL-09-2018-0001 · journal". */
+export function entryTitle(e: { number: number | string; display_number?: string | null; source_type: string; source?: EntrySource | null }): string {
+  return e.source && e.display_number ? `${sourceWord(e)} ${e.display_number} · journal` : `Journal ${entryLabel(e)}`;
+}

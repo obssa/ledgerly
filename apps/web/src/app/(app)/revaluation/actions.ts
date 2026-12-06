@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { entryLabel } from "@/lib/journal";
 import { getSession } from "@/lib/session";
 
 /* The Server Function behind the revaluation page. The API checks who may revalue (accounting.revalue) and every rule. */
@@ -27,5 +28,5 @@ export async function postRevaluation(_: FormState | undefined, form: FormData):
     return formStateFromError(error);
   }
   refresh();
-  return { notice: `Posted as entry #${posted.entry.number}, net ${posted.net}; reversed on ${await companyDate(posted.reversal.date)}.` };
+  return { notice: `Posted as journal ${entryLabel(posted.entry)}, net ${posted.net}; reversed on ${await companyDate(posted.reversal.date)}.` };
 }

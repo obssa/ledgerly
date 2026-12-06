@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\EntryNumbers;
+use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -70,7 +72,9 @@ final class JournalRequestController extends Controller
                     (string) $r->edit_reason, $userId, $this->current->membership(), $r->id));
             } else {
                 $draft = ManualJournal::draft($company, (string) $r->entry_date, (string) $r->memo, $lines, $r->id, 'manual', $currency, (string) $r->fx_rate, $r->reference);
-                $entry = $journals->guarded(fn () => $this->posting->post($draft, $userId));
+                // Asked for without a number (a reclassification): it gets the next free one as it posts.
+                $entry = $journals->guarded(fn () => $r->reference !== null ? $this->posting->post($draft, $userId)
+                    : JournalReferences::postWithNext($company->getKey(), fn (string $next) => $this->posting->post($draft->withReference($next), $userId)));
             }
             if ($r->reverse_on !== null) {
                 $journals->autoReverse($entry, (string) $r->reverse_on, $userId);
@@ -150,6 +154,8 @@ final class JournalRequestController extends Controller
         $accounts = $withLines ? DB::table('accounts')->where('company_id', $this->current->id())->whereIn('id', array_column($lines, 'account_id'))->get(['id', 'code', 'name'])->keyBy('id') : collect();
         $entry = $r->journal_entry_id ? DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'id' => $r->journal_entry_id])->value('number') : null;
         $replaces = $r->replaces_entry_id ? DB::table('journal_entries')->where(['company_id' => $this->current->id(), 'id' => $r->replaces_entry_id])->value('number') : null;
+        // The journal numbers people see (the entries' own numbers are internal).
+        $numbers = EntryNumbers::for($this->current->id(), [$r->journal_entry_id, $r->replaces_entry_id]);
         $base = $this->current->get()->base_currency;
         $membership = $this->current->membership();
         $userId = auth()->id();
@@ -157,10 +163,10 @@ final class JournalRequestController extends Controller
         return [
             'id' => $r->id, 'date' => $r->entry_date, 'memo' => $r->memo, 'total' => (string) $r->total, 'status' => $r->status, 'reverse_on' => $r->reverse_on,
             'reference' => $r->reference, 'currency' => $r->currency !== null ? trim((string) $r->currency) : $base, 'base_currency' => $base, 'fx_rate' => (string) $r->fx_rate,
-            'replaces' => $r->replaces_entry_id ? ['id' => $r->replaces_entry_id, 'number' => (int) $replaces, 'reason' => $r->edit_reason] : null,
+            'replaces' => $r->replaces_entry_id ? ['id' => $r->replaces_entry_id, 'number' => (int) $replaces, 'display_number' => $numbers[$r->replaces_entry_id]['display_number'] ?? null, 'reason' => $r->edit_reason] : null,
             'requested_by' => $names[$r->requested_by] ?? null, 'requested_at' => $r->created_at,
             'decided_by' => $r->decided_by ? ($names[$r->decided_by] ?? null) : null, 'decided_at' => $r->decided_at, 'note' => $r->decision_note,
-            'journal_entry' => $r->journal_entry_id ? ['id' => $r->journal_entry_id, 'number' => (int) $entry] : null,
+            'journal_entry' => $r->journal_entry_id ? ['id' => $r->journal_entry_id, 'number' => (int) $entry, 'display_number' => $numbers[$r->journal_entry_id]['display_number'] ?? null] : null,
             'lines' => $withLines ? array_map(fn (array $l) => [
                 'account_id' => $l['account_id'], 'code' => $accounts[$l['account_id']]->code ?? null, 'account' => $accounts[$l['account_id']]->name ?? null,
                 'debit' => $l['debit'] ?? null, 'credit' => $l['credit'] ?? null, 'description' => $l['description'] ?? null, 'contact_id' => $l['contact_id'] ?? null,

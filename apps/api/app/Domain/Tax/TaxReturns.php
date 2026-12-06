@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tax;
 
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
@@ -113,6 +114,7 @@ final class TaxReturns
         // carries on to the next return.
         [$brought, $broughtFrom] = $kind === 'vat' ? $this->creditBroughtForward($id, $from, $to, $base) : [Money::zero($base), null];
         $owed = $output->minus($input)->minus($brought);
+        $numbers = EntryNumbers::for($id, $other->pluck('id'));   // the journal numbers people see
 
         return [
             'kind' => $kind, 'from' => $from, 'to' => $to, 'currency' => $base,
@@ -123,7 +125,7 @@ final class TaxReturns
             ...$sides,
             'other' => [
                 'output' => $output->minus($documentsOutput)->toDecimalString(), 'input' => $input->minus($documentsInput)->toDecimalString(),
-                'entries' => $other->map(fn ($e) => ['id' => $e->id, 'number' => (int) $e->number, 'date' => $e->entry_date, 'memo' => $e->memo,
+                'entries' => $other->map(fn ($e) => ['id' => $e->id, 'number' => (int) $e->number, 'display_number' => $numbers[$e->id]['display_number'] ?? null, 'date' => $e->entry_date, 'memo' => $e->memo,
                     'source_type' => $e->source_type, 'output' => $e->output, 'input' => $e->input])->values()->all(),
             ],
         ];

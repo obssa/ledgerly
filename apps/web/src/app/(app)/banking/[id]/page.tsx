@@ -1,5 +1,6 @@
 import { Dt } from "@/components/Dt";
 import { typeLabel } from "@/lib/transactionColumns";
+import { entryLabel } from "@/lib/journal";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
 import { AccountTabs, type AccountView } from "./AccountTabs";
@@ -47,7 +48,7 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
               {register.lines.map((l, i) => (
                 <tr key={`${l.entry}-${i}`}>
                   <td className="num"><Dt v={l.date} /></td>
-                  <td className="whitespace-nowrap" title={`Journal entry ${l.entry}`}>{typeLabel(l.type ?? l.source_type)}</td>
+                  <td className="whitespace-nowrap" title={`Journal ${entryLabel({ number: l.entry, display_number: l.number })}`}>{typeLabel(l.type ?? l.source_type)}</td>
                   <td className="num whitespace-nowrap">{l.number ?? ""}</td>
                   <td>{l.source_type === "revaluation" ? "Currency revaluation" : l.memo ?? l.description ?? l.source_type}</td>
                   <td>{l.contact ?? "—"}</td>
@@ -87,7 +88,7 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
                   <tr key={k.id}>
                     <td className="num"><Dt v={k.counted_on} /></td><td>{k.counted_by}</td>
                     <td className="num text-right">{formatAmount(k.counted)}</td><td className="num text-right">{formatAmount(k.book_balance)}</td>
-                    <td className={`num text-right font-semibold ${k.difference === "0.00" ? "" : k.difference.startsWith("-") ? "text-bad" : "text-good"}`}>{formatAmount(k.difference)}{k.entry ? <span className="ml-1 text-[12px] text-muted">#{k.entry}</span> : null}</td>
+                    <td className={`num text-right font-semibold ${k.difference === "0.00" ? "" : k.difference.startsWith("-") ? "text-bad" : "text-good"}`}>{formatAmount(k.difference)}{k.entry ? <span className="ml-1 text-[12px] text-muted">{entryLabel({ number: k.entry })}</span> : null}</td>
                     <td className="text-[13px] text-muted">{k.note ?? ""}</td>
                   </tr>
                 ))}

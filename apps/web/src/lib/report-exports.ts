@@ -1,6 +1,7 @@
 import "server-only";
 import { TX_REPORTS, column, pickColumns, pickSort, sortRows, statusLabel, totals, typeLabel, type TxColumn, type TxRow } from "./transactionColumns";
 import { ledgerly } from "./api";
+import { entryLabel } from "./journal";
 import { DISPLAY_BY, columnsRequest, percentOf, pickBasis, pickDisplayBy } from "./pnlColumns";
 import type { Calendar } from "./periods";
 import { formatDate, pickDateFormat } from "./dates";
@@ -330,7 +331,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const r = await ledgerly.realizedGains({ from: p.from ?? "", to: p.to ?? "" }, ctx);
       return { title: "realized-gains", rows: [["Date", "Transaction type", "No.", "Name", "Currency", "Foreign amount", "Exchange rate", `Gain or loss (${r.currency})`],
         ...r.lines.map((l) => [l.date, l.payment_id ? (l.direction === "in" ? "Payment received" : "Payment made") : typeLabel(l.document_type ?? l.source_type),
-          l.document_number ?? l.reference ?? `#${l.entry}`, l.name, l.currency, l.foreign_amount, l.exchange_rate, l.gain]),
+          l.document_number ?? l.reference ?? entryLabel({ number: l.entry }), l.name, l.currency, l.foreign_amount, l.exchange_rate, l.gain]),
         ["Total", null, null, null, null, null, null, r.total]] };
     }
     case "budget-vs-actuals": {

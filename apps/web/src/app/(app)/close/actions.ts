@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
-import { journalBody } from "@/lib/journal";
+import { entryLabel, journalBody } from "@/lib/journal";
 import { getSession } from "@/lib/session";
 
 /* Server Functions behind the year-end close. The API checks who may close (periods.close) and reopen (periods.reopen). */
@@ -38,7 +38,7 @@ export async function closeYear(_: FormState | undefined, form: FormData): Promi
   try {
     const done = await ledgerly.closeYear(text(form, "id") ?? "", ctx);
     refresh();
-    return { notice: `Year closed: ${done.net_profit} moved to retained earnings (entry #${done.entry.number}).` };
+    return { notice: `Year closed: ${done.net_profit} moved to retained earnings (journal ${entryLabel(done.entry)}).` };
   } catch (error) {
     return refusal(error, FORBIDDEN.close);
   }
@@ -51,7 +51,7 @@ export async function postAdjustment(_: FormState | undefined, form: FormData): 
     const { memo, lines } = journalBody(form);
     const done = await ledgerly.postAdjustment(text(form, "id") ?? "", { memo, lines }, ctx);
     refresh();
-    return { notice: `Adjustment posted (entry #${done.adjustment.number}); the year is closed again with it (entry #${done.closing.number}), profit now ${done.net_profit}.` };
+    return { notice: `Adjustment posted (journal ${entryLabel(done.adjustment)}); the year is closed again with it (journal ${entryLabel(done.closing)}), profit now ${done.net_profit}.` };
   } catch (error) {
     return refusal(error, FORBIDDEN.adjust);
   }
@@ -74,7 +74,7 @@ export async function reopenYear(_: FormState | undefined, form: FormData): Prom
   try {
     const done = await ledgerly.reopenYear(text(form, "id") ?? "", text(form, "reason") ?? "", ctx);
     refresh();
-    return { notice: `Year reopened: its closing entry is reversed (entry #${done.reversal.number}).` };
+    return { notice: `Year reopened: its closing entry is reversed (journal ${entryLabel(done.reversal)}).` };
   } catch (error) {
     return refusal(error, FORBIDDEN.reopen);
   }

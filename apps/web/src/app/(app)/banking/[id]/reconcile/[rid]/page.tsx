@@ -1,5 +1,6 @@
 import { Dt } from "@/components/Dt";
 import { typeLabel } from "@/lib/transactionColumns";
+import { entryLabel } from "@/lib/journal";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -19,7 +20,7 @@ function Lines({ lines, empty }: { lines: ReconciliationLine[]; empty: string })
           {lines.length === 0 && <tr><td colSpan={6} className="text-muted">{empty}</td></tr>}
           {lines.map((l, i) => (
             <tr key={`${l.entry}-${i}`}>
-              <td className="num"><Dt v={l.date} /></td><td className="whitespace-nowrap" title={`Journal entry ${l.entry}`}>{typeLabel(l.type ?? l.source_type)}</td><td className="num whitespace-nowrap">{l.number ?? ""}</td><td>{l.memo ?? l.source_type}</td><td>{l.contact ?? "—"}</td>
+              <td className="num"><Dt v={l.date} /></td><td className="whitespace-nowrap" title={`Journal ${entryLabel({ number: l.entry, display_number: l.number })}`}>{typeLabel(l.type ?? l.source_type)}</td><td className="num whitespace-nowrap">{l.number ?? ""}</td><td>{l.memo ?? l.source_type}</td><td>{l.contact ?? "—"}</td>
               <td className="num text-right">{formatAmount(l.amount)}</td>
             </tr>
           ))}

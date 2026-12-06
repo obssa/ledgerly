@@ -265,5 +265,5 @@ export async function countCash(_: FormState | undefined, form: FormData): Promi
   refresh();
   const diff = result.difference;
   return { notice: diff === "0.00" ? `Counted ${result.counted}: as the books say.`
-    : `Counted ${result.counted}: ${diff.startsWith("-") ? `${diff.slice(1)} short` : `${diff} over`}, posted to cash over and short (entry #${result.entry}).` };
+    : `Counted ${result.counted}: ${diff.startsWith("-") ? `${diff.slice(1)} short` : `${diff} over`}, posted to cash over and short (journal JE-${result.entry}).` };
 }

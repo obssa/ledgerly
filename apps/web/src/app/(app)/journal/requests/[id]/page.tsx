@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getJournalRequest } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { DecideRequest } from "../../JournalForms";
 
 export const metadata = { title: "Journal waiting for approval" };
@@ -22,7 +23,7 @@ export default async function JournalRequestPage({ params }: PageProps<"/journal
         title={<>{r.memo} <Pill tone={STATUS[r.status][1]}>{STATUS[r.status][0]}</Pill></>} />
       <Card className="mb-4" label="Request">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
-          {r.replaces && <div><dt className="text-muted">Edit of</dt><dd><Link href={`/journal/${encodeURIComponent(r.replaces.id)}`} className="num hover:underline">entry #{r.replaces.number}</Link></dd></div>}
+          {r.replaces && <div><dt className="text-muted">Edit of</dt><dd><Link href={`/journal/${encodeURIComponent(r.replaces.id)}`} className="num hover:underline">journal {entryLabel(r.replaces)}</Link></dd></div>}
           {r.replaces?.reason && <div className="col-span-full"><dt className="text-muted">What changed and why</dt><dd className="whitespace-pre-line">{r.replaces.reason}</dd></div>}
           <div><dt className="text-muted">Date of the entry</dt><dd className="num"><Dt v={r.date} /></dd></div>
           {r.reference && <div><dt className="text-muted">Journal no.</dt><dd className="num">{r.reference}</dd></div>}
@@ -31,7 +32,7 @@ export default async function JournalRequestPage({ params }: PageProps<"/journal
           <div><dt className="text-muted">Asked by</dt><dd>{r.requested_by ?? "—"}</dd></div>
           {r.reverse_on && <div><dt className="text-muted">Reverses on</dt><dd className="num"><Dt v={r.reverse_on} /></dd></div>}
           {r.decided_by && <div><dt className="text-muted">{r.status === "withdrawn" ? "Withdrawn by" : "Decided by"}</dt><dd>{r.decided_by}</dd></div>}
-          {r.journal_entry && <div><dt className="text-muted">Posted as</dt><dd><Link href={`/journal/${encodeURIComponent(r.journal_entry.id)}`} className="num hover:underline">#{r.journal_entry.number}</Link></dd></div>}
+          {r.journal_entry && <div><dt className="text-muted">Posted as</dt><dd><Link href={`/journal/${encodeURIComponent(r.journal_entry.id)}`} className="num hover:underline">{entryLabel(r.journal_entry)}</Link></dd></div>}
         </dl>
         {r.note && <p className="mt-3 text-[14px]"><span className="font-semibold">Why rejected:</span> {r.note}</p>}
       </Card>

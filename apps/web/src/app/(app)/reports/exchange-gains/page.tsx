@@ -6,6 +6,7 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { Card, PageTitle } from "@/components/ui";
 import { getRealizedGains, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { entryLabel } from "@/lib/journal";
 import { exportPeriod } from "@/lib/periodParams";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
@@ -47,7 +48,7 @@ export default async function RealizedGainsPage({ searchParams }: PageProps<"/re
                     <tr key={`${l.entry_id}-${i}`}>
                       <td className="num"><Dt v={l.date} /></td>
                       <td>{what(l)}</td>
-                      <td className="num"><Link href={href(l)} className="hover:underline">{l.document_number ?? l.reference ?? `#${l.entry}`}</Link></td>
+                      <td className="num"><Link href={href(l)} className="hover:underline">{l.document_number ?? l.reference ?? entryLabel({ number: l.entry })}</Link></td>
                       <td>{l.name ?? "—"}</td>
                       <td>{l.currency ?? "—"}</td>
                       <td className="num text-right">{l.foreign_amount ? formatAmount(l.foreign_amount) : "—"}</td>
