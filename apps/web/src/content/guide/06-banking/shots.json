@@ -10,7 +10,7 @@
   { "name": "banking-reconcile", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/reconcile']" }] },
   { "name": "banking-reconciliation-report", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/reconcile']" }, { "click": "main section[aria-label='History'] table tbody tr a >> nth=0" }] },
   { "name": "banking-transfer", "path": "/banking?tab=transfer" },
-  { "name": "banking-deposit", "path": "/banking?tab=deposit" },
+  { "name": "banking-deposit", "path": "/banking/deposits/new" },
   { "name": "banking-petty-cash", "path": "/banking", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href$='?tab=petty']" }] },
   { "name": "banking-cash-counts", "path": "/banking", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "click": "main a[href$='?tab=counts']" }] },
   { "name": "banking-post-dated", "path": "/banking/post-dated" },

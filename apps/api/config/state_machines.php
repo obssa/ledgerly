@@ -115,6 +115,12 @@ return [
         'active' => ['ended'],
     ],
 
+    // Bank deposit (131). Voided, or replaced by its edit (the next version under its number); both are final.
+    'bank_deposit' => [
+        '' => ['posted'],
+        'posted' => ['voided', 'replaced'],
+    ],
+
     // Scheduled supplier payment (103). Confirmed once (paid) or cancelled; both are final.
     'scheduled_payment' => [
         '' => ['scheduled'],

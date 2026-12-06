@@ -1,6 +1,6 @@
 ---
 title: Transfers and cash counts
-summary: Move money between your own accounts, bank the cash and cheques you received, keep petty cash topped up and count the cash box.
+summary: Move money between your own accounts, keep petty cash topped up and count the cash box. Banking what you received is a bank deposit.
 ---
 
 Money often moves between your own accounts: from the bank to the telebirr wallet, from the bank to the petty cash
@@ -58,21 +58,8 @@ Across currencies, the **To** account is debited with the amount received at the
 ## Bank the cash and cheques you received
 
 When you receive cash or a cheque from a customer and record it into **Undeposited funds** (shown as **Not yet
-banked**), it waits there until you take it to the bank. A deposit moves one or many of those receipts into the bank in
-a single line, so your books match the bank's deposit slip.
-
-1. Go to **Banking › Bank and cash** and click the **Bank deposit** tab.
-2. Choose the bank account in **Into**.
-3. In **Receipts on the slip**, type the amounts on the deposit slip, one per line, for example 1,200.00 and 350.00.
-4. Type the **Deposit slip** number and any **Bank fee**.
-5. Set the **Date** and click **Deposit**. Evenbooks says "Deposited and posted."
-
-![The Bank deposit tab, with the receipts on the deposit slip](shot:banking-deposit)
-
-A deposit posts **Dr** the bank (the receipts less the fee) and **Dr** Bank charges and payment fees (the fee), and
-**Cr** Undeposited funds (all the receipts). The bank's fee comes off the deposit.
-
-Only bank and mobile money accounts in your company's currency can take a deposit.
+banked**), it waits there until you take it to the bank. Bank it with a deposit: tick the payments on the slip, add
+any other money banked with them, and save. See [Bank deposits](guide:banking/bank-deposits).
 
 ## Petty cash
 

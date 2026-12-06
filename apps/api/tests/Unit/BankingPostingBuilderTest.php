@@ -73,31 +73,47 @@ final class BankingPostingBuilderTest extends TestCase
         (new BankingPostingBuilder())->transfer('co', new DateTimeImmutable(), 'cbe', 'cbe', Money::of('1', 'ETB'));
     }
 
-    public function test_deposit_groups_receipts_into_one_bank_line(): void
+    public function test_a_deposit_puts_its_lines_in_one_bank_line_and_names_each_payment(): void
     {
         $draft = (new BankingPostingBuilder())->deposit(
-            'co', new DateTimeImmutable('2026-10-29'), 'cbe', 'undeposited',
-            [Money::of('8000', 'ETB'), Money::of('3500', 'ETB'), Money::of('500', 'ETB')],
-            slipNumber: 'DS-0042',
+            'co', new DateTimeImmutable('2026-10-29'), 'dep', 'cbe', [
+                ['account_id' => 'undeposited', 'amount' => Money::of('8000', 'ETB'), 'description' => 'Payment from Abebe', 'contact_id' => 'abebe'],
+                ['account_id' => 'undeposited', 'amount' => Money::of('3500', 'ETB')],
+                ['account_id' => 'loan', 'amount' => Money::of('500', 'ETB'), 'description' => 'Loan from the owner'],
+            ],
+            memo: 'Deposit 4',
         );
 
-        [$bank, $undeposited] = $draft->lines();
-        $this->assertCount(2, $draft->lines());
+        [$bank, $first, $second, $loan] = $draft->lines();
+        $this->assertCount(4, $draft->lines());
         $this->assertSame('12000.00', $bank->debit->toDecimalString());
-        $this->assertSame('12000.00', $undeposited->credit->toDecimalString());
-        $this->assertSame('deposit', $draft->sourceType);
+        $this->assertSame(['8000.00', 'abebe'], [$first->credit->toDecimalString(), $first->contactId]);
+        $this->assertSame('500.00', $loan->credit->toDecimalString());
+        $this->assertSame(['deposit', 'dep'], [$draft->sourceType, $draft->sourceId]);
     }
 
-    public function test_deposit_fee_reduces_the_bank_line(): void
+    public function test_cash_back_and_money_taken_out_reduce_the_bank_line(): void
     {
         $draft = (new BankingPostingBuilder())->deposit(
-            'co', new DateTimeImmutable('2026-10-29'), 'cbe', 'undeposited',
-            [Money::of('1000', 'KES')], Money::of('30', 'KES'), 'bank_charges',
+            'co', new DateTimeImmutable('2026-10-29'), 'dep', 'cbe', [
+                ['account_id' => 'undeposited', 'amount' => Money::of('1000', 'KES')],
+                ['account_id' => 'charges', 'amount' => Money::of('-20', 'KES'), 'description' => 'Counting fee'],
+            ],
+            'petty', Money::of('30', 'KES'),
         );
 
-        [$bank, $fee, $undeposited] = $draft->lines();
-        $this->assertSame('970.00', $bank->debit->toDecimalString());
-        $this->assertSame('30.00', $fee->debit->toDecimalString());
+        [$bank, $cash, $undeposited, $charge] = $draft->lines();
+        $this->assertSame('950.00', $bank->debit->toDecimalString());
+        $this->assertSame('30.00', $cash->debit->toDecimalString());
         $this->assertSame('1000.00', $undeposited->credit->toDecimalString());
+        $this->assertSame('20.00', $charge->debit->toDecimalString());
+    }
+
+    public function test_a_deposit_must_put_something_in_the_bank(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        (new BankingPostingBuilder())->deposit('co', new DateTimeImmutable(), 'dep', 'cbe',
+            [['account_id' => 'undeposited', 'amount' => Money::of('100', 'ETB')]], 'petty', Money::of('100', 'ETB'));
     }
 }

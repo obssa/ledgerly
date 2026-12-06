@@ -63,6 +63,7 @@ export const SECTIONS: NavSection[] = [
     id: "banking", label: "Banking", icon: "bank", hint: "Cash, wallets, reconciliation",
     items: [
       { href: "/banking", label: "Bank and cash", keywords: "accounts wallets telebirr mpesa petty cash reconcile statements transfers" },
+      { href: "/banking/deposits", label: "Bank deposits", keywords: "deposit slip undeposited funds cheques cash bank" },
       { href: "/banking/rules", label: "Bank rules", keywords: "categorise automatic" },
       { href: "/banking/post-dated", label: "Post-dated cheques", keywords: "cheque pdc" },
     ],

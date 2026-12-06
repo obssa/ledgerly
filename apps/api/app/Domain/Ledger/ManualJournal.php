@@ -158,7 +158,7 @@ final class ManualJournal
     }
 
     /** @param list<array<string, mixed>> $lines @return list<array<string, string>> each line's active location, class and project */
-    private static function activeDimensions(array $lines): array
+    public static function activeDimensions(array $lines): array
     {
         $ids = [];
         foreach ($lines as $line) {

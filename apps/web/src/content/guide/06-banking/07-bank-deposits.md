@@ -1,0 +1,88 @@
+---
+title: Bank deposits
+summary: Bank the payments waiting in undeposited funds and other money on one deposit slip, add a bank account as you go, edit a deposit with its history kept, or void it.
+---
+
+When you receive cash or a cheque and record it into **Undeposited funds** (shown as **Not yet banked**), it waits
+there until you take it to the bank. A bank deposit takes the payments you bank together, plus any other money on the
+same slip, into the bank in one line, so your books match the bank's deposit slip and its statement.
+
+## Before you start
+
+- Record each customer payment into **Undeposited funds**. See [Payments received](guide:sales/payments-received).
+- You need to be an owner, admin, accountant or bookkeeper. A viewer can see deposits but not make them.
+
+## Make a deposit
+
+1. Go to **Banking › Bank deposits** and click **Make a deposit** (or click **Make a deposit** on **Banking › Bank and
+   cash**).
+2. In **Account**, choose where the money is banked. Its balance shows under it. If the account is missing, choose
+   **+ Add new**: give its name and kind, tick **Is a sub-account** to put it under another account of the same kind
+   (a savings account under its current account), and save. It is added and chosen.
+3. Check the **Date** and type the **Deposit slip no.** from the bank's slip.
+4. Under **Select the payments included in this deposit**, tick each payment you are banking. The box at the top ticks
+   every payment shown. If you bank cheques and cash separately, choose a **Payment method** to show only those.
+5. Under **Add funds to this deposit**, add any other money banked on the same slip, a line each: who it is
+   **Received from**, the **Account** it comes from (a loan, the owner's capital, a supplier's refund), a
+   **Description**, the **Method**, the **Ref no.** and the **Amount**. Typing on the last line opens another;
+   **Add lines** adds two more and **Clear all lines** starts again. A negative amount takes money out, such as a fee
+   the bank kept.
+6. If you kept some cash back, choose where it goes in **Cash back goes to** (petty cash, for example), and type the
+   **Cash back amount** and a **Cash back memo**.
+7. Type a **Memo** if the deposit needs one. It can run to several lines.
+8. Check the **Total**: the payments, plus the other funds, less the cash back. It is what reaches the account.
+9. Click **Save and close** to open the deposit, or **Save and new** to start the next one.
+
+![A deposit of two waiting payments, with other money on a line](shot:banking-deposit)
+
+The form checks itself as you go: a line without an account or an amount, a cash back without an account, or a total
+of nothing is pointed out before anything is saved.
+
+A deposit posts one entry: **Dr** the account (the total), **Dr** the cash back account, **Cr** Undeposited funds once for
+each payment (named, so its register shows who each one was from) and **Cr** each other line's account. A payment is
+on one deposit only: once banked, it is no longer offered.
+
+Deposits are in your company's currency, into its bank, wallet and cash accounts. An account kept in another currency is
+filled with a [transfer](guide:banking/transfers-and-cash-counts).
+
+> [!NOTE]
+> Deposits made before December 2026 were typed amounts, not linked to payments. Those payments may still show as
+> waiting. To clear them, put the matching amount on a line from **Undeposited funds** instead of ticking them, or ask
+> your accountant.
+
+## The list of deposits
+
+**Banking › Bank deposits** lists every deposit, newest first: its number, date, account, slip number, memo, how many
+lines it has and its amount. Above it, Evenbooks says how many payments are waiting to be deposited and their total.
+Filter by date, by status (**Posted** or **Voided**), or by number, slip or memo.
+
+## Edit a deposit
+
+1. Open the deposit and click **Edit**.
+2. Change what was wrong: tick or untick payments, change a line, the account, the date or the cash back.
+3. In **What changed and why**, give the reason. It is required.
+4. Click **Save changes**.
+
+Nothing is deleted. The deposit as it was is kept, its entry is reversed on its own date, and the corrected deposit is
+posted under the same number as its next version. The deposit's **History** lists every version: who made it, when (to
+the second) and why. Opening an earlier version shows **Replaced by an edit** and links to the deposit as it stands.
+
+A deposit dated in closed books can be edited by an admin only. The books are reopened for the edit and closed again,
+and both steps are recorded.
+
+## Void a deposit
+
+Click **Void**, give the reason and click **Void deposit**. Its entry is reversed on its own date and its payments are
+waiting to be deposited again. A voided deposit stays in the list, marked **Voided**.
+
+A deposit that is part of a completed bank reconciliation cannot be edited or voided: undo the reconciliation first.
+
+## A payment on a deposit
+
+A payment that is on a deposit cannot be reversed (a bounced cheque, for example) until the deposit lets it go: edit
+the deposit to untick it, or void the deposit, then reverse the payment.
+
+## Print a deposit
+
+Open the deposit and click **Print** for a deposit summary: the account, date, slip number, every line, the cash back
+and the total.

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BankAccountController;
+use App\Http\Controllers\BankDepositController;
 use App\Http\Controllers\BankingController;
 use App\Http\Controllers\BinController;
 use App\Http\Controllers\CashCountController;
@@ -574,7 +575,12 @@ Route::prefix('v1')->group(function () {
             Route::delete('reconciliations/{reconciliation}', [ReconciliationController::class, 'destroy']);
 
             Route::post('banking/transfers', [BankingController::class, 'transfer']);
-            Route::post('banking/deposits', [BankingController::class, 'deposit']);
+            Route::get('bank-deposits', [BankDepositController::class, 'index']);
+            Route::get('bank-deposits/options', [BankDepositController::class, 'options']);
+            Route::post('bank-deposits', [BankDepositController::class, 'store']);
+            Route::get('bank-deposits/{bankDeposit}', [BankDepositController::class, 'show']);
+            Route::put('bank-deposits/{bankDeposit}', [BankDepositController::class, 'update']);
+            Route::post('bank-deposits/{bankDeposit}/void', [BankDepositController::class, 'void']);
 
             Route::get('reports/trial-balance', [LedgerController::class, 'trialBalance']);
             Route::get('reports/general-ledger', [LedgerController::class, 'generalLedger']);

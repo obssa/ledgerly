@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Domain\Banking\BankDeposits;
+use App\Domain\Banking\Models\BankDeposit;
+use App\Domain\Ledger\ManualJournal;
+use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\Dimension;
+use App\Domain\Sales\Models\Contact;
+use App\Domain\Tenancy\Support\CurrentCompany;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Bank deposits (131): the list, one deposit with its versions, what the form offers, and making, editing and voiding a
+ * deposit. Seeing them is banking.view; changing them is banking.deposit.
+ */
+final class BankDepositController extends Controller
+{
+    public function __construct(private readonly CurrentCompany $current, private readonly BankDeposits $deposits)
+    {
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+        $q = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'bank_account_id' => ['nullable', 'uuid'],
+            'status' => ['nullable', 'in:posted,voided'],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+        $search = isset($q['search']) ? mb_strtolower(trim($q['search'])) : '';
+        $rows = DB::table('bank_deposits as d')->where('d.company_id', $this->current->id())
+            ->join('accounts as a', 'a.id', '=', 'd.bank_account_id')
+            ->leftJoin('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'd.company_id')->on('e.id', '=', 'd.journal_entry_id'))
+            ->where('d.status', '<>', 'replaced')   // an edited deposit is listed as it stands
+            ->when(isset($q['from']), fn ($w) => $w->where('d.deposit_date', '>=', $q['from']))
+            ->when(isset($q['to']), fn ($w) => $w->where('d.deposit_date', '<=', $q['to']))
+            ->when(isset($q['bank_account_id']), fn ($w) => $w->where('d.bank_account_id', $q['bank_account_id']))
+            ->when(isset($q['status']), fn ($w) => $w->where('d.status', $q['status']))
+            ->when($search !== '', fn ($w) => $w->where(fn ($s) => ctype_digit($search)
+                ? $s->where('d.number', (int) $search)->orWhere('d.slip_number', 'ilike', '%' . addcslashes($search, '%_\\') . '%')
+                : $s->where('d.slip_number', 'ilike', '%' . addcslashes($search, '%_\\') . '%')->orWhere('d.memo', 'ilike', '%' . addcslashes($search, '%_\\') . '%')))
+            ->orderByDesc('d.deposit_date')->orderByDesc('d.number')->limit(500)
+            ->get(['d.id', 'd.number', 'd.version', 'd.deposit_date', 'd.status', 'd.slip_number', 'd.memo', 'd.total', 'd.currency',
+                'a.code as account_code', 'a.name as account_name', 'd.bank_account_id', 'e.number as entry_number']);
+        $counts = DB::table('bank_deposit_lines')->whereIn('deposit_id', $rows->pluck('id')->all())->groupBy('deposit_id')
+            ->select('deposit_id', DB::raw('count(*) as n'))->pluck('n', 'deposit_id');
+        $waiting = $this->deposits->waiting();
+
+        return response()->json([
+            'data' => $rows->map(fn ($r) => ['id' => $r->id, 'number' => $r->number, 'version' => $r->version, 'date' => (string) $r->deposit_date,
+                'status' => $r->status, 'slip_number' => $r->slip_number, 'memo' => $r->memo, 'total' => (string) $r->total, 'currency' => $r->currency,
+                'account' => ['id' => $r->bank_account_id, 'code' => $r->account_code, 'name' => $r->account_name],
+                'entry_number' => $r->entry_number, 'lines' => (int) ($counts[$r->id] ?? 0)]),
+            'waiting' => ['count' => $waiting->count(), 'total' => $this->sum($waiting->pluck('amount')->all())],
+            'can' => ['create' => (bool) $this->current->membership()?->can('banking.deposit')],
+        ]);
+    }
+
+    /** What the form offers: the accounts to deposit into, the payments waiting, the accounts, names and dimensions for other lines. */
+    public function options(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+        $q = $request->validate(['deposit_id' => ['nullable', 'uuid']]);
+        $editing = isset($q['deposit_id']) ? BankDeposit::query()->find($q['deposit_id']) : null;
+        $company = $this->current->get();
+        $base = $company->base_currency;
+
+        $banks = Account::query()->where('is_active', true)->whereIn('subtype', BankAccountController::KINDS)
+            ->where(fn ($w) => $w->whereNull('system_key')->orWhere('system_key', '<>', 'undeposited_funds'))
+            ->where(fn ($w) => $w->whereNull('currency')->orWhere('currency', $base))->orderBy('code')->get(['id', 'code', 'name', 'subtype', 'parent_id']);
+        $undeposited = Account::system('undeposited_funds');
+        $balances = DB::table('journal_lines')->where('company_id', $company->getKey())->whereIn('account_id', [...$banks->pluck('id')->all(), $undeposited->getKey()])
+            ->groupBy('account_id')->select('account_id', DB::raw('sum(debit - credit)::numeric(20,2)::text as balance'))->pluck('balance', 'account_id');
+        $accounts = Account::query()->where('is_active', true)
+            ->where(fn ($w) => $w->whereNull('subtype')->orWhereNotIn('subtype', ManualJournal::KEPT_KINDS))
+            ->where(fn ($w) => $w->whereNull('system_key')->orWhereNotIn('system_key', ['accounts_receivable', 'accounts_payable', 'inventory', 'grni', 'retained_earnings']))
+            ->where(fn ($w) => $w->whereNull('currency')->orWhere('currency', $base))
+            ->orderBy('code')->get(['id', 'code', 'name', 'type', 'subtype', 'system_key', 'parent_id']);
+        $next = DB::table('company_sequences')->where(['company_id' => $company->getKey(), 'key' => 'bank_deposit'])->value('next_value');
+
+        return response()->json([
+            'base_currency' => $base,
+            'next_number' => $editing?->number ?? (int) ($next ?? 1),
+            'bank_accounts' => $banks->map(fn (Account $a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'kind' => $a->subtype,
+                'parent_id' => $a->parent_id, 'balance' => $balances[$a->getKey()] ?? '0.00']),
+            'undeposited_balance' => $balances[$undeposited->getKey()] ?? '0.00',
+            'waiting' => $this->deposits->waiting($editing?->getKey())->values(),
+            'accounts' => $accounts->map(fn (Account $a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'type' => $a->type,
+                'subtype' => $a->subtype, 'system_key' => $a->system_key, 'parent_id' => $a->parent_id]),
+            'names' => Contact::query()->where('is_active', true)->orderBy('name')->limit(5000)->get(['id', 'name', 'is_customer', 'is_vendor'])
+                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'kind' => $c->is_customer ? 'customer' : ($c->is_vendor ? 'supplier' : 'other')]),
+            'dimensions' => Dimension::query()->where('is_active', true)->orderBy('kind')->orderBy('name')->get(['id', 'kind', 'name']),
+            'can' => ['create' => (bool) $this->current->membership()?->can('banking.deposit')],
+        ]);
+    }
+
+    public function show(string $bankDeposit): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+
+        return response()->json($this->present($this->find($bankDeposit)));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('banking.deposit');
+        $data = $request->validate($this->rules());
+        $deposit = $this->deposits->save($data, $request->user()->getKey(), $this->current->membership());
+
+        return response()->json($this->present($deposit), 201);
+    }
+
+    /** An edit: the deposit as it stood is kept, its entry reversed, and the corrected one posted as its next version. */
+    public function update(Request $request, string $bankDeposit): JsonResponse
+    {
+        $this->authorizeCompany('banking.deposit');
+        $replaces = $this->find($bankDeposit);
+        $data = $request->validate([...$this->rules(), 'reason' => ['required', 'string', 'min:3', 'max:500']]);
+        $deposit = $this->deposits->save($data, $request->user()->getKey(), $this->current->membership(), $replaces, trim($data['reason']));
+
+        return response()->json($this->present($deposit));
+    }
+
+    public function void(Request $request, string $bankDeposit): JsonResponse
+    {
+        $this->authorizeCompany('banking.deposit');
+        $deposit = $this->find($bankDeposit);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
+
+        return response()->json($this->present($this->deposits->void($deposit, trim($data['reason']), $request->user()->getKey(), $this->current->membership())));
+    }
+
+    /** One of the company's deposits, loaded through the company-scoped model after the permission check (CLAUDE.md rules 2 and 4). */
+    private function find(string $id): BankDeposit
+    {
+        return Str::isUuid($id) ? BankDeposit::query()->findOrFail($id) : abort(404);
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function rules(): array
+    {
+        return [
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
+            'bank_account_id' => ['required', 'uuid'],
+            'memo' => ['nullable', 'string', 'max:4000'],
+            'slip_number' => ['nullable', 'string', 'max:40'],
+            'payments' => ['nullable', 'array', 'max:500'],
+            'payments.*' => ['required', 'uuid', 'distinct'],
+            'lines' => ['nullable', 'array', 'max:200'],
+            'lines.*.account_id' => ['required', 'uuid'],
+            'lines.*.amount' => ['required', 'decimal:0,2', 'not_in:0'],
+            'lines.*.contact_id' => ['nullable', 'uuid'],
+            'lines.*.description' => ['nullable', 'string', 'max:500'],
+            'lines.*.method' => ['nullable', 'string', 'max:40'],
+            'lines.*.reference' => ['nullable', 'string', 'max:60'],
+            'lines.*.location_id' => ['nullable', 'uuid'],
+            'lines.*.class_id' => ['nullable', 'uuid'],
+            'lines.*.project_id' => ['nullable', 'uuid'],
+            'cash_back_account_id' => ['nullable', 'uuid'],
+            'cash_back_amount' => ['nullable', 'decimal:0,2', 'min:0'],
+            'cash_back_memo' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    /** A moment as ISO 8601 with its offset, so the screen shows it in the company's time zone. */
+    private function iso(mixed $at): ?string
+    {
+        return $at === null ? null : \Illuminate\Support\Carbon::parse($at)->toIso8601String();
+    }
+
+    /** @param list<string> $amounts */
+    private function sum(array $amounts): string
+    {
+        $base = $this->current->get()->base_currency;
+
+        return array_reduce($amounts, fn ($s, $a) => $s->plus(\App\Domain\Ledger\Money::of($a, $base)), \App\Domain\Ledger\Money::zero($base))->toDecimalString();
+    }
+
+    /** @return array<string, mixed> */
+    private function present(BankDeposit $d): array
+    {
+        $d->loadMissing('lines');
+        $accountIds = array_values(array_filter([$d->bank_account_id, $d->cash_back_account_id, ...$d->lines->pluck('account_id')->all()]));
+        $accounts = DB::table('accounts')->whereIn('id', $accountIds)->get(['id', 'code', 'name'])->keyBy('id');
+        $account = fn (?string $id) => $id === null ? null : ['id' => $id, 'code' => $accounts[$id]->code ?? null, 'name' => $accounts[$id]->name ?? null];
+        $contacts = DB::table('contacts')->whereIn('id', array_values(array_filter($d->lines->pluck('contact_id')->all())))->pluck('name', 'id');
+        $payments = DB::table('payments')->whereIn('id', array_values(array_filter($d->lines->pluck('payment_id')->all())))->get(['id', 'payment_date'])->keyBy('id');
+        $dimensions = DB::table('dimensions')->whereIn('id', array_values(array_filter([...$d->lines->pluck('location_id')->all(), ...$d->lines->pluck('class_id')->all(), ...$d->lines->pluck('project_id')->all()])))
+            ->pluck('name', 'id');
+        $users = DB::table('users')->whereIn('id', array_values(array_filter([$d->created_by, $d->voided_by])))->pluck('name', 'id');
+        $entry = DB::table('journal_entries')->where(['company_id' => $d->company_id, 'id' => $d->journal_entry_id])->first(['id', 'number', 'status']);
+
+        // Every version under this number, oldest first: each edit says who made it, when and why.
+        // A number is one deposit's: its versions share it, and no other deposit takes it (131).
+        $chain = BankDeposit::query()->where('number', $d->number)
+            ->orderBy('version')->get(['id', 'version', 'status', 'created_at', 'created_by', 'edit_reason', 'replaces_id']);
+        $chainUsers = DB::table('users')->whereIn('id', $chain->pluck('created_by')->filter()->all())->pluck('name', 'id');
+        $replacedBy = $chain->firstWhere('replaces_id', $d->getKey());
+        $blocked = $this->deposits->blockedReason($d);
+        $m = $this->current->membership();
+
+        return [
+            'id' => $d->getKey(), 'number' => $d->number, 'version' => $d->version, 'status' => $d->status, 'date' => (string) $d->deposit_date,
+            'currency' => $d->currency, 'bank_account' => $account($d->bank_account_id), 'memo' => $d->memo, 'slip_number' => $d->slip_number,
+            'cash_back' => (string) $d->cash_back_amount === '0.00' ? null
+                : ['account' => $account($d->cash_back_account_id), 'amount' => (string) $d->cash_back_amount, 'memo' => $d->cash_back_memo],
+            'total' => (string) $d->total,
+            'lines' => $d->lines->map(fn ($l) => [
+                'line_no' => $l->line_no, 'kind' => $l->kind, 'payment_id' => $l->payment_id,
+                'payment_date' => $l->payment_id ? (string) ($payments[$l->payment_id]->payment_date ?? '') : null,
+                'contact_id' => $l->contact_id, 'received_from' => $l->contact_id ? ($contacts[$l->contact_id] ?? null) : null,
+                'account' => $l->kind === 'other' ? $account($l->account_id) : null, 'description' => $l->description, 'method' => $l->method,
+                'reference' => $l->reference, 'amount' => (string) $l->amount,
+                'location_id' => $l->location_id, 'class_id' => $l->class_id, 'project_id' => $l->project_id,
+                'location' => $l->location_id ? ($dimensions[$l->location_id] ?? null) : null, 'class' => $l->class_id ? ($dimensions[$l->class_id] ?? null) : null,
+                'project' => $l->project_id ? ($dimensions[$l->project_id] ?? null) : null,
+            ])->values(),
+            'journal_entry' => $entry === null ? null : ['id' => $entry->id, 'number' => $entry->number],
+            'created_by' => $users[$d->created_by] ?? null, 'created_at' => $this->iso($d->created_at),
+            'voided' => $d->status === 'voided' ? ['at' => $this->iso($d->voided_at), 'by' => $users[$d->voided_by] ?? null, 'reason' => $d->void_reason] : null,
+            'edit_reason' => $d->edit_reason,
+            'replaced_by' => $replacedBy === null ? null : ['id' => $replacedBy->id, 'version' => $replacedBy->version],
+            'versions' => $chain->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'at' => $this->iso($v->created_at),
+                'by' => $chainUsers[$v->created_by] ?? null, 'reason' => $v->edit_reason])->values(),
+            'blocked' => $blocked,
+            'can' => ['edit' => $blocked === null && (bool) $m?->can('banking.deposit'), 'void' => $blocked === null && (bool) $m?->can('banking.deposit')],
+        ];
+    }
+}

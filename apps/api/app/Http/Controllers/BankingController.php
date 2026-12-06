@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Bank deposits and transfers between the company's own bank, wallet and cash accounts. */
+/** Transfers between the company's own bank, wallet and cash accounts. Deposits are BankDepositController's (131). */
 final class BankingController extends Controller
 {
     public function __construct(
@@ -158,35 +158,6 @@ final class BankingController extends Controller
             'system_key' => 'currency_transit', 'is_active' => true])->save();
 
         return $account;
-    }
-
-    public function deposit(Request $request): JsonResponse
-    {
-        $this->authorizeCompany('banking.deposit');
-        $data = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
-            'bank_account_id' => ['required', 'uuid'],
-            'slip_number' => ['nullable', 'string', 'max:40'],
-            'receipts' => ['required', 'array', 'min:1', 'max:500'],
-            'receipts.*' => ['required', 'decimal:0,2', 'gt:0'],
-            'fee' => ['nullable', 'decimal:0,2', 'min:0'],
-        ]);
-        $currency = $this->current->get()->base_currency;
-        $bank = $this->moneyAccount($data['bank_account_id'], 'bank_account_id', ['bank', 'mobile_money']);
-
-        $draft = $this->builder->deposit(
-            $this->current->id(), new DateTimeImmutable($data['date']), $bank->getKey(),
-            Account::system('undeposited_funds')->getKey(),
-            array_map(fn ($r) => Money::of($r, $currency), $data['receipts']),
-            isset($data['fee']) ? Money::of($data['fee'], $currency) : null,
-            Account::system('bank_charges')->getKey(),
-            $data['slip_number'] ?? null,
-        );
-        $entry = $this->posting->post($draft, $request->user()->getKey());
-        $this->audit->record($this->current->id(), 'deposit_made', 'bank_account', $bank->getKey(), null,
-            ['slip' => $data['slip_number'] ?? null, 'receipts' => count($data['receipts']), 'fee' => $data['fee'] ?? '0', 'journal_entry' => $entry->number], userId: $request->user()->getKey());
-
-        return response()->json($entry, 201);
     }
 
     /**

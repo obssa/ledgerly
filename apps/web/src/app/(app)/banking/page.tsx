@@ -4,17 +4,17 @@ import { pickTab, type PageTab } from "@/lib/tabs";
 import { getBankAccounts, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
-import { DepositReceipts, NewBankAccount, TransferMoney } from "./BankingForms";
+import { NewBankAccount, TransferMoney } from "./BankingForms";
 
 export const metadata = { title: "Banking and cash" };
 
 const KIND: Record<string, string> = { bank: "Bank", mobile_money: "Mobile money", cash: "Cash", undeposited_funds: "Not yet banked" };
 
-type Tab = "accounts" | "transfer" | "deposit" | "new";
+type Tab = "accounts" | "transfer" | "new";
 
 /**
  * Module 5: every place the company keeps money, with its balance; then, each in its own tab, a transfer between
- * them, a bank deposit, and a new account.
+ * them and a new account. Deposits have their own pages (/banking/deposits).
  */
 export default async function BankingPage({ searchParams }: PageProps<"/banking">) {
   const q = await searchParams;
@@ -25,18 +25,20 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
   const multi = data.some((a) => a.currency !== currencies.base_currency);
   const held = toString(data.reduce((t, a) => t + parse(a.balance_base), 0n));
   const canTransfer = !demo && can.transfer && money.filter((a) => a.is_active).length > 1;
-  const canDeposit = !demo && can.deposit && sameCurrency.some((a) => a.kind !== "cash");
+  const canDeposit = !demo && can.deposit && sameCurrency.some((a) => a.kind !== "undeposited_funds");
   const tabs: PageTab<Tab>[] = [
     { key: "accounts", label: "Accounts", count: data.length || undefined },
     ...(canTransfer ? [{ key: "transfer" as const, label: "Transfer" }] : []),
-    ...(canDeposit ? [{ key: "deposit" as const, label: "Bank deposit" }] : []),
     ...(!demo && can.manage ? [{ key: "new" as const, label: "New account" }] : []),
   ];
   const tab = pickTab(tabs, q.tab);
 
   return (
     <>
-      <PageTitle title="Banking and cash" />
+      <PageTitle title="Banking and cash" actions={!demo ? <>
+        <Link href="/banking/deposits" className="btn">Bank deposits</Link>
+        {canDeposit && <Link href="/banking/deposits/new" className="btn btn-primary">Make a deposit</Link>}
+      </> : undefined} />
       <PageTabs label="Banking" path="/banking" query={q} tabs={tabs} open={tab} />
       {tab === "accounts" && (
       <Card className="!p-2" label="Accounts">
@@ -64,17 +66,11 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
       {tab === "transfer" && (
         <Card className="max-w-[1000px]" label="Transfer"><h2 className="mb-2 text-[15px] font-bold">Move money between accounts</h2><TransferMoney accounts={money.filter((a) => a.is_active)} base={currencies.base_currency} /></Card>
       )}
-      {tab === "deposit" && (
-        <Card className="max-w-[1000px]" label="Deposit">
-          <h2 className="mb-1 text-[15px] font-bold">Bank the cash and cheques not yet deposited</h2>
-          <p className="mb-2 text-[13px] text-muted">One amount per line, as on the deposit slip. The bank&apos;s fee comes off the deposit.</p>
-          <DepositReceipts banks={sameCurrency.filter((a) => a.kind !== "cash")} />
-        </Card>
-      )}
       {tab === "new" && (
         <Card className="max-w-[1000px]" label="New account">
           <h2 className="mb-2 text-[15px] font-bold">Open a bank, wallet or cash account</h2>
-          <NewBankAccount currencies={[currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)]} />
+          <NewBankAccount currencies={[currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)]}
+            accounts={money.filter((a) => a.is_active)} />
         </Card>
       )}
     </>

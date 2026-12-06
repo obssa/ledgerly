@@ -5,7 +5,7 @@ import { DateInput } from "@/components/DateInput";
 import { useActionState, useState } from "react";
 import type { BankAccount } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
-import { createBankAccount, depositReceipts, saveBankAccount, transferMoney } from "./actions";
+import { createBankAccount, saveBankAccount, transferMoney } from "./actions";
 import { todayIn } from "@/lib/dates";
 
 function Message({ state }: { state: FormState | undefined }) {
@@ -27,20 +27,46 @@ function Field({ name, label, type = "text", defaultValue = "", hint, required, 
 
 const KINDS: Record<string, string> = { bank: "Bank account", mobile_money: "Mobile-money wallet", cash: "Cash box or petty cash" };
 
-export function NewBankAccount({ currencies }: { currencies: string[] }) {
+/**
+ * A new bank, wallet or cash account. It may sit under another of the same kind (a savings account under the current
+ * account), in that account's currency.
+ */
+export function NewBankAccount({ currencies, accounts }: { currencies: string[]; accounts: BankAccount[] }) {
   const [state, action, pending] = useActionState(createBankAccount, undefined);
   const bad = (n: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === n || k.startsWith(`${n}.`)));
+  const [kind, setKind] = useState("bank");
+  const [parentId, setParentId] = useState("");
+  const parents = accounts.filter((a) => a.kind === kind);
+  const parent = parents.find((a) => a.id === parentId);
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
       <div className="col-span-full"><Message state={state} /></div>
       <Field name="name" label="Name" required invalid={bad("name")} hint="For example: CBE Bole current account" />
       <div>
         <label className="field-label" htmlFor="kind">Kind</label>
-        <select className="field" id="kind" name="kind" required>{Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select className="field" id="kind" name="kind" required value={kind} onChange={(e) => { setKind(e.target.value); setParentId(""); }}>
+          {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="field-label" htmlFor="parent_id">Sub-account of</label>
+        <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId} onChange={(e) => setParentId(e.target.value)}
+          aria-describedby="parent_id-hint">
+          <option value="">— (an account of its own)</option>
+          {parents.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+        </select>
+        <p id="parent_id-hint" className="mt-1.5 text-[13px] text-muted">A savings account under its current account, a till under the shop&apos;s cash.</p>
       </div>
       <div>
         <label className="field-label" htmlFor="currency">Currency</label>
-        <select className={`field ${bad("currency") ? "!border-bad" : ""}`} id="currency" name="currency">{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        {parent ? (
+          <>
+            <input type="hidden" name="currency" value={parent.currency} />
+            <input className="field" id="currency" value={`${parent.currency} (as ${parent.name})`} readOnly />
+          </>
+        ) : (
+          <select className={`field ${bad("currency") ? "!border-bad" : ""}`} id="currency" name="currency">{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        )}
       </div>
       <Field name="bank_details.bank_name" label="Bank" />
       <Field name="bank_details.account_number" label="Account number" invalid={bad("bank_details")} />
@@ -121,28 +147,6 @@ export function TransferMoney({ accounts, base }: { accounts: BankAccount[]; bas
       <Field name="memo" label="Memo" />
       {across && <p className="col-span-full text-[13px] text-muted">Both sides are valued at the rate of the day; what the bank kept in its rate is booked as an exchange gain or loss.</p>}
       <button type="submit" className="btn" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
-    </ActionForm>
-  );
-}
-
-export function DepositReceipts({ banks }: { banks: BankAccount[] }) {
-  const [state, action, pending] = useActionState(depositReceipts, undefined);
-  const today = todayIn();
-  return (
-    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
-      <div className="col-span-full"><Message state={state} /></div>
-      <div>
-        <label className="field-label" htmlFor="bank_account_id">Into</label>
-        <select className="field" id="bank_account_id" name="bank_account_id" required>{banks.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
-      </div>
-      <div>
-        <label className="field-label" htmlFor="receipts">Receipts on the slip</label>
-        <textarea className="field min-h-[42px]" id="receipts" name="receipts" required placeholder={"1,200.00\n350.00"} />
-      </div>
-      <Field name="slip_number" label="Deposit slip" />
-      <Field name="fee" label="Bank fee" />
-      <Field name="date" label="Date" type="date" defaultValue={today} required />
-      <button type="submit" className="btn" disabled={pending}>{pending ? "Posting…" : "Deposit"}</button>
     </ActionForm>
   );
 }
