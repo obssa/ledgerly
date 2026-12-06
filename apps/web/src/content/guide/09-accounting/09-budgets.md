@@ -65,8 +65,8 @@ amounts of the budget (or of the location, class or project you are editing). An
 most two decimals is outlined in red, and the budget cannot be saved until it is corrected.
 
 > [!TIP]
-> If your company uses the Ethiopian calendar, the periods follow it, and the short thirteenth month, Pagume, shares
-> a period with Nehase, so a year still has twelve columns.
+> If your company uses the Ethiopian calendar, the periods follow it: twelve months, with Pagume's five or six days
+> counted in Nehase, so a year has twelve columns.
 
 ### A subdivided budget
 

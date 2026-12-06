@@ -118,7 +118,8 @@ final class DocumentNumbers
                 ? (function () use ($date) {
                     $ec = EthiopianCalendar::fromGregorian($date);
 
-                    return sprintf('%02d-%d-', $ec['month'], $ec['year']);
+                    // Twelve months in the books: a Pagume date is numbered with Nehase.
+                    return sprintf('%02d-%d-', min($ec['month'], 12), $ec['year']);
                 })()
                 : $date->format('m-Y-'),
             'fiscal_year' => $this->fiscalYear($company, $date) . '-',

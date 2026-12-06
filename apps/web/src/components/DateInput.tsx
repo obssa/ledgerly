@@ -134,16 +134,29 @@ export function DateInput({ name, id, className = "field", defaultValue, value, 
   );
 }
 
-/** A month of the Ethiopian calendar (Meskerem … Pagume) to pick a day from. */
+/**
+ * A month of the Ethiopian calendar to pick a day from. Twelve months, as the books keep them: Pagume's five or six
+ * days are shown on Nehase's page, after its thirty, under their own name (a date is still "Pagume 3").
+ */
 function EthiopianMonth({ selected, min, max, onPick, onClose }: { selected: string | null; min?: string; max?: string; onPick: (iso: string) => void; onClose: () => void }) {
   const start = fromGregorian(selected ?? new Date().toISOString().slice(0, 10));
-  const [view, setView] = useState({ y: start.year, m: start.month });
+  const [view, setView] = useState({ y: start.year, m: Math.min(start.month, 12) });
   const shift = (k: number) => setView((v) => {
-    const n = (v.m - 1 + k + 13 * 10) % 13;
-    const years = Math.floor((v.m - 1 + k) / 13);
+    const n = (v.m - 1 + k + 12 * 10) % 12;
+    const years = Math.floor((v.m - 1 + k) / 12);
     return { y: v.y + years, m: n + 1 };
   });
+  const dayButton = (m: number, d: number) => {
+    const iso = toGregorian(view.y, m, d);
+    const off = Boolean((min && iso < min) || (max && iso > max));
+    return (
+      <button key={`${m}-${d}`} type="button" disabled={off} onClick={() => onPick(iso)}
+        aria-label={`${ETHIOPIAN_MONTHS[m - 1]} ${d}, ${view.y}`}
+        className={`num h-8 rounded-md text-[13px] ${iso === selected ? "bg-brand font-bold text-white" : "hover:bg-canvas"} disabled:opacity-30`}>{d}</button>
+    );
+  };
   const days = Array.from({ length: daysInMonth(view.y, view.m) }, (_, i) => i + 1);
+  const pagume = view.m === 12 ? Array.from({ length: daysInMonth(view.y, 13) }, (_, i) => i + 1) : [];
   return (
     <div role="dialog" aria-label="Pick a date" className="absolute top-full z-30 mt-1 w-[264px] rounded-xl border border-line bg-surface p-2 shadow-lg"
       onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
@@ -152,16 +165,13 @@ function EthiopianMonth({ selected, min, max, onPick, onClose }: { selected: str
         <span className="text-[13.5px] font-bold">{ETHIOPIAN_MONTHS[view.m - 1]} {view.y}</span>
         <button type="button" className="btn !h-8 !px-2" aria-label="Next month" onClick={() => shift(1)}>›</button>
       </div>
-      <div className="grid grid-cols-6 gap-1">
-        {days.map((d) => {
-          const iso = toGregorian(view.y, view.m, d);
-          const off = Boolean((min && iso < min) || (max && iso > max));
-          return (
-            <button key={d} type="button" disabled={off} onClick={() => onPick(iso)}
-              className={`num h-8 rounded-md text-[13px] ${iso === selected ? "bg-brand font-bold text-white" : "hover:bg-canvas"} disabled:opacity-30`}>{d}</button>
-          );
-        })}
-      </div>
+      <div className="grid grid-cols-6 gap-1">{days.map((d) => dayButton(view.m, d))}</div>
+      {pagume.length > 0 && (
+        <>
+          <p className="mb-1 mt-2 text-[12px] font-semibold text-muted">{ETHIOPIAN_MONTHS[12]} (part of {ETHIOPIAN_MONTHS[11]} in the books)</p>
+          <div className="grid grid-cols-6 gap-1">{pagume.map((d) => dayButton(13, d))}</div>
+        </>
+      )}
     </div>
   );
 }

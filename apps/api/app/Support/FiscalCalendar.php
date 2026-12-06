@@ -80,4 +80,60 @@ final class FiscalCalendar
 
         return $periods;
     }
+
+    /**
+     * The month containing $date in this calendar, Pagume counted with Nehase: twelve months a year.
+     *
+     * @return array{start: DateTimeImmutable, end: DateTimeImmutable, label: string}
+     */
+    public function monthContaining(DateTimeImmutable $date): array
+    {
+        $date = new DateTimeImmutable($date->format('Y-m-d'), new DateTimeZone('UTC'));
+        if ($this->calendar === 'ethiopian') {
+            $e = EthiopianCalendar::fromGregorian($date);
+            $m = min($e['month'], 12);
+            $start = EthiopianCalendar::toGregorian($e['year'], $m, 1);
+            $end = ($m === 12 ? EthiopianCalendar::toGregorian($e['year'] + 1, 1, 1) : EthiopianCalendar::toGregorian($e['year'], $m + 1, 1))->modify('-1 day');
+
+            return ['start' => $start, 'end' => $end, 'label' => EthiopianCalendar::MONTHS[$m - 1] . " {$e['year']}"];
+        }
+        $start = $date->modify('first day of this month');
+
+        return ['start' => $start, 'end' => $date->modify('last day of this month'), 'label' => $start->format('F Y')];
+    }
+
+    /**
+     * The month or quarter columns of $from..$to: each starts on the later of its own first day and $from. Quarters
+     * are of the calendar year (Meskerem-Hidar is Q1 of an E.C. year). Labels: "2026-11", "2026-Q4", "Meskerem 2018", "2018-Q1".
+     *
+     * @return list<array{start: string, label: string}>
+     */
+    public function columns(string $from, string $to, string $by): array
+    {
+        $out = [];
+        $cursor = new DateTimeImmutable($from, new DateTimeZone('UTC'));
+        $end = new DateTimeImmutable($to, new DateTimeZone('UTC'));
+        while ($cursor <= $end && count($out) < 120) {
+            $month = $this->monthContaining($cursor);
+            if ($by === 'quarter') {
+                [$year, $number] = $this->calendar === 'ethiopian'
+                    ? (function () use ($cursor) {
+                        $e = EthiopianCalendar::fromGregorian($cursor);
+
+                        return [$e['year'], intdiv(min($e['month'], 12) - 1, 3) + 1];
+                    })()
+                    : [(int) $cursor->format('Y'), intdiv((int) $cursor->format('n') - 1, 3) + 1];
+                $label = "{$year}-Q{$number}";   // shown as "Q4 2026"
+            } else {
+                // "2026-11" (the web shows "Nov 2026"); an E.C. month by its name, "Meskerem 2018"
+                $label = $this->calendar === 'ethiopian' ? $month['label'] : $cursor->format('Y-m');
+            }
+            if ($out === [] || end($out)['label'] !== $label) {
+                $out[] = ['start' => $cursor->format('Y-m-d'), 'label' => $label];
+            }
+            $cursor = $month['end']->modify('+1 day');
+        }
+
+        return $out;
+    }
 }

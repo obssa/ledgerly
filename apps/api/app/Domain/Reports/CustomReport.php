@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Support\FiscalCalendar;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 
@@ -30,7 +31,7 @@ final class CustomReport
      * @param array{rows: string, columns: string, measure: string, account_type?: ?string, project_id?: ?string, location_id?: ?string, class_id?: ?string} $o
      * @return array{columns: list<string>, rows: list<array{key: ?string, code: ?string, label: string, values: list<string>, total: string}>, totals: list<string>, total: string}
      */
-    public function run(string $companyId, string $from, string $to, array $o): array
+    public function run(string $companyId, string $from, string $to, array $o, string $calendar = 'gregorian'): array
     {
         $rows = in_array($o['rows'], self::ROWS, true) ? $o['rows'] : throw new \InvalidArgumentException('rows');
         $columns = in_array($o['columns'], self::COLUMNS, true) ? $o['columns'] : throw new \InvalidArgumentException('columns');
@@ -43,11 +44,11 @@ final class CustomReport
             'net' => 'l.debit - l.credit',
             default => "CASE WHEN a.type IN ('asset', 'expense') THEN l.debit - l.credit ELSE l.credit - l.debit END",
         };
-        $period = match ($columns) {
-            'month' => "to_char(l.entry_date, 'YYYY-MM')",
-            'quarter' => "to_char(l.entry_date, 'YYYY') || '-Q' || to_char(l.entry_date, 'Q')",
-            default => "'total'",
-        };
+        // Month and quarter columns follow the company's calendar (twelve E.C. months, Pagume with Nehase): each line
+        // falls in the column whose first day it is on or after, found by width_bucket over the columns' first days.
+        $columnList = $columns === 'total' ? [] : (new FiscalCalendar($calendar, 1))->columns($from, $to, $columns);
+        $starts = '{' . implode(',', array_column($columnList, 'start')) . '}';
+        $period = $columns === 'total' ? "'total'" : 'width_bucket(l.entry_date, ?::date[])::text';
 
         $q = DB::table('journal_lines as l')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
@@ -75,13 +76,22 @@ final class CustomReport
             $q->leftJoin('dimensions as d', 'd.id', '=', 'l.' . self::DIMENSIONS[$rows]);
         }
 
-        // Grouped by the row's columns and the period; the fixed placeholders ('total', NULL) are not grouped by.
-        $group = implode(', ', array_values(array_unique(array_filter([$key, $code, $label, $period], fn ($e) => ! in_array($e, ["'total'", 'NULL::text'], true)))));
-        $cells = $q->groupByRaw($group)
-            ->selectRaw("{$key}::text AS key, {$code} AS code, {$label} AS label, {$period} AS period, sum({$figure})::numeric(20,2)::text AS amount, min({$order}) AS sort")
+        // Grouped by the row's columns and the period, by their places in the select list (the period's column
+        // expression carries a bound value, which GROUP BY could not repeat); the fixed placeholders ('total', NULL)
+        // are not grouped by.
+        $places = [];
+        foreach ([1 => $key, 2 => $code, 3 => $label, 4 => $period] as $place => $e) {
+            if (! in_array($e, ["'total'", 'NULL::text'], true)) {
+                $places[] = $place;
+            }
+        }
+        $byBucket = $columns === 'total' ? [] : [$starts];
+        $cells = $q->groupByRaw(implode(', ', $places))
+            ->selectRaw("{$key}::text AS key, {$code} AS code, {$label} AS label, {$period} AS period, sum({$figure})::numeric(20,2)::text AS amount, min({$order}) AS sort", $byBucket)
             ->orderByRaw('sort NULLS LAST')->limit(20000)->get();
 
-        $periods = $columns === 'total' ? ['total'] : $this->periods($from, $to, $columns);
+        // width_bucket counts from 1: column n is the n-th first day.
+        $periods = $columns === 'total' ? ['total'] : array_map('strval', range(1, count($columnList)));
         $byRow = [];
         foreach ($cells as $c) {
             $id = $c->key ?? '';
@@ -109,28 +119,11 @@ final class CustomReport
         }
 
         return [
-            'columns' => $columns === 'total' ? ['Total'] : $periods,
+            'columns' => $columns === 'total' ? ['Total'] : array_column($columnList, 'label'),
             'rows' => $out,
             'totals' => array_map(fn (BigDecimal $t) => (string) $t->toScale(2), $totals),
             'total' => (string) $grand->toScale(2),
         ];
-    }
-
-    /** @return list<string> every month ("2026-11") or quarter ("2026-Q4") of the period, so empty ones still show */
-    private function periods(string $from, string $to, string $columns): array
-    {
-        $out = [];
-        $cursor = new \DateTimeImmutable(substr($from, 0, 7) . '-01');
-        $end = new \DateTimeImmutable($to);
-        while ($cursor <= $end && count($out) < 120) {
-            $label = $columns === 'month' ? $cursor->format('Y-m') : $cursor->format('Y') . '-Q' . (int) ceil((int) $cursor->format('n') / 3);
-            if (! in_array($label, $out, true)) {
-                $out[] = $label;
-            }
-            $cursor = $cursor->modify('+1 month');
-        }
-
-        return $out;
     }
 
     private function untagged(string $rows): string
