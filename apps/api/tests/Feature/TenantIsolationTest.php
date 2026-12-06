@@ -51,9 +51,24 @@ final class TenantIsolationTest extends TestCase
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
 
         $this->b = $this->companyWithRecords('b@example.test', 'Company B Trading');
+        $this->b['bank_deposit'] = $this->depositIn($this->b);
         $this->a = $this->companyWithRecords('a@example.test', 'Company A Trading');
+        $this->a['bank_deposit'] = $this->depositIn($this->a);
         $this->userA = $this->lastUser;
         $this->actingAs($this->userA, 'sanctum');
+    }
+
+    /**
+     * A bank deposit in the company (as its owner, signed in last): 5.00 of the owner's money banked. Made here, not in
+     * the shared fixture, so the other tests' ledger figures stay as they are.
+     *
+     * @param  array<string, string>  $ids
+     */
+    private function depositIn(array $ids): string
+    {
+        return $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $ids['bank'],
+            'lines' => [['account_id' => $ids['equity'], 'amount' => '5', 'description' => 'Owner put in']]], ['X-Company-Id' => $ids['company']])
+            ->assertCreated()->json('id');
     }
 
     public function test_another_companys_id_in_the_header_is_refused_on_every_company_route(): void
