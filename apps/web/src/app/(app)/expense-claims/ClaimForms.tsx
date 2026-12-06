@@ -4,12 +4,24 @@ import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
 import { todayIn } from "@/lib/dates";
+import { lineAmounts } from "@/lib/decimal";
+import { formatAmount } from "@/lib/format";
 import { createExpenseClaim, submitExpenseClaim } from "./actions";
 
-/** A new claim: one row per receipt, the amount paid (tax included) and what it was for. */
-export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; code: string; name: string }[]; taxRates: { id: string; name: string }[] }) {
+/**
+ * A new claim: one row per receipt, the amount paid (tax included) and what it was for. Under each amount, the tax in it
+ * and what is left before tax, worked out as the API does (the amount includes the tax).
+ */
+export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; code: string; name: string }[]; taxRates: { id: string; name: string; rate?: string }[] }) {
   const [state, action, pending] = useActionState(createExpenseClaim, undefined);
   const [rows, setRows] = useState(2);
+  const [typed, setTyped] = useState<Record<number, { amount?: string; tax?: string }>>({});
+  const set = (i: number, v: { amount?: string; tax?: string }) => setTyped((t) => ({ ...t, [i]: { ...t[i], ...v } }));
+  const split = (i: number) => {
+    const amount = (typed[i]?.amount ?? "").replace(/,/g, "").trim();
+    const rate = taxRates.find((t) => t.id === typed[i]?.tax)?.rate;
+    return /^\d+(\.\d+)?$/.test(amount) && rate ? lineAmounts({ quantity: "1", unitPrice: amount, taxRate: rate }, undefined, true) : null;
+  };
   const today = todayIn();
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
@@ -25,14 +37,16 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
             {Array.from({ length: rows }, (_, i) => (
               <tr key={i}>
                 <td className="py-1 pr-2"><label className="sr-only" htmlFor={`desc-${i}`}>Receipt {i + 1}</label><input className="field" id={`desc-${i}`} name={`desc.${i}`} maxLength={500} placeholder={i === 0 ? "Taxi to the airport" : ""} /></td>
-                <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label><input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal" /></td>
+                <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label><input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal"
+                  onChange={(e) => set(i, { amount: e.target.value })} />
+                  {(() => { const a = split(i); return a && a.tax !== 0n ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">Includes tax {formatAmount(a.tax)} · Net {formatAmount(a.subtotal)}</span> : null; })()}</td>
                 <td className="py-1 pr-2">
                   <label className="sr-only" htmlFor={`account-${i}`}>Expense for receipt {i + 1}</label>
                   <select className="field min-w-[220px]" id={`account-${i}`} name={`account.${i}`} defaultValue=""><option value="">Choose an expense</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
                 </td>
                 <td className="py-1">
                   <label className="sr-only" htmlFor={`tax-${i}`}>Tax on receipt {i + 1}</label>
-                  <select className="field min-w-[136px]" id={`tax-${i}`} name={`tax.${i}`} defaultValue=""><option value="">None</option>{taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                  <select className="field min-w-[136px]" id={`tax-${i}`} name={`tax.${i}`} defaultValue="" onChange={(e) => set(i, { tax: e.target.value })}><option value="">None</option>{taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                 </td>
               </tr>
             ))}

@@ -13,7 +13,7 @@ import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
-import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase, toString } from "@/lib/decimal";
+import { convertPrice, discountedAmounts, lineAmounts, parse, taxByRate, timesFactor, toBase, toString, type Amounts } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { checkBillNumber, createBill } from "../../bills/actions";
 import { createExpense } from "../../expenses/actions";
@@ -326,6 +326,17 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lines, mode, currency, discountable, discountType, discountValue],
   );
+  // The tax of each rate, for the totals: VAT 15% on 1,000.00 (taken out of the amounts when they include it).
+  const byRate = untaxed ? [] : taxByRate(valid.map((l) => ({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId), taxRateId: l.taxRateId })), inclusive)
+    .filter((g) => g.tax !== 0n || g.base !== 0n);
+  const rateName = (id: string) => options.taxRates.find((t) => t.id === id)?.name ?? "Tax";
+  /** Under a line's amount: the tax on it, and with amounts that include tax, what is left before it. */
+  const taxNote = (amt: Amounts | null, taxRateId: string) => (amt && amt.tax !== 0n ? (
+    <span className="mt-0.5 block whitespace-nowrap text-[12px] font-normal text-muted">
+      {inclusive ? `Includes ${rateName(taxRateId)}: ${formatAmount(amt.tax, currency)} · Net ${formatAmount(amt.subtotal, currency)}`
+        : `+ ${rateName(taxRateId)}: ${formatAmount(amt.tax, currency)}`}
+    </span>
+  ) : null);
 
   // Kept in this browser until saved (components/FormDrafts.tsx): the document's state (customer, dates, lines…)
   // and the fields typed straight into the form. A half-filled invoice opens again as it was left.
@@ -762,10 +773,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                     {t.mode !== "category" && <th scope="col">Qty</th>}
                     {t.mode !== "category" && withUnits && <th scope="col">Unit</th>}
                     {t.mode !== "category" && <th scope="col">{t.mode === "item" ? "Rate" : "Unit price"}</th>}
-                    {t.mode === "category" && <th scope="col" className="!text-right">Amount</th>}
+                    {t.mode === "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}</th>}
                     {!untaxed && <th scope="col">Tax</th>}
                     {t.mode === "sale" && accountColumn && <th scope="col">{words.account}</th>}
-                    {t.mode !== "category" && <th scope="col" className="!text-right">Amount</th>}
+                    {t.mode !== "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}</th>}
                     {dimHeads.length > 0 && <th scope="col">{dimHeads.join(" · ")}</th>}
                     <th scope="col"><span className="sr-only">Remove</span></th>
                   </tr>
@@ -822,7 +833,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           )}
                         </td>
                         {t.mode === "category" ? (
-                          <td data-label="Amount"><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} /></td>
+                          <td data-label="Amount" className="text-right"><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} />{taxNote(amt, l.taxRateId)}</td>
                         ) : (
                           <>
                             <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[72px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
@@ -855,7 +866,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
-                        {t.mode !== "category" && <td data-label="Amount" className="num text-right font-semibold">{amt ? formatAmount(amt.subtotal, currency) : <span className="text-muted">—</span>}</td>}
+                        {t.mode !== "category" && <td data-label="Amount" className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{taxNote(amt, l.taxRateId)}</> : <span className="text-muted">—</span>}</td>}
                         {dimHeads.length > 0 && (
                           // Tracking (class, project, location) comes last on the line, after the amount.
                           <td data-label={dimHeads.join(" · ")} className="line-wide"><div className={dimHeads.length > 1 ? "flex flex-col gap-1.5" : undefined}>
@@ -991,7 +1002,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
         </div>
         <Card className="order-first lg:order-none" label="Totals">
             <dl className="text-sm">
-              <div className="flex justify-between py-1.5"><dt>Subtotal</dt><dd className="num">{formatAmount(totals.subtotal, currency)}</dd></div>
+              <div className="flex justify-between py-1.5"><dt>{inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(totals.subtotal, currency)}</dd></div>
               {discountable && (
                 <div className="flex items-center justify-between gap-2 py-1.5">
                   <dt className="flex items-center gap-2">
@@ -1010,8 +1021,16 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
               {totals.discount > 0n && <div className="flex justify-between py-1.5"><dt>Taxable subtotal</dt><dd className="num">{formatAmount(totals.taxable, currency)}</dd></div>}
               {untaxed
                 ? <div className="flex justify-between py-1.5 text-muted"><dt>Out of scope of tax</dt><dd>No tax</dd></div>
-                : <div className="flex justify-between py-1.5"><dt>Tax</dt><dd className="num">{formatAmount(totals.tax, currency)}</dd></div>}
+                : totals.discount === 0n && byRate.length > 0
+                  // Each rate's tax, and what it is on (before tax): VAT 15% on 1,000.00.
+                  ? byRate.map((g) => (
+                    <div key={g.taxRateId} className="flex justify-between gap-3 py-1.5">
+                      <dt>{rateName(g.taxRateId)} <span className="text-muted">on {formatAmount(g.base, currency)}</span></dt><dd className="num">{formatAmount(g.tax, currency)}</dd>
+                    </div>
+                  ))
+                  : <div className="flex justify-between py-1.5"><dt>Tax</dt><dd className="num">{formatAmount(totals.tax, currency)}</dd></div>}
               <div className="mt-1.5 flex justify-between border-t-2 border-ink pt-3 text-lg font-extrabold"><dt>Total</dt><dd className="num font-semibold">{formatMoney(totals.total, currency)}</dd></div>
+              {inclusive && totals.tax !== 0n && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(totals.tax, currency)}</dd></div>}
               {foreign && inBase(totals.total) !== null && (
                 <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total in {options.baseCurrency}</dt><dd className="num">{formatMoney(inBase(totals.total)!, options.baseCurrency)}</dd></div>
               )}

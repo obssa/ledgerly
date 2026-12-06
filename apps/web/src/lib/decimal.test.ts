@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CURRENCIES, convertPrice, discountedAmounts, documentAmounts, lineAmounts, parse, timesFactor, toBase, toString } from "./decimal";
+import { CURRENCIES, convertPrice, discountedAmounts, documentAmounts, lineAmounts, parse, taxByRate, timesFactor, toBase, toString } from "./decimal";
 import { formatAmount, formatLongDate, toEthiopian } from "./format";
 
 // Same cases as apps/api/tests/Unit/TaxCalculatorTest.php: browser preview and API must agree.
@@ -114,5 +114,30 @@ describe("multicurrency prices", () => {
     expect(timesFactor("25.50", "24")).toBe("612.00");
     expect(timesFactor("3.86", "0.5")).toBe("1.93");
     expect(timesFactor("1.25", "0.333333")).toBe("0.42");
+  });
+});
+
+describe("VAT taken out of amounts that include it", () => {
+  it("splits each line into net and VAT, and the parts add up to what was typed", () => {
+    // A category line of 1,150.00 including VAT at 15%: 1,000.00 net and 150.00 VAT.
+    const l = lineAmounts({ quantity: "1", unitPrice: "1150", taxRate: "0.15" }, "ETB", true);
+    expect([toString(l.subtotal), toString(l.tax), toString(l.total)]).toEqual(["1000.00", "150.00", "1150.00"]);
+    // An awkward amount: the VAT is what is left once the net is rounded, so net + VAT is still the amount.
+    const odd = lineAmounts({ quantity: "1", unitPrice: "99.99", taxRate: "0.15" }, "ETB", true);
+    expect(odd.subtotal + odd.tax).toBe(parse("99.99"));
+  });
+
+  it("totals the VAT by rate, inclusive or not, leaving out lines without a rate", () => {
+    const lines = [
+      { quantity: "1", unitPrice: "1150", taxRate: "0.15", taxRateId: "vat15" },
+      { quantity: "2", unitPrice: "115", taxRate: "0.15", taxRateId: "vat15" },
+      { quantity: "1", unitPrice: "200", taxRate: "0", taxRateId: "zero" },
+      { quantity: "1", unitPrice: "50", taxRate: "0", taxRateId: "" },
+    ];
+    expect(taxByRate(lines, true).map((g) => [g.taxRateId, toString(g.base), toString(g.tax)])).toEqual([["vat15", "1200.00", "180.00"], ["zero", "200.00", "0.00"]]);
+    expect(taxByRate(lines, false).map((g) => [g.taxRateId, toString(g.base), toString(g.tax)])).toEqual([["vat15", "1380.00", "207.00"], ["zero", "200.00", "0.00"]]);
+    // The parts add up to the document's tax.
+    const doc = documentAmounts(lines, "ETB", true);
+    expect(taxByRate(lines, true).reduce((t, g) => t + g.tax, 0n)).toBe(doc.tax);
   });
 });
