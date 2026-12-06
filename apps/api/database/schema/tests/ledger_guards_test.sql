@@ -6610,6 +6610,45 @@ BEGIN
   RAISE NOTICE 'PASS T172 a staff account may be set up with a password only; one with an authenticator still needs its code';
 END $$;
 
+-- T173: a sub-account keeps its parent's currency (129). An account in dollars takes only dollar sub-accounts; a base
+-- account takes base ones (an empty currency is the base one); an account with sub-accounts keeps its currency; an
+-- account that is moved under another must match it. Rolled back.
+DO $$
+DECLARE
+  usd constant uuid := '00000000-0000-0000-0000-000000000c31';
+  sub constant uuid := '00000000-0000-0000-0000-000000000c32';
+  etb constant uuid := '00000000-0000-0000-0000-000000000c33';
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, currency) VALUES (usd, app_company_id(), '2510', 'Loan in dollars', 'liability', 'loan', 'USD');
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, currency, parent_id) VALUES (sub, app_company_id(), '2511', 'Loan interest in dollars', 'liability', 'loan', 'USD', usd);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, currency) VALUES (etb, app_company_id(), '2520', 'Loan in birr', 'liability', 'loan', 'ETB');
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '2512', 'Birr under dollars', 'liability', 'loan', usd);
+      RAISE EXCEPTION 'FAIL T173a: a birr sub-account was put under a dollar account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- empty and ETB are both the base currency
+    INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '2521', 'Birr under birr', 'liability', 'loan', etb);
+    BEGIN
+      UPDATE accounts SET parent_id = etb WHERE id = sub;
+      RAISE EXCEPTION 'FAIL T173b: a dollar account was moved under a birr account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET currency = 'EUR' WHERE id = usd;
+      RAISE EXCEPTION 'FAIL T173c: an account with sub-accounts changed its currency';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET currency = 'EUR' WHERE id = sub;
+      RAISE EXCEPTION 'FAIL T173d: a sub-account left its parent''s currency';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- off the parent, the sub-account may take another currency (it has no entries)
+    UPDATE accounts SET parent_id = NULL, currency = 'EUR' WHERE id = sub;
+    RAISE SQLSTATE 'P0173';
+  EXCEPTION WHEN SQLSTATE 'P0173' THEN NULL; END;
+  RAISE NOTICE 'PASS T173 a sub-account keeps the currency of the account it sits under';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

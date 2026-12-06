@@ -100,10 +100,41 @@ export async function quickAddAccount(choices: NewAccountChoice[], form: FormDat
       code = nextAccountCode(chart.data.map((a) => a.code), choice.from, choice.to) ?? undefined;
       if (!code) return { error: `Every code from ${choice.from} to ${choice.to} is used. Type a code for it.`, fields: { code: ["Type a code."] } };
     }
-    const account = await ledgerly.addAccount({ code, name: text(form, "name") ?? "", type: choice.type, kind: choice.kind }, ctx);
+    const parent = text(form, "parent_id");
+    const currency = text(form, "currency");
+    const account = await ledgerly.addAccount({ code, name: text(form, "name") ?? "", type: choice.type, kind: choice.kind,
+      ...(parent ? { parent_id: parent } : {}), ...(currency && !parent ? { currency } : {}) }, ctx);
     return { added: { id: account.id, code: account.code, name: account.name } };
   } catch (error) {
     return refusal(error, "accounts to the chart");
+  }
+}
+
+/** Where a new account can go: the accounts of the kinds offered that it may sit under, and the currencies turned on. */
+export type AccountPlaces = {
+  base: string; currencies: string[];
+  parents: { id: string; code: string; name: string; type: string; currency: string }[];
+};
+
+/**
+ * The "Sub-account of" and "Currency" choices of the New account dialog, read when it opens (a document's account list
+ * carries only id, code and name). Nothing comes back when the chart cannot be read: the dialog then adds at the top.
+ */
+export async function accountPlaces(choices: NewAccountChoice[]): Promise<AccountPlaces | null> {
+  const ctx = await context();
+  const types = new Set<string>(choices.filter((c) => c in NEW_ACCOUNT_CHOICES).map((c) => NEW_ACCOUNT_CHOICES[c].type));
+  try {
+    const [chart, currencies] = await Promise.all([ledgerly.chart(false, ctx), ledgerly.currencies(ctx).catch(() => null)]);
+    const base = currencies?.base_currency ?? "";
+    return {
+      base,
+      currencies: (currencies?.data ?? []).filter((c) => c.is_enabled && c.currency !== base).map((c) => c.currency),
+      parents: chart.data.filter((a) => types.has(a.type) && a.is_active && (a.depth ?? 0) < 3)
+        .map((a) => ({ id: a.id, code: a.code, name: a.name, type: a.type, currency: a.currency ?? base })),
+    };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
+    return null;
   }
 }
 

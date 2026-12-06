@@ -25,7 +25,8 @@ export async function addAccount(_: FormState | undefined, form: FormData): Prom
   const ctx = await context();
   try {
     await ledgerly.addAccount({ code: text(form, "code") ?? "", name: text(form, "name") ?? "", type: text(form, "type") ?? "",
-      ...(text(form, "kind") ? { kind: text(form, "kind") } : {}), ...(text(form, "parent_id") ? { parent_id: text(form, "parent_id") } : {}) }, ctx);
+      ...(text(form, "kind") ? { kind: text(form, "kind") } : {}), ...(text(form, "parent_id") ? { parent_id: text(form, "parent_id") } : {}),
+      ...(text(form, "currency") ? { currency: text(form, "currency") } : {}) }, ctx);
   } catch (error) {
     return refusal(error);
   }
@@ -65,6 +66,7 @@ export async function changeAccount(_: FormState | undefined, form: FormData): P
   for (const name of ["code", "name"]) if (form.has(name)) body[name] = text(form, name) ?? "";
   if (form.has("kind")) body.kind = text(form, "kind") ?? null;
   if (form.has("parent_id")) body.parent_id = text(form, "parent_id") ?? null;
+  if (form.has("currency")) body.currency = text(form, "currency") ?? null;
   if (form.has("is_active")) body.is_active = form.get("is_active") === "true";
   try {
     await ledgerly.changeAccount(text(form, "id") ?? "", body, ctx);
