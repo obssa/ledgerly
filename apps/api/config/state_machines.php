@@ -121,6 +121,14 @@ return [
         'posted' => ['voided', 'replaced'],
     ],
 
+    // Purchase requisition (084, 132): a draft its requester completes, then asked for, decided by someone else, ordered.
+    'purchase_requisition' => [
+        '' => ['draft', 'requested'],
+        'draft' => ['requested', 'withdrawn'],
+        'requested' => ['approved', 'rejected', 'withdrawn'],
+        'approved' => ['ordered'],
+    ],
+
     // Scheduled supplier payment (103). Confirmed once (paid) or cancelled; both are final.
     'scheduled_payment' => [
         '' => ['scheduled'],

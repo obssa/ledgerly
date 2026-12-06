@@ -22,6 +22,7 @@ import { createInvoice } from "../actions";
 import { rateFor } from "../../exchange-rate-actions";
 import { saveQuote } from "../../quotes/actions";
 import { savePurchaseOrder } from "../../purchase-orders/actions";
+import { saveRequisition } from "../../purchase-requisitions/actions";
 import { todayIn } from "@/lib/dates";
 import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
@@ -60,11 +61,18 @@ const KIND = {
     party: "Supplier", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Order no.",
     notes: "Notes for the supplier", noun: "purchase order", posting: [],
   },
+  // A purchase requisition (132): what someone asks to be bought, approved before it becomes a purchase order.
+  purchase_requisition: {
+    party: "Supplier", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Requisition no.",
+    notes: "Notes", noun: "requisition", posting: [],
+  },
 } as const;
 
 /** What the form needs from a saved document to edit it: an invoice draft, or a quote or sales order. */
 type Draft = Pick<InvoiceDetail, "id" | "contact" | "issue_date" | "due_date" | "payment_terms_id" | "tax_mode" | "class_id" | "location_id" | "custom_fields" | "billing_address" | "shipping_address" | "email_to" | "email_cc" | "email_bcc" | "ship_via" | "ship_date" | "tracking_number" | "message_on_statement" | "discount_type" | "discount_value" | "deposit_amount" | "deposit_account_id" | "currency" | "fx_rate" | "prices_include_tax" | "salesperson_id"
-  | "warehouse_id" | "number" | "notes" | "lines" | "lock_version"> & { status: string; reference?: string | null };
+  | "warehouse_id" | "number" | "notes" | "lines" | "lock_version"> & { status: string; reference?: string | null;
+  /** A requisition's own: what it is for, and when it is needed (132). */
+  purpose?: string | null; needed_by?: string | null };
 
 const METHODS: Record<string, string> = {
   cash: "Cash", card: "Card", bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", other: "Other",
@@ -80,7 +88,7 @@ export interface TaxRateOption {
 
 /** The fields typed straight into the form (the rest is the form's state, kept with useStateDraft). */
 const KEPT_FIELDS = ["email_cc", "email_bcc", "ship_via", "ship_date", "ship_date__typed", "tracking_number", "reference", "number", "notes",
-  "message_on_statement", "paid_from_account_id", "payment_method", "salesperson_id", "warehouse_id", "deposit_account_id"] as const;
+  "message_on_statement", "paid_from_account_id", "payment_method", "salesperson_id", "warehouse_id", "deposit_account_id", "reason", "needed_by", "needed_by__typed"] as const;
 
 interface Line {
   key: number;
@@ -126,13 +134,16 @@ const addDays = (date: string, days: number) => {
 export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { options: InvoiceOptions; kind?: keyof typeof KIND; draft?: Draft; contactId?: string }) {
   const words = KIND[kind];
   const purchase = kind === "purchase_order";
-  const quote = kind === "quote" || kind === "sales_order" || purchase;
+  // A requisition is asked for by anyone who may ask: no "+ Add new" (they may not add suppliers, items or accounts).
+  const requisition = kind === "purchase_requisition";
+  const canAdd = !options.demo && !requisition;
+  const quote = kind === "quote" || kind === "sales_order" || purchase || requisition;
   // A quote already sent, or an order already confirmed, is revised: its earlier version is kept, with what changed.
   const revision = quote && draft !== undefined && draft.status !== "draft";
   // A posted invoice or bill corrected in place: the API reverses its entry, posts the corrected one and keeps the old version.
   const correcting = (kind === "invoice" || kind === "bill") && draft !== undefined && draft.status === "posted";
   const [state, action, pending] = useActionState(kind === "bill" ? createBill : kind === "expense" ? createExpense : kind === "sales_receipt" ? createSalesReceipt
-    : purchase ? savePurchaseOrder : quote ? saveQuote : createInvoice, undefined);
+    : requisition ? saveRequisition : purchase ? savePurchaseOrder : quote ? saveQuote : createInvoice, undefined);
   const onTheSpot = kind === "expense" || kind === "sales_receipt";   // paid at once, from or into a money account
   const today = todayIn();
   // 120: a company not registered for VAT charges none on its sales (Settings, Accounting); bills still show the VAT paid.
@@ -146,7 +157,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const anyAccount = options.accounts[0]?.id ?? "";
   // What a bill, expense or purchase order is for starts blank (the first of the
   // chart was "1400 Prepaid expenses"); the supplier's usual expense account fills it when one is chosen.
-  const firstAccount = kind === "bill" || kind === "expense" || purchase ? "" : anyAccount;
+  const firstAccount = kind === "bill" || kind === "expense" || purchase || requisition ? "" : anyAccount;
 
   // Opened from a customer's page (New invoice there): the form starts as if that customer had been chosen (their
   // email, addresses and usual term); one in another currency is left to choose, which brings its rate.
@@ -190,7 +201,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const untaxed = mode === "out_of_scope";
   const projects = options.projects ?? [];
   // Customize (111): the sales or purchase form's fields, and how classes and locations are tracked.
-  const purchase_ = kind === "bill" || kind === "expense" || kind === "purchase_order";
+  const purchase_ = kind === "bill" || kind === "expense" || kind === "purchase_order" || requisition;
   const content = options.formContent;
   const show = (purchase_ ? content?.purchases : content?.sales) ?? ({} as Partial<Record<FormField, boolean>>);
   // The class and location tracking: shown whenever it is on, with "+ Add new", so the first class is added here.
@@ -218,7 +229,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? draft.deposit_amount : "");
   // The purchase forms: Category details (an account and an amount) and Item details (products and services).
   // An expense has Category details only. Sales forms have one table; the product gives the account.
-  const sections = kind === "bill" || kind === "purchase_order";
+  const sections = kind === "bill" || kind === "purchase_order" || requisition;
   const categoryOnly = kind === "expense";
   const sectionOf = (itemId: string | null | undefined): Line["section"] => (categoryOnly || (sections && !itemId) ? "category" : sections ? "item" : undefined);
   const [lines, setLines] = useState<Line[]>(() => draft && draft.lines.length > 0
@@ -560,24 +571,37 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
             <input className="field max-w-[640px]" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
           </Card>
         )}
-        <div className="flex justify-end">
-          {/* Customize: which fields the form shows, in Settings. */}
-          <Link href="/settings/forms#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>
-        </div>
-        <Card label={`${words.party} and terms`}>
+        {!requisition && (
+          <div className="flex justify-end">
+            {/* Customize: which fields the form shows, in Settings. */}
+            <Link href="/settings/forms#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>
+          </div>
+        )}
+        <Card label={requisition ? "The request" : `${words.party} and terms`}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+            {requisition && (
+              <>
+                <div className="sm:col-span-2">
+                  <label className="field-label" htmlFor="reason">What it is for</label>
+                  <input className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
+                    defaultValue={draft?.purpose ?? ""} placeholder="For the cafe counter" aria-invalid={bad("reason") || undefined} />
+                </div>
+                <Field name="needed_by" label="Needed by" type="date" defaultValue={draft?.needed_by ?? ""} invalid={bad("needed_by")} />
+              </>
+            )}
             <div className="sm:col-span-2">
               <label className="field-label" htmlFor="contact_id">{words.party}</label>
               <select className={`field ${bad("contact_id") ? "!border-bad" : ""}`} id="contact_id" name="contact_id" value={customerId}
-                required={!["quote", "sales_order", "purchase_order"].includes(kind)}
+                required={!["quote", "sales_order", "purchase_order", "purchase_requisition"].includes(kind)}
                 onChange={(e) => {
                   if (e.target.value === ADD_NEW) setAdding({ what: "contact" });
                   else chooseContact(contacts.find((x) => x.id === e.target.value));
                 }}>
                 <option value="">Choose a {words.who}</option>
-                {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                 {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              {requisition && !customer && <p className="mt-1.5 text-[13px] text-muted">If you know one. Whoever orders it chooses otherwise.</p>}
               {customer && <p className="mt-1.5 text-[13px] text-muted">{customer.tax_id ? <>TIN <span className="num">{customer.tax_id}</span> · </> : "No TIN · "}Usual terms: {terms.find((t) => t.id === customer.payment_terms_id)?.name ?? `${customer.payment_terms_days} days`}</p>}
               {customer && taxedSale && customer.tax_exempt && (
                 <p id="exempt-why" className="mt-1 text-[13px] font-semibold text-muted">
@@ -599,7 +623,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <Field name="email_bcc" label="Bcc" defaultValue={draft?.email_bcc ?? ""} invalid={bad("email_bcc")} />
               </>
             )}
-            {kind !== "expense" && <div>
+            {kind !== "expense" && !requisition && <div>
               <label className="field-label" htmlFor="billing_address">{sale ? "Billing address" : "Mailing address"}</label>
               <textarea className={`field min-h-[72px] ${bad("billing_address") ? "!border-bad" : ""}`} id="billing_address" name="billing_address" maxLength={500}
                 value={billTo} onChange={(e) => setBillTo(e.target.value)} />
@@ -642,21 +666,22 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <label className="field-label" htmlFor="number">{words.numberLabel}</label>
                 {/* The next number in the sequence, or the person's own (Custom transaction numbers); unique. */}
                 <input className={`field num ${bad("number") ? "!border-bad" : ""}`} id="number" name="number" defaultValue={draft?.number ?? suggested}
-                  readOnly={!manual && !custom} aria-describedby="number-hint" />
+                  readOnly={(!manual && !custom) || (requisition && draft !== undefined)} aria-describedby="number-hint" />
                 {!draft?.number && suggested && <input type="hidden" name="number_suggested" value={suggested} />}
                 <p id="number-hint" className="mt-1.5 text-[12.5px] text-muted">
-                  {manual ? "From your book: each number once." : custom ? "Next in the sequence; type your own if you like (each number once)." : "Next in the sequence."}
+                  {requisition && draft ? "A requisition keeps the number it was given."
+                    : manual ? "From your book: each number once." : custom ? "Next in the sequence; type your own if you like (each number once)." : "Next in the sequence."}
                 </p>
               </div>
             )}
-            <div>
+            {!requisition && <div>
               <label className="field-label" htmlFor="issue_date">{({ invoice: "Invoice date", bill: "Bill date", expense: "Payment date", sales_receipt: "Sale date", quote: "Quote date",
                 sales_order: "Order date", purchase_order: "Order date" } as Record<string, string>)[kind] ?? "Date"}</label>
               <DateInput className={`field ${bad("issue_date") ? "!border-bad" : ""}`} id="issue_date" name="issue_date" value={issueDate} required onValue={(v) => {
                 setIssueDate(v);
                 if (termed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(v)) setDue(dueBy(v, termId, customerId));
               }} />
-            </div>
+            </div>}
             {termed && (
               <div>
                 <label className="field-label" htmlFor="payment_terms_id">Terms</label>
@@ -681,7 +706,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                   aria-invalid={bad("due_date") || undefined} />
               </div>
             )}
-            {!onTheSpot && !termed && (
+            {!onTheSpot && !termed && !requisition && (
               <Field key={`${customerId}-${issueDate}`} name="due_date" label={kind === "quote" ? "Expiration date" : kind === "sales_order" ? "Deliver by" : purchase ? "Expected by" : "Due date"} type="date"
                 defaultValue={draft?.due_date && customerId === draft.contact.id && issueDate === draft.issue_date ? draft.due_date
                   : kind === "quote" ? addDays(issueDate, 30) : kind === "sales_order" || purchase ? "" : customer ? addDays(issueDate, customer.payment_terms_days) : ""} invalid={bad("due_date")} />
@@ -692,7 +717,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 {options.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
-            {(kind === "invoice" || kind === "sales_receipt" || (quote && !purchase)) && (options.people ?? []).length > 0 && (
+            {(kind === "invoice" || kind === "sales_receipt" || (quote && !purchase && !requisition)) && (options.people ?? []).length > 0 && (
               <div>
                 <label className="field-label" htmlFor="salesperson_id">Salesperson</label>
                 <select className={`field ${bad("salesperson_id") ? "!border-bad" : ""}`} id="salesperson_id" name="salesperson_id" defaultValue={draft?.salesperson_id ?? ""}>
@@ -701,7 +726,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 </select>
               </div>
             )}
-            {stockLine && (
+            {stockLine && !requisition && (
               <div>
                 <label className="field-label" htmlFor="warehouse_id">{kind === "bill" || purchase ? "Goods arrive in" : "Goods leave from"}</label>
                 <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="warehouse_id" name="warehouse_id" defaultValue={draft?.warehouse_id ?? undefined}>
@@ -749,11 +774,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
             {/* Tracking last in the header too: class, then location. */}
             {classesBy === "transaction" && (
               <DimensionSelect id="class_id" name="class_id" kind="class" options={classes} defaultValue={draft?.class_id ?? ""}
-                canAdd={!options.demo} invalid={bad("class_id")} onAdded={(d) => setClasses((cs) => withDimension(cs, d))} />
+                canAdd={canAdd} invalid={bad("class_id")} onAdded={(d) => setClasses((cs) => withDimension(cs, d))} />
             )}
             {locationsBy === "transaction" && (
               <DimensionSelect id="location_id" name="location_id" kind="location" options={locations} defaultValue={draft?.location_id ?? ""}
-                canAdd={!options.demo} invalid={bad("location_id")} onAdded={(d) => setLocations((ls) => withDimension(ls, d))} />
+                canAdd={canAdd} invalid={bad("location_id")} onAdded={(d) => setLocations((ls) => withDimension(ls, d))} />
             )}
           </div>
         </Card>
@@ -790,7 +815,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                         <select aria-label={t.mode === "category" ? "Category" : words.account} className="field w-[220px]" value={l.accountId}
                           onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "account", line: l.key }) : update(l.key, { accountId: e.target.value }))}>
                           {l.accountId === "" && <option value="">—</option>}
-                          {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                          {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                           {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
                         </select>
                       </td>
@@ -807,7 +832,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                                 <select aria-label="Product/service" className="field w-[160px]" value={l.itemId}
                                   onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "item", line: l.key }) : pickItem(l.key, e.target.value))}>
                                   <option value="">—</option>
-                                  {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                                  {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                                   {items.map((it) => <option key={it.id} value={it.id}>{it.name}{it.type === "inventory" ? " (stock)" : ""}</option>)}
                                 </select>
                               </td>
@@ -874,7 +899,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                             <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
                               <option value="">—</option>
-                              {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                               {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
                           )}
@@ -888,7 +913,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                             <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
                               <option value="">—</option>
-                              {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                               {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
                           )}
@@ -950,10 +975,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
         </Card>
         {quote ? (
           <Card label="What happens next">
-            <h2 className="text-[15px] font-bold">{kind === "quote" ? "A quote posts nothing" : "An order posts nothing"}</h2>
+            <h2 className="text-[15px] font-bold">{kind === "quote" ? "A quote posts nothing" : requisition ? "A requisition posts nothing" : "An order posts nothing"}</h2>
             <p className="mt-1.5 text-[13px] text-muted">
               {manual ? "The number is the one you type. " : `It is numbered when it is saved: the next in the sequence, or your own. `}
-              {kind === "quote"
+              {requisition
+                ? "Save a draft to finish later, or submit it: someone who approves bills approves or rejects it, and an approved one becomes a purchase order to the supplier, each line as you asked."
+                : kind === "quote"
                 ? "Send it to the customer. When they accept, turn it into a sales order or an invoice. Unanswered after its date, it expires."
                 : purchase
                   ? "Issue it to the supplier, and turn it into a bill as their invoices come in, in as many bills as it takes."
@@ -1085,6 +1112,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <button type="submit" name="intent" value="draft" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
               ) : correcting ? (
                 <button type="submit" name="intent" value="correct" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+              ) : requisition ? (
+                <>
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
+                  <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Submit for approval"}</button>
+                </>
               ) : quote ? (
                 <>
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>

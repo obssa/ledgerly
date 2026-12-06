@@ -616,6 +616,7 @@ export function DimensionsPanel({ settings, dimensions }: { settings: Settings; 
 const DOC_TYPES: Record<string, string> = {
   invoice: "Invoices", credit_note: "Credit notes", sales_receipt: "Cash sales", quote: "Quotes", sales_order: "Sales orders",
   bill: "Bills (our reference)", vendor_credit: "Supplier credits", purchase_order: "Purchase orders", expense: "Expenses",
+  purchase_requisition: "Purchase requisitions",
 };
 
 /**

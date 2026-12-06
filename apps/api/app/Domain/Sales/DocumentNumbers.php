@@ -28,6 +28,8 @@ final class DocumentNumbers
     public const DEFAULTS = [
         'invoice' => 'INV-', 'credit_note' => 'CN-', 'sales_receipt' => 'SR-', 'quote' => 'QT-', 'sales_order' => 'SO-',
         'bill' => 'BILL-', 'vendor_credit' => 'VC-', 'purchase_order' => 'PO-', 'expense' => 'EXP-',
+        // 132: a purchase requisition is numbered like a document, in its own table.
+        'purchase_requisition' => 'PR-',
     ];
 
     /** How the date shows in a number: month and year of the document (the default), its fiscal year, or not at all. */
@@ -85,8 +87,10 @@ final class DocumentNumbers
     /** Whether a number is free for a document of this kind, whatever its letter case (108); $except is the document itself. */
     public function isFree(string $companyId, string $type, string $number, ?string $except = null): bool
     {
-        return ! DB::table('documents')->where(['company_id' => $companyId, 'type' => $type])->whereRaw('lower(number) = lower(?)', [$number])
-            ->when($except, fn ($q, $id) => $q->where('id', '<>', $id))->exists();
+        $q = $type === 'purchase_requisition' ? DB::table('purchase_requisitions')->where('company_id', $companyId)
+            : DB::table('documents')->where(['company_id' => $companyId, 'type' => $type]);
+
+        return ! $q->whereRaw('lower(number) = lower(?)', [$number])->when($except, fn ($q, $id) => $q->where('id', '<>', $id))->exists();
     }
 
     /** From $next on, the first counter value whose number nobody typed already. */

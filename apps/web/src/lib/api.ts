@@ -1923,18 +1923,44 @@ export interface ExpenseClaim {
   lines?: InvoiceLine[];
   can?: { submit: boolean; approve: boolean; attach: boolean };
 }
-/** GET /purchase-requisitions (084): something a member asked to be bought. */
+/** A line of a purchase requisition (132): a purchase line, with what it names. Lines asked for before 132 have no account. */
+export interface PurchaseRequisitionLine {
+  line_no: number; description: string; quantity: string; unit_price: string; line_subtotal: string; line_tax: string;
+  item_id: string | null; item_name?: string | null; account_id: string | null; account_code?: string | null; account_name?: string | null;
+  tax_rate_id: string | null; tax_rate_name?: string | null; tax_rate?: string | null;
+  project_id: string | null; project_name?: string | null; class_id: string | null; class_name?: string | null; location_id: string | null; location_name?: string | null;
+}
+/** GET /purchase-requisitions/{id} (084, 132): something a member asked to be bought, a numbered purchase document. */
 export interface PurchaseRequisition {
-  id: string; status: "requested" | "approved" | "rejected" | "withdrawn" | "ordered"; reason: string; needed_by: string | null; created_at: string;
-  requested_by: string; requested_by_name: string; decided_by_name: string | null; decision_note: string | null;
+  id: string; number: string; status: "draft" | "requested" | "approved" | "rejected" | "withdrawn" | "ordered"; reason: string; needed_by: string | null;
+  created_at: string; updated_at?: string | null;
+  requested_by: string; requested_by_name: string; decided_by_name: string | null; decided_at?: string | null; decision_note: string | null;
   purchase_order_id: string | null; purchase_order_number: string | null;
-  lines: { description: string; quantity: string; estimated_price?: string; item_id?: string }[];
-  can: { withdraw: boolean; decide: boolean; order: boolean };
-  options: { suppliers: { id: string; name: string }[]; accounts: { id: string; code: string; name: string }[] } | null;
+  contact_id: string | null; supplier_name: string | null; currency: string; fx_rate: string; tax_mode: TaxMode;
+  class_id: string | null; class_name?: string | null; location_id: string | null; location_name?: string | null; notes: string | null;
+  subtotal: string; tax_total: string; total: string;
+  lines: PurchaseRequisitionLine[];
+  can: { edit: boolean; submit: boolean; withdraw: boolean; decide: boolean; order: boolean };
+  options: { suppliers: { id: string; name: string }[]; accounts: { id: string; code: string; name: string }[]; needs_account: boolean } | null;
 }
 export interface RequisitionList {
-  data: (Omit<PurchaseRequisition, "lines" | "can" | "options" | "decided_by_name" | "decision_note" | "purchase_order_number"> & { lines: number })[];
+  data: { id: string; number: string; status: PurchaseRequisition["status"]; reason: string; needed_by: string | null; created_at: string; purchase_order_id: string | null;
+    requested_by: string; requested_by_name: string; contact_id: string | null; supplier_name: string | null; currency: string; total: string; lines: number }[];
   can: { see_all: boolean; approve: boolean; order: boolean };
+}
+/** GET /purchase-requisitions/options (132): what the requisition form offers anyone who may ask. */
+export interface RequisitionOptions {
+  suppliers: { id: string; name: string; tax_id: string | null; currency: string | null; payment_terms_days: number; payment_terms_id: string | null;
+    default_account_id: string | null; email: string | null }[];
+  accounts: { id: string; code: string; name: string }[];
+  tax_rates: { id: string; code: string; name: string; rate: string }[];
+  items: { id: string; name: string; type: Item["type"]; unit: string; price: string | null; account_id: string | null; sku: string | null }[];
+  currencies: string[];
+  base_currency: string;
+  projects: { id: string; code: string; name: string }[];
+  classes: { id: string; code: string; name: string }[];
+  locations: { id: string; code: string; name: string }[];
+  numbering: Numbering;
 }
 /** GET /items/{id}/assembly (087): what one is made of, and the builds. */
 export interface ItemAssembly {
@@ -2171,10 +2197,14 @@ export const ledgerly = {
   requisitions: (ctx: RequestOptions, query: ListQuery = {}) => api<RequisitionList>("purchase-requisitions", { ...ctx, query }),
   requisition: (id: string, ctx: RequestOptions) => api<PurchaseRequisition>(`purchase-requisitions/${encodeURIComponent(id)}`, ctx),
   createRequisition: (body: Record<string, unknown>, ctx: RequestOptions) => api<PurchaseRequisition>("purchase-requisitions", { ...ctx, method: "POST", body }),
+  updateRequisition: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<PurchaseRequisition>(`purchase-requisitions/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  submitRequisition: (id: string, ctx: RequestOptions) => api<PurchaseRequisition>(`purchase-requisitions/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST", body: {} }),
+  requisitionOptions: (ctx: RequestOptions) => api<RequisitionOptions>("purchase-requisitions/options", ctx),
   decideRequisition: (id: string, decision: "approve" | "reject", note: string | null, ctx: RequestOptions) =>
     api<PurchaseRequisition>(`purchase-requisitions/${encodeURIComponent(id)}/${decision}`, { ...ctx, method: "POST", body: { note } }),
   withdrawRequisition: (id: string, ctx: RequestOptions) => api<PurchaseRequisition>(`purchase-requisitions/${encodeURIComponent(id)}/withdraw`, { ...ctx, method: "POST", body: {} }),
-  orderRequisition: (id: string, body: { contact_id: string; account_id: string; prices: (string | null)[] }, ctx: RequestOptions) =>
+  orderRequisition: (id: string, body: { contact_id: string | null; account_id: string | null; prices: (string | null)[] }, ctx: RequestOptions) =>
     api<PurchaseRequisition>(`purchase-requisitions/${encodeURIComponent(id)}/order`, { ...ctx, method: "POST", body }),
   expenseClaims: (ctx: RequestOptions, query: ListQuery = {}) => api<ExpenseClaimList>("expense-claims", { ...ctx, query }),
   expenseClaim: (id: string, ctx: RequestOptions) => api<ExpenseClaim>(`expense-claims/${encodeURIComponent(id)}`, ctx),
