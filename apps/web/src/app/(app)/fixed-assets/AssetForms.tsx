@@ -34,7 +34,8 @@ export function AssetForm({ asset, options, locked }: { asset?: FixedAsset; opti
         <DateInput className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} defaultValue={value ? String(value) : ""} disabled={opts.fixed && locked} required={opts.required} />
       ) : (
         <input className={`field ${bad(name) ? "!border-bad" : ""}`} id={name} name={name} type={opts.type ?? "text"} defaultValue={value ?? ""} readOnly={opts.fixed && locked} required={opts.required}
-          inputMode={opts.type === undefined && /cost|value|depreciation|rate|months/.test(name) ? "decimal" : undefined} />
+          inputMode={opts.type === undefined && /cost|value|depreciation|rate|months/.test(name) ? "decimal" : undefined}
+          data-format={/rate|months/.test(name) ? "off" : undefined} />
       )}
       {opts.hint && <p className="mt-1 text-[12px] text-muted">{opts.hint}</p>}
     </div>

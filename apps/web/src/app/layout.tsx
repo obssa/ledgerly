@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { DomGuard } from "@/components/DomGuard";
+import { AmountFormat } from "@/components/AmountFormat";
 import { LiveValidation } from "@/components/LiveValidation";
 import { SearchableSelects } from "@/components/SearchableSelects";
 import { BRAND, DESCRIPTION, TAGLINE, THEME_COLOR } from "@/lib/brand";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <SearchableSelects />
         <LiveValidation />
+        <AmountFormat />
       </body>
     </html>
   );

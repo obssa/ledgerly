@@ -81,7 +81,7 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
           {currency !== baseCurrency && !throughBase && (
             <div>
               <label className="field-label" htmlFor="fx_rate">Rate ({baseCurrency} for 1 {currency})</label>
-              <input className={`field num ${bad("fx_rate") ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" placeholder="The company's rate" />
+              <input className={`field num ${bad("fx_rate") ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" data-format="off" placeholder="The company's rate" />
             </div>
           )}
         </div>

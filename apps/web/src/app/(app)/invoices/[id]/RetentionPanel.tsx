@@ -42,7 +42,7 @@ export function RetentionPanel({ invoiceId, retentions, canHold, canManage }: { 
       {canManage && canHold && (
         <ActionForm action={hold} state={holdState} pending={holding} className="mt-3 flex flex-wrap items-end gap-2">
           <input type="hidden" name="id" value={invoiceId} />
-          <div><label className="field-label" htmlFor="r-percent">%</label><input className="field num w-[70px]" id="r-percent" name="percent" inputMode="decimal" placeholder="10" /></div>
+          <div><label className="field-label" htmlFor="r-percent">%</label><input className="field num w-[70px]" id="r-percent" name="percent" inputMode="decimal" data-format="off" placeholder="10" /></div>
           <div><label className="field-label" htmlFor="r-amount">or amount</label><input className="field num w-[110px]" id="r-amount" name="amount" inputMode="decimal" /></div>
           <div><label className="field-label" htmlFor="r-held">Held on</label><DateInput className="field" id="r-held" name="held_on" max={today} defaultValue={today} required /></div>
           <button type="submit" className="btn" disabled={holding}>{holding ? "Saving…" : "Hold"}</button>

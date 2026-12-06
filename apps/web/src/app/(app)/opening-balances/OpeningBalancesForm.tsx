@@ -96,6 +96,7 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
                               className="field num !min-h-0 !w-[120px] !py-1 text-right"
                               name={`fx_rate:${a.id}`}
                               inputMode="decimal"
+                              data-format="off"
                               value={v?.rate ?? ""}
                               onChange={(e) => set(a.id, "rate", e.target.value)}
                               readOnly={readOnly}

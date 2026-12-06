@@ -318,9 +318,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- asked again only when the currency, date or typed state change
   }, [currency, issueDate, rateTyped, foreign]);
-  const rateOk = foreign && /^\d+(\.\d{1,6})?$/.test(rate.trim()) && Number(rate) > 0;
+  const rateOk = foreign && /^\d+(\.\d{1,6})?$/.test(plain(rate.trim())) && Number(plain(rate)) > 0;
   /** An amount in the company's currency at the rate, as it will be booked; shown beside foreign amounts. */
-  const inBase = (amount: bigint) => (rateOk ? toBase(amount, rate.trim()) : null);
+  const inBase = (amount: bigint) => (rateOk ? toBase(amount, plain(rate.trim())) : null);
   /** A foreign amount's company-currency value under it, in the posting previews. */
   const inBased = (amount: bigint) => {
     const b = inBase(amount);
@@ -740,9 +740,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <label className="field-label" htmlFor="fx_rate">Exchange rate</label>
                 <div className="flex items-center gap-2">
                   <span className="num shrink-0 text-sm">1 {currency} =</span>
-                  <input className={`field num text-right ${bad("fx_rate") ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" autoComplete="off"
+                  <input className={`field num text-right ${bad("fx_rate") ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" data-format="off" autoComplete="off"
                     value={rate} aria-describedby="fx_rate_hint" aria-invalid={bad("fx_rate") || undefined}
-                    onChange={(e) => { setRate(e.target.value); setRateTyped(true); reprice(currency, e.target.value.trim()); }} />
+                    onChange={(e) => { setRate(e.target.value); setRateTyped(true); reprice(currency, plain(e.target.value.trim())); }} />
                   <span className="num shrink-0 text-sm">{options.baseCurrency}</span>
                 </div>
                 <p id="fx_rate_hint" className={`mt-1.5 text-[13px] ${!rateTyped && rateFound?.key === rateKey && !rateFound.rate ? "text-bad" : "text-muted"}`}>
@@ -1041,6 +1041,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                     </select>
                     <label htmlFor="discount_value" className="sr-only">Discount</label>
                     <input className={`field num !w-[90px] !py-1 text-right ${bad("discount_value") ? "!border-bad" : ""}`} id="discount_value" name="discount_value" inputMode="decimal"
+                      data-format={discountType === "percent" ? "off" : undefined}
                       value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder={discountType === "percent" ? "%" : "0.00"} />
                   </dt>
                   <dd className="num">{totals.discount > 0n ? `−${formatAmount(totals.discount, currency)}` : "—"}</dd>

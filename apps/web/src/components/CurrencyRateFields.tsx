@@ -46,7 +46,7 @@ export function CurrencyRateFields({ currencies, base, currency, onCurrency, dat
           <label className="field-label" htmlFor="fx_rate">Exchange rate</label>
           <div className="flex items-center gap-2">
             <span className="num shrink-0 text-sm">1 {currency} =</span>
-            <input className={`field num text-right ${invalidRate ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" autoComplete="off" required
+            <input className={`field num text-right ${invalidRate ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" data-format="off" autoComplete="off" required
               value={rate} aria-describedby="fx_rate_hint" aria-invalid={invalidRate || undefined}
               onChange={(e) => { onRate(e.target.value); setTyped(true); }} />
             <span className="num shrink-0 text-sm">{base}</span>

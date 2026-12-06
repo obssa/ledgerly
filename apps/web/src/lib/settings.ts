@@ -61,7 +61,7 @@ export function settingsBody(form: FormData): Record<string, unknown> {
   if (form.has(ISSUE_REPORTS_SHOWN)) body.issue_reports = form.get("issue_reports") === "on";
   if ((AUTHENTICATOR_CHOICES as readonly string[]).includes(value("authenticator"))) body.authenticator = value("authenticator");
   if (form.has(INTEREST_SHOWN)) {
-    const rate = value("late_interest.rate").replace(/[%\s]/g, "");
+    const rate = value("late_interest.rate").replace(/[%,\s]/g, "");
     body.late_interest = rate === "" ? { rate: null, account_id: null } : { rate, account_id: value("late_interest.account_id") || null };
   }
   if (form.has(TEMPLATE_SHOWN)) {

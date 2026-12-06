@@ -366,7 +366,7 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
         <input type="hidden" name={INTEREST_SHOWN} value="1" />
         <div>
           <label className="field-label" htmlFor="interest-rate">Rate, % a year</label>
-          <input className="field num" id="interest-rate" name="late_interest.rate" inputMode="decimal" defaultValue={settings.late_interest?.rate ?? ""} placeholder="None" />
+          <input className="field num" id="interest-rate" name="late_interest.rate" inputMode="decimal" data-format="off" defaultValue={settings.late_interest?.rate ?? ""} placeholder="None" />
         </div>
         <div>
           <label className="field-label" htmlFor="interest-account">Income account</label>

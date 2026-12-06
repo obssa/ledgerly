@@ -89,7 +89,7 @@ function SplitLine({ line, accounts, action, pending, hidden, foreign }: {
         {foreign && (
           <div className="w-[150px]">
             <label className="field-label" htmlFor={`split-rate-${line.id}`}>{`Rate (${foreign.base} per ${foreign.currency})`}</label>
-            <input className="field num" id={`split-rate-${line.id}`} name="fx_rate" inputMode="decimal" placeholder="The day's rate" />
+            <input className="field num" id={`split-rate-${line.id}`} name="fx_rate" inputMode="decimal" data-format="off" placeholder="The day's rate" />
           </div>
         )}
         <p className={`text-[13px] ${left === "0.00" ? "text-good" : "text-muted"}`}>{left === "0.00" ? "The parts add up to the line." : `${left} of ${whole} still to share out.`}</p>
@@ -202,7 +202,7 @@ export function ReviewLine({ line, accounts, canReview, foreign, classes = [] }:
           {foreign && (
             <div className="w-[150px]">
               <label className="field-label" htmlFor={`rate-${line.id}`}>{`Rate (${foreign.base} per ${foreign.currency})`}</label>
-              <input className="field num" id={`rate-${line.id}`} name="fx_rate" inputMode="decimal" placeholder="The day's rate" />
+              <input className="field num" id={`rate-${line.id}`} name="fx_rate" inputMode="decimal" data-format="off" placeholder="The day's rate" />
             </div>
           )}
           {classes.length > 0 && (

@@ -5,6 +5,8 @@
  * Passwords, sign-in codes, files, hidden fields and fields marked data-draft="off" are never kept.
  */
 
+import { isGrouped } from "./amountFormat";
+
 export const DRAFT_PREFIX = "eb-draft:";
 export const DRAFT_DAYS = 7;
 
@@ -29,9 +31,12 @@ export function draftKey(scope: string, path: string, form: string): string {
   return `${DRAFT_PREFIX}${scope}:${path}#${form}`;
 }
 
+/** "1,234.50" and "1234.50" are the same amount: the form shows amounts with thousands separators (AmountFormat). */
+const asTyped = (v: string) => (isGrouped(v) ? v.replace(/,/g, "") : v);
+
 export function sameFields(a: DraftEntry[], b: DraftEntry[]): boolean {
   if (a.length !== b.length) return false;
-  return a.every((x, i) => x[0] === b[i][0] && x[1] === b[i][1] && Boolean(x[2]) === Boolean(b[i][2]));
+  return a.every((x, i) => x[0] === b[i][0] && asTyped(x[1]) === asTyped(b[i][1]) && Boolean(x[2]) === Boolean(b[i][2]));
 }
 
 /** A kept draft, unless it is too old or not one of ours. */

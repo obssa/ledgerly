@@ -117,7 +117,7 @@ export async function reviewStatementLine(_: FormState | undefined, form: FormDa
   const body: Record<string, unknown> = {};
   for (const field of ["journal_line_id", "account_id", "contact_id", "memo", "reason", "fx_rate", "class_id"]) {
     const v = text(form, field);
-    if (v) body[field] = v;
+    if (v) body[field] = field === "fx_rate" ? amount(v) : v;
   }
   if (step === "split") {
     // 077: the parts, part_account_<n>, part_amount_<n>, part_memo_<n>; a row without an account is left out.

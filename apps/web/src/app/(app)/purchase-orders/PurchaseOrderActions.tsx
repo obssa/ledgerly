@@ -59,7 +59,7 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
                 <label htmlFor={`receive-${l.id}`} className="block">{l.description} <span className="text-muted">({doc.arriving[l.id ?? ""]} to come)</span></label>
                 <div className="mt-1.5 grid grid-cols-[minmax(72px,96px)_minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
                   <input className="field num text-right" id={`receive-${l.id}`} name={`receive_${l.id}`} defaultValue={doc.arriving[l.id ?? ""]}
-                    inputMode="decimal" pattern="\d+(\.\d{1,2})?" aria-describedby="receive-help" />
+                    inputMode="decimal" data-places="0" pattern="[\d,]+(\.\d{1,2})?" aria-describedby="receive-help" />
                   <input className="field text-[13px]" aria-label={`Batch of ${l.description}`} name={`batch_${l.id}`} placeholder="Batch" maxLength={60} />
                   <DateInput className="field text-[13px]" aria-label={`Expiry of ${l.description}`} name={`expires_${l.id}`} />
                 </div>
@@ -97,7 +97,7 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
                 <div key={l.id} className="flex items-center justify-between gap-2 border-t border-line py-1.5 text-[13px]">
                   <label htmlFor={`deliver-${l.id}`} className="min-w-0 flex-1">{l.description} <span className="text-muted">({d?.billable} {received ? "received, not billed" : "to come"})</span></label>
                   <input className="field num !w-[96px] text-right" id={`deliver-${l.id}`} name={`deliver_${l.id}`} defaultValue={d?.billable}
-                    inputMode="decimal" pattern="\d+(\.\d{1,2})?" aria-describedby="bill-help" />
+                    inputMode="decimal" data-places="0" pattern="[\d,]+(\.\d{1,2})?" aria-describedby="bill-help" />
                 </div>
               );
             })}

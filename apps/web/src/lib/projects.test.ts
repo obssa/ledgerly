@@ -26,7 +26,7 @@ describe("parseLines with a project", () => {
 describe("timeBody", () => {
   it("reads a comma as the decimal point and billable from the tick box", () => {
     const f = new FormData();
-    for (const [k, v] of [["project_id", "p1"], ["work_date", "2026-11-10"], ["hours", "2,5"], ["rate", "1,200"], ["note", " "]]) f.append(k, v);
+    for (const [k, v] of [["project_id", "p1"], ["work_date", "2026-11-10"], ["hours", " 2.5 "], ["rate", "1,200"], ["note", " "]]) f.append(k, v);
     expect(timeBody(f)).toEqual({ project_id: "p1", work_date: "2026-11-10", hours: "2.5", billable: false, rate: "1200", note: null });
     f.append("billable", "on");
     expect(timeBody(f).billable).toBe(true);

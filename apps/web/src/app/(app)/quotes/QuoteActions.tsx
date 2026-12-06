@@ -64,7 +64,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
               <div key={l.id} className="flex items-center justify-between gap-2 border-t border-line py-1.5 text-[13px]">
                 <label htmlFor={`leave-${l.id}`} className="min-w-0 flex-1">{l.description} <span className="text-muted">({doc.leaving?.[l.id ?? ""]} to deliver)</span></label>
                 <input className="field num !w-[96px] text-right" id={`leave-${l.id}`} name={`receive_${l.id}`} defaultValue={doc.leaving?.[l.id ?? ""]}
-                  inputMode="decimal" pattern="\d+(\.\d{1,2})?" aria-describedby="leave-help" />
+                  inputMode="decimal" data-places="0" pattern="[\d,]+(\.\d{1,2})?" aria-describedby="leave-help" />
               </div>
             ))}
             <p id="leave-help" className="mt-1 text-[12px] text-muted">Type 0 for a line that does not go now. Only stock products go on a delivery note.</p>
@@ -96,7 +96,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
                   <div key={l.id} className="flex items-center justify-between gap-2 border-t border-line py-1.5 text-[13px]">
                     <label htmlFor={`deliver-${l.id}`} className="min-w-0 flex-1">{l.description} <span className="text-muted">({toInvoice(l.id ?? "")} {shipped ? "delivered, not invoiced" : "left"})</span></label>
                     <input className="field num !w-[96px] text-right" id={`deliver-${l.id}`} name={`deliver_${l.id}`} defaultValue={toInvoice(l.id ?? "")}
-                      inputMode="decimal" pattern="\d+(\.\d{1,2})?" aria-describedby="deliver-help" />
+                      inputMode="decimal" data-places="0" pattern="[\d,]+(\.\d{1,2})?" aria-describedby="deliver-help" />
                   </div>
                 );
               })}

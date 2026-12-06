@@ -33,7 +33,7 @@ export function TaxRateForm() {
       </div>
       <div>
         <label className="field-label" htmlFor="rate-rate">Rate (%)</label>
-        <input className={`field num ${bad("rate") ? "!border-bad" : ""}`} id="rate-rate" name="rate" inputMode="decimal" required placeholder="2" />
+        <input className={`field num ${bad("rate") ? "!border-bad" : ""}`} id="rate-rate" name="rate" inputMode="decimal" data-format="off" required placeholder="2" />
       </div>
       <div>
         <label className="field-label" htmlFor="rate-from">Takes effect on</label>

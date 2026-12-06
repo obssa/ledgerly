@@ -27,7 +27,8 @@ export default async function RevaluationPage({ searchParams }: PageProps<"/reva
   const given: Record<string, string> = {};
   for (const [k, v] of Object.entries(q)) {
     const m = /^rate_([A-Z]{3})$/.exec(k);
-    if (m && typeof v === "string" && /^\d+(\.\d{1,6})?$/.test(v.trim())) given[m[1]] = v.trim();
+    const r = typeof v === "string" ? v.replace(/[,\s]/g, "") : "";
+    if (m && /^\d+(\.\d{1,6})?$/.test(r)) given[m[1]] = r;
   }
   const [runs, preview] = await Promise.all([getRevaluations(), asOf ? getRevaluationPreview(asOf, given) : Promise.resolve(null)]);
   const lastMonthEnd = (() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 10); })();
@@ -46,7 +47,7 @@ export default async function RevaluationPage({ searchParams }: PageProps<"/reva
                 <div><label className="field-label" htmlFor="as_of">At the end of</label><DateInput plain className="field" id="as_of" name="as_of" defaultValue={asOf ?? lastMonthEnd} /></div>
                 {currencies.map((c) => (
                   <div key={c}><label className="field-label" htmlFor={`rate_${c}`}>{c} rate</label>
-                    <input className="field num" id={`rate_${c}`} name={`rate_${c}`} inputMode="decimal" defaultValue={given[c] ?? preview?.preview?.rates[c] ?? ""} /></div>
+                    <input className="field num" id={`rate_${c}`} name={`rate_${c}`} inputMode="decimal" data-format="off" defaultValue={given[c] ?? preview?.preview?.rates[c] ?? ""} /></div>
                 ))}
                 <button type="submit" className="btn">Preview</button>
               </form>

@@ -28,7 +28,7 @@ export function ratePercent(rate: string): string {
 
 /** A percentage as typed ("15", "7.5", "2 %") as the API's rate ("0.150000"); null when it is not one from 0 to below 100. */
 export function rateFromPercent(typed: string): string | null {
-  const t = typed.replace(/[%\s]/g, "");
+  const t = typed.replace(/[%,\s]/g, "");
   if (!/^\d{1,2}(\.\d{1,4})?$/.test(t)) return null;
   const [whole, frac = ""] = t.split(".");
   const micro = BigInt(whole) * 10_000n + BigInt(frac.padEnd(4, "0"));
