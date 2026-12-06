@@ -1479,8 +1479,21 @@ export interface ProfitAndLoss {
 /** Module 10: the balance sheet at a date, with the accounting equation checked. */
 export interface BalanceSheet {
   sections: Record<"assets" | "liabilities" | "equity", { code: string; name: string; amount: string; currency?: string; foreign_balance?: string }[]>;
+  /** The accounts asked for (`rows`), each in its group and under its parent. */
+  accounts?: BalanceSheetAccount[];
+  /** The groups in order: Assets (Current assets …), Liabilities, Equity. */
+  layout?: BalanceSheetGroup[];
   equation: { assets: string; liabilities: string; equity: string; profit_to_date: string; liabilities_and_equity: string; difference: string; balanced: boolean };
 }
+
+export interface BalanceSheetAccount {
+  account_id: string; code: string; name: string; type: string; parent_id: string | null;
+  /** Its group's key (its top parent's group). */
+  group: string;
+  amount: string; has_activity: boolean; currency?: string; foreign_balance?: string;
+}
+
+export interface BalanceSheetGroup { key: string; label: string; children: BalanceSheetGroup[] }
 
 export interface CashFlowStatement {
   from: string;
@@ -2402,7 +2415,8 @@ export const ledgerly = {
   journalReport: (q: { from?: string; to?: string; source?: string } & Dims, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
   trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
     api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
-  balanceSheet: (asOf: string, ctx: RequestOptions, dims: Dims = {}) => api<BalanceSheet>("reports/balance-sheet", { ...ctx, query: { as_of: asOf, ...dims } }),
+  balanceSheet: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
+    api<BalanceSheet>("reports/balance-sheet", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
   cashFlow: (q: { from?: string; to?: string } & Dims, ctx: RequestOptions) => api<CashFlowStatement>("reports/cash-flow", { ...ctx, query: q }),
   notes: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<FinancialNotes>("reports/notes", { ...ctx, query: q }),
   directCashFlow: (q: { from?: string; to?: string }, ctx: RequestOptions) => api<DirectCashFlow>("reports/cash-flow", { ...ctx, query: { ...q, method: "direct" } }),

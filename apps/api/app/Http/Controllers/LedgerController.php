@@ -99,10 +99,14 @@ final class LedgerController extends Controller
     public function balanceSheet(Request $request, ReportService $reports): JsonResponse
     {
         $this->authorizeCompany('reports.view');
-        $asOf = $request->validate(['as_of' => ['required', 'date_format:Y-m-d']])['as_of'];
+        $q = $request->validate([
+            'as_of' => ['required', 'date_format:Y-m-d'],
+            // Which accounts `accounts` lists: with a balance (the default), with any posting, or all of them.
+            'rows' => ['nullable', Rule::in(ReportService::TB_ROWS)],
+        ]);
         $company = $this->current->get();
 
-        return response()->json($reports->balanceSheet($company->getKey(), $company->base_currency, $asOf, \App\Domain\Reports\DimensionFilter::from($request)));
+        return response()->json($reports->balanceSheet($company->getKey(), $company->base_currency, $q['as_of'], \App\Domain\Reports\DimensionFilter::from($request), $q['rows'] ?? 'non_zero'));
     }
 
     /** What customers owe today by age, with credit not yet used; each customer's total is their receivable balance. */

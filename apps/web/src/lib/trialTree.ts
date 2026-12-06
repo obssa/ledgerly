@@ -20,7 +20,8 @@ export const pickShowCodes = (v: unknown): boolean => v !== "hide";
 
 /** Folded parents: `collapse=all`, or their codes joined by commas. Anything that is not a code is dropped. */
 export type Collapse = { all: boolean; codes: Set<string> };
-const CODE = /^[A-Za-z0-9._-]{1,20}$/;
+// An account code, or a balance sheet group as `g.current_assets`.
+const CODE = /^[A-Za-z0-9._-]{1,40}$/;
 export function pickCollapse(v: unknown): Collapse {
   if (typeof v !== "string" || v === "") return { all: false, codes: new Set() };
   if (v === "all") return { all: true, codes: new Set() };

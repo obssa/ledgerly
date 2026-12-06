@@ -47,17 +47,37 @@ A closed year still shows the profit it made: the closing entries are left out.
 What the business owns and owes at a date.
 
 1. Go to **Reports › Balance sheet**.
-2. Choose **As of** (it opens on **Today**) and click **Run report**.
+2. Choose **As of** (it opens on **Today**).
+3. In **Rows**, keep **All accounts** to list every account, those at nil too, or choose **Accounts with activity** or
+   **Accounts with a balance**.
+4. Click **Run report**.
 
-At the top right of the statement, Evenbooks checks the accounting equation. **Assets = Liabilities + Equity** in
+The statement opens with your logo and company name, centred. Accounts are in the standard groups, each with its total:
+
+- **Assets**: **Current assets** (**Bank and cash**, **Accounts receivable**, **Other current assets** such as stock,
+  prepayments and VAT receivable), **Fixed assets** (with their accumulated depreciation) and **Other assets**
+  (deposits paid).
+- **Liabilities**: **Current liabilities** (**Accounts payable**, **Other current liabilities** such as VAT, payroll and
+  accruals) and **Long-term liabilities** (loans).
+- **Equity**, with the profit for the year not yet closed to retained earnings.
+
+A sub-account is listed under its parent, indented, and the parent ends with its own **Total** line.
+
+Under the header, Evenbooks checks the accounting equation. **Assets = Liabilities + Equity** in
 green means it balances; **Out by …** in red shows the difference. A balance sheet filtered by class or location may
 not balance (the report warns you); if an unfiltered one does not, ask your accountant to look at it.
 
 ![The balance sheet at today's date, with the accounting equation checked](shot:reports-balance-sheet)
 
-Tick **Show foreign currency** to add a **Foreign balance** column: beside each account kept in another currency (a
-US dollar bank account, for example), its balance in that currency. Compare with up to three earlier dates, such as
-**A year earlier**.
+- Click the arrow beside a group or a parent account to fold it into one line of its total, and again to open it.
+  **Collapse all** keeps only the main groups; **Expand all** opens everything. The statement prints and downloads as
+  you see it.
+- Click any amount to see the transactions behind it in the general ledger. A parent's total opens the parent with its
+  sub-accounts.
+- In **Account codes**, choose **Hide** to list the accounts by name alone.
+- Tick **Show foreign currency** to add a **Foreign balance** column: beside each account kept in another currency (a
+  US dollar bank account, for example), its balance in that currency.
+- Compare with up to three earlier dates, such as **A year earlier**, with the change in amount or per cent.
 
 ## Cash flow statement
 
