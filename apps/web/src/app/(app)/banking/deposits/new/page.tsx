@@ -1,4 +1,3 @@
-import Link from "@/components/Link";
 import { PageTitle } from "@/components/ui";
 import { getBankDepositOptions } from "@/lib/data";
 import { DepositForm } from "../DepositForm";
@@ -13,8 +12,7 @@ export default async function NewBankDepositPage({ searchParams }: PageProps<"/b
 
   return (
     <>
-      <PageTitle crumbs={[<Link key="b" href="/banking" className="hover:underline">Banking and cash</Link>, <Link key="d" href="/banking/deposits" className="hover:underline">Bank deposits</Link>]}
-        title="Bank deposit" />
+      <PageTitle title="Bank deposit" />
       {!options ? <p className="text-[14px] text-muted">Not available in the demo.</p>
         : !options.can.create ? <p className="text-[14px] text-muted">Your role cannot make deposits.</p>
           : <DepositForm key={saved ?? "new"} options={options} saved={saved} />}

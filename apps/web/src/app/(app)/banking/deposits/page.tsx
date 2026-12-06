@@ -24,7 +24,7 @@ export default async function BankDepositsPage({ searchParams }: PageProps<"/ban
 
   return (
     <>
-      <PageTitle crumbs={[<Link key="b" href="/banking" className="hover:underline">Banking and cash</Link>]} title="Bank deposits"
+      <PageTitle title="Bank deposits"
         actions={deposits?.can.create ? <Link href="/banking/deposits/new" className="btn btn-primary">Make a deposit</Link> : undefined} />
       {saved && <p role="status" className="mb-3 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">Deposit {saved} is saved and posted.</p>}
       {deposits && deposits.waiting.count > 0 && (

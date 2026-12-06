@@ -195,15 +195,25 @@ final class ChartController extends Controller
             'parent_id' => ['nullable', 'uuid'],
             'currency' => ['nullable', 'string', Rule::in(Currency::all())],
         ]);
-        $this->assertKind($data['type'], $data['kind'] ?? null);
         if (Account::query()->where('code', $data['code'])->exists()) {
             throw ValidationException::withMessages(['code' => ["Code {$data['code']} is already used in this chart."]]);
         }
         $parent = $this->parent($data['parent_id'] ?? null, $data['type']);
+        $kind = $data['kind'] ?? null;
+        if ($parent !== null && self::isMoney($parent)) {
+            // Under a bank, wallet or cash account the account is one of its kind (133): a savings account under the
+            // current account is paid into, reconciled and listed with the banks.
+            if ($kind !== null && $kind !== $parent->subtype) {
+                throw ValidationException::withMessages(['kind' => ["{$parent->name} is a " . self::moneyWord($parent->subtype) . ' account: an account under it is one too.']]);
+            }
+            $kind = $parent->subtype;
+        } else {
+            $this->assertKind($data['type'], $kind);
+        }
         $currency = $this->currency($data['currency'] ?? null, $data['type'], $parent);
 
         $account = $this->saving(fn () => Account::query()->create([
-            'code' => $data['code'], 'name' => trim($data['name']), 'type' => $data['type'], 'subtype' => $data['kind'] ?? null,
+            'code' => $data['code'], 'name' => trim($data['name']), 'type' => $data['type'], 'subtype' => $kind,
             'parent_id' => $parent?->getKey(), 'currency' => $currency, 'bank_details' => (object) [],
         ]));
         $this->audit->record($this->current->id(), 'created', 'account', $account->getKey(), null,
@@ -257,6 +267,7 @@ final class ChartController extends Controller
         }
         $parent = array_key_exists('parent_id', $data) ? $this->parent($data['parent_id'], $account->type, $account)
             : ($account->parent_id !== null ? Account::query()->find($account->parent_id) : null);
+        $this->moneyKind($account, $parent, $data, $money);
         if ($currencyChanges || array_key_exists('parent_id', $data)) {
             // Moving keeps the account's currency: one that does not match its new parent is refused, not converted.
             $data['currency'] = $this->currency($currencyChanges ? ($data['currency'] ?? $base) : $was, $account->type, $parent, $currencyChanges);
@@ -285,6 +296,53 @@ final class ChartController extends Controller
         $balance = (clone $rows)->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS balance')->value('balance');
 
         return response()->json($this->present($account->refresh(), (string) $balance, $rows->exists()));
+    }
+
+    /** A bank, wallet or cash account (026): the kinds money is paid from and into. */
+    private static function isMoney(Account $account): bool
+    {
+        return in_array($account->subtype, BankAccountController::KINDS, true);
+    }
+
+    private static function moneyWord(?string $kind): string
+    {
+        return ['bank' => 'bank', 'mobile_money' => 'mobile-money wallet', 'cash' => 'cash'][$kind] ?? 'money';
+    }
+
+    /**
+     * Where an account sits decides whether it is a money account (133): under a bank, wallet or cash account it takes
+     * that kind, which an account can only do while it has no entries (026) and no sub-accounts of its own; a money
+     * account sits at the top or under one of its own kind. Sets `kind` in $data when the account takes its parent's.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function moneyKind(Account $account, ?Account $parent, array &$data, bool $money): void
+    {
+        $toMoney = $parent !== null && self::isMoney($parent);
+        $moving = array_key_exists('parent_id', $data) && ($data['parent_id'] ?? null) !== $account->parent_id;
+        if ($toMoney && array_key_exists('kind', $data) && ! $moving && ($data['kind'] ?? null) !== $account->subtype && ! $money) {
+            throw ValidationException::withMessages(['kind' => ["{$account->name} sits under {$parent->name}: it is a " . self::moneyWord($parent->subtype) . ' account, as that one is.']]);
+        }
+        if (! $moving) {
+            return;
+        }
+        if ($money && ! ($toMoney && $parent->subtype === $account->subtype) && $parent !== null) {
+            throw ValidationException::withMessages(['parent_id' => ["{$account->name} is a " . self::moneyWord($account->subtype) . ' account: it sits at the top of the chart or under another ' . self::moneyWord($account->subtype) . ' account.']]);
+        }
+        if (! $toMoney || $account->subtype === $parent->subtype) {
+            return;
+        }
+        $word = self::moneyWord($parent->subtype);
+        if ($account->system_key !== null) {
+            throw ValidationException::withMessages(['parent_id' => ["{$account->name} is a system account: it cannot become a {$word} account under {$parent->name}."]]);
+        }
+        if (DB::table('journal_lines')->where(['company_id' => $this->current->id(), 'account_id' => $account->getKey()])->exists()) {
+            throw ValidationException::withMessages(['parent_id' => ["{$account->name} has entries, so it cannot become a {$word} account under {$parent->name}. Open a new account under {$parent->name} from Banking and cash, and move the balance across with a transfer."]]);
+        }
+        if (Account::query()->where('parent_id', $account->getKey())->exists()) {
+            throw ValidationException::withMessages(['parent_id' => ["{$account->name} has sub-accounts: move them first to put it under {$parent->name}."]]);
+        }
+        $data['kind'] = $parent->subtype;
     }
 
     private function assertKind(string $type, ?string $kind): void

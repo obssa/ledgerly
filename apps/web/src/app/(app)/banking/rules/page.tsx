@@ -3,6 +3,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { getBankRules, getDimensions } from "@/lib/data";
 import { categorisable } from "@/lib/statements";
 import { BankRuleForm, BankRuleRow } from "./RuleForms";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 export const metadata = { title: "Bank rules" };
 
@@ -11,8 +12,8 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
   const q = await searchParams;
   const data = await getBankRules();
   if (!data) notFound();
-  const money = data.accounts.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-    .map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }));
+  const money = inTreeOrder(data.accounts.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")))
+    .map((a) => ({ id: a.id, label: treeLabel(a) }));
   const targets = categorisable(data.accounts, "").map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }));
   const contacts = data.contacts.map((c) => ({ id: c.id, label: c.name }));
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);

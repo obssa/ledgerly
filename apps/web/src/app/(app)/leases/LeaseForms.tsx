@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { addLease, endLease, payLease } from "./actions";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 type Choice = { id: string; code: string; name: string };
 
@@ -92,7 +93,7 @@ export function PayLease({ id, banks, next }: { id: string; banks: Choice[]; nex
         <div><label className="field-label" htmlFor="pay-date">Paid on</label><DateInput className="field num" id="pay-date" name="date" max={today} defaultValue={today} required /></div>
         <div>
           <label className="field-label" htmlFor="pay-bank">Paid from</label>
-          <select className="field" id="pay-bank" name="bank_account_id" defaultValue="" required><option value="" disabled>Choose</option>{banks.map((b) => <option key={b.id} value={b.id}>{b.code} {b.name}</option>)}</select>
+          <select className="field" id="pay-bank" name="bank_account_id" defaultValue="" required><option value="" disabled>Choose</option>{inTreeOrder(banks).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}</select>
         </div>
       </div>
       <button type="submit" className="btn btn-primary self-start" disabled={pending}>{pending ? "Posting…" : "Post the payment"}</button>

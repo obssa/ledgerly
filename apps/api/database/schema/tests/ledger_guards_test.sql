@@ -6966,6 +6966,59 @@ BEGIN
   RAISE NOTICE 'PASS T173 a sub-account keeps the currency of the account it sits under';
 END $$;
 
+-- T177: a sub-account of a bank, wallet or cash account is of its kind (133). Under a bank account only a bank account
+-- sits; a wallet is never put under an ordinary asset; an ordinary account is not moved under a bank account; a bank
+-- account with sub-accounts keeps its kind; an account taken off a bank account may take another kind; another
+-- company's bank account is never a parent here. Rolled back.
+DO $$
+DECLARE
+  bank constant uuid := '00000000-0000-0000-0000-000000000c71';
+  sav  constant uuid := '00000000-0000-0000-0000-000000000c72';
+  plain constant uuid := '00000000-0000-0000-0000-000000000c73';
+  other constant uuid := '00000000-0000-0000-0000-000000000c74';
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES (bank, app_company_id(), '1177', 'Current account T177', 'asset', 'bank');
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, parent_id) VALUES (sav, app_company_id(), '1178', 'Savings T177', 'asset', 'bank', bank);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES (plain, app_company_id(), '1179', 'Prepaid T177', 'asset', 'prepayment');
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '1180', 'No kind under a bank', 'asset', NULL, bank);
+      RAISE EXCEPTION 'FAIL T177a: an account with no kind was put under a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '1181', 'Wallet under a bank', 'asset', 'mobile_money', bank);
+      RAISE EXCEPTION 'FAIL T177b: a wallet was put under a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '1182', 'Cash under prepaid', 'asset', 'cash', plain);
+      RAISE EXCEPTION 'FAIL T177c: a cash account was put under an ordinary account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = bank WHERE id = plain;
+      RAISE EXCEPTION 'FAIL T177d: an ordinary account was moved under a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'prepayment' WHERE id = sav;
+      RAISE EXCEPTION 'FAIL T177e: a bank sub-account took another kind';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'cash' WHERE id = bank;
+      RAISE EXCEPTION 'FAIL T177f: a bank account with sub-accounts changed its kind';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- moved under the bank with the bank's kind (no entries), then off it and given another kind: both allowed
+    UPDATE accounts SET parent_id = bank, subtype = 'bank' WHERE id = plain;
+    UPDATE accounts SET parent_id = NULL, subtype = 'prepayment' WHERE id = plain;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
+    BEGIN
+      INSERT INTO accounts (id, company_id, code, name, type, subtype, parent_id) VALUES (other, app_company_id(), '1177', 'Under A''s bank', 'asset', 'bank', bank);
+      RAISE EXCEPTION 'FAIL T177g: an account was put under another company''s bank account';
+    EXCEPTION WHEN foreign_key_violation OR check_violation OR insufficient_privilege THEN NULL; END;
+    RAISE SQLSTATE 'P0177';
+  EXCEPTION WHEN SQLSTATE 'P0177' THEN NULL; END;
+  RAISE NOTICE 'PASS T177 a sub-account of a bank, wallet or cash account is of its kind';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

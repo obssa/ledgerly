@@ -612,7 +612,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       accounts: accounts.data.filter((a) => a.type === "income" && a.is_active).map((a) => ({ id: a.id, code: a.code, name: a.name })),
       // 113: where a deposit is received.
       moneyAccounts: accounts.data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency })),
+        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
       taxRates: rates.data
         .filter((r) => r.kind !== "withholding" && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
@@ -678,7 +678,7 @@ export async function getExpenseOptions(): Promise<InvoiceOptions> {
   return {
     ...options,
     moneyAccounts: data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-      .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency })),
+      .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
   };
 }
 
@@ -716,7 +716,7 @@ export async function getSalesReceiptOptions(): Promise<InvoiceOptions> {
   return {
     ...options,
     moneyAccounts: data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-      .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency })),
+      .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
   };
 }
 
@@ -1256,7 +1256,7 @@ export async function getLeaseOptions(): Promise<{ liability: Choice[]; expense:
   if (isDemoMode()) return { liability: [], expense: [], fixedAsset: [], accumulated: [], banks: [], lessors: [] };
   const [{ data }, currencies, suppliers] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx), ledgerly.suppliers({}, ctx)]));
   const live = data.filter((a) => a.is_active);
-  const pick = (f: (a: (typeof live)[number]) => boolean) => live.filter(f).map((a) => ({ id: a.id, code: a.code, name: a.name }));
+  const pick = (f: (a: (typeof live)[number]) => boolean) => live.filter(f).map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null }));
   return {
     liability: pick((a) => a.type === "liability" && !a.system_key), expense: pick((a) => a.type === "expense"),
     fixedAsset: pick((a) => a.type === "asset" && a.subtype === "fixed_asset"), accumulated: pick((a) => a.type === "asset" && a.subtype === "contra_asset" && a.system_key !== "doubtful_debts_allowance"),
@@ -1318,7 +1318,7 @@ export async function getAttachments(kind: AttachmentKind, id: string): Promise<
 /** The post-dated cheque register (062) with what its form offers; null in the demo without an API. */
 export async function getPostDatedCheques(): Promise<{
   cheques: PostDatedCheques; customers: { id: string; name: string }[]; suppliers: { id: string; name: string }[];
-  banks: { id: string; code: string; name: string }[]; currencies: string[];
+  banks: { id: string; code: string; name: string; parent_id?: string | null }[]; currencies: string[];
 } | null> {
   await connection();
   if (isDemoMode()) return null;
@@ -1330,7 +1330,7 @@ export async function getPostDatedCheques(): Promise<{
       cheques,
       customers: customers.data.map((c) => ({ id: c.id, name: c.name })),
       suppliers: suppliers.data.map((s) => ({ id: s.id, name: s.name })),
-      banks: accounts.data.filter((a) => a.is_active && a.subtype === "bank").map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      banks: accounts.data.filter((a) => a.is_active && a.subtype === "bank").map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
     };
   });
@@ -1435,7 +1435,7 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
       invoices,
       accounts: accounts.data
         .filter((a) => a.is_active && (a.system_key === "undeposited_funds" || ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")))
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency })),
+        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
@@ -1474,7 +1474,7 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
       bills: bills.data,
       accounts: accounts.data
         .filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency })),
+        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
@@ -1492,7 +1492,7 @@ export async function getMoneyAccounts(currency: string): Promise<{ id: string; 
   const base = currencies.base_currency;
   // In the currency asked for, or the company's (a dollar refund through a birr account), the first ones first.
   return data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "") && [currency, base].includes(a.currency ?? base))
-    .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency ?? base, base, subtype: a.subtype ?? "" }))
+    .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency ?? base, base, subtype: a.subtype ?? "", parent_id: a.parent_id ?? null }))
     .sort((x, y) => Number(y.currency === currency) - Number(x.currency === currency));
 }
 

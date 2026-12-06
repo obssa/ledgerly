@@ -15,7 +15,7 @@ export default async function EditBankDepositPage({ params }: PageProps<"/bankin
 
   return (
     <>
-      <PageTitle crumbs={[<Link key="b" href="/banking/deposits" className="hover:underline">Bank deposits</Link>,
+      <PageTitle crumbs={[
         <Link key="d" href={`/banking/deposits/${encodeURIComponent(id)}`} className="hover:underline">Deposit {deposit.number}</Link>]}
         title={`Edit deposit ${deposit.number}`} />
       <DepositForm options={options} deposit={deposit} />

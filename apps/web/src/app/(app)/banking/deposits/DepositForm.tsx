@@ -15,6 +15,7 @@ import { todayIn } from "@/lib/dates";
 import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, newDepositLine, rowOfSentLine, type DepositLineInput } from "@/lib/deposit";
 import { methodLabel } from "@/lib/docStatus";
 import { formatAmount } from "@/lib/format";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 import { saveDeposit } from "./actions";
 
 const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
@@ -88,7 +89,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
     // Typing on the last line opens another.
     return blankDepositLine(next[next.length - 1]) ? next : [...next, newDepositLine()];
   });
-  const accountOptions = useMemo(() => accounts.filter((a) => a.id !== bankId), [accounts, bankId]);
+  const accountOptions = useMemo(() => inTreeOrder(accounts.filter((a) => a.id !== bankId)), [accounts, bankId]);
   const dims = { location: options.dimensions.filter((d) => d.kind === "location"), class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project") };
   const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
@@ -115,8 +116,8 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
               aria-describedby="bank_balance" onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setBankId(e.target.value))}>
               {bankId === "" && <option value="">Choose the account</option>}
               <option value={ADD_NEW}>+ Add new</option>
-              {banks.map((b) => (
-                <option key={b.id} value={b.id}>{b.parent_id ? "  " : ""}{b.code} {b.name} ({KIND[b.kind]})</option>
+              {inTreeOrder(banks).map((b) => (
+                <option key={b.id} value={b.id}>{treeLabel(b)} ({KIND[b.kind]})</option>
               ))}
             </select>
             <p id="bank_balance" className="mt-1.5 text-[13px] text-muted">
@@ -230,7 +231,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
                         onChange={(e) => (e.target.value === ADD_NEW ? setAddingFor(l.key) : setLine(l.key, { account_id: e.target.value }))}>
                         <option value="">Choose an account</option>
                         <option value={ADD_NEW}>+ Add new</option>
-                        {accountOptions.map((a) => <option key={a.id} value={a.id}>{a.parent_id ? "  " : ""}{a.code} {a.name}</option>)}
+                        {accountOptions.map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
                       </select>
                       {accountBad && <div className="mt-1 text-[12px] text-bad">{accountBad}</div>}
                     </td>
@@ -293,7 +294,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
                   onChange={(e) => (e.target.value === ADD_NEW ? setAddingFor("cash_back") : setCashBackAccount(e.target.value))}>
                   <option value="">—</option>
                   <option value={ADD_NEW}>+ Add new</option>
-                  {accountOptions.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                  {accountOptions.map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
                 </select>
               </div>
               <div>

@@ -56,6 +56,11 @@ You need to be an accountant, owner or admin.
    is always in the currency of the account it sits under, so the field shows that currency instead of a choice.
 8. Click **Add account**.
 
+An account added **Under** a bank, wallet or cash account is one of that kind: a savings account under the current
+account is a bank account, listed with the banks, paid into, deposited into and reconciled like them. The **Kind**
+field shows the kind it takes. An account that already has entries keeps its kind, so it cannot be moved under a bank
+account: open a new sub-account under the bank account instead and move the balance across with a transfer.
+
 > [!NOTE]
 > Bank, wallet and cash accounts are not added here: open them under **Banking › Bank and cash**, where they get their
 > bank details, statements and reconciliation. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
