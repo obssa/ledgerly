@@ -9,6 +9,7 @@ import type { Account, Dimension, FixedAsset } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { disposeAsset, impairAsset, revalueAsset, runDepreciation, saveAsset } from "./actions";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -176,7 +177,7 @@ export function DisposeAsset({ id, bookValue, banks }: { id: string; bookValue: 
           <label className="field-label" htmlFor="bank_account_id">Paid into</label>
           <select className={`field ${bad("bank_account_id") ? "!border-bad" : ""}`} id="bank_account_id" name="bank_account_id" defaultValue="">
             <option value="">— (scrapped)</option>
-            {banks.map((b) => <option key={b.id} value={b.id}>{b.code} {b.name}</option>)}
+            {inTreeOrder(banks).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}
           </select>
         </div>
         <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="reason">Why</label><input className="field" id="reason" name="reason" maxLength={500} /></div>

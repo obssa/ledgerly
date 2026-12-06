@@ -84,6 +84,8 @@ export function AddAccount({ accounts, kinds, base, currencies = [] }: {
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   const parents = accounts.filter((a) => a.type === type && a.is_active && (a.depth ?? 0) < 3);
   const parent = parents.find((a) => a.id === parentId);
+  // Under a bank, wallet or cash account, an account is one of its kind (a savings account under the current account).
+  const moneyParent = parent?.is_money && parent.kind ? parent : undefined;
   const foreign = Boolean(base) && CAN_BE_FOREIGN.includes(type) && (currencies.some((c) => c !== base) || Boolean(parent?.currency && parent.currency !== base));
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
@@ -102,13 +104,20 @@ export function AddAccount({ accounts, kinds, base, currencies = [] }: {
           {(Object.keys(TYPE_LABELS) as AccountType[]).map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
         </select>
       </div>
-      <div>
-        <label className="field-label" htmlFor="kind">Kind</label>
-        <select className={`field ${bad("kind") ? "!border-bad" : ""}`} id="kind" name="kind" key={type} defaultValue="">
-          <option value="">General</option>
-          {(kinds[type] ?? []).map((k) => <option key={k} value={k}>{KIND_LABELS[k] ?? k}</option>)}
-        </select>
-      </div>
+      {moneyParent ? (
+        <div>
+          <span className="field-label">Kind</span>
+          <p className="py-2 text-[14px]">{KIND_LABELS[moneyParent.kind ?? ""] ?? moneyParent.kind}, as {moneyParent.name}</p>
+        </div>
+      ) : (
+        <div>
+          <label className="field-label" htmlFor="kind">Kind</label>
+          <select className={`field ${bad("kind") ? "!border-bad" : ""}`} id="kind" name="kind" key={type} defaultValue="">
+            <option value="">General</option>
+            {(kinds[type] ?? []).map((k) => <option key={k} value={k}>{KIND_LABELS[k] ?? k}</option>)}
+          </select>
+        </div>
+      )}
       <div>
         <label className="field-label" htmlFor="parent_id">Under</label>
         <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId} onChange={(e) => setParentId(e.target.value)}>
@@ -121,7 +130,7 @@ export function AddAccount({ accounts, kinds, base, currencies = [] }: {
           invalid={bad("currency")} error={state?.fields?.currency?.[0]} />
       )}
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add account"}</button></div>
-      <p className="col-span-full text-[13px] text-muted">Bank, wallet and cash accounts are opened under Banking and cash.</p>
+      <p className="col-span-full text-[13px] text-muted">Bank, wallet and cash accounts are opened under Banking and cash; an account added under one of them is one of its kind.</p>
     </ActionForm>
   );
 }

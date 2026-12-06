@@ -10,6 +10,7 @@ import { todayIn } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBatch } from "../actions";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other" };
 
@@ -54,7 +55,7 @@ export function BatchPayForm({ bills, accounts, currency, advice = {} }: {
           <label className="field-label" htmlFor="account_id">Pay from</label>
           {/* A bank account first, as the method starts at bank transfer (it started at cash on hand). */}
           <select className="field" id="account_id" name="account_id" required defaultValue={(accounts.find((a) => a.subtype === "bank") ?? accounts[0])?.id}>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+            {inTreeOrder(accounts).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
           </select>
         </div>
         <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} required /></div>

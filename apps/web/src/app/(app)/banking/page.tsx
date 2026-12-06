@@ -4,6 +4,7 @@ import { pickTab, type PageTab } from "@/lib/tabs";
 import { getBankAccounts, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
+import { inTreeOrder } from "@/lib/accountTree";
 import { NewBankAccount, TransferMoney } from "./BankingForms";
 
 export const metadata = { title: "Banking and cash" };
@@ -47,10 +48,11 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
             <thead><tr><th scope="col">Code</th><th scope="col">Account</th><th scope="col">Kind</th><th scope="col">Where</th><th scope="col" className="!text-right">Balance</th>{multi && <th scope="col" className="!text-right">In {currencies.base_currency}</th>}</tr></thead>
             <tbody>
               {data.length === 0 && <tr><td colSpan={5} className="text-muted">{demo ? "Not available in the demo." : "No money accounts yet."}</td></tr>}
-              {data.map((a) => (
+              {/* Each sub-account under its account, a step in: a savings account under its current account. */}
+              {inTreeOrder(data).map((a) => (
                 <tr key={a.id}>
                   <td className="num">{a.code}</td>
-                  <td className="font-semibold"><Link href={`/banking/${encodeURIComponent(a.id)}`} className="hover:underline">{a.name}</Link></td>
+                  <td className="font-semibold" style={a.depth ? { paddingInlineStart: `${0.75 + a.depth * 1.25}rem` } : undefined}><Link href={`/banking/${encodeURIComponent(a.id)}`} className="hover:underline">{a.name}</Link></td>
                   <td>{KIND[a.kind] ?? a.kind}</td>
                   <td className="text-[13px] text-muted">{[a.bank_details?.bank_name ?? a.bank_details?.provider, a.bank_details?.account_number ?? a.bank_details?.wallet_number].filter(Boolean).join(" · ") || "—"}</td>
                   <td className="num text-right font-semibold">{a.currency !== currencies.base_currency && <span className="mr-1 text-muted">{a.currency}</span>}{formatAmount(a.balance)}</td>

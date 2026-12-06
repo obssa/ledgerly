@@ -7,6 +7,7 @@ import type { BankAccount } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import { createBankAccount, saveBankAccount, transferMoney } from "./actions";
 import { todayIn } from "@/lib/dates";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -53,7 +54,7 @@ export function NewBankAccount({ currencies, accounts }: { currencies: string[];
         <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId} onChange={(e) => setParentId(e.target.value)}
           aria-describedby="parent_id-hint">
           <option value="">— (an account of its own)</option>
-          {parents.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+          {inTreeOrder(parents).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
         </select>
         <p id="parent_id-hint" className="mt-1.5 text-[13px] text-muted">A savings account under its current account, a till under the shop&apos;s cash.</p>
       </div>
@@ -122,20 +123,21 @@ export function TransferMoney({ accounts, base }: { accounts: BankAccount[]; bas
   const foreign = [from?.currency, to?.currency].find((c) => c && c !== base);
   // Dollars to euros: each currency at its own rate, in an entry of its own.
   const twoForeign = Boolean(from && to && from.currency !== base && to.currency !== base && from.currency !== to.currency);
-  const label = (a: BankAccount) => `${a.code} ${a.name}${a.currency !== base ? ` (${a.currency})` : ""}`;
+  const label = (a: BankAccount & { depth?: number }) => `${treeLabel(a)}${a.currency !== base ? ` (${a.currency})` : ""}`;
+  const listed = inTreeOrder(accounts);
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
         <label className="field-label" htmlFor="from_account_id">From</label>
         <select className={`field ${bad("from_account_id") ? "!border-bad" : ""}`} id="from_account_id" name="from_account_id" value={fromId} required onChange={(e) => setFromId(e.target.value)}>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
+          {listed.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
         </select>
       </div>
       <div>
         <label className="field-label" htmlFor="to_account_id">To</label>
         <select className={`field ${bad("to_account_id") ? "!border-bad" : ""}`} id="to_account_id" name="to_account_id" value={toId} required onChange={(e) => setToId(e.target.value)}>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
+          {listed.map((a) => <option key={a.id} value={a.id}>{label(a)}</option>)}
         </select>
       </div>
       <Field name="amount" label={`Amount sent${from ? ` (${from.currency})` : ""}`} required invalid={bad("amount")} />

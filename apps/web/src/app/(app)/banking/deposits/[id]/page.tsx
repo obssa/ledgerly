@@ -24,7 +24,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
 
   return (
     <>
-      <PageTitle crumbs={[<Link key="b" href="/banking" className="hover:underline">Banking and cash</Link>, <Link key="d" href="/banking/deposits" className="hover:underline">Bank deposits</Link>]}
+      <PageTitle
         title={<>Deposit {d.number}{d.version > 1 && <span className="ml-2 align-middle text-[15px] font-semibold text-muted">version {d.version}</span>}</>}
         actions={<div className="flex flex-wrap items-center gap-2">
           {d.status === "voided" && <Pill tone="bad">Voided</Pill>}

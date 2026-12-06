@@ -26,6 +26,7 @@ import { todayIn } from "@/lib/dates";
 import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -625,7 +626,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 <div>
                   <label className="field-label" htmlFor="paid_from_account_id">{kind === "expense" ? "Paid from" : "Received into"}</label>
                   <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id" required>
-                    {(options.moneyAccounts ?? []).filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency)).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                    {inTreeOrder((options.moneyAccounts ?? []).filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency))).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
                   </select>
                 </div>
                 <div>
@@ -1046,7 +1047,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                       <label className="field-label" htmlFor="deposit_account_id">Deposit received into</label>
                       <select className={`field ${bad("deposit_account_id") ? "!border-bad" : ""}`} id="deposit_account_id" name="deposit_account_id" defaultValue={draft?.deposit_account_id ?? ""}>
                         <option value="">Choose an account</option>
-                        {(options.moneyAccounts ?? []).filter((a) => (a.currency ?? options.baseCurrency) === currency).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                        {inTreeOrder((options.moneyAccounts ?? []).filter((a) => (a.currency ?? options.baseCurrency) === currency)).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}
                       </select>
                     </div>
                   )}

@@ -10,6 +10,7 @@ import { formatAmount } from "@/lib/format";
 import { allocateOldestFirst, bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBills } from "../actions";
 import { todayIn } from "@/lib/dates";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cheque: "Cheque", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other",
@@ -154,7 +155,7 @@ export function PayForm({ options }: { options: PayOptions & { supplier: NonNull
           <div>
             <label className="field-label" htmlFor="account_id">Paid from</label>
             <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}{(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}</option>)}
+              {inTreeOrder(accounts).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}{(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}</option>)}
             </select>
           </div>
           {method === "cheque" && <Field name="cheque_number" label="Cheque number" hint="From the cheque book; each number once per account" invalid={bad("cheque_number")} />}

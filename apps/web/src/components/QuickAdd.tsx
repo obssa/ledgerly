@@ -11,6 +11,7 @@ import type { DimensionKind, DimensionOption } from "@/lib/dimensions";
 import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import type { AccountOption, ContactOption, ItemOption } from "@/lib/options";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 /** The value of the "+ Add new" choice at the top of a customer, supplier, product/service or account list. */
 export const ADD_NEW = "__add_new__";
@@ -388,7 +389,7 @@ export function AddBankAccount({ banks, onAdded, onClose }: {
           <label className="field-label" htmlFor={`${id}-parent`}>Sub-account of</label>
           <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" required defaultValue="">
             <option value="" disabled>Choose the account it sits under</option>
-            {parents.map((b) => <option key={b.id} value={b.id}>{b.code} {b.name}</option>)}
+            {inTreeOrder(parents).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}
           </select>
           {state?.fields?.parent_id && <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>}
         </div>

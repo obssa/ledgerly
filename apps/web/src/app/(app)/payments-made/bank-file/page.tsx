@@ -6,6 +6,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { getBankAccounts, getBankPaymentFile, getCompanyToday, getDatePrefs } from "@/lib/data";
 
 import { formatAmount } from "@/lib/format";
+import { inTreeOrder, treeLabel } from "@/lib/accountTree";
 
 export const metadata = { title: "Bank payment file" };
 
@@ -43,7 +44,7 @@ export default async function BankPaymentFilePage({ searchParams }: PageProps<"/
           </div>
           <div>
             <label className="field-label" htmlFor="account">From</label>
-            <select className="field" id="account" name="account" defaultValue={account.id}>{money.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+            <select className="field" id="account" name="account" defaultValue={account.id}>{inTreeOrder(money).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}</option>)}</select>
           </div>
           <button type="submit" className="btn">Show</button>
         </form>

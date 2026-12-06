@@ -101,6 +101,8 @@ export interface Account {
   /** Set for a bank or wallet account kept in a foreign currency. */
   currency: string | null;
   is_active: boolean;
+  /** The account it sits under, if any (a savings account under its current account). */
+  parent_id?: string | null;
 }
 
 /** GET /opening-balances: the trial balance entered as at the conversion date. */
