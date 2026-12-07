@@ -224,7 +224,7 @@ final class ChartController extends Controller
             // Under a main account with a kind the account is of that kind, with no choice (135): a computer under
             // Property and equipment is a fixed asset, in the asset register and on bills like its main account.
             if ($kind !== null && $kind !== $parent->subtype) {
-                throw ValidationException::withMessages(['kind' => ["{$parent->code} {$parent->name} is a " . SubAccounts::kindAccount($parent->subtype)
+                throw ValidationException::withMessages(['kind' => ["{$parent->code} {$parent->name} is " . SubAccounts::kindAccount($parent->subtype)
                     . ': an account under it is one too.']]);
             }
             $kind = $parent->subtype;
@@ -429,7 +429,7 @@ final class ChartController extends Controller
         $kind = $parent->subtype;
         $where = "{$parent->code} {$parent->name}";
         if ($sent && $data['kind'] !== $kind) {
-            throw ValidationException::withMessages(['kind' => ["{$account->name} sits under {$where}, a " . SubAccounts::kindAccount($kind) . ': it is one too.']]);
+            throw ValidationException::withMessages(['kind' => ["{$account->name} sits under {$where}, " . SubAccounts::kindAccount($kind) . ': it is one too.']]);
         }
         if ($account->subtype === $kind || (! $moving && ! $sent && array_key_exists('is_active', $data))) {
             unset($data['kind']);   // in line already, or only archived or restored
@@ -437,13 +437,13 @@ final class ChartController extends Controller
             return;
         }
         $why = match (true) {
-            $account->system_key !== null => "{$account->name} is a system account: its kind stays, so it does not go under {$where}, a " . SubAccounts::kindAccount($kind) . '.',
-            in_array($account->subtype, SubAccounts::KEPT, true) => "{$account->name} is kept by its documents as a " . SubAccounts::kindAccount($account->subtype)
+            $account->system_key !== null => "{$account->name} is a system account: its kind stays, so it does not go under {$where}, " . SubAccounts::kindAccount($kind) . '.',
+            in_array($account->subtype, SubAccounts::KEPT, true) => "{$account->name} is kept by its documents as " . SubAccounts::kindAccount($account->subtype)
                 . ": its kind stays, so it does not go under {$where}.",
-            in_array($kind, SubAccounts::KEPT, true) && SubAccounts::used($account) => "{$account->name} has entries, so it cannot become a "
+            in_array($kind, SubAccounts::KEPT, true) && SubAccounts::used($account) => "{$account->name} has entries, so it cannot become "
                 . SubAccounts::kindAccount($kind) . ", which is kept by its documents. Open a new account under {$parent->code} instead.",
-            $moving && $account->subtype !== null && SubAccounts::used($account) => "{$account->name} has entries made as a " . SubAccounts::kindAccount($account->subtype)
-                . ', so it cannot become a ' . SubAccounts::kindAccount($kind) . " under {$where}. Open a new account under {$parent->code} and move the balance across with a journal.",
+            $moving && $account->subtype !== null && SubAccounts::used($account) => "{$account->name} has entries made as " . SubAccounts::kindAccount($account->subtype)
+                . ', so it cannot become ' . SubAccounts::kindAccount($kind) . " under {$where}. Open a new account under {$parent->code} and move the balance across with a journal.",
             default => SubAccounts::blockedBelow($account, $kind, ! $moving),
         };
         if ($why !== null) {

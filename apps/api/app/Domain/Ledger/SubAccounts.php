@@ -88,10 +88,21 @@ final class SubAccounts
         };
     }
 
-    /** "fixed asset account", "General account". */
+    /** "a fixed asset account", "an inventory account", "a General account (no kind)". */
     public static function kindAccount(?string $kind): string
     {
-        return $kind === null ? 'General account (no kind)' : self::word($kind) . ' account';
+        if ($kind === null) {
+            return 'a General account (no kind)';
+        }
+        $word = self::word($kind);
+
+        return (in_array($word[0], ['a', 'e', 'i', 'o', 'u'], true) ? 'an ' : 'a ') . $word . ' account';
+    }
+
+    /** A kind as the chart labels it: "Fixed asset", "General". */
+    public static function label(?string $kind): string
+    {
+        return ucfirst(self::word($kind));
     }
 
     /** Why no sub-account goes under this account, or null when one may. */
@@ -175,11 +186,11 @@ final class SubAccounts
                 $a->system_key !== null => 'it is a system account, so its kind stays',
                 in_array($a->subtype, self::MONEY, true) => 'it is a ' . self::word($a->subtype) . ' account, so its kind stays',
                 in_array($a->subtype, self::KEPT, true) => 'its kind, ' . self::word($a->subtype) . ', is kept by its documents',
-                ! $inLine && $a->subtype !== null && isset($used[$a->getKey()]) => 'it has entries made as a ' . self::kindAccount($a->subtype),
+                ! $inLine && $a->subtype !== null && isset($used[$a->getKey()]) => 'it has entries made as ' . self::kindAccount($a->subtype),
                 default => null,
             };
             if ($why !== null) {
-                return "Sub-account {$a->code} {$a->name} cannot become a " . self::kindAccount($kind) . ": {$why}. Move it out from under {$account->code} first.";
+                return "Sub-account {$a->code} {$a->name} cannot become " . self::kindAccount($kind) . ": {$why}. Move it out from under {$account->code} first.";
             }
         }
 
@@ -222,21 +233,18 @@ final class SubAccounts
     /** @return array{0: string, 1: string} what is wrong with a sub-account of another kind than its main account's, and what to do */
     private static function outOfLine(Account $a, Account $parent): array
     {
-        $mine = self::kindAccount($a->subtype);
-        $theirs = self::kindAccount($parent->subtype);
-        $where = "{$parent->code} {$parent->name}";
+        $said = 'Its kind is ' . self::label($a->subtype) . ", but the kind of {$parent->code} {$parent->name} is " . self::label($parent->subtype) . '.';
 
         return match (true) {
-            $a->system_key !== null => ["A system account ({$mine}) under {$where}, a {$theirs}: a system account keeps its kind.",
-                "Open it and move it to the top of the chart under Under."],
-            in_array($a->subtype, self::MONEY, true) => ["A {$mine} under {$where}, which is not one: it is listed with the {$theirs}s on the balance sheet.",
-                'Open it and move it to the top of the chart, or under a ' . self::kindAccount($a->subtype) . '.'],
-            in_array($parent->subtype, self::MONEY, true) => ["A {$mine} with entries under {$where}, a {$theirs}: its entries were made as a " . self::word($a->subtype) . ', so it could not become one.',
+            $a->system_key !== null => ["{$said} A system account keeps its kind.", 'Open it and move it to the top of the chart under Under.'],
+            in_array($a->subtype, self::MONEY, true) => ["{$said} A bank, wallet or cash account keeps its kind.",
+                'Open it and move it to the top of the chart, or under an account of its own kind.'],
+            in_array($parent->subtype, self::MONEY, true) => ["{$said} It has entries made as " . self::kindAccount($a->subtype) . ', so it could not become a bank, wallet or cash account.',
                 "Open it and move it out from under {$parent->code}. To keep this money with the bank, open a new account under {$parent->code} from Banking and cash and move the balance across with a transfer."],
             in_array($a->subtype, self::KEPT, true) || in_array($parent->subtype, [...self::KEPT, 'retained_earnings', 'opening_balance'], true) =>
-                ["A {$mine} under {$where}, a {$theirs}: this kind is kept by its documents, so it is never changed for you.",
+                ["{$said} Kinds kept by their documents (receivable, payable, inventory) and the equity system kinds are never changed or given for you.",
                     'Open it and move it to the top of the chart, or under a General main account.'],
-            default => ["A {$mine} under {$where}, a {$theirs}: one of the accounts below it could not take that kind, so it was left as it is.",
+            default => ["{$said} An account below it could not take that kind, so it was left as it is.",
                 "Move that account out from under it, then open this one and save it: it takes the kind of {$parent->code}."],
         };
     }

@@ -323,4 +323,22 @@ trait CompanyFixtures
 
         return $this->json($method, '/' . $uri . ($query ? '?' . http_build_query($query) : ''), [], $headers);
     }
+
+    /**
+     * A sub-account as an old chart could hold it, before 135: of another kind than its main account, or under a control
+     * account. 135 leaves such rows where they are and adds no new ones, so the owner role arranges one with the kind
+     * rule paused for this one insert (the table owner's right; the application role cannot). Returns its id.
+     */
+    protected function oldSubAccount(string $company, string $code, string $name, string $type, ?string $kind, string $parent): string
+    {
+        $id = (string) Str::uuid();
+        $this->owner()->transaction(function () use ($id, $company, $code, $name, $type, $kind, $parent) {
+            $this->owner()->unprepared('ALTER TABLE accounts DISABLE TRIGGER accounts_kind_follows_parent');
+            $this->owner()->table('accounts')->insert(['id' => $id, 'company_id' => $company, 'code' => $code, 'name' => $name, 'type' => $type,
+                'subtype' => $kind, 'parent_id' => $parent, 'bank_details' => '{}']);
+            $this->owner()->unprepared('ALTER TABLE accounts ENABLE TRIGGER accounts_kind_follows_parent');
+        });
+
+        return $id;
+    }
 }
