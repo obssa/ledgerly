@@ -84,6 +84,27 @@ When the customer wants their money back rather than a credit:
 If you pay a foreign-currency credit from an ETB account, enter what the account actually paid; the difference from the
 credit's rate is an exchange gain or loss.
 
+### Save a refund as a draft
+
+If the refund is not ready yet, click **Save draft** instead of **Record refund**. Nothing is in the books until it is
+posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
+
+Drafts are on the **Drafts** tab of **Sales › Refunds**, customer and supplier refunds together. **Open** brings back
+the credit note, supplier credit or payment with the refund panel filled in. Each draft has three buttons:
+
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Record refund** to
+  post it. Once posted, the draft is gone.
+- **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
+  to fix it.
+- **Discard** deletes the draft. Nothing was posted, so nothing is reversed.
+
+Whoever saved a draft sees it, and so does anyone whose role may pay a customer back (for a customer
+refund) or record a supplier's refund (for a supplier refund).
+
+> [!NOTE]
+> If someone else saved the draft after you opened it, saving tells you so. Open it again to see their changes, then
+> make yours.
+
 ### The refund list
 
 **Sales › Refunds** lists the money given back to customers (**Customer refund**) and received back from suppliers

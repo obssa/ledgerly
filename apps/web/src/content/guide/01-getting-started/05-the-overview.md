@@ -46,6 +46,8 @@ It shows up to five of these, the most urgent first:
 - **Cash runs short**: the cash forecast goes below zero in the coming weeks, with the lowest balance and its week.
 - ***n* invoices overdue**: how much there is to chase.
 - ***n* bills due this week**: how much there is to pay.
+- ***n* drafts not posted**: journals, deposits, payments, refunds or transfers saved as drafts, and how many of
+  each. It opens the drafts of the kind with the most.
 - **Add your bank accounts**: the company has no bank, mobile money or cash account yet. Shown to those who manage
   banking. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
 - **Invite your team**: nobody else works in the company yet. Shown to owners and admins. See

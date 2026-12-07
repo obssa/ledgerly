@@ -91,6 +91,27 @@ your chart (as a sub-account, if you choose one) and put on the line.
 > [!NOTE]
 > Nothing can be posted on or before the date the books are closed through.
 
+## Save a draft
+
+If the entry is not ready yet, click **Save draft** instead of **Save and close**. Nothing is in the books until it is
+posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
+
+Drafts are on the **Drafts** tab of **Journal entries**, with how many there are. Each draft has three buttons:
+
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Save and close** to
+  post it. Once posted, the draft is gone.
+- **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
+  to fix it.
+- **Discard** deletes the draft. Nothing was posted, so nothing is reversed.
+
+Whoever saved a draft sees it, and so does anyone whose role may post journals.
+A line with no account or amount is not kept in a draft. A draft above the approval limit goes for approval when
+it is posted, as it would from the form.
+
+> [!NOTE]
+> If someone else saved the draft after you opened it, saving tells you so. Open it again to see their changes, then
+> make yours.
+
 ## A journal in another currency
 
 Choose the **Currency** and check the **Exchange rate**, then type every amount in that currency. The journal must

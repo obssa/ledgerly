@@ -34,6 +34,25 @@ This page also covers counting a cash box, so the books hold exactly what is in 
 | **Date** | When the money moved. |
 | **Memo** | What the transfer was for. |
 
+### Save a draft
+
+If the transfer is not ready yet, click **Save draft** instead of **Transfer**. Nothing is in the books until it is
+posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
+
+Drafts are listed under the form on the **Transfer** tab, under **Transfer drafts**; the tab shows how many there are. Each draft has three buttons:
+
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Transfer** to
+  post it. Once posted, the draft is gone.
+- **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
+  to fix it.
+- **Discard** deletes the draft. Nothing was posted, so nothing is reversed.
+
+Whoever saved a draft sees it, and so does anyone whose role may transfer money.
+
+> [!NOTE]
+> If someone else saved the draft after you opened it, saving tells you so. Open it again to see their changes, then
+> make yours.
+
 ### Transfers between currencies
 
 When you move dollars from a USD account into birr, type the **Amount sent** in dollars and the **Amount received** in
