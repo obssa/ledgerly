@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { filterOptions, highlight, SEARCH_FROM, type ChoiceOption } from "@/lib/selectSearch";
+import { filterOptions, highlight, SEARCH_FROM, splitIndent, type ChoiceOption } from "@/lib/selectSearch";
 
 /**
  * A search box on every dropdown list in the app: open a list (click it, press Space or
@@ -237,15 +237,19 @@ function SearchList({ open, onClose }: { open: Open; onClose: () => void }) {
         {shown.map((o, i) => {
           const heading = o.group && o.group !== shown[i - 1]?.group ? o.group : null;
           const chosen = o.value === select.value;
+          const { indent, text } = splitIndent(o.label);
           return [
             heading && <li key={`g${i}`} role="presentation" className="px-3 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-faint">{heading}</li>,
             <li key={`o${i}`} id={`${id}-o${i}`} data-index={i} role="option" aria-selected={chosen} aria-disabled={o.disabled || undefined}
+              title={text}
               onMouseDown={(e) => e.preventDefault()}
               onMouseMove={() => { if (!o.disabled && i !== active) setActive(i); }}
               onClick={() => pick(o, "stay")}
               className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13.5px] ${o.disabled ? "cursor-default text-faint" : ""} ${i === active ? "bg-brand-tint" : ""} ${o.value === ADD_NEW ? "font-semibold text-brand" : ""} ${o.value === "" ? "text-muted" : ""}`}>
-              <span className="min-w-0 flex-1 truncate">
-                {highlight(o.label, o.pinned ? "" : query).map((p, k) => p.hit ? <strong key={k} className="font-bold text-ink">{p.text}</strong> : <span key={k}>{p.text}</span>)}
+              {/* A long name wraps onto a second line (then ends in …) under its own words, the tree's indent kept. */}
+              {indent && <span aria-hidden="true" className="shrink-0 whitespace-pre">{indent}</span>}
+              <span className="line-clamp-2 min-w-0 flex-1 break-words">
+                {highlight(text, o.pinned ? "" : query).map((p, k) => p.hit ? <strong key={k} className="font-bold text-ink">{p.text}</strong> : <span key={k}>{p.text}</span>)}
               </span>
               {chosen && <span aria-hidden="true" className="text-brand">✓</span>}
             </li>,

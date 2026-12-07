@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterOptions, fold, highlight, matches, type ChoiceOption } from "./selectSearch";
+import { filterOptions, fold, highlight, matches, splitIndent, type ChoiceOption } from "./selectSearch";
 
 const accounts: ChoiceOption[] = [
   { value: "", label: "Choose an account", pinned: true },
@@ -71,5 +71,14 @@ describe("searching a dropdown list", () => {
       { text: "6800 ", hit: false }, { text: "Off", hit: true }, { text: "ice ", hit: false }, { text: "sup", hit: true }, { text: "plies", hit: false },
     ]);
     expect(highlight("Sales", "")).toEqual([{ text: "Sales", hit: false }]);
+  });
+});
+
+describe("a choice's indent", () => {
+  it("is kept apart from its words, so a long name wraps under its own words", () => {
+    const nb = " ";
+    expect(splitIndent(`${nb.repeat(8)}6310 Mobile data`)).toEqual({ indent: nb.repeat(8), text: "6310 Mobile data" });
+    expect(splitIndent("6300 Telephone and internet")).toEqual({ indent: "", text: "6300 Telephone and internet" });
+    expect(splitIndent("  + Add new")).toEqual({ indent: nb + nb, text: "+ Add new" });
   });
 });
