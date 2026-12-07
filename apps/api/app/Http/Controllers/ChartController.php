@@ -71,7 +71,10 @@ final class ChartController extends Controller
                 ->filter(fn (array $r) => $r['reason'] !== null)->values(),
             'needs_attention' => SubAccounts::needsAttention($active, $ordered->mapWithKeys(fn (array $r) => [$r['account']->getKey() => $r['depth']])->all()),
             'chart_start' => $this->chartStart(),
-            'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart')],
+            // The country's banks and wallets: a top-level General asset so named is offered to Banking (BankLikeName).
+            'bank_names' => CountryPack::load($this->current->get()->country_code)->bankNames,
+            'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart'),
+                'banking' => (bool) $this->current->membership()?->can('banking.manage')],
         ]);
     }
 
@@ -215,7 +218,9 @@ final class ChartController extends Controller
         }
         if ($parent !== null && self::isMoney($parent)) {
             // Under a bank, wallet or cash account the account is one of its kind (133): a savings account under the
-            // current account is paid into, reconciled and listed with the banks.
+            // current account is paid into, reconciled and listed with the banks. The same account as Banking opens, so
+            // it asks the same permission (and is recorded the same way, below).
+            $this->authorizeCompany('banking.manage');
             if ($kind !== null && $kind !== $parent->subtype) {
                 throw ValidationException::withMessages(['kind' => ["{$parent->name} is a " . self::moneyWord($parent->subtype) . ' account: an account under it is one too.']]);
             }
@@ -237,10 +242,18 @@ final class ChartController extends Controller
             'code' => $data['code'], 'name' => trim($data['name']), 'type' => $data['type'], 'subtype' => $kind,
             'parent_id' => $parent?->getKey(), 'currency' => $currency, 'bank_details' => (object) [],
         ]));
-        $this->audit->record($this->current->id(), 'created', 'account', $account->getKey(), null,
-            ['code' => $account->code, 'name' => $account->name, 'type' => $account->type, 'kind' => $account->subtype, 'parent' => $parent?->code,
-                'currency' => $account->currency ?? $this->current->get()->base_currency],
-            userId: $request->user()->getKey());
+        if ($parent !== null && self::isMoney($parent)) {
+            // A bank, wallet or cash account, recorded as Banking records one; its bank details are added under Banking.
+            $this->audit->record($this->current->id(), 'created', 'bank_account', $account->getKey(), null,
+                ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'currency' => $account->currency ?? $this->current->get()->base_currency,
+                    'bank_details' => [], 'sub_account_of' => "{$parent->code} {$parent->name}"],
+                userId: $request->user()->getKey());
+        } else {
+            $this->audit->record($this->current->id(), 'created', 'account', $account->getKey(), null,
+                ['code' => $account->code, 'name' => $account->name, 'type' => $account->type, 'kind' => $account->subtype, 'parent' => $parent?->code,
+                    'currency' => $account->currency ?? $this->current->get()->base_currency],
+                userId: $request->user()->getKey());
+        }
 
         return response()->json($this->present($account->refresh(), '0.00', false), 201);
     }
@@ -297,6 +310,10 @@ final class ChartController extends Controller
         }
         $this->moneyKind($account, $parent, $data, $money);
         $this->followKind($account, $parent, $data, $moving, $money);
+        if (! $money && in_array($data['kind'] ?? null, BankAccountController::KINDS, true)) {
+            // Becoming a bank, wallet or cash account (under one): Banking's permission, as when it is opened there.
+            $this->authorizeCompany('banking.manage');
+        }
         if ($currencyChanges || array_key_exists('parent_id', $data)) {
             // Moving keeps the account's currency: one that does not match its new parent is refused, not converted.
             $data['currency'] = $this->currency($currencyChanges ? ($data['currency'] ?? $base) : $was, $account->type, $parent, $currencyChanges);

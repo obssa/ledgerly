@@ -264,6 +264,8 @@ Route::prefix('v1')->group(function () {
             Route::post('chart/standard-accounts', [ChartController::class, 'addStandardAccounts']);
             Route::post('accounts', [ChartController::class, 'store']);
             Route::put('accounts/{account}', [ChartController::class, 'update']);
+            // A General asset opened in the chart for money in a bank, wallet or cash box becomes one (136; banking.manage).
+            Route::post('accounts/{account}/make-money-account', [BankAccountController::class, 'convert']);
             Route::get('journal-entries', [JournalController::class, 'index']);
             Route::post('journal-entries', [JournalController::class, 'store']);
             Route::post('journal-entries/reclassify', [JournalController::class, 'reclassify']);

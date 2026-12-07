@@ -12,6 +12,7 @@ use App\Domain\Ledger\Money;
 use App\Domain\Ledger\SubAccounts;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Brick\Math\BigDecimal;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,9 +44,14 @@ final class BankAccountController extends Controller
         $accounts = Account::query()->where(fn ($q) => $q->whereIn('subtype', self::KINDS)->orWhere('system_key', 'undeposited_funds'))
             ->when(! $archived, fn ($q) => $q->where('is_active', true))->orderBy('code')->get();
         $balances = $this->balances($accounts->pluck('id')->all());
+        $used = $this->usedCodes();
 
         return response()->json([
-            'data' => $accounts->map(fn (Account $a) => $this->present($a, $balances[$a->getKey()] ?? null)),
+            // Each money account with the code its next sub-account takes, so the form shows it before saving.
+            'data' => $accounts->map(fn (Account $a) => [...$this->present($a, $balances[$a->getKey()] ?? null),
+                ...(in_array($a->subtype, self::KINDS, true) && $a->system_key !== 'undeposited_funds' ? ['next_sub_code' => self::nextCode($a->subtype, $a, $used)] : [])]),
+            // The code a new account of each kind takes at the top of the chart.
+            'next_codes' => array_combine(self::KINDS, array_map(fn (string $k) => self::nextCode($k, null, $used), self::KINDS)),
             'can' => $this->can(),
         ]);
     }
@@ -95,17 +101,12 @@ final class BankAccountController extends Controller
             throw ValidationException::withMessages(['currency' => ["Turn on {$currency} in company settings first."]]);
         }
 
-        [$low, $high] = self::RANGES[$data['kind']];
-        $used = Account::query()->pluck('code')->filter(fn ($c) => ctype_digit((string) $c))->map(fn ($c) => (int) $c)->all();
-        $code = null;
-        for ($n = $low; $n <= $high; $n++) {
-            if (! in_array($n, $used, true)) {
-                $code = (string) $n;
-                break;
-            }
-        }
+        $code = self::nextCode($data['kind'], $parent, $this->usedCodes());
         if ($code === null) {
-            throw ValidationException::withMessages(['kind' => ["The chart has no free code left between {$low} and {$high}."]]);
+            [$low, $high] = self::RANGES[$data['kind']];
+            throw ValidationException::withMessages($parent !== null
+                ? ['parent_id' => ["{$parent->code} {$parent->name} has no free sub-account code left ({$parent->code}1 to {$parent->code}99). Choose another account to put it under."]]
+                : ['kind' => ["The chart has no free code left between {$low} and {$high}."]]);
         }
 
         $account = Account::query()->create([
@@ -154,6 +155,122 @@ final class BankAccountController extends Controller
         }
 
         return response()->json($this->present($bankAccount->refresh(), $this->balances([$bankAccount->getKey()])[$bankAccount->getKey()] ?? null));
+    }
+
+    /**
+     * "This is a bank, wallet or cash account": a General asset account opened in the chart for money kept in a bank, a
+     * wallet or a cash box becomes a money account of the chosen kind, with its entries and its code (136). At the top
+     * of the chart, or under an account of that kind; its General sub-accounts follow it (135, an audit row each). After
+     * this it is offered wherever money is paid from or into, reconciled, and takes bank details under Banking.
+     */
+    public function convert(Request $request, Account $account): JsonResponse
+    {
+        $this->authorizeCompany('banking.manage');
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(self::KINDS)],
+            'parent_id' => ['nullable', 'uuid'],
+        ]);
+        $word = SubAccounts::kindAccount($data['kind']);
+        $refuse = fn (string $field, string $message) => throw ValidationException::withMessages([$field => [$message]]);
+        if ($account->type !== 'asset' || $account->subtype !== null || $account->system_key !== null) {
+            $refuse('kind', match (true) {
+                $account->system_key !== null => "{$account->code} {$account->name} is a system account: it stays as it is.",
+                in_array($account->subtype, self::KINDS, true) => "{$account->code} {$account->name} is " . SubAccounts::kindAccount($account->subtype) . ' already.',
+                $account->type !== 'asset' => "{$account->code} {$account->name} is not an asset: only a General asset account can become {$word}.",
+                default => "{$account->code} {$account->name} is " . SubAccounts::kindAccount($account->subtype) . ": only a General asset account can become {$word}.",
+            });
+        }
+        if (! $account->is_active) {
+            $refuse('kind', "{$account->code} {$account->name} is archived: restore it first.");
+        }
+        $parent = null;
+        if (isset($data['parent_id'])) {
+            // The main account, loaded through the company-scoped model (CLAUDE.md rule 4): an active account of the kind
+            // chosen, not this account or one below it, in its currency, with room for the branch below four levels.
+            $parent = Account::query()->where('is_active', true)->find($data['parent_id']);
+            $below = SubAccounts::below($account)->map->getKey()->all();
+            if ($parent === null || $parent->subtype !== $data['kind'] || $parent->getKey() === $account->getKey() || in_array($parent->getKey(), $below, true)) {
+                $refuse('parent_id', 'Choose an active ' . SubAccounts::word($data['kind']) . ' account of this company to put it under, or none.');
+            }
+            if (($refused = SubAccounts::refusal($parent)) !== null) {
+                $refuse('parent_id', "{$refused} Choose another account, or none.");
+            }
+            $base = $this->current->get()->base_currency;
+            if (($parent->currency ?? $base) !== ($account->currency ?? $base)) {
+                $refuse('parent_id', "{$account->name} is kept in " . ($account->currency ?? $base) . " and {$parent->name} in " . ($parent->currency ?? $base)
+                    . ': a sub-account is kept in its main account\'s currency. Choose another, or none.');
+            }
+            $levels = SubAccounts::level($parent) + 1 + SubAccounts::height($account);
+            if ($levels > 4) {
+                $refuse('parent_id', "Under {$parent->code} {$parent->name}, {$account->name} and its sub-accounts would go {$levels} levels deep: the chart goes at most four. Choose another, or none.");
+            }
+        }
+        if (($blocked = SubAccounts::blockedBelow($account, $data['kind'], false)) !== null) {
+            $refuse('kind', $blocked);
+        }
+
+        $before = ['kind' => null, 'sub_account_of' => $this->placeOf($account->parent_id)];
+        try {
+            DB::transaction(function () use ($account, $data, $parent) {
+                $account->subtype = $data['kind'];
+                $account->parent_id = $parent?->getKey();
+                $account->save();
+            });
+        } catch (QueryException $e) {
+            if ($e->getCode() === '23514') {
+                $refuse('kind', preg_match('/ERROR:\s+(.+?)(?:\s+CONTEXT:|\s+\(Connection:|\s+\(SQL:|$)/s', $e->getMessage(), $m) ? trim($m[1]) : "The chart refused to make it {$word}.");
+            }
+            throw $e;
+        }
+        $this->audit->record($this->current->id(), 'made_money_account', 'bank_account', $account->getKey(), $before,
+            ['kind' => $data['kind'], 'sub_account_of' => $parent !== null ? "{$parent->code} {$parent->name}" : null, 'code' => $account->code, 'name' => $account->name],
+            reason: 'Opened in the chart as a General asset; it is ' . $word, userId: $request->user()->getKey());
+
+        $account->refresh();
+
+        return response()->json($this->present($account, $this->balances([$account->getKey()])[$account->getKey()] ?? null));
+    }
+
+    private function placeOf(?string $parentId): ?string
+    {
+        $parent = $parentId !== null ? Account::query()->find($parentId) : null;
+
+        return $parent !== null ? "{$parent->code} {$parent->name}" : null;
+    }
+
+    /** The chart's codes, as given. @return array<string, true> */
+    private function usedCodes(): array
+    {
+        return Account::query()->pluck('code')->mapWithKeys(fn ($c) => [(string) $c => true])->all();
+    }
+
+    /**
+     * The code a new account takes: at the top of the chart the next free one in its kind's range (1000 cash, 1100 bank,
+     * 1150 wallets); under a main account the next free one beside that account's (1100 to 11001, 11002 …, up to 99).
+     * Null when none is free.
+     *
+     * @param array<string, true> $used
+     */
+    public static function nextCode(string $kind, ?Account $parent, array $used): ?string
+    {
+        if ($parent !== null) {
+            for ($n = 1; $n <= 99; $n++) {
+                $code = $parent->code . $n;
+                if (strlen($code) <= 20 && ! isset($used[$code])) {
+                    return $code;
+                }
+            }
+
+            return null;
+        }
+        [$low, $high] = self::RANGES[$kind];
+        for ($n = $low; $n <= $high; $n++) {
+            if (! isset($used[(string) $n])) {
+                return (string) $n;
+            }
+        }
+
+        return null;
     }
 
     /** Every entry on the account in a period (default: the last 90 days), with the balance before it and a running balance. */

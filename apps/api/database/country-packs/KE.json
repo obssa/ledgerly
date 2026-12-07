@@ -82,6 +82,24 @@
     "airtel_money",
     "card"
   ],
+  "bank_names": [
+    "KCB",
+    "Equity Bank",
+    "Co-operative Bank",
+    "NCBA",
+    "Absa",
+    "Stanbic",
+    "Standard Chartered",
+    "I&M",
+    "DTB",
+    "Diamond Trust",
+    "Family Bank",
+    "Sidian",
+    "M-PESA",
+    "Airtel Money",
+    "T-Kash",
+    "Pesalink"
+  ],
   "timezone": "Africa/Nairobi",
   "rules": {
     "filing": {

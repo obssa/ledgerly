@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Banking\BankLikeName;
 use App\Domain\Inventory\Models\Item;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Tenancy\Support\CountryPack;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,7 +77,9 @@ final class ImportController extends Controller
         'bank-accounts' => ['name' => 'name', 'account_name' => 'name', 'account' => 'name', 'kind' => 'kind', 'type' => 'kind', 'account_type' => 'kind',
             'currency' => 'currency', 'bank' => 'bank_details.bank_name', 'bank_name' => 'bank_details.bank_name', 'account_number' => 'bank_details.account_number',
             'account_no' => 'bank_details.account_number', 'branch' => 'bank_details.branch', 'provider' => 'bank_details.provider',
-            'wallet_number' => 'bank_details.wallet_number', 'wallet' => 'bank_details.wallet_number', 'float' => 'float_amount', 'float_amount' => 'float_amount'],
+            'wallet_number' => 'bank_details.wallet_number', 'wallet' => 'bank_details.wallet_number', 'float' => 'float_amount', 'float_amount' => 'float_amount',
+            // A sub-account (a savings account under the current account): its main account by code or name, above it in the file or open already.
+            'sub_account_of' => 'parent', 'parent' => 'parent', 'parent_account' => 'parent', 'main_account' => 'parent', 'under' => 'parent'],
         // An item by its code (SKU) or its name; the warehouse by its name (added when new); the date the conversion date when empty.
         'stock-on-hand' => ['item' => 'item', 'item_name' => 'item', 'product' => 'item', 'name' => 'item', 'sku' => 'item', 'item_code' => 'item', 'code' => 'item',
             'warehouse' => 'warehouse', 'location' => 'warehouse', 'site' => 'warehouse', 'quantity' => 'quantity', 'qty' => 'quantity',
@@ -173,6 +177,8 @@ final class ImportController extends Controller
         $added = 0;
         $skipped = [];
         $leftOut = [];   // 096: rows of another book's that belong elsewhere here
+        $bankLike = [];   // chart rows that look like a bank, wallet or cash account: imported, and reported with what to do
+        $bankNames = $kind === 'accounts' ? CountryPack::load($this->current()->country_code)->bankNames : [];
         // The company's own money accounts, stock items and warehouses, by name (read through the company-scoped models).
         $banks = $kind === 'bank-accounts' ? Account::query()->whereIn('subtype', BankAccountController::KINDS)->pluck('name')
             ->mapWithKeys(fn ($name) => [mb_strtolower(trim((string) $name)) => true])->all() : [];
@@ -233,6 +239,10 @@ final class ImportController extends Controller
                         $errors[] = ['row' => $n + 2, 'name' => $fields['name'] ?? null, 'messages' => [$fields['error']]];
                         continue;
                     }
+                    if (! isset($fields['parent_id']) && ($fields['type'] ?? null) === 'asset' && ($fields['kind'] ?? '') === ''
+                        && BankLikeName::looks((string) ($fields['name'] ?? ''), $bankNames)) {
+                        $bankLike[] = ['row' => $n + 2, 'name' => $fields['name'], 'reason' => BankLikeName::advice((string) $fields['name'])];
+                    }
                 }
                 if (in_array($kind, ['open-invoices', 'open-bills'], true)) {
                     $fields = $this->openDocumentRow($fields, $contacts, $kind === 'open-bills' ? 'supplier' : 'customer');
@@ -243,6 +253,10 @@ final class ImportController extends Controller
                 }
                 if ($kind === 'bank-accounts') {
                     $fields = $this->bankRow($fields);
+                    if (isset($fields['error'])) {
+                        $errors[] = ['row' => $n + 2, 'name' => $fields['name'] ?? null, 'messages' => [$fields['error']]];
+                        continue;
+                    }
                     $key = mb_strtolower(trim((string) ($fields['name'] ?? '')));
                     if ($key !== '' && isset($banks[$key])) {
                         $skipped[] = $fields['name'];   // already open (or listed above in the file)
@@ -285,6 +299,7 @@ final class ImportController extends Controller
         return response()->json([
             'kind' => $kind, 'checked' => $check, 'rows' => count($rows), 'added' => $keep ? $added : 0, 'errors' => $errors, 'skipped' => $skipped,
             'left_out' => $leftOut,
+            ...($kind === 'accounts' ? ['looks_like_bank' => $bankLike] : []),
             'columns' => array_values(array_unique(array_map(fn ($h) => $columns[$h], $used))),
             'ignored_columns' => array_values(array_filter($headings, fn ($h) => $h !== '' && ! isset($columns[$h]))),
         ], $keep ? 201 : 200);
@@ -620,6 +635,18 @@ final class ImportController extends Controller
         }
         if (isset($fields['currency'])) {
             $fields['currency'] = strtoupper((string) $fields['currency']);
+        }
+        if (isset($fields['parent'])) {
+            // Its main account by code or name: one of the company's bank, wallet and cash accounts (company-scoped model).
+            $named = trim((string) $fields['parent']);
+            $parent = Account::query()->whereIn('subtype', BankAccountController::KINDS)->where('code', $named)->first()
+                ?? Account::query()->whereIn('subtype', BankAccountController::KINDS)->get(['id', 'name'])
+                    ->first(fn (Account $a) => mb_strtolower(trim((string) $a->name)) === mb_strtolower($named));
+            unset($fields['parent']);
+            if ($parent === null) {
+                return [...$fields, 'error' => "Sub-account of \"{$named}\": no bank, wallet or cash account has that code or name. List it above its sub-accounts, or open it under Banking first."];
+            }
+            $fields['parent_id'] = (string) $parent->getKey();
         }
 
         return $fields;
