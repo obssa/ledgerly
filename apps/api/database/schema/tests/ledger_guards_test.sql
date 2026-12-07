@@ -7222,6 +7222,104 @@ BEGIN
   RAISE NOTICE 'PASS T179 a sub-account takes its main account''s kind, sits only where it may, and its entries keep their meaning';
 END $$;
 
+-- T180: a General asset account with entries becomes a bank, wallet or cash account at the top of the chart (136), with
+-- its history; its General sub-accounts follow it, each with an audit row. Nothing else is opened up: a General account
+-- with entries takes no other kind at the top, no money kind under a General account or as a liability, never with a
+-- new currency, never as a system account; a money account still never goes back or becomes another kind; a kind with a
+-- meaning stays. Rolled back.
+DO $$
+DECLARE
+  gen    constant uuid := '00000000-0000-0000-0000-0000000c1801';
+  child  constant uuid := '00000000-0000-0000-0000-0000000c1802';
+  other  constant uuid := '00000000-0000-0000-0000-0000000c1803';
+  main   constant uuid := '00000000-0000-0000-0000-0000000c1804';
+  under  constant uuid := '00000000-0000-0000-0000-0000000c1805';
+  owed   constant uuid := '00000000-0000-0000-0000-0000000c1806';
+  pre    constant uuid := '00000000-0000-0000-0000-0000000c1807';
+  sys    constant uuid := '00000000-0000-0000-0000-0000000c1808';
+  bank   constant uuid := '00000000-0000-0000-0000-0000000c1809';
+  e      constant uuid := '00000000-0000-0000-0000-00000000e180';
+  k text;
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+      (gen, app_company_id(), '18001', 'CBE current account T180', 'asset', NULL, NULL),
+      (other, app_company_id(), '18003', 'Awash savings T180', 'asset', NULL, NULL),
+      (main, app_company_id(), '18004', 'Other assets T180', 'asset', NULL, NULL),
+      (owed, app_company_id(), '18006', 'Owed to the bank T180', 'liability', NULL, NULL),
+      (pre, app_company_id(), '18007', 'Prepaid rent T180', 'asset', 'prepayment', NULL),
+      (sys, app_company_id(), '18008', 'Undeposited funds T180', 'asset', NULL, 'undeposited_funds'),
+      (bank, app_company_id(), '18009', 'Dashen current account T180', 'asset', 'bank', NULL);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, parent_id) VALUES
+      (child, app_company_id(), '18002', 'CBE savings T180', 'asset', NULL, gen),
+      (under, app_company_id(), '18005', 'Telebirr under other assets T180', 'asset', NULL, main);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e, app_company_id(), 91801, '2027-06-30', 'ETB', 'test');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (app_company_id(), e, 1, gen, 100, 0), (app_company_id(), e, 2, child, 40, 0), (app_company_id(), e, 3, other, 30, 0),
+      (app_company_id(), e, 4, under, 20, 0), (app_company_id(), e, 5, owed, 0, 10), (app_company_id(), e, 6, pre, 15, 0),
+      (app_company_id(), e, 7, sys, 5, 0), (app_company_id(), e, 8, '00000000-0000-0000-0000-000000000a40', 0, 200);
+    BEGIN
+      UPDATE accounts SET subtype = 'prepayment' WHERE id = other;
+      RAISE EXCEPTION 'FAIL T180b: a General account with entries took a kind with a meaning at the top of the chart';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'bank', currency = 'USD' WHERE id = other;
+      RAISE EXCEPTION 'FAIL T180c: a General account with entries became a bank account in another currency';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'mobile_money' WHERE id = under;
+      RAISE EXCEPTION 'FAIL T180d: a General account with entries became a wallet under a General main account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'mobile_money', parent_id = bank WHERE id = under;
+      RAISE EXCEPTION 'FAIL T180d: a General account with entries became a wallet under a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'bank' WHERE id = owed;
+      RAISE EXCEPTION 'FAIL T180e: a liability with entries became a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'bank' WHERE id = pre;
+      RAISE EXCEPTION 'FAIL T180f: a prepayment account with entries became a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'cash' WHERE id = sys;
+      RAISE EXCEPTION 'FAIL T180g: a system account with entries became a cash account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- The exception: at the top of the chart, General to bank, with its entries; its General sub-account follows.
+    UPDATE accounts SET subtype = 'bank' WHERE id = gen;
+    SELECT subtype INTO k FROM accounts WHERE id = gen;
+    IF k IS DISTINCT FROM 'bank' THEN RAISE EXCEPTION 'FAIL T180a: the General account is %, not bank', coalesce(k, 'no kind'); END IF;
+    SELECT subtype INTO k FROM accounts WHERE id = child;
+    IF k IS DISTINCT FROM 'bank' THEN RAISE EXCEPTION 'FAIL T180a: its sub-account is %, not bank', coalesce(k, 'no kind'); END IF;
+    SELECT count(*) INTO n FROM audit_log WHERE company_id = app_company_id() AND subject_id = child AND action = 'updated' AND after->>'kind' = 'bank';
+    IF n <> 1 THEN RAISE EXCEPTION 'FAIL T180a: % audit rows for the sub-account that followed', n; END IF;
+    -- Moved under a bank account from General: 135's case, unchanged.
+    UPDATE accounts SET parent_id = bank, subtype = 'bank' WHERE id = other;
+    BEGIN
+      UPDATE accounts SET subtype = NULL WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T180h: the new bank account went back to General';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'mobile_money' WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T180h: the new bank account became a wallet';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET type = 'liability' WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T180h: the new bank account changed its type';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
+    UPDATE accounts SET subtype = 'cash' WHERE id = pre;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T180i: another company changed this company''s account'; END IF;
+    RAISE SQLSTATE 'P0180';
+  EXCEPTION WHEN SQLSTATE 'P0180' THEN NULL; END;
+  RAISE NOTICE 'PASS T180 a General asset with entries becomes a bank, wallet or cash account at the top of the chart, and nothing else changes';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
