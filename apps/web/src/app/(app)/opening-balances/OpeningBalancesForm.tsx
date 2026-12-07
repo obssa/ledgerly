@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { Account, OpeningBalances } from "@/lib/api";
 import { formatAmount, formatMoney } from "@/lib/format";
+import { groupAmount } from "@/lib/amountFormat";
 import { inBase, isBlank, openingTotals, type OpeningValue } from "@/lib/opening";
 import { saveOpeningBalances } from "./actions";
 
@@ -17,7 +18,8 @@ const GROUPS: { type: Account["type"]; label: string }[] = [
 
 type Values = Record<string, OpeningValue>;
 
-const shown = (v: string | undefined) => (v === undefined || v === "0.00" ? "" : v);
+/** A stored balance as the field opens with it: grouped as typed amounts are ("12,500.00"); none when zero. */
+const shown = (v: string | undefined) => (v === undefined || v === "0.00" ? "" : groupAmount(v));
 /** A rate as typed, without the trailing zeros the API stores (128.450000 shows as 128.45). */
 const rateShown = (v: string | null | undefined) => (v ? v.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : "");
 

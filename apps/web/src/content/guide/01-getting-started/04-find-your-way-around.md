@@ -83,7 +83,13 @@ Opening a form creates nothing: the document is saved only when you save it on t
 Amounts and quantities show thousands separators as you type: type 1234567.5 and the field shows 1,234,567.5. When
 you leave an amount field it shows two decimals, 1,234,567.50. Quantities and hours keep the decimals you typed, and
 exchange rates and percentages stay exactly as you type them. A comma is always a thousands separator: type a point
-for decimals.
+for decimals. Amounts already saved show the same way when you open a document to edit it.
+
+## Long names and descriptions
+
+A line's description grows to show everything you type. Lists on a document's lines (account, class, location,
+project) widen to show the name you chose, and the table scrolls sideways if it needs to. When a field is still too
+narrow for what it holds, point at it to read it in full.
 
 ## Switch company
 

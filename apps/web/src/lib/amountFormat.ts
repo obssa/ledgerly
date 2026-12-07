@@ -94,6 +94,16 @@ export function formatTyped(value: string, caret: number = value.length, deletio
 }
 
 /**
+ * A stored amount or quantity as a field shows it when a form opens ("1234567.50" → "1,234,567.50"): grouped as if
+ * typed, its decimals as stored. Empty (or no value) stays empty. For forms that hold their fields' values themselves,
+ * which AmountFormat cannot group until they are edited.
+ */
+export function groupAmount(value: string | number | null | undefined): string {
+  const v = value === null || value === undefined ? "" : String(value).trim();
+  return v === "" ? "" : formatTyped(v).value;
+}
+
+/**
  * A money field once it is left: grouped, and written with `places` decimals ("1234.5" → "1,234.50", ".5" → "0.50").
  * More decimals than that are kept as typed (the check under the field says so), never rounded away. An empty field,
  * or one with no digits ("-"), is left as it is.

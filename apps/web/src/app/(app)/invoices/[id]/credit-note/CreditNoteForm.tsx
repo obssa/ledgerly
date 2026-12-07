@@ -12,6 +12,8 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { createSupplierCredit } from "../../../bills/actions";
 import { createCreditNote } from "../../actions";
 import { todayIn } from "@/lib/dates";
+import { LineText } from "@/components/LineText";
+import { groupAmount } from "@/lib/amountFormat";
 
 interface Line { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string; accountId: string; projectId: string; batchNumber: string; classId: string; locationId: string }
 
@@ -45,7 +47,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   const [state, action, pending] = useActionState(bill ? createSupplierCredit : createCreditNote, undefined);
   const today = todayIn();
   const [lines, setLines] = useState<Line[]>(invoice.lines.map((l, i) => ({
-    key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price, taxRateId: l.tax_rate_id ?? "", accountId: l.account_id,
+    key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: groupAmount(l.quantity), unitPrice: groupAmount(l.unit_price), taxRateId: l.tax_rate_id ?? "", accountId: l.account_id,
     projectId: projects.some((p) => p.id === l.project_id) ? (l.project_id ?? "") : "",
     batchNumber: l.batch_number ?? "",   // 074: the batch it came in as (or left as), to change by hand
     classId: l.class_id ?? "", locationId: l.location_id ?? "",
@@ -128,13 +130,13 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
             <tbody>
               {lines.map((l, i) => (
                 <tr key={l.key}>
-                  <td data-label="Description" className="line-wide"><input aria-label="Description" className="field min-w-[200px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>
+                  <td data-label="Description" className="line-wide"><LineText aria-label="Description" className="min-w-[200px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>
                   <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[80px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
                   <td data-label="Unit price"><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></td>
                   {batches && <td data-label="Batch"><input aria-label="Batch" className="field num w-[110px]" value={l.batchNumber} maxLength={60} onChange={(e) => update(l.key, { batchNumber: e.target.value })} /></td>}
                   {classesBy === "line" && (
                     <td data-label="Class">
-                      <select aria-label="Class" className="field w-[140px]" value={l.classId} onChange={(e) => update(l.key, { classId: e.target.value })}>
+                      <select aria-label="Class" className="field min-w-[140px]" value={l.classId} onChange={(e) => update(l.key, { classId: e.target.value })}>
                         <option value="">—</option>
                         {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                       </select>
@@ -142,7 +144,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                   )}
                   {projects.length > 0 && (
                     <td data-label="Project">
-                      <select aria-label="Project" className="field w-[150px]" value={l.projectId} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                      <select aria-label="Project" className="field min-w-[150px]" value={l.projectId} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                         <option value="">No project</option>
                         {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
                       </select>
@@ -150,7 +152,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                   )}
                   {locationsBy === "line" && (
                     <td data-label="Location">
-                      <select aria-label="Location" className="field w-[140px]" value={l.locationId} onChange={(e) => update(l.key, { locationId: e.target.value })}>
+                      <select aria-label="Location" className="field min-w-[140px]" value={l.locationId} onChange={(e) => update(l.key, { locationId: e.target.value })}>
                         <option value="">—</option>
                         {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                       </select>

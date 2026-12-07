@@ -29,9 +29,11 @@ describe("bank deposit form", () => {
   it("opens an edit with the deposit's other lines, not its payments", () => {
     const back = depositLinesFrom([
       { kind: "payment", contact_id: "c1", account: null, description: null, method: "cheque", reference: "CHQ-1", amount: "300.00", location_id: null, class_id: null, project_id: null },
-      { kind: "other", contact_id: null, account: { id: "eq" }, description: "Owner put in", method: "cash", reference: null, amount: "100.00", location_id: "hq", class_id: null, project_id: null },
+      { kind: "other", contact_id: null, account: { id: "eq" }, description: "Owner put in", method: "cash", reference: null, amount: "125000.00", location_id: "hq", class_id: null, project_id: null },
     ]);
     expect(back).toHaveLength(1);
-    expect(back[0]).toMatchObject({ account_id: "eq", description: "Owner put in", method: "cash", amount: "100.00", location_id: "hq", contact_id: "" });
+    // Grouped as a typed amount is, and sent back without the commas.
+    expect(back[0]).toMatchObject({ account_id: "eq", description: "Owner put in", method: "cash", amount: "125,000.00", location_id: "hq", contact_id: "" });
+    expect(depositLinesBody(back)[0].amount).toBe("125000.00");
   });
 });

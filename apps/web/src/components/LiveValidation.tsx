@@ -52,7 +52,8 @@ function facts(el: Control): FieldFacts {
     min: input?.min || undefined,
     max: input?.max || undefined,
     pattern: input?.pattern || undefined,
-    message: el.dataset.message || el.title || undefined,
+    // A full-text hover tip (FullText, data-fulltext) is not an explanation of the format.
+    message: el.dataset.message || (el.dataset.fulltext === undefined ? el.title : "") || undefined,
     inputMode: el.inputMode || undefined,
     dial: el.dataset.dial || undefined,
   };

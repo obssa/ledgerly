@@ -1,3 +1,4 @@
+import { groupAmount } from "./amountFormat";
 import { parse, toString, type Scaled } from "./decimal";
 
 /** One "other funds" line of a deposit as the form holds it (amounts as typed). */
@@ -67,11 +68,11 @@ export function rowOfSentLine(lines: DepositLineInput[], index: number): string 
   return lines.filter((l) => !blankDepositLine(l))[index]?.key ?? null;
 }
 
-/** The lines a deposit had, back in the form for its edit. */
+/** The lines a deposit had, back in the form for its edit, amounts grouped as typed ones are ("1,200.50"). */
 export function depositLinesFrom(lines: { kind: string; contact_id: string | null; account: { id: string } | null; description: string | null; method: string | null;
   reference: string | null; amount: string; location_id: string | null; class_id: string | null; project_id: string | null }[]): DepositLineInput[] {
   return lines.filter((l) => l.kind === "other").map((l) => ({
     ...newDepositLine(), contact_id: l.contact_id ?? "", account_id: l.account?.id ?? "", description: l.description ?? "", method: l.method ?? "",
-    reference: l.reference ?? "", amount: l.amount, location_id: l.location_id ?? "", class_id: l.class_id ?? "", project_id: l.project_id ?? "",
+    reference: l.reference ?? "", amount: groupAmount(l.amount), location_id: l.location_id ?? "", class_id: l.class_id ?? "", project_id: l.project_id ?? "",
   }));
 }

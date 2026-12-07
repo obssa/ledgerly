@@ -27,7 +27,9 @@ import { todayIn } from "@/lib/dates";
 import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
+import { groupAmount } from "@/lib/amountFormat";
 import { AccountOptions } from "@/components/AccountOptions";
+import { LineText } from "@/components/LineText";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -225,9 +227,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   // 113: The discount before tax (sales forms) and deposit (invoices), when on in Customize.
   const discountable = sale && Boolean(show.discount);
   const [discountType, setDiscountType] = useState<"percent" | "amount">(draft?.discount_type ?? "percent");
-  const [discountValue, setDiscountValue] = useState(draft?.discount_value ? String(Number(draft.discount_value)) : "");
+  const [discountValue, setDiscountValue] = useState(draft?.discount_value ? groupAmount(String(Number(draft.discount_value))) : "");
   const depositable = kind === "invoice" && Boolean(show.deposit);
-  const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? draft.deposit_amount : "");
+  const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? groupAmount(draft.deposit_amount) : "");
   // The purchase forms: Category details (an account and an amount) and Item details (products and services).
   // An expense has Category details only. Sales forms have one table; the product gives the account.
   const sections = kind === "bill" || kind === "purchase_order" || requisition;
@@ -238,6 +240,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
         taxRateId: l.tax_rate_id ?? "", accountId: l.account_id, projectId: l.project_id ?? "", serviceDate: l.service_date ?? "", classId: l.class_id ?? "", locationId: l.location_id ?? "", sourceLineId: l.source_line_id ?? undefined, unitId: l.unit_id ?? "",
         batchNumber: l.batch_number ?? "", batchExpires: l.batch_expires_on ?? "", taxTyped: true }))
       .map((l) => (l.section === "category" && l.quantity !== "1" && /^\d/.test(l.quantity) ? { ...l, unitPrice: timesFactor(l.unitPrice, l.quantity) ?? l.unitPrice, quantity: "1" } : l))
+      // Shown grouped as they open ("1,500.00"), as AmountFormat groups what is typed; plain() reads them back.
+      .map((l) => ({ ...l, quantity: groupAmount(l.quantity), unitPrice: groupAmount(l.unitPrice) }))
     : sections
       ? [{ key: 1, section: "category", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount },
         { key: 2, section: "item", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]
@@ -261,10 +265,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
     const listId = contacts.find((c) => c.id === contactId)?.price_list_id;
     const listed = listId ? options.priceLists?.find((p) => p.id === listId && p.currency === cur)?.prices[item.id] : undefined;
     const sized = (p: string) => (factor === "1" ? p : timesFactor(p, factor));
-    if (listed) return sized(listed);
+    const shown = (p: string | null) => (p === null ? null : groupAmount(p));   // grouped, as a typed price is
+    if (listed) return shown(sized(listed));
     if (!item.price) return null;
     const own = sized(item.price);
-    return own === null || cur === options.baseCurrency ? own : convertPrice(own, r);
+    return shown(own === null || cur === options.baseCurrency ? own : convertPrice(own, r));
   };
   /** Whether a line's price comes from the product: it has one (or a list price), even before a rate converts it. */
   const follows = (item: Priced) => Boolean(item.price) || priceIn(item) !== null;
@@ -813,7 +818,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                     const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive) : null;
                     const accountCell = (
                       <td data-label={t.mode === "category" ? "Category" : words.account} className="line-wide">
-                        <select aria-label={t.mode === "category" ? "Category" : words.account} className="field w-[220px]" value={l.accountId}
+                        <select aria-label={t.mode === "category" ? "Category" : words.account} className="field min-w-[220px]" value={l.accountId}
                           onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "account", line: l.key }) : update(l.key, { accountId: e.target.value }))}>
                           {l.accountId === "" && <option value="">—</option>}
                           {canAdd && <option value={ADD_NEW}>+ Add new</option>}
@@ -830,7 +835,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           <>
                             {itemsShown && (
                               <td data-label="Product/service" className="line-wide">
-                                <select aria-label="Product/service" className="field w-[160px]" value={l.itemId}
+                                <select aria-label="Product/service" className="field min-w-[160px]" value={l.itemId}
                                   onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "item", line: l.key }) : pickItem(l.key, e.target.value))}>
                                   <option value="">—</option>
                                   {canAdd && <option value={ADD_NEW}>+ Add new</option>}
@@ -842,7 +847,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           </>
                         )}
                         <td data-label="Description" className="line-wide">
-                          <input aria-label="Description" className="field w-full min-w-[160px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
+                          <LineText aria-label="Description" className="w-full min-w-[160px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
                           {t.mode === "item" && l.itemId && <span className="mt-1 block text-[12px] text-muted">Posts to {postsTo(l)}</span>}
                           {t.mode === "sale" && !accountColumn && l.itemId && <span className="mt-1 block text-[12px] text-muted">{accountName(l.accountId)}</span>}
                           {items.find((it) => it.id === l.itemId)?.tracking === "serial" && (
@@ -870,7 +875,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                               return (
                                 <td data-label="Unit">
                                   {item && units.length > 0 && !l.sourceLineId ? (
-                                    <select aria-label="Unit" className="field w-[120px]" value={l.unitId ?? ""} onChange={(e) => pickUnit(l.key, e.target.value)}>
+                                    <select aria-label="Unit" className="field min-w-[120px]" value={l.unitId ?? ""} onChange={(e) => pickUnit(l.key, e.target.value)}>
                                       <option value="">{item.unit}</option>
                                       {units.map((u) => <option key={u.id} value={u.id}>{u.name} ({Number(u.factor)} {item.unit})</option>)}
                                     </select>
@@ -883,7 +888,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                         )}
                         {!untaxed && (
                           <td data-label="Tax">
-                            <select aria-label="Tax" className="field w-[136px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value, taxTyped: true })}
+                            <select aria-label="Tax" className="field min-w-[136px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value, taxTyped: true })}
                               aria-describedby={exemptRate && l.taxRateId === exemptRate ? "exempt-why" : undefined}>
                               <option value="">No tax</option>
                               {offeredRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -897,7 +902,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           // Tracking (class, project, location) comes last on the line, after the amount.
                           <td data-label={dimHeads.join(" · ")} className="line-wide"><div className={dimHeads.length > 1 ? "flex flex-col gap-1.5" : undefined}>
                           {classesBy === "line" && (
-                            <select aria-label="Class" className="field w-[140px]" value={l.classId ?? ""}
+                            <select aria-label="Class" className="field min-w-[140px]" value={l.classId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
                               <option value="">—</option>
                               {canAdd && <option value={ADD_NEW}>+ Add new</option>}
@@ -905,13 +910,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                             </select>
                           )}
                           {projects.length > 0 && (
-                            <select aria-label="Project" className="field w-[140px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                            <select aria-label="Project" className="field min-w-[140px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                               <option value="">—</option>
                               {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
                             </select>
                           )}
                           {locationsBy === "line" && (
-                            <select aria-label="Location" className="field w-[140px]" value={l.locationId ?? ""}
+                            <select aria-label="Location" className="field min-w-[140px]" value={l.locationId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
                               <option value="">—</option>
                               {canAdd && <option value={ADD_NEW}>+ Add new</option>}

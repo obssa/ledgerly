@@ -64,6 +64,16 @@ export function filterOptions(options: ChoiceOption[], query: string): ChoiceOpt
   return [...pinned, ...starts, ...rest];
 }
 
+/**
+ * A choice's indent (the non-breaking spaces an account list steps sub-accounts in by) apart from its words, so a name
+ * that wraps onto a second line wraps under its own words, not under the indent.
+ */
+export function splitIndent(label: string): { indent: string; text: string } {
+  const m = /^[  ]*/.exec(label);
+  const indent = m ? m[0] : "";
+  return { indent: indent.replace(/ /g, " "), text: label.slice(indent.length) };
+}
+
 /** Where the typed words fall in a name, to show them in bold: [before, match, after, …] pieces. */
 export function highlight(label: string, query: string): { text: string; hit: boolean }[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

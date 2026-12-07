@@ -75,7 +75,8 @@ search box:
 | <kbd>Tab</kbd> | Choose and move to the next field (<kbd>Shift</kbd> <kbd>Tab</kbd>: the field before) |
 | <kbd>Esc</kbd> | Close without choosing |
 
-Shorter lists, and every list on a phone or tablet, use your device's own picker.
+A long name wraps onto a second line in the list; point at it to read it in full. Shorter lists, and every list on a
+phone or tablet, use your device's own picker.
 
 ## Menus at the top of the screen
 
@@ -84,6 +85,8 @@ The company menu and your own menu (top right) close with <kbd>Esc</kbd>, and th
 ## On forms
 
 - <kbd>Tab</kbd> moves to the next field, <kbd>Shift</kbd> <kbd>Tab</kbd> to the one before.
+- In a line's **Description**, <kbd>Enter</kbd> moves to the next field and <kbd>Shift</kbd> <kbd>Enter</kbd> starts a
+  new line. The box grows as you type, so the whole description shows.
 - In a date field, <kbd>Esc</kbd> closes the calendar.
 - On an invoice, when your products have barcodes, type or scan a barcode in **Scan or type a barcode** and press
   <kbd>Enter</kbd> to add the product as a line.

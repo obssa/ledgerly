@@ -135,6 +135,14 @@ fieldset {
   .tbl-tight th, .tbl-tight td {
     @apply px-1.5;
   }
+  /* A list in a table (a line's account, class, location, project): at least as wide as its column (or its own
+     min-w-), and as wide as its chosen words up to a cap, so "6300 Telephone and internet" shows in full; the table
+     scrolls sideways rather than cutting words. Past the cap FullText shows the rest on hover. Phones keep line cards. */
+  @media (min-width: 640px) {
+    .tbl select.field {
+      @apply w-auto min-w-full max-w-[22rem] [field-sizing:content];
+    }
+  }
   .tbl tbody tr {
     @apply transition-colors hover:bg-[#f7fbfa];
   }
