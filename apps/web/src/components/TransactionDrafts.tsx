@@ -6,7 +6,7 @@ import { Dt } from "./Dt";
 import Link from "./Link";
 import { Card } from "./ui";
 import type { TransactionDraft } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { formatAmount, formatMoney } from "@/lib/format";
 import { DRAFT_KIND_LABEL } from "@/lib/transactionDrafts";
 import { discardDraft, postDraft } from "@/app/(app)/drafts/actions";
 
@@ -15,8 +15,8 @@ import { discardDraft, postDraft } from "@/app/(app)/drafts/actions";
  * Each opens again in its form, posts as it was saved (checked as the form checks it), or is discarded. Seen by whoever
  * saved it and by whoever may post that kind.
  */
-export function TransactionDrafts({ drafts, base, empty, saved = false, title = "Drafts" }: {
-  drafts: TransactionDraft[]; base: string; empty: string; saved?: boolean; title?: string;
+export function TransactionDrafts({ drafts, empty, saved = false, title = "Drafts" }: {
+  drafts: TransactionDraft[]; empty: string; saved?: boolean; title?: string;
 }) {
   const kinds = new Set(drafts.map((d) => d.kind));
   return (
@@ -41,7 +41,7 @@ export function TransactionDrafts({ drafts, base, empty, saved = false, title = 
                 {kinds.size > 1 && <td className="text-[13px]">{d.kind === "refund" ? (d.side === "supplier" ? "Supplier refund" : "Customer refund") : DRAFT_KIND_LABEL[d.kind]}</td>}
                 <td className="text-[13px]">{d.mine ? "You" : d.created_by.name ?? "—"}</td>
                 <td className="num text-[13px]"><Dt v={d.updated_at} time /></td>
-                <td className="num text-right">{d.amount ? formatMoney(d.amount, d.currency ?? base) : "—"}</td>
+                <td className="num text-right">{d.amount ? (d.currency ? formatMoney(d.amount, d.currency) : formatAmount(d.amount)) : "—"}</td>
                 <td><DraftRowActions draft={d} /></td>
               </tr>
             ))}

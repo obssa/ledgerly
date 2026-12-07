@@ -11,7 +11,8 @@ import Link from "@/components/Link";
 import { CurrencyRateFields } from "@/components/CurrencyRateFields";
 import { ADD_NEW, AddAccount, withAccount } from "@/components/QuickAdd";
 import { useActionState, useEffect, useRef, useState } from "react";
-import type { Account, Dimension, JournalDetail, RecurringJournal } from "@/lib/api";
+import type { Account, Dimension, JournalDetail, RecurringJournal, TransactionDraftDetail } from "@/lib/api";
+import { field, rows } from "@/lib/transactionDrafts";
 import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
@@ -212,21 +213,32 @@ type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: { i
 
 /**
  * A manual journal: date, journal number, currency and rate when another, a memo of several lines, and balanced lines
- * (opening with eight rows). New: optionally the day it reverses, then "Save and close" or "Save and new". Edit: the
- * journal as posted, and what changed and why; saving reverses it and posts the corrected one, keeping this version.
+ * (opening with eight rows). New: optionally the day it reverses, then "Save and close" or "Save and new", or Save draft
+ * to finish later (E2; `draft` opens one again as saved). Edit: the journal as posted, and what changed and why; saving
+ * reverses it and posts the corrected one, keeping this version.
  */
-export function JournalForm({ options, nextReference, entry, saved }: {
-  options: JournalOptions; nextReference?: string; entry?: JournalDetail; saved?: string;
+export function JournalForm({ options, nextReference, entry, saved, draft }: {
+  options: JournalOptions; nextReference?: string; entry?: JournalDetail; saved?: string; draft?: TransactionDraftDetail | null;
 }) {
   const editing = entry !== undefined;
   const [state, action, pending] = useActionState(editing ? editJournal : postJournal, undefined);
   const today = todayIn();
   const base = options.baseCurrency;
-  const [date, setDate] = useState(entry?.date ?? today);
-  const [currency, setCurrency] = useState(entry?.currency ?? base);
-  const [rate, setRate] = useState(entry && entry.currency !== base ? entry.fx_rate : "1");
+  const kept = (n: string) => field(draft?.payload, n);
+  const [date, setDate] = useState(entry?.date ?? kept("date") ?? today);
+  const [currency, setCurrency] = useState(entry?.currency ?? kept("currency") ?? base);
+  const [rate, setRate] = useState(entry && entry.currency !== base ? entry.fx_rate : kept("fx_rate") ?? "1");
   const foreign = currency !== base;
   const [lines, setLines] = useState<JournalLineInput[]>(() => {
+    if (draft) {
+      const text = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+      const savedLines = rows(draft.payload, "lines").map((l): JournalLineInput => ({
+        account_id: text(l.account_id), debit: text(l.debit) ? groupAmount(text(l.debit)) : "", credit: text(l.credit) ? groupAmount(text(l.credit)) : "",
+        description: text(l.description), ...(text(l.contact_id) ? { contact_id: text(l.contact_id) } : {}), ...(text(l.location_id) ? { location_id: text(l.location_id) } : {}),
+        ...(text(l.class_id) ? { class_id: text(l.class_id) } : {}), ...(text(l.project_id) ? { project_id: text(l.project_id) } : {}),
+      }));
+      return [...savedLines, ...blankRows(Math.max(2, START_ROWS - savedLines.length))];
+    }
     if (!entry) return blankRows(START_ROWS);
     // As posted: the amounts in the journal's own currency (amount_txn), so a dollar journal opens in dollars.
     const posted = entry.lines.map((l): JournalLineInput => {
@@ -240,13 +252,14 @@ export function JournalForm({ options, nextReference, entry, saved }: {
     });
     return [...posted, ...blankRows(Math.max(2, START_ROWS - posted.length))];
   });
-  const keptLines = useStateDraft("lines", lines, setLines, !editing); // a new journal's lines, kept with the rest until posted
+  // A new journal's lines, kept in this browser with the rest until posted; a reopened draft shows what was saved instead.
+  const keptLines = useStateDraft("lines", lines, setLines, !editing && !draft);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   const accounts = journalAccounts(options.accounts, base, currency);
   const then = useRef<HTMLInputElement>(null);
 
   return (
-    <ActionForm action={action} state={state} pending={pending} drafts={editing ? [] : [keptLines]} className="grid gap-4">
+    <ActionForm action={action} state={state} pending={pending} draft={!draft} drafts={editing || draft ? [] : [keptLines]} className="grid gap-4">
       <Message state={state} />
       {saved && !state && (
         <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
@@ -254,6 +267,10 @@ export function JournalForm({ options, nextReference, entry, saved }: {
         </p>
       )}
       {editing && <input type="hidden" name="id" value={entry.id} />}
+      {draft && <>
+        <input type="hidden" name="draft_id" value={draft.id} />
+        <input type="hidden" name="draft_version" value={draft.lock_version} />
+      </>}
       <input ref={then} type="hidden" name="then" value="" />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <div>
@@ -261,13 +278,13 @@ export function JournalForm({ options, nextReference, entry, saved }: {
           <DateInput className={`field ${bad("date") ? "!border-bad" : ""}`} id="date" name="date" max={today} defaultValue={date} required
             onValue={setDate} />
         </div>
-        <JournalNumberField defaultValue={(entry ? entry.reference : null) ?? nextReference ?? ""} entryId={entry?.id} invalid={bad("reference")} error={state?.fields?.reference?.[0]} />
+        <JournalNumberField defaultValue={(entry ? entry.reference : null) ?? kept("reference") ?? nextReference ?? ""} entryId={entry?.id} invalid={bad("reference")} error={state?.fields?.reference?.[0]} />
         <CurrencyRateFields currencies={options.currencies} base={base} currency={currency} onCurrency={setCurrency} date={date} rate={rate} onRate={setRate}
-          invalidCurrency={bad("currency")} invalidRate={bad("fx_rate")} typedAtStart={editing && foreign} />
+          invalidCurrency={bad("currency")} invalidRate={bad("fx_rate")} typedAtStart={(editing && foreign) || (foreign && kept("fx_rate") !== undefined)} />
         {!editing && (
           <div>
             <label className="field-label" htmlFor="reverse_on">Reverse on</label>
-            <DateInput className={`field ${bad("reverse_on") ? "!border-bad" : ""}`} id="reverse_on" name="reverse_on" aria-describedby="reverse_on_help" />
+            <DateInput className={`field ${bad("reverse_on") ? "!border-bad" : ""}`} id="reverse_on" name="reverse_on" defaultValue={kept("reverse_on")} aria-describedby="reverse_on_help" />
             <p id="reverse_on_help" className="mt-1 text-[12px] text-muted">For an accrual: its reversal posts with it, dated this day.</p>
           </div>
         )}
@@ -278,7 +295,7 @@ export function JournalForm({ options, nextReference, entry, saved }: {
         <div className="min-w-0">
           <label className="field-label" htmlFor="memo">Memo</label>
           <textarea className={`field min-h-[76px] resize-y [field-sizing:content] ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" rows={3} maxLength={4000} required
-            defaultValue={entry?.memo ?? ""} placeholder="What the entry is for, such as November rent accrued. Several lines are fine." />
+            defaultValue={entry?.memo ?? kept("memo") ?? ""} placeholder="What the entry is for, such as November rent accrued. Several lines are fine." />
         </div>
         {editing && (
           <div className="min-w-0">
@@ -298,9 +315,11 @@ export function JournalForm({ options, nextReference, entry, saved }: {
           </>
         ) : (
           <>
-            <button type="submit" className="btn btn-primary" disabled={pending} onClick={() => { if (then.current) then.current.value = ""; }}>{pending ? "Saving…" : "Save and close"}</button>
-            <button type="submit" className="btn" disabled={pending} onClick={() => { if (then.current) then.current.value = "new"; }}>Save and new</button>
-            <span className="text-[13px] text-muted">A posted journal can be edited later; every version is kept.</span>
+            <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending} onClick={() => { if (then.current) then.current.value = ""; }}>{pending ? "Saving…" : "Save and close"}</button>
+            <button type="submit" name="intent" value="post" className="btn" disabled={pending} onClick={() => { if (then.current) then.current.value = "new"; }}>Save and new</button>
+            {/* E2: kept to finish later; nothing is in the books until it is posted. */}
+            <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+            <span className="text-[13px] text-muted">A posted journal can be edited later; every version is kept. A draft posts nothing until you post it.</span>
           </>
         )}
       </div>

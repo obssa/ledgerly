@@ -1,4 +1,5 @@
 import type { DraftKind, PostedDraft } from "./api";
+import { pickTab, type PageTab } from "./tabs";
 
 /**
  * Save as draft for journals, deposits, payments received, payments of bills, refunds and transfers (138, E2). A draft
@@ -26,6 +27,12 @@ export function draftsHref(kind: DraftKind): string {
     refund: "/refunds?tab=drafts",
     transfer: "/banking?tab=transfer",
   }[kind];
+}
+
+/** A list's two tabs: what is posted (the list as it always was, first) and its Drafts, with how many there are. */
+export function draftTabs(query: Record<string, string | string[] | undefined>, label: string, count: number) {
+  const tabs: PageTab<"list" | "drafts">[] = [{ key: "list", label }, { key: "drafts", label: "Drafts", count }];
+  return { tabs, tab: pickTab(tabs, query.tab) };
 }
 
 /** Where Save draft goes: the kind's drafts, saying it was saved. */

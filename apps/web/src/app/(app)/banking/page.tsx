@@ -84,7 +84,7 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
         </Card>
         {/* E2: transfers have no list of their own, so their drafts are kept here, under the form. */}
         <h2 className="mb-2 text-[15px] font-bold">Transfer drafts</h2>
-        <TransactionDrafts drafts={drafts} base={currencies.base_currency} saved={q.saved === "draft"} empty="No transfer drafts. Save draft on the form keeps one to finish later." />
+        <TransactionDrafts drafts={drafts} saved={q.saved === "draft"} empty="No transfer drafts. Save draft on the form keeps one to finish later." />
       </>)}
       {tab === "new" && (
         <Card className="max-w-[1000px]" label="New account">

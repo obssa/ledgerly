@@ -6,6 +6,8 @@ import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { entryLabel, journalBody, reclassifyBody, recurringBody } from "@/lib/journal";
 import { getSession } from "@/lib/session";
+import { draftStep } from "@/lib/draftStep";
+import { savedDraftHref } from "@/lib/transactionDrafts";
 
 /* Server Functions behind manual journals. The API checks who may post (journals.create) and every rule. */
 
@@ -22,14 +24,22 @@ function refusal(error: unknown): FormState {
   return formStateFromError(error);
 }
 
-/** Post a journal; "Save and new" opens a fresh form, saying which entry was saved. */
+/**
+ * Post a journal; "Save and new" opens a fresh form, saying which entry was saved. Save draft (E2) keeps the same body to
+ * finish later; a reopened draft posts through the draft, which is then gone.
+ */
 export async function postJournal(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
+  const body = journalBody(form);
   let to: string;
   try {
-    const result = await ledgerly.postJournal(journalBody(form), ctx);
+    const step = await draftStep("journal", form, body, ctx);
+    const result = step && "posted" in step ? (step.posted.document as Awaited<ReturnType<typeof ledgerly.postJournal>>)
+      : step ? null : await ledgerly.postJournal(body, ctx);
     // Above the company's approval limit the journal waits for someone else instead of posting.
-    if (text(form, "then") === "new") {
+    if (result === null) {
+      to = savedDraftHref("journal");
+    } else if (text(form, "then") === "new") {
       to = "request" in result ? "/journal/new?saved=request" : `/journal/new?saved=${encodeURIComponent(entryLabel(result))}`;
     } else {
       to = "request" in result ? `/journal/requests/${encodeURIComponent(result.request.id)}` : `/journal/${encodeURIComponent(result.id)}`;

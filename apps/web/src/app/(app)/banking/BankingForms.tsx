@@ -182,7 +182,7 @@ export function TransferMoney({ accounts, base, draft }: { accounts: BankAccount
       {across && <p className="col-span-full text-[13px] text-muted">Both sides are valued at the rate of the day; what the bank kept in its rate is booked as an exchange gain or loss.</p>}
       <div className="flex flex-wrap gap-2">
         {/* E2: kept to finish later; it moves no money until it is posted. */}
-        <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
+        <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
         <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
       </div>
     </ActionForm>
