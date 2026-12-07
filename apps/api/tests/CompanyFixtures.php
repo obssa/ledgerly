@@ -341,4 +341,22 @@ trait CompanyFixtures
 
         return $id;
     }
+
+    /**
+     * An account kept in another currency as an old chart could hold it, before 137: a fixed asset or a prepayment in
+     * dollars. 137 leaves such rows as they are and adds no new ones, so the owner role arranges one with the rule paused
+     * for this one insert (the table owner's right; the application role cannot). Returns its id.
+     */
+    protected function oldForeignAccount(string $company, string $code, string $name, string $type, ?string $kind, string $currency): string
+    {
+        $id = (string) Str::uuid();
+        $this->owner()->transaction(function () use ($id, $company, $code, $name, $type, $kind, $currency) {
+            $this->owner()->unprepared('ALTER TABLE accounts DISABLE TRIGGER accounts_foreign_money_like');
+            $this->owner()->table('accounts')->insert(['id' => $id, 'company_id' => $company, 'code' => $code, 'name' => $name, 'type' => $type,
+                'subtype' => $kind, 'currency' => $currency, 'bank_details' => '{}']);
+            $this->owner()->unprepared('ALTER TABLE accounts ENABLE TRIGGER accounts_foreign_money_like');
+        });
+
+        return $id;
+    }
 }

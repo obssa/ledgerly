@@ -39,6 +39,15 @@ final class JournalDraft
         return $copy;
     }
 
+    /** The same journal with each line passed through $fn (which keeps its account and its value). */
+    public function mapLines(callable $fn): self
+    {
+        $copy = new self($this->companyId, $this->date, $this->baseCurrency, $this->currency, $this->fxRate, $this->memo, $this->sourceType, $this->sourceId, $this->reference);
+        $copy->lines = array_values(array_map($fn, $this->lines));
+
+        return $copy;
+    }
+
     public function add(JournalLineDraft $line): self
     {
         if ($line->debit->currency !== $this->baseCurrency) {

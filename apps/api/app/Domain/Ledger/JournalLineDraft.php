@@ -46,6 +46,12 @@ final readonly class JournalLineDraft
         return new self($accountId, Money::zero($base->currency), $base, ($txn ?? $base)->negated(), $description, $contactId, $dimensions);
     }
 
+    /** The same line with no amount in the entry's currency: a change in value only (137). */
+    public function withoutForeignAmount(): self
+    {
+        return new self($this->accountId, $this->debit, $this->credit, Money::zero($this->amountTxn->currency), $this->description, $this->contactId, $this->dimensions);
+    }
+
     public function isDebit(): bool
     {
         return ! $this->debit->isZero();
