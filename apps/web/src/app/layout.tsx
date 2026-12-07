@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { ClosedSelects } from "@/components/ClosedSelects";
 import { DomGuard } from "@/components/DomGuard";
 import { FullText } from "@/components/FullText";
 import { AmountFormat } from "@/components/AmountFormat";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <DomGuard />
         {children}
         <SearchableSelects />
+        <ClosedSelects />
         <LiveValidation />
         <AmountFormat />
         <FullText />
