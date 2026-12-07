@@ -168,7 +168,8 @@ final class OneDoorBankingTest extends TestCase
     public function test_another_company_never_makes_or_places_this_companys_accounts(): void
     {
         $general = $this->postJson('/api/v1/accounts', ['code' => '1191', 'name' => 'Zemen current account', 'type' => 'asset'], $this->h)->assertCreated()->json('id');
-        $other = $this->companyWithRecords('other@example.test', 'Other Coffee');
+        $this->postJson('/api/v1/bank-accounts', ['name' => 'Only in Abyssinia Coffee', 'kind' => 'bank'], $this->h)->assertCreated();
+        $other = $this->companyWithRecords('other@example.test', 'Other Coffee');   // signed in as its owner from here
         $oh = ['X-Company-Id' => $other['company']];
         $this->postJson("/api/v1/accounts/{$general}/make-money-account", ['kind' => 'bank'], $oh)->assertNotFound();
         $theirs = $this->postJson('/api/v1/accounts', ['code' => '1191', 'name' => 'Their account', 'type' => 'asset'], $oh)->assertCreated()->json('id');
@@ -178,7 +179,6 @@ final class OneDoorBankingTest extends TestCase
         $this->assertNull($this->owner()->table('accounts')->where('id', $theirs)->value('subtype'));
         $this->assertSame(0, $this->owner()->table('audit_log')->where(['company_id' => $other['company'], 'subject_id' => $general])->count());
         // The bank-accounts import of the other company does not find this company's bank account as a main account.
-        $this->postJson('/api/v1/bank-accounts', ['name' => 'Only in Abyssinia Coffee', 'kind' => 'bank'], $this->h)->assertCreated();
         $this->postJson('/api/v1/imports/bank-accounts', ['csv' => "Name,Kind,Sub-account of\nPlanted,bank,Only in Abyssinia Coffee\n"], $oh)
             ->assertOk()->assertJsonPath('added', 0)->assertJsonPath('errors.0.row', 2);
         $this->assertSame(0, $this->owner()->table('accounts')->where('name', 'Planted')->count());
