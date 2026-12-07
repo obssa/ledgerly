@@ -24,7 +24,9 @@ Go to **Accounting › Chart of accounts**. The accounts are grouped in the orde
 | **Kind** | What the account is used for within its type, such as Fixed asset, Accrual, Sales or Cost of sales |
 | **Balance** | The balance today, shown the way people read it: a loan of ETB 5,000.00 reads 5,000.00, not -5,000.00 |
 
-If you use other currencies, two more columns show each account's **Currency** and its **Foreign balance**.
+If you use other currencies, **In its own currency** shows the balance of an account kept in another currency, with
+that currency (such as USD 2,500.00), and the **Balance** column names yours. See
+[Accounts kept in another currency](guide:accounting/currencies-and-revaluation#accounts-kept-in-another-currency).
 
 ![The chart of accounts, grouped by type, with codes, kinds and balances](shot:accounting-chart-of-accounts)
 
@@ -96,7 +98,8 @@ You need to be an accountant, owner or admin.
 6. Under a main account with a kind, the **Kind** field shows the kind the account takes. At the top level or under a
    General account, choose the **Kind**, or leave it **General**. The choices follow the type.
 7. For an asset or liability account, choose its **Currency** when your company works in more than one (turned on
-   in the **Currencies** card of **Settings › Accounting**). A loan in dollars or a deposit held abroad is kept in that currency. A sub-account
+   in the **Currencies** card of **Settings › Accounting**). A loan in dollars or a deposit held abroad is kept in that currency.
+   Only a bank, wallet, cash, loan, deposit or General account can be: a fixed asset, a prepayment or stock is kept in yours. A sub-account
    is always in the currency of the account it sits under, so the field shows that currency instead of a choice.
 8. Click **Add account**.
 
@@ -145,7 +148,8 @@ When you type in a list to search it, each account found keeps the accounts it s
 ## Open an account
 
 Click an account's name. The account page shows its **Type**, **Kind**, the account it sits **Under**, its
-**Currency** and its **Balance**. Click **Transactions on this account** to open its general ledger.
+**Currency** and its **Balance**. For an account kept in another currency, the balance shows both figures, each with
+its currency, such as USD 2,500.00 · ETB 321,125.00. Click **Transactions on this account** to open its general ledger.
 
 ![One account's page, with its type, kind, balance and the Edit account form](shot:accounting-account-detail)
 

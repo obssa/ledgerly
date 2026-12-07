@@ -4,6 +4,9 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { KIND_LABELS, naturalBalance, TYPE_LABELS } from "@/lib/chart";
 import { getBankAccounts, getChart, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { MoneyPair } from "@/components/MoneyPair";
+import { ClearRemainder } from "@/components/ClearRemainder";
+import { leftOver } from "@/lib/moneyPair";
 import { EditAccount, MakeMoneyAccount } from "../AccountForms";
 import { bankingFormLink, looksLikeBankAccount } from "@/lib/chart";
 
@@ -24,6 +27,9 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
   const canMakeMoney = general && Boolean(chart.can.banking);
   const banks = canMakeMoney ? (await getBankAccounts().catch(() => null))?.data ?? [] : [];
   const bankLike = general && looksLikeBankAccount(account.name, chart.bank_names);
+  // Kept in another currency (137): its balance in that currency and its value in the company's, each labelled.
+  const foreign = base && account.currency && account.currency !== base ? account.currency : null;
+  const left = foreign ? leftOver(account.type, account.kind, account.foreign_balance, account.balance) : null;
 
   return (
     <>
@@ -35,8 +41,17 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
           <div><dt className="text-muted">Kind</dt><dd>{account.kind ? (KIND_LABELS[account.kind] ?? account.kind) : "General"}</dd></div>
           <div><dt className="text-muted">Under</dt><dd>{under ? <Link href={`/accounts/${encodeURIComponent(under.id)}`} className="hover:underline">{under.code} {under.name}</Link> : "Top level"}</dd></div>
           {base && <div><dt className="text-muted">Currency</dt><dd>{account.currency ?? base}</dd></div>}
-          <div><dt className="text-muted">Balance</dt><dd className="num font-semibold">{formatAmount(naturalBalance(account.type, account.balance))}</dd></div>
+          {foreign && base ? (
+            <div className="col-span-2"><dt className="text-muted">Balance</dt>
+              <dd className="font-semibold"><MoneyPair amount={naturalBalance(account.type, account.foreign_balance ?? "0.00")} currency={foreign}
+                baseAmount={naturalBalance(account.type, account.balance)} base={base} /></dd></div>
+          ) : (
+            <div><dt className="text-muted">Balance{base ? ` (${base})` : ""}</dt><dd className="num font-semibold">{formatAmount(naturalBalance(account.type, account.balance))}</dd></div>
+          )}
         </dl>
+        {foreign && base && left && (chart.can.revalue
+          ? <div className="mt-3"><ClearRemainder accountId={account.id} currency={foreign} base={base} left={naturalBalance(account.type, account.balance)} /></div>
+          : <p className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px]">It holds no {foreign}, but {formatAmount(naturalBalance(account.type, account.balance))} {base} is left in its value. An owner or accountant can clear it to exchange gain or loss from this page.</p>)}
         {attention && (
           <div role="note" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px]">
             <p><strong>Needs attention:</strong> {attention.problem}</p>

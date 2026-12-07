@@ -7321,6 +7321,129 @@ BEGIN
   RAISE NOTICE 'PASS T180 a General asset with entries becomes a bank, wallet or cash account at the top of the chart, and nothing else changes';
 END $$;
 
+-- T181: an account kept in another currency is money, and its foreign balance holds only that currency (137). Bank,
+-- wallet, cash, loan, deposit and General asset and liability accounts may be kept in dollars; a fixed asset, contra
+-- asset, prepayment, stock, other kinds, income and expense accounts may not, added or changed. A line on a dollar
+-- account is in a dollar entry, or carries no foreign amount, or is the opening balances, or exactly undoes a line it
+-- reverses. Uses account a40 of company A for the other side; everything is rolled back.
+DO $$ DECLARE
+  bank   constant uuid := '00000000-0000-0000-0000-0000000c1811';
+  loan   constant uuid := '00000000-0000-0000-0000-0000000c1812';
+  dep    constant uuid := '00000000-0000-0000-0000-0000000c1813';
+  gen    constant uuid := '00000000-0000-0000-0000-0000000c1814';
+  owed   constant uuid := '00000000-0000-0000-0000-0000000c1815';
+  fa     constant uuid := '00000000-0000-0000-0000-0000000c1816';
+  other  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  e1     constant uuid := '00000000-0000-0000-0000-00000000e181';
+  e2     constant uuid := '00000000-0000-0000-0000-00000000e182';
+  e3     constant uuid := '00000000-0000-0000-0000-00000000e183';
+  e4     constant uuid := '00000000-0000-0000-0000-00000000e184';
+  e5     constant uuid := '00000000-0000-0000-0000-00000000e185';
+  k text;
+  n numeric;
+  c int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    -- Money-like accounts in dollars: accepted.
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, currency) VALUES
+      (bank, app_company_id(), '18101', 'Dashen dollars T181', 'asset', 'bank', 'USD'),
+      (loan, app_company_id(), '18102', 'Loan in dollars T181', 'liability', 'loan', 'USD'),
+      (dep, app_company_id(), '18103', 'Deposit in dollars T181', 'asset', 'deposit', 'USD'),
+      (gen, app_company_id(), '18104', 'Dollars held T181', 'asset', NULL, 'USD'),
+      (owed, app_company_id(), '18105', 'Dollars owed T181', 'liability', NULL, 'USD'),
+      (fa, app_company_id(), '18106', 'Equipment T181', 'asset', 'fixed_asset', NULL);
+    -- Every other kind, and income and expense: refused.
+    FOREACH k IN ARRAY ARRAY['fixed_asset', 'contra_asset', 'prepayment', 'inventory', 'tax_receivable'] LOOP
+      BEGIN
+        INSERT INTO accounts (company_id, code, name, type, subtype, currency) VALUES (app_company_id(), '18110', 'Kind ' || k || ' T181', 'asset', k, 'USD');
+        RAISE EXCEPTION 'FAIL T181a: a % account was kept in dollars', k;
+      EXCEPTION WHEN check_violation THEN NULL; END;
+    END LOOP;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, currency) VALUES (app_company_id(), '18111', 'Accrued T181', 'liability', 'accrual', 'USD');
+      RAISE EXCEPTION 'FAIL T181a: an accrual was kept in dollars';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, currency) VALUES (app_company_id(), '18112', 'Dollar sales T181', 'income', 'USD');
+      RAISE EXCEPTION 'FAIL T181b: an income account was kept in dollars';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, currency) VALUES (app_company_id(), '18113', 'Dollar costs T181', 'expense', 'USD');
+      RAISE EXCEPTION 'FAIL T181b: an expense account was kept in dollars';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- Changed into one: refused, by currency or by kind.
+    BEGIN
+      UPDATE accounts SET currency = 'USD' WHERE id = fa;
+      RAISE EXCEPTION 'FAIL T181c: a fixed asset account was put in dollars';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'prepayment' WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T181c: a dollar account became a prepayment';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- In the company's currency it is any kind; renamed or saved unchanged, a dollar account stays.
+    UPDATE accounts SET currency = 'ETB' WHERE id = fa;
+    UPDATE accounts SET name = 'Loan from the parent company T181', subtype = subtype, currency = currency WHERE id = loan;
+    SELECT name INTO k FROM accounts WHERE id = loan;
+    IF k <> 'Loan from the parent company T181' THEN RAISE EXCEPTION 'FAIL T181d: a dollar loan could not be renamed'; END IF;
+
+    -- A dollar entry on the dollar account: its amount is dollars.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type) VALUES (e1, app_company_id(), 91811, '2027-06-30', 'USD', 150, 'test');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e1, 1, bank, 1500, 0, 10), (app_company_id(), e1, 2, other, 0, 1500, -10);
+    -- A birr entry: a birr amount on a dollar account is refused; no foreign amount (a change in value) is accepted.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e2, app_company_id(), 91812, '2027-06-30', 'ETB', 'test');
+    BEGIN
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+        (app_company_id(), e2, 1, bank, 300, 0, 300);
+      RAISE EXCEPTION 'FAIL T181e: a birr amount went into a dollar balance';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+        (app_company_id(), e2, 1, loan, 0, 300, -300);
+      RAISE EXCEPTION 'FAIL T181e: a birr amount went into a dollar loan';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e2, 1, bank, 300, 0, 0), (app_company_id(), e2, 2, other, 0, 300, -300);
+    -- A euro entry: no euros on a dollar account; a euro amount on an account in the company's currency is as before.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type) VALUES (e3, app_company_id(), 91813, '2027-06-30', 'EUR', 160, 'test');
+    BEGIN
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+        (app_company_id(), e3, 1, gen, 1600, 0, 10);
+      RAISE EXCEPTION 'FAIL T181f: euros went into a dollar balance';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e3, 1, fa, 1600, 0, 10), (app_company_id(), e3, 2, other, 0, 1600, -10);
+    -- The opening balances: in birr, each dollar account with its own dollars.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e4, app_company_id(), 91814, '2027-06-30', 'ETB', 'opening');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e4, 1, dep, 750, 0, 5), (app_company_id(), e4, 2, other, 0, 750, -750);
+    -- Its reversal undoes the same dollars exactly; any other amount, or another account, is refused.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e5, app_company_id(), 91815, '2027-06-30', 'ETB', 'reversal', e4);
+    BEGIN
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+        (app_company_id(), e5, 1, dep, 0, 750, -4);
+      RAISE EXCEPTION 'FAIL T181g: a reversal took other dollars off than the line it reverses';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+        (app_company_id(), e5, 1, bank, 0, 750, -5);
+      RAISE EXCEPTION 'FAIL T181g: a reversal took dollars off an account its entry never touched';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e5, 1, dep, 0, 750, -5), (app_company_id(), e5, 2, other, 750, 0, 750);
+    SELECT coalesce(sum(amount_txn), 0) INTO n FROM journal_lines WHERE company_id = app_company_id() AND account_id IN (bank, dep);
+    IF n <> 10 THEN RAISE EXCEPTION 'FAIL T181h: the dollar balances hold % dollars, not 10', n; END IF;
+    -- Another company cannot change these accounts.
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
+    UPDATE accounts SET subtype = 'fixed_asset' WHERE id = gen;
+    GET DIAGNOSTICS c = ROW_COUNT;
+    IF c <> 0 THEN RAISE EXCEPTION 'FAIL T181i: another company changed this company''s account'; END IF;
+    RAISE SQLSTATE 'P0181';
+  EXCEPTION WHEN SQLSTATE 'P0181' THEN NULL; END;
+  RAISE NOTICE 'PASS T181 an account kept in another currency is money, and its foreign balance holds only that currency';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

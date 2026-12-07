@@ -11,6 +11,7 @@ import { headers } from "next/headers";
 import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type RecurringInvoice, type CashForecast, type Kpis, type ArAgeing, type BankAccount, type BankRegister, type StatementLines, type FiscalYear, type RevaluationPreview, type RevaluationRun, type CloseChecklist, type GeneralLedger, type PnlColumnsBy, type ProfitAndLossColumns, type JournalReport, type TrialBalanceRow, type JournalRequest, type RecurringJournal, type ReviewQueue, type TaxWorksheet, type TaxReturn, type TaxCalendar, type TaxRate, type BalanceSheet, type AuditLog, type ProfitByDimension, type DocumentAnalysis, type CashFlowStatement, type ChangesInEquity, type FinancialHealth, type Project, type ProjectDetail, type TimeEntry, type FixedAssetRegister, type FixedAssetDetail, type AdjustedTrialBalance, type JournalDetail, type JournalRow, type ChartAccount, type ChartRules, type CashCount, type ChequeRegister, type Reconciliation, type Reconciliations, type BinCard, type Item, type StockOnHand, type Warehouse, type Bill, type Expense, type WithholdingAdvice, type BillDetail, type Supplier, type Company, type CompanySettings, type Currencies, type Customer, type CustomerStatement, type DemoOptions, type Dimension, type Invoice, type InvoiceDetail, type QuoteDetail, type BackOrders, type PurchaseOrderDetail, type PurchaseOrderSummary, type GoodsReceipt, type GoodsReceiptSummary, type UnbilledGoods, type SalesReceipt, type DeliveryNote, type DeliveryNoteSummary, type UninvoicedGoods, type QuoteKind, type LandedCosts, type TaxDepreciationYear, type PostDatedCheques, type Attachment, type AttachmentKind, type QuoteSummary, type Numbering, type ContactStatements, type StatementsQuery, type PaymentTerm, type TaxMode, type FormContent, type Address, type OpeningBalances, type PaymentReceived, type ProfitAndLoss } from "./api";
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
+import { keptInBase } from "./moneyPair";
 import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
@@ -196,8 +197,9 @@ export async function getAssetOptions(): Promise<{ assetAccounts: Account[]; dep
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const [accounts, dimensions] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx)]);
-    const active = accounts.data.filter((a) => a.is_active);
+    const [accounts, dimensions, currencies] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx), ledgerly.currencies(ctx)]);
+    // 137: an asset is kept at its cost in the company's currency, so are its accounts.
+    const active = accounts.data.filter((a) => a.is_active && keptInBase(a, currencies.base_currency));
     const lists = {
       assetAccounts: active.filter((a) => a.type === "asset" && a.subtype === "fixed_asset"),
       depreciationAccounts: active.filter((a) => a.type === "asset" && a.subtype === "contra_asset" && a.system_key !== "doubtful_debts_allowance"),
@@ -435,7 +437,7 @@ export async function getJournalOptions(): Promise<{ accounts: Account[]; dimens
 }
 
 /** The chart of accounts with balances (archived accounts too, when asked). */
-export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean }; demo: boolean } & ChartRules> {
+export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean }; demo: boolean } & ChartRules> {
   await connection();
   if (isDemoMode()) return { data: [], kinds: {}, can: { manage: false }, demo: true };
   return { ...(await withApi((ctx) => ledgerly.chart(archived, ctx))), demo: false };
@@ -654,8 +656,9 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
       ledgerly.items({}, ctx), ledgerly.warehouses(ctx), ledgerly.paymentTerms(ctx),
     ]);
+    // 137: only accounts kept in the company's currency; a bill line on a foreign account would put birr into its foreign balance.
     const cost = accounts.data
-      .filter((a) => a.is_active && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
+      .filter((a) => a.is_active && keptInBase(a, currencies.base_currency) && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
       .map(accountLine);
     return {
       terms: terms.data,
@@ -1205,10 +1208,11 @@ export async function getItemAccounts(keep: (string | null | undefined)[] = []):
 }> {
   await connection();
   if (isDemoMode()) return { income: [], cost: [], above: [], canAdd: false };
-  const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
+  const [{ data }, currencies] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]));
   const listed = data.filter((a) => a.is_active || keep.includes(a.id));
   const income = listed.filter((a) => a.type === "income").map(accountLine);
-  const cost = listed.filter((a) => a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))).map(accountLine);
+  const cost = listed.filter((a) => (keptInBase(a, currencies.base_currency) || keep.includes(a.id))
+    && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? "")))).map(accountLine);
   return { income, cost, above: ancestorsOfLists([income, cost], data), canAdd: true };
 }
 
@@ -1265,7 +1269,8 @@ export async function getLeaseOptions(): Promise<{ liability: Choice[]; expense:
   await connection();
   if (isDemoMode()) return { liability: [], expense: [], fixedAsset: [], accumulated: [], banks: [], above: [], lessors: [] };
   const [{ data }, currencies, suppliers] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx), ledgerly.suppliers({}, ctx)]));
-  const live = data.filter((a) => a.is_active);
+  // 137: a lease is in the company's currency, and so are its accounts.
+  const live = data.filter((a) => a.is_active && keptInBase(a, currencies.base_currency));
   const pick = (f: (a: (typeof live)[number]) => boolean) => live.filter(f).map(accountLine);
   const lists = {
     liability: pick((a) => a.type === "liability" && !a.system_key), expense: pick((a) => a.type === "expense"),

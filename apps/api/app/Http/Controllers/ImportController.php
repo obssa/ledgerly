@@ -771,8 +771,9 @@ final class ImportController extends Controller
         // depreciation, not an allowance for doubtful debts), the depreciation expense.
         $assetCode = '';
         $standard = [
-            'asset_account' => fn () => Account::query()->where(['is_active' => true, 'subtype' => 'fixed_asset'])->orderBy('code')->first(['id', 'code']),
-            'depreciation_account' => fn (string $after) => Account::query()->where(['is_active' => true, 'subtype' => 'contra_asset'])->orderBy('code')->get(['id', 'code'])
+            // 137: in the company's currency, as the asset register asks.
+            'asset_account' => fn () => Account::query()->where(['is_active' => true, 'subtype' => 'fixed_asset'])->whereNull('currency')->orderBy('code')->first(['id', 'code']),
+            'depreciation_account' => fn (string $after) => Account::query()->where(['is_active' => true, 'subtype' => 'contra_asset'])->whereNull('currency')->orderBy('code')->get(['id', 'code'])
                 ->first(fn ($a) => strcmp(str_pad((string) $a->code, 12, '0', STR_PAD_LEFT), str_pad($after, 12, '0', STR_PAD_LEFT)) > 0),
             'expense_account' => fn () => Account::query()->where(['is_active' => true, 'type' => 'expense', 'subtype' => 'depreciation'])->orderBy('code')->first(['id', 'code']),
         ];

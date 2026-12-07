@@ -162,7 +162,8 @@ final class PurchaseRequisitionController extends Controller
             'contact_id' => ['nullable', 'uuid'],
             // For lines asked for before 132, which have none: what they are bought as.
             'account_id' => ['nullable', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
-                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment', 'inventory']))))],
+                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment', 'inventory'])))
+                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $this->current->get()->base_currency)))],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],
             'prices' => ['nullable', 'array', 'max:100'],
             'prices.*' => ['nullable', 'decimal:0,2', 'min:0'],
@@ -194,7 +195,9 @@ final class PurchaseRequisitionController extends Controller
             'lines.*.quantity' => ['required', 'decimal:0,2', 'gt:0'],
             'lines.*.unit_price' => ['required', 'decimal:0,2', 'min:0'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
-                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment']))))],
+                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
+                // 137: kept in the company's currency, never a foreign account
+                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $this->current->get()->base_currency)))],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.project_id' => $dimension('project'),
@@ -210,7 +213,7 @@ final class PurchaseRequisitionController extends Controller
             'reason.required' => 'Say what it is for.',
             'lines.required' => 'Add what is to be bought.',
             'lines.*.account_id.required' => 'Choose what it is bought as.',
-            'lines.*.account_id.exists' => 'Choose an expense account, or a fixed asset or prepayment account.',
+            'lines.*.account_id.exists' => "Choose an expense account, or a fixed asset or prepayment account, kept in {$this->current->get()->base_currency}.",
             'needed_by.after_or_equal' => 'Needed by is today or later.',
         ];
     }
@@ -218,8 +221,8 @@ final class PurchaseRequisitionController extends Controller
     /** Expense accounts, fixed assets and prepayments in use: what a purchase line may be. */
     private function purchaseAccounts(): \Illuminate\Database\Eloquent\Builder
     {
-        return Account::query()->where('is_active', true)->where(fn ($w) => $w->where('type', 'expense')
-            ->orWhere(fn ($a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])));
+        return \App\Domain\Ledger\ForeignAccounts::inBase(Account::query()->where('is_active', true)->where(fn ($w) => $w->where('type', 'expense')
+            ->orWhere(fn ($a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment']))), $this->current->get()->base_currency);
     }
 
     private function seesAll(): bool
@@ -255,8 +258,9 @@ final class PurchaseRequisitionController extends Controller
         $own = $r['requested_by'] === $request->user()->getKey();
         $m = $this->current->membership();
         $order = $r['status'] === 'approved' && (bool) $m?->can('bills.create');
-        $accounts = $order ? Account::query()->where('is_active', true)->where(fn ($w) => $w->where('type', 'expense')
-            ->orWhere(fn ($a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment', 'inventory'])))->orderBy('code')->get(['id', 'code', 'name', 'parent_id']) : null;
+        $accounts = $order ? \App\Domain\Ledger\ForeignAccounts::inBase(Account::query()->where('is_active', true)->where(fn ($w) => $w->where('type', 'expense')
+            ->orWhere(fn ($a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment', 'inventory']))), $this->current->get()->base_currency)
+            ->orderBy('code')->get(['id', 'code', 'name', 'parent_id']) : null;
 
         return [...$r, 'can' => [
             'edit' => $own && $r['status'] === 'draft',

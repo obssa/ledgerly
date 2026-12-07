@@ -8,8 +8,10 @@ import { CompareFilter } from "@/components/CompareFilter";
 import { asOfLabel, resolveRange } from "@/lib/periods";
 import { COMPARE_FIELDS, compareQuery, pickAsOfComparisons } from "@/lib/compare";
 import { formatDate } from "@/lib/dates";
-import { getTrialBalance, getReportAsOf, getReportDimensions } from "@/lib/data";
+import { getCompanySettings, getTrialBalance, getReportAsOf, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { MoneyPair } from "@/components/MoneyPair";
+import { trialForeign } from "@/lib/moneyPair";
 import { ExportLink } from "../ReportsNav";
 import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
@@ -36,7 +38,9 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
   const show = pickTbRows(q.rows);
   const codes = pickShowCodes(q.codes);
   const collapse = pickCollapse(q.collapse);
-  const results = await Promise.all(dates.map((d) => getTrialBalance(d, dims, show)));
+  const [results, settings] = await Promise.all([Promise.all(dates.map((d) => getTrialBalance(d, dims, show))), getCompanySettings().catch(() => null)]);
+  // The company's currency: the debit and credit columns name it, beside an account's balance in its own (137).
+  const base = settings?.base_currency;
   const rows = results[0];
   const all = results.every(Boolean) ? (results as NonNullable<(typeof results)[number]>[]) : null;
   const totals = (all ?? []).map((r) => trialTotals(r));
@@ -44,13 +48,12 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
   const parents = all ? parentCodes(trialBalanceTree(all)) : [];
   // Show foreign currency: an account kept in another currency, with that currency and its balance in it at the date.
   const fx = q.fx === "1";
-  const foreign = new Map((rows ?? []).filter((r) => r.currency).map((r) => [r.code, r]));
   const prefs = { calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" } as const;
   const compared = dates.length > 1;
   // Each account opens its ledger for the fiscal year up to this date.
   const from = resolveRange("this_fiscal_year", { ...at.ctx, today: asOf })?.from ?? asOf;
   const money = (v: string | null) => (v === null || v === "0.00" ? "" : formatAmount(v));
-  const left = (codes ? 1 : 0) + 1 + (fx ? 2 : 0);
+  const left = (codes ? 1 : 0) + 1 + (fx ? 1 : 0);
 
   // The page as it stands, for the file, the way back from a ledger, and the fold links.
   const options = { ...(show !== "all" ? { rows: show } : {}), ...(codes ? {} : { codes: "hide" }) };
@@ -99,14 +102,15 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
             <table className="tbl">
               <thead>
                 {compared && <tr><th colSpan={left} />{dates.map((d) => <th key={d} colSpan={2} scope="colgroup" className="!text-center">{formatDate(d, prefs)}</th>)}</tr>}
-                <tr>{codes && <th scope="col">Code</th>}<th scope="col">Account</th>{fx && <><th scope="col">Currency</th><th scope="col" className="!text-right">Foreign balance</th></>}{dates.map((d) => <Fragment key={d}><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></Fragment>)}</tr>
+                <tr>{codes && <th scope="col">Code</th>}<th scope="col">Account</th>{fx && <th scope="col" className="!text-right">Foreign balance</th>}{dates.map((d) => <Fragment key={d}><th scope="col" className="!text-right">{base ? `Debit (${base})` : "Debit"}</th><th scope="col" className="!text-right">{base ? `Credit (${base})` : "Credit"}</th></Fragment>)}</tr>
               </thead>
               <tbody>
                 {lines.length === 0 && <tr><td colSpan={left + 2 * dates.length} className="text-muted">{show === "all" ? "No accounts yet." : "Nothing posted yet."}</td></tr>}
                 {lines.map((l) => {
                   const total = l.kind === "total";
                   const own = !total && !l.folded;
-                  const f = own ? foreign.get(l.code) : undefined;
+                  // In the account's natural sign (a loan owed is positive), a folded or total line with its sub-accounts' (137).
+                  const f = fx && rows && base ? trialForeign(rows, l) : null;
                   return (
                     <tr key={`${l.kind}-${l.account_id}`} className={total || l.folded ? "font-semibold" : ""}>
                       {codes && <td className="num">{total ? "" : l.code}</td>}
@@ -123,7 +127,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
                           </span>
                         )}
                       </td>
-                      {fx && <><td className="text-[13px]">{f?.currency ?? ""}</td><td className="num text-right">{f ? formatAmount(f.foreign_balance ?? "0.00") : ""}</td></>}
+                      {fx && <td className="text-right">{f && base ? <MoneyPair amount={f.amount} currency={f.currency} base={base} /> : ""}</td>}
                       {l.values.map((v, i) => (
                         <td key={i} className={`num text-right ${total ? "border-t border-line" : ""}`}>{money(v) && <Link className="hover:underline" title={own ? "See the transactions" : "See the transactions, its sub-accounts' too"}
                           href={ledgerHref({ code: l.code, to: dates[Math.floor(i / 2)], dims, back, subs: !own })}>{money(v)}</Link>}</td>

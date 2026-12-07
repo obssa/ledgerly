@@ -47,8 +47,55 @@ Entering a second rate for the same currency and date corrects the first.
   beside your own currency.
 - **A payment takes the rate of its date.** If the rate moved between the invoice and the payment, the difference is a
   realised exchange gain or loss, posted to 4950 Foreign exchange gains and losses.
-- **A foreign bank or wallet account** keeps its balance in its own currency as well as yours. The chart of accounts
-  shows both, under **Currency** and **Foreign balance**.
+- **A foreign bank or wallet account** keeps its balance in its own currency as well as yours. See
+  [Accounts kept in another currency](guide:accounting/currencies-and-revaluation#accounts-kept-in-another-currency).
+
+## Accounts kept in another currency
+
+Only money can be kept in another currency: a bank, wallet or cash account, a loan, a deposit, or a General asset or
+liability (such as money lent to someone abroad). A fixed asset, a prepayment, stock and every income, expense and
+equity account are kept in your company's currency: a machine bought for dollars is kept at what it cost in birr on the
+day. Choosing another currency for any other kind of account is refused with the reason.
+
+Such an account has two balances: what it holds in its own currency, and what that is worth in yours at the rates it
+was booked at. Evenbooks shows them together, each with its currency, so one is never read as the other, for example
+**USD 10,000.00 · ETB 1,284,500.00**:
+
+| Where | What you see |
+| --- | --- |
+| The account's page | **Balance** with both figures |
+| **Chart of accounts** | **In its own currency** beside **Balance (ETB)** |
+| **Banking and cash** | Each balance with its currency, and **In ETB** beside it |
+| The register | Every line's **Rate** and **Amount (ETB)**, and at the foot both balances at the end of the period |
+| **General ledger** | **Debit (ETB)**, **Credit (ETB)** and **Balance (ETB)**, with the **Foreign amount** and **Foreign balance** in the account's currency |
+| **Trial balance**, **Balance sheet** | Tick **Show foreign currency** for a **Foreign balance** column. It is shown the way people read it (a dollar loan of USD 5,000.00 reads 5,000.00), and a main account folded into one line, or its total, includes its sub-accounts |
+
+Only amounts in the account's own currency change what it holds. A bill, an expense, a supplier credit, a purchase
+requisition and the fixed asset register offer only accounts kept in your company's currency, so birr is never booked
+as dollars. To move money in or out of a dollar account, use a transfer, a payment or a journal entry in dollars.
+
+A petty cash box kept in another currency has its float and top-up in that currency.
+
+> [!NOTE]
+> An account in another currency that is not money, set up before this rule, is listed under **Needs attention** on
+> the chart of accounts, with what to do. With no entries, open it and set its **Currency** to yours. With entries,
+> open a new account like it in your currency, move the balance across with a journal in its currency, and archive the
+> old one.
+
+### Clear the birr left over
+
+Dollars bought at one rate and spent at another leave a difference behind. When an account holds no more of its
+currency but still has a value in yours, its page and its register say so: "It holds no USD, but ETB 1,000.00 is left
+in its value." An account in that state cannot be archived.
+
+You need to be an accountant, owner or admin.
+
+1. Open the account (from **Chart of accounts**, or its register under **Banking and cash**).
+2. Under the note, check the **Date**. The account must hold none of its currency on that day.
+3. Click **Clear the ETB left over**.
+
+It posts one entry, **Exchange difference cleared**, moving the amount to 4950 Foreign exchange gains and losses. The
+account then shows nothing in either currency, and the step is recorded in the audit log.
 
 ## Revalue foreign balances at a month end
 
@@ -73,7 +120,8 @@ What is restated:
 
 | Kind | What it is |
 | --- | --- |
-| Bank or wallet | A bank or wallet account kept in a foreign currency |
+| Bank or wallet | A bank, wallet or cash account kept in a foreign currency |
+| Account | A loan, a deposit or a General asset or liability kept in a foreign currency |
 | Invoice, Credit note | A foreign customer document still open on the date |
 | Bill, Supplier credit | A foreign supplier document still open on the date |
 | Customer credit not yet applied | A foreign payment from a customer not yet set against an invoice |

@@ -200,14 +200,43 @@ final class SubAccounts
 
     /**
      * Accounts the chart should show the user: sub-accounts under a control account, sub-accounts out of line with their
-     * main account's kind (ones the one-time alignment could not change), and any deeper than four levels. Each with
-     * what is wrong and what to do.
+     * main account's kind (ones the one-time alignment could not change), any deeper than four levels, and (137) an
+     * account kept in another currency that is not money-like (a fixed asset in dollars, from before the rule). Each
+     * with what is wrong and what to do.
      *
      * @param Collection<int, Account> $accounts the company's active accounts
      * @param array<string, int> $depth account id => depth (0 at the top)
+     * @param ?string $base the company's currency, to list accounts kept in another one that may not be
      * @return list<array{id: string, code: string, name: string, problem: string, fix: string}>
      */
-    public static function needsAttention(Collection $accounts, array $depth): array
+    public static function needsAttention(Collection $accounts, array $depth, ?string $base = null): array
+    {
+        $out = self::outOfLineAttention($accounts, $depth);
+        if ($base === null) {
+            return $out;
+        }
+        $listed = array_flip(array_column($out, 'id'));
+        foreach ($accounts as $a) {
+            if ($a->currency === null || $a->currency === $base || ForeignAccounts::mayBeForeign($a->subtype) || isset($listed[$a->getKey()])) {
+                continue;
+            }
+            $kind = self::kindAccount($a->subtype);
+            $out[] = ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name,
+                'problem' => "Kept in {$a->currency}, but " . ($a->type === 'asset' || $a->type === 'liability' ? $kind : "an {$a->type} account")
+                    . " is kept in {$base}: its {$a->currency} balance means nothing (only bank, wallet, cash, loan, deposit and General accounts are kept in another currency).",
+                'fix' => "With no entries, open it and set Currency to {$base}. With entries, open a new account like it in {$base}, move the balance across "
+                    . "with a journal in {$a->currency} (this account on one line, the new one on the other), then archive this one."];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param Collection<int, Account> $accounts
+     * @param array<string, int> $depth
+     * @return list<array{id: string, code: string, name: string, problem: string, fix: string}>
+     */
+    private static function outOfLineAttention(Collection $accounts, array $depth): array
     {
         $byId = $accounts->keyBy(fn (Account $a) => $a->getKey());
         $out = [];

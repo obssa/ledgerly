@@ -89,11 +89,13 @@ final class ExpenseController extends Controller
             'lines.*.quantity' => ['required', 'decimal:0,2', 'gt:0'],
             'lines.*.unit_price' => ['required', 'decimal:0,2', 'gt:0'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
-                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment']))))],
+                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
+                // 137: kept in the company's currency, never a foreign account
+                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $this->current->get()->base_currency)))],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
-        ], ['lines.*.account_id.exists' => 'Choose an expense account, or a fixed asset or prepayment account.']);
+        ], ['lines.*.account_id.exists' => "Choose an expense account, or a fixed asset or prepayment account, kept in {$this->current->get()->base_currency}."]);
 
         // Loaded through the company-scoped model (CLAUDE.md rule 4); the account's currency is the expense's.
         $account = Account::query()->findOrFail($data['paid_from_account_id']);

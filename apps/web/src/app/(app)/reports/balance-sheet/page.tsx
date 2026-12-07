@@ -12,6 +12,8 @@ import { TB_ROWS, collapseParam, pickCollapse, pickShowCodes, pickTbRows, toggle
 import { formatDate } from "@/lib/dates";
 import { getBalanceSheet, getCompanySettings, getReportAsOf, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { MoneyPair } from "@/components/MoneyPair";
+import { sheetForeign } from "@/lib/moneyPair";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
@@ -46,7 +48,9 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
   const headers = [formatDate(asOf, { calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" }), ...cmp.dates.map((d) => d.label)];
   // Show foreign currency: beside an account kept in another currency, its balance in that currency.
   const fx = q.fx === "1";
-  const foreign = new Map((bs ? [...bs.sections.assets, ...bs.sections.liabilities, ...bs.sections.equity] : []).filter((r) => r.currency).map((r) => [r.code, r]));
+  // Each account with its parent, so a folded main account and a main account's total carry its sub-accounts' foreign balance too.
+  const foreign = bs?.accounts ?? (bs ? [...bs.sections.assets, ...bs.sections.liabilities, ...bs.sections.equity] : [])
+    .map((r) => ({ ...r, account_id: r.code, parent_id: null }));
   const params: Record<string, string | undefined> = { as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims,
     ...(show !== "all" ? { rows: show } : {}), ...(codes ? {} : { codes: "hide" }) };
   const lines = shown ? balanceSheetLines(shown, collapse) : [];
@@ -97,7 +101,7 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
             </div>
             <CompareTable lines={lines} headers={headers} diff={diff} codes={codes} foldHref={(key) => here(toggleCollapse(collapse, key, folds))}
               href={(l, i) => l.code ? ledgerHref({ code: l.code, to: i === 0 ? asOf : cmp.dates[i - 1]?.asOf, dims, back: here(collapse), subs: l.subs }) : null}
-              extra={fx ? { header: "Foreign balance", value: (l) => { const f = l.code && l.kind === "row" && !l.subs ? foreign.get(l.code) : undefined; return f ? `${f.currency} ${formatAmount(f.foreign_balance ?? "0.00")}` : ""; } } : undefined} />
+              extra={fx ? { header: "Foreign balance", value: (l) => { const f = sheetForeign(foreign, l); return f ? <MoneyPair amount={f.amount} currency={f.currency} base={cur} /> : ""; } } : undefined} />
             <ReportFooter currency={cur} />
           </Card>
         )}

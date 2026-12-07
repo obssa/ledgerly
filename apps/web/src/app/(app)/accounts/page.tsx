@@ -3,6 +3,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { byType, KIND_LABELS, naturalBalance } from "@/lib/chart";
 import { getChart, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { MoneyPair } from "@/components/MoneyPair";
 import { AddAccount } from "./AccountForms";
 
 export const metadata = { title: "Chart of accounts" };
@@ -49,8 +50,8 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
         <div role="note" className="mb-4 rounded-xl border border-line bg-warn-tint px-4 py-3 text-[14px]">
           <p className="font-semibold text-ink">Needs attention: {attention.length === 1 ? "1 account" : `${attention.length} accounts`}</p>
           <p className="mt-1 text-muted">
-            Each sits where the books cannot count it as its main account, or keeps a kind its main account does not have. Nothing is wrong
-            with the entries; put the account where it belongs.
+            Each sits where the books cannot count it as its main account, keeps a kind its main account does not have, or is kept in
+            another currency though it is not money. Nothing is wrong with the entries; put the account right as shown.
           </p>
           <ul className="mt-2 grid gap-2">
             {attention.map((item) => (
@@ -68,7 +69,7 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
           <h2 className="px-3 pt-2 text-[15px] font-bold">{group.label}</h2>
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th scope="col">Code</th><th scope="col">Account</th><th scope="col">Kind</th>{foreign && <><th scope="col">Currency</th><th scope="col" className="!text-right">Foreign balance</th></>}<th scope="col" className="!text-right">{foreign && base ? `Balance (${base})` : "Balance"}</th></tr></thead>
+              <thead><tr><th scope="col">Code</th><th scope="col">Account</th><th scope="col">Kind</th>{foreign && <th scope="col" className="!text-right">In its own currency</th>}<th scope="col" className="!text-right">{foreign && base ? `Balance (${base})` : "Balance"}</th></tr></thead>
               <tbody>
                 {group.accounts.map((a) => (
                   <tr key={a.id} className={a.is_active ? "" : "text-muted"}>
@@ -79,8 +80,10 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
                       {!a.is_active && <span className="ml-2"><Pill>Archived</Pill></span>}
                     </td>
                     <td className="text-[13px] text-muted">{a.kind ? (KIND_LABELS[a.kind] ?? a.kind) : "—"}</td>
-                    {foreign && <><td className="text-[13px]">{a.currency ?? base ?? ""}</td>
-                      <td className="num text-right">{a.foreign_balance !== undefined && a.has_entries ? formatAmount(naturalBalance(a.type, a.foreign_balance)) : ""}</td></>}
+                    {/* An account kept in another currency (137): its balance in that currency, named, beside its value in the company's. */}
+                    {foreign && <td className="text-right">{a.currency && base && a.currency !== base
+                      ? (a.has_entries ? <MoneyPair amount={naturalBalance(a.type, a.foreign_balance ?? "0.00")} currency={a.currency} base={base} /> : <span className="text-[13px] text-muted">{a.currency}</span>)
+                      : ""}</td>}
                     <td className="num text-right">{a.has_entries ? formatAmount(naturalBalance(a.type, a.balance)) : ""}</td>
                   </tr>
                 ))}

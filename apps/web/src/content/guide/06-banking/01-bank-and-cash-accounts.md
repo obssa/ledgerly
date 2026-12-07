@@ -38,7 +38,7 @@ Go to **Banking › Bank and cash**. The page, **Banking and cash**, opens on th
 | **Account** | Its name. Click it to open the account. |
 | **Kind** | **Bank**, **Mobile money**, **Cash** or **Not yet banked**. |
 | **Where** | The bank and account number, or the wallet provider and number. |
-| **Balance** | The balance in the account's own currency. |
+| **Balance** | The balance in the account's own currency, with that currency once you hold more than one. |
 | **In ETB** | Shown when you hold accounts in more than one currency: each balance in birr, with **Cash and bank held, in ETB** at the foot. |
 
 **Not yet banked** is the **Undeposited funds** account: cash and cheques you have received but not yet taken to the
@@ -135,7 +135,10 @@ The **Register** opens for the last 90 days; choose another period at the top. I
 the balance before the period. Each line shows its **Date**, **Type** (payment, expense, transfer and so on), **No.**,
 **What**, **Who**, **In**, **Out** and the running **Balance**. It ends with **Balance at** the last day.
 
-For an account in another currency, two more columns show each line's **Rate** and the **Amount** in birr.
+For an account in another currency, two more columns show each line's **Rate** and the **Amount** in birr, and the
+foot shows both balances at the end of the period, such as USD 1,200.00 · ETB 154,140.00. When it holds no dollars
+but some birr is left in its value, see
+[Clear the birr left over](guide:accounting/currencies-and-revaluation#clear-the-birr-left-over).
 
 ![The register of the bank account, with money in and out and the running balance](shot:banking-register)
 

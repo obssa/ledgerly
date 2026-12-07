@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Revaluation;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
@@ -57,6 +58,31 @@ final class RevaluationController extends Controller
         $this->audit->record($this->current->id(), 'revalued', 'fx_revaluation', $result['id'], null,
             ['as_of' => $data['as_of'], 'rates' => $result['rates'], 'net' => $result['net'], 'entry' => $result['entry']['number'], 'reversal' => $result['reversal']['number']],
             userId: $request->user()->getKey());
+
+        return response()->json($result, 201);
+    }
+
+    /**
+     * "Clear the birr left over": an account kept in another currency whose own balance is nil, with a value left in the
+     * company's currency, is cleared to exchange gain or loss on the date (today unless given), audited (137).
+     */
+    public function clearRemainder(Request $request, Account $account): JsonResponse
+    {
+        $this->authorizeCompany('accounting.revalue');
+        $data = $request->validate(['date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()]],
+            ['date.before_or_equal' => 'Clear it on today or an earlier day.']);
+        $date = $data['date'] ?? $this->current->today();
+        $userId = $request->user()->getKey();
+        $result = DB::transaction(function () use ($account, $date, $userId) {
+            $result = $this->revaluation->clearRemainder($this->current->get(), $account, $date, $userId);
+            $this->audit->record($this->current->id(), 'foreign_remainder_cleared',
+                in_array($account->subtype, BankAccountController::KINDS, true) ? 'bank_account' : 'account', $account->getKey(),
+                ['currency' => $account->currency, 'left_over' => $result['cleared'], 'in' => $result['currency']],
+                ['currency' => $account->currency, 'left_over' => '0.00', 'in' => $result['currency'], 'date' => $date, 'journal_entry' => $result['entry']['number']],
+                userId: $userId);
+
+            return $result;
+        });
 
         return response()->json($result, 201);
     }

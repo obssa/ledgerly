@@ -265,7 +265,7 @@ export interface BankAccount {
   parent_id?: string | null;
   /** The code a new sub-account under it takes (1100: 11001), in the list. */
   next_sub_code?: string | null;
-  can?: { manage: boolean; transfer: boolean; deposit: boolean };
+  can?: { manage: boolean; transfer: boolean; deposit: boolean; revalue?: boolean };
 }
 
 /** A bank deposit in the list (131): as it stands; an edited one shows its latest version. */
@@ -384,6 +384,10 @@ export interface BankRegister {
   /** A foreign account: the company's currency and the balance brought forward in it. */
   base_currency?: string;
   opening_base?: string;
+  /** A foreign account: its balance in the company's currency at the end of the period, beside the closing in its own. */
+  closing_base?: string;
+  /** What the user may do here: clear the value left over at a nil foreign balance (revalue). */
+  can?: { manage: boolean; transfer: boolean; deposit: boolean; revalue?: boolean };
 }
 
 /** Module 5: one line of a bank, wallet or cash statement, and how it is explained in the books. */
@@ -2200,7 +2204,7 @@ export const ledgerly = {
   reverseJournal: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   chart: (archived: boolean, ctx: RequestOptions) =>
-    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
+    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
   addAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>("accounts", { ...ctx, method: "POST", body }),
   industryTemplates: (ctx: RequestOptions) => api<IndustryTemplates>("chart/industries", ctx),
   standardChart: (ctx: RequestOptions) => api<StandardChart>("chart/standard", ctx),
@@ -2211,6 +2215,9 @@ export const ledgerly = {
   /** 136: a General asset opened in the chart for money in a bank, wallet or cash box becomes one, with its entries (banking.manage). */
   makeMoneyAccount: (id: string, body: { kind: string; parent_id?: string }, ctx: RequestOptions) =>
     api<BankAccount>(`accounts/${encodeURIComponent(id)}/make-money-account`, { ...ctx, method: "POST", body }),
+  /** 137: an account kept in another currency holding none of it: what is left of its value in the company's currency is cleared to exchange gain or loss (accounting.revalue). */
+  clearRemainder: (id: string, body: { date?: string }, ctx: RequestOptions) =>
+    api<{ entry: { id: string; number: number }; cleared: string; currency: string }>(`accounts/${encodeURIComponent(id)}/clear-remainder`, { ...ctx, method: "POST", body }),
   openingBalances: (ctx: RequestOptions) => api<OpeningBalances>("opening-balances", ctx),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),

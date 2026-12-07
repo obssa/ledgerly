@@ -41,6 +41,7 @@ final class PostingService
             }
 
             $this->assertAccountsUsable($draft);
+            $this->assertForeignAmounts($draft);
             // A reconciled period is locked per account (028): the database refuses it too; this says it plainly.
             $accountIds = array_values(array_unique(array_map(fn (JournalLineDraft $l) => $l->accountId, $draft->lines())));
             $reconciled = DB::table('reconciliations as r')->join('accounts as a', 'a.id', '=', 'r.account_id')
@@ -221,6 +222,25 @@ final class PostingService
 
         if ($found !== count($ids)) {
             throw new LedgerException('One or more accounts are inactive or belong to another company.');
+        }
+    }
+
+    /**
+     * 137: a line on an account kept in another currency carries an amount in that currency, or none. The database
+     * refuses the rest too; this says it plainly. The opening balances carry each account's own amount, and a reversal
+     * mirrors its entry (the database checks both).
+     */
+    private function assertForeignAmounts(JournalDraft $draft): void
+    {
+        if ($draft->sourceType === 'reversal' || ($draft->sourceType === 'opening' && $draft->currency === $draft->baseCurrency)) {
+            return;
+        }
+        $ids = array_map(fn (JournalLineDraft $l) => $l->accountId, array_filter($draft->lines(), fn (JournalLineDraft $l) => ! $l->amountTxn->isZero()));
+        foreach (ForeignAccounts::among($draft->companyId, $draft->baseCurrency, $ids) as $a) {
+            if ($a->currency !== $draft->currency) {
+                throw new LedgerException("{$a->code} {$a->name} is kept in {$a->currency}: an entry in {$draft->currency} cannot change its {$a->currency} balance. "
+                    . "Choose an account in {$draft->baseCurrency}, or make the entry in {$a->currency}.");
+            }
         }
     }
 

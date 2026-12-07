@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
+use App\Domain\Ledger\ForeignAccounts;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\SubAccounts;
 use App\Domain\Tenancy\Support\CountryPack;
@@ -69,12 +70,14 @@ final class ChartController extends Controller
             'kind_notes' => SubAccounts::NOTES,
             'no_sub_accounts' => $active->map(fn (Account $a) => ['id' => $a->getKey(), 'reason' => SubAccounts::refusal($a)])
                 ->filter(fn (array $r) => $r['reason'] !== null)->values(),
-            'needs_attention' => SubAccounts::needsAttention($active, $ordered->mapWithKeys(fn (array $r) => [$r['account']->getKey() => $r['depth']])->all()),
+            'needs_attention' => SubAccounts::needsAttention($active, $ordered->mapWithKeys(fn (array $r) => [$r['account']->getKey() => $r['depth']])->all(), $base),
             'chart_start' => $this->chartStart(),
             // The country's banks and wallets: a top-level General asset so named is offered to Banking (BankLikeName).
             'bank_names' => CountryPack::load($this->current->get()->country_code)->bankNames,
             'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart'),
-                'banking' => (bool) $this->current->membership()?->can('banking.manage')],
+                'banking' => (bool) $this->current->membership()?->can('banking.manage'),
+                // Clear the birr left over on an account kept in another currency (137), as a revaluation is posted.
+                'revalue' => (bool) $this->current->membership()?->can('accounting.revalue')],
         ]);
     }
 
@@ -237,6 +240,7 @@ final class ChartController extends Controller
             $this->assertKind($data['type'], $kind);
         }
         $currency = $this->currency($data['currency'] ?? null, $data['type'], $parent);
+        $this->assertForeignKind($kind, $currency);
 
         $account = $this->saving(fn () => Account::query()->create([
             'code' => $data['code'], 'name' => trim($data['name']), 'type' => $data['type'], 'subtype' => $kind,
@@ -319,6 +323,12 @@ final class ChartController extends Controller
             $data['currency'] = $this->currency($currencyChanges ? ($data['currency'] ?? $base) : $was, $account->type, $parent, $currencyChanges);
         } else {
             unset($data['currency']);
+        }
+        // 137: an account kept in another currency is a money-like one; given a kind or a currency, it stays so.
+        $kindAfter = array_key_exists('kind', $data) ? $data['kind'] : $account->subtype;
+        $currencyAfter = array_key_exists('currency', $data) ? $data['currency'] : $account->currency;
+        if ($kindAfter !== $account->subtype || ($currencyAfter ?? $base) !== $was) {
+            $this->assertForeignKind($kindAfter, $currencyAfter);
         }
         if (array_key_exists('is_active', $data) && ! $data['is_active'] && $account->system_key !== null) {
             throw ValidationException::withMessages(['is_active' => ["{$account->name} is a system account: it stays active."]]);
@@ -521,6 +531,15 @@ final class ChartController extends Controller
         }
 
         return $currency;
+    }
+
+    /** 137: only bank, wallet, cash, loan, deposit and General accounts are kept in another currency ($currency as stored). */
+    private function assertForeignKind(?string $kind, ?string $currency): void
+    {
+        $base = (string) $this->current->get()->base_currency;
+        if ($currency !== null && $currency !== $base && ! ForeignAccounts::mayBeForeign($kind)) {
+            throw ValidationException::withMessages(['currency' => [ForeignAccounts::refusal($kind, $base)]]);
+        }
     }
 
     /** A chart rule the database checks (031), answered as a 422 instead of a server error. */

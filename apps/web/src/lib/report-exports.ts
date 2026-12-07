@@ -18,6 +18,7 @@ import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, ageRows, bucke
 import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
+import { sheetForeign, trialForeign } from "./moneyPair";
 
 /** The Filter as the page had it: a class and a location (the export route checks each is an id). */
 const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.class_id ? { class_id: p.class_id } : {}), ...(p.location_id ? { location_id: p.location_id } : {}) });
@@ -145,9 +146,11 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const diff = pickDiff(p.cq ?? {}, p.cq?.pct === "1" ? "pct" : "none");
       // The accounts the page listed (Rows), in their groups, folded as on the page, with or without codes.
       const results = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => ledgerly.balanceSheet(d, ctx, dimsOf(p), pickTbRows(p.rows))));
-      // Show foreign currency: an account kept in another currency, its balance in that currency (on its own line, not a total).
-      const foreign = new Map([...results[0].sections.assets, ...results[0].sections.liabilities, ...results[0].sections.equity].filter((r) => r.currency).map((r) => [r.code, r]));
-      const fx = p.cq?.fx === "1" ? { header: "Foreign balance", value: (l: Line) => { const f = l.code && l.kind === "row" && !l.subs ? foreign.get(l.code) : undefined; return f ? `${f.currency} ${f.foreign_balance}` : ""; } } : undefined;
+      // Show foreign currency: an account kept in another currency, its balance in that currency; a folded main account and
+      // a main account's total, its sub-accounts' with it (137), as on screen.
+      const foreign = results[0].accounts ?? [...results[0].sections.assets, ...results[0].sections.liabilities, ...results[0].sections.equity]
+        .map((r) => ({ ...r, account_id: r.code, parent_id: null }));
+      const fx = p.cq?.fx === "1" ? { header: "Foreign balance", value: (l: Line) => { const f = sheetForeign(foreign, l); return f ? `${f.currency} ${f.amount}` : ""; } } : undefined;
       return { title: "balance-sheet", rows: lineCells(balanceSheetLines(results, pickCollapse(p.collapse)), [day(p, asOf), ...cmp.dates.map((d) => d.label)], diff, fx, "Account", pickShowCodes(p.codes)) };
     }
     case "trial-balance": {
@@ -160,12 +163,12 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const compared = dates.length > 1;
       const fx = p.cq?.fx === "1";
       const codes = pickShowCodes(p.codes);
-      const foreign = new Map(results[0].filter((r) => r.currency).map((r) => [r.code, r]));
-      const own = (l: { kind: string; folded: boolean; code: string }) => (l.kind === "account" && !l.folded ? foreign.get(l.code) : undefined);
+      // An account's balance in its own currency, in its natural sign; a folded or total line with its sub-accounts' (137).
+      const own = (l: { kind: "account" | "total"; folded: boolean; account_id: string }) => trialForeign(results[0], l);
       return { title: "trial-balance", rows: [[...(codes ? ["Code"] : []), "Account", ...(fx ? ["Currency", "Foreign balance"] : []),
         ...dates.flatMap((d) => (compared ? [`Debit ${day(p, d)}`, `Credit ${day(p, d)}`] : ["Debit", "Credit"]))],
         ...trialBalanceTree(results, pickCollapse(p.collapse)).map((l) => [...(codes ? [l.kind === "total" ? null : l.code] : []), `${"    ".repeat(l.depth)}${l.name}`,
-          ...(fx ? [own(l)?.currency ?? null, own(l)?.foreign_balance ?? null] : []), ...l.values]),
+          ...(fx ? [own(l)?.currency ?? null, own(l)?.amount ?? null] : []), ...l.values]),
         [...(codes ? [""] : []), "Total", ...(fx ? [null, null] : []), ...results.flatMap((r) => { const t = trialTotals(r); return [t.debit, t.credit]; })]] };
     }
     case "general-ledger": {
@@ -176,7 +179,9 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const q = { cols: p.cols };
       const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_DEFAULTS), gl.accounts.flatMap((a) => a.lines).map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
       const value = (v: string | null, c: GlColumn): Cell => (v === "" ? null : c === "type" && v ? typeLabel(v) : v);
-      const rows: Cell[][] = [["Account code", "Account", ...cols.map((c) => GL_COLUMNS.find((d) => d.key === c)!.label)]];
+      // The amounts in the company's currency say so, beside a foreign account's own (137).
+      const inBase = new Set<GlColumn>(["debit", "credit", "amount", "balance"]);
+      const rows: Cell[][] = [["Account code", "Account", ...cols.map((c) => { const label = GL_COLUMNS.find((d) => d.key === c)!.label; return inBase.has(c) ? `${label} (${gl.currency})` : label; })]];
       for (const a of gl.accounts) {
         rows.push([a.code, a.name, ...cols.map((c, i) => (c === "balance" ? a.opening : i === 0 ? `Brought forward at ${day(p, gl.from)}` : null))]);
         for (const l of a.lines) {

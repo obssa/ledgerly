@@ -103,10 +103,12 @@ final class LeaseController extends Controller
                 'depreciation_expense_account_id' => ['expense', null, 'an expense account']]
             : ['expense_account_id' => ['expense', null, 'an expense account']];
         foreach ($kinds as $field => [$type, $subtype, $what]) {
+            // 137: in the company's currency, as the lease is: a lease liability in dollars would take birr into its dollar balance.
+            $base = $this->current->get()->base_currency;
             $ok = DB::table('accounts')->where(['company_id' => $companyId, 'id' => $data[$field], 'type' => $type, 'is_active' => true])
-                ->when($subtype, fn ($q, $v) => $q->where('subtype', $v))->exists();
+                ->when($subtype, fn ($q, $v) => $q->where('subtype', $v))->where(fn ($c) => $c->whereNull('currency')->orWhere('currency', $base))->exists();
             if (! $ok) {
-                throw ValidationException::withMessages([$field => ["Choose {$what}."]]);
+                throw ValidationException::withMessages([$field => ["Choose {$what} kept in {$base}."]]);
             }
         }
         try {

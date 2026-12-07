@@ -280,6 +280,8 @@ Route::prefix('v1')->group(function () {
             Route::get('revaluations', [RevaluationController::class, 'index']);
             Route::get('revaluations/preview', [RevaluationController::class, 'preview']);
             Route::post('revaluations', [RevaluationController::class, 'store']);
+            // 137: the value left in the company's currency at a nil foreign balance, to exchange gain or loss (accounting.revalue).
+            Route::post('accounts/{account}/clear-remainder', [RevaluationController::class, 'clearRemainder']);
             Route::get('journal-requests/{journalRequest}', [JournalRequestController::class, 'show'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/approve', [JournalRequestController::class, 'approve'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/reject', [JournalRequestController::class, 'reject'])->whereUuid('journalRequest');
