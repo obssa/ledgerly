@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Ledger\Currency;
+use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Sales\Actions\ApproveInvoice;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
@@ -21,6 +22,9 @@ use Illuminate\Validation\ValidationException;
  * Module 3, expenses paid on the spot: fuel, utilities, small purchases paid by cash, card, bank or wallet. Recorded
  * and posted in one step (Dr cost and input VAT, Cr the account paid from), with the company's own number (EXP-) and
  * the receipt's number as the reference. A mistake is voided (the entry is reversed) and entered again.
+ *
+ * Save as draft (E1): intent=draft keeps it unposted, as a bill draft is; it is changed (update) and posted later
+ * (post), or voided. A draft touches no ledger. Posted, it is not changed here: it is voided and entered again.
  */
 final class ExpenseController extends Controller
 {
@@ -32,9 +36,17 @@ final class ExpenseController extends Controller
 
     private function present(Document $expense, int $status = 200): JsonResponse
     {
+        $membership = $this->current->membership();
+        $draft = $expense->isEditable();
+
         return response()->json([
             ...$expense->toArray(),
-            'can' => ['void' => (bool) $this->current->membership()?->can('transactions.edit')],
+            'can' => [
+                'void' => $expense->status !== 'void' && (bool) $membership?->can('transactions.edit'),
+                // A draft is changed and posted by whoever may record expenses (posting it is what recording did).
+                'edit' => $draft && (bool) $membership?->can('expenses.create'),
+                'post' => $draft && (bool) $membership?->can('expenses.create'),
+            ],
         ], $status);
     }
 
@@ -42,11 +54,12 @@ final class ExpenseController extends Controller
     {
         $this->authorizeCompany('expenses.view');
         $range = $this->dateRange($request);
-        $q = $request->validate(['contact_id' => ['nullable', 'uuid']]);
+        $q = $request->validate(['contact_id' => ['nullable', 'uuid'], 'status' => ['nullable', 'in:draft,posted,paid,void']]);
 
         return response()->json(Document::query()->where('type', 'expense')
             ->with(['contact:id,name', 'paidFrom:id,code,name'])
             ->when($q['contact_id'] ?? null, fn ($b, $id) => $b->where('contact_id', $id))
+            ->when($q['status'] ?? null, fn ($b, $status) => $b->where('status', $status))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
             ->orderByDesc('issue_date')->orderByDesc('created_at')
             ->cursorPaginate(50));
@@ -67,11 +80,75 @@ final class ExpenseController extends Controller
         return response()->json($history->document($expense));
     }
 
-    /** Saves and posts at once: the money has already been spent. */
+    /** Saves and posts at once (the money has already been spent), or saves a draft with intent=draft. */
     public function store(Request $request, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
     {
         $this->authorizeCompany('expenses.create');
+        $data = $this->validated($request);
+
+        $userId = $request->user()->getKey();
+        $draft = $save->handle($data, null, $userId, newType: 'expense');
+        $saved = ($data['intent'] ?? 'post') === 'draft' ? $draft : $approve->handle($draft, $userId);
+
+        return $this->present($saved->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']), 201);
+    }
+
+    /**
+     * A draft changed (with the lock_version it was read at), and posted too with intent=post. A posted or void expense
+     * is never saved back as a draft: it is voided and entered again.
+     */
+    public function update(Request $request, Document $expense, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
+    {
+        $this->authorizeCompany('expenses.create');
+        if (! $expense->isEditable()) {
+            throw new LedgerException("Expense {$expense->number} is {$expense->status}: it is not changed. Void it and record it again.");
+        }
+        $data = $this->validated($request, draft: true);
+
+        $userId = $request->user()->getKey();
+        $saved = $save->handle($data, $expense, $userId);
+        if (($data['intent'] ?? 'draft') === 'post') {
+            $saved = $approve->handle($saved, $userId);
+        }
+
+        return $this->present($saved->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
+    }
+
+    /** Post a draft: the entry is made as recording it would have made it, and it keeps the number it was saved with. */
+    public function post(Request $request, Document $expense, ApproveInvoice $approve): JsonResponse
+    {
+        $this->authorizeCompany('expenses.create');
+        $version = $request->validate(['lock_version' => ['nullable', 'integer', 'min:1']])['lock_version'] ?? null;
+        if ($expense->isEditable() && ! $expense->lines()->exists()) {
+            throw ValidationException::withMessages(['lines' => ['Add what was paid for before posting the expense.']]);
+        }
+
+        return $this->present($approve->handle($expense, $request->user()->getKey(), $version === null ? null : (int) $version)
+            ->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
+    }
+
+    /** Void a recorded expense: its entry is reversed, the number is kept, the reason is audited. A draft is voided as it is. */
+    public function void(Request $request, Document $expense, InvoiceWorkflow $workflow): JsonResponse
+    {
+        $this->authorizeCompany('transactions.edit');
+        $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
+
+        return $this->present($workflow->void($expense, $reason, $request->user()->getKey(), $this->current->membership()));
+    }
+
+    /**
+     * The expense as sent, checked: a supplier, one of the company's money accounts in the expense's currency or the
+     * company's, cost lines kept in the company's currency. A draft is checked the same way, so posting it later
+     * needs nothing more. intent: draft or post (store: post when not sent; update: draft when not sent).
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, bool $draft = false): array
+    {
+        $base = $this->current->get()->base_currency;
         $data = $request->validate([
+            'intent' => ['nullable', Rule::in(['draft', 'post'])],
+            'lock_version' => ['nullable', 'integer', 'min:1'],
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where('is_vendor', true)],
             'paid_from_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')
                 ->where(fn (Builder $q) => $q->where('is_active', true)->whereIn('subtype', ['bank', 'cash', 'mobile_money']))],
@@ -91,33 +168,22 @@ final class ExpenseController extends Controller
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
                 ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
                 // 137: kept in the company's currency, never a foreign account
-                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $this->current->get()->base_currency)))],
+                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $base)))],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
-        ], ['lines.*.account_id.exists' => "Choose an expense account, or a fixed asset or prepayment account, kept in {$this->current->get()->base_currency}."]);
+        ], ['lines.*.account_id.exists' => "Choose an expense account, or a fixed asset or prepayment account, kept in {$base}."]);
+        $data['intent'] ??= $draft ? 'draft' : 'post';
 
         // Loaded through the company-scoped model (CLAUDE.md rule 4); the account's currency is the expense's.
         $account = Account::query()->findOrFail($data['paid_from_account_id']);
         // In its currency or the company's: a dollar expense through a birr account moves the total at
         // the expense's rate in birr.
-        $held = $account->currency ?? $this->current->get()->base_currency;
-        if ($held !== $data['currency'] && $held !== $this->current->get()->base_currency) {
-            throw ValidationException::withMessages(['paid_from_account_id' => ["{$account->name} is kept in {$held}: a {$data['currency']} expense goes through an account in {$data['currency']} or in {$this->current->get()->base_currency}."]]);
+        $held = $account->currency ?? $base;
+        if ($held !== $data['currency'] && $held !== $base) {
+            throw ValidationException::withMessages(['paid_from_account_id' => ["{$account->name} is kept in {$held}: a {$data['currency']} expense goes through an account in {$data['currency']} or in {$base}."]]);
         }
 
-        $userId = $request->user()->getKey();
-        $draft = $save->handle($data, null, $userId, newType: 'expense');
-
-        return $this->present($approve->handle($draft, $userId)->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']), 201);
-    }
-
-    /** Void a recorded expense: its entry is reversed, the number is kept, the reason is audited. */
-    public function void(Request $request, Document $expense, InvoiceWorkflow $workflow): JsonResponse
-    {
-        $this->authorizeCompany('transactions.edit');
-        $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
-
-        return $this->present($workflow->void($expense, $reason, $request->user()->getKey(), $this->current->membership()));
+        return $data;
     }
 }

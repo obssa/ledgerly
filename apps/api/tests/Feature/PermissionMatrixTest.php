@@ -323,6 +323,8 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/delivery-notes/{deliveryNote}/void' => 'inventory.deliver',
         'POST api/v1/sales-receipts' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}' => 'invoices.view',
+        'PUT api/v1/sales-receipts/{salesReceipt}' => 'invoices.create',   // a draft, as here; payments.receive too, as recording one
+        'POST api/v1/sales-receipts/{salesReceipt}/post' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}/history' => 'invoices.view',
         'POST api/v1/sales-receipts/{salesReceipt}/void' => 'transactions.edit',
         'GET api/v1/goods-receipts' => 'bills.view',
@@ -351,6 +353,8 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/expenses' => 'expenses.view',
         'POST api/v1/expenses' => 'expenses.create',
         'GET api/v1/expenses/{expense}' => 'expenses.view',
+        'PUT api/v1/expenses/{expense}' => 'expenses.create',   // the fixture's is posted: refused in words (422) once allowed
+        'POST api/v1/expenses/{expense}/post' => 'expenses.create',
         'GET api/v1/expenses/{expense}/history' => 'expenses.view',
         'POST api/v1/expenses/{expense}/void' => 'transactions.edit',
         'GET api/v1/payments-made' => 'payments.view',
