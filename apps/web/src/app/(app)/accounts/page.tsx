@@ -50,8 +50,8 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
         <div role="note" className="mb-4 rounded-xl border border-line bg-warn-tint px-4 py-3 text-[14px]">
           <p className="font-semibold text-ink">Needs attention: {attention.length === 1 ? "1 account" : `${attention.length} accounts`}</p>
           <p className="mt-1 text-muted">
-            Each sits where the books cannot count it as its main account, or keeps a kind its main account does not have. Nothing is wrong
-            with the entries; put the account where it belongs.
+            Each sits where the books cannot count it as its main account, keeps a kind its main account does not have, or is kept in
+            another currency though it is not money. Nothing is wrong with the entries; put the account right as shown.
           </p>
           <ul className="mt-2 grid gap-2">
             {attention.map((item) => (
