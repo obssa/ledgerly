@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\SubAccounts;
 use App\Domain\Tenancy\Support\CountryPack;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Database\QueryException;
@@ -21,7 +22,8 @@ use Illuminate\Validation\ValidationException;
  * Module 6, the chart of accounts: every account with its balance, in code order under its parent. Accountants add
  * accounts, rename and re-code them, group them under a parent and archive the empty ones. System accounts (the ones the
  * posting code uses) stay; bank, wallet and cash accounts are opened under Banking; receivables, payables and stock are
- * kept by their documents. The database checks these rules again (026, 031, 133, 134).
+ * kept by their documents. A sub-account takes its main account's kind, never sits under an account the code reads on
+ * its own, and never makes a fifth level (SubAccounts). The database checks these rules again (026, 031, 133, 134, 135).
  */
 final class ChartController extends Controller
 {
@@ -53,13 +55,21 @@ final class ChartController extends Controller
         $foreign = $foreignIds === [] ? collect() : DB::table('journal_lines')->where('company_id', $this->current->id())->whereIn('account_id', $foreignIds)
             ->groupBy('account_id')->select('account_id')->selectRaw('sum(amount_txn)::numeric(20,2)::text AS balance')->pluck('balance', 'account_id');
 
+        $ordered = $this->ordered($accounts);
+        $active = $accounts->filter(fn (Account $a) => $a->is_active)->values();
+
         return response()->json([
-            'data' => $this->ordered($accounts)->map(fn (array $row) => [
+            'data' => $ordered->map(fn (array $row) => [
                 ...$this->present($row['account'], $balances[$row['account']->getKey()] ?? '0.00', isset($used[$row['account']->getKey()])),
                 ...(in_array($row['account']->getKey(), $foreignIds, true) ? ['foreign_balance' => $foreign[$row['account']->getKey()] ?? '0.00'] : []),
                 'depth' => $row['depth'],
             ])->values(),
             'kinds' => self::KINDS,
+            // What each kind does, and the main accounts no sub-account goes under (with why): the forms need no list of their own.
+            'kind_notes' => SubAccounts::NOTES,
+            'no_sub_accounts' => $active->map(fn (Account $a) => ['id' => $a->getKey(), 'reason' => SubAccounts::refusal($a)])
+                ->filter(fn (array $r) => $r['reason'] !== null)->values(),
+            'needs_attention' => SubAccounts::needsAttention($active, $ordered->mapWithKeys(fn (array $r) => [$r['account']->getKey() => $r['depth']])->all()),
             'chart_start' => $this->chartStart(),
             'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart')],
         ]);
@@ -200,11 +210,22 @@ final class ChartController extends Controller
         }
         $parent = $this->parent($data['parent_id'] ?? null, $data['type']);
         $kind = $data['kind'] ?? null;
+        if ($parent !== null) {
+            $this->assertPlace(null, $parent);
+        }
         if ($parent !== null && self::isMoney($parent)) {
             // Under a bank, wallet or cash account the account is one of its kind (133): a savings account under the
             // current account is paid into, reconciled and listed with the banks.
             if ($kind !== null && $kind !== $parent->subtype) {
                 throw ValidationException::withMessages(['kind' => ["{$parent->name} is a " . self::moneyWord($parent->subtype) . ' account: an account under it is one too.']]);
+            }
+            $kind = $parent->subtype;
+        } elseif ($parent !== null && $parent->subtype !== null) {
+            // Under a main account with a kind the account is of that kind, with no choice (135): a computer under
+            // Property and equipment is a fixed asset, in the asset register and on bills like its main account.
+            if ($kind !== null && $kind !== $parent->subtype) {
+                throw ValidationException::withMessages(['kind' => ["{$parent->code} {$parent->name} is " . SubAccounts::kindAccount($parent->subtype)
+                    . ': an account under it is one too.']]);
             }
             $kind = $parent->subtype;
         } else {
@@ -235,6 +256,10 @@ final class ChartController extends Controller
             'currency' => ['sometimes', 'nullable', 'string', Rule::in(Currency::all())],
             'is_active' => ['sometimes', 'boolean'],
         ]);
+        if (array_key_exists('kind', $data) && $data['kind'] === $account->subtype) {
+            // The kind it has, sent back with a rename (one the list does not offer: inventory from an industry chart): kept.
+            unset($data['kind']);
+        }
         $money = in_array($account->subtype, BankAccountController::KINDS, true) || $account->system_key === 'undeposited_funds';
         if ($money && array_key_exists('kind', $data)) {
             throw ValidationException::withMessages(['kind' => ["{$account->name} is a bank, wallet or cash account: manage it under Banking."]]);
@@ -243,7 +268,6 @@ final class ChartController extends Controller
             if ($account->system_key !== null) {
                 throw ValidationException::withMessages(['kind' => ["{$account->name} is a system account: its kind stays."]]);
             }
-            $this->assertKind($account->type, $data['kind']);
         }
         if (isset($data['code']) && $data['code'] !== $account->code && Account::query()->where('code', $data['code'])->exists()) {
             throw ValidationException::withMessages(['code' => ["Code {$data['code']} is already used in this chart."]]);
@@ -267,7 +291,12 @@ final class ChartController extends Controller
         }
         $parent = array_key_exists('parent_id', $data) ? $this->parent($data['parent_id'], $account->type, $account)
             : ($account->parent_id !== null ? Account::query()->find($account->parent_id) : null);
+        $moving = array_key_exists('parent_id', $data) && ($data['parent_id'] ?? null) !== $account->parent_id;
+        if ($moving && $parent !== null) {
+            $this->assertPlace($account, $parent);
+        }
         $this->moneyKind($account, $parent, $data, $money);
+        $this->followKind($account, $parent, $data, $moving, $money);
         if ($currencyChanges || array_key_exists('parent_id', $data)) {
             // Moving keeps the account's currency: one that does not match its new parent is refused, not converted.
             $data['currency'] = $this->currency($currencyChanges ? ($data['currency'] ?? $base) : $was, $account->type, $parent, $currencyChanges);
@@ -354,6 +383,78 @@ final class ChartController extends Controller
         $data['kind'] = $parent->subtype;
     }
 
+    /**
+     * A main account the account may sit under (135): not one the code reads on its own (receivables, VAT ...), and not
+     * so deep that the account, with its own sub-accounts, would make a fifth level.
+     */
+    private function assertPlace(?Account $account, Account $parent): void
+    {
+        if (($refused = SubAccounts::refusal($parent)) !== null) {
+            throw ValidationException::withMessages(['parent_id' => ["{$refused} Choose another main account, or the top of the chart."]]);
+        }
+        $levels = SubAccounts::level($parent) + 1 + ($account !== null ? SubAccounts::height($account) : 0);
+        if ($levels > 4) {
+            throw ValidationException::withMessages(['parent_id' => [$account !== null && SubAccounts::height($account) > 0
+                ? "Under {$parent->code} {$parent->name}, {$account->name} and its sub-accounts would go {$levels} levels deep: the chart goes at most four. Choose a main account higher up."
+                : "{$parent->code} {$parent->name} is four levels down already: the chart goes at most four levels deep. Choose a main account higher up."]]);
+        }
+    }
+
+    /**
+     * The kind an account takes from where it sits (135), for every main account but a bank, wallet or cash account
+     * (moneyKind). Under a main account with a kind the account is of that kind: moved there, it takes it; where it
+     * sits already, out of line from an earlier chart, it takes it when saved, if it can (otherwise it stays as it is, a
+     * rename still saves, and the chart lists it under Needs attention). At the top or under a General account the kind
+     * is chosen from the list, or kept. A new kind carries down to the sub-accounts (the database writes an audit row
+     * for each), so it is refused here, in words, when one of them cannot take it. Sets `kind` in $data when it changes.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function followKind(Account $account, ?Account $parent, array &$data, bool $moving, bool $money): void
+    {
+        if ($money || ($parent !== null && self::isMoney($parent))) {
+            return;
+        }
+        $sent = array_key_exists('kind', $data);
+        if ($parent === null || $parent->subtype === null) {
+            if ($sent) {
+                $this->assertKind($account->type, $data['kind']);
+                if ($data['kind'] !== null && ($blocked = SubAccounts::blockedBelow($account, $data['kind'], false)) !== null) {
+                    throw ValidationException::withMessages(['kind' => [$blocked]]);
+                }
+            }
+
+            return;
+        }
+        $kind = $parent->subtype;
+        $where = "{$parent->code} {$parent->name}";
+        if ($sent && $data['kind'] !== $kind) {
+            throw ValidationException::withMessages(['kind' => ["{$account->name} sits under {$where}, " . SubAccounts::kindAccount($kind) . ': it is one too.']]);
+        }
+        if ($account->subtype === $kind || (! $moving && ! $sent && array_key_exists('is_active', $data))) {
+            unset($data['kind']);   // in line already, or only archived or restored
+
+            return;
+        }
+        $why = match (true) {
+            $account->system_key !== null => "{$account->name} is a system account: its kind stays, so it does not go under {$where}, " . SubAccounts::kindAccount($kind) . '.',
+            in_array($account->subtype, SubAccounts::KEPT, true) => "{$account->name} is kept by its documents as " . SubAccounts::kindAccount($account->subtype)
+                . ": its kind stays, so it does not go under {$where}.",
+            in_array($kind, SubAccounts::KEPT, true) && SubAccounts::used($account) => "{$account->name} has entries, so it cannot become "
+                . SubAccounts::kindAccount($kind) . ", which is kept by its documents. Open a new account under {$parent->code} instead.",
+            $moving && $account->subtype !== null && SubAccounts::used($account) => "{$account->name} has entries made as " . SubAccounts::kindAccount($account->subtype)
+                . ', so it cannot become ' . SubAccounts::kindAccount($kind) . " under {$where}. Open a new account under {$parent->code} and move the balance across with a journal.",
+            default => SubAccounts::blockedBelow($account, $kind, ! $moving),
+        };
+        if ($why !== null) {
+            if (! $moving && ! $sent) {
+                return;
+            }
+            throw ValidationException::withMessages([$moving ? 'parent_id' : 'kind' => [$why]]);
+        }
+        $data['kind'] = $kind;
+    }
+
     private function assertKind(string $type, ?string $kind): void
     {
         if ($kind !== null && ! in_array($kind, self::KINDS[$type] ?? [], true)) {
@@ -434,7 +535,7 @@ final class ChartController extends Controller
         $walk = function (string $parent, int $depth) use (&$walk, $children, $out) {
             foreach ($children[$parent] ?? [] as $a) {
                 $out->push(['account' => $a, 'depth' => $depth]);
-                if ($depth < 4) {
+                if ($depth < 10) {   // deeper than four levels only in an old chart: still listed, and flagged
                     $walk($a->getKey(), $depth + 1);
                 }
             }

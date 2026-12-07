@@ -78,8 +78,9 @@ final class BalanceSheetTest extends TestCase
     public function test_a_sub_account_stays_in_its_parents_group_with_its_parent(): void
     {
         $equipment = $this->postJson('/api/v1/accounts', ['code' => '1520', 'name' => 'Equipment', 'type' => 'asset', 'kind' => 'fixed_asset'], $this->h)->assertCreated()->json('id');
-        // A prepayment kind under a fixed asset: it still sits under Equipment, in Fixed assets.
-        $sub = $this->postJson('/api/v1/accounts', ['code' => '1521', 'name' => 'Equipment on order', 'type' => 'asset', 'kind' => 'prepayment', 'parent_id' => $equipment], $this->h)->assertCreated()->json('id');
+        // A sub-account of a fixed asset is a fixed asset (135): it sits under Equipment, in Fixed assets.
+        $sub = $this->postJson('/api/v1/accounts', ['code' => '1521', 'name' => 'Equipment on order', 'type' => 'asset', 'parent_id' => $equipment], $this->h)
+            ->assertCreated()->assertJsonPath('kind', 'fixed_asset')->json('id');
         $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-20', 'memo' => 'Deposit on a roaster', 'lines' => [
             ['account_id' => $sub, 'debit' => '250'], ['account_id' => $this->c['bank'], 'credit' => '250']]], $this->h)->assertCreated();
 

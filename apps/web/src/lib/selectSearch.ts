@@ -9,6 +9,8 @@ export interface ChoiceOption {
   label: string;
   group?: string;
   disabled?: boolean;
+  /** Said on hover: why a choice cannot be chosen (a main account no sub-account goes under). */
+  title?: string;
   /** "+ Add new" and the empty "Choose…" choice: kept at the top of the list whatever is typed. */
   pinned?: boolean;
   /** In an account list: the value of the choice it sits under (its main account), and how many steps in it is. */

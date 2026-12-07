@@ -15,6 +15,8 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
   const enabled = (currencies?.data ?? []).filter((c) => c.is_enabled).map((c) => c.currency);
   // The currency column, once the company works in another currency or keeps an account in one.
   const foreign = enabled.length > 0 || chart.data.some((a) => a.foreign_balance !== undefined);
+  // Sub-accounts under an account read on its own, or out of line with their main account's kind (135).
+  const attention = archived ? [] : (chart.needs_attention ?? []);
 
   return (
     <>
@@ -39,6 +41,24 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
             <Link href="/import?kind=accounts" className="text-brand hover:underline">Import your chart</Link>
             <Link href="/accounts/standard" className="text-brand hover:underline">Add standard accounts</Link>
           </p>
+        </div>
+      )}
+      {attention.length > 0 && (
+        <div role="note" className="mb-4 rounded-xl border border-line bg-warn-tint px-4 py-3 text-[14px]">
+          <p className="font-semibold text-ink">Needs attention: {attention.length === 1 ? "1 account" : `${attention.length} accounts`}</p>
+          <p className="mt-1 text-muted">
+            Each sits where the books cannot count it as its main account, or keeps a kind its main account does not have. Nothing is wrong
+            with the entries; put the account where it belongs.
+          </p>
+          <ul className="mt-2 grid gap-2">
+            {attention.map((item) => (
+              <li key={item.id}>
+                <Link href={`/accounts/${encodeURIComponent(item.id)}`} className="font-semibold hover:underline"><span className="num">{item.code}</span> {item.name}</Link>
+                <span className="text-muted">: {item.problem}</span>
+                <span className="block">What to do: {item.fix}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {byType(chart.data).map((group) => (
@@ -70,7 +90,7 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
       {chart.can.manage && (
         <Card className="max-w-[1000px] scroll-mt-24" label="Add an account">
           <h2 id="new-account" className="mb-2 scroll-mt-24 text-[15px] font-bold">New account</h2>
-          <AddAccount accounts={chart.data} kinds={chart.kinds} base={base} currencies={enabled} />
+          <AddAccount accounts={chart.data} kinds={chart.kinds} kindNotes={chart.kind_notes} refused={chart.no_sub_accounts} base={base} currencies={enabled} />
         </Card>
       )}
     </>

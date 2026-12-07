@@ -34,7 +34,7 @@ function optionsOf(select: HTMLSelectElement): ChoiceOption[] {
     // An account list (AccountOptions) says where each account sits, so a search keeps its main accounts above it.
     const depth = o.dataset.depth === undefined ? undefined : Number(o.dataset.depth);
     out.push({ value: o.value, label: o.label || o.text, group, disabled: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled), pinned: o.value === "" || o.value === ADD_NEW,
-      ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
+      ...(o.title ? { title: o.title } : {}), ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
   }
   return out;
 }
@@ -241,7 +241,7 @@ function SearchList({ open, onClose }: { open: Open; onClose: () => void }) {
           return [
             heading && <li key={`g${i}`} role="presentation" className="px-3 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-faint">{heading}</li>,
             <li key={`o${i}`} id={`${id}-o${i}`} data-index={i} role="option" aria-selected={chosen} aria-disabled={o.disabled || undefined}
-              title={text}
+              title={o.title ?? text}
               onMouseDown={(e) => e.preventDefault()}
               onMouseMove={() => { if (!o.disabled && i !== active) setActive(i); }}
               onClick={() => pick(o, "stay")}

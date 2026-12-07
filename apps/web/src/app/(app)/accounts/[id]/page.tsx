@@ -17,6 +17,7 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
   const account = chart.data.find((a) => a.id === id);
   if (!account) notFound();
   const under = chart.data.find((a) => a.id === account.parent_id);
+  const attention = (chart.needs_attention ?? []).find((a) => a.id === account.id);
 
   return (
     <>
@@ -30,6 +31,12 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
           {base && <div><dt className="text-muted">Currency</dt><dd>{account.currency ?? base}</dd></div>}
           <div><dt className="text-muted">Balance</dt><dd className="num font-semibold">{formatAmount(naturalBalance(account.type, account.balance))}</dd></div>
         </dl>
+        {attention && (
+          <div role="note" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px]">
+            <p><strong>Needs attention:</strong> {attention.problem}</p>
+            <p className="mt-1">What to do: {attention.fix}</p>
+          </div>
+        )}
         {account.is_system && <p className="mt-3 text-[13px] text-muted">A system account: the books post to it on their own (invoices, bills, payments, tax). It can be renamed and re-coded, not archived.</p>}
         <p className="mt-3 text-[13px]"><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(account.id)}`} className="font-semibold text-brand hover:underline">Transactions on this account</Link></p>
         {account.is_money && <p className="mt-3 text-[13px] text-muted">A bank, wallet or cash account: its details, register and statement are under <Link href={`/banking/${encodeURIComponent(account.id)}`} className="font-semibold text-brand hover:underline">Banking and cash</Link>.</p>}
@@ -37,7 +44,8 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
       {chart.can.manage && (
         <Card className="max-w-[1000px]" label="Change">
           <h2 className="mb-2 text-[15px] font-bold">Edit account</h2>
-          <EditAccount account={account} accounts={chart.data} kinds={chart.kinds} base={base} currencies={enabled} />
+          <EditAccount account={account} accounts={chart.data} kinds={chart.kinds} kindNotes={chart.kind_notes} refused={chart.no_sub_accounts}
+            base={base} currencies={enabled} />
         </Card>
       )}
     </>

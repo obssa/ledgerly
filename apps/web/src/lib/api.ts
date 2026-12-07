@@ -548,6 +548,16 @@ export interface ChartAccount {
   foreign_balance?: string;
 }
 
+/**
+ * The chart's rules for sub-accounts (135), sent with it so the forms keep no list of their own: what each kind does,
+ * the main accounts no sub-account goes under (with why), and the accounts the user should look at.
+ */
+export type ChartRules = {
+  kind_notes?: Record<string, string>;
+  no_sub_accounts?: { id: string; reason: string }[];
+  needs_attention?: { id: string; code: string; name: string; problem: string; fix: string }[];
+};
+
 /** Module 6: an entry of the books, as listed. */
 export interface JournalRow {
   id: string;
@@ -2183,7 +2193,7 @@ export const ledgerly = {
   reverseJournal: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   chart: (archived: boolean, ctx: RequestOptions) =>
-    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean } }>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
+    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
   addAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>("accounts", { ...ctx, method: "POST", body }),
   industryTemplates: (ctx: RequestOptions) => api<IndustryTemplates>("chart/industries", ctx),
   standardChart: (ctx: RequestOptions) => api<StandardChart>("chart/standard", ctx),

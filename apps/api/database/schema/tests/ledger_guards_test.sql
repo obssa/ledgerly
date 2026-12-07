@@ -7103,6 +7103,125 @@ BEGIN
   RAISE NOTICE 'PASS T178 an account with no kind under a bank account takes its kind, with entries or without, and nothing else changes';
 END $$;
 
+-- T179: a sub-account follows its main account (135). Under a main account with a kind, a sub-account has that kind;
+-- under a General one the kind is free (never a bank kind); nothing new goes under a control account; a move never
+-- makes a fifth level; a main account's new kind carries down with an audit row each, or is refused when a sub-account
+-- has entries made as another kind; an account with entries takes its main account's kind only from no kind when moved,
+-- and never by a move from a kind of its own; the application role cannot run the one-time alignment. Rolled back.
+DO $$
+DECLARE
+  fa    constant uuid := '00000000-0000-0000-0000-0000000c1791';
+  sub   constant uuid := '00000000-0000-0000-0000-0000000c1792';
+  gen   constant uuid := '00000000-0000-0000-0000-0000000c1793';
+  pre   constant uuid := '00000000-0000-0000-0000-0000000c1794';
+  d1    constant uuid := '00000000-0000-0000-0000-0000000c1795';
+  d2    constant uuid := '00000000-0000-0000-0000-0000000c1796';
+  d3    constant uuid := '00000000-0000-0000-0000-0000000c1797';
+  mover constant uuid := '00000000-0000-0000-0000-0000000c1798';
+  below constant uuid := '00000000-0000-0000-0000-0000000c1799';
+  used  constant uuid := '00000000-0000-0000-0000-0000000c179a';
+  plain constant uuid := '00000000-0000-0000-0000-0000000c179b';
+  fa2   constant uuid := '00000000-0000-0000-0000-0000000c179c';
+  e     constant uuid := '00000000-0000-0000-0000-00000000e179';
+  k text;
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES
+      (fa, app_company_id(), '17901', 'Equipment T179', 'asset', 'fixed_asset'),
+      (gen, app_company_id(), '17903', 'Other assets T179', 'asset', NULL),
+      (d1, app_company_id(), '17905', 'Level one T179', 'asset', NULL),
+      (mover, app_company_id(), '17908', 'Branch T179', 'asset', NULL),
+      (used, app_company_id(), '17910', 'Prepaid rent T179', 'asset', 'prepayment'),
+      (plain, app_company_id(), '17911', 'No kind T179', 'asset', NULL),
+      (fa2, app_company_id(), '17912', 'Vehicles T179', 'asset', 'fixed_asset');
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, parent_id) VALUES
+      (sub, app_company_id(), '17902', 'Computers T179', 'asset', 'fixed_asset', fa),
+      (pre, app_company_id(), '17904', 'Prepaid under General T179', 'asset', 'prepayment', gen),
+      (d2, app_company_id(), '17906', 'Level two T179', 'asset', NULL, d1),
+      (below, app_company_id(), '17909', 'Under the branch T179', 'asset', NULL, mover);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, parent_id) VALUES
+      (d3, app_company_id(), '17907', 'Level three T179', 'asset', NULL, d2);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e, app_company_id(), 91791, '2027-06-30', 'ETB', 'test');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (app_company_id(), e, 1, used, 100, 0), (app_company_id(), e, 2, plain, 50, 0),
+      (app_company_id(), e, 3, '00000000-0000-0000-0000-000000000a40', 0, 150);
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '17920', 'Prepaid under equipment', 'asset', 'prepayment', fa);
+      RAISE EXCEPTION 'FAIL T179a: a sub-account took another kind than its main account''s';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '17921', 'No kind under equipment', 'asset', NULL, fa);
+      RAISE EXCEPTION 'FAIL T179a: a sub-account under a fixed asset account had no kind';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'prepayment' WHERE id = sub;
+      RAISE EXCEPTION 'FAIL T179a: a sub-account left its main account''s kind';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '17922', 'Bank under General', 'asset', 'bank', gen);
+      RAISE EXCEPTION 'FAIL T179b: a bank account was put under a General account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '17923', 'Under receivables', 'asset', NULL, '00000000-0000-0000-0000-000000000a11');
+      RAISE EXCEPTION 'FAIL T179c: a sub-account was added under accounts receivable';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = '00000000-0000-0000-0000-000000000a11' WHERE id = pre;
+      RAISE EXCEPTION 'FAIL T179c: an account was moved under accounts receivable';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = d3 WHERE id = mover;   -- the branch at level four, its sub-account at five
+      RAISE EXCEPTION 'FAIL T179d: a move made a fifth level';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE accounts SET parent_id = d2 WHERE id = mover;     -- levels three and four: allowed
+    UPDATE accounts SET parent_id = NULL WHERE id = mover;
+
+    -- A main account's new kind carries down, recorded by the user making the change.
+    UPDATE accounts SET subtype = 'prepayment' WHERE id = fa;
+    SELECT subtype INTO k FROM accounts WHERE id = sub;
+    IF k IS DISTINCT FROM 'prepayment' THEN RAISE EXCEPTION 'FAIL T179e: the sub-account is %, not its main account''s new kind', coalesce(k, 'no kind'); END IF;
+    SELECT count(*) INTO n FROM audit_log WHERE company_id = app_company_id() AND subject_id = sub AND action = 'updated'
+       AND after->>'kind' = 'prepayment' AND user_id = '00000000-0000-0000-0000-0000000000f1';
+    IF n <> 1 THEN RAISE EXCEPTION 'FAIL T179e: % audit rows for the sub-account that followed', n; END IF;
+    UPDATE accounts SET subtype = 'fixed_asset' WHERE id = fa;
+
+    -- Under a General main account the kind is free; one with entries keeps it, so the main account cannot take another.
+    UPDATE accounts SET parent_id = gen WHERE id = used;
+    BEGIN
+      UPDATE accounts SET subtype = 'fixed_asset' WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T179f: a main account took a kind its sub-account with entries could not follow';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE accounts SET parent_id = NULL WHERE id = used;
+
+    -- With entries: from no kind, moved under a main account, it takes that kind; a kind of its own stays.
+    UPDATE accounts SET parent_id = fa, subtype = 'fixed_asset' WHERE id = plain;
+    SELECT subtype INTO k FROM accounts WHERE id = plain;
+    IF k IS DISTINCT FROM 'fixed_asset' THEN RAISE EXCEPTION 'FAIL T179g: an account with entries and no kind did not take its main account''s'; END IF;
+    BEGIN
+      UPDATE accounts SET parent_id = fa2, subtype = 'fixed_asset' WHERE id = used;
+      RAISE EXCEPTION 'FAIL T179g: a prepayment account with entries became a fixed asset by a move';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'prepayment' WHERE id = fa;   -- plain has entries made as a fixed asset now
+      RAISE EXCEPTION 'FAIL T179g: a main account''s new kind re-labelled a sub-account''s entries';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    BEGIN
+      PERFORM accounts_align_kinds();
+      RAISE EXCEPTION 'FAIL T179h: the application role ran the one-time alignment';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true);
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, parent_id) VALUES (app_company_id(), '17930', 'Under A''s equipment', 'asset', 'fixed_asset', fa);
+      RAISE EXCEPTION 'FAIL T179i: an account was put under another company''s account';
+    EXCEPTION WHEN foreign_key_violation OR check_violation OR insufficient_privilege THEN NULL; END;
+    RAISE SQLSTATE 'P0179';
+  EXCEPTION WHEN SQLSTATE 'P0179' THEN NULL; END;
+  RAISE NOTICE 'PASS T179 a sub-account takes its main account''s kind, sits only where it may, and its entries keep their meaning';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

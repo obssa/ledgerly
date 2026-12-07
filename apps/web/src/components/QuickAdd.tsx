@@ -202,7 +202,9 @@ export function AddAccount({ choices, onAdded, onClose }: {
     return () => { live = false; };
   }, [choices]);
   const type: string | undefined = NEW_ACCOUNT_CHOICES[choice]?.type;
-  const parents = (places?.parents ?? []).filter((a) => a.type === type);
+  const kind: string | undefined = NEW_ACCOUNT_CHOICES[choice]?.kind;
+  // A sub-account takes its main account's kind: only main accounts of the chosen kind, or General ones, can hold it.
+  const parents = (places?.parents ?? []).filter((a) => a.type === type && (a.kind === null || a.kind === kind));
   const parent = parents.find((a) => a.id === parentId);
   // Another currency only for money owed or held (a fixed asset, a prepayment), and a sub-account is in its parent's.
   const foreign = places && places.currencies.length > 0 && (type === "asset" || type === "liability");
@@ -231,7 +233,8 @@ export function AddAccount({ choices, onAdded, onClose }: {
             <option value="">None (top level)</option>
             <AccountOptions accounts={parents} all={[...(places?.parents ?? []), ...(places?.above ?? [])]} />
           </select>
-          {state?.fields?.parent_id && <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>}
+          {state?.fields?.parent_id ? <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>
+            : <p className="mt-1 text-[12px] text-muted">Main accounts of this kind or General ones: a sub-account takes its main account&apos;s kind.</p>}
         </div>
       )}
       {foreign && places && (

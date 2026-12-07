@@ -31,7 +31,8 @@ final class AccountListTreeTest extends TestCase
         $consulting = $add('X411', 'income', $services);
         $office = $add('X610', 'expense');
         $paper = $add('X611', 'expense', $office);
-        $reserve = $add('X310', 'equity', $c['equity']);   // under opening balance equity, a system account
+        // Under opening balance equity, a system account, from an old chart (135 adds no new sub-accounts there).
+        $reserve = $this->oldSubAccount($c['company'], 'X310', 'Account X310', 'equity', null, $c['equity']);
 
         // What the listed account sits under ('missing' when it is not listed or says nothing; null at the top).
         $parentOf = function (array $list, string $id) {
