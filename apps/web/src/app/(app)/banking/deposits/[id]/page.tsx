@@ -3,6 +3,7 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getBankDeposit } from "@/lib/data";
+import { MONEY_KIND } from "@/lib/deposit";
 import { methodLabel } from "@/lib/docStatus";
 import { parse, toString } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
@@ -69,7 +70,9 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
                 <tr key={l.line_no}>
                   <td className="num text-muted">{l.line_no}</td>
                   <td>{l.received_from ?? "—"}</td>
-                  <td>{l.kind === "payment" ? <>Undeposited funds{l.payment_date && <span className="text-[13px] text-muted"> · payment of <Dt v={l.payment_date} /></span>}</> : account(l.account)}</td>
+                  <td>{l.kind === "payment" ? <>Undeposited funds{l.payment_date && <span className="text-[13px] text-muted"> · payment of <Dt v={l.payment_date} /></span>}</>
+                    // Money from another of the company's bank, wallet or cash accounts: it moved from there into this one.
+                    : l.account?.kind ? <>From {account(l.account)} <span className="text-[13px] text-muted">({MONEY_KIND[l.account.kind]})</span></> : account(l.account)}</td>
                   <td>{l.description ?? "—"}</td>
                   <td>{l.method ? methodLabel(l.method) : "—"}</td>
                   <td className="num">{l.reference ?? "—"}</td>

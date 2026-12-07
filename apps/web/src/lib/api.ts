@@ -295,6 +295,9 @@ export interface WaitingPayment {
   amount: string;
 }
 
+/** An account named on a deposit; kind when it is a bank, wallet or cash account (money from another of the company's own). */
+export type DepositAccount = { id: string; code: string | null; name: string | null; kind?: "bank" | "mobile_money" | "cash" | null };
+
 export interface BankDepositLine {
   line_no: number;
   kind: "payment" | "other";
@@ -302,7 +305,7 @@ export interface BankDepositLine {
   payment_date: string | null;
   contact_id: string | null;
   received_from: string | null;
-  account: { id: string; code: string | null; name: string | null } | null;
+  account: DepositAccount | null;
   description: string | null;
   method: string | null;
   reference: string | null;
@@ -322,10 +325,10 @@ export interface BankDepositDetail {
   status: "posted" | "voided" | "replaced";
   date: string;
   currency: string;
-  bank_account: { id: string; code: string | null; name: string | null };
+  bank_account: DepositAccount;
   memo: string | null;
   slip_number: string | null;
-  cash_back: { account: { id: string; code: string | null; name: string | null } | null; amount: string; memo: string | null } | null;
+  cash_back: { account: DepositAccount | null; amount: string; memo: string | null } | null;
   total: string;
   lines: BankDepositLine[];
   journal_entry: { id: string; number: number } | null;

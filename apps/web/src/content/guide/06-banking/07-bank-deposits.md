@@ -38,6 +38,11 @@ same slip, into the bank in one line, so your books match the bank's deposit sli
 The form checks itself as you go: a line without an account or an amount, a cash back without an account, or a total
 of nothing is pointed out before anything is saved.
 
+Money the owner put in goes on a line from the owner's capital account, so the capital is recorded. A line from
+another of your bank or wallet accounts records money moving from that account into this one, and the form says so
+under the line: for money between your banks, use a [transfer](guide:banking/transfers-and-cash-counts) instead. Cash
+from a cash account (the cash box) is an ordinary deposit, and saved deposits show such lines as **From** that account.
+
 A deposit posts one entry: **Dr** the account (the total), **Dr** the cash back account, **Cr** Undeposited funds once for
 each payment (named, so its register shows who each one was from) and **Cr** each other line's account. A payment is
 on one deposit only: once banked, it is no longer offered.
