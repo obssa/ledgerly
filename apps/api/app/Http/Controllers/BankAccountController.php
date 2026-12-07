@@ -324,7 +324,8 @@ final class BankAccountController extends Controller
         return response()->json(['account' => $this->present($bankAccount, $this->balances([$bankAccount->getKey()])[$bankAccount->getKey()] ?? null), 'currency' => $foreign ? $bankAccount->currency : $base, 'from' => $from, 'to' => $to,
             'opening' => $foreign ? (string) $opening->txn : (string) $opening->base, 'lines' => $lines, 'closing' => $balance->toDecimalString(),
             // Both figures at the period's end (137): the foreign balance and its value in the company's currency.
-            ...($foreign ? ['base_currency' => $base, 'opening_base' => (string) $opening->base, 'closing_base' => $balanceBase->toDecimalString()] : [])]);
+            ...($foreign ? ['base_currency' => $base, 'opening_base' => (string) $opening->base, 'closing_base' => $balanceBase->toDecimalString()] : []),
+            'can' => $this->can()]);
     }
 
     /** @param list<string> $ids @return array<string, object{base: string, txn: string}> */

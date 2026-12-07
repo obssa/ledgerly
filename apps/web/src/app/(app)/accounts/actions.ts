@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { getSession } from "@/lib/session";
+import { formatMoney } from "@/lib/format";
 
 /* Server Functions behind the chart of accounts. The API checks who may change it (accounting.chart) and every rule. */
 
@@ -74,6 +75,24 @@ export async function makeMoneyAccount(_: FormState | undefined, form: FormData)
     return refusal(error);
   }
   redirect(`/banking/${encodeURIComponent(id)}`);
+}
+
+/**
+ * An account kept in another currency that holds none of it, with value left in the company's currency: that value is
+ * cleared to exchange gain or loss (137). The API checks accounting.revalue, that nothing of the currency is left on the
+ * date, and records it.
+ */
+export async function clearRemainder(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  let done: { entry: { id: string; number: number }; cleared: string; currency: string };
+  try {
+    done = await ledgerly.clearRemainder(text(form, "id") ?? "", { ...(text(form, "date") ? { date: text(form, "date") } : {}) }, ctx);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return { error: "Your role does not post exchange differences: ask an owner or accountant." };
+    return refusal(error);
+  }
+  refresh();
+  return { notice: `Cleared ${formatMoney(done.cleared.replace(/^-/, ""), done.currency)} to exchange gain or loss.` };
 }
 
 export async function changeAccount(_: FormState | undefined, form: FormData): Promise<FormState> {

@@ -11,6 +11,9 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { ArchiveBankAccount, EditBankAccount } from "../BankingForms";
 import { CashCountForm, FloatForm, TopUpForm } from "../PettyCashForms";
 import { ancestorsOf } from "@/lib/accountTree";
+import { MoneyPair } from "@/components/MoneyPair";
+import { ClearRemainder } from "@/components/ClearRemainder";
+import { leftOver } from "@/lib/moneyPair";
 
 export const metadata = { title: "Bank account" };
 
@@ -25,6 +28,8 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
   const isCash = a.kind === "cash";
   // An account kept in another currency: each line also at its rate in the company's currency.
   const fx = register.base_currency !== undefined;
+  // None of its currency left, but value left in the company's (bought at one rate, spent at another): cleared to exchange gain or loss (137).
+  const left = fx && leftOver("asset", a.kind, a.balance, a.balance_base);
   const [counts, accounts] = isCash ? await Promise.all([getCashCounts(id), getBankAccounts()]) : [null, null];
   const sources = (accounts?.data ?? []).filter((x) => x.id !== a.id && x.kind !== "undeposited_funds" && x.currency === a.currency && x.is_active);
   // The register, or one of the account's other views on this page (AccountTabs); anything else opens the register.
@@ -43,7 +48,7 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
       <Card className="!p-2" label="Register">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">No.</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">In ({register.currency})</th><th scope="col" className="!text-right">Out ({register.currency})</th><th scope="col" className="!text-right">Balance</th>{fx && <><th scope="col" className="!text-right">Rate</th><th scope="col" className="!text-right">Amount ({register.base_currency})</th></>}</tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">No.</th><th scope="col">What</th><th scope="col">Who</th><th scope="col" className="!text-right">In ({register.currency})</th><th scope="col" className="!text-right">Out ({register.currency})</th><th scope="col" className="!text-right">Balance ({register.currency})</th>{fx && <><th scope="col" className="!text-right">Rate</th><th scope="col" className="!text-right">Amount ({register.base_currency})</th></>}</tr></thead>
             <tbody>
               <tr><td className="num"><Dt v={register.from} /></td><td colSpan={6} className="font-semibold">Brought forward</td><td className="num text-right font-semibold">{formatAmount(register.opening)}</td>{fx && <><td /><td className="num text-right text-muted">{formatAmount(register.opening_base ?? "0.00")}</td></>}</tr>
               {register.lines.map((l, i) => (
@@ -60,16 +65,21 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={6}>Balance at <Dt v={register.to} /></td><td className="num text-right">{formatMoney(register.closing, register.currency)}</td>{fx && <><td /><td className="num text-right">{formatMoney(a.balance_base, register.base_currency!)}</td></>}</tr></tfoot>
+            {/* Both at the end of the period (137): what it holds in its currency and that at the rates it was booked at. */}
+            <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={7}>Balance at <Dt v={register.to} /></td>
+              <td colSpan={fx ? 3 : 1} className="text-right"><MoneyPair amount={register.closing} currency={register.currency} baseAmount={fx ? (register.closing_base ?? null) : undefined} base={register.base_currency ?? register.currency} /></td></tr></tfoot>
           </table>
         </div>
       </Card>
+      {left && register.base_currency && (register.can?.revalue
+        ? <div className="mt-3 max-w-[1000px]"><ClearRemainder accountId={a.id} currency={a.currency} base={register.base_currency} left={a.balance_base} /></div>
+        : <p className="mt-3 max-w-[1000px] rounded-lg bg-warn-tint px-3 py-2 text-[13px]">It holds no {a.currency}, but {formatMoney(a.balance_base, register.base_currency)} is left in its value. An owner or accountant can clear it to exchange gain or loss from this page.</p>)}
       </>)}
       {view === "petty" && (
         <Card className="max-w-[900px]" label="Petty cash">
           <h2 className="mb-1 text-[15px] font-bold">Petty cash</h2>
           <p className="mb-3 text-[14px] text-muted">
-            {a.float_amount ? <>Kept at a float of <span className="num font-semibold text-ink">{formatAmount(a.float_amount)}</span>; {a.top_up === "0.00" ? "it is full." : <>it takes <span className="num font-semibold text-ink">{formatAmount(a.top_up ?? "0")}</span> to top it up.</>}</> : "No float set."}
+            {a.float_amount ? <>Kept at a float of <span className="num font-semibold text-ink">{formatMoney(a.float_amount, a.currency)}</span>; {a.top_up === "0.00" ? "it is full." : <>it takes <span className="num font-semibold text-ink">{formatMoney(a.top_up ?? "0", a.currency)}</span> to top it up.</>}</> : "No float set."}
             {" "}Spend from it with an <Link href="/expenses/new" className="font-semibold text-brand hover:underline">expense</Link> paid from this account (a voucher, with its receipt number).
           </p>
           {accounts?.can.manage && <div className="mb-4"><FloatForm account={a} /></div>}

@@ -58,3 +58,46 @@ export function foldedForeignTotal<R extends { account_id: string; parent_id?: s
   walk(self);
   return toString(total);
 }
+
+type TbRow = { account_id: string; code: string; type: string; parent_id?: string | null; currency?: string | null; foreign_balance?: string | null };
+
+/**
+ * The foreign figure of a trial-balance line, in the account's natural sign: an account's own; a folded main account's
+ * or a main account's total line, its own and its sub-accounts' together. Null for an account in the company's currency.
+ */
+export function trialForeign(rows: TbRow[], line: { kind: "account" | "total"; account_id: string; folded: boolean }): { currency: string; amount: string } | null {
+  const row = rows.find((r) => r.account_id === line.account_id);
+  if (!row?.currency) return null;
+  const signed = line.kind === "total" || line.folded ? foldedForeignTotal(rows, row.account_id) : (row.foreign_balance ?? "0.00");
+  return { currency: row.currency, amount: naturalSign(row.type, signed ?? "0.00") };
+}
+
+type BsAccount = { account_id: string; code: string; parent_id: string | null; currency?: string; foreign_balance?: string };
+
+/**
+ * The foreign figure of a balance-sheet line (its amounts already in the natural sign): an account's own, or a folded
+ * main account's and a main account's total line, its own and its sub-accounts' together. Null when there is none.
+ */
+export function sheetForeign(accounts: BsAccount[], line: { code?: string; kind: string; subs?: boolean }): { currency: string; amount: string } | null {
+  if (!line.code || (line.kind !== "row" && !line.subs)) return null;
+  const account = accounts.find((a) => a.code === line.code);
+  if (!account?.currency) return null;
+  const amount = line.subs ? foldedForeignTotal(accounts, account.account_id) : (account.foreign_balance ?? "0.00");
+  return { currency: account.currency, amount: amount ?? "0.00" };
+}
+
+/** The kinds of account that may be kept in another currency, beside General ones (137): money held, owed or lent. */
+export const FOREIGN_KINDS = ["bank", "mobile_money", "cash", "loan", "deposit"];
+
+/** An asset or liability of a kind that may be kept in another currency (a General one, or bank, wallet, cash, loan, deposit). */
+export function mayBeForeign(type: string, kind: string | null | undefined): boolean {
+  return (type === "asset" || type === "liability") && (!kind || FOREIGN_KINDS.includes(kind));
+}
+
+/**
+ * An account kept in another currency that holds none of it, but whose value in the company's currency is not nil
+ * (bought at one rate, spent at another): what is left over is cleared to exchange gain or loss (137).
+ */
+export function leftOver(type: string, kind: string | null | undefined, foreignBalance: string | null | undefined, balance: string): boolean {
+  return mayBeForeign(type, kind) && parse(foreignBalance ?? "0.00") === 0n && parse(balance) !== 0n;
+}
