@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill, Segmented } from "@/components/ui";
 import { getCompanySettings, getStatement, getDimensions } from "@/lib/data";
 import { STATEMENT_TABS, categorisable, signed, statementTab } from "@/lib/statements";
+import { ancestorsOf } from "@/lib/accountTree";
 import { ApplyRules, ImportStatement, ReviewLine } from "../../StatementForms";
 
 export const metadata = { title: "Statement" };
@@ -20,6 +21,8 @@ export default async function StatementPage({ params, searchParams }: PageProps<
   if (!statement) notFound();
   const { lines, accounts } = statement;
   const options = categorisable(accounts, id);
+  // The statement's own account is not offered, but still heads its sub-accounts (and so does an archived parent).
+  const above = ancestorsOf(options, accounts);
   const href = (status: string) => `/banking/${encodeURIComponent(id)}/statement${status === "imported" ? "" : `?status=${status}`}`;
   const total = Object.values(lines.counts).reduce((a, b) => a + b, 0);
 
@@ -60,7 +63,7 @@ export default async function StatementPage({ params, searchParams }: PageProps<
                       {amount.text}
                     </td>
                     <td><Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill></td>
-                    <td><ReviewLine line={l} accounts={options} canReview={lines.can.review} foreign={lines.account.currency !== company.base_currency ? { currency: lines.account.currency, base: company.base_currency } : undefined} classes={classes} /></td>
+                    <td><ReviewLine line={l} accounts={options} above={above} canReview={lines.can.review} foreign={lines.account.currency !== company.base_currency ? { currency: lines.account.currency, base: company.base_currency } : undefined} classes={classes} /></td>
                   </tr>
                 );
               })}

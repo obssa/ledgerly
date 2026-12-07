@@ -7,12 +7,18 @@ import { todayIn } from "@/lib/dates";
 import { lineAmounts } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
 import { createExpenseClaim, submitExpenseClaim } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
+import type { ListedAccount } from "@/lib/api";
 
 /**
  * A new claim: one row per receipt, the amount paid (tax included) and what it was for. Under each amount, the tax in it
  * and what is left before tax, worked out as the API does (the amount includes the tax).
  */
-export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; code: string; name: string }[]; taxRates: { id: string; name: string; rate?: string }[] }) {
+export function NewClaimForm({ accounts, above, taxRates }: {
+  accounts: ListedAccount[]; taxRates: { id: string; name: string; rate?: string }[];
+  /** The main accounts above the expense accounts that are not offered themselves: headings. */
+  above?: ListedAccount[];
+}) {
   const [state, action, pending] = useActionState(createExpenseClaim, undefined);
   const [rows, setRows] = useState(2);
   const [typed, setTyped] = useState<Record<number, { amount?: string; tax?: string }>>({});
@@ -42,7 +48,7 @@ export function NewClaimForm({ accounts, taxRates }: { accounts: { id: string; c
                   {(() => { const a = split(i); return a && a.tax !== 0n ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">Includes tax {formatAmount(a.tax)} · Net {formatAmount(a.subtotal)}</span> : null; })()}</td>
                 <td className="py-1 pr-2">
                   <label className="sr-only" htmlFor={`account-${i}`}>Expense for receipt {i + 1}</label>
-                  <select className="field min-w-[220px]" id={`account-${i}`} name={`account.${i}`} defaultValue=""><option value="">Choose an expense</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</select>
+                  <select className="field min-w-[220px]" id={`account-${i}`} name={`account.${i}`} defaultValue=""><option value="">Choose an expense</option><AccountOptions accounts={accounts} all={above} /></select>
                 </td>
                 <td className="py-1">
                   <label className="sr-only" htmlFor={`tax-${i}`}>Tax on receipt {i + 1}</label>

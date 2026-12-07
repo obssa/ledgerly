@@ -11,7 +11,8 @@ import type { DimensionKind, DimensionOption } from "@/lib/dimensions";
 import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import type { AccountOption, ContactOption, ItemOption } from "@/lib/options";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import type { NamedAccount } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
 /** The value of the "+ Add new" choice at the top of a customer, supplier, product/service or account list. */
 export const ADD_NEW = "__add_new__";
@@ -139,8 +140,10 @@ export function AddContact({ side, terms, currencies, baseCurrency, country: hom
 const ITEM_TYPES: [string, string][] = [["service", "Service"], ["non_inventory", "Non-stock product"], ["inventory", "Stock product"]];
 
 /** A new product or service: what it is, its price (or cost) and where it posts; units and stock on its own page. */
-export function AddItem({ side, accounts, account, onAdded, onAccountAdded, onClose }: {
+export function AddItem({ side, accounts, above, account, onAdded, onAccountAdded, onClose }: {
   side: "sale" | "purchase"; accounts: AccountOption[]; account: string;
+  /** The main accounts above the listed ones that the list leaves out, shown as headings. */
+  above?: NamedAccount[];
   onAdded: (item: ItemOption) => void; onAccountAdded?: (account: AccountOption) => void; onClose: () => void;
 }) {
   const [state, setState] = useState<Added<ItemOption>>();
@@ -164,7 +167,7 @@ export function AddItem({ side, accounts, account, onAdded, onAccountAdded, onCl
       </div>
       <Text id={`${id}-sku`} name="sku" label="SKU" state={state} maxLength={60} />
       <Text id={`${id}-price`} name="price" label={side === "sale" ? "Sales price" : "Cost"} state={state} inputMode="decimal" placeholder="0.00" />
-      <AccountSelect id={`${id}-account`} name="account_id" label={side === "sale" ? "Income account" : "Expense account"} accounts={accounts}
+      <AccountSelect id={`${id}-account`} name="account_id" label={side === "sale" ? "Income account" : "Expense account"} accounts={accounts} above={above}
         defaultValue={account} choices={side === "sale" ? SALE_ACCOUNT_CHOICES : COST_ACCOUNT_CHOICES} invalid={Boolean(state?.fields?.account_id)}
         onAdded={onAccountAdded} />
       {type === "inventory" && (
@@ -176,7 +179,7 @@ export function AddItem({ side, accounts, account, onAdded, onAccountAdded, onCl
 
 const byCode = (a: AccountOption, b: AccountOption) => a.code.localeCompare(b.code, undefined, { numeric: true });
 
-/** Adds a new account to a list and keeps it in code order, as the chart of accounts lists them. */
+/** Adds a new account to a list and keeps it in code order; AccountOptions shows it under the account it sits under. */
 export const withAccount = (list: AccountOption[], added: AccountOption) => [...list.filter((a) => a.id !== added.id), added].sort(byCode);
 
 /**
@@ -226,7 +229,7 @@ export function AddAccount({ choices, onAdded, onClose }: {
           <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" value={parentId}
             onChange={(e) => setParentId(e.target.value)}>
             <option value="">None (top level)</option>
-            {parents.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+            <AccountOptions accounts={parents} all={[...(places?.parents ?? []), ...(places?.above ?? [])]} />
           </select>
           {state?.fields?.parent_id && <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>}
         </div>
@@ -254,8 +257,10 @@ export function AddAccount({ choices, onAdded, onClose }: {
  * An account list with the "+ Add new" at its top: the new account joins the list and is chosen. For forms
  * whose fields are read when they are sent; a document's lines keep their own state and use AddAccount directly.
  */
-export function AccountSelect({ id, name, label, accounts, defaultValue = "", choices, none, canAdd = true, required, invalid, hint, onAdded, className }: {
+export function AccountSelect({ id, name, label, accounts, above, defaultValue = "", choices, none, canAdd = true, required, invalid, hint, onAdded, className }: {
   id: string; name: string; label: string; accounts: AccountOption[]; defaultValue?: string; choices: NewAccountChoice[];
+  /** The main accounts above the listed ones that the list leaves out (another kind, archived): shown as headings. */
+  above?: NamedAccount[];
   /** The empty choice's words, when the account may be left empty. */
   none?: string; canAdd?: boolean; required?: boolean; invalid?: boolean; hint?: ReactNode; onAdded?: (account: AccountOption) => void; className?: string;
 }) {
@@ -270,7 +275,7 @@ export function AccountSelect({ id, name, label, accounts, defaultValue = "", ch
         {/* Nothing chosen yet (an empty list): a blank first choice, so "+ Add new" is never sent as the account. */}
         {(none !== undefined || value === "") && <option value="">{none ?? "Choose an account"}</option>}
         {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-        {list.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+        <AccountOptions accounts={list} all={above} />
       </select>
       {hint}
       {adding && (
@@ -389,7 +394,7 @@ export function AddBankAccount({ banks, onAdded, onClose }: {
           <label className="field-label" htmlFor={`${id}-parent`}>Sub-account of</label>
           <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" required defaultValue="">
             <option value="" disabled>Choose the account it sits under</option>
-            {inTreeOrder(parents).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}
+            <AccountOptions accounts={parents} />
           </select>
           {state?.fields?.parent_id && <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>}
         </div>

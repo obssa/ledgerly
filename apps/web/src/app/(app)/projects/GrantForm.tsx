@@ -4,13 +4,18 @@ import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import type { ProjectGrant } from "@/lib/api";
 import { saveGrant } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
 
-type Option = { id: string; code: string; name: string };
+type Option = { id: string; code: string; name: string; parent_id: string | null };
 
 const BLANK_ROWS = 4;
 
 /** 093: set a project up as a donor's grant: the donor, the award, and its budget, one line per expense account. */
-export function GrantForm({ projectId, grant, donors, accounts }: { projectId: string; grant: ProjectGrant | null; donors: { id: string; name: string }[]; accounts: Option[] }) {
+export function GrantForm({ projectId, grant, donors, accounts, above }: {
+  projectId: string; grant: ProjectGrant | null; donors: { id: string; name: string }[]; accounts: Option[];
+  /** The main accounts above the expense accounts that are not expense accounts themselves: headings in the list. */
+  above?: Option[];
+}) {
   const [state, action, pending] = useActionState(saveGrant, undefined);
   const rows = [...(grant?.lines ?? []).map((l) => ({ account_id: l.account_id, amount: l.amount })), ...Array.from({ length: BLANK_ROWS }, () => ({ account_id: "", amount: "" }))];
   const bad = (n: string) => Boolean(state?.fields?.[n]);
@@ -42,7 +47,7 @@ export function GrantForm({ projectId, grant, donors, accounts }: { projectId: s
               <td>
                 <select className={`field ${bad(`lines.${i}.account_id`) ? "!border-bad" : ""}`} name={`lines.${i}.account_id`} defaultValue={r.account_id} aria-label={`Budget line ${i + 1} account`}>
                   <option value="">—</option>
-                  {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+                  <AccountOptions accounts={accounts} all={above} />
                 </select>
               </td>
               <td><input className="field num text-right" name={`lines.${i}.amount`} inputMode="decimal" defaultValue={r.amount} aria-label={`Budget line ${i + 1} amount`} /></td>

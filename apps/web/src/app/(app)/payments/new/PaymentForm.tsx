@@ -10,7 +10,8 @@ import { formatAmount } from "@/lib/format";
 import { allocateOldestFirst, bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem } from "@/lib/payments";
 import { receivePayment } from "../actions";
 import { todayIn } from "@/lib/dates";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { treeLabel } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", cheque: "Cheque", mobile_money: "Mobile money (telebirr, M-PESA …)", card: "Card", other: "Other",
@@ -88,7 +89,7 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
           <div>
             <label className="field-label" htmlFor="account_id">Received into</label>
             <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
-              {inTreeOrder(accounts).map((a) => <option key={a.id} value={a.id}>{treeLabel(a)}{(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}</option>)}
+              <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
             </select>
           </div>
           <Field name="cheque_number" label="Cheque number (cheques only)" invalid={bad("cheque_number")} />

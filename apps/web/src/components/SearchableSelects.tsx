@@ -31,7 +31,10 @@ function optionsOf(select: HTMLSelectElement): ChoiceOption[] {
   for (const o of Array.from(select.options)) {
     if (o.hidden) continue;
     const group = o.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : undefined;
-    out.push({ value: o.value, label: o.label || o.text, group, disabled: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled), pinned: o.value === "" || o.value === ADD_NEW });
+    // An account list (AccountOptions) says where each account sits, so a search keeps its main accounts above it.
+    const depth = o.dataset.depth === undefined ? undefined : Number(o.dataset.depth);
+    out.push({ value: o.value, label: o.label || o.text, group, disabled: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled), pinned: o.value === "" || o.value === ADD_NEW,
+      ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
   }
   return out;
 }
@@ -118,7 +121,7 @@ function SearchList({ open, onClose }: { open: Open; onClose: () => void }) {
     // While nothing is typed, start on what is chosen; once typing, on the first match (not "+ Add new").
     const current = typed === "" ? items.findIndex((o) => o.value === select.value) : -1;
     if (current >= 0) return current;
-    const match = items.findIndex((o) => !o.disabled && !o.pinned);
+    const match = items.findIndex((o) => !o.disabled && !o.pinned && !o.context);
     return match >= 0 ? match : items.findIndex((o) => !o.disabled);
   };
   const [active, setActive] = useState(() => firstChoosable(shown, open.seed));

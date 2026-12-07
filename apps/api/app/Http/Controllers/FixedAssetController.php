@@ -58,13 +58,16 @@ final class FixedAssetController extends Controller
     {
         $this->authorizeCompany('assets.view');
         $a = $this->load($fixedAsset);
+        $surplus = \App\Domain\Ledger\Models\Account::query()->where(['type' => 'equity', 'is_active' => true])->whereNull('system_key')
+            ->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
 
         return response()->json([
             ...$this->row($a), ...$this->assets->schedule($a),
             'depreciated_by_runs' => DB::table('asset_depreciation')->where(['company_id' => $a->company_id, 'asset_id' => $a->id])->exists(),
-            // 092: the equity accounts a revaluation surplus can be kept on.
-            'surplus_accounts' => \App\Domain\Ledger\Models\Account::query()->where(['type' => 'equity', 'is_active' => true])->whereNull('system_key')
-                ->orderBy('code')->get(['id', 'code', 'name'])->map(fn ($x) => ['id' => $x->id, 'code' => $x->code, 'name' => $x->name])->values(),
+            // 092: the equity accounts a revaluation surplus can be kept on, each under its main account (a heading, in
+            // surplus_accounts_above, when that one is a system account or archived).
+            'surplus_accounts' => $surplus->map(fn ($x) => ['id' => $x->id, 'code' => $x->code, 'name' => $x->name, 'parent_id' => $x->parent_id])->values(),
+            'surplus_accounts_above' => \App\Domain\Ledger\Models\Account::above($surplus),
             'can' => ['manage' => (bool) $this->current->membership()?->can('assets.manage')],
         ]);
     }

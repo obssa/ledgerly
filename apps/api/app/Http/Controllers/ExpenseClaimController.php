@@ -40,11 +40,14 @@ final class ExpenseClaimController extends Controller
             ->get(['id', 'number', 'status', 'contact_id', 'issue_date', 'currency', 'total', 'amount_due', 'claimed_by', 'notes']);
 
         $today = $this->current->today();
+        $accounts = \App\Domain\Ledger\Models\Account::query()->where(['type' => 'expense', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
 
         return response()->json(['data' => $claims, 'can' => ['see_all' => $all, 'approve' => (bool) $this->current->membership()?->can('bills.approve')],
-            // What a claim may name, for the form: the company's expense accounts in use and the VAT or TOT rates in force.
+            // What a claim may name, for the form: the company's expense accounts in use (each under its main account,
+            // which shows as a heading when it is not one of them) and the VAT or TOT rates in force.
             'options' => [
-                'accounts' => \App\Domain\Ledger\Models\Account::query()->where(['type' => 'expense', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name']),
+                'accounts' => $accounts,
+                'accounts_above' => \App\Domain\Ledger\Models\Account::above($accounts),
                 'tax_rates' => DB::table('tax_rates')->whereIn('kind', ['vat', 'tot'])->where('effective_from', '<=', $today)
                     ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today))->orderBy('code')->get(['id', 'code', 'name', 'rate']),   // the rate: the form shows the tax in each receipt
             ]]);

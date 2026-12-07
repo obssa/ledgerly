@@ -10,7 +10,7 @@ import { parse, toString } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
 import type { FormState } from "@/lib/forms";
 import { cancelPostDatedCheque, presentPostDatedCheque, recordPostDatedCheque } from "./actions";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { AccountOptions } from "@/components/AccountOptions";
 
 type Option = { id: string; name: string };
 
@@ -47,7 +47,7 @@ export function RecordPostDatedCheque({ customers, suppliers, banks, currencies,
       <div>
         <label className="field-label" htmlFor="pdc_account">{direction === "in" ? "To be banked in" : "Drawn on"}</label>
         <select className="field" id="pdc_account" name="account_id" required>
-          {inTreeOrder(banks).map((b) => <option key={b.id} value={b.id}>{treeLabel(b)}</option>)}
+          <AccountOptions accounts={banks} />
         </select>
       </div>
       <div className="flex flex-wrap gap-2">

@@ -109,7 +109,7 @@ export default async function FixedAssetPage({ params, searchParams }: PageProps
       {tab === "revalue" && (
         <Card className="mb-4 max-w-[820px]" label="Revalue">
           <h2 className="mb-3 text-[15px] font-bold">Revalue to fair value</h2>
-          <RevalueAsset id={a.id} bookValue={formatAmount(a.book_value)} accounts={a.surplus_accounts ?? []}
+          <RevalueAsset id={a.id} bookValue={formatAmount(a.book_value)} accounts={a.surplus_accounts ?? []} above={a.surplus_accounts_above}
             kept={a.revaluations?.[0]?.surplus_account_id} />
         </Card>
       )}

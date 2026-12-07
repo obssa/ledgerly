@@ -45,6 +45,27 @@ describe("searching a dropdown list", () => {
     expect(filterOptions(list, "cash").map((o) => o.value)).toEqual(["1", "2", "3"]);
   });
 
+  it("keeps an account list's tree: each match under every account above it, in the list's order", () => {
+    const tree: ChoiceOption[] = [
+      { value: "", label: "Choose an account", pinned: true },
+      { value: "exp", label: "6000 Expenses", depth: 0, disabled: true },
+      { value: "office", label: "    6100 Office", depth: 1, parent: "exp" },
+      { value: "paper", label: "        6110 Paper", depth: 2, parent: "office" },
+      { value: "rent", label: "    6200 Rent", depth: 1, parent: "exp" },
+      { value: "pay", label: "6500 Payroll", depth: 0 },
+      { value: "papers", label: "    6510 Papers and permits", depth: 1, parent: "pay" },
+    ];
+    const shown = filterOptions(tree, "paper");
+    expect(shown.map((o) => o.value)).toEqual(["exp", "office", "paper", "pay", "papers"]);
+    // The main accounts are there for their place, not as matches; a greyed one stays greyed.
+    expect(shown.map((o) => Boolean(o.context))).toEqual([true, true, false, true, false]);
+    expect(shown[0].disabled).toBe(true);
+    // No reordering by "starts with" in a tree: 6200 Rent stays under 6000.
+    expect(filterOptions(tree, "6").map((o) => o.value)).toEqual(["exp", "office", "paper", "rent", "pay", "papers"]);
+    expect(filterOptions(tree, "rent").map((o) => o.value)).toEqual(["exp", "rent"]);
+    expect(filterOptions(tree, "").map((o) => o.value)).toEqual(["", "exp", "office", "paper", "rent", "pay", "papers"]);
+  });
+
   it("bolds every place a typed word falls", () => {
     expect(highlight("6800 Office supplies", "off sup")).toEqual([
       { text: "6800 ", hit: false }, { text: "Off", hit: true }, { text: "ice ", hit: false }, { text: "sup", hit: true }, { text: "plies", hit: false },

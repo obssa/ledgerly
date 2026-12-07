@@ -18,6 +18,7 @@ import { INDUSTRIES, dialOf, taxIdOf } from "@/lib/countries";
 import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
+import { AccountOptions } from "@/components/AccountOptions";
 import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
@@ -372,7 +373,7 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
           <label className="field-label" htmlFor="interest-account">Income account</label>
           <select className="field" id="interest-account" name="late_interest.account_id" defaultValue={settings.late_interest?.account_id ?? ""}>
             <option value="">Choose…</option>
-            {(settings.options.income_accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+            <AccountOptions accounts={settings.options.income_accounts ?? []} all={settings.options.income_accounts_above} />
           </select>
         </div>
       </fieldset>

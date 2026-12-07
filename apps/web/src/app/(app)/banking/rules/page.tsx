@@ -3,7 +3,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { getBankRules, getDimensions } from "@/lib/data";
 import { categorisable } from "@/lib/statements";
 import { BankRuleForm, BankRuleRow } from "./RuleForms";
-import { inTreeOrder, treeLabel } from "@/lib/accountTree";
+import { accountChoices, treeLabel } from "@/lib/accountTree";
 
 export const metadata = { title: "Bank rules" };
 
@@ -12,9 +12,11 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
   const q = await searchParams;
   const data = await getBankRules();
   if (!data) notFound();
-  const money = inTreeOrder(data.accounts.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")))
-    .map((a) => ({ id: a.id, label: treeLabel(a) }));
-  const targets = categorisable(data.accounts, "").map((a) => ({ id: a.id, label: `${a.code} ${a.name}` }));
+  // Account lists in tree order, each main account above its sub-accounts (greyed when it may not be chosen itself).
+  const tree = (listed: typeof data.accounts) => accountChoices(listed, data.accounts)
+    .map((a) => ({ id: a.id, label: treeLabel(a), depth: a.depth, parent: a.parent_id ?? null, heading: a.heading }));
+  const money = tree(data.accounts.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")));
+  const targets = tree(categorisable(data.accounts, ""));
   const contacts = data.contacts.map((c) => ({ id: c.id, label: c.name }));
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 

@@ -122,7 +122,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
                         <Pill tone={m.status === "paid" ? "good" : m.status === "planned" ? "neutral" : "warn"}>{MILESTONE[m.status]}</Pill>
                         {m.invoice && <Link href={`/invoices/${encodeURIComponent(m.invoice.id)}`} className="ml-2 text-[13px] font-semibold text-brand hover:underline">{m.invoice.number ?? "Draft"}</Link>}
                       </td>
-                      <td className="text-right">{p.can.manage && <MilestoneControls projectId={p.id} milestone={m} incomeAccounts={timeOptions?.incomeAccounts ?? []} canBill={Boolean(p.customer)} />}</td>
+                      <td className="text-right">{p.can.manage && <MilestoneControls projectId={p.id} milestone={m} incomeAccounts={timeOptions?.incomeAccounts ?? []} above={timeOptions?.above} canBill={Boolean(p.customer)} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -146,7 +146,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
         </dl>
         {p.time.unpriced && <p className="mt-2 text-[13px] text-warn">Some hours have no rate and the project has none: give it an hourly rate under Edit before billing.</p>}
         {p.can.manage && p.customer && p.time.unbilled_hours !== "0.00" && timeOptions && (
-          <div className="mt-4 border-t border-line pt-4"><BillTime projectId={p.id} incomeAccounts={timeOptions.incomeAccounts} /></div>
+          <div className="mt-4 border-t border-line pt-4"><BillTime projectId={p.id} incomeAccounts={timeOptions.incomeAccounts} above={timeOptions.above} /></div>
         )}
       </Card>
       )}
@@ -187,7 +187,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
       {tab === "grant" && p.can.manage && (
         <Card className="mb-4" label="Grant setup">
           <h2 className="mb-3 text-[15px] font-bold">{p.grant ? "Grant and budget" : "Funded by a donor?"}</h2>
-          <GrantForm projectId={p.id} grant={p.grant ?? null} donors={customers.data.map((c) => ({ id: c.id, name: c.name }))} accounts={expenseAccounts} />
+          <GrantForm projectId={p.id} grant={p.grant ?? null} donors={customers.data.map((c) => ({ id: c.id, name: c.name }))} accounts={expenseAccounts.accounts} above={expenseAccounts.above} />
         </Card>
       )}
       {tab === "edit" && p.can.manage && (

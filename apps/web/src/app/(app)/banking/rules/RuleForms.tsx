@@ -8,11 +8,22 @@ import { bankRuleStep, saveBankRule } from "../actions";
 
 const DIRECTION = { any: "Money in or out", in: "Money in", out: "Money out" } as const;
 
-type Option = { id: string; label: string };
+/** A choice; an account also says where it sits (lib/accountTree.ts), a heading being a main account not offered itself. */
+type Option = { id: string; label: string; depth?: number; parent?: string | null; heading?: boolean };
 
-/** The rule's own choice stays in the list when it is archived now, so an edit shows what the rule has. */
+/**
+ * The rule's own choice stays in the list when it is archived now, so an edit shows what the rule has: where the list
+ * shows it as a heading over its sub-accounts, that heading is choosable for it.
+ */
 const withCurrent = (options: Option[], id: string | null | undefined, label: string | null | undefined): Option[] =>
-  id && !options.some((o) => o.id === id) ? [{ id, label: `${label ?? "Archived"} (archived)` }, ...options] : options;
+  !id ? options
+    : options.some((o) => o.id === id && o.heading) ? options.map((o) => (o.id === id ? { ...o, heading: false } : o))
+    : !options.some((o) => o.id === id) ? [{ id, label: `${label ?? "Archived"} (archived)` }, ...options] : options;
+
+/** An account list's choices: a main account not offered is greyed, and the search box keeps each match under its own. */
+const accountOption = (a: Option) => (
+  <option key={a.id} value={a.id} disabled={a.heading || undefined} data-depth={a.depth} data-parent={a.parent || undefined}>{a.label}</option>
+);
 
 /**
  * 076: a bank rule, new or saved (rule given). From a statement line, its words, account and direction come filled
@@ -63,7 +74,7 @@ export function BankRuleForm({ money, targets, contacts = [], contains, account,
         <label className="field-label" htmlFor={`${p}-bank`}>On</label>
         <select className={`field ${bad("bank_account_id") ? "!border-bad" : ""}`} id={`${p}-bank`} name="bank_account_id" defaultValue={rule ? (rule.bank_account_id ?? "") : (account ?? "")}>
           <option value="">Any money account</option>
-          {moneyOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          {moneyOptions.map(accountOption)}
         </select>
       </div>
       <div>
@@ -78,7 +89,7 @@ export function BankRuleForm({ money, targets, contacts = [], contains, account,
         <label className="field-label" htmlFor={`${p}-target`}>Categorise to *</label>
         <select className={`field ${bad("target_account_id") ? "!border-bad" : ""}`} id={`${p}-target`} name="target_account_id" defaultValue={rule?.target_account_id ?? ""} required>
           <option value="" disabled>Choose…</option>
-          {targetOptions.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          {targetOptions.map(accountOption)}
         </select>
       </div>
       {contactOptions.length > 0 && (

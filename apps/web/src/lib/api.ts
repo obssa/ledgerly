@@ -79,7 +79,7 @@ export interface CompanySettings {
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
   can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; test_books?: boolean };
-  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: { id: string; code: string; name: string }[]; issue_reports?: boolean };
+  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean };
 }
 
 /** GET /currencies: the base currency and the foreign currencies a company works in, with each one's latest rate. */
@@ -345,6 +345,8 @@ export interface BankDepositOptions {
   undeposited_balance: string;
   waiting: WaitingPayment[];
   accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null }[];
+  /** The main accounts above those of accounts that a deposit may not use (archived, kept by documents): headings. */
+  accounts_above?: ListedAccount[];
   names: { id: string; name: string; kind: "customer" | "supplier" | "other" }[];
   dimensions: { id: string; kind: "location" | "class" | "project"; name: string }[];
   can: { create: boolean };
@@ -521,6 +523,12 @@ export interface IndustryTemplates {
   can: { manage: boolean };
 }
 
+/**
+ * An account in a form's list as the API sends it: with the account it sits under, so the list shows it there. A list
+ * comes with its `…_above`: the main accounts over listed ones that the list does not offer, shown as headings.
+ */
+export type ListedAccount = { id: string; code: string; name: string; parent_id: string | null };
+
 export interface ChartAccount {
   id: string;
   code: string;
@@ -673,7 +681,9 @@ export interface FixedAssetDetail extends FixedAsset {
   revaluations?: { id: string; revalued_on: string; fair_value: string; carrying_before: string; to_surplus: string; to_profit: string; surplus_account_id: string; reason: string; entry_id: string }[];
   revalued?: string;
   surplus?: string;
-  surplus_accounts?: { id: string; code: string; name: string }[];
+  surplus_accounts?: ListedAccount[];
+  /** The main accounts above the surplus accounts that are not themselves offered: headings in the list. */
+  surplus_accounts_above?: ListedAccount[];
   can: { manage: boolean };
 }
 
@@ -1954,7 +1964,7 @@ export interface PurchaseRequisition {
   subtotal: string; tax_total: string; total: string;
   lines: PurchaseRequisitionLine[];
   can: { edit: boolean; submit: boolean; withdraw: boolean; decide: boolean; order: boolean };
-  options: { suppliers: { id: string; name: string }[]; accounts: { id: string; code: string; name: string }[]; needs_account: boolean } | null;
+  options: { suppliers: { id: string; name: string }[]; accounts: ListedAccount[]; accounts_above?: ListedAccount[]; needs_account: boolean } | null;
 }
 export interface RequisitionList {
   data: { id: string; number: string; status: PurchaseRequisition["status"]; reason: string; needed_by: string | null; created_at: string; purchase_order_id: string | null;
@@ -1965,7 +1975,8 @@ export interface RequisitionList {
 export interface RequisitionOptions {
   suppliers: { id: string; name: string; tax_id: string | null; currency: string | null; payment_terms_days: number; payment_terms_id: string | null;
     default_account_id: string | null; email: string | null }[];
-  accounts: { id: string; code: string; name: string }[];
+  accounts: ListedAccount[];
+  accounts_above?: ListedAccount[];
   tax_rates: { id: string; code: string; name: string; rate: string }[];
   items: { id: string; name: string; type: Item["type"]; unit: string; price: string | null; account_id: string | null; sku: string | null }[];
   currencies: string[];
@@ -1983,7 +1994,7 @@ export interface ItemAssembly {
 }
 export interface ExpenseClaimList {
   data: ExpenseClaim[]; can: { see_all: boolean; approve: boolean };
-  options: { accounts: { id: string; code: string; name: string }[]; tax_rates: { id: string; code: string; name: string; rate?: string }[] };
+  options: { accounts: ListedAccount[]; accounts_above?: ListedAccount[]; tax_rates: { id: string; code: string; name: string; rate?: string }[] };
 }
 
 /** GET public/quote (065): a quote as its customer sees it through the emailed link. */

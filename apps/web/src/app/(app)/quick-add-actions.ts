@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { customerBody } from "@/lib/customers";
+import { ancestorsOf, type AccountLine } from "@/lib/accountTree";
 import { NEW_ACCOUNT_CHOICES, nextAccountCode, type NewAccountChoice } from "@/lib/chart";
 import { dimensionCode, type DimensionKind, type DimensionOption } from "@/lib/dimensions";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
@@ -104,7 +105,7 @@ export async function quickAddAccount(choices: NewAccountChoice[], form: FormDat
     const currency = text(form, "currency");
     const account = await ledgerly.addAccount({ code, name: text(form, "name") ?? "", type: choice.type, kind: choice.kind,
       ...(parent ? { parent_id: parent } : {}), ...(currency && !parent ? { currency } : {}) }, ctx);
-    return { added: { id: account.id, code: account.code, name: account.name } };
+    return { added: { id: account.id, code: account.code, name: account.name, parent_id: account.parent_id ?? null } };
   } catch (error) {
     return refusal(error, "accounts to the chart");
   }
@@ -113,7 +114,9 @@ export async function quickAddAccount(choices: NewAccountChoice[], form: FormDat
 /** Where a new account can go: the accounts of the kinds offered that it may sit under, and the currencies turned on. */
 export type AccountPlaces = {
   base: string; currencies: string[];
-  parents: { id: string; code: string; name: string; type: string; currency: string }[];
+  parents: { id: string; code: string; name: string; type: string; currency: string; parent_id: string | null; depth: number }[];
+  /** Archived accounts above those offered, which cannot hold a new one: headings in the list. */
+  above: AccountLine[];
 };
 
 /**
@@ -126,11 +129,13 @@ export async function accountPlaces(choices: NewAccountChoice[]): Promise<Accoun
   try {
     const [chart, currencies] = await Promise.all([ledgerly.chart(false, ctx), ledgerly.currencies(ctx).catch(() => null)]);
     const base = currencies?.base_currency ?? "";
+    const parents = chart.data.filter((a) => types.has(a.type) && a.is_active && (a.depth ?? 0) < 3)
+      .map((a) => ({ id: a.id, code: a.code, name: a.name, type: a.type, currency: a.currency ?? base, parent_id: a.parent_id ?? null, depth: a.depth ?? 0 }));
     return {
       base,
       currencies: (currencies?.data ?? []).filter((c) => c.is_enabled && c.currency !== base).map((c) => c.currency),
-      parents: chart.data.filter((a) => types.has(a.type) && a.is_active && (a.depth ?? 0) < 3)
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, type: a.type, currency: a.currency ?? base })),
+      parents,
+      above: ancestorsOf(parents, chart.data),
     };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) redirect("/sign-in");

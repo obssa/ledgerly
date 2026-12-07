@@ -120,6 +120,10 @@ final class PurchaseRequisitionTest extends TestCase
         // The buyer orders it: to its supplier, each line as asked, the napkins at the price the buyer gives.
         $this->actingAs($buyer, 'sanctum');
         $this->getJson("/api/v1/purchase-requisitions/{$r}", $h)->assertOk()->assertJsonPath('can.order', true)->assertJsonPath('options.needs_account', false);
+        // Its account list says what each account sits under, for the list to show it there.
+        $ordering = $this->getJson("/api/v1/purchase-requisitions/{$r}", $h)->json('options');
+        $this->assertArrayHasKey('parent_id', collect($ordering['accounts'])->firstWhere('id', $expense) ?? []);
+        $this->assertIsArray($ordering['accounts_above']);
         $this->postJson("/api/v1/purchase-requisitions/{$r}/order", ['contact_id' => $c['contact']], $h)
             ->assertUnprocessable()->assertJsonValidationErrors('contact_id');   // a customer, not a supplier
         $done = $this->postJson("/api/v1/purchase-requisitions/{$r}/order", ['prices' => [null, '30']], $h)

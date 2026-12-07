@@ -1,5 +1,6 @@
 import "server-only";
-import { customerOption, purchaseItemOption, saleItemOption, supplierOption } from "@/lib/options";
+import { customerOption, purchaseItemOption, saleItemOption, supplierOption, type AccountOption } from "@/lib/options";
+import { ancestorsOf, ancestorsOfLists, type AccountLine } from "./accountTree";
 import type { DocumentHistory } from "./history";
 import { cache } from "react";
 import type { DimChoice, Dims } from "./dims";
@@ -191,18 +192,18 @@ export async function getFixedAsset(id: string): Promise<FixedAssetDetail | null
 }
 
 /** The accounts and locations an asset form offers. */
-export async function getAssetOptions(): Promise<{ assetAccounts: Account[]; depreciationAccounts: Account[]; expenseAccounts: Account[]; locations: Dimension[] } | null> {
+export async function getAssetOptions(): Promise<{ assetAccounts: Account[]; depreciationAccounts: Account[]; expenseAccounts: Account[]; above: AccountLine[]; locations: Dimension[] } | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
     const [accounts, dimensions] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx)]);
     const active = accounts.data.filter((a) => a.is_active);
-    return {
+    const lists = {
       assetAccounts: active.filter((a) => a.type === "asset" && a.subtype === "fixed_asset"),
       depreciationAccounts: active.filter((a) => a.type === "asset" && a.subtype === "contra_asset" && a.system_key !== "doubtful_debts_allowance"),
       expenseAccounts: active.filter((a) => a.type === "expense"),
-      locations: dimensions.data.filter((d) => d.kind === "location" && d.is_active),
     };
+    return { ...lists, above: ancestorsOfLists(Object.values(lists), accounts.data), locations: dimensions.data.filter((d) => d.kind === "location" && d.is_active) };
   });
 }
 
@@ -230,16 +231,20 @@ export async function getTimeEntries(q: { project_id?: string; from?: string; to
   }
 }
 
+/** An account in a form's list, with the account it sits under so the list shows it there (lib/accountTree.ts). */
+const accountLine = (a: Account): AccountLine => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null });
+
 /** Active projects to issue stock to, and the cost accounts to charge it to; null in the demo or without the projects. */
-export async function getIssueOptions(): Promise<{ projects: { id: string; code: string; name: string }[]; costAccounts: { id: string; code: string; name: string }[] } | null> {
+export async function getIssueOptions(): Promise<{ projects: { id: string; code: string; name: string }[]; costAccounts: AccountLine[]; above: AccountLine[] } | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
     return await withApi(async (ctx) => {
       const [dimensions, accounts] = await Promise.all([ledgerly.dimensions(ctx), ledgerly.accounts(ctx)]);
+      const costAccounts = accounts.data.filter((a) => a.is_active && a.type === "expense").map(accountLine);
       return {
         projects: dimensions.data.filter((d) => d.kind === "project" && d.is_active).map((d) => ({ id: d.id, code: d.code, name: d.name })),
-        costAccounts: accounts.data.filter((a) => a.is_active && a.type === "expense").map((a) => ({ id: a.id, code: a.code, name: a.name })),
+        costAccounts, above: ancestorsOf(costAccounts, accounts.data),
       };
     });
   } catch {
@@ -248,14 +253,15 @@ export async function getIssueOptions(): Promise<{ projects: { id: string; code:
 }
 
 /** Active projects to log hours against, and income accounts to bill them to. */
-export async function getTimeOptions(): Promise<{ projects: { id: string; code: string; name: string }[]; incomeAccounts: { id: string; code: string; name: string }[] } | null> {
+export async function getTimeOptions(): Promise<{ projects: { id: string; code: string; name: string }[]; incomeAccounts: AccountLine[]; above: AccountLine[] } | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
     const [dimensions, accounts] = await Promise.all([ledgerly.dimensions(ctx), ledgerly.accounts(ctx)]);
+    const incomeAccounts = accounts.data.filter((a) => a.type === "income" && a.is_active).map(accountLine);
     return {
       projects: dimensions.data.filter((d) => d.kind === "project" && d.is_active).map((d) => ({ id: d.id, code: d.code, name: d.name })),
-      incomeAccounts: accounts.data.filter((a) => a.type === "income" && a.is_active).map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      incomeAccounts, above: ancestorsOf(incomeAccounts, accounts.data),
     };
   });
 }
@@ -534,7 +540,9 @@ export interface InvoiceOptions {
   locations?: { id: string; code: string; name: string }[];
   /** 080: the active price lists, each in its currency, with a price per item it lists. */
   priceLists?: { id: string; currency: string; prices: Record<string, string> }[];
-  accounts: { id: string; code: string; name: string }[];
+  accounts: AccountOption[];
+  /** The main accounts above those of accounts and moneyAccounts that the lists leave out: headings in the lists. */
+  accountsAbove?: AccountLine[];
   taxRates: { id: string; code: string; name: string; rate: string; kind?: string }[];
   /** 120: false when the company is not registered for VAT: its sales offer no VAT rate. */
   vatRegistered?: boolean;
@@ -549,7 +557,7 @@ export interface InvoiceOptions {
   /** Each kind's numbering: the next number in the sequence, and whether a person may type their own (108). */
   numbers?: Numbering[];
   /** For an expense: the bank, cash and wallet accounts it can be paid from. */
-  moneyAccounts?: { id: string; code: string; name: string; currency: string | null }[];
+  moneyAccounts?: (AccountLine & { currency: string | null })[];
   /** Items to pick on a line, and the warehouses stock lines use. */
   items?: { id: string; name: string; type: string; unit: string; price: string | null; account_id: string | null; sku?: string | null; units?: { id: string; name: string; factor: string; barcode?: string | null }[]; tracking?: string; barcode?: string | null }[];
   warehouses?: { id: string; name: string }[];
@@ -581,7 +589,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
   if (isDemoMode()) {
     return {
       customers: demoCustomers.map((c) => ({ id: c.id, name: c.name, tax_id: c.tax_id, currency: c.currency, payment_terms_days: c.payment_terms_days })),
-      accounts: [{ id: "sales", code: "4000", name: "Sales" }],
+      accounts: [{ id: "sales", code: "4000", name: "Sales", parent_id: null }],
       taxRates: demoTaxRates,
       currencies: ["ETB", "USD"],
       baseCurrency: "ETB",
@@ -597,6 +605,9 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       ledgerly.customers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
       ledgerly.items({}, ctx), ledgerly.warehouses(ctx), ledgerly.people(ctx), ledgerly.paymentTerms(ctx),
     ]);
+    const income = accounts.data.filter((a) => a.type === "income" && a.is_active).map(accountLine);
+    const money = accounts.data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
+      .map((a) => ({ ...accountLine(a), currency: a.currency }));
     return {
       people: people.data,
       terms: terms.data,
@@ -609,10 +620,10 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
         if (error instanceof ApiError && error.status === 403) return [];
         throw error;
       }),
-      accounts: accounts.data.filter((a) => a.type === "income" && a.is_active).map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      accounts: income,
       // 113: where a deposit is received.
-      moneyAccounts: accounts.data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
+      moneyAccounts: money,
+      accountsAbove: ancestorsOfLists([income, money], accounts.data),
       taxRates: rates.data
         .filter((r) => r.kind !== "withholding" && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
@@ -643,6 +654,9 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
       ledgerly.items({}, ctx), ledgerly.warehouses(ctx), ledgerly.paymentTerms(ctx),
     ]);
+    const cost = accounts.data
+      .filter((a) => a.is_active && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
+      .map(accountLine);
     return {
       terms: terms.data,
       calendar,
@@ -651,9 +665,8 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       tags: await activeTags(ctx),
       customers: suppliers.data.map(supplierOption),
       canApprove: canApproveBills,
-      accounts: accounts.data
-        .filter((a) => a.is_active && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
-        .map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      accounts: cost,
+      accountsAbove: ancestorsOf(cost, accounts.data),
       taxRates: rates.data
         .filter((r) => (r.kind === "vat" || r.kind === "tot") && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate })),
@@ -675,11 +688,8 @@ export async function getExpenseOptions(): Promise<InvoiceOptions> {
   const options = await getBillOptions();
   if (options.demo) return options;
   const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
-  return {
-    ...options,
-    moneyAccounts: data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-      .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
-  };
+  const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
+  return { ...options, moneyAccounts: money, accountsAbove: ancestorsOfLists([options.accounts, money], data) };
 }
 
 /** The delivery notes, newest first (071). */
@@ -713,11 +723,8 @@ export async function getSalesReceiptOptions(): Promise<InvoiceOptions> {
   const options = await getInvoiceOptions();
   if (options.demo) return options;
   const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
-  return {
-    ...options,
-    moneyAccounts: data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-      .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
-  };
+  const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
+  return { ...options, moneyAccounts: money, accountsAbove: ancestorsOfLists([options.accounts, money], data) };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
@@ -1019,6 +1026,7 @@ export async function getRequisitionOptions(): Promise<InvoiceOptions | null> {
       formContent,
       customers: o.suppliers,
       accounts: o.accounts,
+      accountsAbove: o.accounts_above ?? [],
       taxRates: o.tax_rates,
       currencies: o.currencies,
       baseCurrency: o.base_currency,
@@ -1157,12 +1165,13 @@ export async function getSupplier(id: string): Promise<(Supplier & { demo: boole
   }
 }
 
-/** 093: the expense accounts a grant's budget lines can be on. */
-export async function getExpenseAccounts(): Promise<{ id: string; code: string; name: string }[]> {
+/** 093: the expense accounts a grant's budget lines can be on, and the main accounts above them the list leaves out. */
+export async function getExpenseAccounts(): Promise<{ accounts: AccountLine[]; above: AccountLine[] }> {
   await connection();
-  if (isDemoMode()) return [];
+  if (isDemoMode()) return { accounts: [], above: [] };
   const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
-  return data.filter((a) => a.is_active && a.type === "expense").map((a) => ({ id: a.id, code: a.code, name: a.name }));
+  const accounts = data.filter((a) => a.is_active && a.type === "expense").map(accountLine);
+  return { accounts, above: ancestorsOf(accounts, data) };
 }
 
 /** 093: a grant's donor report; null when the project is not a grant, or not this company's. */
@@ -1177,12 +1186,13 @@ export async function getDonorReport(id: string, q: { from?: string; to?: string
   }
 }
 
-/** Expense and asset accounts a supplier's bills may default to. */
-export async function getCostAccounts(): Promise<{ id: string; code: string; name: string }[]> {
+/** Expense and asset accounts a supplier's bills may default to, and the main accounts above them the list leaves out. */
+export async function getCostAccounts(): Promise<{ accounts: AccountLine[]; above: AccountLine[] }> {
   await connection();
-  if (isDemoMode()) return [];
+  if (isDemoMode()) return { accounts: [], above: [] };
   const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
-  return data.filter((a) => a.is_active && (a.type === "expense" || a.type === "asset")).map((a) => ({ id: a.id, code: a.code, name: a.name }));
+  const accounts = data.filter((a) => a.is_active && (a.type === "expense" || a.type === "asset")).map(accountLine);
+  return { accounts, above: ancestorsOf(accounts, data) };
 }
 
 /**
@@ -1191,18 +1201,15 @@ export async function getCostAccounts(): Promise<{ id: string; code: string; nam
  * In the demo there are none, and nothing to add one to.
  */
 export async function getItemAccounts(keep: (string | null | undefined)[] = []): Promise<{
-  income: { id: string; code: string; name: string }[]; cost: { id: string; code: string; name: string }[]; canAdd: boolean;
+  income: AccountLine[]; cost: AccountLine[]; above: AccountLine[]; canAdd: boolean;
 }> {
   await connection();
-  if (isDemoMode()) return { income: [], cost: [], canAdd: false };
+  if (isDemoMode()) return { income: [], cost: [], above: [], canAdd: false };
   const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
   const listed = data.filter((a) => a.is_active || keep.includes(a.id));
-  const option = (a: Account) => ({ id: a.id, code: a.code, name: a.name });
-  return {
-    income: listed.filter((a) => a.type === "income").map(option),
-    cost: listed.filter((a) => a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))).map(option),
-    canAdd: true,
-  };
+  const income = listed.filter((a) => a.type === "income").map(accountLine);
+  const cost = listed.filter((a) => a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))).map(accountLine);
+  return { income, cost, above: ancestorsOfLists([income, cost], data), canAdd: true };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
@@ -1249,20 +1256,23 @@ export async function getLease(id: string): Promise<LeaseDetail | null> {
   }
 }
 
-type Choice = { id: string; code: string; name: string };
-/** 095: what a lease is set up and paid with: the accounts by kind, the suppliers (lessors) and the bank accounts in the base currency. */
-export async function getLeaseOptions(): Promise<{ liability: Choice[]; expense: Choice[]; fixedAsset: Choice[]; accumulated: Choice[]; banks: Choice[]; lessors: { id: string; name: string }[] }> {
+type Choice = AccountLine;
+/**
+ * 095: what a lease is set up and paid with: the accounts by kind, the suppliers (lessors) and the bank accounts in the
+ * base currency; above, the main accounts over them that the lists leave out (headings).
+ */
+export async function getLeaseOptions(): Promise<{ liability: Choice[]; expense: Choice[]; fixedAsset: Choice[]; accumulated: Choice[]; banks: Choice[]; above: Choice[]; lessors: { id: string; name: string }[] }> {
   await connection();
-  if (isDemoMode()) return { liability: [], expense: [], fixedAsset: [], accumulated: [], banks: [], lessors: [] };
+  if (isDemoMode()) return { liability: [], expense: [], fixedAsset: [], accumulated: [], banks: [], above: [], lessors: [] };
   const [{ data }, currencies, suppliers] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx), ledgerly.suppliers({}, ctx)]));
   const live = data.filter((a) => a.is_active);
-  const pick = (f: (a: (typeof live)[number]) => boolean) => live.filter(f).map((a) => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null }));
-  return {
+  const pick = (f: (a: (typeof live)[number]) => boolean) => live.filter(f).map(accountLine);
+  const lists = {
     liability: pick((a) => a.type === "liability" && !a.system_key), expense: pick((a) => a.type === "expense"),
     fixedAsset: pick((a) => a.type === "asset" && a.subtype === "fixed_asset"), accumulated: pick((a) => a.type === "asset" && a.subtype === "contra_asset" && a.system_key !== "doubtful_debts_allowance"),
     banks: pick((a) => ["bank", "cash", "mobile_money"].includes(a.subtype ?? "") && (a.currency ?? currencies.base_currency) === currencies.base_currency),
-    lessors: suppliers.data.map((s) => ({ id: s.id, name: s.name })),
   };
+  return { ...lists, above: ancestorsOfLists(Object.values(lists), data), lessors: suppliers.data.map((s) => ({ id: s.id, name: s.name })) };
 }
 
 /** 094: the company's tags; null in the demo without an API. */
@@ -1413,7 +1423,7 @@ export interface ReceiveOptions {
   customer: { id: string; name: string; currency: string | null } | null;
   /** The chosen customer's open invoices, oldest first. */
   invoices: Invoice[];
-  accounts: { id: string; code: string; name: string; currency: string | null }[];
+  accounts: (AccountLine & { currency: string | null })[];
   currencies: string[];
   baseCurrency: string;
   demo: boolean;
@@ -1449,7 +1459,7 @@ export interface PayOptions {
   supplier: { id: string; name: string; currency: string | null; tax_id: string | null } | null;
   /** The chosen supplier's open bills, by due date. */
   bills: Bill[];
-  accounts: { id: string; code: string; name: string; currency: string | null }[];
+  accounts: (AccountLine & { currency: string | null })[];
   currencies: string[];
   baseCurrency: string;
   advice: WithholdingAdvice | null;
@@ -1485,7 +1495,7 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
 }
 
 /** Bank, cash and wallet accounts in one currency: where a refund is paid from or into. */
-export async function getMoneyAccounts(currency: string): Promise<{ id: string; code: string; name: string; currency: string; base: string; subtype: string }[]> {
+export async function getMoneyAccounts(currency: string): Promise<(AccountLine & { currency: string; base: string; subtype: string })[]> {
   await connection();
   if (isDemoMode()) return [];
   const [{ data }, currencies] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]));

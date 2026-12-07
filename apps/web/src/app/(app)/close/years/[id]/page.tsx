@@ -5,7 +5,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getAdjustedTrialBalance, getJournalOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
-import { journalAccounts } from "@/lib/journal";
+import { journalChoices } from "@/lib/journal";
 import { AdjustmentForm, FinaliseAudit } from "../../CloseForm";
 
 export const metadata = { title: "Audit adjustments" };
@@ -74,7 +74,7 @@ export default async function AuditAdjustmentsPage({ params }: PageProps<"/close
         <>
           <Card className="mb-4" label="Post an adjustment">
             <h2 className="mb-3 text-[15px] font-bold">Post an adjustment</h2>
-            <AdjustmentForm id={year.id} endsOn={year.ends_on} accounts={journalAccounts(options.accounts, options.baseCurrency)} dimensions={options.dimensions} />
+            <AdjustmentForm id={year.id} endsOn={year.ends_on} {...journalChoices(options.accounts, options.baseCurrency)} dimensions={options.dimensions} />
           </Card>
           <Card className="max-w-[900px]" label="Sign off">
             <h2 className="mb-3 text-[15px] font-bold">Sign the audit off</h2>

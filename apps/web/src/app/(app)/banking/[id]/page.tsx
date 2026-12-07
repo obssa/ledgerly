@@ -10,6 +10,7 @@ import { getBankAccounts, getBankRegister, getCashCounts, getReportPeriod } from
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ArchiveBankAccount, EditBankAccount } from "../BankingForms";
 import { CashCountForm, FloatForm, TopUpForm } from "../PettyCashForms";
+import { ancestorsOf } from "@/lib/accountTree";
 
 export const metadata = { title: "Bank account" };
 
@@ -72,7 +73,7 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
             {" "}Spend from it with an <Link href="/expenses/new" className="font-semibold text-brand hover:underline">expense</Link> paid from this account (a voucher, with its receipt number).
           </p>
           {accounts?.can.manage && <div className="mb-4"><FloatForm account={a} /></div>}
-          {accounts?.can.transfer && sources.length > 0 && <div className="mb-2"><h3 className="mb-1 text-[14px] font-bold">Top up</h3><TopUpForm account={a} sources={sources} /></div>}
+          {accounts?.can.transfer && sources.length > 0 && <div className="mb-2"><h3 className="mb-1 text-[14px] font-bold">Top up</h3><TopUpForm account={a} sources={sources} above={ancestorsOf(sources, accounts?.data ?? [])} /></div>}
         </Card>
       )}
       {view === "counts" && counts && (

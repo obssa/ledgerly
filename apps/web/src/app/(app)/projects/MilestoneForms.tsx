@@ -6,8 +6,9 @@ import { useActionState } from "react";
 import type { ProjectMilestone } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { addMilestone, billMilestone, removeMilestone } from "./actions";
+import { AccountOptions } from "@/components/AccountOptions";
 
-type Option = { id: string; code: string; name: string };
+type Option = { id: string; code: string; name: string; parent_id?: string | null };
 
 const Message = ({ state }: { state?: { error?: string; notice?: string } }) => (
   <>
@@ -38,7 +39,11 @@ export function AddMilestone({ projectId, hasContractValue }: { projectId: strin
 }
 
 /** Bill a planned milestone (a draft invoice to the customer), or remove it. */
-export function MilestoneControls({ projectId, milestone, incomeAccounts, canBill }: { projectId: string; milestone: ProjectMilestone; incomeAccounts: Option[]; canBill: boolean }) {
+export function MilestoneControls({ projectId, milestone, incomeAccounts, above, canBill }: {
+  projectId: string; milestone: ProjectMilestone; incomeAccounts: Option[]; canBill: boolean;
+  /** The main accounts above the income accounts that the list leaves out: headings. */
+  above?: Option[];
+}) {
   const [billState, bill, billing] = useActionState(billMilestone, undefined);
   const [removeState, remove, removing] = useActionState(removeMilestone, undefined);
   if (milestone.status !== "planned") return null;
@@ -55,7 +60,7 @@ export function MilestoneControls({ projectId, milestone, incomeAccounts, canBil
             <DateInput className="field !h-9 !w-auto" id={`bd-${milestone.id}`} name="issue_date" max={today} defaultValue={today} required />
             <label className="sr-only" htmlFor={`ba-${milestone.id}`}>Income account</label>
             <select className="field !h-9 !w-auto" id={`ba-${milestone.id}`} name="income_account_id" required>
-              {incomeAccounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
+              <AccountOptions accounts={incomeAccounts} all={above} />
             </select>
             <button type="submit" className="btn btn-primary !py-1 text-[13px]" disabled={billing}>{billing ? "Billing…" : "Bill"}</button>
           </ActionForm>

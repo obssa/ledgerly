@@ -96,6 +96,8 @@ final class BankDepositController extends Controller
             'waiting' => $this->deposits->waiting($editing?->getKey())->values(),
             'accounts' => $accounts->map(fn (Account $a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'type' => $a->type,
                 'subtype' => $a->subtype, 'system_key' => $a->system_key, 'parent_id' => $a->parent_id]),
+            // The main accounts above those that a deposit may not use itself: headings in the account lists.
+            'accounts_above' => Account::above($accounts),
             'names' => Contact::query()->where('is_active', true)->orderBy('name')->limit(5000)->get(['id', 'name', 'is_customer', 'is_vendor'])
                 ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'kind' => $c->is_customer ? 'customer' : ($c->is_vendor ? 'supplier' : 'other')]),
             'dimensions' => Dimension::query()->where('is_active', true)->orderBy('kind')->orderBy('name')->get(['id', 'kind', 'name']),

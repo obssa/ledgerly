@@ -2,7 +2,8 @@ import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { Card, PageTitle } from "@/components/ui";
 import { getGeneralLedger, getJournalOptions, getReportPeriod } from "@/lib/data";
-import { journalAccounts } from "@/lib/journal";
+import { journalChoices } from "@/lib/journal";
+import { AccountOptions } from "@/components/AccountOptions";
 import { ReclassifyForm } from "../JournalForms";
 
 export const metadata = { title: "Reclassify lines" };
@@ -15,7 +16,7 @@ export default async function ReclassifyPage({ searchParams }: PageProps<"/journ
   const period = await getReportPeriod(q, "this_fiscal_year_to_date");
   const filters = { from: period.from, to: period.to, account_id: uuid(q.account_id) };
   const [gl, options] = await Promise.all([filters.account_id ? getGeneralLedger(filters) : Promise.resolve(null), getJournalOptions()]);
-  const accounts = options ? journalAccounts(options.accounts, options.baseCurrency) : [];
+  const { accounts, above } = options ? journalChoices(options.accounts, options.baseCurrency) : { accounts: [], above: [] };
   const account = gl?.accounts.find((a) => a.account_id === filters.account_id);
 
   return (
@@ -28,7 +29,7 @@ export default async function ReclassifyPage({ searchParams }: PageProps<"/journ
               <label className="field-label" htmlFor="account_id">Lines of</label>
               <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
                 <option value="">Choose an account…</option>
-                {accounts.map((a) => <option key={a.id} value={a.id}>{`${a.code} ${a.name}`}</option>)}
+                <AccountOptions accounts={accounts} all={above} />
               </select>
             </div>
       </DateRangeFilter>
@@ -36,7 +37,7 @@ export default async function ReclassifyPage({ searchParams }: PageProps<"/journ
           {filters.account_id && (
             <Card label="Lines to move">
               <h2 className="mb-3 text-[15px] font-bold">{account ? <><span className="num">{account.code}</span> {account.name}</> : "Lines"}, <Dt v={filters.from} /> to <Dt v={filters.to} /></h2>
-              <ReclassifyForm fromAccountId={filters.account_id} accounts={accounts}
+              <ReclassifyForm fromAccountId={filters.account_id} accounts={accounts} above={above}
                 lines={(account?.lines ?? []).map((l) => ({ ...l, movable: l.status === "posted" && l.source_type !== "reversal" }))} />
             </Card>
           )}

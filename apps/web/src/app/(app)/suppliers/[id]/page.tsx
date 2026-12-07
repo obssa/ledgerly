@@ -53,7 +53,7 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
           )}
         </Card>
         <Card className="min-w-0 flex-[2_1_560px]" label="Supplier details">
-          <SupplierForm supplier={supplier} accounts={accounts} readOnly={!editable} terms={terms} canAddAccount={!isDemoMode()} companyCountry={country} />
+          <SupplierForm supplier={supplier} accounts={accounts.accounts} above={accounts.above} readOnly={!editable} terms={terms} canAddAccount={!isDemoMode()} companyCountry={country} />
           {!editable && !supplier.demo && <p className="mt-4 text-sm text-muted">Only an accountant, bookkeeper, owner or admin can change a supplier.</p>}
         </Card>
       </div>

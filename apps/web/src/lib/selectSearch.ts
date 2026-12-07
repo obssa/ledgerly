@@ -11,6 +11,11 @@ export interface ChoiceOption {
   disabled?: boolean;
   /** "+ Add new" and the empty "Choose…" choice: kept at the top of the list whatever is typed. */
   pinned?: boolean;
+  /** In an account list: the value of the choice it sits under (its main account), and how many steps in it is. */
+  parent?: string;
+  depth?: number;
+  /** Shown only to keep a match's main account above it: not itself a match, so not where the highlight starts. */
+  context?: boolean;
 }
 
 /** Lists shorter than this keep the browser's own dropdown: a search box over three choices only gets in the way. */
@@ -32,12 +37,26 @@ export function matches(option: Pick<ChoiceOption, "label" | "group">, query: st
 /**
  * The choices to show for what was typed: pinned ones first ("+ Add new" always; the empty choice only while nothing
  * is typed), then the matches in the list's own order, those whose name starts with what was typed ahead of the rest.
+ * An account list (its choices know their depth) keeps its tree: the matches stay in the list's order, each under
+ * every account above it, which shows (as context) even when it does not match itself.
  */
 export function filterOptions(options: ChoiceOption[], query: string): ChoiceOption[] {
   const typed = fold(query);
   const pinned = options.filter((o) => o.pinned && (o.value !== "" || typed === ""));
   if (typed === "") return [...pinned, ...options.filter((o) => !o.pinned)];
   const hits = options.filter((o) => !o.pinned && matches(o, typed));
+  if (options.some((o) => o.depth !== undefined)) {
+    const byValue = new Map(options.filter((o) => !o.pinned).map((o) => [o.value, o]));
+    const hit = new Set(hits.map((o) => o.value));
+    const keep = new Set(hit);
+    for (const o of hits) {
+      for (let up = o.parent; up && !keep.has(up); up = byValue.get(up)?.parent) {
+        if (!byValue.has(up)) break;
+        keep.add(up);
+      }
+    }
+    return [...pinned, ...options.filter((o) => !o.pinned && keep.has(o.value)).map((o) => (hit.has(o.value) ? o : { ...o, context: true }))];
+  }
   const starts = hits.filter((o) => fold(o.label).startsWith(typed) || fold(o.label).split(" ").some((w) => w.startsWith(typed)));
   const rest = hits.filter((o) => !starts.includes(o));
   // Keep groups together: a group's matches stay under its heading, in the list's order.
