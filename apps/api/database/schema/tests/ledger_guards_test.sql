@@ -7444,6 +7444,104 @@ BEGIN
   RAISE NOTICE 'PASS T181 an account kept in another currency is money, and its foreign balance holds only that currency';
 END $$;
 
+-- T182: transaction drafts (138). A draft is one of six kinds, its payload a JSON object of at most 256 KB, saved by
+-- the person signed in; its kind, company and author stay, and each save bumps its version. Another company neither
+-- sees, changes nor removes it, nor saves one into this company. The application role reads, adds, changes and removes
+-- drafts, owns nothing, and nothing refers to a draft. Everything is rolled back.
+DO $$ DECLARE
+  d1 constant uuid := '00000000-0000-0000-0000-0000000d1821';
+  d2 constant uuid := '00000000-0000-0000-0000-0000000d1822';
+  a  constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b  constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1 constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2 constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  bad jsonb;
+  v int;
+  c int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO transaction_drafts (id, company_id, kind, payload, label, amount, currency, doc_date, created_by) VALUES
+      (d1, app_company_id(), 'transfer', '{"amount": "10", "memo": "Float to the till"}', 'Float to the till', 10, 'ETB', '2027-06-30', app_user_id()),
+      (d2, app_company_id(), 'journal', '{"lines": []}', NULL, NULL, NULL, NULL, app_user_id());
+    SELECT lock_version INTO v FROM transaction_drafts WHERE id = d1;
+    IF v <> 1 THEN RAISE EXCEPTION 'FAIL T182a: a new draft starts at version %, not 1', v; END IF;
+    -- Only the six kinds.
+    BEGIN
+      INSERT INTO transaction_drafts (company_id, kind, payload, created_by) VALUES (app_company_id(), 'invoice', '{}', app_user_id());
+      RAISE EXCEPTION 'FAIL T182b: an invoice was kept as a transaction draft';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- The payload is an object, and not too large.
+    FOREACH bad IN ARRAY ARRAY['[]'::jsonb, '"text"'::jsonb, '12'::jsonb, 'null'::jsonb, jsonb_build_object('memo', repeat('x', 300000))] LOOP
+      BEGIN
+        INSERT INTO transaction_drafts (company_id, kind, payload, created_by) VALUES (app_company_id(), 'journal', bad, app_user_id());
+        RAISE EXCEPTION 'FAIL T182c: a payload of type % and % bytes was kept', jsonb_typeof(bad), octet_length(bad::text);
+      EXCEPTION WHEN check_violation THEN NULL; END;
+    END LOOP;
+    -- Saved by the person signed in.
+    BEGIN
+      INSERT INTO transaction_drafts (company_id, kind, payload, created_by) VALUES (app_company_id(), 'deposit', '{}', f2);
+      RAISE EXCEPTION 'FAIL T182d: a draft was saved in someone else''s name';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- A save bumps the version, whatever is sent; kind and author stay.
+    UPDATE transaction_drafts SET payload = '{"amount": "12"}', amount = 12, lock_version = 7 WHERE id = d1;
+    SELECT lock_version INTO v FROM transaction_drafts WHERE id = d1;
+    IF v <> 2 THEN RAISE EXCEPTION 'FAIL T182e: a saved draft is at version %, not 2', v; END IF;
+    BEGIN
+      UPDATE transaction_drafts SET kind = 'deposit' WHERE id = d1;
+      RAISE EXCEPTION 'FAIL T182e: a transfer draft became a deposit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE transaction_drafts SET created_by = f2 WHERE id = d1;
+      RAISE EXCEPTION 'FAIL T182e: a draft changed its author';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- Another company: sees nothing, changes and removes nothing.
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    SELECT count(*) INTO c FROM transaction_drafts WHERE id IN (d1, d2);
+    IF c <> 0 THEN RAISE EXCEPTION 'FAIL T182f: another company sees % drafts of this one', c; END IF;
+    UPDATE transaction_drafts SET label = 'Planted' WHERE id = d1;
+    GET DIAGNOSTICS c = ROW_COUNT;
+    IF c <> 0 THEN RAISE EXCEPTION 'FAIL T182f: another company changed this company''s draft'; END IF;
+    DELETE FROM transaction_drafts WHERE id IN (d1, d2);
+    GET DIAGNOSTICS c = ROW_COUNT;
+    IF c <> 0 THEN RAISE EXCEPTION 'FAIL T182f: another company removed this company''s draft'; END IF;
+    -- Working in company B, a member of A cannot save a draft into A.
+    PERFORM set_config('app.user_id', f1::text, true);
+    BEGIN
+      INSERT INTO transaction_drafts (company_id, kind, payload, created_by) VALUES (a, 'journal', '{}', f1);
+      RAISE EXCEPTION 'FAIL T182g: a draft was saved into a company other than the one worked in';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+    -- Back in A: the drafts are as saved, and a draft is removed.
+    PERFORM set_config('app.company_id', a::text, true);
+    IF (SELECT label FROM transaction_drafts WHERE id = d1) IS DISTINCT FROM 'Float to the till' THEN
+      RAISE EXCEPTION 'FAIL T182h: the draft changed while another company worked';
+    END IF;
+    DELETE FROM transaction_drafts WHERE id = d2;
+    GET DIAGNOSTICS c = ROW_COUNT;
+    IF c <> 1 THEN RAISE EXCEPTION 'FAIL T182h: a draft could not be removed'; END IF;
+
+    -- The application role: read, add, change and remove; nothing else, and it owns nothing. Nothing refers to a draft.
+    IF NOT (has_table_privilege('ledgerly_app', 'transaction_drafts', 'SELECT') AND has_table_privilege('ledgerly_app', 'transaction_drafts', 'INSERT')
+            AND has_table_privilege('ledgerly_app', 'transaction_drafts', 'UPDATE') AND has_table_privilege('ledgerly_app', 'transaction_drafts', 'DELETE')) THEN
+      RAISE EXCEPTION 'FAIL T182i: the application role cannot read, add, change and remove drafts';
+    END IF;
+    IF has_table_privilege('ledgerly_app', 'transaction_drafts', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'transaction_drafts', 'TRIGGER')
+       OR has_table_privilege('ledgerly_app', 'transaction_drafts', 'REFERENCES') THEN
+      RAISE EXCEPTION 'FAIL T182i: the application role has more than it needs on drafts';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'transaction_drafts' AND tableowner IN ('ledgerly_app', 'ledgerly_web')) THEN
+      RAISE EXCEPTION 'FAIL T182i: the application role owns the drafts table';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_constraint WHERE confrelid = 'transaction_drafts'::regclass) THEN
+      RAISE EXCEPTION 'FAIL T182j: a table refers to drafts';
+    END IF;
+    RAISE SQLSTATE 'P0182';
+  EXCEPTION WHEN SQLSTATE 'P0182' THEN NULL; END;
+  RAISE NOTICE 'PASS T182 a transaction draft is its company''s, of six kinds, an object of at most 256 KB, and nothing refers to it';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

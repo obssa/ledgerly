@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { getSession } from "@/lib/session";
+import { draftStep } from "@/lib/draftStep";
+import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
 
 /* Server Functions behind bank deposits. The API checks who may make, edit or void one (banking.deposit). */
 
@@ -32,6 +34,7 @@ const json = <T,>(form: FormData, name: string, fallback: T): T => {
 /**
  * Makes a deposit, or (with an id and a reason) saves its edit. The payments and the other lines come as JSON from the
  * form's own state. "Save and new" opens a blank form saying what was saved; "Save and close" opens the deposit.
+ * Save draft keeps a new one to finish later (E2); a reopened draft is posted and is gone.
  */
 export async function saveDeposit(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
@@ -46,13 +49,19 @@ export async function saveDeposit(_: FormState | undefined, form: FormData): Pro
     ...(text(form, "cash_back_memo") ? { cash_back_memo: text(form, "cash_back_memo") } : {}),
     ...(id ? { reason: text(form, "reason") ?? "" } : {}),
   };
-  let saved: { id: string; number: number };
+  let saved: { id: string; number: number } | null = null;
+  let to: string | null = null;
   try {
-    saved = id ? await ledgerly.editDeposit(id, body, ctx) : await ledgerly.makeDeposit(body, ctx);
+    // A new deposit may be saved as a draft (E2), or be a reopened draft posted; an edit is never a draft.
+    const step = id ? null : await draftStep("deposit", form, body, ctx);
+    if (step && "saved" in step) to = savedDraftHref("deposit");
+    else if (step) to = postedHref(step.posted);
+    else saved = id ? await ledgerly.editDeposit(id, body, ctx) : await ledgerly.makeDeposit(body, ctx);
   } catch (error) {
     return refusal(error);
   }
   refresh();
+  if (to || !saved) redirect(to ?? "/banking/deposits");
   if (form.get("then") === "new") redirect(`/banking/deposits/new?saved=${saved.number}`);
   redirect(`/banking/deposits/${encodeURIComponent(saved.id)}`);
 }

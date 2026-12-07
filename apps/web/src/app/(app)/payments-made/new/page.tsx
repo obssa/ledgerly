@@ -1,18 +1,27 @@
 import Link from "@/components/Link";
-import { Card, PageTitle } from "@/components/ui";
-import { getPayOptions } from "@/lib/data";
+import { Card, PageTitle, Pill } from "@/components/ui";
+import { getPayOptions, getTransactionDraft } from "@/lib/data";
+import { field } from "@/lib/transactionDrafts";
 import { PayForm } from "./PayForm";
 
 export const metadata = { title: "Pay bills" };
 
-/** Step 1 picks the supplier (a plain GET form, so it works without JavaScript); step 2 records the payment. */
+/**
+ * Step 1 picks the supplier (a plain GET form, so it works without JavaScript); step 2 records the payment. With
+ * ?draft=, a payment saved as a draft (E2) opens again for its supplier, as it was saved.
+ */
 export default async function PayBillsPage({ searchParams }: PageProps<"/payments-made/new">) {
-  const { supplier } = await searchParams;
-  const options = await getPayOptions(typeof supplier === "string" ? supplier : null);
+  const { supplier, draft: draftId } = await searchParams;
+  const found = typeof draftId === "string" ? await getTransactionDraft(draftId) : null;
+  const saved = found?.kind === "pay_bills" ? found : null;
+  const who = typeof supplier === "string" ? supplier : field(saved?.payload, "contact_id") ?? null;
+  const options = await getPayOptions(who);
+  // The draft is for the supplier shown: choosing another starts a new payment.
+  const draft = saved && field(saved.payload, "contact_id") === options.supplier?.id ? saved : null;
 
   return (
     <>
-      <PageTitle title="Pay bills"
+      <PageTitle title={draft ? <>Pay bills <Pill>Draft</Pill></> : "Pay bills"}
         actions={<Link href={`/payments-made/scheduled/new${options.supplier ? `?supplier=${encodeURIComponent(options.supplier.id)}` : ""}`} className="btn">Schedule for a later day</Link>} />
       <Card className="mb-4 max-w-[720px]" label="Supplier">
         <form className="flex flex-wrap items-end gap-2.5">
@@ -26,7 +35,7 @@ export default async function PayBillsPage({ searchParams }: PageProps<"/payment
           <button type="submit" className="btn">Show open bills</button>
         </form>
       </Card>
-      {options.supplier && <PayForm key={options.supplier.id} options={{ ...options, supplier: options.supplier }} />}
+      {options.supplier && <PayForm key={`${options.supplier.id}-${draft?.id ?? "new"}`} options={{ ...options, supplier: options.supplier }} draft={draft} />}
     </>
   );
 }

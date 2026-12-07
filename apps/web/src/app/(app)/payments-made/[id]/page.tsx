@@ -2,7 +2,7 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getMoneyAccounts, getOpenBills, getPaymentMade } from "@/lib/data";
+import { getMoneyAccounts, getOpenBills, getPaymentMade, getRefundDraft } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { AllocateLeft } from "../../payments/[id]/AllocateLeft";
 import { RefundPanel } from "../../refunds/RefundPanel";
@@ -13,13 +13,15 @@ export const metadata = { title: "Payment made" };
 
 export default async function PaymentMadePage({ params, searchParams }: PageProps<"/payments-made/[id]">) {
   const { id } = await params;
-  const { cash } = await searchParams;
+  const { cash, draft } = await searchParams;
   const payment = await getPaymentMade(id);
   if (!payment) notFound();
   const canAllocate = payment.status === "posted" && payment.can.allocate && payment.unallocated !== "0.00";
   const bills = canAllocate && payment.contact ? await getOpenBills(payment.contact.id, payment.currency) : [];
   const canRefund = payment.status === "posted" && payment.can.refund && payment.unallocated !== "0.00";
   const moneyAccounts = canRefund ? await getMoneyAccounts(payment.currency) : [];
+  // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
+  const refundDraft = canRefund ? await getRefundDraft(draft, "supplier", { payment_id: payment.id }) : null;
 
   return (
     <>
@@ -69,7 +71,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
         {payment.status === "posted" && (
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
             {canAllocate && <AllocateLeft id={payment.id} left={payment.unallocated} documents={bills} made />}
-            {canRefund && payment.contact && <RefundPanel side="supplier" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} />}
+            {canRefund && payment.contact && <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />}
             {payment.can.reverse && <ReversePayment id={payment.id} made />}
           </aside>
         )}

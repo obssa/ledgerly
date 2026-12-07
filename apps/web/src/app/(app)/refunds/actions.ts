@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { getSession } from "@/lib/session";
+import { draftStep } from "@/lib/draftStep";
+import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
 
 /* Server Functions behind refunds. The API checks who may pay a customer back (payments.pay) and record a supplier's refund (payments.receive). */
 
@@ -35,13 +37,17 @@ export async function recordRefund(_: FormState | undefined, form: FormData): Pr
   // Through an account in the company's currency: what it moved (107).
   if (text(form, "account_amount")) body.account_amount = (text(form, "account_amount") ?? "").replace(/[,\s]/g, "");
   if (text(form, "method") === "cheque" && text(form, "cheque_number")) body.cheque_number = text(form, "cheque_number");
-  let id: string;
+  let to: string;
   try {
-    id = (await ledgerly.recordRefund(side, body, ctx)).id;
+    // Save draft keeps it to finish later (E2), with the side it is for; a reopened draft is posted and is gone.
+    const step = await draftStep("refund", form, { ...body, side }, ctx);
+    if (step && "saved" in step) to = savedDraftHref("refund");
+    else if (step) to = postedHref(step.posted);
+    else to = `/refunds/${encodeURIComponent((await ledgerly.recordRefund(side, body, ctx)).id)}`;
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/refunds/${encodeURIComponent(id)}`);
+  redirect(to);
 }
 
 export async function reverseRefund(_: FormState | undefined, form: FormData): Promise<FormState> {

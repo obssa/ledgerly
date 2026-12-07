@@ -3,7 +3,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
-import type { BankAccount } from "@/lib/api";
+import type { BankAccount, TransactionDraftDetail } from "@/lib/api";
+import { field } from "@/lib/transactionDrafts";
 import type { FormState } from "@/lib/forms";
 import { createBankAccount, saveBankAccount, transferMoney } from "./actions";
 import { todayIn } from "@/lib/dates";
@@ -132,13 +133,18 @@ export function ArchiveBankAccount({ account }: { account: BankAccount }) {
   );
 }
 
-/** A transfer between two of the company's money accounts. Across currencies: what arrived, at the day's rate unless given. */
-export function TransferMoney({ accounts, base }: { accounts: BankAccount[]; base: string }) {
+/**
+ * A transfer between two of the company's money accounts. Across currencies: what arrived, at the day's rate unless given.
+ * Save draft keeps it to finish later (E2); a draft opens here again (`draft`) with what was saved.
+ */
+export function TransferMoney({ accounts, base, draft }: { accounts: BankAccount[]; base: string; draft?: TransactionDraftDetail | null }) {
   const [state, action, pending] = useActionState(transferMoney, undefined);
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
-  const [fromId, setFromId] = useState(accounts[0]?.id ?? "");
-  const [toId, setToId] = useState(accounts[1]?.id ?? "");
+  const saved = (n: string) => field(draft?.payload, n);
+  const has = (id: string | undefined) => (id && accounts.some((a) => a.id === id) ? id : undefined);
+  const [fromId, setFromId] = useState(has(saved("from_account_id")) ?? accounts[0]?.id ?? "");
+  const [toId, setToId] = useState(has(saved("to_account_id")) ?? accounts[1]?.id ?? "");
   const from = accounts.find((a) => a.id === fromId);
   const to = accounts.find((a) => a.id === toId);
   const across = Boolean(from && to && from.currency !== to.currency);
@@ -147,8 +153,13 @@ export function TransferMoney({ accounts, base }: { accounts: BankAccount[]; bas
   const twoForeign = Boolean(from && to && from.currency !== base && to.currency !== base && from.currency !== to.currency);
   const label = (a: BankAccount & { depth?: number }) => `${treeLabel(a)}${a.currency !== base ? ` (${a.currency})` : ""}`;
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    // A reopened draft shows what was saved, not what this browser kept of an unfinished transfer.
+    <ActionForm action={action} state={state} pending={pending} draft={!draft} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
+      {draft && <>
+        <input type="hidden" name="draft_id" value={draft.id} />
+        <input type="hidden" name="draft_version" value={draft.lock_version} />
+      </>}
       <div>
         <label className="field-label" htmlFor="from_account_id">From</label>
         <select className={`field ${bad("from_account_id") ? "!border-bad" : ""}`} id="from_account_id" name="from_account_id" value={fromId} required onChange={(e) => setFromId(e.target.value)}>
@@ -161,15 +172,19 @@ export function TransferMoney({ accounts, base }: { accounts: BankAccount[]; bas
           <AccountOptions accounts={accounts} label={label} />
         </select>
       </div>
-      <Field name="amount" label={`Amount sent${from ? ` (${from.currency})` : ""}`} required invalid={bad("amount")} />
-      {across && <Field name="amount_received" label={`Amount received${to ? ` (${to.currency})` : ""}`} invalid={bad("amount_received")} />}
-      {(across || foreign) && <Field name="fx_rate" label={`Rate (${base} per ${twoForeign ? from?.currency : foreign ?? ""})`} invalid={bad("fx_rate")} hint="Leave empty for the day's rate" />}
-      {twoForeign && <Field name="fx_rate_to" label={`Rate (${base} per ${to?.currency})`} invalid={bad("fx_rate_to")} hint="Leave empty for the day's rate" />}
-      <Field name="fee" label={`Fee${from ? ` (${from.currency})` : ""}`} />
-      <Field name="date" label="Date" type="date" defaultValue={today} required invalid={bad("date")} />
-      <Field name="memo" label="Memo" />
+      <Field name="amount" label={`Amount sent${from ? ` (${from.currency})` : ""}`} defaultValue={saved("amount")} required invalid={bad("amount")} />
+      {across && <Field name="amount_received" label={`Amount received${to ? ` (${to.currency})` : ""}`} defaultValue={saved("amount_received")} invalid={bad("amount_received")} />}
+      {(across || foreign) && <Field name="fx_rate" label={`Rate (${base} per ${twoForeign ? from?.currency : foreign ?? ""})`} defaultValue={saved("fx_rate")} invalid={bad("fx_rate")} hint="Leave empty for the day's rate" />}
+      {twoForeign && <Field name="fx_rate_to" label={`Rate (${base} per ${to?.currency})`} defaultValue={saved("fx_rate_to")} invalid={bad("fx_rate_to")} hint="Leave empty for the day's rate" />}
+      <Field name="fee" label={`Fee${from ? ` (${from.currency})` : ""}`} defaultValue={saved("fee")} />
+      <Field name="date" label="Date" type="date" defaultValue={saved("date") ?? today} required invalid={bad("date")} />
+      <Field name="memo" label="Memo" defaultValue={saved("memo")} />
       {across && <p className="col-span-full text-[13px] text-muted">Both sides are valued at the rate of the day; what the bank kept in its rate is booked as an exchange gain or loss.</p>}
-      <button type="submit" className="btn" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
+      <div className="flex flex-wrap gap-2">
+        {/* E2: kept to finish later; it moves no money until it is posted. */}
+        <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+        <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
+      </div>
     </ActionForm>
   );
 }

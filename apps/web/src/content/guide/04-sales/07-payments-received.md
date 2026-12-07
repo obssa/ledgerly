@@ -60,6 +60,26 @@ What you do not allocate stays as the **Customer credit**. A customer with no op
 open invoices": the whole payment becomes their credit. Use it later on the payment's page (below), or pay it back with
 a refund.
 
+## Save a draft
+
+If the payment is not ready yet, click **Save draft** instead of **Record payment**. Nothing is in the books until it is
+posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
+
+Drafts are on the **Drafts** tab of **Sales › Payments received**. A draft opens for the same customer. Each draft has three buttons:
+
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Record payment** to
+  post it. Once posted, the draft is gone.
+- **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
+  to fix it.
+- **Discard** deletes the draft. Nothing was posted, so nothing is reversed.
+
+Whoever saved a draft sees it, and so does anyone whose role may receive payments.
+An invoice paid in the meantime is no longer listed when you open the draft.
+
+> [!NOTE]
+> If someone else saved the draft after you opened it, saving tells you so. Open it again to see their changes, then
+> make yours.
+
 ## The payment list
 
 **Sales › Payments received** lists every payment, newest first, with the **Date**, **Customer**, **Payment method**,

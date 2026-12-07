@@ -119,6 +119,9 @@ When the supplier pays you the money back instead:
 
 The refund posts **Dr** the money account and **Cr Accounts payable**, using up that part of the credit.
 
+Not ready to record it yet? Click **Save draft** instead. It waits on the **Drafts** tab of **Sales › Refunds**: see
+[Save a refund as a draft](guide:sales/credit-notes-and-refunds#save-a-refund-as-a-draft).
+
 ## Who can do this
 
 | Action | Who |

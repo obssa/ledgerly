@@ -55,6 +55,29 @@ filled with a [transfer](guide:banking/transfers-and-cash-counts).
 > waiting. To clear them, put the matching amount on a line from **Undeposited funds** instead of ticking them, or ask
 > your accountant.
 
+## Save a draft
+
+If the deposit is not ready yet, click **Save draft** instead of **Save and close**. Nothing is in the books until it is
+posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
+
+Drafts are on the **Drafts** tab of **Banking › Bank deposits**. Each draft has three buttons:
+
+- **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Save and close** to
+  post it. Once posted, the draft is gone.
+- **Post** posts it as it was saved, checked as the form checks it. If something is wrong it says what: open the draft
+  to fix it.
+- **Discard** deletes the draft. Nothing was posted, so nothing is reversed.
+
+Whoever saved a draft sees it, and so does anyone whose role may make deposits.
+A payment ticked in a draft is still waiting to be deposited and can go on another deposit; if it does, it is no
+longer ticked when you open the draft.
+
+An edit to a posted deposit cannot be saved as a draft.
+
+> [!NOTE]
+> If someone else saved the draft after you opened it, saving tells you so. Open it again to see their changes, then
+> make yours.
+
 ## The list of deposits
 
 **Banking › Bank deposits** lists every deposit, newest first: its number, date, account, slip number, memo, how many

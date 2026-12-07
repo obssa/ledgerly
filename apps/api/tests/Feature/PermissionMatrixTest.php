@@ -440,6 +440,13 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/bank-deposits/{bankDeposit}' => 'banking.view',
         'PUT api/v1/bank-deposits/{bankDeposit}' => 'banking.deposit',
         'POST api/v1/bank-deposits/{bankDeposit}/void' => 'banking.deposit',
+        // 138 (E2): drafts, for whoever posts any of the six kinds; each draft then needs its own kind's permission.
+        'GET api/v1/transaction-drafts' => 'journals.create|banking.deposit|payments.receive|payments.pay|banking.transfer',
+        'POST api/v1/transaction-drafts' => 'journals.create|banking.deposit|payments.receive|payments.pay|banking.transfer',
+        'GET api/v1/transaction-drafts/{transactionDraft}' => 'journals.create|banking.deposit|payments.receive|payments.pay|banking.transfer',
+        'PUT api/v1/transaction-drafts/{transactionDraft}' => 'journals.create|banking.deposit|payments.receive|payments.pay|banking.transfer',
+        'DELETE api/v1/transaction-drafts/{transactionDraft}' => 'journals.create|banking.deposit|payments.receive|payments.pay|banking.transfer',
+        'POST api/v1/transaction-drafts/{transactionDraft}/post' => 'journals.create|banking.deposit|payments.receive|payments.pay|banking.transfer',
 
         'GET api/v1/reports/trial-balance' => 'reports.view',
         'GET api/v1/reports/general-ledger' => 'reports.view',

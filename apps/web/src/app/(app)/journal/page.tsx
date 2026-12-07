@@ -1,8 +1,10 @@
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getJournal, getJournalRequests, getReportPeriod } from "@/lib/data";
+import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
+import { TransactionDrafts } from "@/components/TransactionDrafts";
+import { getJournal, getJournalRequests, getReportPeriod, getTransactionDrafts } from "@/lib/data";
+import { draftTabs } from "@/lib/transactionDrafts";
 import { formatAmount } from "@/lib/format";
 import { entryLabel, sourceHref, sourceWord } from "@/lib/journal";
 
@@ -22,15 +24,24 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
     page: typeof q.page === "string" && /^\d{1,4}$/.test(q.page) ? q.page : undefined,
     earlier: q.earlier === "1" ? "1" : undefined,
   };
-  const [journal, requests] = await Promise.all([getJournal(filters), getJournalRequests()]);
+  const [journal, requests, drafts] = await Promise.all([getJournal(filters), getJournalRequests(), getTransactionDrafts("journal")]);
   const pageHref = (page: number) => `/journal?${new URLSearchParams(Object.entries({ ...filters, page: String(page) }).filter(([, v]) => v) as [string, string][]).toString()}`;
+  // E2: journals saved as drafts, in a tab of their own.
+  const { tabs, tab } = draftTabs(q, "Entries", drafts.length);
+  const top = <>
+    <PageTitle title="Journal entries" actions={<>
+      {journal.can.create && <Link href="/journal/reclassify" className="btn">Reclassify lines</Link>}
+      {journal.can.create && <Link href="/journal/new" className="btn btn-primary">New journal entry</Link>}
+    </>} />
+    <PageTabs label="Journal entries" path="/journal" query={{ ...q, saved: undefined }} tabs={tabs} open={tab} />
+  </>;
+  if (tab === "drafts") {
+    return <>{top}<TransactionDrafts drafts={drafts} saved={q.saved === "draft"} empty="No journal drafts. Save draft on a new journal keeps it here to finish later." /></>;
+  }
 
   return (
     <>
-      <PageTitle title="Journal entries" actions={<>
-        {journal.can.create && <Link href="/journal/reclassify" className="btn">Reclassify lines</Link>}
-        {journal.can.create && <Link href="/journal/new" className="btn btn-primary">New journal entry</Link>}
-      </>} />
+      {top}
       {requests.data.length > 0 && (
         <Card className="mb-4 !p-2" label="Waiting for approval">
           <h2 className="px-3 pt-2 text-[15px] font-bold">Waiting for approval ({requests.pending})</h2>

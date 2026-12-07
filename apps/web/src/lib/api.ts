@@ -1772,6 +1772,41 @@ export interface SavedReport {
   covers: { from?: string | null; to?: string | null; as_of?: string | null };
 }
 
+/** 138 (E2): the forms whose drafts are kept in transaction_drafts. */
+export type DraftKind = "journal" | "deposit" | "receive_payment" | "pay_bills" | "refund" | "transfer";
+
+/**
+ * A journal, deposit, payment, payment of bills, refund or transfer kept as a draft (138, E2): what a list shows of it.
+ * Seen by its author and by whoever may post its kind.
+ */
+export interface TransactionDraft {
+  id: string;
+  kind: DraftKind;
+  label: string | null;
+  amount: string | null;
+  currency: string | null;
+  date: string | null;
+  /** A refund's: to a customer (money out) or from a supplier (money in). */
+  side: "customer" | "supplier" | null;
+  created_by: { id: string; name: string | null };
+  mine: boolean;
+  created_at: string;
+  updated_at: string;
+  lock_version: number;
+  can: { post: boolean; discard: boolean };
+}
+
+/** A draft opened again: with the form's values as they were saved (the body its post action sends). */
+export interface TransactionDraftDetail extends TransactionDraft {
+  payload: Record<string, unknown>;
+}
+
+/** A draft posted through its form's endpoint: that endpoint's answer (a journal over the approval limit: its request). */
+export interface PostedDraft {
+  kind: DraftKind;
+  document: { id?: string; request?: { id: string } } & Record<string, unknown>;
+}
+
 /** Module 11: a person in the company, invited, active or deactivated. */
 export interface Member {
   id: string;
@@ -2484,6 +2519,18 @@ export const ledgerly = {
     api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   voidDeposit: (id: string, reason: string, ctx: RequestOptions) =>
     api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
+  /** 138 (E2): drafts of journals, deposits, payments, refunds and transfers; of one kind when given. */
+  transactionDrafts: (kind: DraftKind | undefined, ctx: RequestOptions) =>
+    api<{ data: TransactionDraft[] }>("transaction-drafts", { ...ctx, query: kind ? { kind } : {} }),
+  transactionDraft: (id: string, ctx: RequestOptions) => api<TransactionDraftDetail>(`transaction-drafts/${encodeURIComponent(id)}`, ctx),
+  /** A new draft (with its kind), or one saved again (with the lock_version it was read at). */
+  saveTransactionDraft: (id: string | null, body: { kind?: DraftKind; payload: Record<string, unknown>; lock_version?: number }, ctx: RequestOptions) =>
+    api<TransactionDraftDetail>(id ? `transaction-drafts/${encodeURIComponent(id)}` : "transaction-drafts", { ...ctx, method: id ? "PUT" : "POST", body }),
+  /** Posted through its form's endpoint and removed; with payload (the reopened form as it stands), saved first. */
+  postTransactionDraft: (id: string, body: { payload?: Record<string, unknown>; lock_version?: number }, ctx: RequestOptions) =>
+    api<PostedDraft>(`transaction-drafts/${encodeURIComponent(id)}/post`, { ...ctx, method: "POST", body }),
+  discardTransactionDraft: (id: string, ctx: RequestOptions) =>
+    api<{ removed: boolean }>(`transaction-drafts/${encodeURIComponent(id)}`, { ...ctx, method: "DELETE" }),
   invoices: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Invoice[] } & ListCursor>("invoices", { ...ctx, query }),
   invoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}`, ctx),
   createInvoice: (body: Record<string, unknown>, ctx: RequestOptions) => api<InvoiceDetail>("invoices", { ...ctx, method: "POST", body }),

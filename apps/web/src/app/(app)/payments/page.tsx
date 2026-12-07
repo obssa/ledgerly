@@ -3,8 +3,10 @@ import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
 import { appliedTo, methodLabel } from "@/lib/docStatus";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getPaymentsReceived, getReportPeriod } from "@/lib/data";
+import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
+import { TransactionDrafts } from "@/components/TransactionDrafts";
+import { getPaymentsReceived, getReportPeriod, getTransactionDrafts } from "@/lib/data";
+import { draftTabs } from "@/lib/transactionDrafts";
 import { formatMoney } from "@/lib/format";
 
 export const metadata = { title: "Payments received" };
@@ -13,11 +15,20 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/payment
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const payments = await getPaymentsReceived(listQuery(q, period.picked));
+  const [payments, drafts] = await Promise.all([getPaymentsReceived(listQuery(q, period.picked)), getTransactionDrafts("receive_payment")]);
+  // E2: payments saved as drafts, in a tab of their own.
+  const { tabs, tab } = draftTabs(q, "Payments", drafts.length);
+  const top = <>
+    <PageTitle title="Payments received" actions={<Link href="/payments/new" className="btn btn-primary">+ Receive a payment</Link>} />
+    <PageTabs label="Payments received" path="/payments" query={{ ...q, saved: undefined }} tabs={tabs} open={tab} />
+  </>;
+  if (tab === "drafts") {
+    return <>{top}<TransactionDrafts drafts={drafts} saved={q.saved === "draft"} empty="No payment drafts. Save draft on Receive a payment keeps one here to finish later." /></>;
+  }
 
   return (
     <>
-      <PageTitle title="Payments received" actions={<Link href="/payments/new" className="btn btn-primary">+ Receive a payment</Link>} />
+      {top}
       <ListPeriod picked={period.picked} />
       <Card className="!p-2" label="Payments received">
         <div className="overflow-x-auto">

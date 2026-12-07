@@ -1,8 +1,10 @@
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getBankDeposits, getReportPeriod } from "@/lib/data";
+import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
+import { TransactionDrafts } from "@/components/TransactionDrafts";
+import { getBankDeposits, getReportPeriod, getTransactionDrafts } from "@/lib/data";
+import { draftTabs } from "@/lib/transactionDrafts";
 import { formatAmount } from "@/lib/format";
 
 export const metadata = { title: "Bank deposits" };
@@ -19,13 +21,22 @@ export default async function BankDepositsPage({ searchParams }: PageProps<"/ban
     status: q.status === "posted" || q.status === "voided" ? q.status : undefined,
     search: typeof q.search === "string" && q.search.trim() ? q.search.trim().slice(0, 100) : undefined,
   };
-  const deposits = await getBankDeposits(filters);
+  const [deposits, drafts] = await Promise.all([getBankDeposits(filters), getTransactionDrafts("deposit")]);
   const saved = typeof q.saved === "string" && /^\d{1,9}$/.test(q.saved) ? q.saved : null;
+  // E2: deposits saved as drafts, in a tab of their own.
+  const { tabs, tab } = draftTabs(q, "Deposits", drafts.length);
+  const top = <>
+    <PageTitle title="Bank deposits"
+      actions={deposits?.can.create ? <Link href="/banking/deposits/new" className="btn btn-primary">Make a deposit</Link> : undefined} />
+    <PageTabs label="Bank deposits" path="/banking/deposits" query={{ ...q, saved: undefined }} tabs={tabs} open={tab} />
+  </>;
+  if (tab === "drafts") {
+    return <>{top}<TransactionDrafts drafts={drafts} saved={q.saved === "draft"} empty="No deposit drafts. Save draft on a new deposit keeps it here to finish later." /></>;
+  }
 
   return (
     <>
-      <PageTitle title="Bank deposits"
-        actions={deposits?.can.create ? <Link href="/banking/deposits/new" className="btn btn-primary">Make a deposit</Link> : undefined} />
+      {top}
       {saved && <p role="status" className="mb-3 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">Deposit {saved} is saved and posted.</p>}
       {deposits && deposits.waiting.count > 0 && (
         <Card className="mb-4" label="Waiting to be deposited">

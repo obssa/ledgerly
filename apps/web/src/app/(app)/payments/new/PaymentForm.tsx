@@ -13,6 +13,10 @@ import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
 import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
+import type { TransactionDraftDetail } from "@/lib/api";
+import { formDataOf } from "@/lib/formData";
+import { groupAmount } from "@/lib/amountFormat";
+import { field, rows } from "@/lib/transactionDrafts";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", cheque: "Cheque", mobile_money: "Mobile money (telebirr, M-PESA …)", card: "Card", other: "Other",
@@ -20,42 +24,51 @@ const METHODS: Record<string, string> = {
 
 /**
  * A payment from the chosen customer, allocated to their open invoices (oldest first with one click). What it settles
- * is the amount received plus the tax the customer withheld; anything left stays as the customer's credit.
+ * is the amount received plus the tax the customer withheld; anything left stays as the customer's credit. Save draft
+ * keeps it to finish later (E2); `draft` opens one again with what was saved, and recording it posts the draft.
  */
-export function PaymentForm({ options }: { options: ReceiveOptions & { customer: NonNullable<ReceiveOptions["customer"]> } }) {
+export function PaymentForm({ options, draft }: { options: ReceiveOptions & { customer: NonNullable<ReceiveOptions["customer"]> }; draft?: TransactionDraftDetail | null }) {
   const [state, action, pending] = useActionState(receivePayment, undefined);
   const today = todayIn();
+  const kept = (n: string) => field(draft?.payload, n);
   // The customer's currency, or that of their open invoices (a customer with no currency of their own may still owe in dollars).
   const choices = paymentCurrencies(options.customer.currency, options.invoices, options.baseCurrency, options.currencies);
-  const [currency, setCurrency] = useState(choices[0] ?? options.baseCurrency);
+  const [currency, setCurrency] = useState(choices.find((c) => c === kept("currency")) ?? choices[0] ?? options.baseCurrency);
   const invoices = options.invoices.filter((i) => i.currency === currency);
 
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(groupAmount(kept("amount")));
   // An account in the payment's currency, or in the company's: through a birr account, what it moved is entered.
   // With any opened here by "+ Add new" (Banking's form in a dialog).
   const [addedBanks, setAddedBanks] = useState<ReceiveOptions["accounts"]>([]);
   const [addingBank, setAddingBank] = useState(false);
   const accounts = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
-  const [moved, setMoved] = useState("");
+  const [moved, setMoved] = useState(groupAmount(kept("account_amount")));
   const rate = cross ? bankRate(moved, amount) : null;
-  const [withholding, setWithholding] = useState("");
-  const [alloc, setAlloc] = useState<string[]>(invoices.map(() => ""));
+  const [withholding, setWithholding] = useState(groupAmount(kept("withholding")));
+  const [alloc, setAlloc] = useState<string[]>(() => {
+    // A draft's allocations, by invoice; an invoice since paid or no longer open is left out.
+    const saved = new Map(rows(draft?.payload, "allocations").map((a) => [String(a.invoice_id ?? ""), String(a.amount ?? "")]));
+    return invoices.map((i) => groupAmount(saved.get(i.id)));
+  });
   const totals = paymentTotals(amount, withholding, alloc);
   const [keepAsCredit, setKeepAsCredit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Submitted by hand: the fields keep what was typed when a save is refused, and an empty Settle column is caught first.
+  // Save draft keeps it as it stands, finished or not.
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const missing = settleProblem(alloc, invoices.length, keepAsCredit, "invoice");
+    const by = (e.nativeEvent as unknown as SubmitEvent).submitter;
+    const keeping = by instanceof HTMLButtonElement && by.value === "draft";
+    const missing = keeping ? null : settleProblem(alloc, invoices.length, keepAsCredit, "invoice");
     setProblem(missing);
     if (missing) {
       e.currentTarget.querySelector<HTMLInputElement>('input[name^="alloc:"]')?.focus();
       return;
     }
-    const data = new FormData(e.currentTarget);
+    const data = formDataOf(e.currentTarget, by);
     startTransition(() => action(data));
   };
   const bad = (name: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === name || k.startsWith(`${name}.`)));
@@ -65,6 +78,10 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
       {(problem ?? state?.error) && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem ?? state?.error}</p>}
       <input type="hidden" name="contact_id" value={options.customer.id} />
       <input type="hidden" name="currency" value={currency} />
+      {draft && <>
+        <input type="hidden" name="draft_id" value={draft.id} />
+        <input type="hidden" name="draft_version" value={draft.lock_version} />
+      </>}
       {choices.length > 1 && (
         <div className="max-w-[240px]">
           <label className="field-label" htmlFor="currency_choice">Currency</label>
@@ -78,15 +95,15 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
           <Field name="amount" label={`Amount received (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount")} />
           <Field name="withholding" label="Tax withheld by the customer" value={withholding} onChange={setWithholding} hint="On their withholding certificate" invalid={bad("withholding")} />
-          {withholding.trim() !== "" && <Field name="withholding_certificate" label="Their certificate number" hint="Keep the certificate: it backs the credit against profit tax" invalid={bad("withholding_certificate")} />}
-          <Field name="fee" label="Bank fee kept" invalid={bad("fee")} />
+          {withholding.trim() !== "" && <Field name="withholding_certificate" label="Their certificate number" hint="Keep the certificate: it backs the credit against profit tax" invalid={bad("withholding_certificate")} defaultValue={kept("withholding_certificate")} />}
+          <Field name="fee" label="Bank fee kept" invalid={bad("fee")} defaultValue={groupAmount(kept("fee"))} />
           <div>
             <label className="field-label" htmlFor="payment_date">Date</label>
-            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={today} required />
+            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required />
           </div>
           <div>
             <label className="field-label" htmlFor="method">Method</label>
-            <select className="field" id="method" name="method" defaultValue="bank_transfer" required>
+            <select className="field" id="method" name="method" defaultValue={kept("method") ?? "bank_transfer"} required>
               {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
@@ -99,11 +116,11 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
               <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
             </select>
           </div>
-          <Field name="cheque_number" label="Cheque number (cheques only)" invalid={bad("cheque_number")} />
-          <Field name="reference" label="Reference (transfer number)" />
+          <Field name="cheque_number" label="Cheque number (cheques only)" invalid={bad("cheque_number")} defaultValue={kept("cheque_number")} />
+          <Field name="reference" label="Reference (transfer number)" defaultValue={kept("reference")} />
           {cross && <Field name="account_amount" label={`Amount received in ${options.baseCurrency}`} value={moved} onChange={setMoved} invalid={bad("account_amount")}
             hint={rate ? `The bank's rate: ${rate} ${options.baseCurrency} for 1 ${currency}; each invoice is settled at its own rate, the difference an exchange gain or loss` : `What ${account?.name ?? "the account"} received for the ${currency} payment`} />}
-          {currency !== options.baseCurrency && !cross && <Field name="fx_rate" label={`Rate (${options.baseCurrency} for 1 ${currency})`} hint="Empty: the company's rate for the date" invalid={bad("fx_rate")} />}
+          {currency !== options.baseCurrency && !cross && <Field name="fx_rate" label={`Rate (${options.baseCurrency} for 1 ${currency})`} hint="Empty: the company's rate for the date" invalid={bad("fx_rate")} defaultValue={kept("fx_rate")} />}
         </div>
       </Card>
 
@@ -154,7 +171,11 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
       </Card>
 
       {!options.demo && (
-        <div><button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{pending ? "Recording…" : "Record payment"}</button></div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" name="intent" value="post" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{pending ? "Recording…" : "Record payment"}</button>
+          {/* E2: kept to finish later; nothing is in the books until it is recorded. */}
+          <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+        </div>
       )}
       {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency} or {options.baseCurrency}.</p>}
       {addingBank && (
@@ -169,14 +190,16 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
   );
 }
 
-function Field({ name, label, value, onChange, required, invalid, hint }: { name: string; label: string; value?: string; onChange?: (v: string) => void; required?: boolean; invalid?: boolean; hint?: string }) {
+function Field({ name, label, value, onChange, required, invalid, hint, defaultValue }: {
+  name: string; label: string; value?: string; onChange?: (v: string) => void; required?: boolean; invalid?: boolean; hint?: string; defaultValue?: string;
+}) {
   const controlled = value !== undefined && onChange !== undefined;
   return (
     <div>
       <label className="field-label" htmlFor={name}>{label}</label>
       <input className={`field ${invalid ? "!border-bad" : ""}`} id={name} name={name} inputMode={["reference", "withholding_certificate", "cheque_number"].includes(name) ? undefined : "decimal"}
         data-format={name === "fx_rate" ? "off" : undefined}
-        {...(controlled ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value) } : {})}
+        {...(controlled ? { value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value) } : { defaultValue })}
         required={required} aria-invalid={invalid || undefined} aria-describedby={hint ? `${name}-hint` : undefined} />
       {hint && <p id={`${name}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>

@@ -1,21 +1,27 @@
-import { Card, PageTitle } from "@/components/ui";
-import { getJournalOptions, getNextJournalReference } from "@/lib/data";
+import { Card, PageTitle, Pill } from "@/components/ui";
+import { getJournalOptions, getNextJournalReference, getTransactionDraft } from "@/lib/data";
 import { JournalForm } from "../JournalForms";
 
 export const metadata = { title: "New journal entry" };
 
-/** Module 6: post a manual journal entry (an accrual, a correction, a reclassification). */
+/**
+ * Module 6: post a manual journal entry (an accrual, a correction, a reclassification). With ?draft=, a journal saved as
+ * a draft (E2) opens again as it was saved.
+ */
 export default async function NewJournalPage({ searchParams }: PageProps<"/journal/new">) {
-  const { saved } = await searchParams;
-  const [options, next] = await Promise.all([getJournalOptions(), getNextJournalReference()]);
+  const { saved, draft: draftId } = await searchParams;
+  const [options, next, found] = await Promise.all([getJournalOptions(), getNextJournalReference(),
+    typeof draftId === "string" ? getTransactionDraft(draftId) : null]);
+  const draft = found?.kind === "journal" ? found : null;
 
   return (
     <>
-      <PageTitle title="Journal entry" />
+      <PageTitle title={draft ? <>Journal entry <Pill>Draft</Pill></> : "Journal entry"} />
       {!options ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <Card label="Entry">
           {/* A fresh form after "Save and new": the key drops what the last one held. */}
-          <JournalForm key={typeof saved === "string" ? saved : "new"} options={options} nextReference={next ?? ""} saved={typeof saved === "string" ? saved : undefined} />
+          <JournalForm key={draft ? `draft-${draft.id}` : typeof saved === "string" ? saved : "new"} options={options} nextReference={next ?? ""}
+            saved={typeof saved === "string" ? saved : undefined} draft={draft} />
           <p className="mt-4 text-[13px] text-muted">
             Receivables, payables, stock, undeposited funds and retained earnings are kept by their documents and are not offered here:
             correct them with a credit note, a stock adjustment or a deposit.
