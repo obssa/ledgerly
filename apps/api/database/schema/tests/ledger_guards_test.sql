@@ -7019,6 +7019,90 @@ BEGIN
   RAISE NOTICE 'PASS T177 a sub-account of a bank, wallet or cash account is of its kind';
 END $$;
 
+-- T178: an account with no kind under a bank, wallet or cash account takes that kind, with entries or without (134).
+-- It is the one exception to T53: with entries, an account takes only the kind of the money account it sits under; a
+-- kind with a meaning stays, so do the type and the currency; a bank account with entries never goes back to no kind;
+-- an account that is not under a money account, or is a system account, does not become one. Rolled back.
+DO $$
+DECLARE
+  bank   constant uuid := '00000000-0000-0000-0000-0000000c1781';
+  gen    constant uuid := '00000000-0000-0000-0000-0000000c1782';
+  pre    constant uuid := '00000000-0000-0000-0000-0000000c1783';
+  gen2   constant uuid := '00000000-0000-0000-0000-0000000c1784';
+  sys    constant uuid := '00000000-0000-0000-0000-0000000c1785';
+  wallet constant uuid := '00000000-0000-0000-0000-0000000c1786';
+  usd    constant uuid := '00000000-0000-0000-0000-0000000c1787';
+  e      constant uuid := '00000000-0000-0000-0000-00000000e178';
+  k text;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+      (bank, app_company_id(), '1278', 'Bank accounts T178', 'asset', 'bank', NULL),
+      (wallet, app_company_id(), '1279', 'Wallets T178', 'asset', 'mobile_money', NULL),
+      (usd, app_company_id(), '1284', 'Dollar accounts T178', 'asset', 'bank', NULL),
+      (gen, app_company_id(), '1280', 'CBE 1000123456789 T178', 'asset', NULL, NULL),
+      (pre, app_company_id(), '1281', 'Prepaid T178', 'asset', 'prepayment', NULL),
+      (gen2, app_company_id(), '1282', 'Other asset T178', 'asset', NULL, NULL),
+      (sys, app_company_id(), '1283', 'Undeposited funds T178', 'asset', NULL, 'undeposited_funds');
+    UPDATE accounts SET currency = 'USD' WHERE id = usd;   -- no entries: still free (T53)
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e, app_company_id(), 91781, '2027-06-30', 'ETB', 'test');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (app_company_id(), e, 1, gen, 100, 0), (app_company_id(), e, 2, pre, 50, 0), (app_company_id(), e, 3, gen2, 25, 0),
+      (app_company_id(), e, 4, sys, 25, 0), (app_company_id(), e, 5, '00000000-0000-0000-0000-000000000a40', 0, 200);
+    BEGIN
+      UPDATE accounts SET parent_id = bank, subtype = 'mobile_money' WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T178b: an account with entries took another money kind than its parent''s';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = bank, subtype = 'bank' WHERE id = pre;
+      RAISE EXCEPTION 'FAIL T178c: a prepayment account with entries became a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = usd, subtype = 'bank', currency = 'USD' WHERE id = gen2;
+      RAISE EXCEPTION 'FAIL T178d: an account with entries took a dollar bank account''s kind and its currency';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET type = 'expense' WHERE id = gen2;
+      RAISE EXCEPTION 'FAIL T178d: an account with entries and no kind changed its type';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET currency = 'USD' WHERE id = gen2;
+      RAISE EXCEPTION 'FAIL T178d: an account with entries and no kind changed its currency';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'bank' WHERE id = gen2;
+      RAISE EXCEPTION 'FAIL T178f: an account with entries, under no money account, became a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET subtype = 'prepayment' WHERE id = gen2;
+      RAISE EXCEPTION 'FAIL T178f: an account with entries and no kind took a kind with a meaning';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = bank, subtype = 'bank' WHERE id = sys;
+      RAISE EXCEPTION 'FAIL T178g: a system account with entries became a bank account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- the exception: no kind, entries, moved under the bank account with the bank's kind
+    UPDATE accounts SET parent_id = bank, subtype = 'bank' WHERE id = gen;
+    SELECT subtype INTO k FROM accounts WHERE id = gen;
+    IF k IS DISTINCT FROM 'bank' THEN RAISE EXCEPTION 'FAIL T178a: the account under the bank account is %, not bank', coalesce(k, 'no kind'); END IF;
+    BEGIN
+      UPDATE accounts SET subtype = NULL WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T178e: a bank account with entries went back to no kind';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = NULL, subtype = NULL WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T178e: a bank account with entries left the bank and went back to no kind';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE accounts SET parent_id = wallet, subtype = 'mobile_money' WHERE id = gen;
+      RAISE EXCEPTION 'FAIL T178e: a bank account with entries became a wallet';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RAISE SQLSTATE 'P0178';
+  EXCEPTION WHEN SQLSTATE 'P0178' THEN NULL; END;
+  RAISE NOTICE 'PASS T178 an account with no kind under a bank account takes its kind, with entries or without, and nothing else changes';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
