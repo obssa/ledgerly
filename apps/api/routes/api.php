@@ -88,6 +88,7 @@ use App\Http\Controllers\TaxRateController;
 use App\Http\Controllers\TagController;
 use App\Http\Controllers\TaxReturnController;
 use App\Http\Controllers\TimeEntryController;
+use App\Http\Controllers\TransactionDraftController;
 use App\Http\Controllers\WarehouseController;
 use App\Domain\Banking\Models\BankTransaction;
 use App\Domain\Banking\Models\Reconciliation;
@@ -592,6 +593,13 @@ Route::prefix('v1')->group(function () {
             Route::get('bank-deposits/{bankDeposit}', [BankDepositController::class, 'show']);
             Route::put('bank-deposits/{bankDeposit}', [BankDepositController::class, 'update']);
             Route::post('bank-deposits/{bankDeposit}/void', [BankDepositController::class, 'void']);
+            // 138 (E2): journals, deposits, payments, refunds and transfers kept as drafts, posted through their own forms' endpoints.
+            Route::get('transaction-drafts', [TransactionDraftController::class, 'index']);
+            Route::post('transaction-drafts', [TransactionDraftController::class, 'store']);
+            Route::get('transaction-drafts/{transactionDraft}', [TransactionDraftController::class, 'show'])->whereUuid('transactionDraft');
+            Route::put('transaction-drafts/{transactionDraft}', [TransactionDraftController::class, 'update'])->whereUuid('transactionDraft');
+            Route::delete('transaction-drafts/{transactionDraft}', [TransactionDraftController::class, 'destroy'])->whereUuid('transactionDraft');
+            Route::post('transaction-drafts/{transactionDraft}/post', [TransactionDraftController::class, 'post'])->whereUuid('transactionDraft');
 
             Route::get('reports/trial-balance', [LedgerController::class, 'trialBalance']);
             Route::get('reports/general-ledger', [LedgerController::class, 'generalLedger']);

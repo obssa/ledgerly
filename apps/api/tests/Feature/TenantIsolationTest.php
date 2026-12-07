@@ -52,8 +52,10 @@ final class TenantIsolationTest extends TestCase
 
         $this->b = $this->companyWithRecords('b@example.test', 'Company B Trading');
         $this->b['bank_deposit'] = $this->depositIn($this->b);
+        $this->b['transaction_draft'] = $this->draftIn($this->b);
         $this->a = $this->companyWithRecords('a@example.test', 'Company A Trading');
         $this->a['bank_deposit'] = $this->depositIn($this->a);
+        $this->a['transaction_draft'] = $this->draftIn($this->a);
         $this->userA = $this->lastUser;
         $this->actingAs($this->userA, 'sanctum');
     }
@@ -68,6 +70,19 @@ final class TenantIsolationTest extends TestCase
     {
         return $this->postJson('/api/v1/bank-deposits', ['date' => '2026-11-10', 'bank_account_id' => $ids['bank'],
             'lines' => [['account_id' => $ids['equity'], 'amount' => '5', 'description' => 'Owner put in']]], ['X-Company-Id' => $ids['company']])
+            ->assertCreated()->json('id');
+    }
+
+    /**
+     * A journal kept as a draft in the company (138), by its owner: it posts nothing, so the ledger is as it was. The
+     * control call that posts it makes a real entry, rolled back.
+     *
+     * @param  array<string, string>  $ids
+     */
+    private function draftIn(array $ids): string
+    {
+        return $this->postJson('/api/v1/transaction-drafts', ['kind' => 'journal', 'payload' => ['date' => '2026-11-10', 'memo' => 'Owner money, to post',
+            'lines' => [['account_id' => $ids['bank'], 'debit' => '5'], ['account_id' => $ids['equity'], 'credit' => '5']]]], ['X-Company-Id' => $ids['company']])
             ->assertCreated()->json('id');
     }
 
