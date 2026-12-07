@@ -109,7 +109,8 @@ final class CloseChecklist
         return ['key' => 'open_documents', 'label' => 'Documents of the period posted', 'status' => $n === 0 ? 'ok' : 'warn',
             'detail' => $n === 0 ? 'No draft or unapproved document is dated in the period.' : "{$n} document" . ($n === 1 ? ' is' : 's are') . ' dated in the period and not posted.',
             'items' => $rows->map(fn ($r) => ['id' => null, 'label' => $label($r), 'note' => '',
-                'link' => in_array($r->type, ['bill', 'vendor_credit'], true) ? '/bills' : ($r->type === 'expense' ? '/expenses' : '/invoices')])->all()];
+                'link' => in_array($r->type, ['bill', 'vendor_credit'], true) ? '/bills'
+                    : (['expense' => '/expenses?status=draft', 'sales_receipt' => '/sales-receipts?status=draft'][$r->type] ?? '/invoices')])->all()];
     }
 
     private function journalRequests(string $company, string $end): array

@@ -1,12 +1,12 @@
 ---
 title: Cash sales
-summary: Record a sale the customer paid for on the spot, in cash, by card, transfer or mobile money, without an invoice to collect.
+summary: Record a sale the customer paid for on the spot, in cash, by card, transfer or mobile money, without an invoice to collect, or save it as a draft to finish later.
 ---
 
 A cash sale (a sales receipt) is a sale paid at the moment it happens: a customer at the Hawassa shop pays for five bags
 of coffee in cash, or by telebirr at the counter. There is nothing to collect later, so instead of an invoice and a
 payment you record one cash sale. It is recorded and posted at once, into the bank, cash or mobile money account the
-money went into.
+money went into. If you are not ready to post it yet, save it as a draft and post it later.
 
 ## Before you start
 
@@ -27,7 +27,8 @@ money went into.
 6. Check the **Sales receipt no.** and the **Sale date**.
 7. Add the lines: **Product/service**, **Qty**, **Unit price** and **Tax** on each. Click **+ Add line** for more.
    For a customer exempt from VAT, new lines start on **VAT exempt**.
-8. Check the **Total**, then click **Record cash sale**. The cash sale opens.
+8. Check the **Total**, then click **Save and post**. The cash sale is posted and opens. Or click **Save draft** to
+   keep it without posting: see [Save a draft and post it later](#save-a-draft-and-post-it-later).
 
 ![The cash sale form with the customer, the account the money went into and a line of roasted coffee](shot:sales-cash-sale-new)
 
@@ -43,22 +44,46 @@ attachments) work as on an invoice: see [the invoice form](guide:sales/invoices#
 > A company that is not registered for VAT cannot put a VAT rate on a cash sale. See
 > [Accounting settings](guide:settings/accounting-settings).
 
+## Save a draft and post it later
+
+Use a draft when the sale is not final yet, for example the customer is still choosing, or a shop's sales are entered
+during the day and checked before they go into the books.
+
+1. Fill in the form as far as you can, then click **Save draft**. Everything the form checks on posting is checked now
+   too, so a draft can be posted later without more changes.
+2. The draft opens, marked **Draft**, with the number it will keep. Nothing is in the books yet: no sale or money is
+   recorded and no stock leaves the warehouse.
+3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
+   it in the same step.
+4. When it is ready, click **Post cash sale** on its page. It is posted exactly as if you had clicked **Save and post**
+   on the form, and keeps its number. Where e-invoicing applies, it is registered when it is posted, not before.
+
+A draft that should not be posted at all is voided: type the **Reason** under **Void this cash sale** and click **Void
+cash sale**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
+
+> [!NOTE]
+> If someone else changed the draft after you opened it, saving tells you so. Open it again to see their changes, then
+> make yours.
+
 ## The cash sale list
 
 **Sales › Cash sales** shows every cash sale, newest first, with its **Date**, **No.**, **Customer**, **Reference no.**,
-**Deposit to** (the account the money went into) and **Amount**. A voided one is marked **Void**. In the demo company
+**Deposit to** (the account the money went into) and **Amount**. A voided one is marked **Void**, and one not posted
+yet **Draft**. Click **Show drafts only** to see the drafts still to finish. In the demo company
 you will see a sale to Tomoca Café Bole of five bags of roasted Yirgacheffe coffee.
 
 ![The cash sale list with the account each sale went into](shot:sales-cash-sales-list)
 
 Click a number to open the cash sale. It shows the customer, **Date**, **Slip**, **Received into** and **Paid by**,
-the lines, the **Total received**, and its **Transaction journal**.
+the lines, the **Total received**, and its **Transaction journal**. A draft offers **Edit draft**, **Post cash sale**
+and **Void this cash sale** instead, and has no journal yet.
 
 ![A cash sale with its lines, the total received and the account it went into](shot:sales-cash-sale-detail)
 
 ## Correct a cash sale
 
-A cash sale is posted the moment it is recorded, so it has no draft to edit. Choose one of these:
+A posted cash sale cannot be edited, and it is never turned back into a draft (a draft is changed with **Edit
+draft**). Choose one of these:
 
 ### Void it
 
@@ -88,7 +113,8 @@ note with a refund, or apply it to one of their invoices.
 
 | Action | Debit | Credit |
 | --- | --- | --- |
-| Record a cash sale | The account it was received into (total) | Sales or the line's income account (before tax); VAT payable (tax) |
+| Save and post, or post a draft | The account it was received into (total) | Sales or the line's income account (before tax); VAT payable (tax) |
+| Save a draft | Nothing until it is posted | |
 | Stock product sold | Cost of goods sold | Inventory (at cost) |
 | Void | The entry is reversed; goods come back into stock | |
 
@@ -97,9 +123,9 @@ with the tax authority like an invoice.
 
 ## Who can do what
 
-- Recording a cash sale needs the right to write invoices and to receive money: Owner, Admin, Accountant, Bookkeeper
-  and Sales.
-- Voiding needs the right to edit posted documents: Owner, Admin, Accountant and Bookkeeper.
+- Recording a cash sale, and saving, changing and posting a draft, needs the right to write invoices and to receive
+  money: Owner, Admin, Accountant, Bookkeeper and Sales.
+- Voiding, a posted sale or a draft, needs the right to edit posted documents: Owner, Admin, Accountant and Bookkeeper.
 
 ## Related
 

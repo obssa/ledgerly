@@ -6,27 +6,35 @@ import { getDocumentBooks, getExpense } from "@/lib/data";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidExpense } from "./VoidExpense";
+import { PostExpense } from "./PostExpense";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Expense" };
 
-/** One expense: who was paid, from which account, the lines and totals. */
+/** One expense: who was paid, from which account, the lines and totals. A draft (E1) offers Edit, Post and Void. */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
   const [{ id }, { attachment }] = await Promise.all([params, searchParams]);
   const expense = await getExpense(id);
   if (!expense) notFound();
   const books = await getDocumentBooks(expense);
   const voided = expense.status === "void";
+  const draft = expense.status === "draft";
 
   return (
     <>
       <PageTitle
         crumbs={<>Expense</>}
-        title={<>Expense <span className="num">{expense.number}</span> {voided ? <Pill>Void</Pill> : <Pill tone="good">Paid</Pill>}</>}
+        title={<>Expense <span className="num">{expense.number}</span> {voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}</>}
+        actions={draft && expense.can?.edit ? <Link href={`/expenses/${encodeURIComponent(expense.id)}/edit`} className="btn">Edit draft</Link> : undefined}
       />
       <RecordStamp kind="expense" id={id} />
+      {draft && (
+        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
+          A draft: nothing is in the books yet. Post it when it is ready, or edit it first.
+        </p>
+      )}
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Expense">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
@@ -64,7 +72,8 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           {expense.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{expense.notes}</p>}
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {!voided && expense.can?.void && <VoidExpense id={expense.id} />}
+          {draft && expense.can?.post && <PostExpense id={expense.id} />}
+          {!voided && expense.can?.void && <VoidExpense id={expense.id} draft={draft} />}
           <AttachmentsPanel kind="expense" documentId={expense.id} flag={typeof attachment === "string" ? attachment : undefined} />
           <TagsPanel kind="expense" id={expense.id} />
         </aside>

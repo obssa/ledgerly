@@ -457,6 +457,8 @@ Route::prefix('v1')->group(function () {
             Route::get('sales-receipts', [SalesReceiptController::class, 'index']);
             Route::post('sales-receipts', [SalesReceiptController::class, 'store']);
             Route::get('sales-receipts/{salesReceipt}', [SalesReceiptController::class, 'show']);
+            Route::put('sales-receipts/{salesReceipt}', [SalesReceiptController::class, 'update']);   // a draft changed (E1)
+            Route::post('sales-receipts/{salesReceipt}/post', [SalesReceiptController::class, 'post']);   // a draft posted (E1)
             Route::get('sales-receipts/{salesReceipt}/history', [SalesReceiptController::class, 'history']);
             Route::post('sales-receipts/{salesReceipt}/void', [SalesReceiptController::class, 'void']);
             Route::post('sales-receipts/{salesReceipt}/credit-notes', [CreditNoteController::class, 'storeForCashSale']);   // 082
@@ -464,6 +466,8 @@ Route::prefix('v1')->group(function () {
             Route::get('expenses', [ExpenseController::class, 'index']);
             Route::post('expenses', [ExpenseController::class, 'store']);
             Route::get('expenses/{expense}', [ExpenseController::class, 'show']);
+            Route::put('expenses/{expense}', [ExpenseController::class, 'update']);   // a draft changed (E1)
+            Route::post('expenses/{expense}/post', [ExpenseController::class, 'post']);   // a draft posted (E1)
             Route::get('expenses/{expense}/history', [ExpenseController::class, 'history']);
             Route::post('expenses/{expense}/void', [ExpenseController::class, 'void']);
 

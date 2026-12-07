@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Ledger\Currency;
+use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Sales\Actions\ApproveInvoice;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
@@ -22,6 +23,9 @@ use Illuminate\Validation\ValidationException;
  * one step (Dr the money account it went into, Cr income and tax payable; stock items leave at their cost), with the
  * company's own number (SR-). It is a sale and money received in one, so recording it takes both invoices.create and
  * payments.receive. A mistake is voided (the entry is reversed, the goods come back) and entered again.
+ *
+ * Save as draft (E1): intent=draft keeps it unposted, as a bill draft is; it is changed (update) and posted later
+ * (post), or voided. A draft touches no ledger and no stock. Posted, it is not changed here: it is voided, or credited.
  */
 final class SalesReceiptController extends Controller
 {
@@ -33,11 +37,17 @@ final class SalesReceiptController extends Controller
 
     private function present(Document $receipt, int $status = 200): JsonResponse
     {
+        $membership = $this->current->membership();
+        // A draft is changed and posted by whoever may record a cash sale (both permissions, as recording it takes).
+        $records = (bool) $membership?->can('invoices.create') && (bool) $membership?->can('payments.receive');
+
         return response()->json([
             ...$receipt->toArray(),
-            'can' => ['void' => $receipt->status !== 'void' && (bool) $this->current->membership()?->can('transactions.edit'),
+            'can' => ['void' => $receipt->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // 082: a registered cash sale is corrected with a credit note.
-                'credit' => in_array($receipt->status, ['posted', 'paid'], true) && (bool) $this->current->membership()?->can('invoices.create')],
+                'credit' => in_array($receipt->status, ['posted', 'paid'], true) && (bool) $membership?->can('invoices.create'),
+                'edit' => $receipt->isEditable() && $records,
+                'post' => $receipt->isEditable() && $records],
         ], $status);
     }
 
@@ -45,11 +55,12 @@ final class SalesReceiptController extends Controller
     {
         $this->authorizeCompany('invoices.view');
         $range = $this->dateRange($request);
-        $q = $request->validate(['contact_id' => ['nullable', 'uuid']]);
+        $q = $request->validate(['contact_id' => ['nullable', 'uuid'], 'status' => ['nullable', 'in:draft,posted,paid,void']]);
 
         return response()->json(Document::query()->where('type', 'sales_receipt')
             ->with(['contact:id,name', 'paidFrom:id,code,name'])
             ->when($q['contact_id'] ?? null, fn ($b, $id) => $b->where('contact_id', $id))
+            ->when($q['status'] ?? null, fn ($b, $status) => $b->where('status', $status))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
             ->orderByDesc('issue_date')->orderByDesc('created_at')
             ->cursorPaginate(50));
@@ -70,12 +81,78 @@ final class SalesReceiptController extends Controller
         return response()->json($history->document($salesReceipt));
     }
 
-    /** Saves and posts at once: the money has already been received. */
+    /** Saves and posts at once (the money has already been received), or saves a draft with intent=draft. */
     public function store(Request $request, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
     {
         $this->authorizeCompany('invoices.create');
         $this->authorizeCompany('payments.receive');
+        $data = $this->validated($request);
+
+        $userId = $request->user()->getKey();
+        $draft = $save->handle($data, null, $userId, newType: 'sales_receipt');
+        $saved = $data['intent'] === 'draft' ? $draft : $approve->handle($draft, $userId);
+
+        return $this->present($saved->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name']), 201);
+    }
+
+    /**
+     * A draft changed (with the lock_version it was read at), and posted too with intent=post. A posted or void cash
+     * sale is never saved back as a draft: it is voided and entered again, or corrected with a credit note.
+     */
+    public function update(Request $request, Document $salesReceipt, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
+    {
+        $this->authorizeCompany('invoices.create');
+        $this->authorizeCompany('payments.receive');
+        if (! $salesReceipt->isEditable()) {
+            throw new LedgerException("Cash sale {$salesReceipt->number} is {$salesReceipt->status}: it is not changed. Void it and record it again, or issue a credit note.");
+        }
+        $data = $this->validated($request, draft: true);
+
+        $userId = $request->user()->getKey();
+        $saved = $save->handle($data, $salesReceipt, $userId);
+        if ($data['intent'] === 'post') {
+            $saved = $approve->handle($saved, $userId);
+        }
+
+        return $this->present($saved->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name', 'einvoiceSubmissions']));
+    }
+
+    /** Post a draft: the entry (and any stock out) is made as recording it would have, and it keeps its number. */
+    public function post(Request $request, Document $salesReceipt, ApproveInvoice $approve): JsonResponse
+    {
+        $this->authorizeCompany('invoices.create');
+        $this->authorizeCompany('payments.receive');
+        $version = $request->validate(['lock_version' => ['nullable', 'integer', 'min:1']])['lock_version'] ?? null;
+        if ($salesReceipt->isEditable() && ! $salesReceipt->lines()->exists()) {
+            throw ValidationException::withMessages(['lines' => ['Add what was sold before posting the cash sale.']]);
+        }
+
+        return $this->present($approve->handle($salesReceipt, $request->user()->getKey(), $version === null ? null : (int) $version)
+            ->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name', 'einvoiceSubmissions']));
+    }
+
+    /** Void a cash sale: its entry is reversed, its goods come back, the number is kept, the reason is audited. A draft is voided as it is. */
+    public function void(Request $request, Document $salesReceipt, InvoiceWorkflow $workflow): JsonResponse
+    {
+        $this->authorizeCompany('transactions.edit');
+        $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
+
+        return $this->present($workflow->void($salesReceipt, $reason, $request->user()->getKey(), $this->current->membership()));
+    }
+
+    /**
+     * The cash sale as sent, checked: a customer, one of the company's money accounts in the sale's currency or the
+     * company's, income lines. A draft is checked the same way, so posting it later needs nothing more. An exempt
+     * customer's lines sent without a tax choice take the VAT exempt rate (CustomerExemption).
+     * intent: draft or post (store: post when not sent; update: draft when not sent).
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, bool $draft = false): array
+    {
         $data = $request->validate([
+            'intent' => ['nullable', Rule::in(['draft', 'post'])],
+            'lock_version' => ['nullable', 'integer', 'min:1'],
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where('is_customer', true)],
             'paid_from_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')
                 ->where(fn (Builder $q) => $q->where('is_active', true)->whereIn('subtype', ['bank', 'cash', 'mobile_money']))],
@@ -113,20 +190,8 @@ final class SalesReceiptController extends Controller
             throw ValidationException::withMessages(['paid_from_account_id' => ["{$account->name} is kept in {$held}: a {$data['currency']} sale goes through an account in {$data['currency']} or in {$this->current->get()->base_currency}."]]);
         }
 
-        $userId = $request->user()->getKey();
-        // An exempt customer's lines sent without a tax choice take the VAT exempt rate (CustomerExemption).
-        $data = \App\Domain\Tax\CustomerExemption::withDefaults($this->current->get(), $data);
-        $draft = $save->handle($data, null, $userId, newType: 'sales_receipt');
+        $data['intent'] ??= $draft ? 'draft' : 'post';
 
-        return $this->present($approve->handle($draft, $userId)->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name']), 201);
-    }
-
-    /** Void a cash sale: its entry is reversed, its goods come back, the number is kept, the reason is audited. */
-    public function void(Request $request, Document $salesReceipt, InvoiceWorkflow $workflow): JsonResponse
-    {
-        $this->authorizeCompany('transactions.edit');
-        $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
-
-        return $this->present($workflow->void($salesReceipt, $reason, $request->user()->getKey(), $this->current->membership()));
+        return \App\Domain\Tax\CustomerExemption::withDefaults($this->current->get(), $data);
     }
 }

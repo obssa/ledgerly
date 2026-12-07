@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
+import { periodQuery } from "@/lib/periodParams";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getSalesReceipts, getReportPeriod } from "@/lib/data";
@@ -8,18 +9,25 @@ import { formatMoney } from "@/lib/format";
 
 export const metadata = { title: "Cash sales" };
 
-/** Module 2: sales paid on the spot (070), newest first. */
+/** Module 2: sales paid on the spot (070), newest first; drafts (E1) marked, or alone. */
 export default async function SalesReceiptsPage({ searchParams }: PageProps<"/sales-receipts">) {
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const receipts = await getSalesReceipts(listQuery(q, period.picked));
+  const draftsOnly = q.status === "draft";
+  const receipts = await getSalesReceipts({ ...listQuery(q, period.picked), ...(draftsOnly ? { status: "draft" } : {}) });
+  const keep = { status: draftsOnly ? "draft" : undefined };
 
   return (
     <>
       <PageTitle title="Cash sales"
         actions={<Link href="/sales-receipts/new" className="btn btn-primary">+ Record a cash sale</Link>} />
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={keep} />
+      <p className="mb-3 text-[13px] print:hidden">
+        {draftsOnly
+          ? <>Drafts only, not posted yet. <Link href={`/sales-receipts?${new URLSearchParams(periodQuery(period.picked))}`} className="font-semibold text-primary hover:underline">Show all cash sales</Link></>
+          : <Link href={`/sales-receipts?${new URLSearchParams({ ...periodQuery(period.picked), status: "draft" })}`} className="font-semibold text-primary hover:underline">Show drafts only</Link>}
+      </p>
       <Card className="!p-2" label="Cash sales">
         <div className="overflow-x-auto">
           <table className="tbl">
@@ -30,13 +38,15 @@ export default async function SalesReceiptsPage({ searchParams }: PageProps<"/sa
               </tr>
             </thead>
             <tbody>
-              {receipts.length === 0 && <tr><td colSpan={6} className="text-muted">No cash sales yet. A sale paid on the spot is recorded here, without an invoice to collect.</td></tr>}
+              {receipts.length === 0 && <tr><td colSpan={6} className="text-muted">{draftsOnly ? "No draft cash sales in this period."
+                : "No cash sales yet. A sale paid on the spot is recorded here, without an invoice to collect."}</td></tr>}
               {receipts.map((r) => (
                 <tr key={r.id}>
                   <td className="num"><Dt v={r.issue_date} /></td>
                   <td className="num font-semibold">
                     <Link href={`/sales-receipts/${encodeURIComponent(r.id)}`} className="hover:underline">{r.number ?? "—"}</Link>
                     {r.status === "void" && <> <Pill>Void</Pill></>}
+                    {r.status === "draft" && <> <Pill>Draft</Pill></>}
                   </td>
                   <td>{r.contact.name}</td>
                   <td className="num">{r.reference ?? "—"}</td>
@@ -48,7 +58,7 @@ export default async function SalesReceiptsPage({ searchParams }: PageProps<"/sa
           </table>
         </div>
       </Card>
-      <ListPager path="/sales-receipts" picked={period.picked} next={receipts.next} prev={receipts.prev} />
+      <ListPager path="/sales-receipts" picked={period.picked} next={receipts.next} prev={receipts.prev} keep={keep} />
     </>
   );
 }

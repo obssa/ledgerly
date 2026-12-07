@@ -1159,15 +1159,17 @@ export interface BillDetail extends Bill {
   scheduled_payment?: { id: string; pay_on: string; amount: string } | null;
 }
 
-/** An expense paid on the spot (Module 3): posted at once against the account it was paid from. */
+/** An expense paid on the spot (Module 3): posted at once against the account it was paid from, or kept as a draft (E1). */
 export interface Expense extends Bill {
   type: "expense";
   payment_method: string;
+  paid_from_account_id?: string;
   paid_from?: { id: string; code: string; name: string };
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
-  can?: { void: boolean };
+  /** A draft is changed and posted by whoever may record expenses. */
+  can?: { void: boolean; edit?: boolean; post?: boolean };
 }
 
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
@@ -1176,13 +1178,15 @@ export interface SalesReceipt extends Invoice {
   journal_entry_id: string | null;
   reference: string | null;
   payment_method: string;
+  paid_from_account_id?: string;
   paid_from?: { id: string; code: string; name: string };
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
   /** 082: registered with the tax authority like an invoice; once registered it is corrected with a credit note. */
   einvoice_submissions?: EInvoiceSubmission[];
-  can?: { void: boolean; credit?: boolean };
+  /** A draft (E1) is changed and posted by whoever may record cash sales. */
+  can?: { void: boolean; credit?: boolean; edit?: boolean; post?: boolean };
 }
 
 export interface InvoiceDetail extends Invoice {
@@ -1446,7 +1450,9 @@ export interface PaymentReceived {
 
 /** GET /reports/ar-ageing: open invoices by days overdue; each total is the customer's receivable balance. */
 /** A list's period and page (lib/lists.ts), and where the pages around it start (the API's cursor pagination). */
-export type ListQuery = { from?: string; to?: string; cursor?: string; search?: string };
+export type ListQuery = { from?: string; to?: string; cursor?: string; search?: string;
+  /** Expenses and cash sales: drafts only (E1). */
+  status?: string };
 export type ListCursor = { next_cursor?: string | null; prev_cursor?: string | null };
 
 /** The ageing periods as query fields (only when not the standard 30 days, four periods). */
@@ -2353,11 +2359,19 @@ export const ledgerly = {
   salesReceipts: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: SalesReceipt[] } & ListCursor>("sales-receipts", { ...ctx, query }),
   salesReceipt: (id: string, ctx: RequestOptions) => api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}`, ctx),
   createSalesReceipt: (body: Record<string, unknown>, ctx: RequestOptions) => api<SalesReceipt>("sales-receipts", { ...ctx, method: "POST", body }),
+  /** A draft cash sale changed, and posted too with intent=post (E1). */
+  updateSalesReceipt: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  postSalesReceipt: (id: string, ctx: RequestOptions) => api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}/post`, { ...ctx, method: "POST" }),
   voidSalesReceipt: (id: string, reason: string, ctx: RequestOptions) =>
     api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
   expenses: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Expense[] } & ListCursor>("expenses", { ...ctx, query }),
   expense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}`, ctx),
   createExpense: (body: Record<string, unknown>, ctx: RequestOptions) => api<Expense>("expenses", { ...ctx, method: "POST", body }),
+  /** A draft expense changed, and posted too with intent=post (E1). */
+  updateExpense: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<Expense>(`expenses/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  postExpense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}/post`, { ...ctx, method: "POST" }),
   /** Whether a supplier's bill number is free for that supplier, and the one to use when it is not ("1234-2"; 118). */
   checkBillReference: (q: { contact_id: string; reference: string; bill_id?: string }, ctx: RequestOptions) =>
     api<BillReferenceCheck>("bills/reference-check", { ...ctx, query: q }),

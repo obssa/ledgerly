@@ -6,28 +6,36 @@ import { getDocumentBooks, getSalesReceipt } from "@/lib/data";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidSalesReceipt } from "./VoidSalesReceipt";
+import { PostSalesReceipt } from "./PostSalesReceipt";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Cash sale" };
 
 const METHOD: Record<string, string> = { cash: "Cash", card: "Card", bank_transfer: "Bank transfer", mobile_money: "Mobile money", cheque: "Cheque", other: "Other" };
 
-/** One cash sale (070): the customer, where the money went, the lines and totals. */
+/** One cash sale (070): the customer, where the money went, the lines and totals. A draft (E1) offers Edit, Post and Void. */
 export default async function SalesReceiptPage({ params }: PageProps<"/sales-receipts/[id]">) {
   const { id } = await params;
   const receipt = await getSalesReceipt(id);
   if (!receipt) notFound();
   const books = await getDocumentBooks(receipt);
   const voided = receipt.status === "void";
+  const draft = receipt.status === "draft";
   const submission = receipt.einvoice_submissions?.[0];
 
   return (
     <>
       <PageTitle
         crumbs={<>Cash sale</>}
-        title={<>Cash sale <span className="num">{receipt.number}</span> {voided ? <Pill>Void</Pill> : <Pill tone="good">Paid</Pill>}</>}
+        title={<>Cash sale <span className="num">{receipt.number}</span> {voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}</>}
+        actions={draft && receipt.can?.edit ? <Link href={`/sales-receipts/${encodeURIComponent(receipt.id)}/edit`} className="btn">Edit draft</Link> : undefined}
       />
       <RecordStamp kind="sales_receipt" id={id} />
+      {draft && (
+        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
+          A draft: nothing is in the books yet and no stock has left. Post it when it is ready, or edit it first.
+        </p>
+      )}
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Cash sale">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
@@ -65,7 +73,8 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
           {receipt.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{receipt.notes}</p>}
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {!voided && receipt.can?.void && submission?.status !== "cleared" && <VoidSalesReceipt id={receipt.id} />}
+          {draft && receipt.can?.post && <PostSalesReceipt id={receipt.id} />}
+          {!voided && receipt.can?.void && submission?.status !== "cleared" && <VoidSalesReceipt id={receipt.id} draft={draft} />}
           {!voided && receipt.can?.credit && (
             <Link href={`/sales-receipts/${encodeURIComponent(receipt.id)}/credit-note`} className="btn justify-center">Issue a credit note</Link>
           )}
