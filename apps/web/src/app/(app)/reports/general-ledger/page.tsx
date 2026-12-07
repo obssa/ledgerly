@@ -18,6 +18,7 @@ import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, glRow, transactionHref, typ
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
 import { AccountOptions } from "@/components/AccountOptions";
+import { MoneyPair } from "@/components/MoneyPair";
 
 export const metadata = { title: "General ledger" };
 
@@ -33,8 +34,11 @@ function Balance({ value }: { value: string }) {
 
 const def = (c: GlColumn) => GL_COLUMNS.find((d) => d.key === c)!;
 const MONEY = new Set<GlColumn>(["debit", "credit", "amount", "foreign_debit", "foreign_credit", "foreign_amount"]);
+/** The columns in the company's currency: their headers name it, so a foreign account's figures are never read as them (137). */
+const IN_BASE = new Set<GlColumn>(["debit", "credit", "amount", "balance"]);
+const header = (c: GlColumn, base: string) => (IN_BASE.has(c) ? `${def(c).label} (${base})` : def(c).label);
 
-function cell(c: GlColumn, r: GlRow) {
+function cell(c: GlColumn, r: GlRow, base: string) {
   const v = r[c];
   // A line with no number of its own (a manual journal, a transfer, a stock adjustment) still opens its entry.
   if (c === "number" && (v === null || v === "")) return <Link href={transactionHref(r) ?? `/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{r.entry}</Link>;
@@ -42,7 +46,7 @@ function cell(c: GlColumn, r: GlRow) {
   if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
   if (c === "balance") return <Balance value={r.balance} />;
   // A foreign figure says its currency, so it is never read as the company's own.
-  if ((c === "foreign_amount" || c === "foreign_balance") && r.currency) return <>{formatAmount(String(v))} <span className="text-[11px] text-muted">{r.currency}</span></>;
+  if ((c === "foreign_amount" || c === "foreign_balance" || c === "foreign_debit" || c === "foreign_credit") && r.currency) return <MoneyPair amount={String(v)} currency={r.currency} base={base} />;
   if (MONEY.has(c)) return v === "0.00" && (c === "debit" || c === "credit") ? "" : formatAmount(v);
   if (c === "type") return typeLabel(v);
   if (c === "entry") return <Link href={`/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{v}</Link>;
@@ -126,21 +130,21 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
           </div>
           <div className="overflow-x-auto">
             <table className="tbl tbl-tight">
-              <thead><tr>{acols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{def(c).label}</th>)}</tr></thead>
+              <thead><tr>{acols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{header(c, gl.currency)}</th>)}</tr></thead>
               <tbody>
                 <tr className="font-semibold">{acols.map((c, i) => (
-                  <td key={c} className={align(c)}>{c === "balance" ? <Balance value={a.opening} /> : c === "foreign_balance" && a.foreign_opening ? `${formatAmount(a.foreign_opening)} ${a.currency ?? ""}` : c === "currency" && a.currency ? a.currency : i === 0 ? <span className="whitespace-normal">{gl.from <= OPEN_FROM ? "Brought forward" : `Brought forward at ${fmtDate(gl.from)}`}</span> : ""}</td>
+                  <td key={c} className={align(c)}>{c === "balance" ? <Balance value={a.opening} /> : c === "foreign_balance" && a.foreign_opening ? <MoneyPair amount={a.foreign_opening} currency={a.currency} base={gl.currency} /> : c === "currency" && a.currency ? a.currency : i === 0 ? <span className="whitespace-normal">{gl.from <= OPEN_FROM ? "Brought forward" : `Brought forward at ${fmtDate(gl.from)}`}</span> : ""}</td>
                 ))}</tr>
                 {a.lines.map((l) => {
                   const r = glRow(l);
-                  return <tr key={r.id}>{acols.map((c) => <td key={c} className={align(c)}>{cell(c, r)}</td>)}</tr>;
+                  return <tr key={r.id}>{acols.map((c) => <td key={c} className={align(c)}>{cell(c, r, gl.currency)}</td>)}</tr>;
                 })}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-ink font-bold">{acols.map((c, i) => (
                   <td key={c} className={align(c)}>
                     {c === "balance" ? <Balance value={a.closing} /> : c === "debit" ? formatAmount(a.debits) : c === "credit" ? formatAmount(a.credits)
-                      : c === "amount" ? formatAmount(net(a.debits, a.credits)) : c === "foreign_balance" && a.foreign_closing ? `${formatAmount(a.foreign_closing)} ${a.currency ?? ""}` : c === "currency" && a.currency ? a.currency : i === 0 ? <span className="whitespace-normal">{gl.to >= OPEN_TO ? "Balance" : `Balance at ${fmtDate(gl.to)}`}</span> : ""}
+                      : c === "amount" ? formatAmount(net(a.debits, a.credits)) : c === "foreign_balance" && a.foreign_closing ? <MoneyPair amount={a.foreign_closing} currency={a.currency} base={gl.currency} /> : c === "currency" && a.currency ? a.currency : i === 0 ? <span className="whitespace-normal">{gl.to >= OPEN_TO ? "Balance" : `Balance at ${fmtDate(gl.to)}`}</span> : ""}
                   </td>
                 ))}</tr>
               </tfoot>

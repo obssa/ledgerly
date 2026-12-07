@@ -9,7 +9,7 @@ import { formatAmount } from "@/lib/format";
  * report's own period (the profit and loss's % of income).
  */
 export function CompareTable({ lines, headers, diff, extra, codes = false, first = "Account", href, foldHref }: {
-  lines: Line[]; headers: string[]; diff: Diff; extra?: { header: string; value: (l: Line) => string }; codes?: boolean; first?: string;
+  lines: Line[]; headers: string[]; diff: Diff; extra?: { header: string; value: (l: Line) => ReactNode }; codes?: boolean; first?: string;
   /** The drill-down: where an amount of a line, in a column, leads (its transactions); none for totals but a parent's. */
   href?: (l: Line, column: number) => string | null;
   /** The page with a group or parent account folded or opened (its key toggled in `collapse`). */
