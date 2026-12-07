@@ -19,7 +19,7 @@ type Tab = "accounts" | "transfer" | "new";
  */
 export default async function BankingPage({ searchParams }: PageProps<"/banking">) {
   const q = await searchParams;
-  const [{ data, can, demo }, currencies] = await Promise.all([getBankAccounts(), getCurrencies()]);
+  const [{ data, can, demo, next_codes: nextCodes }, currencies] = await Promise.all([getBankAccounts(), getCurrencies()]);
   const money = data.filter((a) => a.kind !== "undeposited_funds");
   const sameCurrency = money.filter((a) => a.currency === currencies.base_currency);
   // Accounts in more than one currency: each also in the company's currency, and the total held (home-currency balance).
@@ -47,7 +47,11 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
           <table className="tbl">
             <thead><tr><th scope="col">Code</th><th scope="col">Account</th><th scope="col">Kind</th><th scope="col">Where</th><th scope="col" className="!text-right">Balance</th>{multi && <th scope="col" className="!text-right">In {currencies.base_currency}</th>}</tr></thead>
             <tbody>
-              {data.length === 0 && <tr><td colSpan={5} className="text-muted">{demo ? "Not available in the demo." : "No money accounts yet."}</td></tr>}
+              {data.length === 0 && (
+                <tr><td colSpan={5} className="text-muted">
+                  {demo ? "Not available in the demo." : <>No money accounts yet.{!demo && can.manage && <> <Link href="/banking?tab=new" className="btn btn-primary ml-2">Add account</Link></>}</>}
+                </td></tr>
+              )}
               {/* Each sub-account under its account, a step in: a savings account under its current account. */}
               {inTreeOrder(data).map((a) => (
                 <tr key={a.id}>
@@ -63,6 +67,11 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
             {multi && <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={5}>Cash and bank held, in {currencies.base_currency}</td><td className="num text-right">{formatAmount(held)}</td></tr></tfoot>}
           </table>
         </div>
+        <p className="px-3 pb-2 pt-3 text-[13px] text-muted">
+          {!demo && can.manage && data.length > 0 && <><Link href="/banking?tab=new" className="font-semibold text-brand hover:underline">Add account</Link>. </>}
+          Each of these is an asset account in the <Link href="/accounts" className="font-semibold text-brand hover:underline">Chart of accounts</Link> too,
+          with every other account. Open new bank, wallet and cash accounts here.
+        </p>
       </Card>
       )}
       {tab === "transfer" && (
@@ -72,7 +81,9 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
         <Card className="max-w-[1000px]" label="New account">
           <h2 className="mb-2 text-[15px] font-bold">Open a bank, wallet or cash account</h2>
           <NewBankAccount currencies={[currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)]}
-            accounts={money.filter((a) => a.is_active)} />
+            accounts={money.filter((a) => a.is_active)} nextCodes={nextCodes ?? {}}
+            name={typeof q.name === "string" ? q.name.slice(0, 120) : undefined}
+            kind={typeof q.kind === "string" ? q.kind : undefined} fromChart={q.from === "chart"} />
         </Card>
       )}
     </>

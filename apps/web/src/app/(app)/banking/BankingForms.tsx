@@ -31,19 +31,27 @@ const KINDS: Record<string, string> = { bank: "Bank account", mobile_money: "Mob
 
 /**
  * A new bank, wallet or cash account. It may sit under another of the same kind (a savings account under the current
- * account), in that account's currency.
+ * account), in that account's currency, and then takes the code beside it (1100: 11001, 11002); at the top of the chart
+ * it takes the next code in its kind's range. The code is shown before saving. Only the chosen kind's details are asked:
+ * bank, account number and branch for a bank; provider and wallet number for a wallet; the float for a cash box.
+ * Opened from the chart (fromChart), it goes back to the chart once saved.
  */
-export function NewBankAccount({ currencies, accounts }: { currencies: string[]; accounts: BankAccount[] }) {
+export function NewBankAccount({ currencies, accounts, nextCodes = {}, name, kind: firstKind, fromChart = false }: {
+  currencies: string[]; accounts: BankAccount[]; nextCodes?: Record<string, string | null>; name?: string; kind?: string; fromChart?: boolean;
+}) {
   const [state, action, pending] = useActionState(createBankAccount, undefined);
   const bad = (n: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === n || k.startsWith(`${n}.`)));
-  const [kind, setKind] = useState("bank");
+  const [kind, setKind] = useState(firstKind && firstKind in KINDS ? firstKind : "bank");
   const [parentId, setParentId] = useState("");
+  // Main accounts of the kind; Undeposited funds is never one (it is not in `accounts`, and the API refuses it).
   const parents = accounts.filter((a) => a.kind === kind);
   const parent = parents.find((a) => a.id === parentId);
+  const code = parent ? parent.next_sub_code : nextCodes[kind];
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
       <div className="col-span-full"><Message state={state} /></div>
-      <Field name="name" label="Name" required invalid={bad("name")} hint="For example: CBE Bole current account" />
+      {fromChart && <input type="hidden" name="from" value="chart" />}
+      <Field name="name" label="Name" defaultValue={name ?? ""} required invalid={bad("name")} hint="For example: CBE Bole current account" />
       <div>
         <label className="field-label" htmlFor="kind">Kind</label>
         <select className="field" id="kind" name="kind" required value={kind} onChange={(e) => { setKind(e.target.value); setParentId(""); }}>
@@ -54,7 +62,7 @@ export function NewBankAccount({ currencies, accounts }: { currencies: string[];
         <label className="field-label" htmlFor="parent_id">Sub-account of</label>
         <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId} onChange={(e) => setParentId(e.target.value)}
           aria-describedby="parent_id-hint">
-          <option value="">— (an account of its own)</option>
+          <option value="">None (an account of its own)</option>
           <AccountOptions accounts={parents} />
         </select>
         <p id="parent_id-hint" className="mt-1.5 text-[13px] text-muted">A savings account under its current account, a till under the shop&apos;s cash.</p>
@@ -70,11 +78,24 @@ export function NewBankAccount({ currencies, accounts }: { currencies: string[];
           <select className={`field ${bad("currency") ? "!border-bad" : ""}`} id="currency" name="currency">{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         )}
       </div>
-      <Field name="bank_details.bank_name" label="Bank" />
-      <Field name="bank_details.account_number" label="Account number" invalid={bad("bank_details")} />
-      <Field name="bank_details.branch" label="Branch" />
-      <Field name="bank_details.provider" label="Wallet provider" hint="telebirr, M-PESA, CBE Birr" />
-      <Field name="bank_details.wallet_number" label="Wallet number" type="tel" />
+      <div>
+        <span className="field-label">Code</span>
+        <p className="num py-2 text-[14px] font-semibold" aria-describedby="code-hint">{code ?? "None free"}</p>
+        <p id="code-hint" className="mt-1 text-[13px] text-muted">
+          {code === null || code === undefined ? (parent ? `No sub-account code left beside ${parent.code}.` : "No code left in this kind's range: re-code an account in the chart.")
+            : parent ? `Beside ${parent.code} ${parent.name}. You can re-code it in the chart later.` : "The next free one for this kind. You can re-code it in the chart later."}
+        </p>
+      </div>
+      {kind === "bank" && <>
+        <Field name="bank_details.bank_name" label="Bank" />
+        <Field name="bank_details.account_number" label="Account number" invalid={bad("bank_details")} />
+        <Field name="bank_details.branch" label="Branch" />
+      </>}
+      {kind === "mobile_money" && <>
+        <Field name="bank_details.provider" label="Wallet provider" hint="telebirr, M-PESA, CBE Birr" />
+        <Field name="bank_details.wallet_number" label="Wallet number" type="tel" invalid={bad("bank_details")} />
+      </>}
+      {kind === "cash" && <Field name="float_amount" label="Float" invalid={bad("float_amount")} hint="For petty cash kept at a fixed amount: what it is topped up to. Leave empty for none." />}
       <div className="col-span-full"><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Opening…" : "Open account"}</button></div>
     </ActionForm>
   );

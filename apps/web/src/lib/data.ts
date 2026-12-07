@@ -435,7 +435,7 @@ export async function getJournalOptions(): Promise<{ accounts: Account[]; dimens
 }
 
 /** The chart of accounts with balances (archived accounts too, when asked). */
-export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean }; demo: boolean } & ChartRules> {
+export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean }; demo: boolean } & ChartRules> {
   await connection();
   if (isDemoMode()) return { data: [], kinds: {}, can: { manage: false }, demo: true };
   return { ...(await withApi((ctx) => ledgerly.chart(archived, ctx))), demo: false };
@@ -774,7 +774,7 @@ export async function getBankPaymentFile(q: { date: string; account_id: string; 
   }
 }
 
-export async function getBankAccounts(): Promise<{ data: BankAccount[]; can: { manage: boolean; transfer: boolean; deposit: boolean }; demo: boolean }> {
+export async function getBankAccounts(): Promise<{ data: BankAccount[]; next_codes?: Record<string, string | null>; can: { manage: boolean; transfer: boolean; deposit: boolean }; demo: boolean }> {
   await connection();
   if (isDemoMode()) return { data: [], can: { manage: false, transfer: false, deposit: false }, demo: true };
   return { ...(await withApi((ctx) => ledgerly.bankAccounts(ctx))), demo: false };

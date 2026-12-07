@@ -341,7 +341,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
       </div>
 
       {addingBank && (
-        <AddBankAccount banks={banks} onClose={() => setAddingBank(false)}
+        <AddBankAccount banks={banks} lockCurrency onClose={() => setAddingBank(false)}
           onAdded={(b) => {
             setBanks((l) => [...l.filter((x) => x.id !== b.id), b].sort((x, y) => x.code.localeCompare(y.code, undefined, { numeric: true })));
             setBankId(b.id);

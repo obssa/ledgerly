@@ -9,6 +9,7 @@ import { recordRefund } from "./actions";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
+import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
@@ -18,11 +19,15 @@ const METHODS: Record<string, string> = {
  * Credit given back: to a customer (side "customer", money out) or from a supplier (side "supplier", money in), out of a
  * credit (creditId) or the unused part of a payment (paymentId). The API never refunds more than is left.
  */
-export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts }: {
+export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given }: {
   side: "customer" | "supplier"; contactId: string; currency: string; left: string; creditId?: string; paymentId?: string;
   accounts: { id: string; code: string; name: string; currency?: string; base?: string }[];
 }) {
   const [state, action, pending] = useActionState(recordRefund, undefined);
+  // With any opened here by "+ Add new" (Banking's form in a dialog).
+  const [added, setAdded] = useState<typeof given>([]);
+  const [addingBank, setAddingBank] = useState(false);
+  const accounts = added.reduce(withBank, given);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   // A birr account for a dollar refund: what it moved, in birr; each side at its own rate.
@@ -35,7 +40,10 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
       <p className="mt-1.5 text-[13px] text-muted">{out ? "Money goes back to the customer" : "The supplier pays the money back"}: at most <span className="num">{formatAmount(left)}</span>.</p>
       {state?.error && <p role="alert" className="mt-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {accounts.length === 0 ? (
-        <p className="mt-2 text-[13px] text-muted">No bank, cash or mobile-money account in {currency} or the company&apos;s currency.</p>
+        <p className="mt-2 text-[13px] text-muted">
+          No bank, cash or mobile-money account in {currency} or the company&apos;s currency.{" "}
+          <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setAddingBank(true)}>Add one</button>
+        </p>
       ) : (
         <ActionForm action={action} state={state} pending={pending} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="side" value={side} />
@@ -49,7 +57,9 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           </div>
           <div>
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
-            <select className="field" id="refund_account" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
+            <select className="field" id="refund_account" name="account_id" value={account?.id ?? ""} required
+              onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setAccountId(e.target.value))}>
+              <option value={ADD_NEW}>+ Add new</option>
               <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${a.currency && a.currency !== currency ? ` (${a.currency})` : ""}`} />
             </select>
           </div>
@@ -80,6 +90,14 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           </div>
           <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
         </ActionForm>
+      )}
+      {addingBank && (
+        <AddBankAccount currency={currency} onClose={() => setAddingBank(false)}
+          onAdded={(b) => {
+            setAdded((l) => withBank(l, { ...moneyLine(b), currency: b.currency ?? undefined }));
+            setAccountId(b.id);
+            setAddingBank(false);
+          }} />
       )}
     </Card>
   );

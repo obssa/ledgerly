@@ -2,9 +2,10 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { KIND_LABELS, naturalBalance, TYPE_LABELS } from "@/lib/chart";
-import { getChart, getCurrencies } from "@/lib/data";
+import { getBankAccounts, getChart, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { EditAccount } from "../AccountForms";
+import { EditAccount, MakeMoneyAccount } from "../AccountForms";
+import { bankingFormLink, looksLikeBankAccount } from "@/lib/chart";
 
 export const metadata = { title: "Account" };
 
@@ -18,6 +19,11 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
   if (!account) notFound();
   const under = chart.data.find((a) => a.id === account.parent_id);
   const attention = (chart.needs_attention ?? []).find((a) => a.id === account.id);
+  // A General asset can be made the bank, wallet or cash account it may really be (136), by those who manage Banking.
+  const general = account.type === "asset" && !account.kind && !account.is_system && account.is_active;
+  const canMakeMoney = general && Boolean(chart.can.banking);
+  const banks = canMakeMoney ? (await getBankAccounts().catch(() => null))?.data ?? [] : [];
+  const bankLike = general && looksLikeBankAccount(account.name, chart.bank_names);
 
   return (
     <>
@@ -41,6 +47,22 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
         <p className="mt-3 text-[13px]"><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(account.id)}`} className="font-semibold text-brand hover:underline">Transactions on this account</Link></p>
         {account.is_money && <p className="mt-3 text-[13px] text-muted">A bank, wallet or cash account: its details, register and statement are under <Link href={`/banking/${encodeURIComponent(account.id)}`} className="font-semibold text-brand hover:underline">Banking and cash</Link>.</p>}
       </Card>
+      {canMakeMoney && (
+        <Card className={`mb-4 max-w-[1000px] ${bankLike ? "border-warn" : ""}`} label="Bank, wallet or cash account">
+          <h2 className="mb-1 text-[15px] font-bold">This is a bank, wallet or cash account</h2>
+          <p className="mb-3 text-[13px] text-muted">
+            {bankLike ? "Its name looks like a bank account. " : ""}Opened here as an ordinary asset, it is left out of Paid from, Received into
+            and reconciliation. If it is money in a bank, a wallet or a cash box, make it one here. A new one is opened
+            under <Link href={bankingFormLink()} className="font-semibold text-brand hover:underline">Banking and cash</Link>.
+          </p>
+          <MakeMoneyAccount account={account} banks={banks} base={base} />
+        </Card>
+      )}
+      {general && !chart.can.banking && bankLike && (
+        <p className="mb-4 max-w-[1000px] rounded-lg bg-warn-tint px-3 py-2 text-[13px]">
+          Its name looks like a bank account. Someone who manages Banking and cash (an owner, accountant or bookkeeper) can make it one from this page.
+        </p>
+      )}
       {chart.can.manage && (
         <Card className="max-w-[1000px]" label="Change">
           <h2 className="mb-2 text-[15px] font-bold">Edit account</h2>

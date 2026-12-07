@@ -47,11 +47,13 @@ export async function createBankAccount(_: FormState | undefined, form: FormData
   try {
     id = (await ledgerly.createBankAccount({ name: text(form, "name") ?? "", kind: text(form, "kind") ?? "bank",
       ...(text(form, "currency") ? { currency: text(form, "currency") } : {}), ...(text(form, "parent_id") ? { parent_id: text(form, "parent_id") } : {}),
+      ...(amount(text(form, "float_amount")) ? { float_amount: amount(text(form, "float_amount")) } : {}),
       ...(details(form) ? { bank_details: details(form) } : {}) }, ctx)).id;
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/banking/${encodeURIComponent(id)}`);
+  // Opened from the chart's Add account: back to the chart, with the new account in it.
+  redirect(text(form, "from") === "chart" ? `/accounts/${encodeURIComponent(id)}` : `/banking/${encodeURIComponent(id)}`);
 }
 
 export async function saveBankAccount(_: FormState | undefined, form: FormData): Promise<FormState> {

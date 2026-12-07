@@ -7,7 +7,7 @@ import type { BankAccount, TaxKind } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { fileTaxReturn, settleTaxReturn } from "./actions";
-import { AccountOptions } from "@/components/AccountOptions";
+import { MoneyAccountSelect } from "@/components/QuickAdd";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -55,13 +55,7 @@ export function SettleReturn({ id, periodEnd, due, banks }: { id: string; period
       <div className="flex flex-wrap items-end gap-2.5">
         <div><label className="field-label" htmlFor="settle_date">Paid on</label><DateInput className="field" id="settle_date" name="date" min={periodEnd} max={today} defaultValue={today} required /></div>
         {paying && (
-          <div className="min-w-[220px]">
-            <label className="field-label" htmlFor="bank_account_id">Paid from</label>
-            <select className="field" id="bank_account_id" name="bank_account_id" defaultValue="">
-              <option value="">Choose…</option>
-              <AccountOptions accounts={banks} />
-            </select>
-          </div>
+          <MoneyAccountSelect className="min-w-[220px]" id="bank_account_id" name="bank_account_id" label="Paid from" accounts={banks} placeholder="Choose…" />
         )}
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Settling…" : paying ? `Record payment of ${due}` : "Set the input VAT and any credit against it"}</button>
       </div>

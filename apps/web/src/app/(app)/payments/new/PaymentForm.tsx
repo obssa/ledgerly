@@ -12,6 +12,7 @@ import { receivePayment } from "../actions";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
+import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", cheque: "Cheque", mobile_money: "Mobile money (telebirr, M-PESA …)", card: "Card", other: "Other",
@@ -31,7 +32,10 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
 
   const [amount, setAmount] = useState("");
   // An account in the payment's currency, or in the company's: through a birr account, what it moved is entered.
-  const accounts = paymentAccounts(options.accounts, currency, options.baseCurrency);
+  // With any opened here by "+ Add new" (Banking's form in a dialog).
+  const [addedBanks, setAddedBanks] = useState<ReceiveOptions["accounts"]>([]);
+  const [addingBank, setAddingBank] = useState(false);
+  const accounts = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
@@ -88,7 +92,10 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
           </div>
           <div>
             <label className="field-label" htmlFor="account_id">Received into</label>
-            <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
+            <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required
+              onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setAccountId(e.target.value))}>
+              {!account && <option value="">Choose an account</option>}
+              {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
               <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
             </select>
           </div>
@@ -150,6 +157,14 @@ export function PaymentForm({ options }: { options: ReceiveOptions & { customer:
         <div><button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{pending ? "Recording…" : "Record payment"}</button></div>
       )}
       {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency} or {options.baseCurrency}.</p>}
+      {addingBank && (
+        <AddBankAccount currency={currency} onClose={() => setAddingBank(false)}
+          onAdded={(b) => {
+            setAddedBanks((l) => withBank(l, moneyLine(b)));
+            setAccountId(b.id);
+            setAddingBank(false);
+          }} />
+      )}
     </form>
   );
 }

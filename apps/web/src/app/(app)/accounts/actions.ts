@@ -60,6 +60,22 @@ export async function addStandardAccounts(): Promise<FormState> {
   return { notice: added.length === 0 ? "Nothing to add: the chart has all of them." : `Added ${added.length} account${added.length === 1 ? "" : "s"}.` };
 }
 
+/**
+ * 136: "This is a bank, wallet or cash account": a General asset becomes a money account of the kind chosen, with its
+ * entries, at the top of the chart or under an account of that kind. The API checks banking.manage and records it.
+ */
+export async function makeMoneyAccount(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const id = text(form, "id") ?? "";
+  try {
+    await ledgerly.makeMoneyAccount(id, { kind: text(form, "kind") ?? "", ...(text(form, "parent_id") ? { parent_id: text(form, "parent_id") } : {}) }, ctx);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return { error: "Your role does not open bank accounts: ask an owner, accountant or bookkeeper." };
+    return refusal(error);
+  }
+  redirect(`/banking/${encodeURIComponent(id)}`);
+}
+
 export async function changeAccount(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const body: Record<string, unknown> = {};

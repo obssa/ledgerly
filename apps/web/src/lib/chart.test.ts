@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byType, kindLabel, levelsBelow, moveRefusal, nextAccountCode, naturalBalance } from "./chart";
+import { bankingFormLink, byType, kindLabel, levelsBelow, looksLikeBankAccount, moveRefusal, nextAccountCode, naturalBalance } from "./chart";
 
 describe("naturalBalance", () => {
   it("shows credit-normal accounts with the sign turned", () => {
@@ -61,5 +61,26 @@ describe("levelsBelow", () => {
   });
   it("names a kind, and General for none", () => {
     expect([kindLabel("cogs"), kindLabel(null), kindLabel("something_new")]).toEqual(["Cost of sales", "General", "something_new"]);
+  });
+});
+
+describe("looksLikeBankAccount", () => {
+  const names = ["Commercial Bank of Ethiopia", "CBE", "telebirr", "Awash", "M-PESA"];
+  it("knows a bank, a wallet, the words for one and an account number", () => {
+    for (const yes of ["CBE Bole current account", "Awash", "Telebirr wallet", "m-pesa till", "Savings", "Petty cash", "Acc 1000 1234 5678", "Current account"]) {
+      expect(looksLikeBankAccount(yes, names), yes).toBe(true);
+    }
+  });
+  it("leaves other names alone, whole words only", () => {
+    for (const no of ["Office furniture", "Staff advances", "Rent deposit", "Awashed goods", "Invoice 123", "Bankruptcy reserve", "", "  "]) {
+      expect(looksLikeBankAccount(no, names), no).toBe(false);
+    }
+  });
+});
+
+describe("bankingFormLink", () => {
+  it("opens Banking's form with the name, and comes back to the chart", () => {
+    expect(bankingFormLink("CBE Bole current account")).toBe("/banking?tab=new&from=chart&name=CBE+Bole+current+account");
+    expect(bankingFormLink(" ", "cash")).toBe("/banking?tab=new&from=chart&kind=cash");
   });
 });
