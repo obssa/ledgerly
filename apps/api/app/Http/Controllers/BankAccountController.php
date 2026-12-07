@@ -9,6 +9,7 @@ use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
+use App\Domain\Ledger\SubAccounts;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\JsonResponse;
@@ -78,6 +79,9 @@ final class BankAccountController extends Controller
             $parent = Account::query()->where('is_active', true)->find($data['parent_id']);
             if ($parent === null || $parent->subtype !== $data['kind']) {
                 throw ValidationException::withMessages(['parent_id' => ['Choose an active ' . str_replace('_', ' ', $data['kind']) . ' account of this company to put it under.']]);
+            }
+            if (($refused = SubAccounts::refusal($parent)) !== null) {   // Undeposited funds (135)
+                throw ValidationException::withMessages(['parent_id' => ["{$refused} Choose another account, or none."]]);
             }
             $parentCurrency = $parent->currency ?? $company->base_currency;
             if (isset($data['currency']) && $data['currency'] !== $parentCurrency) {
