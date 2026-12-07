@@ -19,10 +19,22 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: THEME_COLOR };
 
+/**
+ * Runs before anything else on every page. Keeps the browser's offer to install the app (Chrome, Edge and Samsung
+ * Internet send it once, often before the page's own code has loaded) for the Install buttons (components/InstallApp),
+ * notes when it was installed from this tab, and registers the service worker (public/sw.js) that lets every browser
+ * offer installing.
+ */
+const INSTALL_SCRIPT = `(function(){var w=window,c=function(){w.dispatchEvent(new Event("eb-install-change"))};
+w.addEventListener("beforeinstallprompt",function(e){e.preventDefault();w.__ebInstall=e;c()});
+w.addEventListener("appinstalled",function(){w.__ebInstall=null;w.__ebInstalled=true;c()});
+if("serviceWorker" in navigator){w.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
         {/* Loaded at runtime so builds work offline; swap for next/font when the build has network access. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />

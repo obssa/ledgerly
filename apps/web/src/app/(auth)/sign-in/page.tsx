@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { getDemoOptions } from "@/lib/data";
 import { demoSignIn, signIn } from "../actions";
 import { AuthForm } from "../AuthForm";
+import { InstallLink } from "@/components/InstallApp";
 
 export const metadata = { title: "Sign in" };
 
@@ -66,6 +67,7 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
       <p className="mt-3 text-center text-sm text-muted">
         New to Evenbooks? <Link href="/sign-up" className="font-bold text-brand">Create an account</Link>
       </p>
+      <InstallLink />
       <Suspense fallback={null}>
         <DemoSignIn searchParams={searchParams} />
       </Suspense>
