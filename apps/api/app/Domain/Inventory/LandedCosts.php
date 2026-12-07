@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Inventory;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\ForeignAccounts;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
@@ -171,7 +172,7 @@ final class LandedCosts
                     $draft->add(JournalLineDraft::credit($account, $part, null, "Landed cost moved onto the goods of {$goods->label()}"));
                 }
             }
-            $entry = $this->posting->post($draft, $userId);
+            $entry = $this->posting->post(ForeignAccounts::valueOnly($draft), $userId);   // 137: an old dollar account keeps its dollars
 
             DB::table('landed_costs')->insert([
                 'id' => $id, 'company_id' => $company->getKey(), 'cost_bill_id' => $cost->getKey(), 'goods_bill_id' => $goods->getKey(),

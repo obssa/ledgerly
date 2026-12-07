@@ -214,8 +214,11 @@ final class FixedAssetController extends Controller
             'category' => ['nullable', 'string', 'max:60'],
             'location_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'location')],
             'custodian' => ['nullable', 'string', 'max:120'],
-            'asset_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'asset')->where('subtype', 'fixed_asset')->where('is_active', true)],
-            'depreciation_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'asset')->where('subtype', 'contra_asset')->where('is_active', true)],
+            // 137: kept in the company's currency, as the asset's cost is.
+            'asset_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'asset')->where('subtype', 'fixed_asset')->where('is_active', true)
+                ->where(fn ($c) => $c->whereNull('currency')->orWhere('currency', $this->current->get()->base_currency))],
+            'depreciation_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'asset')->where('subtype', 'contra_asset')->where('is_active', true)
+                ->where(fn ($c) => $c->whereNull('currency')->orWhere('currency', $this->current->get()->base_currency))],
             'expense_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'expense')->where('is_active', true)],
             'acquired_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'cost' => ['required', 'decimal:0,2', 'gt:0'],
@@ -232,7 +235,7 @@ final class FixedAssetController extends Controller
             'tax_annual_rate' => ['required_if:tax_method,reducing_balance', 'nullable', 'decimal:0,6', 'gt:0', 'lt:1'],
             'tax_opening_depreciation' => ['nullable', 'decimal:0,2', 'min:0', 'lte:cost'],
         ], ['tax_useful_life_months.required_if' => 'Give the months tax depreciates it over.', 'tax_annual_rate.required_if' => 'Give the tax rate, such as 0.25 for 25%.',
-            'tax_opening_depreciation.lte' => 'Tax depreciation before Evenbooks is never more than the cost.','asset_account_id.exists' => 'Choose a fixed asset account.', 'depreciation_account_id.exists' => 'Choose an accumulated depreciation (contra asset) account.',
+            'tax_opening_depreciation.lte' => 'Tax depreciation before Evenbooks is never more than the cost.','asset_account_id.exists' => "Choose a fixed asset account kept in {$this->current->get()->base_currency}.", 'depreciation_account_id.exists' => "Choose an accumulated depreciation (contra asset) account kept in {$this->current->get()->base_currency}.",
             'useful_life_months.required_if' => 'Give the useful life in months.', 'annual_rate.required_if' => 'Give the annual rate, such as 0.25 for 25%.']);
         $companyId = $this->current->id();
         if (DB::table('fixed_assets')->where(['company_id' => $companyId, 'code' => $data['code']])->when($before, fn ($q) => $q->where('id', '<>', $before->id))->exists()) {

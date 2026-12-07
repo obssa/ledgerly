@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Assets;
 
+use App\Domain\Ledger\ForeignAccounts;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Money;
@@ -127,7 +128,7 @@ final class FixedAssets
                 $draft->add(JournalLineDraft::credit($a->depreciation_account_id, $money, null, "{$a->code} {$a->name}", null, $dims));
                 $total = $total->plus($money);
             }
-            $entry = $this->posting->post($draft, $userId);
+            $entry = $this->posting->post(ForeignAccounts::valueOnly($draft), $userId);   // 137: an old dollar account keeps its dollars
             DB::table('depreciation_runs')->insert(['id' => $runId, 'company_id' => $id, 'period_end' => $periodEnd, 'journal_entry_id' => $entry->getKey(),
                 'total' => $total->toDecimalString(), 'created_by' => $userId]);
             DB::table('asset_depreciation')->insert(array_map(fn (array $c) => ['company_id' => $id, 'run_id' => $runId, 'asset_id' => $c['asset']->id, 'amount' => $c['amount']], $charges));
@@ -196,7 +197,7 @@ final class FixedAssets
                     ? JournalLineDraft::credit($account, $gain, null, "Gain on {$label}", null, $dims)
                     : JournalLineDraft::debit($account, $gain->negated(), null, "Loss on {$label}", null, $dims));
             }
-            $entry = $this->posting->post($draft, $userId);
+            $entry = $this->posting->post(ForeignAccounts::valueOnly($draft), $userId);   // 137: an old dollar account keeps its dollars
             DB::table('fixed_assets')->where(['company_id' => $id, 'id' => $a->id])->update([
                 'status' => 'disposed', 'disposed_on' => $date, 'disposal_entry_id' => $entry->getKey(), 'proceeds' => $received->toDecimalString(), 'updated_at' => now(),
             ]);
@@ -307,7 +308,7 @@ final class FixedAssets
                 }
                 $draft->add(JournalLineDraft::credit($a->depreciation_account_id, $money($change), null, "Revaluation of {$label}", null, $dims));
             }
-            $entry = $this->posting->post($draft, $userId);
+            $entry = $this->posting->post(ForeignAccounts::valueOnly($draft), $userId);   // 137: an old dollar account keeps its dollars
             DB::table('asset_revaluations')->insert(['id' => $revaluationId, 'company_id' => $id, 'asset_id' => $a->id, 'revalued_on' => $date,
                 'fair_value' => (string) $fair, 'carrying_before' => (string) $carrying, 'to_surplus' => (string) $toSurplus->toScale(2),
                 'to_profit' => (string) $toProfit->toScale(2), 'surplus_account_id' => $surplusAccountId, 'reason' => trim($reason),
@@ -354,7 +355,7 @@ final class FixedAssets
             $draft = new JournalDraft($id, new DateTimeImmutable($date), $base, $base, '1', mb_substr("Impairment of {$label}", 0, 255), 'asset_impairment', $impairmentId);
             $draft->add(JournalLineDraft::debit($a->expense_account_id, $money, null, "Impairment of {$label}", null, $dims));
             $draft->add(JournalLineDraft::credit($a->depreciation_account_id, $money, null, "Impairment of {$label}", null, $dims));
-            $entry = $this->posting->post($draft, $userId);
+            $entry = $this->posting->post(ForeignAccounts::valueOnly($draft), $userId);   // 137: an old dollar account keeps its dollars
             DB::table('asset_impairments')->insert(['id' => $impairmentId, 'company_id' => $id, 'asset_id' => $a->id, 'impaired_on' => $date,
                 'amount' => $money->toDecimalString(), 'reason' => trim($reason), 'entry_id' => $entry->getKey(), 'created_by' => $userId]);
 

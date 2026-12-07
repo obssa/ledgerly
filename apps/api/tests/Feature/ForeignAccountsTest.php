@@ -82,6 +82,33 @@ final class ForeignAccountsTest extends TestCase
         $this->assertNull(collect($this->getJson('/api/v1/chart', $this->h)->json('needs_attention'))->firstWhere('id', $old));
     }
 
+    public function test_purchases_and_the_asset_register_never_put_birr_into_a_dollar_balance(): void
+    {
+        $prepaid = $this->oldForeignAccount($this->c['company'], '1410', 'Prepaid in dollars', 'asset', 'prepayment', 'USD');
+        $equipment = $this->oldForeignAccount($this->c['company'], '1520', 'Equipment in dollars', 'asset', 'fixed_asset', 'USD');
+        $line = fn (string $account) => [['description' => 'Insurance for the roaster', 'quantity' => '1', 'unit_price' => '1000', 'account_id' => $account]];
+        foreach (['ETB', 'USD'] as $currency) {
+            $this->postJson('/api/v1/bills', ['contact_id' => $this->c['supplier'], 'issue_date' => '2026-11-05', 'currency' => $currency, 'reference' => "R-FX-{$currency}",
+                'lines' => $line($prepaid)], $this->h)->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        }
+        $this->postJson('/api/v1/expenses', ['contact_id' => $this->c['supplier'], 'paid_from_account_id' => $this->account('1000'), 'payment_method' => 'cash',
+            'issue_date' => '2026-11-12', 'currency' => 'ETB', 'lines' => $line($equipment)], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        $this->postJson("/api/v1/bills/{$this->c['posted_bill']}/credits", ['issue_date' => '2026-11-06', 'notes' => 'Overcharged', 'lines' => $line($prepaid)], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        $this->postJson('/api/v1/purchase-requisitions', ['reason' => 'Insurance', 'currency' => 'ETB', 'lines' => $line($prepaid)], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        $this->postJson('/api/v1/fixed-assets', ['code' => 'FX-1', 'name' => 'Roaster', 'asset_account_id' => $equipment, 'depreciation_account_id' => $this->account('1590'),
+            'expense_account_id' => $this->account('6700'), 'acquired_on' => '2026-11-05', 'cost' => '10000', 'method' => 'straight_line', 'useful_life_months' => '60'], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('asset_account_id');
+        // The requisition form does not offer them; its birr accounts are offered as before.
+        $offered = array_column($this->getJson('/api/v1/purchase-requisitions/options', $this->h)->assertOk()->json('accounts'), 'id');
+        $this->assertNotContains($prepaid, $offered);
+        $this->assertContains($this->account('1400'), $offered);
+        // Nothing reached the dollar balances.
+        $this->assertSame(0, $this->owner()->table('journal_lines')->whereIn('account_id', [$prepaid, $equipment])->count());
+    }
+
     public function test_another_company_never_changes_this_companys_dollar_accounts(): void
     {
         $held = $this->postJson('/api/v1/accounts', ['code' => '1470', 'name' => 'Dollars held', 'type' => 'asset', 'currency' => 'USD'], $this->h)->assertCreated()->json('id');

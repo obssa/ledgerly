@@ -64,7 +64,9 @@ final class SaveBillRequest extends FormRequest
             'lines.*.unit_price' => ['required', 'decimal:0,2'],
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
-                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment']))))],
+                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
+                // 137: kept in the company's currency; a line on a foreign account would put this amount into its foreign balance
+                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', app(CurrentCompany::class)->get()->base_currency)))],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.unit_id' => ['nullable', 'uuid', Rule::exists('item_units', 'id')->where('is_active', true)],   // 072
@@ -92,7 +94,7 @@ final class SaveBillRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'lines.*.account_id.exists' => 'Choose an expense account, or a fixed asset or prepayment account.',
+            'lines.*.account_id.exists' => 'Choose an expense account, or a fixed asset or prepayment account, kept in ' . app(CurrentCompany::class)->get()->base_currency . '.',
             'reference.required' => \App\Domain\Purchases\DuplicateBills::MISSING,
         ];
     }
