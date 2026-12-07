@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, newDepositLine, rowOfSentLine } from "./deposit";
+import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, moneyKind, moneyLineNote, newDepositLine, rowOfSentLine, soundsLikeCapital } from "./deposit";
 
 const line = (more: Partial<ReturnType<typeof newDepositLine>>) => ({ ...newDepositLine(), ...more });
 
@@ -35,5 +35,40 @@ describe("bank deposit form", () => {
     // Grouped as a typed amount is, and sent back without the commas.
     expect(back[0]).toMatchObject({ account_id: "eq", description: "Owner put in", method: "cash", amount: "125,000.00", location_id: "hq", contact_id: "" });
     expect(depositLinesBody(back)[0].amount).toBe("125000.00");
+  });
+});
+
+describe("a deposit line from another money account", () => {
+  const nib = { code: "11003", name: "NIB current", subtype: "bank", system_key: null };
+  const cbe = { name: "CBE current" };
+
+  it("knows a bank, wallet or cash account, and not undeposited funds or an ordinary account", () => {
+    expect(moneyKind(nib)).toBe("bank");
+    expect(moneyKind({ subtype: "mobile_money" })).toBe("mobile_money");
+    expect(moneyKind({ subtype: "cash" })).toBe("cash");
+    expect(moneyKind({ subtype: "cash", system_key: "undeposited_funds" })).toBeNull();
+    expect(moneyKind({ subtype: null })).toBeNull();
+    expect(moneyKind({ subtype: "toString" })).toBeNull();
+    expect(moneyKind(undefined)).toBeNull();
+  });
+
+  it("says money from another bank moves between the company's own accounts, and points capital to the capital account", () => {
+    expect(moneyLineNote(nib, cbe, "capital")).toEqual({
+      text: "11003 is a bank account: this moves money from NIB current to CBE current. For money between your banks, use", transfer: true,
+      capital: "For money the owner put in, choose the owner's capital account.",
+    });
+    expect(moneyLineNote(nib, undefined, "")).toMatchObject({ text: expect.stringContaining("to the deposit account."), capital: null });
+    expect(moneyLineNote({ ...nib, subtype: "mobile_money", code: "1150", name: "Telebirr" }, cbe, "")?.text)
+      .toBe("1150 is a wallet account: this moves money from Telebirr to CBE current. For money between your accounts, use");
+  });
+
+  it("calls cash from a cash account banked, without offering a transfer", () => {
+    expect(moneyLineNote({ code: "1000", name: "Cash on hand", subtype: "cash" }, cbe, "Till 2")).toEqual({ text: "Cash from 1000 Cash on hand banked.", transfer: false, capital: null });
+    expect(moneyLineNote({ code: "3000", name: "Owner's capital", subtype: null }, cbe, "capital")).toBeNull();
+  });
+
+  it("hears capital in the words owners use", () => {
+    for (const d of ["capital", "Owner's money", "owner put in", "Investment by Abebe", "CAPITAL injection"]) expect(soundsLikeCapital(d)).toBe(true);
+    for (const d of ["", "Till 2", "Refund from supplier", "Loan from the bank"]) expect(soundsLikeCapital(d)).toBe(false);
   });
 });

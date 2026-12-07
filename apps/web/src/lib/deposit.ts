@@ -76,3 +76,36 @@ export function depositLinesFrom(lines: { kind: string; contact_id: string | nul
     reference: l.reference ?? "", amount: groupAmount(l.amount), location_id: l.location_id ?? "", class_id: l.class_id ?? "", project_id: l.project_id ?? "",
   }));
 }
+
+/** The kinds of money account, as the deposit form names them. */
+export const MONEY_KIND = { bank: "Bank", mobile_money: "Wallet", cash: "Cash" } as const;
+export type MoneyKind = keyof typeof MONEY_KIND;
+
+/** An account's money kind (bank, wallet or cash), or null: an ordinary account, or undeposited funds (payments waiting). */
+export function moneyKind(a: { subtype?: string | null; system_key?: string | null } | undefined): MoneyKind | null {
+  const s = a?.subtype;
+  return s && (Object.keys(MONEY_KIND) as string[]).includes(s) && a?.system_key !== "undeposited_funds" ? (s as MoneyKind) : null;
+}
+
+/** Whether a line's description reads like money the owner put in ("capital", "owner's money", "investment"). */
+export const soundsLikeCapital = (description: string) => /capital|owner|invest/i.test(description);
+
+/**
+ * What the form says under a deposit line whose money comes from another of the company's money accounts. From a bank
+ * or wallet account it is a move between the company's own accounts (the form offers Transfer, which is the place for
+ * it); from a cash account it is simply the cash being banked. A description that reads like capital also gets a
+ * pointer to the owner's capital account. Null for an ordinary account.
+ */
+export function moneyLineNote(from: { code: string; name: string; subtype?: string | null; system_key?: string | null } | undefined,
+  into: { name: string } | undefined, description: string): { text: string; transfer: boolean; capital: string | null } | null {
+  const kind = moneyKind(from);
+  if (!from || !kind) return null;
+  const capital = soundsLikeCapital(description) ? "For money the owner put in, choose the owner's capital account." : null;
+  if (kind === "cash") return { text: `Cash from ${from.code} ${from.name} banked.`, transfer: false, capital };
+  const what = kind === "bank" ? "a bank account" : "a wallet account";
+  return {
+    text: `${from.code} is ${what}: this moves money from ${from.name} to ${into ? into.name : "the deposit account"}. For money between your ${kind === "bank" ? "banks" : "accounts"}, use`,
+    transfer: true,
+    capital,
+  };
+}

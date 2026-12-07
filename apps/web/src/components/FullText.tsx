@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { shownWhenClosed } from "@/lib/closedSelect";
 import { nextTip, tipsAllowed } from "@/lib/fullText";
 
 /**
@@ -40,7 +41,9 @@ let ctx: CanvasRenderingContext2D | null = null;
 function measure(el: Field): { text: string; overflows: boolean } | null {
   if (el.getClientRects().length === 0) return null;
   if (el instanceof HTMLInputElement) return { text: el.value, overflows: el.scrollWidth > el.clientWidth + 1 };
-  const text = el.options[el.selectedIndex]?.text ?? "";
+  // What the closed list shows: an account list's choice without its tree indentation (ClosedSelects).
+  const chosen = el.options[el.selectedIndex];
+  const text = chosen ? shownWhenClosed(chosen.text, chosen.dataset.depth !== undefined) : "";
   if (text.trim() === "") return { text: "", overflows: false };
   ctx ??= document.createElement("canvas").getContext("2d");
   if (!ctx) return null;

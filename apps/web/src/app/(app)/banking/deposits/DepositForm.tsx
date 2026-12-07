@@ -13,7 +13,7 @@ import type { BankAccountOption } from "@/app/(app)/quick-add-actions";
 import type { BankDepositDetail, BankDepositOptions } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
-import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, newDepositLine, rowOfSentLine, type DepositLineInput } from "@/lib/deposit";
+import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, MONEY_KIND, moneyKind, moneyLineNote, newDepositLine, rowOfSentLine, type DepositLineInput } from "@/lib/deposit";
 import { methodLabel } from "@/lib/docStatus";
 import { formatAmount } from "@/lib/format";
 import { treeLabel } from "@/lib/accountTree";
@@ -24,7 +24,6 @@ import { saveDeposit } from "./actions";
 const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
 /** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
 const LINE_ACCOUNT_CHOICES = Object.keys(NEW_ACCOUNT_CHOICES) as NewAccountChoice[];
-const KIND: Record<string, string> = { bank: "Bank", mobile_money: "Wallet", cash: "Cash" };
 
 /**
  * A bank deposit, as on the bank's slip: the account it goes into, the payments waiting in undeposited funds that are
@@ -48,6 +47,8 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
   const [cashBackAccount, setCashBackAccount] = useState(deposit?.cash_back?.account?.id ?? "");
   const [cashBack, setCashBack] = useState(groupAmount(deposit?.cash_back?.amount));
   const [tried, setTried] = useState(false);
+  // Lines (by key, or "cash_back") whose account was taken off because it became the account deposited into: why, said there.
+  const [cleared, setCleared] = useState<Record<string, string>>({});
   const drafts = [
     useStateDraft("deposit-payments", selected, setSelected),
     useStateDraft("deposit-lines", lines, setLines),
@@ -87,15 +88,40 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
     return null;
   };
 
-  const setLine = (key: string, change: Partial<DepositLineInput>) => setLines((ls) => {
-    const next = ls.map((l) => (l.key === key ? { ...l, ...change } : l));
-    // Typing on the last line opens another.
-    return blankDepositLine(next[next.length - 1]) ? next : [...next, newDepositLine()];
-  });
+  const unclear = (key: string) => setCleared((c) => (key in c ? Object.fromEntries(Object.entries(c).filter(([k]) => k !== key)) : c));
+  const setLine = (key: string, change: Partial<DepositLineInput>) => {
+    if (change.account_id !== undefined) unclear(key);
+    setLines((ls) => {
+      const next = ls.map((l) => (l.key === key ? { ...l, ...change } : l));
+      // Typing on the last line opens another.
+      return blankDepositLine(next[next.length - 1]) ? next : [...next, newDepositLine()];
+    });
+  };
+  // A deposit account that a line (or the cash back) already names is taken off it, and the line says why, rather than
+  // its list quietly showing "Choose an account" while the account is still sent.
+  const chooseBank = (id: string) => {
+    setBankId(id);
+    const b = banks.find((x) => x.id === id);
+    const named = b ? `${b.code} ${b.name}` : "This account";
+    const out: Record<string, string> = {};
+    for (const l of lines) if (l.account_id === id) out[l.key] = `${named} is now the account deposited into, so it was taken off this line. Choose where the money came from.`;
+    if (Object.keys(out).length > 0) setLines((ls) => ls.map((l) => (l.account_id === id ? { ...l, account_id: "" } : l)));
+    if (cashBackAccount === id) {
+      setCashBackAccount("");
+      out.cash_back = `${named} is now the account deposited into, so it was taken off the cash back. Choose where the cash back goes.`;
+    }
+    setCleared(out);   // notes from an earlier choice of deposit account no longer apply
+  };
   // The bank account being deposited into is not offered, but still heads its own sub-accounts (as do main accounts
   // a deposit may not use).
   const accountOptions = useMemo(() => accounts.filter((a) => a.id !== bankId), [accounts, bankId]);
   const accountsAll = useMemo(() => [...accounts, ...(options.accounts_above ?? [])], [accounts, options.accounts_above]);
+  const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  // Money accounts say their kind, as the deposit account list does: "11003 NIB current (Bank)".
+  const lineLabel = (a: (typeof accounts)[number] & { depth: number }) => {
+    const kind = moneyKind(a);
+    return kind ? `${treeLabel(a)} (${MONEY_KIND[kind]})` : treeLabel(a);
+  };
   const dims = { location: options.dimensions.filter((d) => d.kind === "location"), class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project") };
   const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
@@ -119,10 +145,10 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
           <div>
             <label className="field-label" htmlFor="bank_account_id">Account</label>
             <select className={`field ${fields.bank_account_id ? "!border-bad" : ""}`} id="bank_account_id" name="bank_account_id" value={bankId} required
-              aria-describedby="bank_balance" onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setBankId(e.target.value))}>
+              aria-describedby="bank_balance" onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : chooseBank(e.target.value))}>
               {bankId === "" && <option value="">Choose the account</option>}
               <option value={ADD_NEW}>+ Add new</option>
-              <AccountOptions accounts={banks} label={(b) => `${treeLabel(b)} (${KIND[b.kind]})`} />
+              <AccountOptions accounts={banks} label={(b) => `${treeLabel(b)} (${MONEY_KIND[b.kind]})`} />
             </select>
             <p id="bank_balance" className="mt-1.5 text-[13px] text-muted">
               {fields.bank_account_id ? <span className="text-bad">{fields.bank_account_id[0]}</span> : bank ? <>Balance <span className="num">{formatAmount(bank.balance)}</span> {base}</> : "Where the money is banked."}
@@ -215,6 +241,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
                 const accountBad = lineError(l.key, "account_id") ?? (tried && !blankDepositLine(l) && !l.account_id ? "Choose the account." : null);
                 const amountBad = lineError(l.key, "amount") ?? (tried && !blankDepositLine(l) && (cleanAmount(l.amount) === null || Number(cleanAmount(l.amount)) === 0) ? "Enter the amount." : null);
                 const nameBad = lineError(l.key, "contact_id");
+                const note = moneyLineNote(accountById.get(l.account_id), bank, l.description);
                 return (
                   <tr key={l.key}>
                     <td className="num text-muted">{i + 1}</td>
@@ -235,9 +262,16 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
                         onChange={(e) => (e.target.value === ADD_NEW ? setAddingFor(l.key) : setLine(l.key, { account_id: e.target.value }))}>
                         <option value="">Choose an account</option>
                         <option value={ADD_NEW}>+ Add new</option>
-                        <AccountOptions accounts={accountOptions} all={accountsAll} />
+                        <AccountOptions accounts={accountOptions} all={accountsAll} label={lineLabel} />
                       </select>
-                      {accountBad && <div className="mt-1 text-[12px] text-bad">{accountBad}</div>}
+                      {cleared[l.key] ? <div className={`mt-1 max-w-[320px] text-[12px] ${accountBad ? "text-bad" : "text-muted"}`}>{cleared[l.key]}</div>
+                        : accountBad && <div className="mt-1 text-[12px] text-bad">{accountBad}</div>}
+                      {note && (
+                        <div className={`mt-1 max-w-[320px] text-[12px] ${note.transfer ? "text-warn" : "text-muted"}`}>
+                          {note.text}{note.transfer && <> <Link href="/banking?tab=transfer" className="font-semibold underline">Transfer</Link>.</>}
+                          {note.capital && <> {note.capital}</>}
+                        </div>
+                      )}
                     </td>
                     <td><LineText className="min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
                       onChange={(e) => setLine(l.key, { description: e.target.value })} /></td>
@@ -295,11 +329,16 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
                 <label className="field-label" htmlFor="cash_back_account_id">Cash back goes to</label>
                 <select className={`field ${fields.cash_back_account_id || (tried && Number(cleanAmount(cashBack) ?? 0) > 0 && !cashBackAccount) ? "!border-bad" : ""}`}
                   id="cash_back_account_id" name="cash_back_account_id" value={cashBackAccount}
-                  onChange={(e) => (e.target.value === ADD_NEW ? setAddingFor("cash_back") : setCashBackAccount(e.target.value))}>
+                  onChange={(e) => {
+                    if (e.target.value === ADD_NEW) return setAddingFor("cash_back");
+                    unclear("cash_back");
+                    setCashBackAccount(e.target.value);
+                  }}>
                   <option value="">—</option>
                   <option value={ADD_NEW}>+ Add new</option>
-                  <AccountOptions accounts={accountOptions} all={accountsAll} />
+                  <AccountOptions accounts={accountOptions} all={accountsAll} label={lineLabel} />
                 </select>
+                {cleared.cash_back && <p className="mt-1 text-[12px] text-muted">{cleared.cash_back}</p>}
               </div>
               <div>
                 <label className="field-label" htmlFor="cash_back_amount">Cash back amount</label>
@@ -353,8 +392,10 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
           onAdded={(a) => {
             const added = { ...a, type: "", subtype: null, system_key: null, parent_id: null };
             setAccounts((l) => withAccount(l, added) as typeof l);
-            if (addingFor === "cash_back") setCashBackAccount(a.id);
-            else setLine(addingFor, { account_id: a.id });
+            if (addingFor === "cash_back") {
+              unclear("cash_back");
+              setCashBackAccount(a.id);
+            } else setLine(addingFor, { account_id: a.id });
             setAddingFor(null);
           }} />
       )}

@@ -33,7 +33,9 @@ function optionsOf(select: HTMLSelectElement): ChoiceOption[] {
     const group = o.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : undefined;
     // An account list (AccountOptions) says where each account sits, so a search keeps its main accounts above it.
     const depth = o.dataset.depth === undefined ? undefined : Number(o.dataset.depth);
-    out.push({ value: o.value, label: o.label || o.text, group, disabled: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled), pinned: o.value === "" || o.value === ADD_NEW,
+    // The option's own words, indented: not the label ClosedSelects gives a closed account list (data-closed-label).
+    const label = o.dataset.closedLabel === undefined ? o.label || o.text : o.text;
+    out.push({ value: o.value, label, group, disabled: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled), pinned: o.value === "" || o.value === ADD_NEW,
       ...(o.title ? { title: o.title } : {}), ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
   }
   return out;

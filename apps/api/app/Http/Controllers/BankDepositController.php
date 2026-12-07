@@ -192,8 +192,10 @@ final class BankDepositController extends Controller
     {
         $d->loadMissing('lines');
         $accountIds = array_values(array_filter([$d->bank_account_id, $d->cash_back_account_id, ...$d->lines->pluck('account_id')->all()]));
-        $accounts = DB::table('accounts')->whereIn('id', $accountIds)->get(['id', 'code', 'name'])->keyBy('id');
-        $account = fn (?string $id) => $id === null ? null : ['id' => $id, 'code' => $accounts[$id]->code ?? null, 'name' => $accounts[$id]->name ?? null];
+        $accounts = DB::table('accounts')->whereIn('id', $accountIds)->get(['id', 'code', 'name', 'subtype', 'system_key'])->keyBy('id');
+        // kind: a bank, wallet or cash account (money that came from another of the company's money accounts); else null.
+        $account = fn (?string $id) => $id === null ? null : ['id' => $id, 'code' => $accounts[$id]->code ?? null, 'name' => $accounts[$id]->name ?? null,
+            'kind' => isset($accounts[$id]) && in_array($accounts[$id]->subtype, BankAccountController::KINDS, true) && $accounts[$id]->system_key !== 'undeposited_funds' ? $accounts[$id]->subtype : null];
         $contacts = DB::table('contacts')->whereIn('id', array_values(array_filter($d->lines->pluck('contact_id')->all())))->pluck('name', 'id');
         $payments = DB::table('payments')->whereIn('id', array_values(array_filter($d->lines->pluck('payment_id')->all())))->get(['id', 'payment_date'])->keyBy('id');
         $dimensions = DB::table('dimensions')->whereIn('id', array_values(array_filter([...$d->lines->pluck('location_id')->all(), ...$d->lines->pluck('class_id')->all(), ...$d->lines->pluck('project_id')->all()])))
