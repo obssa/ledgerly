@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { signOut, switchCompany } from "@/app/(auth)/actions";
 import { getShellContext } from "@/lib/data";
 import { Icon } from "./Icon";
+import { InstallMenuItem } from "@/components/InstallApp";
 
 /** Server parts of the app shell; the layout renders each inside <Suspense>. */
 
@@ -114,6 +115,7 @@ export async function UserMenu() {
         {/* The guide, who can help, and the support address when this deployment set one (src/lib/support.ts). */}
         <Link href="/help" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Help and support</Link>
         {/* 127: what this person reported with Report an issue, and what support did about it. */}
+        <InstallMenuItem />
         {!demo && <Link href="/issues" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">My reports</Link>}
         {!demo && (
           <form action={signOut} data-signout="">

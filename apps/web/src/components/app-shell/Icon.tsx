@@ -1,6 +1,6 @@
 import type { IconName } from "@/lib/navigation";
 
-type Name = IconName | "search" | "plus" | "menu" | "close" | "chevron" | "signout" | "arrowUp" | "arrowDown" | "alert" | "calendar" | "wallet" | "receivable" | "payable" | "profit" | "arrowRight";
+type Name = IconName | "search" | "plus" | "menu" | "close" | "chevron" | "signout" | "arrowUp" | "arrowDown" | "alert" | "calendar" | "wallet" | "receivable" | "payable" | "profit" | "arrowRight" | "install";
 
 /** 1.75px line icons on a 24px grid, drawn here so nothing is fetched. Decorative: the text beside each names it. */
 const PATHS: Record<Name, string> = {
@@ -30,6 +30,7 @@ const PATHS: Record<Name, string> = {
   receivable: "M12 3v12M7 10l5 5 5-5M5 21h14",
   payable: "M12 15V3M7 8l5-5 5 5M5 21h14",
   profit: "M3 17l6-6 4 4 8-8M15 7h6v6",
+  install: "M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
 };
 
 export function Icon({ name, className = "size-[18px]" }: { name: Name; className?: string }) {

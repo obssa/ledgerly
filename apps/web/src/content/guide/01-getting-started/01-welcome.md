@@ -7,8 +7,9 @@ Evenbooks is accounting software for businesses: you send invoices, record bills
 mobile money accounts reconciled, track stock, and file VAT and withholding returns. The reports (profit and loss,
 balance sheet, cash flow) are always up to date, because every transaction posts to your books as you save it.
 
-Evenbooks works in your browser at [app.evenbooks.net](https://app.evenbooks.net). There is nothing to install, and
-you can use it from a laptop, a tablet or a phone.
+Evenbooks works in your browser at [app.evenbooks.net](https://app.evenbooks.net), from a laptop, a tablet or a
+phone. You can also install it as an app, with its own icon on your home screen or desktop (see
+[Install the app](guide:getting-started/install-the-app)).
 
 ## Who this guide is for
 

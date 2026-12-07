@@ -112,6 +112,9 @@ Click your name or initials at the top right for:
 - **User guide**: this guide, in a new tab.
 - **Help and support**: the guide's answers, who in your company can help, and how to contact support (see
   [Troubleshooting](guide:help/troubleshooting#still-stuck)).
+- **Install the app**: put Evenbooks on your home screen or desktop (see
+  [Install the app](guide:getting-started/install-the-app)). Not shown inside the installed app.
+- **My reports**: what you sent with **Report an issue**, and what support did about it.
 - **Sign out**.
 
 ## On a phone or tablet
@@ -119,6 +122,9 @@ Click your name or initials at the top right for:
 On a smaller screen the main menu folds away. Tap the menu button at the top left to open it from the side. Each section
 is a row: tap its name to open its first page, or the arrow beside it to show its pages. The company switcher is at the
 top of this menu. Tap outside the menu, or press <kbd>Esc</kbd>, to close it.
+
+To open Evenbooks from your home screen like any other app, install it: tap the install icon at the top of the page (see
+[Install the app](guide:getting-started/install-the-app)).
 
 ## Notices at the top of the page
 
