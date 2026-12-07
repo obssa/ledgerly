@@ -1,6 +1,7 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
+import { LineText } from "@/components/LineText";
 
 import { useActionState, useState } from "react";
 import { todayIn } from "@/lib/dates";
@@ -42,7 +43,7 @@ export function NewClaimForm({ accounts, above, taxRates }: {
           <tbody>
             {Array.from({ length: rows }, (_, i) => (
               <tr key={i}>
-                <td className="py-1 pr-2"><label className="sr-only" htmlFor={`desc-${i}`}>Receipt {i + 1}</label><input className="field" id={`desc-${i}`} name={`desc.${i}`} maxLength={500} placeholder={i === 0 ? "Taxi to the airport" : ""} /></td>
+                <td className="py-1 pr-2"><label className="sr-only" htmlFor={`desc-${i}`}>Receipt {i + 1}</label><LineText id={`desc-${i}`} name={`desc.${i}`} maxLength={500} placeholder={i === 0 ? "Taxi to the airport" : ""} /></td>
                 <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label><input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal"
                   onChange={(e) => set(i, { amount: e.target.value })} />
                   {(() => { const a = split(i); return a && a.tax !== 0n ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">Includes tax {formatAmount(a.tax)} · Net {formatAmount(a.subtotal)}</span> : null; })()}</td>

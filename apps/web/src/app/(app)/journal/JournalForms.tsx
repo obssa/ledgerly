@@ -2,6 +2,7 @@
 import { useStateDraft } from "@/components/FormDrafts";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
+import { LineText } from "@/components/LineText";
 
 import { Dt } from "@/components/Dt";
 
@@ -104,7 +105,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                 </td>
                 <td data-label="Description" className="line-wide">
                   <label className="sr-only" htmlFor={`desc-${i}`}>Description, line {i + 1}</label>
-                  <input className="field" id={`desc-${i}`} value={l.description} maxLength={255} onChange={(e) => set(i, { description: e.target.value })} />
+                  <LineText id={`desc-${i}`} value={l.description} maxLength={255} onChange={(e) => set(i, { description: e.target.value })} />
                 </td>
                 {names && (
                   <td data-label="Name">

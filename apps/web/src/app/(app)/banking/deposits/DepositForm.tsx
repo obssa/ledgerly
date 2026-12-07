@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
+import { LineText } from "@/components/LineText";
 import { Dt } from "@/components/Dt";
 import { useStateDraft } from "@/components/FormDrafts";
 import Link from "@/components/Link";
@@ -237,7 +238,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
                       </select>
                       {accountBad && <div className="mt-1 text-[12px] text-bad">{accountBad}</div>}
                     </td>
-                    <td><input className="field min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
+                    <td><LineText className="min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
                       onChange={(e) => setLine(l.key, { description: e.target.value })} /></td>
                     <td>
                       <select className="field min-w-[130px]" aria-label={`Line ${i + 1} method`} value={l.method} onChange={(e) => setLine(l.key, { method: e.target.value })}>

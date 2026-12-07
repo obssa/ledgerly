@@ -28,6 +28,7 @@ import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
 import { AccountOptions } from "@/components/AccountOptions";
+import { LineText } from "@/components/LineText";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -842,7 +843,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           </>
                         )}
                         <td data-label="Description" className="line-wide">
-                          <input aria-label="Description" className="field w-full min-w-[160px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
+                          <LineText aria-label="Description" className="w-full min-w-[160px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
                           {t.mode === "item" && l.itemId && <span className="mt-1 block text-[12px] text-muted">Posts to {postsTo(l)}</span>}
                           {t.mode === "sale" && !accountColumn && l.itemId && <span className="mt-1 block text-[12px] text-muted">{accountName(l.accountId)}</span>}
                           {items.find((it) => it.id === l.itemId)?.tracking === "serial" && (
