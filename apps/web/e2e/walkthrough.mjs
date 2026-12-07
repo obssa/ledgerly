@@ -196,6 +196,20 @@ async function visit(page, who, width, path, { axe = false, shot = true, collect
     return out.slice(0, 4);
   }).catch(() => []);
   if (cut.length) note(who, width, path, "cut-off", `list text cut off: ${cut.join(", ")}`);
+  // A text box, or a line's growing description, whose words do not fit (empty, amount and hidden ones aside).
+  const cutFields = await page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll("main input.field, main textarea")) {
+      const text = el.value.trim();
+      if (!text || !el.getClientRects().length || el.closest(".sr-only,[hidden]")) continue;
+      if (el instanceof HTMLInputElement) {
+        if (!["text", "search", "email", "url", "tel"].includes(el.type) || el.inputMode === "decimal") continue;
+        if (el.scrollWidth > el.clientWidth + 1) out.push(`"${text.slice(0, 60)}"`);
+      } else if (el.scrollHeight > el.clientHeight + 1) out.push(`"${text.slice(0, 60)}"`);
+    }
+    return out.slice(0, 4);
+  }).catch(() => []);
+  if (cutFields.length) note(who, width, path, "cut-off", `field text cut off: ${cutFields.join(", ")}`);
 
   if (axe && landed === new URL(base + path).pathname) {
     try {
