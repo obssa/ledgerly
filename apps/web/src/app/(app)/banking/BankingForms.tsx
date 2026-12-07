@@ -41,7 +41,7 @@ export function NewBankAccount({ currencies, accounts, nextCodes = {}, name, kin
 }) {
   const [state, action, pending] = useActionState(createBankAccount, undefined);
   const bad = (n: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === n || k.startsWith(`${n}.`)));
-  const [kind, setKind] = useState(firstKind && firstKind in KINDS ? firstKind : "bank");
+  const [kind, setKind] = useState(firstKind && Object.hasOwn(KINDS, firstKind) ? firstKind : "bank");
   const [parentId, setParentId] = useState("");
   // Main accounts of the kind; Undeposited funds is never one (it is not in `accounts`, and the API refuses it).
   const parents = accounts.filter((a) => a.kind === kind);

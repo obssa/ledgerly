@@ -49,7 +49,7 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
             <tbody>
               {data.length === 0 && (
                 <tr><td colSpan={5} className="text-muted">
-                  {demo ? "Not available in the demo." : <>No money accounts yet.{!demo && can.manage && <> <Link href="/banking?tab=new" className="btn btn-primary ml-2">Add account</Link></>}</>}
+                  {demo ? "Not available in the demo." : <>No money accounts yet.{can.manage && <> <Link href="/banking?tab=new" className="btn btn-primary ml-2">Add account</Link></>}</>}
                 </td></tr>
               )}
               {/* Each sub-account under its account, a step in: a savings account under its current account. */}
