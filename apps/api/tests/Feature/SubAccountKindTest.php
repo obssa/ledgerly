@@ -189,7 +189,7 @@ final class SubAccountKindTest extends TestCase
 
         $attention = collect($this->getJson('/api/v1/chart', $this->h)->assertOk()->json('needs_attention'))->keyBy('id');
         $this->assertEqualsCanonicalizing([$stock, $staff], $attention->keys()->all());
-        $this->assertStringContainsString('kept by its documents', $attention[$stock]['problem']);
+        $this->assertStringContainsString('kept by their documents', $attention[$stock]['problem']);
         $this->assertStringContainsString('read on its own by invoices', $attention[$staff]['problem']);
         $this->assertNotEmpty($attention[$staff]['fix']);
 
