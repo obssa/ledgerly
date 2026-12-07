@@ -74,7 +74,7 @@ DECLARE
     held constant text[] := ARRAY['bank', 'mobile_money', 'cash', 'receivable', 'payable', 'inventory'];
     control constant text[] := ARRAY['accounts_receivable', 'accounts_payable', 'inventory', 'grni', 'vat_payable',
         'vat_receivable', 'withholding_payable', 'withholding_receivable', 'tot_payable', 'undeposited_funds',
-        'retained_earnings', 'opening_balance_equity', 'currency_transit'];
+        'retained_earnings', 'opening_balance_equity', 'currency_transit', 'retention_receivable'];
     moved boolean := true;
     in_line boolean := false;
     depth int := 1;

@@ -34,6 +34,7 @@ final class SubAccounts
         'retained_earnings' => 'the year-end close',
         'opening_balance_equity' => 'the opening balances',
         'currency_transit' => 'transfers between currencies',
+        'retention_receivable' => 'retention held back on invoices',
     ];
 
     /** Bank, wallet and cash: 133 and 134 decide where they sit. */
