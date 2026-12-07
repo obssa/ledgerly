@@ -155,6 +155,36 @@ final class BankDepositTest extends TestCase
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $new, 'action' => 'deposit_voided'])->count());
     }
 
+    public function test_a_line_from_another_bank_account_moves_money_between_them_and_the_deposit_account_is_still_refused(): void
+    {
+        // The owner's case: a deposit into the bank with a line on another bank account. It is accepted (banking the cash
+        // box is a normal deposit), and it records money moving from that account into this one.
+        $nib = $this->postJson('/api/v1/bank-accounts', ['name' => 'NIB current', 'kind' => 'bank'], $this->h)->assertCreated()->json('id');
+        $bankBefore = $this->balance($this->c['bank']);
+        $nibBefore = $this->balance($nib);
+
+        $made = $this->deposit(['lines' => [['account_id' => $nib, 'amount' => '250', 'description' => 'capital'],
+            ['account_id' => $this->c['equity'], 'amount' => '100', 'description' => 'Owner put in']]])
+            ->assertCreated()->assertJsonPath('total', '350.00')
+            ->assertJsonPath('lines.0.account.id', $nib)->assertJsonPath('lines.0.account.kind', 'bank')
+            ->assertJsonPath('lines.1.account.kind', null)->assertJsonPath('bank_account.kind', 'bank');
+        $this->assertSame($this->plus($bankBefore, '350'), $this->balance($this->c['bank']));
+        $this->assertSame($this->plus($nibBefore, '-250'), $this->balance($nib));
+        $entry = $made->json('journal_entry.id');
+        $lines = $this->owner()->table('journal_lines')->where(['company_id' => $this->c['company'], 'journal_entry_id' => $entry])->get(['account_id', 'debit', 'credit']);
+        $from = $lines->firstWhere('account_id', $nib);
+        $into = $lines->firstWhere('account_id', $this->c['bank']);
+        $this->assertSame('250.00', $this->plus((string) $from->credit, '0'), 'Cr the account the money came from');
+        $this->assertSame('0.00', $this->plus((string) $from->debit, '0'));
+        $this->assertSame('350.00', $this->plus((string) $into->debit, '0'), 'Dr the account deposited into');
+
+        // The account deposited into is never a line of its own deposit.
+        $this->deposit(['lines' => [['account_id' => $this->c['bank'], 'amount' => '10', 'description' => 'capital']]])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        $this->deposit(['bank_account_id' => $nib, 'lines' => [['account_id' => $nib, 'amount' => '10']]])
+            ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+    }
+
     public function test_viewers_see_deposits_and_cannot_make_one(): void
     {
         $id = $this->deposit(['lines' => [['account_id' => $this->c['equity'], 'amount' => '50']]])->assertCreated()->json('id');
