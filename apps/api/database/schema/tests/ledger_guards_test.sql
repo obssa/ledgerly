@@ -7071,8 +7071,9 @@ BEGIN
       RAISE EXCEPTION 'FAIL T178d: an account with entries and no kind changed its currency';
     EXCEPTION WHEN check_violation THEN NULL; END;
     BEGIN
-      UPDATE accounts SET subtype = 'bank' WHERE id = gen2;
-      RAISE EXCEPTION 'FAIL T178f: an account with entries, under no money account, became a bank account';
+      -- At the top of the chart 136 lets it become one (Make it a bank account, T180); under an ordinary main account never.
+      UPDATE accounts SET parent_id = pre, subtype = 'bank' WHERE id = gen2;
+      RAISE EXCEPTION 'FAIL T178f: an account with entries, under an ordinary main account, became a bank account';
     EXCEPTION WHEN check_violation THEN NULL; END;
     BEGIN
       UPDATE accounts SET subtype = 'prepayment' WHERE id = gen2;
