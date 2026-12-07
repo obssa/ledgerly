@@ -108,6 +108,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/revaluations' => 'accounting.view',
         'GET api/v1/revaluations/preview' => 'accounting.revalue',
         'POST api/v1/revaluations' => 'accounting.revalue',
+        'POST api/v1/accounts/{account}/clear-remainder' => 'accounting.revalue',   // 137
         'GET api/v1/journal-requests/{journalRequest}' => 'accounting.view',
         'POST api/v1/journal-requests/{journalRequest}/approve' => 'journals.approve',
         'POST api/v1/journal-requests/{journalRequest}/reject' => 'journals.approve',

@@ -138,8 +138,17 @@ final class BankAccountController extends Controller
         $before = ['name' => $bankAccount->name, 'is_active' => $bankAccount->is_active, 'bank_details' => $bankAccount->bank_details ?? [], 'float_amount' => $bankAccount->float_amount];
         if (array_key_exists('is_active', $data) && ! $data['is_active']) {
             $balance = $this->balances([$bankAccount->getKey()])[$bankAccount->getKey()] ?? null;
+            $base = $this->current->get()->base_currency;
+            $held = $bankAccount->currency ?? $base;
+            // In its own currency first (137): a dollar account holds dollars; at nil dollars a value left in the company's
+            // currency is cleared to exchange gain or loss, not archived with it.
+            if ($balance !== null && $held !== $base && $balance->txn !== '0.00') {
+                throw ValidationException::withMessages(['is_active' => ["{$bankAccount->name} still holds {$held} {$balance->txn}: move it out before archiving."]]);
+            }
             if ($balance !== null && $balance->base !== '0.00') {
-                throw ValidationException::withMessages(['is_active' => ["{$bankAccount->name} still holds {$balance->base}: move it out before archiving."]]);
+                throw ValidationException::withMessages(['is_active' => [$held !== $base
+                    ? "{$bankAccount->name} holds no {$held}, but {$base} {$balance->base} is left over in its value: clear it with \"Clear the {$base} left over\" on its page before archiving."
+                    : "{$bankAccount->name} still holds {$base} {$balance->base}: move it out before archiving."]]);
             }
         }
         $bankAccount->fill(array_intersect_key($data, array_flip(['name', 'is_active', 'float_amount'])));
@@ -294,13 +303,15 @@ final class BankAccountController extends Controller
                 'l.debit', 'l.credit', 'l.amount_txn']))->get();
 
         $balance = Money::of((string) ($foreign ? $opening->txn : $opening->base), $foreign ? $bankAccount->currency : $base);
-        $lines = $rows->map(function ($r) use (&$balance, $foreign, $bankAccount, $base) {
+        $balanceBase = Money::of((string) $opening->base, $base);   // the value in the company's currency, at the same date
+        $lines = $rows->map(function ($r) use (&$balance, &$balanceBase, $foreign, $bankAccount, $base) {
             $move = $foreign ? Money::of((string) $r->amount_txn, $bankAccount->currency) : Money::of((string) $r->debit, $base)->minus(Money::of((string) $r->credit, $base));
             $balance = $balance->plus($move);
 
             // A foreign account's line also in the company's currency, and the rate it was booked at (none for a
             // revaluation, which changes only the value in the company's currency).
             $inBase = Money::of((string) $r->debit, $base)->minus(Money::of((string) $r->credit, $base));
+            $balanceBase = $balanceBase->plus($inBase);
             $rate = $foreign && ! $move->isZero() ? $inBase->amount->dividedBy($move->amount->abs(), 6, \App\Domain\Ledger\Rounding::halfUp())->abs() : null;
 
             return ['date' => $r->date, 'entry' => $r->entry, 'source_type' => $r->source_type, 'type' => $r->ref_type, 'number' => $r->ref_number,
@@ -312,7 +323,8 @@ final class BankAccountController extends Controller
 
         return response()->json(['account' => $this->present($bankAccount, $this->balances([$bankAccount->getKey()])[$bankAccount->getKey()] ?? null), 'currency' => $foreign ? $bankAccount->currency : $base, 'from' => $from, 'to' => $to,
             'opening' => $foreign ? (string) $opening->txn : (string) $opening->base, 'lines' => $lines, 'closing' => $balance->toDecimalString(),
-            ...($foreign ? ['base_currency' => $base, 'opening_base' => (string) $opening->base] : [])]);
+            // Both figures at the period's end (137): the foreign balance and its value in the company's currency.
+            ...($foreign ? ['base_currency' => $base, 'opening_base' => (string) $opening->base, 'closing_base' => $balanceBase->toDecimalString()] : [])]);
     }
 
     /** @param list<string> $ids @return array<string, object{base: string, txn: string}> */
@@ -332,7 +344,8 @@ final class BankAccountController extends Controller
     {
         $base = $this->current->get()->base_currency;
         $foreign = $a->currency !== null && $a->currency !== $base;
-        $short = $a->float_amount === null ? null : BigDecimal::of((string) $a->float_amount)->minus(BigDecimal::of((string) ($balance->base ?? '0')));
+        // The float is in the box's own currency, so is what it takes to top it up (137): a dollar box against its dollars.
+        $short = $a->float_amount === null ? null : BigDecimal::of((string) $a->float_amount)->minus(BigDecimal::of((string) (($foreign ? $balance?->txn : $balance?->base) ?? '0')));
 
         return [
             'id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'kind' => $a->system_key === 'undeposited_funds' ? 'undeposited_funds' : $a->subtype,
@@ -369,6 +382,7 @@ final class BankAccountController extends Controller
     {
         $m = $this->current->membership();
 
-        return ['manage' => (bool) $m?->can('banking.manage'), 'transfer' => (bool) $m?->can('banking.transfer'), 'deposit' => (bool) $m?->can('banking.deposit')];
+        return ['manage' => (bool) $m?->can('banking.manage'), 'transfer' => (bool) $m?->can('banking.transfer'), 'deposit' => (bool) $m?->can('banking.deposit'),
+            'revalue' => (bool) $m?->can('accounting.revalue')];   // clear the value left over at a nil foreign balance (137)
     }
 }

@@ -109,6 +109,86 @@ final class ForeignAccountsTest extends TestCase
         $this->assertSame(0, $this->owner()->table('journal_lines')->whereIn('account_id', [$prepaid, $equipment])->count());
     }
 
+    public function test_a_dollar_account_shows_both_figures_at_the_period_end_and_clears_the_birr_left_over(): void
+    {
+        $owner = $this->lastUser;
+        $usd = $this->postJson('/api/v1/bank-accounts', ['name' => 'Dashen USD', 'kind' => 'bank', 'currency' => 'USD'], $this->h)->assertCreated()->json('id');
+        // 100 dollars bought at 150 on the 9th, all sold at 160 on the 10th: no dollars left, and 1,000.00 of birr value.
+        $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-09', 'from_account_id' => $this->c['bank'], 'to_account_id' => $usd,
+            'amount' => '15000', 'amount_received' => '100', 'fx_rate' => '150'], $this->h)->assertCreated();
+        $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-10', 'from_account_id' => $usd, 'to_account_id' => $this->c['bank'],
+            'amount' => '100', 'amount_received' => '16000', 'fx_rate' => '160'], $this->h)->assertCreated();
+
+        // The register's footer: both figures at the period's end, not the account's balance of today beside it.
+        $this->getJson("/api/v1/bank-accounts/{$usd}/register?from=2026-11-01&to=2026-11-09", $this->h)->assertOk()
+            ->assertJsonPath('closing', '100.00')->assertJsonPath('closing_base', '15000.00')->assertJsonPath('currency', 'USD')->assertJsonPath('base_currency', 'ETB');
+        $this->getJson("/api/v1/bank-accounts/{$usd}/register?from=2026-11-01&to=2026-11-30", $this->h)->assertOk()
+            ->assertJsonPath('closing', '0.00')->assertJsonPath('closing_base', '-1000.00');
+
+        // Not archived with birr left in its value; cleared to exchange gain or loss first, by whoever revalues.
+        $this->putJson("/api/v1/bank-accounts/{$usd}", ['is_active' => false], $this->h)->assertUnprocessable()->assertJsonValidationErrors('is_active');
+        $this->assertStringContainsString('left over', $this->putJson("/api/v1/bank-accounts/{$usd}", ['is_active' => false], $this->h)->json('errors.is_active.0'));
+        $this->actingAs($this->member('bookkeeper'), 'sanctum');
+        $this->postJson("/api/v1/accounts/{$usd}/clear-remainder", ['date' => '2026-11-30'], $this->h)->assertForbidden();
+        $this->actingAs($owner, 'sanctum');
+        $this->postJson("/api/v1/accounts/{$this->c['bank']}/clear-remainder", ['date' => '2026-11-30'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('account_id');
+        $this->postJson("/api/v1/accounts/{$usd}/clear-remainder", ['date' => '2026-11-09'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('date');   // 100 dollars then
+
+        $cleared = $this->postJson("/api/v1/accounts/{$usd}/clear-remainder", ['date' => '2026-11-30'], $this->h)->assertCreated()
+            ->assertJsonPath('cleared', '-1000.00')->assertJsonPath('currency', 'ETB')->json();
+        $lines = $this->owner()->table('journal_lines')->where('journal_entry_id', $cleared['entry']['id'])->get()->keyBy('account_id');
+        $this->assertSame(['1000.00', '0.00'], [(string) $lines[$usd]->debit, (string) $lines[$usd]->amount_txn]);
+        $fx = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'fx_gain_loss'])->value('id');
+        $this->assertSame('1000.00', (string) $lines[$fx]->credit, 'a gain');
+        $audit = $this->owner()->table('audit_log')->where(['subject_id' => $usd, 'action' => 'foreign_remainder_cleared'])->first();
+        $this->assertSame('bank_account', $audit->subject_type);
+        $this->assertSame($cleared['entry']['number'], json_decode((string) $audit->after, true)['journal_entry']);
+        $this->getJson("/api/v1/bank-accounts/{$usd}/register?from=2026-11-01&to=2026-11-30", $this->h)->assertOk()
+            ->assertJsonPath('closing', '0.00')->assertJsonPath('closing_base', '0.00');
+        $this->postJson("/api/v1/accounts/{$usd}/clear-remainder", ['date' => '2026-11-30'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('date');
+
+        // Another company cannot clear it.
+        $other = $this->companyWithRecords('other@example.test', 'Other Coffee');
+        $this->postJson("/api/v1/accounts/{$usd}/clear-remainder", ['date' => '2026-11-30'], ['X-Company-Id' => $other['company']])->assertNotFound();
+        $this->actingAs($owner, 'sanctum');
+        $this->putJson("/api/v1/bank-accounts/{$usd}", ['is_active' => false], $this->h)->assertOk()->assertJsonPath('is_active', false);
+    }
+
+    public function test_a_dollar_petty_cash_box_is_topped_up_in_dollars(): void
+    {
+        $box = $this->postJson('/api/v1/bank-accounts', ['name' => 'Dollar float', 'kind' => 'cash', 'currency' => 'USD', 'float_amount' => '50'], $this->h)
+            ->assertCreated()->assertJsonPath('top_up', '50.00')->json('id');
+        $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-09', 'from_account_id' => $this->c['bank'], 'to_account_id' => $box,
+            'amount' => '4500', 'amount_received' => '30', 'fx_rate' => '150'], $this->h)->assertCreated();
+        // 50 dollars of float, 30 held: 20 dollars to top it up (not 50 less the 4,500.00 of birr value).
+        $this->getJson("/api/v1/bank-accounts/{$box}", $this->h)->assertOk()->assertJsonPath('balance', '30.00')->assertJsonPath('balance_base', '4500.00')
+            ->assertJsonPath('top_up', '20.00');
+    }
+
+    public function test_revaluation_covers_a_dollar_loan_and_leaves_an_old_dollar_prepayment_at_cost(): void
+    {
+        $loan = $this->postJson('/api/v1/accounts', ['code' => '2510', 'name' => 'Loan from the parent company', 'type' => 'liability', 'kind' => 'loan', 'currency' => 'USD'],
+            $this->h)->assertCreated()->json('id');
+        $prepaid = $this->oldForeignAccount($this->c['company'], '1410', 'Prepaid in dollars', 'asset', 'prepayment', 'USD');
+        $journal = fn (string $account, string $side) => $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-09', 'memo' => 'In dollars', 'currency' => 'USD', 'fx_rate' => '150',
+            'lines' => [['account_id' => $this->c['bank'], $side === 'credit' ? 'debit' : 'credit' => '10'], ['account_id' => $account, $side => '10']]], $this->h)->assertCreated();
+        $journal($loan, 'credit');      // 10 dollars borrowed at 150: owed 1,500.00
+        $journal($prepaid, 'debit');    // an old dollar prepayment, 1,500.00
+
+        $lines = collect($this->getJson('/api/v1/revaluations/preview?as_of=2026-11-10&rates[USD]=160', $this->h)->assertOk()->json('lines'))->keyBy('account_id');
+        // At 160 the loan is owed 1,600.00: 100.00 more on the credit side, a loss.
+        $this->assertSame(['-10.00', '-1500.00', '-100.00'], [$lines[$loan]['amount'], $lines[$loan]['booked'], $lines[$loan]['difference']]);
+        $this->assertArrayNotHasKey($prepaid, $lines->all(), 'a prepayment stays at what it cost');
+    }
+
+    private function member(string $role): \App\Models\User
+    {
+        $user = $this->createUser(ucfirst($role), "{$role}@example.test");
+        $this->owner()->table('memberships')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $user->getKey(), 'role' => $role]);
+
+        return $user;
+    }
+
     public function test_another_company_never_changes_this_companys_dollar_accounts(): void
     {
         $held = $this->postJson('/api/v1/accounts', ['code' => '1470', 'name' => 'Dollars held', 'type' => 'asset', 'currency' => 'USD'], $this->h)->assertCreated()->json('id');

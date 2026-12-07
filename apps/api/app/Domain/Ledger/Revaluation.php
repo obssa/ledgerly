@@ -13,7 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Month-end revaluation of foreign-currency balances (IAS 21: monetary items at the closing rate). At a date, each
- * foreign-currency bank or wallet balance, each open foreign-currency invoice, credit note, bill and supplier credit, and
+ * account kept in another currency (137: bank, wallet, cash, loan, deposit and General asset and liability accounts, the
+ * only ones that may be), each open foreign-currency invoice, credit note, bill and supplier credit, and
  * each foreign payment not yet applied (a customer's credit on receivables, an advance to a supplier on payables) is
  * valued at that day's rate; the difference from its value in the books is an unrealised exchange gain or loss. The
  * entry is reversed the next day, so documents keep their own rates and every month starts again from them (034).
@@ -41,7 +42,10 @@ final class Revaluation
         $id = $company->getKey();
         $items = [];
 
-        foreach (DB::table('accounts')->where('company_id', $id)->whereIn('subtype', ['bank', 'mobile_money', 'cash'])
+        // Every money-like account kept in another currency: banks and wallets, a loan or a deposit in dollars too. A
+        // fixed asset or prepayment kept so from before 137 is not money: it stays at what it cost.
+        foreach (DB::table('accounts')->where('company_id', $id)->whereIn('type', ['asset', 'liability'])
+            ->where(fn ($q) => $q->whereNull('subtype')->orWhereIn('subtype', ForeignAccounts::KINDS))
             ->whereNotNull('currency')->where('currency', '<>', $base)->orderBy('code')->get(['id', 'code', 'name', 'currency']) as $a) {
             $sums = DB::table('journal_lines')->where(['company_id' => $id, 'account_id' => $a->id])->where('entry_date', '<=', $asOf)
                 ->selectRaw('coalesce(sum(amount_txn), 0)::numeric(20,2)::text AS txn, coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS base')->first();
@@ -166,6 +170,50 @@ final class Revaluation
 
             return [...$preview, 'id' => $id, 'entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number],
                 'reversal' => ['id' => $reversal->getKey(), 'number' => (int) $reversal->number, 'date' => (new DateTimeImmutable($asOf))->modify('+1 day')->format('Y-m-d')]];
+        });
+    }
+
+    /**
+     * An account kept in another currency whose own balance is nil on the date, with a value left in the company's
+     * currency (money taken out at the day's rate leaves what it was booked at behind): that value is cleared to exchange
+     * gain or loss, so the account reads nil in both and can be archived. One entry, through the ledger; the caller audits.
+     *
+     * @return array{entry: array{id: string, number: int}, cleared: string, currency: string}
+     */
+    public function clearRemainder(Company $company, Account $account, string $date, string $userId): array
+    {
+        $base = $company->base_currency;
+        $foreign = $account->currency !== null && $account->currency !== $base;
+        if (! $foreign || ! in_array($account->type, ['asset', 'liability'], true) || ! ForeignAccounts::mayBeForeign($account->subtype)) {
+            throw ValidationException::withMessages(['account_id' => ["{$account->code} {$account->name} is not a money account kept in another currency: nothing is left over in {$base}."]]);
+        }
+
+        return DB::transaction(function () use ($company, $account, $date, $userId, $base) {
+            DB::table('accounts')->where('id', $account->getKey())->lockForUpdate()->first(['id']);   // one clearing at a time
+            $sums = DB::table('journal_lines')->where(['company_id' => $company->getKey(), 'account_id' => $account->getKey()])->where('entry_date', '<=', $date)
+                ->selectRaw('coalesce(sum(amount_txn), 0)::numeric(20,2)::text AS txn, coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS base')->first();
+            if ($sums->txn !== '0.00') {
+                throw ValidationException::withMessages(['date' => ["{$account->name} still holds {$account->currency} {$sums->txn} on {$date}: only what is left in {$base} at a nil {$account->currency} balance is cleared."]]);
+            }
+            $left = Money::of((string) $sums->base, $base);
+            if ($left->isZero()) {
+                throw ValidationException::withMessages(['date' => ["Nothing is left over in {$base} on {$account->name} on {$date}."]]);
+            }
+            $fx = Account::system('fx_gain_loss')->getKey();
+            // In the ledger's terms: a debit left (the account was worth more in the books) goes out as a loss, a credit as a gain.
+            $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1',
+                mb_substr("{$base} left over on {$account->code} {$account->name} at a nil {$account->currency} balance", 0, 255), 'fx_remainder', $account->getKey());
+            $size = $left->isNegative() ? $left->negated() : $left;
+            $zero = Money::zero($base);
+            $draft->add($left->isNegative()
+                ? JournalLineDraft::debit($account->getKey(), $size, $zero, "Nil {$account->currency} balance: {$base} left over cleared")
+                : JournalLineDraft::credit($account->getKey(), $size, $zero, "Nil {$account->currency} balance: {$base} left over cleared"));
+            $draft->add($left->isNegative()
+                ? JournalLineDraft::credit($fx, $size, $zero, "Exchange gain left on {$account->code} {$account->name}")
+                : JournalLineDraft::debit($fx, $size, $zero, "Exchange loss left on {$account->code} {$account->name}"));
+            $entry = $this->posting->post($draft, $userId);
+
+            return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'cleared' => $left->toDecimalString(), 'currency' => $base];
         });
     }
 
