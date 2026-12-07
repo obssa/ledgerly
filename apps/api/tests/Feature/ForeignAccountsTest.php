@@ -123,7 +123,7 @@ final class ForeignAccountsTest extends TestCase
         $this->getJson("/api/v1/bank-accounts/{$usd}/register?from=2026-11-01&to=2026-11-09", $this->h)->assertOk()
             ->assertJsonPath('closing', '100.00')->assertJsonPath('closing_base', '15000.00')->assertJsonPath('currency', 'USD')->assertJsonPath('base_currency', 'ETB');
         $this->getJson("/api/v1/bank-accounts/{$usd}/register?from=2026-11-01&to=2026-11-30", $this->h)->assertOk()
-            ->assertJsonPath('closing', '0.00')->assertJsonPath('closing_base', '-1000.00');
+            ->assertJsonPath('closing', '0.00')->assertJsonPath('closing_base', '-1000.00')->assertJsonPath('can.revalue', true);   // offers to clear it
 
         // Not archived with birr left in its value; cleared to exchange gain or loss first, by whoever revalues.
         $this->putJson("/api/v1/bank-accounts/{$usd}", ['is_active' => false], $this->h)->assertUnprocessable()->assertJsonValidationErrors('is_active');
