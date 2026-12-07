@@ -19,6 +19,8 @@ export function TransactionDrafts({ drafts, empty, saved = false, title = "Draft
   drafts: TransactionDraft[]; empty: string; saved?: boolean; title?: string;
 }) {
   const kinds = new Set(drafts.map((d) => d.kind));
+  // Which kind each is, when a list holds more than one, or refunds (to a customer or from a supplier).
+  const showKind = kinds.size > 1 || kinds.has("refund");
   return (
     <Card className="!p-2" label={title}>
       {saved && <p role="status" className="m-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">Draft saved. Nothing is in the books until it is posted.</p>}
@@ -26,19 +28,19 @@ export function TransactionDrafts({ drafts, empty, saved = false, title = "Draft
         <table className="tbl">
           <thead>
             <tr>
-              <th scope="col">Date</th><th scope="col">What</th>{kinds.size > 1 && <th scope="col">Kind</th>}<th scope="col">Saved by</th><th scope="col">Last saved</th>
+              <th scope="col">Date</th><th scope="col">What</th>{showKind && <th scope="col">Kind</th>}<th scope="col">Saved by</th><th scope="col">Last saved</th>
               <th scope="col" className="!text-right">Amount</th><th scope="col"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
-            {drafts.length === 0 && <tr><td colSpan={kinds.size > 1 ? 7 : 6} className="text-muted">{empty}</td></tr>}
+            {drafts.length === 0 && <tr><td colSpan={showKind ? 7 : 6} className="text-muted">{empty}</td></tr>}
             {drafts.map((d) => (
               <tr key={d.id}>
                 <td className="num"><Dt v={d.date} /></td>
                 <td className="max-w-[360px] truncate font-semibold" title={d.label ?? undefined}>
                   <Link href={`/drafts/${encodeURIComponent(d.id)}`} className="hover:underline">{d.label ?? `${DRAFT_KIND_LABEL[d.kind]}, not finished`}</Link>
                 </td>
-                {kinds.size > 1 && <td className="text-[13px]">{d.kind === "refund" ? (d.side === "supplier" ? "Supplier refund" : "Customer refund") : DRAFT_KIND_LABEL[d.kind]}</td>}
+                {showKind && <td className="text-[13px]">{d.kind === "refund" ? (d.side === "supplier" ? "Supplier refund" : "Customer refund") : DRAFT_KIND_LABEL[d.kind]}</td>}
                 <td className="text-[13px]">{d.mine ? "You" : d.created_by.name ?? "—"}</td>
                 <td className="num text-[13px]"><Dt v={d.updated_at} time /></td>
                 <td className="num text-right">{d.amount ? (d.currency ? formatMoney(d.amount, d.currency) : formatAmount(d.amount)) : "—"}</td>

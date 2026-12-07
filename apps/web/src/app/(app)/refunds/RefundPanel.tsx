@@ -10,6 +10,8 @@ import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
 import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
+import type { TransactionDraftDetail } from "@/lib/api";
+import { field } from "@/lib/transactionDrafts";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
@@ -17,18 +19,20 @@ const METHODS: Record<string, string> = {
 
 /**
  * Credit given back: to a customer (side "customer", money out) or from a supplier (side "supplier", money in), out of a
- * credit (creditId) or the unused part of a payment (paymentId). The API never refunds more than is left.
+ * credit (creditId) or the unused part of a payment (paymentId). The API never refunds more than is left. Save draft
+ * keeps it to finish later (E2); `draft` opens one again with what was saved, and recording it posts the draft.
  */
-export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given }: {
+export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft }: {
   side: "customer" | "supplier"; contactId: string; currency: string; left: string; creditId?: string; paymentId?: string;
-  accounts: { id: string; code: string; name: string; currency?: string; base?: string }[];
+  accounts: { id: string; code: string; name: string; currency?: string; base?: string }[]; draft?: TransactionDraftDetail | null;
 }) {
+  const kept = (n: string) => field(draft?.payload, n);
   const [state, action, pending] = useActionState(recordRefund, undefined);
   // With any opened here by "+ Add new" (Banking's form in a dialog).
   const [added, setAdded] = useState<typeof given>([]);
   const [addingBank, setAddingBank] = useState(false);
   const accounts = added.reduce(withBank, given);
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   // A birr account for a dollar refund: what it moved, in birr; each side at its own rate.
   const cross = Boolean(account?.currency && account.currency !== currency);
@@ -36,7 +40,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
   const out = side === "customer";
   return (
     <Card label="Refund">
-      <h2 className="text-[17px] font-bold">{out ? "Pay the credit back" : "Record the supplier's refund"}</h2>
+      <h2 className="text-[17px] font-bold">{out ? "Pay the credit back" : "Record the supplier's refund"}{draft && <span className="ml-2 text-[13px] font-semibold text-muted">(draft)</span>}</h2>
       <p className="mt-1.5 text-[13px] text-muted">{out ? "Money goes back to the customer" : "The supplier pays the money back"}: at most <span className="num">{formatAmount(left)}</span>.</p>
       {state?.error && <p role="alert" className="mt-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {accounts.length === 0 ? (
@@ -45,15 +49,19 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setAddingBank(true)}>Add one</button>
         </p>
       ) : (
-        <ActionForm action={action} state={state} pending={pending} className="mt-3 flex flex-col gap-3">
+        <ActionForm action={action} state={state} pending={pending} draft={!draft} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="side" value={side} />
+          {draft && <>
+            <input type="hidden" name="draft_id" value={draft.id} />
+            <input type="hidden" name="draft_version" value={draft.lock_version} />
+          </>}
           <input type="hidden" name="contact_id" value={contactId} />
           <input type="hidden" name="currency" value={currency} />
           {creditId && <input type="hidden" name="credit_id" value={creditId} />}
           {paymentId && <input type="hidden" name="payment_id" value={paymentId} />}
           <div>
             <label className="field-label" htmlFor="refund_amount">Amount</label>
-            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" defaultValue={left} required />
+            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" defaultValue={kept("amount") ?? left} required />
           </div>
           <div>
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
@@ -66,29 +74,33 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {cross && (
             <div>
               <label className="field-label" htmlFor="refund_account_amount">Amount {out ? "paid" : "received"} in {account?.currency}</label>
-              <input className={`field num ${state?.fields?.account_amount ? "!border-bad" : ""}`} id="refund_account_amount" name="account_amount" inputMode="decimal" />
+              <input className={`field num ${state?.fields?.account_amount ? "!border-bad" : ""}`} id="refund_account_amount" name="account_amount" inputMode="decimal" defaultValue={kept("account_amount")} />
               <p className="mt-1.5 text-[13px] text-muted">What {account?.name} moved for the {currency} refund; the difference from the credit&apos;s rate is an exchange gain or loss.</p>
             </div>
           )}
           <div>
             <label className="field-label" htmlFor="refund_method">Method</label>
-            <select className="field" id="refund_method" name="method" defaultValue="bank_transfer" required>
+            <select className="field" id="refund_method" name="method" defaultValue={kept("method") ?? "bank_transfer"} required>
               {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           <div>
             <label className="field-label" htmlFor="refund_date">Date</label>
-            <DateInput className="field" id="refund_date" name="payment_date" defaultValue={today} required />
+            <DateInput className="field" id="refund_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required />
           </div>
           <div>
             <label className="field-label" htmlFor="refund_cheque">Cheque number (cheques only)</label>
-            <input className="field" id="refund_cheque" name="cheque_number" maxLength={20} />
+            <input className="field" id="refund_cheque" name="cheque_number" maxLength={20} defaultValue={kept("cheque_number")} />
           </div>
           <div>
             <label className="field-label" htmlFor="refund_reference">Reference</label>
-            <input className="field" id="refund_reference" name="reference" maxLength={100} />
+            <input className="field" id="refund_reference" name="reference" maxLength={100} defaultValue={kept("reference")} />
           </div>
-          <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" name="intent" value="post" className="btn" disabled={pending}>{pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+            {/* E2: kept to finish later; nothing is in the books until it is recorded. */}
+            <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+          </div>
         </ActionForm>
       )}
       {addingBank && (

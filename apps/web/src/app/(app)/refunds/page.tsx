@@ -2,8 +2,10 @@ import { Dt } from "@/components/Dt";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getRefunds, getReportPeriod } from "@/lib/data";
+import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
+import { TransactionDrafts } from "@/components/TransactionDrafts";
+import { getRefunds, getReportPeriod, getTransactionDrafts } from "@/lib/data";
+import { draftTabs } from "@/lib/transactionDrafts";
 import { formatMoney } from "@/lib/format";
 
 export const metadata = { title: "Refunds" };
@@ -13,10 +15,19 @@ export default async function RefundsPage({ searchParams }: PageProps<"/refunds"
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const refunds = await getRefunds(listQuery(q, period.picked));
+  const [refunds, drafts] = await Promise.all([getRefunds(listQuery(q, period.picked)), getTransactionDrafts("refund")]);
+  // E2: refunds saved as drafts, in a tab of their own.
+  const { tabs, tab } = draftTabs(q, "Refunds", drafts.length);
+  const top = <>
+    <PageTitle title="Refunds" />
+    <PageTabs label="Refunds" path="/refunds" query={{ ...q, saved: undefined }} tabs={tabs} open={tab} />
+  </>;
+  if (tab === "drafts") {
+    return <>{top}<TransactionDrafts drafts={drafts} saved={q.saved === "draft"} empty="No refund drafts. Save draft on a refund keeps it here to finish later." /></>;
+  }
   return (
     <>
-      <PageTitle title="Refunds" />
+      {top}
       <ListPeriod picked={period.picked} />
       <Card className="!p-2" label="Refunds">
         <div className="overflow-x-auto">

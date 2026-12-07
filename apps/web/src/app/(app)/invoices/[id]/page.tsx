@@ -4,7 +4,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getMoneyAccounts, getOpenInvoices, getLateInterest, getWriteOffs, getCustomerChoices } from "@/lib/data";
+import { getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getMoneyAccounts, getOpenInvoices, getLateInterest, getWriteOffs, getCustomerChoices, getRefundDraft } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { parse } from "@/lib/decimal";
@@ -33,7 +33,7 @@ export const metadata = { title: "Invoice" };
 /** One invoice: lines, totals, e-invoice state, warnings (credit limit) and what can be done next. */
 export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   const { id } = await params;
-  const { posted, attachment, corrected } = await searchParams;
+  const { posted, attachment, corrected, draft } = await searchParams;
   const [invoice, company, history] = await Promise.all([getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id)]);
   if (!invoice) notFound();
   // Multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal.
@@ -56,6 +56,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const openInvoices = canApply ? await getOpenInvoices(invoice.contact.id, invoice.currency) : [];
   const canRefund = creditNote && Boolean(invoice.can.refund) && ["posted", "part_paid"].includes(invoice.status) && invoice.amount_due !== "0.00" && !invoice.demo;
   const moneyAccounts = canRefund ? await getMoneyAccounts(invoice.currency) : [];
+  // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
+  const refundDraft = canRefund ? await getRefundDraft(draft, "customer", { credit_id: invoice.id }) : null;
 
   return (
     <>
@@ -206,7 +208,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           <AttachmentsPanel kind="invoice" documentId={invoice.id} flag={typeof attachment === "string" ? attachment : undefined} demo={invoice.demo} />
           <TagsPanel kind="invoice" id={invoice.id} demo={invoice.demo} />
           {canApply && <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices} />}
-          {canRefund && <RefundPanel side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} />}
+          {canRefund && <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} />}
           <Card label="E-invoice">
             <h2 className="text-[17px] font-bold">E-invoice</h2>
             <p className="mt-1.5 text-sm">

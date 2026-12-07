@@ -817,6 +817,18 @@ export async function getTransactionDraft(id: string): Promise<TransactionDraftD
   }
 }
 
+/**
+ * A refund draft (?draft=) for the refund form on this page: only one saved for the same side and the same credit or
+ * payment, else null (the form opens empty).
+ */
+export async function getRefundDraft(id: unknown, side: "customer" | "supplier", from: { credit_id: string } | { payment_id: string }): Promise<TransactionDraftDetail | null> {
+  if (typeof id !== "string") return null;
+  const draft = await getTransactionDraft(id);
+  if (!draft || draft.kind !== "refund" || (draft.payload.side === "supplier" ? "supplier" : "customer") !== side) return null;
+  const [key, value] = Object.entries(from)[0];
+  return draft.payload[key] === value ? draft : null;
+}
+
 /** What the deposit form offers; for an edit, that deposit's own payments are among those waiting. */
 export async function getBankDepositOptions(depositId?: string) {
   await connection();

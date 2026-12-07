@@ -4,7 +4,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import { getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getMoneyAccounts, getOpenBills } from "@/lib/data";
+import { getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getMoneyAccounts, getOpenBills, getRefundDraft } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ApiError } from "@/lib/api";
@@ -24,7 +24,7 @@ export const metadata = { title: "Bill" };
 /** One bill: the supplier and where they are paid, the lines and totals, possible duplicates, and what can be done next. */
 export default async function BillPage({ params, searchParams }: PageProps<"/bills/[id]">) {
   const { id } = await params;
-  const { posted, attachment, corrected } = await searchParams;
+  const { posted, attachment, corrected, draft } = await searchParams;
   // The company's settings give the time zone for the history; a role without company.view still sees the bill.
   const [bill, history, settings] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
     getCompanySettings().catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; })]);
@@ -39,6 +39,8 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const openBills = canApply ? await getOpenBills(bill.contact.id, bill.currency) : [];
   const canRefund = credit && Boolean(bill.can.refund) && ["posted", "part_paid"].includes(bill.status) && bill.amount_due !== "0.00" && !bill.demo;
   const moneyAccounts = canRefund ? await getMoneyAccounts(bill.currency) : [];
+  // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
+  const refundDraft = canRefund ? await getRefundDraft(draft, "supplier", { credit_id: bill.id }) : null;
   const postedBill = !credit && !bill.demo && ["posted", "part_paid", "paid"].includes(bill.status);
   const landed = postedBill ? await getLandedCosts(bill.id) : null;
   const company = postedBill && settings ? settings : null;
@@ -182,7 +184,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           <AttachmentsPanel kind="bill" documentId={bill.id} flag={typeof attachment === "string" ? attachment : undefined} demo={bill.demo} />
           <TagsPanel kind="bill" id={bill.id} demo={bill.demo} />
           {canApply && <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills} bills />}
-          {canRefund && <RefundPanel side="supplier" contactId={bill.contact.id} currency={bill.currency} left={bill.amount_due} creditId={bill.id} accounts={moneyAccounts} />}
+          {canRefund && <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={bill.contact.id} currency={bill.currency} left={bill.amount_due} creditId={bill.id} accounts={moneyAccounts} draft={refundDraft} />}
           <Card label="Pay to">
             <h2 className="text-[17px] font-bold">Pay to</h2>
             {payout.bank_name || payout.mobile_money_number ? (
