@@ -8,6 +8,10 @@ your sales, rent, salaries and so on. Each account has a code, a name, a type an
 with a chart built on IFRS for SMEs with the accounts Ethiopian businesses need, and you can shape it to fit your
 business.
 
+Your bank, wallet and cash accounts are in the chart too, but they are opened under **Banking and cash**, where they
+get their bank details, statements and reconciliation. The chart leads you there: see
+[Bank, wallet and cash accounts](#bank-wallet-and-cash-accounts). **Banking and cash** at the top of the chart opens it.
+
 ## Open the chart
 
 Go to **Accounting › Chart of accounts**. The accounts are grouped in the order of the financial statements:
@@ -82,9 +86,10 @@ Property, plant and equipment".
 You need to be an accountant, owner or admin.
 
 1. Click **+ New account** at the top. The page moves to the **New account** form under the chart.
-2. Enter the **Code**, such as `6150`. It must not be used by another account.
+2. Choose the **Type**. For **Assets**, choose what it is first: **Bank, wallet or cash account** leads to Banking (see
+   below); **Another asset** carries on here.
 3. Enter the **Name**.
-4. Choose the **Type**.
+4. Enter the **Code**, such as `6150`. It must not be used by another account.
 5. In **Under**, choose the account it sits under, or leave **Top level**. Only accounts of the same type are offered.
    Some main accounts are greyed and cannot be chosen: those that invoices, bills, tax or stock read on their own (point
    at one to see why), and those already four levels down.
@@ -95,16 +100,37 @@ You need to be an accountant, owner or admin.
    is always in the currency of the account it sits under, so the field shows that currency instead of a choice.
 8. Click **Add account**.
 
-An account added **Under** a bank, wallet or cash account is one of that kind: a savings account under the current
-account is a bank account, listed with the banks, paid into, deposited into and reconciled like them. The **Kind**
-field shows the kind it takes.
-
 > [!NOTE]
-> Bank, wallet and cash accounts are not added here: open them under **Banking › Bank and cash**, where they get their
-> bank details, statements and reconciliation. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
 > Many forms also let you add an income or expense account on the spot, from their account list. The **+ Add new**
 > dialog has a **Sub-account of** choice, and for an asset account a **Currency** choice. **Sub-account of** offers only
 > main accounts of the kind you chose, or General ones.
+
+## Bank, wallet and cash accounts
+
+A bank account, a mobile-money wallet or a cash box is opened under **Banking and cash**, never as an ordinary asset
+here: an ordinary asset is left out of every **Paid from** and **Received into** list, of deposits and of
+reconciliation. The chart helps you get it right:
+
+- **The first choice for an asset.** In **New account**, with the type **Assets**, choose **Bank, wallet or cash
+  account** and click **Open it under Banking and cash**. Banking's form opens with the name you typed; once the account
+  is saved you come back to the chart, on the new account's page. See
+  [Open a new account](guide:banking/bank-and-cash-accounts#open-a-new-account).
+- **A name that looks like a bank account.** When you add a top-level asset with no kind (General) and its name looks
+  like a bank account (a bank or wallet such as CBE, Awash, Dashen or telebirr, the words "bank", "savings", "current
+  account", "wallet" or "petty cash", or a long account number), a note says **This looks like a bank account: open it
+  under Banking instead**. **Open it under Banking and cash** carries the name over. If it is something else, add it as
+  it is. Importing a chart lists such rows in the same way.
+- **One added here already.** On the page of a General asset, **This is a bank, wallet or cash account** makes it one,
+  with its code, its balance and every entry kept. See
+  [Opened in the chart by mistake](guide:banking/bank-and-cash-accounts#opened-in-the-chart-by-mistake).
+- **A sub-account under a bank account.** An account added here **Under** a bank, wallet or cash account is one of that
+  kind: a savings account under the current account is a bank account, listed with the banks, paid into, deposited
+  into and reconciled like them. It is the same account Banking would open, so it needs the same permission (owner,
+  admin, accountant or bookkeeper) and is recorded in the audit log in the same way; add its bank details under
+  Banking. Opened from Banking instead, it also gets the code beside its main account's (1100, then 11001).
+
+Opening, or making, a bank, wallet or cash account needs a role that can manage Banking: owner, admin, accountant or
+bookkeeper. Others see the note and are told who can.
 
 ## Sub-accounts in the lists you choose from
 
@@ -166,6 +192,8 @@ into it, transfer and reconcile, and its entries and balance stay as they were.
 - An account with sub-accounts of its own does not move under a bank account: move its sub-accounts first.
 - The account must be in the bank account's currency.
 - A bank, wallet or cash account that has entries stays one. It does not go back to General.
+
+Making an account a bank, wallet or cash account this way needs a role that can manage Banking, as opening one does.
 The change is recorded in the audit log.
 
 ## System accounts

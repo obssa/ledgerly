@@ -7,10 +7,22 @@ Every place your business keeps money is a **money account** in Evenbooks: each 
 wallet (telebirr, M-PESA, CBE Birr), each cash box and the petty cash tin. Each is an account in your chart of
 accounts, with its own currency and balance. Payments, expenses, transfers and statements all name one of them.
 
+There is one way to open one: the **New account** form under **Banking and cash**. Every other place leads there:
+
+- In the chart of accounts, **New account** with the type **Assets** starts with the choice **Bank, wallet or cash
+  account**, which opens this form and comes back to the chart once the account is saved.
+- Every **Paid from** and **Received into** list (pay bills, receive a payment, an expense, a cash sale, a refund, a
+  deposit, a lease or tax payment) has **+ Add new** at the top: the same form in a small window, and the new account
+  is chosen for you.
+- An account already opened in the chart as an ordinary asset is made a money account from its page. See
+  [Opened in the chart by mistake](#opened-in-the-chart-by-mistake).
+
 ## Before you start
 
-- New companies start with **1000 Cash on hand**, **1010 Petty cash**, **1100 Bank account** and **1150 Mobile money**
-  from the chart. You can rename them to match yours, and open more.
+- A company that starts with the standard chart has **1000 Cash on hand**, **1010 Petty cash**, **1050 Undeposited
+  funds**, **1100 Bank account** and **1150 Mobile money**. A company that began with its own chart has only the
+  system ones among them: **1000 Cash on hand**, **1050 Undeposited funds** and **1100 Bank account** (perhaps renamed
+  and re-coded already). Rename them to match yours, and open the rest here.
 - For an account in another currency, for example a USD export account, turn the currency on first in your accounting
   settings. See [Currencies and revaluation](guide:accounting/currencies-and-revaluation).
 - The balance an account had on the day you started using Evenbooks is entered as an opening balance. See
@@ -35,27 +47,70 @@ bank. When you bank them, click **Make a deposit**. See [Bank deposits](guide:ba
 ![The Banking and cash page with Abyssinia Coffee's accounts and their balances](shot:banking-accounts)
 
 The other tabs, **Transfer** and **New account**, appear when your role can use them. **Bank deposits** at the top
-opens the list of deposits.
+opens the list of deposits. Before any account is open, the list says so with an **Add account** button.
+
+Each of these accounts is also in the [chart of accounts](guide:accounting/chart-of-accounts), with every other
+account; the link under the list goes there, and **Banking and cash** at the top of the chart comes back.
 
 ## Open a new account
 
-1. Go to **Banking › Bank and cash** and click the **New account** tab.
-2. Type the **Name**, for example "CBE Bole current account" or "Telebirr wallet".
-3. Choose the **Kind**: **Bank account**, **Mobile-money wallet** or **Cash box or petty cash**.
+1. Go to **Banking › Bank and cash** and click the **New account** tab (or **Add account**, or **Bank, wallet or cash
+   account** in the chart's **New account** form).
+2. Type the **Name**, for example "CBE Bole current account" or "Telebirr wallet". Coming from the chart, the name you
+   typed there is filled in.
+3. Choose the **Kind**: **Bank account**, **Mobile-money wallet** or **Cash box or petty cash**. The form then asks only
+   what that kind needs.
 4. To put it under another account of the same kind (a savings account under its current account, a till under the
    shop's cash), choose it in **Sub-account of**. A sub-account takes that account's currency. In every list of bank
-   and cash accounts (here, deposits, payments, transfers) it shows under its account, a step in. An account you
-   already keep in the chart of accounts with no kind can be moved under a bank account too, with its entries: see
-   [Chart of accounts](guide:accounting/chart-of-accounts).
+   and cash accounts (here, deposits, payments, transfers) it shows under its account, a step in. **Undeposited
+   funds** is never offered here: it only holds money waiting to be deposited.
 5. Otherwise choose the **Currency**. It cannot be changed later.
-6. For a bank account, fill in **Bank**, **Account number** and **Branch**.
-7. For a wallet, fill in **Wallet provider** (for example telebirr, M-PESA or CBE Birr) and **Wallet number**.
-8. Click **Open account**.
+6. Check the **Code** the account will get (see below).
+7. For a bank account, fill in **Bank**, **Account number** and **Branch**. For a wallet, **Wallet provider** (for
+   example telebirr, M-PESA or CBE Birr) and **Wallet number**. For petty cash kept at a fixed amount, the **Float**:
+   what the box is topped up to.
+8. Click **Open account**. The account's page opens; coming from the chart, you go back to the chart.
 
 ![The form to open a bank, wallet or cash account](shot:banking-new-account)
 
-Evenbooks gives the account the next free code in the chart: 1000 to 1049 for cash, 1100 to 1149 for banks, 1150 to
-1199 for mobile money. If a range is full, it says so.
+The **Code** is shown before you save:
+
+- An account of its own takes the next free code in its kind's range: 1000 to 1049 for cash, 1100 to 1149 for banks,
+  1150 to 1199 for mobile money.
+- A sub-account takes the code beside its main account's: under 1100, the first is 11001, the next 11002, and so on.
+
+If no code is free, the form says so. You can re-code any account in the chart later.
+
+### From a Paid from or Received into list
+
+Choose **+ Add new** at the top of the list. A small window asks for the name, the kind and its details, **Sub-account
+of** and the **Currency** (starting in the payment's currency), and shows the code it will get. Click **Save account**:
+the account is opened as above, recorded the same way, and chosen in the list. On a deposit the currency stays the
+company's, as a deposit takes no other.
+
+## Opened in the chart by mistake
+
+If a bank account was added in the chart of accounts as an ordinary (General) asset, it is left out of every **Paid
+from** and **Received into** list, of deposits and of reconciliation. The chart tries to catch this as it happens: when
+a top-level General asset is being added and its name looks like a bank account (a bank or wallet such as CBE, Awash,
+Dashen or telebirr, the words "bank", "savings", "current account", "wallet" or "petty cash", or a long account
+number), a note says **This looks like a bank account: open it under Banking instead**, and **Open it under Banking and
+cash** carries the name to this form. Importing a chart lists such rows too.
+
+To put right one that was already added, with its entries:
+
+1. Open the account in the chart of accounts.
+2. In **This is a bank, wallet or cash account**, choose what it is: **Bank account**, **Mobile-money wallet** or
+   **Cash box or petty cash**.
+3. If it belongs under another account of that kind, in the same currency, choose it in **Sub-account of**.
+4. Click **Make it a bank account** (the button names the kind you chose).
+
+It keeps its code, its balance and every entry made on it, and any General sub-accounts become of its kind too. The
+account's page under Banking opens, where you add its bank details. The change is recorded in the audit log. Only a
+General asset can be made one; an account with another kind, a liability or a system account cannot.
+
+> [!WARNING]
+> This cannot be undone: a bank, wallet or cash account with entries stays one.
 
 > [!TIP]
 > Open one account for each real account or wallet, even at the same bank. Then each one can be matched to its own
@@ -114,7 +169,8 @@ payments in and out, expenses, transfers, deposits, categorised statement lines 
 | Action | Who |
 | --- | --- |
 | See accounts, balances and registers | Owner, Admin, Accountant, Bookkeeper, Viewer. |
-| Open, change and archive accounts | Owner, Admin, Accountant, Bookkeeper. |
+| Open, change and archive accounts, from here, from **+ Add new** or under a bank in the chart | Owner, Admin, Accountant, Bookkeeper. |
+| Make an ordinary asset account a bank, wallet or cash account | Owner, Admin, Accountant, Bookkeeper. |
 
 ## Related
 

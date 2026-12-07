@@ -59,6 +59,12 @@ under **Left out of the chart**, with why and where each goes.
 | Stock in hand | Stock comes from the products and their opening quantities |
 | A suspense account | Clear it in the old books first |
 
+A row that is imported as an ordinary asset at the top of the chart but looks like a bank account (a bank or wallet
+name such as CBE or telebirr, "bank", "savings", "current account", or a long account number) is listed under **These
+look like bank, wallet or cash accounts**. It is still imported. Take it out of the file and import it on **Bank and
+cash accounts** instead, or, once imported, open it in the chart and choose **This is a bank, wallet or cash account**
+(see [Bank and cash accounts](guide:banking/bank-and-cash-accounts#opened-in-the-chart-by-mistake)).
+
 What happens to rows whose code is already in the chart:
 
 - **Same code and same name**: skipped, and named in the result as already in the chart. Running the import twice is
@@ -84,8 +90,11 @@ they come from the opening balances.
 | **Provider** | Optional | For mobile money, such as Telebirr or M-PESA |
 | **Wallet number** | Optional | For mobile money: the wallet's phone number |
 | **Float** | Optional | For a cash box kept at a fixed amount |
+| **Sub-account of** | Optional | For a sub-account, such as savings under the current account: the name or code of its main account, of the same kind. List the main account above it in the file, or open it first |
 
-An account whose name is already open (or appears twice in the file) is skipped and named in the result.
+An account whose name is already open (or appears twice in the file) is skipped and named in the result. Each account
+takes its code as under Banking: the next free one in its kind's range, or, for a sub-account, the code beside its main
+account's (1100, then 11001, 11002). A sub-account is kept in its main account's currency.
 
 ## Customers
 
