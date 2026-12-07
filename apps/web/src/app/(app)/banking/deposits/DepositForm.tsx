@@ -10,7 +10,7 @@ import Link from "@/components/Link";
 import { ADD_NEW, AddAccount, AddBankAccount, withAccount } from "@/components/QuickAdd";
 import { Card } from "@/components/ui";
 import type { BankAccountOption } from "@/app/(app)/quick-add-actions";
-import type { BankDepositDetail, BankDepositOptions } from "@/lib/api";
+import type { BankDepositDetail, BankDepositOptions, TransactionDraftDetail } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, MONEY_KIND, moneyKind, moneyLineNote, newDepositLine, rowOfSentLine, type DepositLineInput } from "@/lib/deposit";
@@ -19,6 +19,7 @@ import { formatAmount } from "@/lib/format";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
 import { groupAmount } from "@/lib/amountFormat";
+import { field, rows } from "@/lib/transactionDrafts";
 import { saveDeposit } from "./actions";
 
 const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
@@ -30,28 +31,38 @@ const LINE_ACCOUNT_CHOICES = Object.keys(NEW_ACCOUNT_CHOICES) as NewAccountChoic
  * banked (ticked), other money banked with them (a line each), cash kept back, and the total. The same form edits a
  * deposit, with the reason; the API keeps the deposit as it was.
  */
-export function DepositForm({ options, deposit, saved }: { options: BankDepositOptions; deposit?: BankDepositDetail; saved?: string | null }) {
+export function DepositForm({ options, deposit, saved, draft }: {
+  options: BankDepositOptions; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
+}) {
   const [state, action, pending] = useActionState(saveDeposit, undefined);
   const base = options.base_currency;
+  // A deposit saved as a draft (E2) opens again with what was saved: the body the form sent.
+  const kept = (n: string) => field(draft?.payload, n);
   const [banks, setBanks] = useState<BankAccountOption[]>(options.bank_accounts);
-  const [bankId, setBankId] = useState(deposit?.bank_account.id ?? options.bank_accounts.find((b) => b.kind === "bank")?.id ?? options.bank_accounts[0]?.id ?? "");
+  const [bankId, setBankId] = useState(deposit?.bank_account.id ?? kept("bank_account_id") ?? options.bank_accounts.find((b) => b.kind === "bank")?.id ?? options.bank_accounts[0]?.id ?? "");
   const [addingBank, setAddingBank] = useState(false);
   const [accounts, setAccounts] = useState(options.accounts);
   const [addingFor, setAddingFor] = useState<string | null>(null);   // the line key (or "cash_back") whose list is adding an account
-  const [selected, setSelected] = useState<string[]>(deposit ? deposit.lines.filter((l) => l.payment_id).map((l) => l.payment_id as string) : []);
+  const [selected, setSelected] = useState<string[]>(deposit ? deposit.lines.filter((l) => l.payment_id).map((l) => l.payment_id as string)
+    : Array.isArray(draft?.payload.payments) ? draft.payload.payments.filter((p): p is string => typeof p === "string") : []);
   const [method, setMethod] = useState("");
   const [lines, setLines] = useState<DepositLineInput[]>(() => {
-    const kept = deposit ? depositLinesFrom(deposit.lines) : [];
+    const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+    const kept = deposit ? depositLinesFrom(deposit.lines) : rows(draft?.payload, "lines").map((l): DepositLineInput => ({
+      ...newDepositLine(), contact_id: str(l.contact_id), account_id: str(l.account_id), description: str(l.description), method: str(l.method),
+      reference: str(l.reference), amount: groupAmount(str(l.amount)), location_id: str(l.location_id), class_id: str(l.class_id), project_id: str(l.project_id),
+    }));
     return [...kept, ...Array.from({ length: Math.max(3 - kept.length, 1) }, newDepositLine)];
   });
-  const [cashBackAccount, setCashBackAccount] = useState(deposit?.cash_back?.account?.id ?? "");
-  const [cashBack, setCashBack] = useState(groupAmount(deposit?.cash_back?.amount));
+  const [cashBackAccount, setCashBackAccount] = useState(deposit?.cash_back?.account?.id ?? kept("cash_back_account_id") ?? "");
+  const [cashBack, setCashBack] = useState(groupAmount(deposit?.cash_back?.amount ?? kept("cash_back_amount")));
   const [tried, setTried] = useState(false);
   // Lines (by key, or "cash_back") whose account was taken off because it became the account deposited into: why, said there.
   const [cleared, setCleared] = useState<Record<string, string>>({});
+  // Kept in this browser until posted; a reopened draft shows what was saved instead.
   const drafts = [
-    useStateDraft("deposit-payments", selected, setSelected),
-    useStateDraft("deposit-lines", lines, setLines),
+    useStateDraft("deposit-payments", selected, setSelected, !draft),
+    useStateDraft("deposit-lines", lines, setLines, !draft),
   ];
 
   const bank = banks.find((b) => b.id === bankId);
@@ -127,8 +138,11 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
 
   return (
-    <ActionForm action={action} state={state} pending={pending} resetOnSuccess={false} drafts={drafts} className="flex flex-col gap-4"
+    <ActionForm action={action} state={state} pending={pending} resetOnSuccess={false} draft={!draft} drafts={draft ? [] : drafts} className="flex flex-col gap-4"
       onSubmit={(e) => {
+        // Save draft keeps the deposit as it stands, finished or not; posting checks it.
+        const by = (e.nativeEvent as unknown as SubmitEvent).submitter;
+        if (by instanceof HTMLButtonElement && by.value === "draft") return;
         if (problem) {
           e.preventDefault();
           setTried(true);
@@ -137,6 +151,10 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
       {saved && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">Deposit {saved} is saved and posted. This is a new one.</p>}
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {deposit && <input type="hidden" name="id" value={deposit.id} />}
+      {draft && <>
+        <input type="hidden" name="draft_id" value={draft.id} />
+        <input type="hidden" name="draft_version" value={draft.lock_version} />
+      </>}
       <input type="hidden" name="payments" value={JSON.stringify(chosen.map((p) => p.id))} />
       <input type="hidden" name="lines" value={JSON.stringify(sentLines)} />
 
@@ -156,13 +174,13 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
           </div>
           <div>
             <label className="field-label" htmlFor="date">Date</label>
-            <DateInput className={`field ${fields.date ? "!border-bad" : ""}`} id="date" name="date" defaultValue={deposit?.date ?? todayIn()} max={todayIn()} required />
+            <DateInput className={`field ${fields.date ? "!border-bad" : ""}`} id="date" name="date" defaultValue={deposit?.date ?? kept("date") ?? todayIn()} max={todayIn()} required />
             {fields.date && <p className="mt-1 text-[12px] text-bad">{fields.date[0]}</p>}
           </div>
           <div>
             <label className="field-label" htmlFor="slip_number">Deposit slip no.</label>
             <input className={`field ${fields.slip_number ? "!border-bad" : ""}`} id="slip_number" name="slip_number" maxLength={40} autoComplete="off"
-              defaultValue={deposit?.slip_number ?? ""} placeholder="As on the bank's slip" />
+              defaultValue={deposit?.slip_number ?? kept("slip_number") ?? ""} placeholder="As on the bank's slip" />
           </div>
           <div className="self-end text-right">
             <div className="text-[13px] text-muted">{deposit ? `Deposit ${deposit.number}, version ${deposit.version + 1}` : `Deposit ${options.next_number}`}</div>
@@ -321,7 +339,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
         <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] items-start gap-6">
           <div>
             <label className="field-label" htmlFor="memo">Memo</label>
-            <textarea className="field min-h-[84px] [field-sizing:content]" id="memo" name="memo" maxLength={4000} defaultValue={deposit?.memo ?? ""} />
+            <textarea className="field min-h-[84px] [field-sizing:content]" id="memo" name="memo" maxLength={4000} defaultValue={deposit?.memo ?? kept("memo") ?? ""} />
           </div>
           <div className="grid gap-3">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
@@ -349,7 +367,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
             </div>
             <div>
               <label className="field-label" htmlFor="cash_back_memo">Cash back memo</label>
-              <input className="field" id="cash_back_memo" name="cash_back_memo" maxLength={255} defaultValue={deposit?.cash_back?.memo ?? ""} />
+              <input className="field" id="cash_back_memo" name="cash_back_memo" maxLength={255} defaultValue={deposit?.cash_back?.memo ?? kept("cash_back_memo") ?? ""} />
             </div>
           </div>
         </div>
@@ -375,7 +393,9 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
       <div className="flex flex-wrap items-center gap-3">
         <Link href={deposit ? `/banking/deposits/${encodeURIComponent(deposit.id)}` : "/banking/deposits"} className="btn">Cancel</Link>
         <span className="ml-auto" />
-        {!deposit && <button type="submit" name="then" value="new" className="btn" disabled={pending}>Save and new</button>}
+        {/* E2: a new deposit kept to finish later; nothing is in the books until it is posted. */}
+        {!deposit && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
+        {!deposit && !draft && <button type="submit" name="then" value="new" className="btn" disabled={pending}>Save and new</button>}
         <button type="submit" name="then" value="close" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : deposit ? "Save changes" : "Save and close"}</button>
       </div>
 
