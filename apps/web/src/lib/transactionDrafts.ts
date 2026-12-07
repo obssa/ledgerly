@@ -88,7 +88,11 @@ export function postedHref(posted: PostedDraft): string {
     case "journal": return posted.document.request ? `/journal/requests/${encodeURIComponent(posted.document.request.id)}` : `/journal/${id}`;
     case "deposit": return `/banking/deposits/${id}`;
     case "receive_payment": return `/payments/${id}`;
-    case "pay_bills": return `/payments-made/${id}`;
+    case "pay_bills": {
+      // As Pay bills does: a fixed flag, never text in the URL, and the payment page shows the cash-limit warning.
+      const warnings = Array.isArray(posted.document.warnings) ? posted.document.warnings as { type?: unknown }[] : [];
+      return `/payments-made/${id}${warnings.some((w) => w?.type === "cash_limit") ? "?cash=over" : ""}`;
+    }
     case "refund": return `/refunds/${id}`;
     case "transfer": return `/journal/${id}`;
   }

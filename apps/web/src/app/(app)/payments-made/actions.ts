@@ -8,6 +8,8 @@ import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { paymentBody } from "@/lib/payments";
 import { batchBody } from "@/lib/batchPayments";
 import { getSession } from "@/lib/session";
+import { draftStep } from "@/lib/draftStep";
+import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
 
 /* Server Functions behind the pay-bills screens. The API checks who may pay (payments.pay) and reverse (payments.reverse). */
 
@@ -49,22 +51,27 @@ export async function payBatch(_: FormState | undefined, form: FormData): Promis
   redirect("/payments-made");
 }
 
+/** Records a payment of bills; or keeps it as a draft to finish later (E2), or posts a reopened draft as the form now stands. */
 export async function payBills(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  let id: string;
-  let cashWarning = false;
+  let to: string;
   const settled = settledIn(form);
-  const missing = settleProblem(settled, settled.length, form.get("keep_as_credit") === "on", "bill");
+  const missing = form.get("intent") === "draft" ? null : settleProblem(settled, settled.length, form.get("keep_as_credit") === "on", "bill");
   if (missing) return { error: missing };
   try {
-    const paid = await ledgerly.payBills(paymentBody(form, "bill"), ctx);
-    id = paid.id;
-    cashWarning = paid.warnings.some((w) => w.type === "cash_limit");
+    const body = paymentBody(form, "bill");
+    const step = await draftStep("pay_bills", form, body, ctx);
+    if (step && "saved" in step) to = savedDraftHref("pay_bills");
+    else if (step) to = postedHref(step.posted);
+    else {
+      const paid = await ledgerly.payBills(body, ctx);
+      // A fixed flag, never text in the URL: the payment page shows the warning.
+      to = `/payments-made/${encodeURIComponent(paid.id)}${paid.warnings.some((w) => w.type === "cash_limit") ? "?cash=over" : ""}`;
+    }
   } catch (error) {
     return refusal(error);
   }
-  // A fixed flag, never text in the URL: the payment page shows the warning.
-  redirect(`/payments-made/${encodeURIComponent(id)}${cashWarning ? "?cash=over" : ""}`);
+  redirect(to);
 }
 
 export async function reversePaymentMade(_: FormState | undefined, form: FormData): Promise<FormState> {
