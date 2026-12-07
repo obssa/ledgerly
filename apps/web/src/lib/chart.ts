@@ -15,6 +15,47 @@ export const KIND_LABELS: Record<string, string> = {
   retained_earnings: "Retained earnings", opening_balance: "Opening balance", fx: "Exchange differences",
 };
 
+/** What an account with no kind is, in a line (the API's kind_notes say what every other kind does). */
+export const GENERAL_NOTE = "No special treatment: reports list it by its type, and you choose where it is offered.";
+
+/** A kind as the chart shows it: "Fixed asset", "General" for none. */
+export function kindLabel(kind: string | null | undefined): string {
+  return kind ? (KIND_LABELS[kind] ?? kind) : "General";
+}
+
+/** Kinds kept by their documents (invoices, bills, stock): never given to an account by moving it. */
+const KEPT_KINDS = ["receivable", "payable", "inventory"];
+
+type Placed = { kind: string | null; is_system?: boolean; is_money?: boolean; has_entries?: boolean };
+
+/**
+ * Why an account cannot be moved under a main account with another kind, in words (the API says the same, 135), or
+ * undefined when it can: under a main account with a kind a sub-account takes that kind, so one whose kind must stay
+ * does not go there.
+ */
+export function moveRefusal(account: Placed, parent: Placed): string | undefined {
+  if (!parent.kind || parent.kind === account.kind) return undefined;
+  const theirs = kindLabel(parent.kind);
+  if (account.is_system) return `A system account keeps its kind (${kindLabel(account.kind)}), so it does not go under an account of kind ${theirs}.`;
+  if (account.is_money) return "A bank, wallet or cash account sits at the top of the chart or under one of its own kind.";
+  if (account.kind && KEPT_KINDS.includes(account.kind)) return `Kept by its documents as ${kindLabel(account.kind)}, so it does not go under an account of kind ${theirs}.`;
+  if (account.has_entries && account.kind) return `It has entries made as ${kindLabel(account.kind)}, so it cannot take the kind ${theirs} by moving.`;
+  return undefined;
+}
+
+/** How many levels of sub-accounts sit below an account in the chart: 0 for none. */
+export function levelsBelow(id: string, accounts: { id: string; parent_id: string | null }[]): number {
+  let level = [id];
+  let height = 0;
+  while (height < 10) {
+    const ids = new Set(level);
+    level = accounts.filter((a) => a.parent_id !== null && ids.has(a.parent_id)).map((a) => a.id);
+    if (level.length === 0) break;
+    height++;
+  }
+  return height;
+}
+
 /**
  * A balance as people read it: debit-normal accounts (assets, expenses) as they are, credit-normal ones (liabilities,
  * equity, income) with the sign turned, so a loan of 5,000 reads 5,000 and not -5,000. The ledger keeps debit minus credit.

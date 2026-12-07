@@ -111,10 +111,13 @@ export async function quickAddAccount(choices: NewAccountChoice[], form: FormDat
   }
 }
 
-/** Where a new account can go: the accounts of the kinds offered that it may sit under, and the currencies turned on. */
+/**
+ * Where a new account can go: the accounts of the types offered that it may sit under (with their kind: a sub-account
+ * takes its main account's, so the dialog offers only those of the chosen kind or General), and the currencies turned on.
+ */
 export type AccountPlaces = {
   base: string; currencies: string[];
-  parents: { id: string; code: string; name: string; type: string; currency: string; parent_id: string | null; depth: number }[];
+  parents: { id: string; code: string; name: string; type: string; kind: string | null; currency: string; parent_id: string | null; depth: number }[];
   /** Archived accounts above those offered, which cannot hold a new one: headings in the list. */
   above: AccountLine[];
 };
@@ -129,8 +132,13 @@ export async function accountPlaces(choices: NewAccountChoice[]): Promise<Accoun
   try {
     const [chart, currencies] = await Promise.all([ledgerly.chart(false, ctx), ledgerly.currencies(ctx).catch(() => null)]);
     const base = currencies?.base_currency ?? "";
-    const parents = chart.data.filter((a) => types.has(a.type) && a.is_active && (a.depth ?? 0) < 3)
-      .map((a) => ({ id: a.id, code: a.code, name: a.name, type: a.type, currency: a.currency ?? base, parent_id: a.parent_id ?? null, depth: a.depth ?? 0 }));
+    // Never under an account read on its own (receivables, VAT ...), a bank, wallet or cash account, or a kind none of
+    // the choices is (135): a sub-account takes its main account's kind.
+    const refused = new Set((chart.no_sub_accounts ?? []).map((r) => r.id));
+    const offered = new Set<string>(choices.filter((c) => c in NEW_ACCOUNT_CHOICES).map((c) => NEW_ACCOUNT_CHOICES[c].kind));
+    const parents = chart.data.filter((a) => types.has(a.type) && a.is_active && (a.depth ?? 0) < 3 && !refused.has(a.id) && !a.is_money
+      && (a.kind === null || offered.has(a.kind)))
+      .map((a) => ({ id: a.id, code: a.code, name: a.name, type: a.type, kind: a.kind, currency: a.currency ?? base, parent_id: a.parent_id ?? null, depth: a.depth ?? 0 }));
     return {
       base,
       currencies: (currencies?.data ?? []).filter((c) => c.is_enabled && c.currency !== base).map((c) => c.currency),
