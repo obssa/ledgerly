@@ -41,7 +41,7 @@ chart. Evenbooks keeps the accounts it needs to post invoices, bills, tax and st
 | **Name** | Required | The account's name |
 | **Type** | Required | `asset`, `liability`, `equity`, `income` or `expense` |
 | **Kind** | Optional | For income: `sales` or `other_income`. For expenses: `operating`, `cogs`, `depreciation`, `finance_cost` or `income_tax` |
-| **Parent** | Optional | The code of the account it sits under. The parent must be listed above it in the file, or already be in the chart |
+| **Parent** | Optional | The code of the account it sits under. The parent must be listed above it in the file, or already be in the chart. A sub-account takes its parent's kind: leave **Kind** empty, or give the parent's |
 
 The words other systems use for types are understood: `Revenue` and `Sales` are income, `Capital` is equity, `Costs`
 is expense. So are many of their account types and groups: `Other current assets` becomes an asset, `Fixed assets` an

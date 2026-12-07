@@ -26,6 +26,25 @@ If you use other currencies, two more columns show each account's **Currency** a
 
 To see archived accounts too, click **Show archived** at the top. **Hide archived** puts the list back.
 
+### Needs attention
+
+When an account sits where the books cannot count it with its main account, a **Needs attention** note at the top of
+the chart lists it, says what is wrong and what to do. Nothing is wrong with its entries; it only needs a better place.
+You may see:
+
+- **A sub-account under an account that is read on its own**, such as Accounts receivable, Accounts payable,
+  Inventory, VAT payable or receivable, Withholding tax payable or receivable, Undeposited funds, Retained earnings or
+  Opening balance equity. Invoices, bills, the ageing reports, the tax returns and stock valuation read those accounts
+  by themselves, so a sub-account under one of them is left out. Open it and choose another place in **Under** (the top
+  of the chart, or another main account). If it holds a balance that belongs to the main account, ask your accountant
+  how to move it before you archive it.
+- **A sub-account whose kind is not its main account's** and that could not be changed for you: a system account, a
+  bank, wallet or cash account, an account kept by its documents (receivable, payable, inventory), or one with entries
+  made as another kind under a bank account. Move it to the top of the chart or under a main account it fits.
+- **An account more than four levels deep**: move it, or the account above it, higher up.
+
+The same note shows on the account's own page.
+
 ## Types and kinds
 
 The **type** decides where an account appears in the reports. The **kind** refines it, and some features look for an
@@ -39,7 +58,24 @@ account of a particular kind (the fixed asset register, for example, offers only
 | Income | Sales, Other income, Contra income | 4000 Sales; 4900 Other income |
 | Expenses | Operating, Cost of sales, Depreciation, Finance cost, Income tax | 6100 Rent expense; 5000 Cost of goods sold; 7000 Interest expense |
 
-An account with no kind is **General**.
+An account with no kind is **General**. When you choose a kind in the **New account** form, the line under the field
+says what that kind does, such as "Equipment, vehicles and buildings: offered in the asset register and on bills, shown
+with fixed assets".
+
+### A sub-account takes its main account's kind
+
+A sub-account is part of its main account, so it is always of the same type, kind and currency. There is nothing to
+choose: put "Computers" under 1500 Property, plant and equipment and it is a fixed asset account, offered in the asset
+register and on bills like its main account. The **Kind** field shows the kind it takes, such as "Fixed asset, as 1500
+Property, plant and equipment".
+
+- Under a **General** main account (one with no kind), each sub-account has a kind of its own, chosen from the list.
+- Under a bank, wallet or cash account, a sub-account is one of that kind (see below).
+- When you change a main account's kind, its sub-accounts take the new kind too, and each change is recorded in the
+  audit log. If a sub-account already has entries made as another kind, the change is refused: move that sub-account
+  out first.
+- Accounts already out of line when this rule came in were put in line for you, each with a line in the audit log.
+  Those that could not be are listed under [Needs attention](#needs-attention).
 
 ## Add an account
 
@@ -49,8 +85,11 @@ You need to be an accountant, owner or admin.
 2. Enter the **Code**, such as `6150`. It must not be used by another account.
 3. Enter the **Name**.
 4. Choose the **Type**.
-5. Choose the **Kind**, or leave it **General**. The choices follow the type.
-6. In **Under**, choose the account it sits under, or leave **Top level**. Only accounts of the same type are offered.
+5. In **Under**, choose the account it sits under, or leave **Top level**. Only accounts of the same type are offered.
+   Some main accounts are greyed and cannot be chosen: those that invoices, bills, tax or stock read on their own (point
+   at one to see why), and those already four levels down.
+6. Under a main account with a kind, the **Kind** field shows the kind the account takes. At the top level or under a
+   General account, choose the **Kind**, or leave it **General**. The choices follow the type.
 7. For an asset or liability account, choose its **Currency** when your company works in more than one (turned on
    in the **Currencies** card of **Settings › Accounting**). A loan in dollars or a deposit held abroad is kept in that currency. A sub-account
    is always in the currency of the account it sits under, so the field shows that currency instead of a choice.
@@ -64,7 +103,8 @@ field shows the kind it takes.
 > Bank, wallet and cash accounts are not added here: open them under **Banking › Bank and cash**, where they get their
 > bank details, statements and reconciliation. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
 > Many forms also let you add an income or expense account on the spot, from their account list. The **+ Add new**
-> dialog has a **Sub-account of** choice, and for an asset account a **Currency** choice.
+> dialog has a **Sub-account of** choice, and for an asset account a **Currency** choice. **Sub-account of** offers only
+> main accounts of the kind you chose, or General ones.
 
 ## Sub-accounts in the lists you choose from
 
@@ -90,6 +130,19 @@ A bank, wallet or cash account opens under Banking instead, with its register an
 1. Open the account.
 2. Under **Edit account**, change the **Code**, the **Name**, the **Kind**, **Under** or the **Currency**.
 3. Click **Save**.
+
+Renaming or re-coding keeps the account's kind, including a kind the list does not offer, such as an inventory account
+added with your industry's accounts.
+
+When you move an account **Under** a main account with a kind, it takes that kind:
+
+- An account with no entries, or a **General** account with entries, takes the kind when you save.
+- An account with entries made as another kind does not move there, because its kind says what those entries were.
+  Its main accounts of other kinds are greyed in **Under**, with why when you point at them. Open a new account under
+  the main account instead and move the balance across with a journal.
+- An account with sub-accounts moves with them, and they take the kind too. A move that would put any of them more than
+  four levels deep is refused.
+- Nothing is moved under an account that is read on its own, such as Accounts receivable or VAT payable.
 
 An account's currency can be changed only while nothing is posted to it and nothing sits under it. Once it has entries,
 its currency stays: what was posted was posted in that currency. Open a new account for the other currency instead.
