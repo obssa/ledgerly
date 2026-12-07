@@ -1,17 +1,26 @@
-import { Card, PageTitle } from "@/components/ui";
-import { getReceiveOptions } from "@/lib/data";
+import { Card, PageTitle, Pill } from "@/components/ui";
+import { getReceiveOptions, getTransactionDraft } from "@/lib/data";
+import { field } from "@/lib/transactionDrafts";
 import { PaymentForm } from "./PaymentForm";
 
 export const metadata = { title: "Receive a payment" };
 
-/** Step 1 picks the customer (a plain GET form, so it works without JavaScript); step 2 records the payment. */
+/**
+ * Step 1 picks the customer (a plain GET form, so it works without JavaScript); step 2 records the payment. With
+ * ?draft=, a payment saved as a draft (E2) opens again for its customer, as it was saved.
+ */
 export default async function ReceivePaymentPage({ searchParams }: PageProps<"/payments/new">) {
-  const { customer } = await searchParams;
-  const options = await getReceiveOptions(typeof customer === "string" ? customer : null);
+  const { customer, draft: draftId } = await searchParams;
+  const found = typeof draftId === "string" ? await getTransactionDraft(draftId) : null;
+  const saved = found?.kind === "receive_payment" ? found : null;
+  const who = typeof customer === "string" ? customer : field(saved?.payload, "contact_id") ?? null;
+  const options = await getReceiveOptions(who);
+  // The draft is for the customer shown: choosing another starts a new payment.
+  const draft = saved && field(saved.payload, "contact_id") === options.customer?.id ? saved : null;
 
   return (
     <>
-      <PageTitle title="Receive a payment" />
+      <PageTitle title={draft ? <>Receive a payment <Pill>Draft</Pill></> : "Receive a payment"} />
       <Card className="mb-4 max-w-[720px]" label="Customer">
         <form className="flex flex-wrap items-end gap-2.5">
           <div className="min-w-[240px] flex-1">
@@ -24,7 +33,7 @@ export default async function ReceivePaymentPage({ searchParams }: PageProps<"/p
           <button type="submit" className="btn">Show open invoices</button>
         </form>
       </Card>
-      {options.customer && <PaymentForm key={options.customer.id} options={{ ...options, customer: options.customer }} />}
+      {options.customer && <PaymentForm key={`${options.customer.id}-${draft?.id ?? "new"}`} options={{ ...options, customer: options.customer }} draft={draft} />}
     </>
   );
 }

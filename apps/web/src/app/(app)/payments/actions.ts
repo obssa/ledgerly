@@ -7,6 +7,8 @@ import { settleProblem, settledIn } from "@/lib/payments";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { paymentBody } from "@/lib/payments";
 import { getSession } from "@/lib/session";
+import { draftStep } from "@/lib/draftStep";
+import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
 
 /* Server Functions behind the payment screens. The API checks who may receive (payments.receive) and reverse (payments.reverse). */
 
@@ -26,18 +28,23 @@ function refusal(error: unknown): FormState {
   return formStateFromError(error);
 }
 
+/** Records a payment; or keeps it as a draft to finish later (E2), or posts a reopened draft as the form now stands. */
 export async function receivePayment(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  let id: string;
+  let to: string;
   const settled = settledIn(form);
-  const missing = settleProblem(settled, settled.length, form.get("keep_as_credit") === "on", "invoice");
+  const missing = form.get("intent") === "draft" ? null : settleProblem(settled, settled.length, form.get("keep_as_credit") === "on", "invoice");
   if (missing) return { error: missing };
   try {
-    id = (await ledgerly.receivePayment(paymentBody(form), ctx)).id;
+    const body = paymentBody(form);
+    const step = await draftStep("receive_payment", form, body, ctx);
+    if (step && "saved" in step) to = savedDraftHref("receive_payment");
+    else if (step) to = postedHref(step.posted);
+    else to = `/payments/${encodeURIComponent((await ledgerly.receivePayment(body, ctx)).id)}`;
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/payments/${encodeURIComponent(id)}`);
+  redirect(to);
 }
 
 export async function reversePayment(_: FormState | undefined, form: FormData): Promise<FormState> {

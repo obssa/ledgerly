@@ -3,8 +3,10 @@ import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
 import { appliedTo, methodLabel } from "@/lib/docStatus";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getPaymentsMade, getScheduledPayments, getReportPeriod } from "@/lib/data";
+import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
+import { TransactionDrafts } from "@/components/TransactionDrafts";
+import { getPaymentsMade, getScheduledPayments, getReportPeriod, getTransactionDrafts } from "@/lib/data";
+import { draftTabs } from "@/lib/transactionDrafts";
 import { formatAmount, formatMoney } from "@/lib/format";
 
 export const metadata = { title: "Payments made" };
@@ -14,12 +16,22 @@ export default async function PaymentsMadePage({ searchParams }: PageProps<"/pay
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const [payments, scheduled] = await Promise.all([getPaymentsMade(listQuery(q, period.picked)), getScheduledPayments("scheduled").catch(() => null)]);
+  const [payments, scheduled, drafts] = await Promise.all([getPaymentsMade(listQuery(q, period.picked)), getScheduledPayments("scheduled").catch(() => null),
+    getTransactionDrafts("pay_bills")]);
   const due = scheduled?.totals.filter((t) => t.due_count > 0) ?? [];
+  // E2: payments of bills saved as drafts, in a tab of their own.
+  const { tabs, tab } = draftTabs(q, "Payments", drafts.length);
+  const top = <>
+    <PageTitle title="Payments made" actions={<><Link href="/refunds" className="btn">Refunds</Link><Link href="/payments-made/bank-file" className="btn">Bank file</Link><Link href="/payments-made/new" className="btn btn-primary">+ Pay bills</Link></>} />
+    <PageTabs label="Payments made" path="/payments-made" query={{ ...q, saved: undefined }} tabs={tabs} open={tab} />
+  </>;
+  if (tab === "drafts") {
+    return <>{top}<TransactionDrafts drafts={drafts} saved={q.saved === "draft"} empty="No payment drafts. Save draft on Pay bills keeps one here to finish later." /></>;
+  }
 
   return (
     <>
-      <PageTitle title="Payments made" actions={<><Link href="/refunds" className="btn">Refunds</Link><Link href="/payments-made/bank-file" className="btn">Bank file</Link><Link href="/payments-made/new" className="btn btn-primary">+ Pay bills</Link></>} />
+      {top}
       {due.length > 0 && (
         <p role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-warn-tint px-3 py-2 text-[13.5px] font-semibold text-warn">
           <span>Scheduled payments due: {due.map((t) => `${t.due_count} (${formatMoney(t.due, t.currency)})`).join(" · ")}. Confirm them once the money has gone out.</span>
