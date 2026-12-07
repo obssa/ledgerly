@@ -1,11 +1,12 @@
 ---
 title: Expenses
-summary: Record something already paid for on the spot, from cash, the bank or a mobile money wallet, in one step.
+summary: Record something already paid for on the spot, from cash, the bank or a mobile money wallet, in one step, or save it as a draft to finish later.
 ---
 
 An **expense** is a purchase paid for at the moment you buy it: diesel for the delivery van paid in cash, the
 electricity bill paid by telebirr, stationery bought with the petty cash. There is no bill to approve and pay later:
-you record what was bought and where the money came from, and it posts at once.
+you record what was bought and where the money came from, and it posts at once. If you are not ready to post it yet,
+save it as a draft and post it later.
 
 If the supplier gives you credit and you will pay later, enter a [bill](guide:purchases/bills) instead. If a member of
 staff paid out of their own pocket, they make an [expense claim](guide:purchases/expense-claims).
@@ -20,7 +21,8 @@ staff paid out of their own pocket, they make an [expense claim](guide:purchases
 ## The expenses list
 
 Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date**, **No.**, **Payee**, **Receipt no.**,
-**Payment account** and **Amount**. A voided expense is marked **Void**.
+**Payment account** and **Amount**. A voided expense is marked **Void**, and one not posted yet **Draft**. Click
+**Show drafts only** to see the drafts still to finish; **Show all expenses** brings the full list back.
 
 ![The expenses list with fuel and electricity paid on the spot](shot:purchases-expenses-list)
 
@@ -39,7 +41,8 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 8. Under **Category details**, add a line for each thing bought: the **Category** (the account), a **Description**,
    the **Amount** and the **Tax**.
 9. Add **Notes**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
-10. Click **Record expense**. The expense is posted and its page opens.
+10. Click **Save and post**. The expense is posted and its page opens. Or click **Save draft** to keep it without
+    posting: see [Save a draft and post it later](#save-a-draft-and-post-it-later).
 
 ![A new expense paid from cash](shot:purchases-expense-new)
 
@@ -63,9 +66,30 @@ into a warehouse.
 > or receipt number. See [Transfers and cash counts](guide:banking/transfers-and-cash-counts) for topping the box up
 > and counting it.
 
+## Save a draft and post it later
+
+Use a draft when something is still missing, for example the receipt has not come back from the driver yet, or someone
+else checks the expense before it goes into the books.
+
+1. Fill in the form as far as you can, then click **Save draft**. Everything the form checks on posting is checked now
+   too, so a draft can be posted later without more changes.
+2. The draft opens, marked **Draft**, with the number it will keep. Nothing is in the books yet: no cost is recorded and
+   no money leaves the **Paid from** account.
+3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
+   it in the same step.
+4. When it is ready, click **Post expense** on its page. It is posted exactly as if you had clicked **Save and post** on
+   the form, and keeps its number.
+
+A draft that should not be posted at all is voided: type the **Reason** under **Void this expense** and click **Void
+expense**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
+
+> [!NOTE]
+> If someone else changed the draft after you opened it, saving tells you so. Open it again to see their changes, then
+> make yours.
+
 ## What happens in your books
 
-An expense posts as soon as you record it:
+A draft posts nothing. An expense posts when you click **Save and post**, or **Post expense** on a draft:
 
 | Account | Debit | Credit |
 | --- | --- | --- |
@@ -86,13 +110,14 @@ A foreign-currency expense must be paid from an account in that currency or in y
 
 Click an expense's number in the list. It shows who was **Paid to**, the **Date**, **Receipt**, **Paid from**, **Paid
 by**, the lines and the **Total paid**, with the journal entry it posted below. Add **Attachments** and **Tags** from
-the right side. The status is **Paid** (or **Void**).
+the right side. The status is **Paid** (or **Draft** or **Void**). A draft offers **Edit draft**, **Post expense** and
+**Void this expense**.
 
 ![An expense with its lines and the entry it posted](shot:purchases-expense-detail)
 
 ## Void an expense entered by mistake
 
-An expense cannot be edited after it is recorded. If it is wrong:
+A posted expense cannot be edited, and it is never turned back into a draft. If it is wrong:
 
 1. Open the expense.
 2. In **Void this expense**, type the **Reason**.
@@ -107,8 +132,8 @@ An expense cannot be edited after it is recorded. If it is wrong:
 
 | Action | Who |
 | --- | --- |
-| Record an expense | Owner, Admin, Accountant, Bookkeeper. |
-| Void an expense | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
+| Record an expense, or save, change and post a draft | Owner, Admin, Accountant, Bookkeeper. |
+| Void an expense or a draft | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
 | See expenses | Also Approver and Viewer. |
 
 ## Related
