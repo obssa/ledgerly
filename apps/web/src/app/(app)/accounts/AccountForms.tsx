@@ -2,10 +2,11 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
-import type { ChartAccount } from "@/lib/api";
-import { GENERAL_NOTE, kindLabel, levelsBelow, moveRefusal, TYPE_LABELS, type AccountType } from "@/lib/chart";
+import type { BankAccount, ChartAccount } from "@/lib/api";
+import { bankingFormLink, GENERAL_NOTE, kindLabel, levelsBelow, looksLikeBankAccount, moveRefusal, TYPE_LABELS, type AccountType } from "@/lib/chart";
+import Link from "@/components/Link";
 import type { FormState } from "@/lib/forms";
-import { addAccount, addIndustryAccounts, addStandardAccounts, changeAccount } from "./actions";
+import { addAccount, addIndustryAccounts, addStandardAccounts, changeAccount, makeMoneyAccount } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
 import { treeLabel } from "@/lib/accountTree";
 
@@ -110,38 +111,78 @@ export function AddStandardAccounts({ count }: { count: number }) {
 }
 
 /**
+ * Where a bank, wallet or cash account is opened: Banking and cash, with the name typed so far. Someone who cannot
+ * manage Banking is told who can.
+ */
+function ToBanking({ name, canBanking }: { name: string; canBanking: boolean }) {
+  return canBanking
+    ? <Link href={bankingFormLink(name)} className="btn btn-primary mt-2">Open it under Banking and cash</Link>
+    : <p className="mt-1 text-muted">Your role does not open bank accounts: ask an owner, accountant or bookkeeper to open it under Banking and cash.</p>;
+}
+
+/**
  * Add an account: its code, name, type, kind, the account it sits under, if any, and (an asset or liability, when the
  * company works in other currencies) the currency it is kept in. Under a main account it takes that account's type,
  * kind and currency, shown together; main accounts no sub-account goes under are greyed, with why on hover.
+ *
+ * One door for money: an asset starts with the choice "Bank, wallet or cash account", which leads to Banking's form
+ * (and back here once it is saved); a top-level General asset whose name looks like a bank account says so as it is
+ * typed, with one click to Banking carrying the name.
  */
-export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base, currencies = [] }: {
+export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base, currencies = [], bankNames = [], canBanking = false }: {
   accounts: ChartAccount[]; kinds: Record<string, string[]>; kindNotes?: Record<string, string>; refused?: Refused; base?: string; currencies?: string[];
+  bankNames?: string[]; canBanking?: boolean;
 }) {
   const [state, action, pending] = useActionState(addAccount, undefined);
   const [type, setType] = useState<AccountType>("expense");
   const [parentId, setParentId] = useState("");
   const [kind, setKind] = useState("");
+  const [name, setName] = useState("");
+  const [money, setMoney] = useState(false);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   const parents = accounts.filter((a) => a.type === type && a.is_active && (a.depth ?? 0) < 3);
   const parent = parents.find((a) => a.id === parentId);
   const why = Object.fromEntries(refused.map((r) => [r.id, r.reason]));
   const foreign = Boolean(base) && CAN_BE_FOREIGN.includes(type) && (currencies.some((c) => c !== base) || Boolean(parent?.currency && parent.currency !== base));
+  const toBanking = type === "asset" && money;
+  // A top-level General asset named like a bank account: said as it is typed, with Banking offered instead.
+  const bankLike = type === "asset" && !money && !parentId && !kind && looksLikeBankAccount(name, bankNames);
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
       <div>
-        <label className="field-label" htmlFor="code">Code</label>
-        <input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="code" name="code" maxLength={20} placeholder="6150" required />
-      </div>
-      <div>
-        <label className="field-label" htmlFor="name">Name</label>
-        <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} required />
-      </div>
-      <div>
         <label className="field-label" htmlFor="type">Type</label>
-        <select className="field" id="type" name="type" value={type} required onChange={(e) => { setType(e.target.value as AccountType); setParentId(""); setKind(""); }}>
+        <select className="field" id="type" name="type" value={type} required onChange={(e) => { setType(e.target.value as AccountType); setParentId(""); setKind(""); setMoney(false); }}>
           {(Object.keys(TYPE_LABELS) as AccountType[]).map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
         </select>
+      </div>
+      {type === "asset" && (
+        <fieldset className="col-span-full">
+          <legend className="field-label">What is it?</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[14px]">
+            <label className="flex items-center gap-2"><input type="radio" className="size-4" name="asset_choice" checked={money} onChange={() => setMoney(true)} />
+              Bank, wallet or cash account</label>
+            <label className="flex items-center gap-2"><input type="radio" className="size-4" name="asset_choice" checked={!money} onChange={() => setMoney(false)} />
+              Another asset (equipment, a prepayment, a deposit …)</label>
+          </div>
+        </fieldset>
+      )}
+      <div>
+        <label className="field-label" htmlFor="name">Name</label>
+        <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} required onChange={(e) => setName(e.target.value)} />
+      </div>
+      {toBanking ? (
+        <div role="note" className="col-span-full rounded-lg bg-brand-tint/40 px-3 py-2 text-[14px]">
+          <p>
+            Bank, wallet and cash accounts are opened under Banking and cash. There they get their bank details, a code beside the account
+            they sit under, and a place in every Paid from and Received into list and in reconciliation. You come back here once it is saved.
+          </p>
+          <ToBanking name={name} canBanking={canBanking} />
+        </div>
+      ) : <>
+      <div>
+        <label className="field-label" htmlFor="code">Code</label>
+        <input className={`field num ${bad("code") ? "!border-bad" : ""}`} id="code" name="code" maxLength={20} placeholder="6150" required />
       </div>
       <KindField id="kind" from={parent} options={kinds[type] ?? []} value={kind} onChange={setKind} notes={kindNotes} invalid={bad("kind")} />
       <div>
@@ -156,10 +197,22 @@ export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base
         <CurrencyField id="currency" key={`c-${type}-${parentId}`} base={base} currencies={currencies} value={base} parent={parent}
           invalid={bad("currency")} error={state?.fields?.currency?.[0]} />
       )}
+      {bankLike && (
+        <div role="note" className="col-span-full rounded-lg bg-warn-tint px-3 py-2 text-[14px]">
+          <p className="font-semibold">This looks like a bank account: open it under Banking instead.</p>
+          <p className="mt-1">
+            Added here it would be an ordinary asset, left out of Paid from, Received into and reconciliation. If it is something else, add it
+            here as it is.
+          </p>
+          <ToBanking name={name} canBanking={canBanking} />
+        </div>
+      )}
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add account"}</button></div>
+      </>}
       <p className="col-span-full text-[13px] text-muted">
         A sub-account takes the type, kind and currency of the main account it sits under. Bank, wallet and cash accounts are opened
-        under Banking and cash; an account added under one of them is one of its kind.
+        under <Link href={canBanking ? bankingFormLink(name) : "/banking"} className="font-semibold text-brand hover:underline">Banking and cash</Link>;
+        an account added here under one of them is one of its kind, and needs the same permission.
       </p>
     </ActionForm>
   );
@@ -244,5 +297,48 @@ export function EditAccount({ account, accounts, kinds, kindNotes = {}, refused 
         </ActionForm>
       )}
     </div>
+  );
+}
+
+const MONEY_KINDS: Record<string, string> = { bank: "Bank account", mobile_money: "Mobile-money wallet", cash: "Cash box or petty cash" };
+
+/**
+ * "This is a bank, wallet or cash account", on the page of a General asset (136): it becomes a money account of the
+ * kind chosen, at the top of the chart or under an account of that kind in its currency, keeping its code and every
+ * entry. Then it is offered wherever money is paid from or into, reconciled, and takes bank details under Banking.
+ */
+export function MakeMoneyAccount({ account, banks, base }: { account: ChartAccount; banks: BankAccount[]; base?: string }) {
+  const [state, action, pending] = useActionState(makeMoneyAccount, undefined);
+  const [kind, setKind] = useState("bank");
+  const mine = account.currency ?? base;
+  // Main accounts of the kind chosen, in this account's currency; never Undeposited funds.
+  const parents = banks.filter((b) => b.kind === kind && b.is_active && b.id !== account.id && (!mine || b.currency === mine));
+  return (
+    <ActionForm action={action} state={state} pending={pending} draft={false} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] items-end gap-3">
+      <div className="col-span-full"><Message state={state} /></div>
+      <input type="hidden" name="id" value={account.id} />
+      <div>
+        <label className="field-label" htmlFor="money-kind">It is a</label>
+        <select className={`field ${state?.fields?.kind ? "!border-bad" : ""}`} id="money-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+          {Object.entries(MONEY_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="field-label" htmlFor="money-parent">Sub-account of</label>
+        <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id="money-parent" name="parent_id" defaultValue="" key={kind} aria-describedby="money-parent-hint">
+          <option value="">None (an account of its own)</option>
+          <AccountOptions accounts={parents} />
+        </select>
+        <p id="money-parent-hint" className="mt-1 text-[12px] text-muted">
+          {parents.length === 0 ? `No ${MONEY_KINDS[kind].toLowerCase()} in ${mine ?? "its currency"} to put it under.` : "Only accounts of this kind, in its currency."}
+        </p>
+      </div>
+      <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : `Make it a ${MONEY_KINDS[kind].toLowerCase()}`}</button></div>
+      <p className="col-span-full text-[13px] text-muted">
+        It keeps its code, its balance and every entry made on it, and its General sub-accounts become of its kind too. From then on it is
+        offered wherever money is paid from or into and can be reconciled; add its bank details under Banking and cash. This cannot be
+        undone, and it is recorded in the audit log.
+      </p>
+    </ActionForm>
   );
 }

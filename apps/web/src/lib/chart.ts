@@ -43,6 +43,34 @@ export function moveRefusal(account: Placed, parent: Placed): string | undefined
   return undefined;
 }
 
+/** The words, whole and in any case, that say an account is money in a bank, a wallet or a cash box (the API's BankLikeName holds the same). */
+export const BANK_WORDS = ["bank", "banks", "savings", "current account", "wallet", "petty cash", "cash box", "cash on hand", "cash in hand"];
+
+const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Whether a name looks like a bank, wallet or cash account: a bank or wallet of the country (the chart's bank_names),
+ * one of BANK_WORDS, or an account number (eight digits or more, perhaps in groups). The chart says so while a
+ * top-level General asset is being added, and offers Banking instead; nothing is refused because of it.
+ */
+export function looksLikeBankAccount(name: string, names: readonly string[] = []): boolean {
+  const n = name.trim();
+  if (!n) return false;
+  if (/(?<!\d)\d(?:[ -]?\d){7,}(?!\d)/.test(n)) return true;
+  return [...BANK_WORDS, ...names].some((w) => {
+    const word = w.trim();
+    return word !== "" && new RegExp(`(?<![\\p{L}\\p{N}])${escape(word)}(?![\\p{L}\\p{N}])`, "iu").test(n);
+  });
+}
+
+/** Banking's form for a new account, with what is known already, coming back to the chart after it is saved. */
+export function bankingFormLink(name?: string, kind?: string): string {
+  const q = new URLSearchParams({ tab: "new", from: "chart" });
+  if (name?.trim()) q.set("name", name.trim());
+  if (kind) q.set("kind", kind);
+  return `/banking?${q.toString()}`;
+}
+
 /** How many levels of sub-accounts sit below an account in the chart: 0 for none. */
 export function levelsBelow(id: string, accounts: { id: string; parent_id: string | null }[]): number {
   let level = [id];

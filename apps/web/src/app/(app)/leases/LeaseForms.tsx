@@ -7,6 +7,7 @@ import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { addLease, endLease, payLease } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { MoneyAccountSelect } from "@/components/QuickAdd";
 
 type Choice = { id: string; code: string; name: string; parent_id?: string | null };
 
@@ -91,10 +92,7 @@ export function PayLease({ id, banks, next }: { id: string; banks: Choice[]; nex
       <p className="text-[13px] text-muted">{next}</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
         <div><label className="field-label" htmlFor="pay-date">Paid on</label><DateInput className="field num" id="pay-date" name="date" max={today} defaultValue={today} required /></div>
-        <div>
-          <label className="field-label" htmlFor="pay-bank">Paid from</label>
-          <select className="field" id="pay-bank" name="bank_account_id" defaultValue="" required><option value="" disabled>Choose</option><AccountOptions accounts={banks} /></select>
-        </div>
+        <MoneyAccountSelect id="pay-bank" name="bank_account_id" label="Paid from" accounts={banks} placeholder="Choose" required />
       </div>
       <button type="submit" className="btn btn-primary self-start" disabled={pending}>{pending ? "Posting…" : "Post the payment"}</button>
     </ActionForm>

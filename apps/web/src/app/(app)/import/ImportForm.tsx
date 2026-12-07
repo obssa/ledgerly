@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import Link from "@/components/Link";
 import { useActionState } from "react";
 import { importSummary, type ImportKind } from "@/lib/imports";
 import { runImport } from "./actions";
@@ -26,6 +27,19 @@ export function ImportForm({ kind, example }: { kind: ImportKind; example: strin
             <thead><tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">Why, and where it goes</th></tr></thead>
             <tbody>{r.left_out.map((e) => <tr key={e.row}><td className="num">{e.row}</td><td>{e.name ?? ""}</td><td className="text-[13px]">{e.reason}</td></tr>)}</tbody>
           </table>
+        </div>
+      )}
+      {r && r.looks_like_bank && r.looks_like_bank.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <caption className="text-left text-[13px] font-semibold">These look like bank, wallet or cash accounts</caption>
+            <thead><tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">What to do</th></tr></thead>
+            <tbody>{r.looks_like_bank.map((e) => <tr key={e.row}><td className="num">{e.row}</td><td>{e.name}</td><td className="text-[13px]">{e.reason}</td></tr>)}</tbody>
+          </table>
+          <p className="mt-1 text-[13px] text-muted">
+            Take them out of the file and import them under <Link href="/import?kind=bank-accounts" className="font-semibold text-brand hover:underline">Bank and cash accounts</Link>,
+            or, once imported, open each one in the chart and choose &quot;This is a bank, wallet or cash account&quot;.
+          </p>
         </div>
       )}
       {r && r.errors.length > 0 && (

@@ -24,12 +24,14 @@
       { "heading": "Branch", "required": false, "type": "text", "note": "For a bank account" },
       { "heading": "Provider", "required": false, "type": "text", "note": "For mobile money, for example Telebirr or M-PESA" },
       { "heading": "Wallet number", "required": false, "type": "text", "note": "For mobile money: the wallet's phone number" },
-      { "heading": "Float", "required": false, "type": "amount", "note": "For a cash box kept at a fixed amount" }
+      { "heading": "Float", "required": false, "type": "amount", "note": "For a cash box kept at a fixed amount" },
+      { "heading": "Sub-account of", "required": false, "type": "text", "note": "For a sub-account, such as savings under the current account: its main account's name or code, above it in the file or open already" }
     ],
     "rows": [
-      ["Commercial Bank of Ethiopia current", "bank", "ETB", "Commercial Bank of Ethiopia", "1000123456789", "Bole", "", "", ""],
-      ["Telebirr wallet", "mobile money", "ETB", "", "", "", "Telebirr", "0911 000 000", ""],
-      ["Shop cash box", "cash", "ETB", "", "", "", "", "", "5000"]
+      ["Commercial Bank of Ethiopia current", "bank", "ETB", "Commercial Bank of Ethiopia", "1000123456789", "Bole", "", "", "", ""],
+      ["Telebirr wallet", "mobile money", "ETB", "", "", "", "Telebirr", "0911 000 000", "", ""],
+      ["Shop cash box", "cash", "ETB", "", "", "", "", "", "5000", ""],
+      ["Commercial Bank of Ethiopia savings", "bank", "ETB", "Commercial Bank of Ethiopia", "1000123456790", "Bole", "", "", "", "Commercial Bank of Ethiopia current"]
     ]
   },
   "customers": {

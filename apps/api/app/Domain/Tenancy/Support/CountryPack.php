@@ -53,6 +53,8 @@ final readonly class CountryPack
         public bool $localised = true,   // false = the default pack, for a country with no pack of its own
         public string $taxIdLabel = 'Tax ID',
         public array $fiscalYear = [],
+        /** Banks and mobile-money wallets of the country, by the names people write: a chart account so named is probably money in one. */
+        public array $bankNames = [],
     ) {
     }
 
@@ -93,6 +95,7 @@ final readonly class CountryPack
             localised: $localised,
             taxIdLabel: $pack['tax_id_label'] ?? 'Tax ID',
             fiscalYear: $pack['fiscal_year'] ?? [],
+            bankNames: array_values(array_filter($pack['bank_names'] ?? [], 'is_string')),
         );
         $instance->validate();
 

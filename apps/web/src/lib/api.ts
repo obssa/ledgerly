@@ -263,6 +263,8 @@ export interface BankAccount {
   top_up?: string | null;
   /** A sub-account's parent (a savings account under its current account). */
   parent_id?: string | null;
+  /** The code a new sub-account under it takes (1100: 11001), in the list. */
+  next_sub_code?: string | null;
   can?: { manage: boolean; transfer: boolean; deposit: boolean };
 }
 
@@ -553,6 +555,8 @@ export interface ChartAccount {
  * the main accounts no sub-account goes under (with why), and the accounts the user should look at.
  */
 export type ChartRules = {
+  /** The country's banks and wallets: a top-level General asset so named is offered to Banking. */
+  bank_names?: string[];
   kind_notes?: Record<string, string>;
   no_sub_accounts?: { id: string; reason: string }[];
   needs_attention?: { id: string; code: string; name: string; problem: string; fix: string }[];
@@ -2193,7 +2197,7 @@ export const ledgerly = {
   reverseJournal: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   chart: (archived: boolean, ctx: RequestOptions) =>
-    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
+    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
   addAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>("accounts", { ...ctx, method: "POST", body }),
   industryTemplates: (ctx: RequestOptions) => api<IndustryTemplates>("chart/industries", ctx),
   standardChart: (ctx: RequestOptions) => api<StandardChart>("chart/standard", ctx),
@@ -2201,6 +2205,9 @@ export const ledgerly = {
   addIndustryAccounts: (industry: string, ctx: RequestOptions) =>
     api<{ industry: string; added: { code: string; name: string }[] }>("chart/industry-accounts", { ...ctx, method: "POST", body: { industry } }),
   changeAccount: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>(`accounts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  /** 136: a General asset opened in the chart for money in a bank, wallet or cash box becomes one, with its entries (banking.manage). */
+  makeMoneyAccount: (id: string, body: { kind: string; parent_id?: string }, ctx: RequestOptions) =>
+    api<BankAccount>(`accounts/${encodeURIComponent(id)}/make-money-account`, { ...ctx, method: "POST", body }),
   openingBalances: (ctx: RequestOptions) => api<OpeningBalances>("opening-balances", ctx),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),
@@ -2409,7 +2416,7 @@ export const ledgerly = {
   bankPaymentFile: (q: { date?: string; account_id?: string; method: string; download?: boolean }, ctx: RequestOptions) =>
     api<BankPaymentFile>("payments-made/bank-file", { ...ctx, query: { method: q.method, ...(q.date ? { date: q.date } : {}), ...(q.account_id ? { account_id: q.account_id } : {}),
       ...(q.download ? { download: "1" } : {}) } }),
-  bankAccounts: (ctx: RequestOptions) => api<{ data: BankAccount[]; can: { manage: boolean; transfer: boolean; deposit: boolean } }>("bank-accounts", ctx),
+  bankAccounts: (ctx: RequestOptions) => api<{ data: BankAccount[]; next_codes?: Record<string, string | null>; can: { manage: boolean; transfer: boolean; deposit: boolean } }>("bank-accounts", ctx),
   bankAccount: (id: string, ctx: RequestOptions) => api<BankAccount>(`bank-accounts/${encodeURIComponent(id)}`, ctx),
   createBankAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>("bank-accounts", { ...ctx, method: "POST", body }),
   updateBankAccount: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>(`bank-accounts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),

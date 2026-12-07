@@ -8,7 +8,7 @@ import { DraftNotice, useFormDraft, useStateDraft } from "@/components/FormDraft
 import { useRouter } from "next/navigation";
 import { addressText } from "@/lib/address";
 import { Card } from "@/components/ui";
-import { ADD_NEW, AddAccount, AddContact, AddDimension, AddItem, DimensionSelect, withAccount, withDimension } from "@/components/QuickAdd";
+import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddDimension, AddItem, DimensionSelect, moneyLine, withAccount, withBank, withDimension } from "@/components/QuickAdd";
 import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
@@ -192,6 +192,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const custom = numbering?.allow_custom ?? true;
   const suggested = manual ? "" : numbering?.next_number ?? "";
   const [currency, setCurrency] = useState(draft?.currency ?? options.baseCurrency);
+  // Paid from / Received into, with any account opened here by "+ Add new" (Banking's form in a dialog). The list is
+  // left uncontrolled (the draft keeps its choice); a new account is chosen by drawing the list again with it chosen.
+  const [addedBanks, setAddedBanks] = useState<NonNullable<InvoiceOptions["moneyAccounts"]>>([]);
+  const [addingBank, setAddingBank] = useState(false);
+  const [paidFromPick, setPaidFromPick] = useState<{ key: number; id: string } | null>(null);
+  const paidFromBefore = useRef("");
+  const moneyAccounts = addedBanks.reduce(withBank, options.moneyAccounts ?? []);
+  const paidFromList = moneyAccounts.filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency));
   // Multicurrency: "1 USD = 155.25 ETB", filled with the company's rate for the date (the newest within a
   // week, as saving would take it) and changed if need be. A draft keeps the rate it was saved with.
   const foreign = currency !== options.baseCurrency;
@@ -654,8 +662,17 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                   : <Field name="reference" label="Till slip or transaction number" hint="Optional: the card or wallet transaction" invalid={bad("reference")} />}
                 <div>
                   <label className="field-label" htmlFor="paid_from_account_id">{kind === "expense" ? "Paid from" : "Received into"}</label>
-                  <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id" required>
-                    <AccountOptions accounts={(options.moneyAccounts ?? []).filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency))} all={options.accountsAbove} />
+                  <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id" required
+                    key={paidFromPick?.key ?? 0} defaultValue={paidFromPick?.id ?? paidFromList[0]?.id ?? ""}
+                    onFocus={(e) => { paidFromBefore.current = e.target.value; }}
+                    onChange={(e) => {
+                      if (e.target.value !== ADD_NEW) return;
+                      e.target.value = paidFromBefore.current;
+                      setAddingBank(true);
+                    }}>
+                    {paidFromList.length === 0 && <option value="">Choose an account</option>}
+                    {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
+                    <AccountOptions accounts={paidFromList} all={options.accountsAbove} />
                   </select>
                 </div>
                 <div>
@@ -1080,7 +1097,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                       <label className="field-label" htmlFor="deposit_account_id">Deposit received into</label>
                       <select className={`field ${bad("deposit_account_id") ? "!border-bad" : ""}`} id="deposit_account_id" name="deposit_account_id" defaultValue={draft?.deposit_account_id ?? ""}>
                         <option value="">Choose an account</option>
-                        <AccountOptions accounts={(options.moneyAccounts ?? []).filter((a) => (a.currency ?? options.baseCurrency) === currency)} all={options.accountsAbove} />
+                        <AccountOptions accounts={moneyAccounts.filter((a) => (a.currency ?? options.baseCurrency) === currency)} all={options.accountsAbove} />
                       </select>
                     </div>
                   )}
@@ -1112,7 +1129,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
           ) : (
             <div className="flex flex-wrap gap-2">
               {onTheSpot ? (
-                <button type="submit" className="btn btn-primary" disabled={pending || (options.moneyAccounts ?? []).length === 0}>
+                <button type="submit" className="btn btn-primary" disabled={pending || moneyAccounts.length === 0}>
                   {pending ? "Recording…" : kind === "expense" ? "Record expense" : "Record cash sale"}
                 </button>
               ) : revision ? (
@@ -1146,6 +1163,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
           )}
         </div>
       </div>
+      {addingBank && (
+        <AddBankAccount currency={currency} onClose={() => setAddingBank(false)}
+          onAdded={(b) => {
+            setAddedBanks((l) => withBank(l, moneyLine(b)));
+            setPaidFromPick((p) => ({ key: (p?.key ?? 0) + 1, id: b.id }));
+            setAddingBank(false);
+          }} />
+      )}
     </form>
   );
 }

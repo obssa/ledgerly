@@ -8,7 +8,7 @@ export const IMPORT_KINDS = {
   },
   "bank-accounts": {
     label: "Bank and cash accounts",
-    required: "Name and Kind (bank, cash or mobile money) are required. Accounts already open are skipped; their balances come from the opening balances.",
+    required: "Name and Kind (bank, cash or mobile money) are required. A sub-account names its main account under Sub-account of, listed above it or open already, and takes the code beside it. Accounts already open are skipped; their balances come from the opening balances.",
   },
   customers: { label: "Customers" },
   suppliers: { label: "Suppliers" },
@@ -98,6 +98,8 @@ export interface ImportResult {
   skipped?: string[];
   /** 096: rows of another program's chart that belong elsewhere here (a bank, the receivable), with where. */
   left_out?: { row: number; name: string | null; reason: string }[];
+  /** Chart rows that look like a bank, wallet or cash account (a top-level General asset with a bank's name): added, and listed with what to do. */
+  looks_like_bank?: { row: number; name: string; reason: string }[];
 }
 
 /** What the result says, in a sentence. */
@@ -125,6 +127,7 @@ export function importSummary(r: ImportResult): string {
   const where = r.kind === "bank-accounts" ? "already open" : "already in the chart";
   const skipped = r.skipped && r.skipped.length > 0 ? ` ${r.skipped.length} ${where}, left as they are (${r.skipped.join(", ")}).` : "";
   const left = r.left_out && r.left_out.length > 0 ? ` ${r.left_out.length} left out: they belong elsewhere here (listed below).` : "";
+  const banks = r.looks_like_bank?.length ? ` ${r.looks_like_bank.length === 1 ? "1 looks" : `${r.looks_like_bank.length} look`} like a bank, wallet or cash account (listed below).` : "";
   const fine = r.left_out?.length ? `All ${r.rows - r.left_out.length} rows to add are fine.` : `All ${r.rows} rows are fine.`;
-  return (r.checked ? `${fine} Import them to add the ${what}.` : `${r.added} ${what} added.`) + skipped + left;
+  return (r.checked ? `${fine} Import them to add the ${what}.` : `${r.added} ${what} added.`) + skipped + left + banks;
 }

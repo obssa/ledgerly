@@ -172,27 +172,46 @@ export async function quickAddDimension(kind: DimensionKind, form: FormData): Pr
   }
 }
 
-/** A bank, wallet or cash account added from a deposit's list: the account, the kind, and (when chosen) the one it sits under. */
-export type BankAccountOption = { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string };
+/**
+ * A bank, wallet or cash account added from a "+ Add new" (a deposit, a payment's Paid from or Received into): the account,
+ * the kind, the one it sits under (when chosen), and its currency (null: the company's).
+ */
+export type BankAccountOption = { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string; currency?: string | null };
+
+/** Where a new bank account can go: the company's active money accounts (never Undeposited funds), with the code a sub-account under each takes, and the currencies in use. */
+export type BankPlaces = { banks: (BankAccountOption & { next_sub_code?: string | null })[]; nextCodes: Record<string, string | null>; base: string; currencies: string[] };
+
+export async function bankAccountPlaces(): Promise<BankPlaces> {
+  const ctx = await context();
+  const [list, currencies] = await Promise.all([ledgerly.bankAccounts(ctx), ledgerly.currencies(ctx)]);
+  const base = currencies.base_currency;
+  const banks = list.data.filter((b): b is typeof b & { kind: BankAccountOption["kind"] } => b.kind !== "undeposited_funds" && b.is_active)
+    .map((b) => ({ id: b.id, code: b.code, name: b.name, kind: b.kind, parent_id: b.parent_id ?? null, balance: b.balance,
+      currency: b.currency === base ? null : b.currency, next_sub_code: b.next_sub_code ?? null }));
+  return { banks, nextCodes: list.next_codes ?? {}, base, currencies: currencies.data.filter((c) => c.is_enabled && c.currency !== base).map((c) => c.currency) };
+}
 
 /**
- * A new bank, wallet or cash account, from the account list of a deposit, in the company's currency; a sub-account when
- * "Sub-account of" is chosen (the API checks the parent is of the same kind). The API checks who may open one
- * (banking.manage) and records it.
+ * A new bank, wallet or cash account from a "+ Add new": its kind and details, its currency (the company's unless
+ * chosen), and a sub-account when "Sub-account of" is chosen (the API checks the parent is of the same kind and
+ * currency, and gives it the code beside its main account). The API checks who may open one (banking.manage) and
+ * records it, as Banking does.
  */
 export async function quickAddBankAccount(form: FormData): Promise<Added<BankAccountOption>> {
   const ctx = await context();
   const kind = text(form, "kind");
   if (kind !== "bank" && kind !== "mobile_money" && kind !== "cash") return { error: "Choose the kind of account.", fields: { kind: ["Choose the kind of account."] } };
   const details: Record<string, string> = {};
-  for (const d of ["bank_name", "account_number"] as const) {
+  for (const d of ["bank_name", "account_number", "provider", "wallet_number"] as const) {
     const v = text(form, d);
     if (v) details[d] = v;
   }
+  const currency = text(form, "currency");
   try {
     const a = await ledgerly.createBankAccount({ name: text(form, "name") ?? "", kind, ...(text(form, "parent_id") ? { parent_id: text(form, "parent_id") } : {}),
-      ...(Object.keys(details).length ? { bank_details: details } : {}) }, ctx);
-    return { added: { id: a.id, code: a.code, name: a.name, kind, parent_id: a.parent_id ?? null, balance: a.balance } };
+      ...(currency ? { currency } : {}), ...(Object.keys(details).length ? { bank_details: details } : {}) }, ctx);
+    const base = text(form, "base");
+    return { added: { id: a.id, code: a.code, name: a.name, kind, parent_id: a.parent_id ?? null, balance: a.balance, currency: base && a.currency === base ? null : a.currency } };
   } catch (error) {
     const refused = refusal(error, "bank accounts");
     // The API names the details by their place in bank_details; the dialog's fields are named without it.

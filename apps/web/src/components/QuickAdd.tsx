@@ -6,7 +6,7 @@ import { dialOf } from "@/lib/countries";
 import Link from "@/components/Link";
 import { useEffect, useId, useRef, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { accountPlaces, quickAddAccount, quickAddBankAccount, quickAddContact, quickAddDimension, quickAddItem, type AccountPlaces, type Added, type BankAccountOption } from "@/app/(app)/quick-add-actions";
+import { accountPlaces, bankAccountPlaces, quickAddAccount, quickAddBankAccount, quickAddContact, quickAddDimension, quickAddItem, type AccountPlaces, type Added, type BankAccountOption, type BankPlaces } from "@/app/(app)/quick-add-actions";
 import type { DimensionKind, DimensionOption } from "@/lib/dimensions";
 import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
@@ -355,53 +355,128 @@ export function DimensionSelect({ id, name, kind, options, defaultValue = "", ca
 const BANK_KINDS = { bank: "Bank account", mobile_money: "Mobile-money wallet", cash: "Cash box or petty cash" } as const;
 
 /**
- * A new bank, wallet or cash account, the "+ Add new" in a deposit's account list: its name, its kind and, when it sits
- * under another (a savings account under the current account), that account. In the company's currency.
+ * A new bank, wallet or cash account, the "+ Add new" in a list of accounts money is paid from or into (a deposit, a
+ * payment, an expense, a cash sale, a refund, a lease or tax payment): its name, kind and details, its currency, and,
+ * when it sits under another (a savings account under the current account), that account; it then takes that account's
+ * currency and the code beside it. Banking's own form, in a dialog: the same API call, permission and audit record.
+ *
+ * `currency` is the one it starts in (a payment's); `lockCurrency` keeps it there, for a list that takes no other.
  */
-export function AddBankAccount({ banks, onAdded, onClose }: {
-  banks: BankAccountOption[]; onAdded: (account: BankAccountOption) => void; onClose: () => void;
+export function AddBankAccount({ banks: given, currency: first, lockCurrency = false, onAdded, onClose }: {
+  banks?: BankAccountOption[]; currency?: string; lockCurrency?: boolean; onAdded: (account: BankAccountOption) => void; onClose: () => void;
 }) {
   const [state, setState] = useState<Added<BankAccountOption>>();
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<keyof typeof BANK_KINDS>("bank");
-  const [sub, setSub] = useState(false);
+  const [parentId, setParentId] = useState("");
+  const [places, setPlaces] = useState<BankPlaces | null>(null);
   const id = useId();
-  const parents = banks.filter((b) => b.kind === kind);
+  useEffect(() => {
+    let live = true;
+    bankAccountPlaces().then((p) => { if (live) setPlaces(p); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  const base = places?.base;
+  const [currency, setCurrency] = useState(first ?? "");
+  const chosenCurrency = currency || base || "";
+  const banks = places?.banks ?? given ?? [];
+  const held = (b: BankAccountOption) => b.currency ?? base;
+  // Main accounts of the kind, in the currency it must be kept in (when it is fixed).
+  const parents = banks.filter((b) => b.kind === kind && (!lockCurrency || !chosenCurrency || held(b) === chosenCurrency));
+  const parent = parents.find((b) => b.id === parentId);
+  const code = parent ? places?.banks.find((b) => b.id === parent.id)?.next_sub_code : places?.nextCodes[kind];
+  const currencies = base ? [base, ...(places?.currencies ?? [])] : [];
   return (
-    <QuickDialog title="New bank account" intro="Added to your bank and cash accounts and chosen here." submit="Save account" pending={pending} state={state} onClose={onClose}
-      more={<Link href="/banking?tab=new" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">Full details ↗</Link>}
+    <QuickDialog title="New bank, wallet or cash account" intro="Added to Banking and cash and chosen here." submit="Save account" pending={pending} state={state} onClose={onClose}
+      more={<Link href="/banking?tab=new" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">Banking and cash ↗</Link>}
       onSave={(form) => start(async () => {
         const result = await quickAddBankAccount(form);
         if (result.added) onAdded(result.added);
         else setState(result);
       })}>
+      {base && <input type="hidden" name="base" value={base} />}
       <Text id={`${id}-name`} name="name" label="Account name" state={state} wide required maxLength={120} placeholder="CBE Bole current account" />
       <div>
         <label className="field-label" htmlFor={`${id}-kind`}>Kind</label>
         <select className={`field ${state?.fields?.kind ? "!border-bad" : ""}`} id={`${id}-kind`} name="kind" value={kind} required
-          onChange={(e) => setKind(e.target.value as keyof typeof BANK_KINDS)}>
+          onChange={(e) => { setKind(e.target.value as keyof typeof BANK_KINDS); setParentId(""); }}>
           {Object.entries(BANK_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
       {kind === "bank" && <Text id={`${id}-bank`} name="bank_name" label="Bank" state={state} maxLength={100} placeholder="Commercial Bank of Ethiopia" />}
       {kind === "bank" && <Text id={`${id}-number`} name="account_number" label="Account number" state={state} maxLength={40} inputMode="numeric" />}
-      <div className="col-span-full">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" checked={sub} disabled={parents.length === 0} onChange={(e) => setSub(e.target.checked)} />
-          Is a sub-account
-        </label>
-        {parents.length === 0 && <p className="mt-1 text-[12px] text-muted">No {BANK_KINDS[kind].toLowerCase()} to put it under yet.</p>}
+      {kind === "mobile_money" && <Text id={`${id}-provider`} name="provider" label="Wallet provider" state={state} maxLength={40} placeholder="telebirr" />}
+      {kind === "mobile_money" && <Text id={`${id}-wallet`} name="wallet_number" label="Wallet number" state={state} maxLength={30} type="tel" />}
+      <div>
+        <label className="field-label" htmlFor={`${id}-parent`}>Sub-account of</label>
+        <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" value={parentId}
+          onChange={(e) => setParentId(e.target.value)}>
+          <option value="">None (an account of its own)</option>
+          <AccountOptions accounts={parents} />
+        </select>
+        {state?.fields?.parent_id ? <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>
+          : parents.length === 0 ? <p className="mt-1 text-[12px] text-muted">No {BANK_KINDS[kind].toLowerCase()} to put it under yet.</p> : null}
       </div>
-      {sub && parents.length > 0 && (
-        <div className="col-span-full">
-          <label className="field-label" htmlFor={`${id}-parent`}>Sub-account of</label>
-          <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" required defaultValue="">
-            <option value="" disabled>Choose the account it sits under</option>
-            <AccountOptions accounts={parents} />
-          </select>
-          {state?.fields?.parent_id && <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>}
+      {currencies.length > 0 && (
+        <div>
+          <label className="field-label" htmlFor={`${id}-currency`}>Currency</label>
+          {parent || lockCurrency || currencies.length === 1 ? (
+            <>
+              <input type="hidden" name="currency" value={parent ? held(parent) ?? chosenCurrency : chosenCurrency} />
+              <input className="field" id={`${id}-currency`} value={parent ? `${held(parent) ?? chosenCurrency} (as ${parent.name})` : chosenCurrency} readOnly />
+            </>
+          ) : (
+            <select className={`field ${state?.fields?.currency ? "!border-bad" : ""}`} id={`${id}-currency`} name="currency" value={chosenCurrency}
+              onChange={(e) => setCurrency(e.target.value)}>
+              {currencies.map((c) => <option key={c} value={c}>{c === base ? `${c} (the company's currency)` : c}</option>)}
+            </select>
+          )}
+          {state?.fields?.currency && <p className="mt-1 text-[12px] text-bad">{state.fields.currency[0]}</p>}
         </div>
       )}
+      {code !== undefined && (
+        <p className="col-span-full text-[13px] text-muted">
+          {code ? <>It takes code <span className="num font-semibold text-ink">{code}</span>{parent ? `, beside ${parent.code} ${parent.name}` : ""}.</> : "No free code is left for it: re-code an account in the chart first."}
+        </p>
+      )}
     </QuickDialog>
+  );
+}
+
+/** A money account added to a list, in code order. */
+export const withBank = <T extends { id: string; code: string }>(list: T[], added: T) =>
+  [...list.filter((a) => a.id !== added.id), added].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+
+/** A money account added by "+ Add new", as a Paid from or Received into list holds it (its currency null: the company's). */
+export const moneyLine = (b: BankAccountOption) => ({ id: b.id, code: b.code, name: b.name, parent_id: b.parent_id, currency: b.currency ?? null });
+
+/**
+ * A Paid from or Received into list with "+ Add new" at its top, for a short form that sends the field as it stands:
+ * the account opened in the dialog joins the list and is chosen.
+ */
+export function MoneyAccountSelect({ id, name, label, accounts, placeholder, required, currency, className }: {
+  id: string; name: string; label: string; accounts: NamedAccount[]; placeholder?: string; required?: boolean; currency?: string; className?: string;
+}) {
+  const [list, setList] = useState(accounts);
+  const [value, setValue] = useState("");
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className={className}>
+      <label className="field-label" htmlFor={id}>{label}</label>
+      <select className="field" id={id} name={name} value={value} required={required}
+        onChange={(e) => (e.target.value === ADD_NEW ? setAdding(true) : setValue(e.target.value))}>
+        <option value="" disabled={required}>{placeholder ?? "Choose an account"}</option>
+        <option value={ADD_NEW}>+ Add new</option>
+        <AccountOptions accounts={list} />
+      </select>
+      {adding && (
+        <AddBankAccount currency={currency} onClose={() => setAdding(false)}
+          onAdded={(b) => {
+            setList((l) => withBank(l, moneyLine(b)));
+            setValue(b.id);
+            setAdding(false);
+          }} />
+      )}
+    </div>
   );
 }
