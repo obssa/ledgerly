@@ -136,7 +136,10 @@ export function AddAccount({ accounts, kinds, base, currencies = [] }: {
   );
 }
 
-/** Change an account: name, code, kind, where it sits and its currency; archive it when it holds nothing. */
+/**
+ * Change an account: name, code, kind, where it sits and its currency; archive it when it holds nothing. Under a bank,
+ * wallet or cash account the kind is that account's, shown and not chosen: saving makes the account one of its kind.
+ */
 export function EditAccount({ account, accounts, kinds, base, currencies = [] }: {
   account: ChartAccount; accounts: ChartAccount[]; kinds: Record<string, string[]>; base?: string; currencies?: string[];
 }) {
@@ -150,6 +153,9 @@ export function EditAccount({ account, accounts, kinds, base, currencies = [] }:
     && (!base || (a.currency ?? base) === mine));
   const children = accounts.some((a) => a.parent_id === account.id);
   const parent = accounts.find((a) => a.id === account.parent_id);
+  const [parentId, setParentId] = useState(account.parent_id ?? "");
+  const chosen = accounts.find((a) => a.id === parentId);
+  const moneyParent = !account.is_system && chosen?.is_money && chosen.kind ? chosen : undefined;
   const showCurrency = Boolean(base) && CAN_BE_FOREIGN.includes(account.type) && (currencies.some((c) => c !== base) || mine !== base);
   const locked = account.is_money ? "Set when the account was opened under Banking and cash."
     : account.is_system ? `A system account: kept in ${base}.`
@@ -169,7 +175,12 @@ export function EditAccount({ account, accounts, kinds, base, currencies = [] }:
           <label className="field-label" htmlFor="name">Name</label>
           <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} defaultValue={account.name} required />
         </div>
-        {!account.is_system && !account.is_money && (
+        {moneyParent ? (
+          <div>
+            <span className="field-label">Kind</span>
+            <p className="py-2 text-[14px]">{KIND_LABELS[moneyParent.kind ?? ""] ?? moneyParent.kind}, as {moneyParent.name}</p>
+          </div>
+        ) : !account.is_system && !account.is_money && (
           <div>
             <label className="field-label" htmlFor="kind">Kind</label>
             <select className={`field ${bad("kind") ? "!border-bad" : ""}`} id="kind" name="kind" defaultValue={account.kind ?? ""}>
@@ -180,7 +191,7 @@ export function EditAccount({ account, accounts, kinds, base, currencies = [] }:
         )}
         <div>
           <label className="field-label" htmlFor="parent_id">Under</label>
-          <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" defaultValue={account.parent_id ?? ""}>
+          <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId} onChange={(e) => setParentId(e.target.value)}>
             <option value="">Top level</option>
             {/* This account is not offered, but still heads its own sub-accounts. */}
             <AccountOptions accounts={parents} all={accounts} />

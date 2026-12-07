@@ -44,7 +44,9 @@ opens the list of deposits.
 3. Choose the **Kind**: **Bank account**, **Mobile-money wallet** or **Cash box or petty cash**.
 4. To put it under another account of the same kind (a savings account under its current account, a till under the
    shop's cash), choose it in **Sub-account of**. A sub-account takes that account's currency. In every list of bank
-   and cash accounts (here, deposits, payments, transfers) it shows under its account, a step in.
+   and cash accounts (here, deposits, payments, transfers) it shows under its account, a step in. An account you
+   already keep in the chart of accounts with no kind can be moved under a bank account too, with its entries: see
+   [Chart of accounts](guide:accounting/chart-of-accounts).
 5. Otherwise choose the **Currency**. It cannot be changed later.
 6. For a bank account, fill in **Bank**, **Account number** and **Branch**.
 7. For a wallet, fill in **Wallet provider** (for example telebirr, M-PESA or CBE Birr) and **Wallet number**.

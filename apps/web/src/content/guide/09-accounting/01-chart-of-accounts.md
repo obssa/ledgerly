@@ -58,8 +58,7 @@ You need to be an accountant, owner or admin.
 
 An account added **Under** a bank, wallet or cash account is one of that kind: a savings account under the current
 account is a bank account, listed with the banks, paid into, deposited into and reconciled like them. The **Kind**
-field shows the kind it takes. An account that already has entries keeps its kind, so it cannot be moved under a bank
-account: open a new sub-account under the bank account instead and move the balance across with a transfer.
+field shows the kind it takes.
 
 > [!NOTE]
 > Bank, wallet and cash accounts are not added here: open them under **Banking › Bank and cash**, where they get their
@@ -98,6 +97,22 @@ Income, expense and equity accounts are always in your company's currency. Bank,
 currency when they are opened under Banking.
 
 Everything already posted to the account stays on it: renaming or re-coding changes how it is shown, not what it holds.
+
+### Move an account under a bank, wallet or cash account
+
+An account under a bank, wallet or cash account is one of that kind, whether it has entries or not. When you choose a
+bank account in **Under**, the **Kind** field shows the kind the account takes, such as "Bank, as Bank accounts", and
+saving makes it a bank account. From then on it is listed with the banks: you can pay from it, pay into it, deposit
+into it, transfer and reconcile, and its entries and balance stay as they were.
+
+- A **General** account (one with no kind) moves under a bank account with its entries. If you kept each of your bank
+  accounts as a General account under one main bank account, they are bank accounts now.
+- An account of another kind, such as a prepayment or a fixed asset, moves only while it has no entries. Once it has
+  entries its kind stays, because the kind says what those entries were. Open a new account under the bank account
+  instead and move the balance across with a transfer.
+- An account with sub-accounts of its own does not move under a bank account: move its sub-accounts first.
+- The account must be in the bank account's currency.
+- A bank, wallet or cash account that has entries stays one. It does not go back to General.
 The change is recorded in the audit log.
 
 ## System accounts
