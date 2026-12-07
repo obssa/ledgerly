@@ -74,6 +74,8 @@ const KIND = {
 /** What the form needs from a saved document to edit it: an invoice draft, or a quote or sales order. */
 type Draft = Pick<InvoiceDetail, "id" | "contact" | "issue_date" | "due_date" | "payment_terms_id" | "tax_mode" | "class_id" | "location_id" | "custom_fields" | "billing_address" | "shipping_address" | "email_to" | "email_cc" | "email_bcc" | "ship_via" | "ship_date" | "tracking_number" | "message_on_statement" | "discount_type" | "discount_value" | "deposit_amount" | "deposit_account_id" | "currency" | "fx_rate" | "prices_include_tax" | "salesperson_id"
   | "warehouse_id" | "number" | "notes" | "lines" | "lock_version"> & { status: string; reference?: string | null;
+  /** A draft expense or cash sale (E1): the money account and how it was paid. */
+  paid_from_account_id?: string | null; payment_method?: string | null;
   /** A requisition's own: what it is for, and when it is needed (132). */
   purpose?: string | null; needed_by?: string | null };
 
@@ -658,12 +660,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
             {onTheSpot && (
               <>
                 {kind === "expense"
-                  ? <Field name="reference" label="Receipt number" hint="As printed on the receipt" invalid={bad("reference")} />
-                  : <Field name="reference" label="Till slip or transaction number" hint="Optional: the card or wallet transaction" invalid={bad("reference")} />}
+                  ? <Field name="reference" label="Receipt number" hint="As printed on the receipt" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />
+                  : <Field name="reference" label="Till slip or transaction number" hint="Optional: the card or wallet transaction" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
                 <div>
                   <label className="field-label" htmlFor="paid_from_account_id">{kind === "expense" ? "Paid from" : "Received into"}</label>
                   <select className={`field ${bad("paid_from_account_id") ? "!border-bad" : ""}`} id="paid_from_account_id" name="paid_from_account_id" required
-                    key={paidFromPick?.key ?? 0} defaultValue={paidFromPick?.id ?? paidFromList[0]?.id ?? ""}
+                    key={paidFromPick?.key ?? 0} defaultValue={paidFromPick?.id ?? draft?.paid_from_account_id ?? paidFromList[0]?.id ?? ""}
                     onFocus={(e) => { paidFromBefore.current = e.target.value; }}
                     onChange={(e) => {
                       if (e.target.value !== ADD_NEW) return;
@@ -677,7 +679,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 </div>
                 <div>
                   <label className="field-label" htmlFor="payment_method">{kind === "expense" ? "Paid by" : "Paid by the customer"}</label>
-                  <select className="field" id="payment_method" name="payment_method" defaultValue="cash" required>
+                  <select className="field" id="payment_method" name="payment_method" defaultValue={draft?.payment_method ?? "cash"} required>
                     {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
@@ -1042,8 +1044,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                   {kind === "invoice"
                     ? "Where e-invoicing applies, posting also queues it for the tax authority."
                     : kind === "sales_receipt"
-                      ? "Recorded and posted at once: the money is already in. Stock products leave at their cost."
-                      : "VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost."}
+                      ? "Posted, it records money already in, and stock products leave at their cost. A draft posts nothing until it is posted."
+                      : `VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost.${kind === "expense" ? " A draft posts nothing until it is posted." : ""}`}
                 </p>
               </div>
             </details>
@@ -1129,9 +1131,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
           ) : (
             <div className="flex flex-wrap gap-2">
               {onTheSpot ? (
-                <button type="submit" className="btn btn-primary" disabled={pending || moneyAccounts.length === 0}>
-                  {pending ? "Recording…" : kind === "expense" ? "Record expense" : "Record cash sale"}
-                </button>
+                <>
+                  {/* E1: kept unposted to finish later, or saved and posted at once (the money has already moved). */}
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || moneyAccounts.length === 0}>Save draft</button>
+                  <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending || moneyAccounts.length === 0}>
+                    {pending ? "Saving…" : "Save and post"}
+                  </button>
+                </>
               ) : revision ? (
                 <button type="submit" name="intent" value="draft" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
               ) : correcting ? (

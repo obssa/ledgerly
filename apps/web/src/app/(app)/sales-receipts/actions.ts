@@ -8,8 +8,8 @@ import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 
 /*
- * Server Functions behind the cash sale screens (070). The API decides who may record one (invoices.create and
- * payments.receive) and void it (transactions.edit), and recalculates every amount.
+ * Server Functions behind the cash sale screens (070). The API decides who may record one, or change and post a draft
+ * (invoices.create and payments.receive), and void it (transactions.edit), and recalculates every amount.
  */
 
 async function context(): Promise<{ token: string; companyId: string }> {
@@ -22,22 +22,46 @@ async function context(): Promise<{ token: string; companyId: string }> {
 function refusal(error: unknown): FormState {
   if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
   if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot do this." };
+  if (error instanceof ApiError && error.status === 409) {
+    return { error: "Someone else changed this cash sale after you opened it. Open it again to see their changes, then make yours." };
+  }
   if (error instanceof ApiError && error.status === 422 && (error.body as { type?: string } | null)?.type) {
     return { error: (error.body as { message?: string }).message ?? "Not possible right now." };
   }
   return formStateFromError(error);
 }
 
-/** Records and posts the cash sale at once: the money is already in. */
+/**
+ * Records and posts the cash sale at once (the money is already in), or keeps it as a draft (Save draft, E1). The draft
+ * being changed (id, with the version it was read at) is saved, and posted too with Save and post.
+ */
 export async function createSalesReceipt(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
+  const existing = text(form, "id");
+  const intent = form.get("intent") === "draft" ? "draft" : "post";
   let id: string;
   try {
-    id = (await ledgerly.createSalesReceipt(invoiceBody(form), ctx)).id;
+    const body = { ...invoiceBody(form), intent };
+    const version = Number(text(form, "lock_version"));
+    id = existing
+      ? (await ledgerly.updateSalesReceipt(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id
+      : (await ledgerly.createSalesReceipt(body, ctx)).id;
   } catch (error) {
     return refusal(error);
   }
   redirect(`/sales-receipts/${encodeURIComponent(id)}`);
+}
+
+/** A draft posted from its page: the entry (and any goods out) is made as recording it would have, under its number. */
+export async function postSalesReceipt(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    await ledgerly.postSalesReceipt(text(form, "id") ?? "", ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: "Posted. The money received now shows in the books." };
 }
 
 export async function voidSalesReceipt(_: FormState | undefined, form: FormData): Promise<FormState> {
