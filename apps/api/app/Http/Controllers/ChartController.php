@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  * Module 6, the chart of accounts: every account with its balance, in code order under its parent. Accountants add
  * accounts, rename and re-code them, group them under a parent and archive the empty ones. System accounts (the ones the
  * posting code uses) stay; bank, wallet and cash accounts are opened under Banking; receivables, payables and stock are
- * kept by their documents. The database checks these rules again (026, 031).
+ * kept by their documents. The database checks these rules again (026, 031, 133, 134).
  */
 final class ChartController extends Controller
 {
@@ -310,9 +310,11 @@ final class ChartController extends Controller
     }
 
     /**
-     * Where an account sits decides whether it is a money account (133): under a bank, wallet or cash account it takes
-     * that kind, which an account can only do while it has no entries (026) and no sub-accounts of its own; a money
-     * account sits at the top or under one of its own kind. Sets `kind` in $data when the account takes its parent's.
+     * Where an account sits decides whether it is a money account (133, 134): under a bank, wallet or cash account it
+     * takes that kind. An account with no kind (General) does so with entries or without; one of another kind only
+     * while it has no entries (026); never a system account or one with sub-accounts of its own. An account with no
+     * kind already under a money account takes the kind when it is saved. A money account sits at the top or under one
+     * of its own kind. Sets `kind` in $data when the account takes its parent's.
      *
      * @param array<string, mixed> $data
      */
@@ -324,6 +326,12 @@ final class ChartController extends Controller
             throw ValidationException::withMessages(['kind' => ["{$account->name} sits under {$parent->name}: it is a " . self::moneyWord($parent->subtype) . ' account, as that one is.']]);
         }
         if (! $moving) {
+            // Left with no kind under a money account by an earlier chart: it is one of that kind, said when saved.
+            if ($toMoney && $account->subtype === null && $account->system_key === null
+                && ! Account::query()->where('parent_id', $account->getKey())->exists()) {
+                $data['kind'] = $parent->subtype;
+            }
+
             return;
         }
         if ($money && ! ($toMoney && $parent->subtype === $account->subtype) && $parent !== null) {
@@ -336,7 +344,8 @@ final class ChartController extends Controller
         if ($account->system_key !== null) {
             throw ValidationException::withMessages(['parent_id' => ["{$account->name} is a system account: it cannot become a {$word} account under {$parent->name}."]]);
         }
-        if (DB::table('journal_lines')->where(['company_id' => $this->current->id(), 'account_id' => $account->getKey()])->exists()) {
+        // An account with no kind follows the bank with its entries (134); a kind with a meaning stays once it has any.
+        if ($account->subtype !== null && DB::table('journal_lines')->where(['company_id' => $this->current->id(), 'account_id' => $account->getKey()])->exists()) {
             throw ValidationException::withMessages(['parent_id' => ["{$account->name} has entries, so it cannot become a {$word} account under {$parent->name}. Open a new account under {$parent->name} from Banking and cash, and move the balance across with a transfer."]]);
         }
         if (Account::query()->where('parent_id', $account->getKey())->exists()) {
