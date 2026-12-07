@@ -12,6 +12,8 @@ import { reconciliationBody } from "@/lib/reconcile";
 import { pdfStatementFrom } from "@/lib/pdfRead";
 import { spreadsheetFrom } from "@/lib/xlsxRead";
 import { statementFrom } from "@/lib/statements";
+import { draftStep } from "@/lib/draftStep";
+import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
 
 /* Server Functions behind banking. The API checks who may open accounts (banking.manage), transfer and deposit. */
 
@@ -69,18 +71,28 @@ export async function saveBankAccount(_: FormState | undefined, form: FormData):
   return { notice: "Saved." };
 }
 
+/**
+ * A transfer posted; or kept as a draft (Save draft, E2), the same body as its payload; or a reopened draft posted, which
+ * then opens the entry it made.
+ */
 export async function transferMoney(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
+  const body = { from_account_id: text(form, "from_account_id") ?? "", to_account_id: text(form, "to_account_id") ?? "",
+    date: text(form, "date") ?? "", amount: amount(text(form, "amount")), ...(amount(text(form, "fee")) ? { fee: amount(text(form, "fee")) } : {}),
+    ...(amount(text(form, "amount_received")) ? { amount_received: amount(text(form, "amount_received")) } : {}),
+    ...(amount(text(form, "fx_rate")) ? { fx_rate: amount(text(form, "fx_rate")) } : {}),
+    ...(amount(text(form, "fx_rate_to")) ? { fx_rate_to: amount(text(form, "fx_rate_to")) } : {}),
+    ...(text(form, "memo") ? { memo: text(form, "memo") } : {}) };
+  let to: string | null = null;
   try {
-    await ledgerly.transferMoney({ from_account_id: text(form, "from_account_id") ?? "", to_account_id: text(form, "to_account_id") ?? "",
-      date: text(form, "date") ?? "", amount: amount(text(form, "amount")), ...(amount(text(form, "fee")) ? { fee: amount(text(form, "fee")) } : {}),
-      ...(amount(text(form, "amount_received")) ? { amount_received: amount(text(form, "amount_received")) } : {}),
-      ...(amount(text(form, "fx_rate")) ? { fx_rate: amount(text(form, "fx_rate")) } : {}),
-      ...(amount(text(form, "fx_rate_to")) ? { fx_rate_to: amount(text(form, "fx_rate_to")) } : {}),
-      ...(text(form, "memo") ? { memo: text(form, "memo") } : {}) }, ctx);
+    const step = await draftStep("transfer", form, body, ctx);
+    if (step && "saved" in step) to = savedDraftHref("transfer");
+    else if (step) to = postedHref(step.posted);
+    else await ledgerly.transferMoney(body, ctx);
   } catch (error) {
     return refusal(error);
   }
+  if (to) redirect(to);
   refresh();
   return { notice: "Transferred and posted." };
 }

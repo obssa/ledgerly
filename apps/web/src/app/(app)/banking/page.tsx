@@ -1,7 +1,8 @@
 import Link from "@/components/Link";
 import { Card, PageTabs, PageTitle } from "@/components/ui";
 import { pickTab, type PageTab } from "@/lib/tabs";
-import { getBankAccounts, getCurrencies } from "@/lib/data";
+import { getBankAccounts, getCurrencies, getTransactionDraft, getTransactionDrafts } from "@/lib/data";
+import { TransactionDrafts } from "@/components/TransactionDrafts";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
 import { parse, toString } from "@/lib/decimal";
@@ -20,7 +21,8 @@ type Tab = "accounts" | "transfer" | "new";
  */
 export default async function BankingPage({ searchParams }: PageProps<"/banking">) {
   const q = await searchParams;
-  const [{ data, can, demo, next_codes: nextCodes }, currencies] = await Promise.all([getBankAccounts(), getCurrencies()]);
+  const [{ data, can, demo, next_codes: nextCodes }, currencies, drafts, draft] = await Promise.all([getBankAccounts(), getCurrencies(),
+    getTransactionDrafts("transfer"), typeof q.draft === "string" ? getTransactionDraft(q.draft) : null]);
   const money = data.filter((a) => a.kind !== "undeposited_funds");
   const sameCurrency = money.filter((a) => a.currency === currencies.base_currency);
   // Accounts in more than one currency: each also in the company's currency, and the total held (home-currency balance).
@@ -30,7 +32,7 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
   const canDeposit = !demo && can.deposit && sameCurrency.some((a) => a.kind !== "undeposited_funds");
   const tabs: PageTab<Tab>[] = [
     { key: "accounts", label: "Accounts", count: data.length || undefined },
-    ...(canTransfer ? [{ key: "transfer" as const, label: "Transfer" }] : []),
+    ...(canTransfer ? [{ key: "transfer" as const, label: "Transfer", count: drafts.length || undefined }] : []),
     ...(!demo && can.manage ? [{ key: "new" as const, label: "New account" }] : []),
   ];
   const tab = pickTab(tabs, q.tab);
@@ -75,9 +77,15 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
         </p>
       </Card>
       )}
-      {tab === "transfer" && (
-        <Card className="max-w-[1000px]" label="Transfer"><h2 className="mb-2 text-[15px] font-bold">Move money between accounts</h2><TransferMoney accounts={money.filter((a) => a.is_active)} base={currencies.base_currency} /></Card>
-      )}
+      {tab === "transfer" && (<>
+        <Card className="mb-4 max-w-[1000px]" label="Transfer">
+          <h2 className="mb-2 text-[15px] font-bold">{draft?.kind === "transfer" ? "Finish the transfer draft" : "Move money between accounts"}</h2>
+          <TransferMoney key={draft?.id ?? "new"} accounts={money.filter((a) => a.is_active)} base={currencies.base_currency} draft={draft?.kind === "transfer" ? draft : null} />
+        </Card>
+        {/* E2: transfers have no list of their own, so their drafts are kept here, under the form. */}
+        <h2 className="mb-2 text-[15px] font-bold">Transfer drafts</h2>
+        <TransactionDrafts drafts={drafts} base={currencies.base_currency} saved={q.saved === "draft"} empty="No transfer drafts. Save draft on the form keeps one to finish later." />
+      </>)}
       {tab === "new" && (
         <Card className="max-w-[1000px]" label="New account">
           <h2 className="mb-2 text-[15px] font-bold">Open a bank, wallet or cash account</h2>

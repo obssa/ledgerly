@@ -12,7 +12,7 @@ import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type Recur
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
 import { keptInBase } from "./moneyPair";
-import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption } from "./api";
+import type { RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { api } from "./api";
@@ -788,6 +788,33 @@ export async function getBankDeposits(q: { from?: string; to?: string; bank_acco
   await connection();
   if (isDemoMode()) return null;
   return withApi((ctx) => ledgerly.bankDeposits(q, ctx));
+}
+
+/**
+ * Drafts of journals, deposits, payments, refunds and transfers (138, E2) this member may see, newest first; of one kind
+ * when given. None in the demo, or for a role that posts none of the six.
+ */
+export async function getTransactionDrafts(kind?: DraftKind): Promise<TransactionDraft[]> {
+  await connection();
+  if (isDemoMode()) return [];
+  try {
+    return (await withApi((ctx) => ledgerly.transactionDrafts(kind, ctx))).data;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return [];
+    throw error;
+  }
+}
+
+/** One draft with the form's values, to open it again; null when it is gone or not this member's to see. */
+export async function getTransactionDraft(id: string): Promise<TransactionDraftDetail | null> {
+  await connection();
+  if (isDemoMode() || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  try {
+    return await withApi((ctx) => ledgerly.transactionDraft(id, ctx));
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) return null;
+    throw error;
+  }
 }
 
 /** What the deposit form offers; for an edit, that deposit's own payments are among those waiting. */
