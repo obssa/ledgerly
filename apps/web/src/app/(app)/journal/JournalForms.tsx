@@ -2,6 +2,7 @@
 import { useStateDraft } from "@/components/FormDrafts";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
+import { groupAmount } from "@/lib/amountFormat";
 import { LineText } from "@/components/LineText";
 
 import { Dt } from "@/components/Dt";
@@ -59,7 +60,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
     const l = lines[i];
     // A new row's amount: what is left to balance, on the side that balances it.
     const fill = !l.debit && !l.credit ? balancingAmount(lines.filter((_, j) => j !== i)) : null;
-    set(i, { account_id: accountId, ...(fill ? { [fill.side]: fill.amount } : {}) });
+    set(i, { account_id: accountId, ...(fill ? { [fill.side]: groupAmount(fill.amount) } : {}) });
   };
   const columns = 6 + used.length + (names ? 1 : 0);
 
@@ -232,7 +233,7 @@ export function JournalForm({ options, nextReference, entry, saved }: {
       const own = entry.currency !== (entry.base_currency ?? base) ? l.amount_txn.replace(/^-/, "") : l.debit !== "0.00" ? l.debit : l.credit;
       const debit = l.debit !== "0.00";
       return {
-        account_id: l.account_id, debit: debit ? own : "", credit: debit ? "" : own, description: l.description ?? "",
+        account_id: l.account_id, debit: debit ? groupAmount(own) : "", credit: debit ? "" : groupAmount(own), description: l.description ?? "",
         ...(l.contact_id ? { contact_id: l.contact_id } : {}), ...(l.location_id ? { location_id: l.location_id } : {}),
         ...(l.class_id ? { class_id: l.class_id } : {}), ...(l.project_id ? { project_id: l.project_id } : {}),
       };
@@ -316,7 +317,7 @@ export function RecurringForm({ accounts, above, dimensions, template }: {
   const [state, action, pending] = useActionState(saveRecurring, undefined);
   const today = todayIn();
   const [lines, setLines] = useState<JournalLineInput[]>(template?.lines?.map((l) => ({
-    account_id: l.account_id, debit: l.debit ?? "", credit: l.credit ?? "", description: l.description ?? "",
+    account_id: l.account_id, debit: groupAmount(l.debit), credit: groupAmount(l.credit), description: l.description ?? "",
     ...(l.location_id ? { location_id: l.location_id } : {}), ...(l.class_id ? { class_id: l.class_id } : {}), ...(l.project_id ? { project_id: l.project_id } : {}),
   })) ?? [emptyLine(), emptyLine()]);
   const bad = (n: string) => Boolean(state?.fields?.[n]);

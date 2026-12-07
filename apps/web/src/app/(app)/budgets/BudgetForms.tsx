@@ -3,6 +3,7 @@
 import { ActionForm } from "@/components/ActionForm";
 import { useStateDraft } from "@/components/FormDrafts";
 import { useActionState, useMemo, useState } from "react";
+import { groupAmount } from "@/lib/amountFormat";
 import type { Account, Budget, BudgetSummary, FiscalYearOption } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import { formatAmount } from "@/lib/format";
@@ -114,7 +115,7 @@ export function BudgetGrid({ budget, accounts, dimensionId, dimensionName }: { b
     const out: Record<string, string[]> = {};
     for (const l of budget.lines) {
       if ((l.dimension_id ?? null) !== dimensionId) continue;
-      out[l.account_id] = l.amounts.map((v) => v ?? "");
+      out[l.account_id] = l.amounts.map((v) => groupAmount(v));   // "1,200.00", as typed amounts show
     }
     return out;
   }, [budget.lines, dimensionId]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatTyped, isGrouped, padMoney, plainAmount } from "./amountFormat";
+import { formatTyped, groupAmount, isGrouped, padMoney, plainAmount } from "./amountFormat";
 
 /** "12|34" → value "1234", caret 2: the bar is where the caret is. */
 function at(s: string) {
@@ -92,5 +92,23 @@ describe("amounts as they are typed", () => {
     expect(isGrouped("1234.50")).toBe(false);
     expect(isGrouped("1,2")).toBe(false);
     expect(isGrouped("Addis, Bole")).toBe(false);
+  });
+});
+
+describe("stored amounts as a form opens with them", () => {
+  it("groups them, decimals as stored", () => {
+    expect(groupAmount("1234567.50")).toBe("1,234,567.50");
+    expect(groupAmount("-12000")).toBe("-12,000");
+    expect(groupAmount("2.5")).toBe("2.5");
+    expect(groupAmount("0.00")).toBe("0.00");
+    expect(groupAmount(1500)).toBe("1,500");
+  });
+
+  it("keeps an empty value empty, and reads back as stored", () => {
+    expect(groupAmount("")).toBe("");
+    expect(groupAmount(null)).toBe("");
+    expect(groupAmount(undefined)).toBe("");
+    expect(groupAmount("  ")).toBe("");
+    expect(plainAmount(groupAmount("98765432.10"))).toBe("98765432.10");
   });
 });

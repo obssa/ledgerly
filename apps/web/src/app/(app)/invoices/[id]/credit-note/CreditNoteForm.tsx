@@ -13,6 +13,7 @@ import { createSupplierCredit } from "../../../bills/actions";
 import { createCreditNote } from "../../actions";
 import { todayIn } from "@/lib/dates";
 import { LineText } from "@/components/LineText";
+import { groupAmount } from "@/lib/amountFormat";
 
 interface Line { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string; accountId: string; projectId: string; batchNumber: string; classId: string; locationId: string }
 
@@ -46,7 +47,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   const [state, action, pending] = useActionState(bill ? createSupplierCredit : createCreditNote, undefined);
   const today = todayIn();
   const [lines, setLines] = useState<Line[]>(invoice.lines.map((l, i) => ({
-    key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price, taxRateId: l.tax_rate_id ?? "", accountId: l.account_id,
+    key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: groupAmount(l.quantity), unitPrice: groupAmount(l.unit_price), taxRateId: l.tax_rate_id ?? "", accountId: l.account_id,
     projectId: projects.some((p) => p.id === l.project_id) ? (l.project_id ?? "") : "",
     batchNumber: l.batch_number ?? "",   // 074: the batch it came in as (or left as), to change by hand
     classId: l.class_id ?? "", locationId: l.location_id ?? "",

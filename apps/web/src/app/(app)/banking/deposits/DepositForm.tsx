@@ -18,6 +18,7 @@ import { methodLabel } from "@/lib/docStatus";
 import { formatAmount } from "@/lib/format";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
+import { groupAmount } from "@/lib/amountFormat";
 import { saveDeposit } from "./actions";
 
 const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
@@ -45,7 +46,7 @@ export function DepositForm({ options, deposit, saved }: { options: BankDepositO
     return [...kept, ...Array.from({ length: Math.max(3 - kept.length, 1) }, newDepositLine)];
   });
   const [cashBackAccount, setCashBackAccount] = useState(deposit?.cash_back?.account?.id ?? "");
-  const [cashBack, setCashBack] = useState(deposit?.cash_back?.amount ?? "");
+  const [cashBack, setCashBack] = useState(groupAmount(deposit?.cash_back?.amount));
   const [tried, setTried] = useState(false);
   const drafts = [
     useStateDraft("deposit-payments", selected, setSelected),

@@ -27,6 +27,7 @@ import { todayIn } from "@/lib/dates";
 import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
+import { groupAmount } from "@/lib/amountFormat";
 import { AccountOptions } from "@/components/AccountOptions";
 import { LineText } from "@/components/LineText";
 
@@ -226,9 +227,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   // 113: The discount before tax (sales forms) and deposit (invoices), when on in Customize.
   const discountable = sale && Boolean(show.discount);
   const [discountType, setDiscountType] = useState<"percent" | "amount">(draft?.discount_type ?? "percent");
-  const [discountValue, setDiscountValue] = useState(draft?.discount_value ? String(Number(draft.discount_value)) : "");
+  const [discountValue, setDiscountValue] = useState(draft?.discount_value ? groupAmount(String(Number(draft.discount_value))) : "");
   const depositable = kind === "invoice" && Boolean(show.deposit);
-  const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? draft.deposit_amount : "");
+  const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? groupAmount(draft.deposit_amount) : "");
   // The purchase forms: Category details (an account and an amount) and Item details (products and services).
   // An expense has Category details only. Sales forms have one table; the product gives the account.
   const sections = kind === "bill" || kind === "purchase_order" || requisition;
@@ -239,6 +240,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
         taxRateId: l.tax_rate_id ?? "", accountId: l.account_id, projectId: l.project_id ?? "", serviceDate: l.service_date ?? "", classId: l.class_id ?? "", locationId: l.location_id ?? "", sourceLineId: l.source_line_id ?? undefined, unitId: l.unit_id ?? "",
         batchNumber: l.batch_number ?? "", batchExpires: l.batch_expires_on ?? "", taxTyped: true }))
       .map((l) => (l.section === "category" && l.quantity !== "1" && /^\d/.test(l.quantity) ? { ...l, unitPrice: timesFactor(l.unitPrice, l.quantity) ?? l.unitPrice, quantity: "1" } : l))
+      // Shown grouped as they open ("1,500.00"), as AmountFormat groups what is typed; plain() reads them back.
+      .map((l) => ({ ...l, quantity: groupAmount(l.quantity), unitPrice: groupAmount(l.unitPrice) }))
     : sections
       ? [{ key: 1, section: "category", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount },
         { key: 2, section: "item", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]
@@ -262,10 +265,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
     const listId = contacts.find((c) => c.id === contactId)?.price_list_id;
     const listed = listId ? options.priceLists?.find((p) => p.id === listId && p.currency === cur)?.prices[item.id] : undefined;
     const sized = (p: string) => (factor === "1" ? p : timesFactor(p, factor));
-    if (listed) return sized(listed);
+    const shown = (p: string | null) => (p === null ? null : groupAmount(p));   // grouped, as a typed price is
+    if (listed) return shown(sized(listed));
     if (!item.price) return null;
     const own = sized(item.price);
-    return own === null || cur === options.baseCurrency ? own : convertPrice(own, r);
+    return shown(own === null || cur === options.baseCurrency ? own : convertPrice(own, r));
   };
   /** Whether a line's price comes from the product: it has one (or a list price), even before a rate converts it. */
   const follows = (item: Priced) => Boolean(item.price) || priceIn(item) !== null;
