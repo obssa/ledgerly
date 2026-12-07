@@ -10,6 +10,7 @@ import type { FormState } from "@/lib/forms";
 import Link from "@/components/Link";
 import { applyBankRules, importStatement, reviewStatementLine } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { LineText } from "@/components/LineText";
 import type { AccountLine } from "@/lib/accountTree";
 
 function Message({ state }: { state: FormState | undefined }) {
@@ -201,7 +202,7 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
           </div>
           <div className="min-w-[200px] flex-1">
             <label className="field-label" htmlFor={`memo-${line.id}`}>Memo</label>
-            <input className="field" id={`memo-${line.id}`} name="memo" defaultValue={line.description} maxLength={255} />
+            <LineText id={`memo-${line.id}`} name="memo" defaultValue={line.description} maxLength={255} />
           </div>
           {foreign && (
             <div className="w-[150px]">

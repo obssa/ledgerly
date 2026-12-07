@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { LineText } from "@/components/LineText";
 import { useActionState, useId, useState } from "react";
 import { CountrySelect } from "@/components/CountrySelect";
 import { PhoneInput } from "@/components/PhoneInput";
@@ -86,7 +87,7 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
           <input type="checkbox" name="tax_exempt" defaultChecked={customer?.tax_exempt ?? false} className="size-4" /> Exempt from VAT
         </label>
         <div className="mt-3 max-w-[520px]">
-          <Field name="tax_exempt_reason" label="Reason for the exemption" defaultValue={customer?.tax_exempt_reason ?? ""} hint="For example the certificate number" invalid={bad("tax_exempt_reason")} />
+          <Field multiline name="tax_exempt_reason" label="Reason for the exemption" defaultValue={customer?.tax_exempt_reason ?? ""} hint="For example the certificate number" invalid={bad("tax_exempt_reason")} />
         </div>
       </fieldset>
 
@@ -116,15 +117,22 @@ function SelectLabel({ id, label }: { id: string; label: string }) {
   return <label className="field-label" htmlFor={id}>{label}</label>;
 }
 
-function Field({ name, label, type = "text", defaultValue = "", required, invalid, hint, placeholder }: {
+function Field({ name, label, type = "text", defaultValue = "", required, invalid, hint, placeholder, multiline }: {
   name: string; label: string; type?: string; defaultValue?: string; required?: boolean; invalid?: boolean; hint?: string; placeholder?: string;
+  /** Words that can run long (an exemption certificate): a box that grows a line at a time instead of cutting them. */
+  multiline?: boolean;
 }) {
   const id = useId();
   return (
     <div>
       <label className="field-label" htmlFor={id}>{label}</label>
-      <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} type={type} defaultValue={defaultValue} required={required} placeholder={placeholder}
-        aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} />
+      {multiline ? (
+        <LineText className={invalid ? "!border-bad" : ""} id={id} name={name} defaultValue={defaultValue} required={required} placeholder={placeholder}
+          aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} />
+      ) : (
+        <input className={`field ${invalid ? "!border-bad" : ""}`} id={id} name={name} type={type} defaultValue={defaultValue} required={required} placeholder={placeholder}
+          aria-invalid={invalid || undefined} aria-describedby={hint ? `${id}-hint` : undefined} />
+      )}
       {hint && <p id={`${id}-hint`} className="mt-1.5 text-[13px] text-muted">{hint}</p>}
     </div>
   );

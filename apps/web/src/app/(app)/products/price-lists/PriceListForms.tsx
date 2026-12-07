@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { LineText } from "@/components/LineText";
 import { useActionState } from "react";
 import type { PriceListDetail } from "@/lib/api";
 import { CURRENCIES } from "@/lib/decimal";
@@ -26,7 +27,7 @@ export function NewPriceList({ baseCurrency }: { baseCurrency: string }) {
           {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
-      <div><label className="field-label" htmlFor="pl-notes">Notes</label><input className="field" id="pl-notes" name="notes" maxLength={500} placeholder="Cafes and hotels" /></div>
+      <div><label className="field-label" htmlFor="pl-notes">Notes</label><LineText id="pl-notes" name="notes" maxLength={500} placeholder="Cafes and hotels" /></div>
       <button type="submit" className="btn btn-primary justify-center" disabled={pending}>{pending ? "Saving…" : "Add price list"}</button>
     </ActionForm>
   );
@@ -47,7 +48,7 @@ export function PriceListDetails({ list, readOnly }: { list: PriceListDetail; re
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <div><label className="field-label" htmlFor="pl-notes">Notes</label><input className="field" id="pl-notes" name="notes" defaultValue={list.notes ?? ""} maxLength={500} /></div>
+        <div><label className="field-label" htmlFor="pl-notes">Notes</label><LineText id="pl-notes" name="notes" defaultValue={list.notes ?? ""} maxLength={500} /></div>
         {!readOnly && <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Saving…" : "Save"}</button>}
       </fieldset>
     </ActionForm>

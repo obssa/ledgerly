@@ -331,7 +331,7 @@ export function RecurringForm({ accounts, above, dimensions, template }: {
           <label className="field-label" htmlFor="name">Name</label>
           <input className={`field ${bad("name") ? "!border-bad" : ""}`} id="name" name="name" maxLength={120} defaultValue={template?.name} required placeholder="Office rent" />
         </div>
-        <div className="col-span-2 min-w-0">
+        <div className="min-w-0 sm:col-span-2">
           <label className="field-label" htmlFor="memo">Memo on each entry</label>
           <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} defaultValue={template?.memo} required placeholder="Office rent for the month" />
         </div>
