@@ -51,8 +51,10 @@ final class ReceivablesReport
      * AR ageing at a date, from the open items as they stood on it (OpenItems): open invoices by days past their due
      * date (the issue date when there is none); credits not applied (credit notes left, payments not applied, each listed
      * in `not_applied`) shown apart, never in a period; and the total, which equals the customer's balance on the
-     * receivable account. What the ledger holds for a customer beyond those (a revaluation, a journal) is its own figure,
-     * `other`. A document issued after the date is not counted: it was not owed yet. Payables read the same with the
+     * receivable account. A manual journal's line on the account for a customer (140) is an open item as well: one that
+     * raises the balance is aged by its due date (the journal's date when it has none) with the invoices, type `journal`
+     * with its journal number; one that lowers it is listed in `not_applied`. What the ledger holds for a customer beyond
+     * those (a revaluation) is its own figure, `other`. A document issued after the date is not counted: it was not owed yet. Payables read the same with the
      * sign turned (what is owed to the supplier is a credit balance).
      *
      * Per party: each period, not_applied (a credit, so negative), other, credits (not_applied + other: kept for
@@ -88,7 +90,8 @@ final class ReceivablesReport
                 'issue_date' => $o['date'], 'due_date' => $o['due_date'], 'days_late' => $o['days_past_due'], 'bucket' => $o['bucket'],
                 'currency' => $o['currency'], 'total' => $o['original'], 'amount_due' => $o['open'], 'amount' => $amount->toDecimalString(),
                 'type' => $o['kind'], 'memo' => $o['memo'], 'base_total' => $o['base_original'], 'exchange_rate' => $o['fx_rate'],
-                'created_by' => $o['created_by'], 'posted_by' => $o['posted_by'], 'location' => $o['location']];
+                'created_by' => $o['created_by'], 'posted_by' => $o['posted_by'], 'location' => $o['location'],
+                'journal_entry_id' => $o['journal_entry_id'] ?? null];
         }
         // Credits not applied: listed one by one, never in a period. Filtered by class, there are none (as before).
         $credits = [];
@@ -100,7 +103,8 @@ final class ReceivablesReport
                 $credits[] = ['id' => $c['id'], 'contact_id' => $c['contact_id'], 'type' => $c['kind'], 'number' => $c['number'], 'reference' => $c['reference'],
                     'memo' => $c['memo'], 'date' => $c['date'], 'currency' => $c['currency'], 'total' => $c['original'], 'open' => $c['open'],
                     'amount' => $amount->toDecimalString(), 'base_total' => $c['base_original'], 'exchange_rate' => $c['fx_rate'],
-                    'created_by' => $c['created_by'], 'posted_by' => $c['posted_by'], 'location' => $c['location']];
+                    'created_by' => $c['created_by'], 'posted_by' => $c['posted_by'], 'location' => $c['location'],
+                    'journal_entry_id' => $c['journal_entry_id'] ?? null];
             }
         }
         foreach ($ledger as $contactId => $balance) {
@@ -119,7 +123,7 @@ final class ReceivablesReport
             if ($dims !== []) {
                 $total = $owed;
             }
-            // Anything else on the control account for the party (a revaluation, a journal): shown, never hidden.
+            // Anything else on the control account for the party (a revaluation): shown, never hidden.
             $other = $total->minus($owed)->minus($r['not_applied']);
             if ($owed->isZero() && $total->isZero() && $r['not_applied']->isZero()) {
                 continue;

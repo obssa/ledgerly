@@ -81,15 +81,67 @@ and within a year of it.
 
 ### Accounts you cannot use
 
-Accounts kept by their documents are not offered: the receivable, the payable, inventory, goods received not invoiced,
-undeposited funds and retained earnings. Correct them with a credit note, a stock adjustment or a deposit instead.
-An account kept in another currency is offered only on a journal in that currency.
+Accounts kept by their documents are not offered: inventory, goods received not invoiced, undeposited funds, retained
+earnings, and the sub-accounts under Accounts receivable and Accounts payable. Correct them with a credit note, a stock
+adjustment or a deposit instead. An account kept in another currency is offered only on a journal in that currency.
+
+Accounts receivable and Accounts payable themselves are offered, with a customer or supplier on the line: see
+[Entries on Accounts payable or receivable](#entries-on-accounts-payable-or-receivable).
 
 If the account you need is missing, choose **+ Add new** at the top of the account list. The new account is added to
 your chart (as a sub-account, if you choose one) and put on the line.
 
 > [!NOTE]
 > Nothing can be posted on or before the date the books are closed through.
+
+## Entries on Accounts payable or receivable
+
+Invoices, bills and payments are the usual way to change what a customer owes you or what you owe a supplier. Now and
+then a journal is the right tool: a balance agreed with a supplier, an amount moved from one customer's account to
+another's, a correction your accountant asks for. A journal line can be on **Accounts receivable** or **Accounts
+payable** when it says whose account it belongs to.
+
+1. On the line, choose **Accounts receivable** or **Accounts payable** as the **Account**.
+2. Choose the **Name**. It is required here, and the list shows only customers on Accounts receivable and only
+   suppliers on Accounts payable.
+3. Type the amount in **Debit** or **Credit**.
+4. If the amount falls due on a certain day, enter the **Due date** that appears under the line. Leave it blank to age
+   the amount from the journal's date.
+5. Read the note under the line: it says what the line does to the balance.
+
+| Line | What it does |
+|---|---|
+| Debit on Accounts receivable | Raises what the customer owes you |
+| Credit on Accounts receivable | Lowers what the customer owes you |
+| Credit on Accounts payable | Raises what you owe the supplier |
+| Debit on Accounts payable | Lowers what you owe the supplier |
+
+Each such line becomes an **open item** on that customer's or supplier's account. It is **not applied to an invoice or
+a bill by itself**: the invoices and bills stay open as they were. For example, a journal that debits Accounts payable
+for Sidama Growers by ETB 1,000,000.00 lowers what you owe them by that amount, and their bills still show as unpaid
+until the amount is applied to them.
+
+Where the open item shows:
+
+- On the journal's page, under the name on the line: **Open item: 1,000,000.00 not applied**, or **Open item: closed**
+  once the journal is reversed or edited.
+- In the ageing reports: an item that raises the balance is aged by its due date with the invoices or bills, as type
+  **Journal** with its journal number; one that lowers it is listed under **Not applied**.
+- On the customer's or supplier's statement, with the journal number.
+
+On a journal in another currency the open item is in that currency, and it is revalued at month end with the other
+foreign balances.
+
+> [!NOTE]
+> To record a bill payment or money from a customer in the usual way, use **Pay bills** or **Receive payment**: they
+> settle the bills and invoices as they go. A journal on these accounts settles nothing by itself.
+
+Reversing the journal closes its open items, and editing it replaces them (a line that stays on the same account for
+the same name keeps its due date). An open item that has been applied to an invoice or a bill must be un-applied
+first; the message says so.
+
+A recurring journal and an imported journal cannot post to Accounts receivable or Accounts payable: enter such a
+journal by hand.
 
 ## Save a draft
 

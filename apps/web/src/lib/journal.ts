@@ -8,8 +8,13 @@ export interface JournalLineInput {
   debit: string;
   credit: string;
   description: string;
-  /** The customer or supplier the line is about (the Name column); a note only, never a receivable or payable. */
+  /**
+   * The customer or supplier the line is about (the Name column). A note only, except on Accounts receivable or Accounts
+   * payable: there the line goes on that customer's or supplier's account as an open item, so a name is needed.
+   */
   contact_id?: string;
+  /** Only on a line on Accounts receivable or payable: the day its open item falls due ("" when none is set). */
+  due_date?: string;
   location_id?: string;
   class_id?: string;
   project_id?: string;
@@ -35,7 +40,7 @@ export function journalTotals(lines: JournalLineInput[]): { debit: string; credi
  * The request body from the form: the date, journal number and memo, the currency and rate when another, the lines that
  * have an account and an amount (blank rows are left out), when it reverses, and an edit's reason.
  */
-export function journalBody(form: FormData): { date: string; memo: string; lines: Record<string, string>[]; reverse_on?: string; reference?: string | null;
+export function journalBody(form: FormData): { date: string; memo: string; lines: Record<string, string | null>[]; reverse_on?: string; reference?: string | null;
   currency?: string; fx_rate?: string; reason?: string } {
   const value = (n: string) => (typeof form.get(n) === "string" ? String(form.get(n)).trim() : "");
   let raw: unknown = [];
@@ -48,10 +53,12 @@ export function journalBody(form: FormData): { date: string; memo: string; lines
     const debit = clean(String(l.debit ?? ""));
     const credit = clean(String(l.credit ?? ""));
     if (!l.account_id || (debit === "" && credit === "")) return [];
-    const out: Record<string, string> = { account_id: String(l.account_id) };
+    const out: Record<string, string | null> = { account_id: String(l.account_id) };
     if (debit !== "") out.debit = debit;
     if (credit !== "") out.credit = credit;
     for (const k of ["description", "contact_id", "location_id", "class_id", "project_id"] as const) if (l[k]) out[k] = String(l[k]).trim();
+    // A line on Accounts receivable or payable carries its due date, or says it has none (so an edit can clear one).
+    if (typeof l.due_date === "string") out.due_date = /^\d{4}-\d{2}-\d{2}$/.test(l.due_date.trim()) ? l.due_date.trim() : null;
     return [out];
   });
   const reverseOn = value("reverse_on");
@@ -77,7 +84,7 @@ export function reclassifyBody(form: FormData): { line_ids: string[]; to_account
 export const FREQUENCIES = [["monthly", "Every month"], ["quarterly", "Every quarter"], ["yearly", "Every year"]] as const;
 
 /** A recurring journal's body: its name and schedule, with the memo and lines a journal has. */
-export function recurringBody(form: FormData): { name: string; memo: string; frequency: string; next_on: string; ends_on: string | null; lines: Record<string, string>[] } {
+export function recurringBody(form: FormData): { name: string; memo: string; frequency: string; next_on: string; ends_on: string | null; lines: Record<string, string | null>[] } {
   const value = (n: string) => (typeof form.get(n) === "string" ? String(form.get(n)).trim() : "");
   const { memo, lines } = journalBody(form);
   return { name: value("name"), memo, frequency: value("frequency"), next_on: value("next_on"), ends_on: value("ends_on") || null, lines };
@@ -87,11 +94,78 @@ export function recurringBody(form: FormData): { name: string; memo: string; fre
 const KEPT_KINDS = ["receivable", "payable", "inventory"];
 const KEPT_KEYS = ["accounts_receivable", "accounts_payable", "inventory", "grni", "undeposited_funds", "retained_earnings"];
 
-export function journalAccounts<T extends { is_active: boolean; subtype?: string | null; system_key: string | null; currency: string | null; code: string }>(accounts: T[], base: string, currency: string = base): T[] {
+/** Which side of the books a line on a control account is: what customers owe, or what the company owes suppliers. */
+export type ControlSide = "receivable" | "payable";
+const CONTROL_KEYS: Record<string, ControlSide> = { accounts_receivable: "receivable", accounts_payable: "payable" };
+
+/**
+ * Accounts receivable or Accounts payable themselves (told by their system key, never by a code): the two kept accounts
+ * a journal line may be on when it names a customer or a supplier. A sub-account under them is not one.
+ */
+export function controlSide(account: { system_key?: string | null } | null | undefined): ControlSide | null {
+  return CONTROL_KEYS[account?.system_key ?? ""] ?? null;
+}
+
+/**
+ * With `control`, Accounts receivable and Accounts payable are offered too (the journal form, where a line can name its
+ * customer or supplier); without it they are left out (a recurring journal, a reclassification, an audit adjustment).
+ */
+export function journalAccounts<T extends { is_active: boolean; subtype?: string | null; system_key: string | null; currency: string | null; code: string }>(accounts: T[], base: string, currency: string = base, control = false): T[] {
   return accounts
-    .filter((a) => a.is_active && !KEPT_KINDS.includes(a.subtype ?? "") && !KEPT_KEYS.includes(a.system_key ?? "")
+    .filter((a) => a.is_active && ((control && controlSide(a) !== null) || (!KEPT_KINDS.includes(a.subtype ?? "") && !KEPT_KEYS.includes(a.system_key ?? "")))
       && (a.currency === null || a.currency === base || a.currency === currency))
     .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+/** A name in the journal's Name list, with what it is: a customer, a supplier or both. */
+export type JournalName = { id: string; name: string; customer?: boolean; supplier?: boolean };
+
+/** The names a line may carry: on Accounts receivable only customers, on Accounts payable only suppliers, else all. */
+export function namesFor<T extends JournalName>(names: T[], side: ControlSide | null): T[] {
+  return side === null ? names : names.filter((n) => (side === "receivable" ? n.customer : n.supplier));
+}
+
+/** Whether a line on a control account raises what is owed ("owed") or lowers it ("credit"), from its side of the entry. */
+export function itemDirection(side: ControlSide, debit: boolean): "owed" | "credit" {
+  return (side === "receivable") === debit ? "owed" : "credit";
+}
+
+/**
+ * What a line on Accounts receivable or payable does, in words, for the note under it: which way the balance moves, that
+ * nothing is applied yet, and where the usual way is. Null until the line has an amount. `name` and `amount` as shown.
+ */
+export function openItemNote(side: ControlSide, line: Pick<JournalLineInput, "debit" | "credit">, name: string | null, shownAmount: string):
+  { text: string; unapplied: string; usual: string; href: string; link: string } | null {
+  const debit = amount(line.debit) > 0n;
+  if (!debit && amount(line.credit) === 0n) return null;
+  const who = name ?? (side === "receivable" ? "the customer" : "the supplier");
+  const lowers = itemDirection(side, debit) === "credit";
+  if (side === "payable") {
+    return {
+      text: lowers ? `This lowers what you owe ${who} by ${shownAmount}.` : `This raises what you owe ${who} by ${shownAmount}.`,
+      unapplied: lowers ? "It is not applied to a bill yet." : "It is aged with their bills, from its due date.",
+      usual: lowers ? "To pay bills in the usual way, use" : "To record a bill in the usual way, use", href: lowers ? "/payments-made/new" : "/bills/new", link: lowers ? "Pay bills" : "New bill",
+    };
+  }
+  return {
+    text: lowers ? `This lowers what ${who} owes you by ${shownAmount}.` : `This raises what ${who} owes you by ${shownAmount}.`,
+    unapplied: lowers ? "It is not applied to an invoice yet." : "It is aged with their invoices, from its due date.",
+    usual: lowers ? "To record money from a customer in the usual way, use" : "To bill a customer in the usual way, use", href: lowers ? "/payments/new" : "/invoices/new", link: lowers ? "Receive payment" : "New invoice",
+  };
+}
+
+/** The open item a posted line on a control account made (the API's `open_item`). */
+export type OpenItem = { id: string; side: ControlSide; direction: "owed" | "credit"; currency: string; amount: string; amount_open: string;
+  due_date: string | null; status: "open" | "closed"; closed_on: string | null };
+
+/** What the journal page says of a line's open item: how much of it is not applied, or that it is closed. `shown` formats an amount. */
+export function openItemLabel(item: OpenItem, shown: (v: string) => string, currency?: string): string {
+  if (item.status === "closed") return "Open item: closed";
+  const unit = currency ? `${currency} ` : "";
+  if (amount(item.amount_open) === 0n) return "Open item: fully applied";
+  return amount(item.amount_open) === amount(item.amount)
+    ? `Open item: ${unit}${shown(item.amount_open)} not applied`
+    : `Open item: ${unit}${shown(item.amount_open)} of ${shown(item.amount)} not applied`;
 }
 
 /** A journal's account list, and the main accounts above it that a journal may not use: shown as headings over their sub-accounts. */

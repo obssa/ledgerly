@@ -3,7 +3,7 @@
  * Without LEDGERLY_API_URL the app runs in demo mode on sample data (src/lib/demo.ts).
  */
 import type { Dims } from "./dims";
-import type { EntrySource } from "./journal";
+import type { EntrySource, OpenItem } from "./journal";
 
 export interface Company {
   id: string;
@@ -610,7 +610,9 @@ export interface JournalDetail {
   posted_at: string;
   lines: { line_no: number; account_id: string; code: string; account: string; type: string; description: string | null; debit: string; credit: string;
     amount_txn: string; contact_id?: string | null; contact: string | null; location_id?: string | null; location: string | null;
-    class_id?: string | null; class: string | null; project_id?: string | null; project: string | null }[];
+    class_id?: string | null; class: string | null; project_id?: string | null; project: string | null;
+    /** A line on Accounts receivable or payable: which, and the open item it made on the customer's or supplier's account. */
+    control?: "receivable" | "payable" | null; open_item?: OpenItem | null }[];
   total: string;
   document: { id: string; type: string; number: string | null } | null;
   payment: { id: string; direction: "in" | "out"; kind: string } | null;
@@ -1476,7 +1478,9 @@ export interface ArAgeing {
   /** The detail: every open invoice (or bill) at the date, oldest due first; `amount` is what was still due in the company's currency. */
   documents?: { id: string; contact_id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null;
     days_late: number; bucket: string; currency: string; total: string; amount_due: string; amount: string;
-    type?: string; memo?: string | null; base_total?: string; exchange_rate?: string; created_by?: string | null; posted_by?: string | null; location?: string | null }[];
+    type?: string; memo?: string | null; base_total?: string; exchange_rate?: string; created_by?: string | null; posted_by?: string | null; location?: string | null;
+    /** Type `journal` only: the journal whose line on the account this open item is. */
+    journal_entry_id?: string | null }[];
   /** Each credit not applied at the date: a credit note, a supplier credit, a payment's part not applied. `amount` is negative, in the company's currency. */
   not_applied?: AgeingCredit[];
 }
@@ -1484,7 +1488,7 @@ export interface ArAgeing {
 /** A credit not applied at the ageing's date; `open` in its own currency, `amount` (negative) in the company's. */
 export type AgeingCredit = { id: string; contact_id: string; type: "credit_note" | "vendor_credit" | "payment_received" | "payment_made" | string;
   number: string | null; reference: string | null; memo: string | null; date: string; currency: string; total: string; open: string; amount: string;
-  base_total: string; exchange_rate: string; created_by?: string | null; posted_by?: string | null; location?: string | null };
+  base_total: string; exchange_rate: string; created_by?: string | null; posted_by?: string | null; location?: string | null; journal_entry_id?: string | null };
 
 /** GET /reports/payables-receivables-check: each control account against its open items at a date. */
 export interface PayablesReceivablesCheck {

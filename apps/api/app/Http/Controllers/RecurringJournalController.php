@@ -138,6 +138,14 @@ final class RecurringJournalController extends Controller
         $data = $request->validate(RecurringJournals::rules(), ['memo.required' => 'Say what the entry is for: the memo is how it is found again.']);
         $lines = array_map(fn (array $line) => array_filter(array_intersect_key($line, array_flip(self::LINE_KEYS)), fn ($v) => $v !== null && $v !== ''),
             array_values($data['lines']));
+        // 140: a line on accounts receivable or payable is an open item of one customer or supplier, entered as it happens.
+        $control = \App\Domain\Receivables\JournalItems::controlAccounts($this->current->id());
+        foreach ($lines as $i => $line) {
+            if (isset($control[$line['account_id'] ?? ''])) {
+                throw ValidationException::withMessages(["lines.{$i}.account_id" => ["A recurring journal does not post to accounts receivable or payable: a line there goes on one "
+                    . "customer's or supplier's account. Enter it as a journal each time, under Journal entries."]]);
+            }
+        }
         $draft = ManualJournal::draft($this->current->get(), $data['next_on'], $data['memo'], $lines);
         $total = $draft->totalDebit()->toDecimalString();
         $this->assertWithinLimit($total);

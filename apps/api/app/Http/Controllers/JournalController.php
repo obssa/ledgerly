@@ -12,6 +12,7 @@ use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Receivables\JournalItems;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
 use Illuminate\Database\QueryException;
@@ -23,7 +24,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Module 6, journal entries: every entry the books hold, from every module, and the accountant's own (manual) journals.
- * A manual journal never touches an account kept by documents (032). It carries its own journal number (unique among
+ * A manual journal never touches an account kept by documents (032), except accounts receivable and payable when the
+ * line names a customer or a supplier: that line is an open item on their account (140, JournalItems). It carries its own journal number (unique among
  * the company's standing journals), may be in another of the company's currencies at a rate, and is corrected by an
  * edit that reverses it and posts the corrected one, keeping every version (EditPostedJournal), or by reversing it. An
  * entry made by a document (an invoice, a payment) is corrected through that document instead.
@@ -299,7 +301,7 @@ final class JournalController extends Controller
             : JournalReferences::postWithNext($company->getKey(), fn (string $next) => $this->posting->post($draft->withReference($next), $request->user()->getKey())));
         $this->audit->record($company->getKey(), 'journal_posted', 'journal_entry', $entry->getKey(), null,
             ['number' => $entry->number, 'reference' => $entry->reference, 'date' => $date, 'memo' => $memo, 'currency' => $currency, 'fx_rate' => $rate,
-                'total' => $draft->totalDebit()->toDecimalString(), 'reverse_on' => $reverseOn],
+                'total' => $draft->totalDebit()->toDecimalString(), 'reverse_on' => $reverseOn, ...$this->openItemsMade($entry)],
             userId: $request->user()->getKey());
         if ($reverseOn !== null) {
             $this->autoReverse($entry, $reverseOn, $request->user()->getKey());
@@ -328,6 +330,22 @@ final class JournalController extends Controller
         ]);
 
         return $id;
+    }
+
+    /**
+     * For the audit record of a journal: the open items its lines on accounts receivable or payable made (140), each with
+     * the name it is for; nothing when it made none.
+     *
+     * @return array{open_items?: list<array<string, mixed>>}
+     */
+    private function openItemsMade(JournalEntry $entry): array
+    {
+        $items = DB::table('journal_open_items as i')->join('contacts as c', 'c.id', '=', 'i.contact_id')
+            ->where(['i.company_id' => $this->current->id(), 'i.journal_entry_id' => $entry->getKey()])->orderBy('i.created_at')->orderBy('i.id')
+            ->get(['c.name', 'i.side', 'i.direction', 'i.currency', 'i.amount', 'i.due_date']);
+
+        return $items->isEmpty() ? [] : ['open_items' => $items->map(fn ($i) => ['name' => $i->name, 'side' => $i->side, 'direction' => $i->direction,
+            'currency' => trim((string) $i->currency), 'amount' => (string) $i->amount, 'due_date' => $i->due_date])->all()];
     }
 
     /** Post the reversal a journal was set up with, dated $on, and record it. */
@@ -369,8 +387,16 @@ final class JournalController extends Controller
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->leftJoin('dimensions as dl', 'dl.id', '=', 'l.location_id')->leftJoin('dimensions as dc', 'dc.id', '=', 'l.class_id')->leftJoin('dimensions as dp', 'dp.id', '=', 'l.project_id')
             ->where(['l.company_id' => $companyId, 'l.journal_entry_id' => $entry->getKey()])->orderBy('l.line_no')
-            ->get(['l.line_no', 'l.account_id', 'a.code', 'a.name as account', 'a.type', 'l.description', 'l.debit', 'l.credit', 'l.amount_txn', 'l.contact_id', 'c.name as contact',
+            ->get(['l.id', 'l.line_no', 'l.account_id', 'a.code', 'a.name as account', 'a.type', 'a.system_key', 'l.description', 'l.debit', 'l.credit', 'l.amount_txn', 'l.contact_id', 'c.name as contact',
                 'l.location_id', 'dl.name as location', 'l.class_id', 'dc.name as class', 'l.project_id', 'dp.name as project']);
+        // 140: the open item of each line on accounts receivable or payable (a reversal's lines have none).
+        $items = JournalItems::ofEntry($companyId, (string) $entry->getKey());
+        $item = fn (object $l): ?array => ! isset($items[$l->id]) ? null : [
+            'id' => $items[$l->id]->id, 'side' => $items[$l->id]->side, 'direction' => $items[$l->id]->direction, 'currency' => trim((string) $items[$l->id]->currency),
+            'amount' => (string) $items[$l->id]->amount, 'amount_open' => (string) $items[$l->id]->amount_open,
+            'due_date' => $items[$l->id]->due_date === null ? null : substr((string) $items[$l->id]->due_date, 0, 10), 'status' => $items[$l->id]->status,
+            'closed_on' => $items[$l->id]->closed_on === null ? null : substr((string) $items[$l->id]->closed_on, 0, 10),
+        ];
         $postedBy = DB::table('users')->where('id', $entry->posted_by)->value('name');
         $reversedBy = DB::table('journal_entries')->where(['company_id' => $companyId, 'source_type' => 'reversal', 'source_id' => $entry->getKey()])->first(['id', 'number', 'entry_date']);
         $reverses = $entry->source_type === 'reversal' && $entry->source_id
@@ -402,6 +428,7 @@ final class JournalController extends Controller
                 'description' => $l->description, 'debit' => (string) $l->debit, 'credit' => (string) $l->credit, 'amount_txn' => (string) $l->amount_txn,
                 'contact_id' => $l->contact_id, 'contact' => $l->contact, 'location_id' => $l->location_id, 'location' => $l->location,
                 'class_id' => $l->class_id, 'class' => $l->class, 'project_id' => $l->project_id, 'project' => $l->project,
+                'control' => JournalItems::CONTROL[$l->system_key] ?? null, 'open_item' => $item($l),
             ])->values(),
             'total' => (string) $lines->reduce(fn ($t, $l) => $t->plus((string) $l->debit), \Brick\Math\BigDecimal::zero())->toScale(2),
             'document' => $document ? ['id' => $document->id, 'type' => $document->type, 'number' => $document->number] : null,

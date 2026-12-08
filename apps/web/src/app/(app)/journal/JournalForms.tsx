@@ -10,13 +10,13 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { CurrencyRateFields } from "@/components/CurrencyRateFields";
 import { ADD_NEW, AddAccount, withAccount } from "@/components/QuickAdd";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { Fragment, useActionState, useEffect, useRef, useState } from "react";
 import type { Account, Dimension, JournalDetail, RecurringJournal, TransactionDraftDetail } from "@/lib/api";
 import { field, rows } from "@/lib/transactionDrafts";
 import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
-import { balancingAmount, blankLine, emptyLine, FREQUENCIES, journalAccounts, journalTotals, type JournalLineInput } from "@/lib/journal";
+import { balancingAmount, blankLine, controlSide, emptyLine, FREQUENCIES, journalAccounts, journalTotals, namesFor, openItemNote, type JournalLineInput, type JournalName } from "@/lib/journal";
 import type { AccountOption } from "@/lib/options";
 import { entryLabel } from "@/lib/journal";
 import { AccountOptions } from "@/components/AccountOptions";
@@ -43,12 +43,18 @@ const blankRows = (n: number) => Array.from({ length: n }, emptyLine);
  * The lines of a journal: number, account (with "+ Add new"), debit, credit, description, name, dimensions when the
  * company uses them, and the running balance. With grow, a blank row is always kept at the end (typing in the last row
  * opens the next), and choosing an account on an empty row fills in what is left to balance.
+ *
+ * A line on Accounts receivable or Accounts payable (offered only where the form passes them, with names) goes on one
+ * customer's or supplier's account as an open item: its Name is needed and lists only customers or only suppliers, a
+ * Due date field appears, and a note under the line says what it does and that nothing is applied yet.
  */
-export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, grow = false, canAddAccount = false }: {
+export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, date, grow = false, canAddAccount = false }: {
   lines: JournalLineInput[]; setLines: (lines: JournalLineInput[]) => void; accounts: Account[]; dimensions: Dimension[]; bad: (name: string) => boolean;
   /** Where the main accounts a journal may not use are found, to show them above their sub-accounts. */
   all?: NamedAccount[];
-  names?: { id: string; name: string }[]; currency?: string; grow?: boolean; canAddAccount?: boolean;
+  names?: JournalName[]; currency?: string; grow?: boolean; canAddAccount?: boolean;
+  /** The journal's date: a line's due date is not before it. */
+  date?: string;
 }) {
   const [added, setAdded] = useState<AccountOption[]>([]);
   const [adding, setAdding] = useState<number | null>(null);
@@ -57,11 +63,19 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
   const list: AccountOption[] = [...accounts, ...added.filter((a) => !accounts.some((b) => b.id === a.id))];
   const keep = (next: JournalLineInput[]) => setLines(grow && next.length > 0 && !blankLine(next[next.length - 1]) ? [...next, emptyLine()] : next);
   const set = (i: number, patch: Partial<JournalLineInput>) => keep(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const sideOf = (accountId: string) => (names ? controlSide(list.find((a) => a.id === accountId) as { system_key?: string | null } | undefined) : null);
   const chooseAccount = (i: number, accountId: string) => {
     const l = lines[i];
     // A new row's amount: what is left to balance, on the side that balances it.
     const fill = !l.debit && !l.credit ? balancingAmount(lines.filter((_, j) => j !== i)) : null;
-    set(i, { account_id: accountId, ...(fill ? { [fill.side]: groupAmount(fill.amount) } : {}) });
+    // On Accounts receivable or payable the line carries a due date (none yet) and a name of the right kind; elsewhere no due date.
+    const side = sideOf(accountId);
+    const fits = side === null || namesFor(names ?? [], side).some((n) => n.id === l.contact_id);
+    const { due_date: due, ...rest } = l;
+    keep(lines.map((x, j) => (j !== i ? x : {
+      ...rest, account_id: accountId, ...(fill ? { [fill.side]: groupAmount(fill.amount) } : {}),
+      ...(side !== null ? { due_date: due ?? "" } : {}), ...(fits ? {} : { contact_id: undefined }),
+    })));
   };
   const columns = 6 + used.length + (names ? 1 : 0);
 
@@ -82,8 +96,14 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
             </tr>
           </thead>
           <tbody>
-            {lines.map((l, i) => (
-              <tr key={i}>
+            {lines.map((l, i) => {
+              const side = sideOf(l.account_id);
+              const offered = namesFor(names ?? [], side);
+              const note = side ? openItemNote(side, l, names?.find((n) => n.id === l.contact_id)?.name ?? null, `${currency ? `${currency} ` : ""}${groupAmount((l.debit || l.credit).replace(/[,\s]/g, ""))}`) : null;
+              const word = side === "receivable" ? "customer" : "supplier";
+              return (
+              <Fragment key={i}>
+              <tr className={side ? "!border-b-0" : undefined}>
                 <td className="num text-[13px] text-muted max-sm:hidden">{i + 1}</td>
                 <td data-label="Account" className="line-wide">
                   <label className="sr-only" htmlFor={`account-${i}`}>Account, line {i + 1}</label>
@@ -113,9 +133,10 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                   <td data-label="Name">
                     <label className="sr-only" htmlFor={`name-${i}`}>Name, line {i + 1}</label>
                     <select className={`field ${bad(`lines.${i}.contact_id`) ? "!border-bad" : ""}`} id={`name-${i}`} value={l.contact_id ?? ""}
+                      aria-required={side !== null || undefined} aria-invalid={bad(`lines.${i}.contact_id`) || undefined} aria-describedby={side ? `item-note-${i}` : undefined}
                       onChange={(e) => set(i, { contact_id: e.target.value || undefined })}>
-                      <option value="">—</option>
-                      {names.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+                      <option value="">{side ? `Choose the ${word}…` : "—"}</option>
+                      {offered.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                     </select>
                   </td>
                 )}
@@ -136,7 +157,30 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                   {lines.length > 2 && <button type="button" className="btn !px-2" onClick={() => keep(lines.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>×</button>}
                 </td>
               </tr>
-            ))}
+              {side && (
+                <tr>
+                  <td className="max-sm:hidden" />
+                  <td colSpan={columns - 1} className="line-wide !pt-0">
+                    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                      <div>
+                        <label className="field-label" htmlFor={`due-${i}`}>Due date, line {i + 1}</label>
+                        <DateInput className={`field ${bad(`lines.${i}.due_date`) ? "!border-bad" : ""}`} id={`due-${i}`} value={l.due_date ?? ""} min={date} onValue={(v) => set(i, { due_date: v })} />
+                      </div>
+                      <p id={`item-note-${i}`} className="min-w-[240px] flex-1 text-[13px] text-muted">
+                        {note ? (
+                          <>{note.text} {note.unapplied} {note.usual} <Link href={note.href} className="font-semibold text-brand hover:underline">{note.link}</Link>.</>
+                        ) : (
+                          <>This line goes on one {word}&apos;s account as an open item: choose the {word} under Name and enter the amount. It is not applied to {side === "receivable" ? "an invoice" : "a bill"} by itself.</>
+                        )}
+                        {" "}Leave the due date blank to age it from the journal&apos;s date.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-ink font-bold">
@@ -209,7 +253,7 @@ function JournalNumberField({ defaultValue, entryId, invalid, error }: { default
   );
 }
 
-type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: { id: string; name: string }[]; baseCurrency: string; currencies: string[] };
+type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: JournalName[]; baseCurrency: string; currencies: string[] };
 
 /**
  * A manual journal: date, journal number, currency and rate when another, a memo of several lines, and balanced lines
@@ -236,6 +280,8 @@ export function JournalForm({ options, nextReference, entry, saved, draft }: {
         account_id: text(l.account_id), debit: text(l.debit) ? groupAmount(text(l.debit)) : "", credit: text(l.credit) ? groupAmount(text(l.credit)) : "",
         description: text(l.description), ...(text(l.contact_id) ? { contact_id: text(l.contact_id) } : {}), ...(text(l.location_id) ? { location_id: text(l.location_id) } : {}),
         ...(text(l.class_id) ? { class_id: text(l.class_id) } : {}), ...(text(l.project_id) ? { project_id: text(l.project_id) } : {}),
+        // A line on Accounts receivable or payable was saved with its due date (null when it had none).
+        ...("due_date" in l ? { due_date: text(l.due_date) } : {}),
       }));
       return [...savedLines, ...blankRows(Math.max(2, START_ROWS - savedLines.length))];
     }
@@ -248,6 +294,8 @@ export function JournalForm({ options, nextReference, entry, saved, draft }: {
         account_id: l.account_id, debit: debit ? groupAmount(own) : "", credit: debit ? "" : groupAmount(own), description: l.description ?? "",
         ...(l.contact_id ? { contact_id: l.contact_id } : {}), ...(l.location_id ? { location_id: l.location_id } : {}),
         ...(l.class_id ? { class_id: l.class_id } : {}), ...(l.project_id ? { project_id: l.project_id } : {}),
+        // A line on Accounts receivable or payable opens with its open item's due date.
+        ...(l.control ? { due_date: l.open_item?.due_date ?? "" } : {}),
       };
     });
     return [...posted, ...blankRows(Math.max(2, START_ROWS - posted.length))];
@@ -255,7 +303,8 @@ export function JournalForm({ options, nextReference, entry, saved, draft }: {
   // A new journal's lines, kept in this browser with the rest until posted; a reopened draft shows what was saved instead.
   const keptLines = useStateDraft("lines", lines, setLines, !editing && !draft);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
-  const accounts = journalAccounts(options.accounts, base, currency);
+  // Accounts receivable and payable are offered here: a line on one names its customer or supplier.
+  const accounts = journalAccounts(options.accounts, base, currency, true);
   const then = useRef<HTMLInputElement>(null);
 
   return (
@@ -289,7 +338,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft }: {
           </div>
         )}
       </div>
-      <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names}
+      <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names} date={date}
         currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount />
       <div className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0">

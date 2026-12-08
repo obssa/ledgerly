@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balancingAmount, blankLine, emptyLine, entryLabel, entryTitle, journalAccounts, journalBody, journalTotals, reclassifyBody, recurringBody, sourceHref, sourceWord } from "./journal";
+import { balancingAmount, blankLine, controlSide, emptyLine, entryLabel, entryTitle, itemDirection, journalAccounts, journalBody, journalTotals, namesFor, openItemLabel, openItemNote, reclassifyBody, recurringBody, sourceHref, sourceWord, type OpenItem } from "./journal";
 
 describe("journalTotals", () => {
   it("adds debits and credits exactly and says when the entry balances", () => {
@@ -39,6 +39,83 @@ describe("journalAccounts", () => {
       a({ code: "6100" }), a({ code: "1200", subtype: "receivable", system_key: "accounts_receivable" }), a({ code: "1300", system_key: "inventory" }),
       a({ code: "1101", currency: "USD" }), a({ code: "6200", is_active: false }), a({ code: "1100", currency: "ETB" }), a({ code: "3100", system_key: "retained_earnings" }),
     ], "ETB").map((x) => x.code)).toEqual(["1100", "6100"]);
+  });
+
+  it("offers Accounts receivable and payable themselves where a line can name its customer or supplier, never their sub-accounts", () => {
+    const a = (over: object) => ({ is_active: true, subtype: null, system_key: null, currency: null, code: "0", ...over });
+    const all = [
+      a({ code: "6100" }), a({ code: "1200", subtype: "receivable", system_key: "accounts_receivable" }), a({ code: "1210", subtype: "receivable" }),
+      a({ code: "2000", subtype: "payable", system_key: "accounts_payable" }), a({ code: "2010", subtype: "payable" }), a({ code: "1300", system_key: "inventory" }),
+      a({ code: "1250", subtype: "receivable", system_key: "accounts_receivable", is_active: false }), a({ code: "3100", system_key: "retained_earnings" }),
+    ];
+    expect(journalAccounts(all, "ETB", "ETB", true).map((x) => x.code)).toEqual(["1200", "2000", "6100"]);
+    expect(journalAccounts(all, "ETB").map((x) => x.code)).toEqual(["6100"]);
+    expect(controlSide({ system_key: "accounts_receivable" })).toBe("receivable");
+    expect(controlSide({ system_key: "accounts_payable" })).toBe("payable");
+    expect(controlSide({ system_key: "inventory" })).toBeNull();
+    expect(controlSide({ system_key: null })).toBeNull();
+    expect(controlSide(undefined)).toBeNull();
+  });
+});
+
+describe("a line on Accounts receivable or payable (140)", () => {
+  const names = [
+    { id: "c", name: "Addis Roasters", customer: true, supplier: false }, { id: "s", name: "Sidama Growers", customer: false, supplier: true },
+    { id: "b", name: "Harar Traders", customer: true, supplier: true }, { id: "e", name: "An employee" },
+  ];
+
+  it("lists only customers on the receivable, only suppliers on the payable, everyone elsewhere", () => {
+    expect(namesFor(names, "receivable").map((n) => n.id)).toEqual(["c", "b"]);
+    expect(namesFor(names, "payable").map((n) => n.id)).toEqual(["s", "b"]);
+    expect(namesFor(names, null).map((n) => n.id)).toEqual(["c", "s", "b", "e"]);
+  });
+
+  it("knows which way the balance moves", () => {
+    expect(itemDirection("receivable", true)).toBe("owed");
+    expect(itemDirection("receivable", false)).toBe("credit");
+    expect(itemDirection("payable", false)).toBe("owed");
+    expect(itemDirection("payable", true)).toBe("credit");
+  });
+
+  it("says what the line does, that nothing is applied, and where the usual way is", () => {
+    const debit = { debit: "1,000,000.00", credit: "" };
+    const credit = { debit: "", credit: "250.00" };
+    expect(openItemNote("payable", debit, "Sidama Growers", "1,000,000.00")).toEqual({
+      text: "This lowers what you owe Sidama Growers by 1,000,000.00.", unapplied: "It is not applied to a bill yet.",
+      usual: "To pay bills in the usual way, use", href: "/payments-made/new", link: "Pay bills",
+    });
+    expect(openItemNote("payable", credit, "Sidama Growers", "250.00")).toMatchObject({ text: "This raises what you owe Sidama Growers by 250.00.", href: "/bills/new" });
+    expect(openItemNote("receivable", credit, "Addis Roasters", "250.00")).toEqual({
+      text: "This lowers what Addis Roasters owes you by 250.00.", unapplied: "It is not applied to an invoice yet.",
+      usual: "To record money from a customer in the usual way, use", href: "/payments/new", link: "Receive payment",
+    });
+    expect(openItemNote("receivable", debit, null, "1,000,000.00")).toMatchObject({ text: "This raises what the customer owes you by 1,000,000.00.", href: "/invoices/new" });
+    expect(openItemNote("receivable", { debit: "", credit: "" }, "Addis Roasters", "")).toBeNull();
+  });
+
+  it("sends the due date of such a line, null when it has none, and none at all on other lines", () => {
+    const f = new FormData();
+    f.append("date", "2026-11-10");
+    f.append("memo", "Supplier balance agreed");
+    f.append("lines", JSON.stringify([
+      { account_id: "ap", debit: "1,000", credit: "", description: "", contact_id: "s", due_date: "2026-12-10" },
+      { account_id: "ar", debit: "400", credit: "", description: "", contact_id: "c", due_date: "" },
+      { account_id: "bank", debit: "", credit: "1,400", description: "" },
+    ]));
+    expect(journalBody(f).lines).toEqual([
+      { account_id: "ap", debit: "1000", contact_id: "s", due_date: "2026-12-10" },
+      { account_id: "ar", debit: "400", contact_id: "c", due_date: null },
+      { account_id: "bank", credit: "1400" },
+    ]);
+  });
+
+  it("labels a posted line's open item", () => {
+    const item: OpenItem = { id: "i", side: "payable", direction: "credit", currency: "ETB", amount: "1000000.00", amount_open: "1000000.00", due_date: null, status: "open", closed_on: null };
+    const shown = (v: string) => Number(v).toLocaleString("en-US", { minimumFractionDigits: 2 });
+    expect(openItemLabel(item, shown)).toBe("Open item: 1,000,000.00 not applied");
+    expect(openItemLabel({ ...item, amount_open: "250000.00" }, shown, "USD")).toBe("Open item: USD 250,000.00 of 1,000,000.00 not applied");
+    expect(openItemLabel({ ...item, amount_open: "0.00" }, shown)).toBe("Open item: fully applied");
+    expect(openItemLabel({ ...item, amount_open: "0.00", status: "closed", closed_on: "2026-11-12" }, shown)).toBe("Open item: closed");
   });
 });
 

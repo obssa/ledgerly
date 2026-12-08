@@ -77,9 +77,9 @@ final class ReclassifyTest extends TestCase
         $this->reclassify(['line_ids' => [$roof], 'date' => '2026-11-08'])->assertUnprocessable()->assertJsonValidationErrors('date');
         $this->reclassify(['line_ids' => [(string) \Illuminate\Support\Str::uuid()]])->assertUnprocessable()->assertJsonValidationErrors('line_ids');
 
-        // Onto an account kept by documents: refused like any manual journal.
+        // Onto accounts receivable: refused like any manual journal there that names no customer.
         $receivable = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'accounts_receivable'])->value('id');
-        $this->reclassify(['line_ids' => [$roof], 'to_account_id' => $receivable])->assertUnprocessable()->assertJsonValidationErrors('lines.1.account_id');
+        $this->reclassify(['line_ids' => [$roof], 'to_account_id' => $receivable])->assertUnprocessable()->assertJsonValidationErrors('lines.1.contact_id');
 
         // A reversed entry's line stays where it is.
         $entry = $this->owner()->table('journal_lines')->where('id', $roof)->value('journal_entry_id');

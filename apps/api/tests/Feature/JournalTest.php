@@ -151,7 +151,18 @@ final class JournalTest extends TestCase
     {
         $receivable = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'accounts_receivable'])->value('id');
         $accrued = $this->accrual();
-        $this->journal(['credit_account' => $receivable])->assertUnprocessable()->assertJsonValidationErrors('lines.1.account_id');
+        // 140: accounts receivable takes a line only with the customer it is for (JournalOpenItemsTest); without one it is refused.
+        $this->journal(['credit_account' => $receivable])->assertUnprocessable()->assertJsonValidationErrors('lines.1.contact_id')->assertJsonMissingValidationErrors('lines.1.account_id');
+        // Every other account kept by its documents stays closed, with a name or without.
+        foreach (['inventory', 'grni', 'undeposited_funds', 'retained_earnings'] as $key) {
+            $kept = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => $key])->value('id');
+            if ($kept === null) {
+                continue;
+            }
+            $this->journal([], [['account_id' => $this->c['rent'], 'debit' => '500'], ['account_id' => $kept, 'credit' => '500', 'contact_id' => $this->c['contact']]])
+                ->assertUnprocessable()->assertJsonValidationErrors('lines.1.account_id');
+        }
+        $this->assertNotNull($this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'inventory'])->value('id'));
         $this->journal(['memo' => ''])->assertUnprocessable()->assertJsonValidationErrors('memo');
         $this->journal(['date' => '2099-01-01', 'credit_account' => $accrued])->assertUnprocessable()->assertJsonValidationErrors('date');
         $this->journal([], [['account_id' => $this->c['rent'], 'debit' => '500'], ['account_id' => $accrued, 'credit' => '499.99']])
