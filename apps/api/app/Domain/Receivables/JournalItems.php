@@ -96,7 +96,7 @@ final class JournalItems
         return DB::table('journal_open_items')->where(['company_id' => $companyId, 'journal_entry_id' => $entryId])->get()->keyBy('journal_line_id');
     }
 
-    /** Whether any part of an item of the entry is applied (to an invoice or a bill). */
+    /** Whether any part of an item of the entry is applied (141: to an invoice or a bill, a payment, a credit or another item). */
     public static function applied(string $companyId, string $entryId): bool
     {
         return DB::table('journal_open_items')->where(['company_id' => $companyId, 'journal_entry_id' => $entryId])->whereColumn('amount_open', '<', 'amount')
@@ -115,8 +115,7 @@ final class JournalItems
             ->lockForUpdate()->get(['id', 'side', 'amount', 'amount_open']);
         foreach ($items as $item) {
             if ((string) $item->amount_open !== (string) $item->amount) {
-                $what = $item->side === 'receivable' ? 'an invoice' : 'a bill';
-                throw new LedgerException("Journal {$label} has an open item that is applied to {$what}: un-apply it first, then reverse or edit the journal.");
+                throw new LedgerException("Journal {$label} has an open item that is applied: un-apply it first, then reverse or edit the journal.");
             }
         }
     }
@@ -128,7 +127,7 @@ final class JournalItems
     public static function close(string $companyId, string $entryId, string $on): int
     {
         return DB::table('journal_open_items')->where(['company_id' => $companyId, 'journal_entry_id' => $entryId, 'status' => 'open'])
-            ->update(['status' => 'closed', 'amount_open' => '0', 'closed_on' => $on]);
+            ->update(['status' => 'closed', 'closed_on' => $on]);   // the database leaves nothing open on it (141)
     }
 
     /**

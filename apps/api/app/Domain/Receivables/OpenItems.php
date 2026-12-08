@@ -28,7 +28,10 @@ use Illuminate\Support\Facades\DB;
  *
  * A manual journal's line on the control account is an open item too (140, JournalItems): owed when it raises the
  * balance, a credit when it lowers it. It counts from the journal's date until the day before its journal is reversed
- * (closed_on); on a day before that reversal it was open for its whole amount.
+ * (closed_on). What it had open on the date is what it has open now (its whole amount once closed: it closes only with
+ * nothing applied), plus every application of it that took effect after the date, less every one un-applied after it
+ * (141, the same log). An item applied to a document or paid by a payment moves that document or payment on the same
+ * day, by the same log rows.
  *
  * Every query is static SQL with bound values and the company bound on every table (CLAUDE.md rule 1); row-level
  * security keeps it to the company as well.
@@ -144,12 +147,19 @@ final class OpenItems
         }
 
         $rows = DB::select(<<<SQL
+            WITH later AS (   -- per item, what was applied after the date (applied rows +, un-applied rows -)
+                SELECT item_id, sum(amount) AS n FROM (
+                    SELECT credit_item_id AS item_id, amount FROM application_log WHERE company_id = ?::uuid AND credit_item_id IS NOT NULL AND event_on > ?::date
+                    UNION ALL SELECT owed_item_id, amount FROM application_log WHERE company_id = ?::uuid AND owed_item_id IS NOT NULL AND event_on > ?::date
+                ) x GROUP BY item_id
+            )
             SELECT i.id, i.journal_entry_id, i.side, i.direction, i.contact_id, i.account_id, i.currency, i.fx_rate::text AS fx_rate,
                    i.amount::text AS total, i.base_amount::text AS base_total,
-                   (CASE WHEN i.closed_on IS NOT NULL THEN i.amount ELSE i.amount_open END)::text AS open,
+                   ((CASE WHEN i.closed_on IS NOT NULL THEN i.amount ELSE i.amount_open END) + coalesce(a.n, 0))::text AS open,
                    i.item_date::text AS date, i.due_date::text AS due_date, greatest(?::date - coalesce(i.due_date, i.item_date), 0) AS days,
                    e.number AS entry_number, coalesce(l.description, e.memo) AS memo, pu.name AS posted_by, loc.name AS location
               FROM journal_open_items i
+              LEFT JOIN later a ON a.item_id = i.id
               JOIN journal_entries e ON e.company_id = i.company_id AND e.id = i.journal_entry_id
               JOIN journal_lines l ON l.company_id = i.company_id AND l.id = i.journal_line_id
               LEFT JOIN users pu ON pu.id = e.posted_by
@@ -157,7 +167,7 @@ final class OpenItems
              WHERE i.company_id = ?::uuid AND i.item_date <= ?::date AND (i.closed_on IS NULL OR i.closed_on > ?::date)
                AND i.side IN ({$in}){$and}
              ORDER BY i.item_date, e.number, l.line_no
-            SQL, [$asOf, $companyId, $asOf, $asOf, ...$sides, ...$bind]);
+            SQL, [$companyId, $asOf, $companyId, $asOf, $asOf, $companyId, $asOf, $asOf, ...$sides, ...$bind]);
 
         return array_values(array_filter($rows, fn (object $r) => ! Money::of($r->open, trim((string) $r->currency))->isZero()));
     }
@@ -183,13 +193,13 @@ final class OpenItems
             WITH ev AS (   -- settlements in effect only after the date (applied rows +, removed rows -)
                 SELECT l.document_id, l.credit_id, l.amount
                   FROM application_log l
-                  JOIN documents t ON t.company_id = l.company_id AND t.id = l.document_id
+                  LEFT JOIN documents t ON t.company_id = l.company_id AND t.id = l.document_id   -- none: a payment or a credit to a journal's item (141)
                   LEFT JOIN payments p ON p.company_id = l.company_id AND p.id = l.payment_id
                   LEFT JOIN documents c ON c.company_id = l.company_id AND c.id = l.credit_id
                  WHERE l.company_id = ?::uuid AND greatest(l.event_on, t.issue_date, p.payment_date, c.issue_date) > ?::date
             ), later AS (  -- per document, what was taken off after the date (added back to the amount due now)
                 SELECT doc_id, sum(n) AS n FROM (
-                    SELECT document_id AS doc_id, amount AS n FROM ev
+                    SELECT document_id AS doc_id, amount AS n FROM ev WHERE document_id IS NOT NULL
                     UNION ALL SELECT credit_id, amount FROM ev WHERE credit_id IS NOT NULL
                     UNION ALL SELECT document_id, CASE WHEN released_on IS NULL THEN amount ELSE -amount END FROM invoice_retentions
                      WHERE company_id = ?::uuid AND ((released_on IS NULL AND held_on > ?::date) OR (held_on <= ?::date AND released_on > ?::date))
@@ -236,7 +246,7 @@ final class OpenItems
             WITH applied AS (   -- allocations in effect on the date (applied rows +, removed rows -)
                 SELECT l.payment_id, sum(l.amount) AS n
                   FROM application_log l
-                  JOIN documents t ON t.company_id = l.company_id AND t.id = l.document_id
+                  LEFT JOIN documents t ON t.company_id = l.company_id AND t.id = l.document_id   -- none: it paid a journal's owed item (141)
                   JOIN payments q ON q.company_id = l.company_id AND q.id = l.payment_id
                  WHERE l.company_id = ?::uuid AND greatest(l.event_on, t.issue_date, q.payment_date) <= ?::date
                  GROUP BY l.payment_id
