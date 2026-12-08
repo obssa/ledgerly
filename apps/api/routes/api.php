@@ -75,6 +75,7 @@ use App\Http\Controllers\MfaController;
 use App\Http\Controllers\ContactStatementsController;
 use App\Http\Controllers\NumberingController;
 use App\Http\Controllers\PaymentTermController;
+use App\Http\Controllers\OpenItemController;
 use App\Http\Controllers\OpeningBalanceController;
 use App\Http\Controllers\PaymentMadeController;
 use App\Http\Controllers\PaymentReceivedController;
@@ -362,6 +363,11 @@ Route::prefix('v1')->group(function () {
             Route::post('imports/fixed-assets', [ImportController::class, 'store'])->defaults('kind', 'fixed-assets');
             Route::get('customers/{customer}', [CustomerController::class, 'show']);
             Route::get('customers/{customer}/statement', [CustomerController::class, 'statement']);
+            // 141: what a customer or supplier owes next to the credits they hold; a credit applied; one settlement un-applied.
+            Route::get('customers/{customer}/open-items', [OpenItemController::class, 'customer']);
+            Route::get('suppliers/{supplier}/open-items', [OpenItemController::class, 'supplier']);
+            Route::post('open-items/apply', [OpenItemController::class, 'apply']);
+            Route::post('open-items/unapply', [OpenItemController::class, 'unapply']);
             Route::put('customers/{customer}', [CustomerController::class, 'update']);
 
             Route::get('invoices', [InvoiceController::class, 'index']);

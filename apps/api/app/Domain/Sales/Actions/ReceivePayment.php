@@ -9,6 +9,7 @@ use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
+use App\Domain\Receivables\ApplyOpenItems;
 use App\Domain\Ledger\PaymentAccount;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Contact;
@@ -37,13 +38,15 @@ final class ReceivePayment
         private readonly PaymentPostingBuilder $builder,
         private readonly ExchangeRates $rates,
         private readonly AuditLogger $audit,
+        private readonly ApplyOpenItems $items,
     ) {
     }
 
     /**
      * @param array{contact_id: string, account_id: string, payment_date: string, method: string, reference?: ?string,
      *              currency: string, fx_rate?: ?string, amount: string, fee?: ?string, withholding?: ?string,
-     *              provider_txn_id?: ?string, allocations?: list<array{invoice_id: string, amount: string}>} $data
+     *              provider_txn_id?: ?string, allocations?: list<array{invoice_id: string, amount: string}>,
+     *              items?: list<array{item_id: string, amount: string}>} $data  items: amounts the customer owes by journal (141), paid like invoices
      */
     public function handle(array $data, string $userId): Payment
     {
@@ -65,9 +68,11 @@ final class ReceivePayment
             $rate = $moved !== null ? PaymentAccount::rate($moved, $amount) : $this->rates->forDocument($company, $currency, $data['payment_date'], $data['fx_rate'] ?? null);
 
             $allocations = $this->allocations($data['allocations'] ?? [], $customer, $currency);
+            // 141: what the customer owes by journal, paid like an invoice (locked after the invoices, as the database locks them).
+            $items = $this->items->itemsToPay($data['items'] ?? [], 'receivable', (string) $customer->getKey(), $currency);
             $fee = Money::of($data['fee'] ?? '0', $currency);
             $withholding = Money::of($data['withholding'] ?? '0', $currency);
-            $allocated = array_reduce($allocations, fn (Money $s, array $a) => $s->plus($a['amount']), Money::zero($currency));
+            $allocated = array_reduce([...$allocations, ...$items], fn (Money $s, array $a) => $s->plus($a['amount']), Money::zero($currency));
             if ($amount->plus($withholding)->minus($allocated)->isNegative()) {
                 throw ValidationException::withMessages(['allocations' => ['More is allocated than the amount received plus the tax withheld.']]);
             }
@@ -97,7 +102,7 @@ final class ReceivePayment
                 withholdingAccountId: Account::system('withholding_receivable')->getKey(),
                 fxAccountId: Account::system('fx_gain_loss')->getKey(),
                 amount: $amount, fee: $fee, withholding: $withholding, accountAmount: $moved,
-                allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'invoice_rate' => $a['rate']], $allocations),
+                allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'invoice_rate' => $a['rate']], [...$allocations, ...$items]),
                 memo: 'Payment from ' . $customer->name . (empty($data['reference']) ? '' : " ({$data['reference']})"),
             ), $userId);
             DB::table('payments')->where('id', $paymentId)->update(['journal_entry_id' => $entry->getKey()]);
@@ -110,11 +115,14 @@ final class ReceivePayment
                 ]);
             }
 
+            $this->items->payItems($paymentId, $data['payment_date'], $items, $userId);
+
             $this->audit->record($company->getKey(), 'payment_received', 'payment', $paymentId, null, [
                 'customer' => $customer->name, 'amount' => $amount->toDecimalString(), 'currency' => $currency,
                 ...($moved !== null ? ['account_amount' => $moved->toDecimalString(), 'rate' => $rate] : []),
                 'withholding' => $withholding->toDecimalString(), 'fee' => $fee->toDecimalString(), 'journal_entry' => $entry->number,
                 'allocations' => array_map(fn (array $a) => ['invoice' => $a['invoice']->number, 'amount' => $a['amount']->toDecimalString()], $allocations),
+                ...($items === [] ? [] : ['journal_items' => array_map(fn (array $a) => ['journal' => $a['item']['number'], 'amount' => $a['amount']->toDecimalString()], $items)]),
             ], userId: $userId);
 
             return Payment::query()->with(['allocations.document:id,number,total,amount_due,status', 'contact:id,name'])->findOrFail($paymentId);
