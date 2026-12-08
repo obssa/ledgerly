@@ -8,6 +8,7 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\Models\JournalEntry;
+use App\Domain\Receivables\JournalItems;
 use App\Domain\Tenancy\Models\Membership;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
@@ -21,6 +22,11 @@ use Illuminate\Support\Str;
  *   2. the corrected journal is posted as a new entry, keeping its journal number unless it is changed
  *   3. journal_versions keeps the journal as it was, the entry it was, the entry that replaced it, who and why (130)
  *   4. the audit log keeps every changed field, before and after
+ *
+ * A journal with open items (140, a line on accounts receivable or payable): the reversal closes each item on the
+ * journal's own date, so it is open on no day, and the corrected journal's lines get their own; a line still on the same
+ * account for the same name keeps its due date unless another is given. Never two open items for one line. While an item
+ * is applied to an invoice or a bill the journal is not edited: it is un-applied first.
  *
  * All in one transaction. While the books are open, anyone who writes journals may edit one; an entry dated in closed
  * books only an admin may (periods.reopen), and the reopening and re-closing are themselves recorded. Only manual
@@ -46,6 +52,9 @@ final class EditPostedJournal
         }
         if (DB::table('journal_requests')->where(['company_id' => $entry->company_id, 'replaces_entry_id' => $entry->getKey(), 'status' => 'pending'])->exists()) {
             return 'An edit of this journal is waiting for approval: withdraw it, or wait for the decision.';
+        }
+        if (JournalItems::applied((string) $entry->company_id, (string) $entry->getKey())) {
+            return 'An open item of this journal is applied to an invoice or a bill: un-apply it first, then edit the journal.';
         }
 
         return null;
@@ -96,8 +105,18 @@ final class EditPostedJournal
                 DB::table('companies')->where('id', $company->getKey())->update(['books_closed_until' => null]);
             }
             $before = $this->snapshot($entry);
+            // A line still on the same control account for the same name keeps its open item's due date, unless one is given.
+            $kept = JournalItems::dueDates((string) $entry->company_id, (string) $entry->getKey());
+            foreach ($data['lines'] as $i => $line) {
+                $key = ($line['account_id'] ?? '') . '|' . ($line['contact_id'] ?? '');
+                if (! array_key_exists('due_date', $line) && ! empty($kept[$key])) {
+                    $was = array_shift($kept[$key]);
+                    $data['lines'][$i]['due_date'] = $was !== null && $was >= $data['date'] ? $was : null;
+                }
+            }
 
-            // 1. Reverse the journal as it stands, on its own date: its number is free for the corrected one.
+            // 1. Reverse the journal as it stands, on its own date: its number is free for the corrected one. Its open
+            //    items close with it (an applied one stops the edit here).
             $this->posting->reverse($entry->getKey(), new DateTimeImmutable(substr((string) $entry->entry_date, 0, 10)), $userId);
 
             // 2. Post the corrected journal.
@@ -143,8 +162,9 @@ final class EditPostedJournal
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->leftJoin('dimensions as dl', 'dl.id', '=', 'l.location_id')->leftJoin('dimensions as dc', 'dc.id', '=', 'l.class_id')->leftJoin('dimensions as dp', 'dp.id', '=', 'l.project_id')
             ->where(['l.company_id' => $entry->company_id, 'l.journal_entry_id' => $entry->getKey()])->orderBy('l.line_no')
-            ->get(['l.line_no', 'l.account_id', 'a.code', 'a.name as account', 'l.description', 'l.debit', 'l.credit', 'l.amount_txn', 'l.contact_id', 'c.name as contact',
+            ->get(['l.id', 'l.line_no', 'l.account_id', 'a.code', 'a.name as account', 'l.description', 'l.debit', 'l.credit', 'l.amount_txn', 'l.contact_id', 'c.name as contact',
                 'l.location_id', 'dl.name as location', 'l.class_id', 'dc.name as class', 'l.project_id', 'dp.name as project']);
+        $items = JournalItems::ofEntry((string) $entry->company_id, (string) $entry->getKey());
 
         return [
             'id' => $entry->getKey(), 'number' => (int) $entry->number, 'reference' => $entry->reference, 'date' => substr((string) $entry->entry_date, 0, 10),
@@ -154,6 +174,7 @@ final class EditPostedJournal
                 'debit' => (string) $l->debit, 'credit' => (string) $l->credit, 'amount_txn' => (string) $l->amount_txn,
                 'contact_id' => $l->contact_id, 'contact' => $l->contact, 'location_id' => $l->location_id, 'location' => $l->location,
                 'class_id' => $l->class_id, 'class' => $l->class, 'project_id' => $l->project_id, 'project' => $l->project,
+                ...(isset($items[$l->id]) ? ['due_date' => $items[$l->id]->due_date === null ? null : substr((string) $items[$l->id]->due_date, 0, 10)] : []),
             ])->values()->all(),
         ];
     }
@@ -163,7 +184,7 @@ final class EditPostedJournal
     {
         return [
             'reference' => $s['reference'], 'date' => $s['date'], 'memo' => $s['memo'], 'currency' => $s['currency'], 'fx_rate' => $s['fx_rate'],
-            'lines' => array_map(fn (array $l) => array_intersect_key($l, array_flip(['account', 'description', 'debit', 'credit', 'amount_txn', 'contact', 'location', 'class', 'project'])), $s['lines']),
+            'lines' => array_map(fn (array $l) => array_intersect_key($l, array_flip(['account', 'description', 'debit', 'credit', 'amount_txn', 'contact', 'location', 'class', 'project', 'due_date'])), $s['lines']),
         ];
     }
 }

@@ -7,6 +7,7 @@ namespace App\Domain\Ledger;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\Models\JournalEntry;
+use App\Domain\Receivables\JournalItems;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -99,6 +100,9 @@ final class PostingService
                 ];
             }
             DB::table('journal_lines')->insert($rows); // one statement: the balances trigger runs once per entry
+            // 140: a manual journal's line on accounts receivable or payable is an open item of the name on it, written
+            // with the line (the database refuses one without the other at commit).
+            $openItems = JournalItems::record($draft, $entryId, $rows, $userId);
 
             DB::table('outbox_events')->insert([
                 'company_id' => $draft->companyId,
@@ -122,7 +126,7 @@ final class PostingService
                 'action' => 'posted',
                 'subject_type' => 'journal_entry',
                 'subject_id' => $entryId,
-                'after' => json_encode(['number' => $number, 'memo' => $draft->memo], JSON_THROW_ON_ERROR),
+                'after' => json_encode(['number' => $number, 'memo' => $draft->memo, ...($openItems !== [] ? ['open_items' => $openItems] : [])], JSON_THROW_ON_ERROR),
             ]);
 
             return JournalEntry::query()->with('lines')->where('company_id', $draft->companyId)->findOrFail($entryId);
@@ -158,6 +162,9 @@ final class PostingService
                 throw new LedgerException("Journal {$label} is matched to a bank statement line: undo the match on the statement first.");
             }
 
+            // An open item of this journal that is applied would be left settling something with nothing behind it (140).
+            JournalItems::assertNotApplied((string) $entry->company_id, (string) $entry->getKey(), $label);
+
             $baseCurrency = DB::table('companies')->where('id', $entry->company_id)->value('base_currency');
             $reversal = new JournalDraft(
                 $entry->company_id, $date, $baseCurrency, $entry->currency, (string) $entry->fx_rate,
@@ -177,6 +184,8 @@ final class PostingService
 
             $posted = $this->post($reversal, $userId);
             DB::table('journal_entries')->where(['company_id' => $entry->company_id, 'id' => $entry->id])->update(['status' => 'reversed']);
+            // The mirrored lines make no open items: the journal's own close on the reversal's date (140).
+            JournalItems::close((string) $entry->company_id, (string) $entry->getKey(), $date->format('Y-m-d'));
 
             return $posted;
         });

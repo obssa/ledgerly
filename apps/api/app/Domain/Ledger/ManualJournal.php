@@ -6,6 +6,7 @@ namespace App\Domain\Ledger;
 
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
+use App\Domain\Receivables\JournalItems;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Tenancy\Models\Company;
 use Brick\Math\BigDecimal;
@@ -15,6 +16,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * A manual journal checked and drafted the same way whether it posts at once or after approval: balanced lines on the
  * company's own active accounts, never on accounts kept by documents (032), with active dimensions and names.
+ *
+ * Accounts receivable and accounts payable are the exception (140): a line on one names an active customer (receivable)
+ * or supplier (payable) and becomes an open item on that name's account, with a due date when one is given. It does not
+ * settle an invoice or a bill by itself. Sub-accounts under them, and every other kept account, stay closed.
  *
  * A journal is in the company's currency or in one of its other currencies at a rate (base units for one unit). In
  * another currency its lines are typed in that currency and balance in it; each line's value in the company's currency
@@ -26,7 +31,10 @@ final class ManualJournal
     /** Kinds and system accounts a manual journal leaves alone (032 checks the same in the database). */
     public const KEPT_KINDS = ['receivable', 'payable', 'inventory'];
 
-    public const KEPT_KEYS = ['accounts_receivable', 'accounts_payable', 'inventory', 'grni', 'undeposited_funds', 'retained_earnings'];
+    public const KEPT_KEYS = ['inventory', 'grni', 'undeposited_funds', 'retained_earnings'];
+
+    /** The two control accounts a line may be on when it names a customer or a supplier (140), and the side each keeps. */
+    public const CONTROL_KEYS = JournalItems::CONTROL;
 
     /** @return array<string, list<string>> validation rules for a journal's date, memo and lines */
     public static function rules(string $today): array
@@ -43,6 +51,8 @@ final class ManualJournal
             'lines.*.credit' => ['nullable', 'decimal:0,2', 'min:0'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.contact_id' => ['nullable', 'uuid'],
+            // Only on a line on accounts receivable or payable: the day its open item falls due.
+            'lines.*.due_date' => ['nullable', 'date_format:Y-m-d'],
             'lines.*.location_id' => ['nullable', 'uuid'],
             'lines.*.class_id' => ['nullable', 'uuid'],
             'lines.*.project_id' => ['nullable', 'uuid'],
@@ -66,15 +76,19 @@ final class ManualJournal
         $lines = array_values($lines);
         $accounts = Account::query()->whereIn('id', array_unique(array_column($lines, 'account_id')))->get()->keyBy('id');
         $contactIds = array_values(array_unique(array_filter(array_column($lines, 'contact_id'))));
-        $contacts = $contactIds === [] ? collect() : Contact::query()->whereIn('id', $contactIds)->get(['id', 'is_active'])->keyBy('id');
+        $contacts = $contactIds === [] ? collect() : Contact::query()->whereIn('id', $contactIds)->get(['id', 'name', 'is_active', 'is_customer', 'is_vendor'])->keyBy('id');
+        $due = [];
         $errors = [];
         foreach ($lines as $i => $line) {
             $account = $accounts[$line['account_id'] ?? ''] ?? null;
             $debit = Money::of($line['debit'] ?? '0', $currency);
             $credit = Money::of($line['credit'] ?? '0', $currency);
             $kept = $account?->currency ?? $base;
+            $side = $account !== null ? (self::CONTROL_KEYS[$account->system_key] ?? null) : null;
             if ($account === null || ! $account->is_active) {
                 $errors["lines.{$i}.account_id"] = ['Choose an active account of this company.'];
+            } elseif ($side !== null) {
+                // 140: the line is an open item of one customer or supplier, so it names one (checked with the name below).
             } elseif (in_array($account->subtype, self::KEPT_KINDS, true) || in_array($account->system_key, self::KEPT_KEYS, true)) {
                 $errors["lines.{$i}.account_id"] = ["{$account->code} {$account->name} is kept by its documents: use a credit note, a stock adjustment or a deposit instead."];
             } elseif ($kept !== $base && $kept !== $currency) {
@@ -88,6 +102,18 @@ final class ManualJournal
             $contact = ! empty($line['contact_id']) ? ($contacts[$line['contact_id']] ?? null) : null;
             if (! empty($line['contact_id']) && ($contact === null || ! $contact->is_active)) {
                 $errors["lines.{$i}.contact_id"] = ['Choose an active customer or supplier of this company.'];
+            } elseif ($side !== null && $account->is_active) {
+                $word = JournalItems::WORDS[$side];
+                if ($contact === null) {
+                    $errors["lines.{$i}.contact_id"] = ["Choose the {$word} this line is for: a line on {$account->code} {$account->name} goes on one {$word}'s account."];
+                } elseif (! ($side === 'receivable' ? $contact->is_customer : $contact->is_vendor)) {
+                    $errors["lines.{$i}.contact_id"] = ["{$contact->name} is not a {$word}: a line on {$account->code} {$account->name} names a {$word}."];
+                } elseif (! empty($line['due_date'])) {
+                    if ((string) $line['due_date'] < $date) {
+                        $errors["lines.{$i}.due_date"] = ["The due date is on or after the journal's date ({$date})."];
+                    }
+                    $due[$i] = (string) $line['due_date'];
+                }
             }
         }
         if ($errors !== []) {
@@ -128,9 +154,10 @@ final class ManualJournal
             $value = Money::of($values[$i], $base);
             $inTxn = Money::of($txn[$i], $currency);
             $contactId = ! empty($line['contact_id']) ? (string) $line['contact_id'] : null;
-            $draft->add($isDebit($i)
+            // A due date belongs to an open item only: on any other line it is left out.
+            $draft->add(($isDebit($i)
                 ? JournalLineDraft::debit($line['account_id'], $value, $inTxn, $line['description'] ?? null, $contactId, $dimensions[$i])
-                : JournalLineDraft::credit($line['account_id'], $value, $inTxn, $line['description'] ?? null, $contactId, $dimensions[$i]));
+                : JournalLineDraft::credit($line['account_id'], $value, $inTxn, $line['description'] ?? null, $contactId, $dimensions[$i]))->withDueDate($due[$i] ?? null));
         }
 
         return $draft;
