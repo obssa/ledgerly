@@ -6373,8 +6373,8 @@ END $$;
 
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
--- it, and both amounts due move back. A reversal is never changed or removed, a credit note's application is never
--- reversed, and company B can neither reverse company A's nor see its reversals. Company A as f1, supplier c8, credit
+-- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,
+-- and company B can neither reverse company A's nor see its reversals. Company A as f1, supplier c8, credit
 -- note CN-T44 (T44). Rolled back.
 DO $$
 DECLARE
@@ -6408,17 +6408,25 @@ BEGIN
     INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount) VALUES (app_company_id(), vc, bill, 300) RETURNING id INTO app;
     SELECT id INTO cn_app FROM credit_applications WHERE credit_note_id = '00000000-0000-0000-0000-0000000000d7' LIMIT 1;
 
-    -- Reversed while the credit stays posted: refused when the transaction ends.
+    -- Reversed while the credit stays posted (141: one application un-applied on its own; T185 has the rest): both
+    -- amounts due are back and the transaction may end. Undone here, so the void below reverses it itself.
     BEGIN
       INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (app_company_id(), app, f1);
       SET CONSTRAINTS ALL IMMEDIATE;
-      RAISE EXCEPTION 'FAIL T170a: an application was reversed and its supplier credit not voided';
+      IF (SELECT amount_due FROM documents WHERE id = bill) <> 1000 OR (SELECT amount_due FROM documents WHERE id = vc) <> 300 THEN
+        RAISE EXCEPTION 'FAIL T170a: un-applying a supplier credit did not give both amounts back';
+      END IF;
+      RAISE SQLSTATE 'P0170';
+    EXCEPTION WHEN SQLSTATE 'P0170' THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+    -- Not once a document it joins is no longer posted: reversed, then the bill voided, is refused when the transaction ends.
+    BEGIN
+      INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (app_company_id(), app, f1);
+      UPDATE documents SET status = 'void' WHERE id = bill;
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T170b: an application was reversed and the bill it settled voided, the credit left standing';
     EXCEPTION WHEN check_violation THEN NULL; END;
     SET CONSTRAINTS ALL DEFERRED;
-    BEGIN
-      INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (app_company_id(), cn_app, f1);
-      RAISE EXCEPTION 'FAIL T170b: a credit note''s application was reversed';
-    EXCEPTION WHEN check_violation THEN NULL; END;
 
     -- Company B cannot reverse it, as itself or as company A.
     PERFORM set_config('app.company_id', co_b::text, true), set_config('app.user_id', f2::text, true);
@@ -7911,13 +7919,13 @@ BEGIN
     BEGIN
       UPDATE journal_open_items SET amount_open = 1000.01 WHERE journal_line_id = l1;
       RAISE EXCEPTION 'FAIL T184g: more was open than the item''s amount';
-    EXCEPTION WHEN check_violation THEN NULL; END;
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
     UPDATE journal_open_items SET due_date = '2027-08-31' WHERE journal_line_id = l2;
 
     -- h: closing. Not without a reversal of its journal; not while part of it is applied; not on another day than the
     -- reversal's; and a reversed journal leaves no item open by commit.
     BEGIN
-      UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-20' WHERE journal_line_id = l1;
+      UPDATE journal_open_items SET status = 'closed', closed_on = '2027-07-20' WHERE journal_line_id = l1;
       RAISE EXCEPTION 'FAIL T184h: an open item was closed though its journal stands';
     EXCEPTION WHEN check_violation THEN NULL; END;
     -- The reversal of j1 on 20 Jul: its mirrored line on the payable is no manual journal's, so it needs no item.
@@ -7930,24 +7938,21 @@ BEGIN
       RAISE EXCEPTION 'FAIL T184h: a reversed journal kept an open item';
     EXCEPTION WHEN check_violation THEN NULL; END;
     SET CONSTRAINTS ALL DEFERRED;
-    UPDATE journal_open_items SET amount_open = 600 WHERE journal_line_id = l1;   -- 400.00 of it applied
+    -- What is open moves only as the item is applied (141): the application never writes it (not while part of it is
+    -- applied: T185).
     BEGIN
-      UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-20' WHERE journal_line_id = l1;
-      RAISE EXCEPTION 'FAIL T184h: an open item was closed while part of it was applied';
-    EXCEPTION WHEN check_violation THEN NULL; END;
-    UPDATE journal_open_items SET amount_open = 1000 WHERE journal_line_id = l1;  -- un-applied
+      UPDATE journal_open_items SET amount_open = 600 WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184h: the application moved what is open on an item by hand';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
     BEGIN
-      UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-21' WHERE journal_line_id = l1;
+      UPDATE journal_open_items SET status = 'closed', closed_on = '2027-07-21' WHERE journal_line_id = l1;
       RAISE EXCEPTION 'FAIL T184h: an open item was closed on another day than its journal''s reversal';
     EXCEPTION WHEN check_violation THEN NULL; END;
-    BEGIN
-      UPDATE journal_open_items SET status = 'closed', closed_on = '2027-07-20' WHERE journal_line_id = l1;
-      RAISE EXCEPTION 'FAIL T184h: a closed item kept an amount open';
-    EXCEPTION WHEN check_violation THEN NULL; END;
     UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = j1;
-    UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-20' WHERE journal_line_id = l1;
+    UPDATE journal_open_items SET status = 'closed', closed_on = '2027-07-20' WHERE journal_line_id = l1;
     SET CONSTRAINTS ALL IMMEDIATE;
     SET CONSTRAINTS ALL DEFERRED;
+    IF (SELECT amount_open FROM journal_open_items WHERE journal_line_id = l1) <> 0 THEN RAISE EXCEPTION 'FAIL T184h: a closed item kept an amount open'; END IF;
     IF (SELECT count(*) FROM journal_open_items WHERE journal_entry_id = r1) <> 0 THEN RAISE EXCEPTION 'FAIL T184h: a reversal made an open item'; END IF;
     -- Closed, it never changes again.
     BEGIN
@@ -7955,7 +7960,7 @@ BEGIN
       RAISE EXCEPTION 'FAIL T184h: a closed item was changed';
     EXCEPTION WHEN check_violation THEN NULL; END;
     BEGIN
-      UPDATE journal_open_items SET status = 'open', amount_open = 1000, closed_on = NULL WHERE journal_line_id = l1;
+      UPDATE journal_open_items SET status = 'open', closed_on = NULL WHERE journal_line_id = l1;
       RAISE EXCEPTION 'FAIL T184h: a closed item was opened again';
     EXCEPTION WHEN check_violation THEN NULL; END;
     -- No item for a journal already reversed.
@@ -7979,16 +7984,17 @@ BEGIN
     PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
     IF (SELECT due_date FROM journal_open_items WHERE journal_line_id = l2) <> '2027-08-31' THEN RAISE EXCEPTION 'FAIL T184i: the open item''s due date did not stay'; END IF;
 
-    -- j: the application role adds an item and moves only what is open, the due date and the closing; it owns nothing.
+    -- j: the application role adds an item and moves only the due date and the closing (what is open: 141); it owns nothing.
     IF NOT (has_table_privilege('ledgerly_app', 'journal_open_items', 'SELECT') AND has_table_privilege('ledgerly_app', 'journal_open_items', 'INSERT')
-            AND has_column_privilege('ledgerly_app', 'journal_open_items', 'amount_open', 'UPDATE') AND has_column_privilege('ledgerly_app', 'journal_open_items', 'status', 'UPDATE')
+            AND has_column_privilege('ledgerly_app', 'journal_open_items', 'status', 'UPDATE')
             AND has_column_privilege('ledgerly_app', 'journal_open_items', 'closed_on', 'UPDATE') AND has_column_privilege('ledgerly_app', 'journal_open_items', 'due_date', 'UPDATE')) THEN
       RAISE EXCEPTION 'FAIL T184j: the application role cannot keep open items';
     END IF;
     IF has_table_privilege('ledgerly_app', 'journal_open_items', 'UPDATE') OR has_table_privilege('ledgerly_app', 'journal_open_items', 'DELETE')
        OR has_table_privilege('ledgerly_app', 'journal_open_items', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'journal_open_items', 'TRIGGER')
        OR has_table_privilege('ledgerly_app', 'journal_open_items', 'REFERENCES')
-       OR has_column_privilege('ledgerly_app', 'journal_open_items', 'amount', 'UPDATE') OR has_column_privilege('ledgerly_app', 'journal_open_items', 'contact_id', 'UPDATE')
+       OR has_column_privilege('ledgerly_app', 'journal_open_items', 'amount', 'UPDATE') OR has_column_privilege('ledgerly_app', 'journal_open_items', 'amount_open', 'UPDATE')
+       OR has_column_privilege('ledgerly_app', 'journal_open_items', 'contact_id', 'UPDATE')
        OR has_column_privilege('ledgerly_app', 'journal_open_items', 'journal_line_id', 'UPDATE') OR has_column_privilege('ledgerly_app', 'journal_open_items', 'company_id', 'UPDATE') THEN
       RAISE EXCEPTION 'FAIL T184j: the application role may do more to open items than add them and move what is open';
     END IF;
@@ -8005,8 +8011,420 @@ DO $$ BEGIN
   BEGIN
     TRUNCATE journal_open_items;
     RAISE EXCEPTION 'FAIL T184k: the open items were emptied';
-  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  EXCEPTION WHEN insufficient_privilege OR feature_not_supported THEN   -- 141: applications refer to them NULL; END;
   RAISE NOTICE 'PASS T184k the open items of journals are never emptied, even by the owner';
+END $$;
+SET ROLE ledgerly_web;
+
+-- T185: open items of journals applied, and one settlement un-applied (141). An application joins one credit (a
+-- journal's credit item, a payment, a credit note or supplier credit) to one thing owed (an invoice or bill, or a
+-- journal's owed item) of the same company, name, side and currency, both open, never for more than either has open,
+-- never before the later of their dates and never inside closed books; both sides move with it, and what a payment has
+-- not used counts what it paid of items. It is never removed or changed: un-applied once, on a day, both sides get
+-- their amounts back and the pair can be applied again. What is open on an item moves no other way, an item partly
+-- applied is not closed, and a payment paying an item is not reversed. Each step is a row of the log. One credit
+-- application (a credit note's or a supplier credit's) is reversed on its own while both documents stand, and the
+-- same pair applies again. Another company sees and does none of it; the application role adds and un-applies, and
+-- owns nothing. Company A as f1, customer c1, supplier c8. Rolled back.
+DO $$ DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2   constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vat  constant uuid := '00000000-0000-0000-0000-000000000a22';
+  ap   constant uuid := '00000000-0000-0000-0000-000000185a01';
+  c2   constant uuid := '00000000-0000-0000-0000-000000185c01';
+  bill constant uuid := '00000000-0000-0000-0000-000000185d01';
+  inv  constant uuid := '00000000-0000-0000-0000-000000185d02';
+  cn   constant uuid := '00000000-0000-0000-0000-000000185d03';
+  vc   constant uuid := '00000000-0000-0000-0000-000000185d04';
+  p1   constant uuid := '00000000-0000-0000-0000-000000185b01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000185e11';
+  e2   constant uuid := '00000000-0000-0000-0000-000000185e12';
+  e3   constant uuid := '00000000-0000-0000-0000-000000185e13';
+  e4   constant uuid := '00000000-0000-0000-0000-000000185e14';
+  jc   constant uuid := '00000000-0000-0000-0000-000000185e01';
+  jo   constant uuid := '00000000-0000-0000-0000-000000185e02';
+  jr   constant uuid := '00000000-0000-0000-0000-000000185e03';
+  ju   constant uuid := '00000000-0000-0000-0000-000000185e04';
+  j2   constant uuid := '00000000-0000-0000-0000-000000185e05';
+  jp   constant uuid := '00000000-0000-0000-0000-000000185e06';
+  rv   constant uuid := '00000000-0000-0000-0000-000000185e07';
+  lc   constant uuid := '00000000-0000-0000-0000-000000185f01';
+  lo   constant uuid := '00000000-0000-0000-0000-000000185f02';
+  lr   constant uuid := '00000000-0000-0000-0000-000000185f03';
+  lu   constant uuid := '00000000-0000-0000-0000-000000185f04';
+  l2   constant uuid := '00000000-0000-0000-0000-000000185f05';
+  lp   constant uuid := '00000000-0000-0000-0000-000000185f06';
+  ic   uuid;   -- a credit on the payable: supplier c8 paid 1,000.00 by journal
+  io   uuid;   -- owed on the receivable: customer c1 charged 500.00 by journal
+  ir   uuid;   -- a credit on the receivable: 300.00 taken off customer c1 by journal
+  iu   uuid;   -- a credit on the receivable in dollars
+  i2   uuid;   -- a credit on the receivable of another customer
+  ip   uuid;   -- owed on the payable: supplier c8 owed 400.00 by journal
+  x1   uuid;
+  x2   uuid;
+  x3   uuid;
+  x4   uuid;
+  app  uuid;
+  n    int;
+  amt  numeric;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES (ap, a, 'T185AP', 'Accounts payable T185', 'liability', 'payable', 'accounts_payable');
+    INSERT INTO contacts (id, company_id, name, is_customer) VALUES (c2, a, 'T185 other customer', true);
+    -- A bill of 2,000.00 and a supplier credit of 100.00 on it; an invoice of 800.00 and a credit note of 200.00 on it.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+      (e1, a, 91851, '2027-07-01', 'ETB', 'bill'), (e2, a, 91852, '2027-07-01', 'ETB', 'invoice'),
+      (e3, a, 91853, '2027-07-03', 'ETB', 'credit_note'), (e4, a, 91854, '2027-07-02', 'ETB', 'vendor_credit');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (a, e1, 1, sal, 2000, 0), (a, e1, 2, vat, 0, 2000),
+      (a, e2, 1, ar, 800, 0), (a, e2, 2, sal, 0, 800),
+      (a, e3, 1, sal, 200, 0), (a, e3, 2, ar, 0, 200),
+      (a, e4, 1, vat, 100, 0), (a, e4, 2, sal, 0, 100);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due) VALUES
+      (bill, a, 'bill', 'BILL-T185', c8, '2027-07-01', 'ETB', 2000, 2000),
+      (inv, a, 'invoice', 'INV-T185', c1, '2027-07-01', 'ETB', 800, 800);
+    UPDATE documents SET status = 'posted', journal_entry_id = e1 WHERE id = bill;
+    UPDATE documents SET status = 'posted', journal_entry_id = e2 WHERE id = inv;
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, original_document_id) VALUES
+      (cn, a, 'credit_note', 'CN-T185', c1, '2027-07-03', 'ETB', 200, 200, inv),
+      (vc, a, 'vendor_credit', 'VC-T185', c8, '2027-07-02', 'ETB', 100, 100, bill);
+    UPDATE documents SET status = 'posted', journal_entry_id = e3 WHERE id = cn;
+    UPDATE documents SET status = 'posted', journal_entry_id = e4 WHERE id = vc;
+    INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, amount) VALUES
+      (p1, a, 'in', c1, bank, '2027-07-05', 'cash', 'ETB', 600);
+    -- The journals of 10 Jul 2027 and their open items.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+      (jc, a, 91855, '2027-07-10', 'ETB', 'manual'), (jo, a, 91856, '2027-07-10', 'ETB', 'manual'), (jr, a, 91857, '2027-07-10', 'ETB', 'manual'),
+      (j2, a, 91859, '2027-07-10', 'ETB', 'manual'), (jp, a, 91860, '2027-07-10', 'ETB', 'manual');
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type) VALUES (ju, a, 91858, '2027-07-10', 'USD', 150, 'manual');
+    INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (lc, a, jc, 1, ap, 1000, 0, 1000, c8), (gen_random_uuid(), a, jc, 2, sal, 0, 1000, -1000, NULL),
+      (lo, a, jo, 1, ar, 500, 0, 500, c1), (gen_random_uuid(), a, jo, 2, sal, 0, 500, -500, NULL),
+      (gen_random_uuid(), a, jr, 1, sal, 300, 0, 300, NULL), (lr, a, jr, 2, ar, 0, 300, -300, c1),
+      (gen_random_uuid(), a, ju, 1, sal, 15000, 0, 100, NULL), (lu, a, ju, 2, ar, 0, 15000, -100, c1),
+      (gen_random_uuid(), a, j2, 1, sal, 50, 0, 50, NULL), (l2, a, j2, 2, ar, 0, 50, -50, c2),
+      (gen_random_uuid(), a, jp, 1, sal, 400, 0, 400, NULL), (lp, a, jp, 2, ap, 0, 400, -400, c8);
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, jc, lc, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-10') RETURNING id INTO ic;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, jo, lo, c1, ar, 'receivable', 'owed', 'ETB', 1, 500, 500, 500, '2027-07-10') RETURNING id INTO io;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, jr, lr, c1, ar, 'receivable', 'credit', 'ETB', 1, 300, 300, 300, '2027-07-10') RETURNING id INTO ir;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, ju, lu, c1, ar, 'receivable', 'credit', 'USD', 150, 100, 15000, 100, '2027-07-10') RETURNING id INTO iu;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, j2, l2, c2, ar, 'receivable', 'credit', 'ETB', 1, 50, 50, 50, '2027-07-10') RETURNING id INTO i2;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, jp, lp, c8, ap, 'payable', 'owed', 'ETB', 1, 400, 400, 400, '2027-07-10') RETURNING id INTO ip;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+
+    -- a: one credit to one thing owed; an invoice or bill only with a journal's item.
+    BEGIN
+      INSERT INTO open_item_applications (company_id, document_id, amount, applied_on) VALUES (a, bill, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185a: an application was kept with no credit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, payment_id, owed_item_id, amount, applied_on) VALUES (a, ir, p1, io, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185a: an application was kept with two credits';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, owed_item_id, amount, applied_on) VALUES (a, ir, inv, io, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185a: an application was kept settling two things';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, payment_id, document_id, amount, applied_on) VALUES (a, p1, inv, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185a: a payment was applied to an invoice here, not as an allocation';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ic, bill, 0, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185a: nothing was applied';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (a, io, io, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185a: an owed item was applied as a credit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (a, ir, ir, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185a: a credit was settled as if owed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- b: never more than either side has open; the same name, side and currency; never before both dates.
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ic, bill, 1000.01, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185b: more was applied than the credit has open';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, payment_id, owed_item_id, amount, applied_on) VALUES (a, p1, io, 500.01, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185b: more was applied than the item still owes';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, i2, inv, 50, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185b: another customer''s credit settled this customer''s invoice';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ir, bill, 100, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185b: a credit on the receivable settled a bill';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (a, ic, io, 100, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185b: a credit on the payable settled an item on the receivable';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, payment_id, owed_item_id, amount, applied_on) VALUES (a, p1, ip, 100, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185b: a payment received paid an item on the payable';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, iu, inv, 100, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185b: a credit in dollars settled an invoice in birr';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ic, bill, 100, '2027-07-09');
+      RAISE EXCEPTION 'FAIL T185b: a credit of 10 Jul was applied on 9 Jul';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- c: a credit item to a bill (the supplier paid by journal). Both move, the bill is part paid, and it is logged.
+    INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ic, bill, 1000, '2027-07-12') RETURNING id INTO x1;
+    IF (SELECT (amount_due, status) FROM documents WHERE id = bill) <> (1000.00::numeric(20,2), 'part_paid'::text)
+       OR (SELECT (amount_open, status) FROM journal_open_items WHERE id = ic) <> (0.00::numeric(20,2), 'open'::text) THEN
+      RAISE EXCEPTION 'FAIL T185c: applying 1,000.00 of a credit to a bill of 2,000.00 did not leave 1,000.00 due and nothing open';
+    END IF;
+    IF (SELECT created_by FROM open_item_applications WHERE id = x1) IS DISTINCT FROM f1 THEN RAISE EXCEPTION 'FAIL T185c: the application does not say who made it'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM application_log WHERE kind = 'item_application' AND event = 'applied' AND item_application_id = x1 AND credit_item_id = ic
+                      AND document_id = bill AND owed_item_id IS NULL AND payment_id IS NULL AND amount = 1000 AND event_on = '2027-07-12' AND recorded_by = f1) THEN
+      RAISE EXCEPTION 'FAIL T185c: the application was not logged as it was made';
+    END IF;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ic, bill, 0.01, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185c: a credit with nothing open was applied again';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- d: a credit item to an owed item, then a payment to the owed item: what the payment has not used counts it.
+    INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (a, ir, io, 200, '2027-07-12') RETURNING id INTO x2;
+    IF (SELECT amount_open FROM journal_open_items WHERE id = ir) <> 100 OR (SELECT amount_open FROM journal_open_items WHERE id = io) <> 300 THEN
+      RAISE EXCEPTION 'FAIL T185d: 200.00 of a credit applied to an owed item did not leave 100.00 and 300.00 open';
+    END IF;
+    INSERT INTO open_item_applications (company_id, payment_id, owed_item_id, amount) VALUES (a, p1, io, 300) RETURNING id INTO x3;
+    IF (SELECT amount_open FROM journal_open_items WHERE id = io) <> 0 THEN RAISE EXCEPTION 'FAIL T185d: a payment of 300.00 on an item owing 300.00 left it open'; END IF;
+    IF (SELECT applied_on FROM open_item_applications WHERE id = x3) <> greatest(current_date, '2027-07-10'::date) THEN
+      RAISE EXCEPTION 'FAIL T185d: an application with no date was not dated today or the later of its two dates';
+    END IF;
+    BEGIN   -- the payment brought 600.00 and paid 300.00 of the item: 300.00 is left for invoices, no more
+      INSERT INTO payment_allocations (company_id, payment_id, document_id, amount) VALUES (a, p1, inv, 300.01);
+      RAISE EXCEPTION 'FAIL T185d: a payment settled more than it had left after paying an item';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, payment_id, owed_item_id, amount, applied_on) VALUES (a, p1, io, 0.01, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185d: an item with nothing owed was paid again';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO payment_allocations (company_id, payment_id, document_id, amount) VALUES (a, p1, inv, 300);
+      IF (SELECT amount_due FROM documents WHERE id = inv) <> 500 THEN RAISE EXCEPTION 'FAIL T185d: the rest of the payment did not settle the invoice'; END IF;
+      RAISE SQLSTATE 'P1185';
+    EXCEPTION WHEN SQLSTATE 'P1185' THEN NULL; END;
+    -- A payment paying an item is not reversed until that is un-applied.
+    BEGIN
+      UPDATE payments SET status = 'reversed' WHERE id = p1;
+      RAISE EXCEPTION 'FAIL T185d: a payment was reversed while it paid an open item';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- e: a supplier credit to an owed item on the payable.
+    INSERT INTO open_item_applications (company_id, credit_document_id, owed_item_id, amount, applied_on) VALUES (a, vc, ip, 40, '2027-07-12') RETURNING id INTO x4;
+    IF (SELECT (amount_due, status) FROM documents WHERE id = vc) <> (60.00::numeric(20,2), 'part_paid'::text)
+       OR (SELECT amount_open FROM journal_open_items WHERE id = ip) <> 360 THEN
+      RAISE EXCEPTION 'FAIL T185e: 40.00 of a supplier credit applied to an owed item did not leave 60.00 of credit and 360.00 owed';
+    END IF;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_document_id, owed_item_id, amount, applied_on) VALUES (a, cn, ip, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185e: a customer''s credit note settled what a supplier is owed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_document_id, owed_item_id, amount, applied_on) VALUES (a, inv, io, 10, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T185e: an invoice was applied as a credit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- f: what is open on an item moves no other way, and an item partly applied is not closed by its journal's reversal.
+    BEGIN
+      UPDATE journal_open_items SET amount_open = 300 WHERE id = ir;
+      RAISE EXCEPTION 'FAIL T185f: the application moved what is open on an item by hand';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (rv, a, 91861, '2027-07-20', 'ETB', 'reversal', jr);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+        (a, rv, 1, ar, 300, 0, 300, c1), (a, rv, 2, sal, 0, 300, -300, NULL);
+      UPDATE journal_open_items SET status = 'closed', closed_on = '2027-07-20' WHERE id = ir;
+      RAISE EXCEPTION 'FAIL T185f: an item was closed while 200.00 of it was applied';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- g: an application is never removed or changed; un-applied once, on a day on or after it was applied.
+    BEGIN
+      DELETE FROM open_item_applications WHERE id = x1;
+      RAISE EXCEPTION 'FAIL T185g: an application was removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE open_item_applications SET amount = 1 WHERE id = x1;
+      RAISE EXCEPTION 'FAIL T185g: an application''s amount was changed';
+    EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+    BEGIN
+      UPDATE open_item_applications SET reversed_on = '2027-07-11' WHERE id = x1;
+      RAISE EXCEPTION 'FAIL T185g: an application of 12 Jul was un-applied on 11 Jul';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE open_item_applications SET reversed_by = f1 WHERE id = x1;
+      RAISE EXCEPTION 'FAIL T185g: an application was un-applied on no day';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE open_item_applications SET reversed_on = '2027-07-20', reversed_by = f1 WHERE id = x1;
+    IF (SELECT (amount_due, status) FROM documents WHERE id = bill) <> (2000.00::numeric(20,2), 'posted'::text)
+       OR (SELECT amount_open FROM journal_open_items WHERE id = ic) <> 1000 THEN
+      RAISE EXCEPTION 'FAIL T185g: un-applying did not give the bill and the credit their amounts back';
+    END IF;
+    IF (SELECT reversed_at FROM open_item_applications WHERE id = x1) IS NULL THEN RAISE EXCEPTION 'FAIL T185g: an un-applied application does not say when'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM application_log WHERE kind = 'item_application' AND event = 'removed' AND item_application_id = x1 AND credit_item_id = ic
+                      AND document_id = bill AND amount = -1000 AND event_on = '2027-07-20' AND recorded_by = f1) THEN
+      RAISE EXCEPTION 'FAIL T185g: the un-applying was not logged';
+    END IF;
+    BEGIN
+      UPDATE open_item_applications SET reversed_on = '2027-07-21' WHERE id = x1;
+      RAISE EXCEPTION 'FAIL T185g: an application was un-applied twice';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    IF (SELECT amount_due FROM documents WHERE id = bill) <> 2000 THEN RAISE EXCEPTION 'FAIL T185g: a second un-applying moved the bill again'; END IF;
+    -- The same pair again, in two parts.
+    INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ic, bill, 600, '2027-07-21');
+    INSERT INTO open_item_applications (company_id, credit_item_id, document_id, amount, applied_on) VALUES (a, ic, bill, 400, '2027-07-22');
+    IF (SELECT amount_due FROM documents WHERE id = bill) <> 1000 OR (SELECT amount_open FROM journal_open_items WHERE id = ic) <> 0 THEN
+      RAISE EXCEPTION 'FAIL T185g: the same credit and bill were not applied again';
+    END IF;
+    -- The payment's and the supplier credit's: the item owes again, the payment and the credit have theirs back.
+    UPDATE open_item_applications SET reversed_on = current_date + 400 WHERE id = x3;
+    UPDATE open_item_applications SET reversed_on = '2027-07-20' WHERE id = x4;
+    IF (SELECT amount_open FROM journal_open_items WHERE id = io) <> 300 OR (SELECT amount_open FROM journal_open_items WHERE id = ip) <> 400
+       OR (SELECT amount_due FROM documents WHERE id = vc) <> 100 OR (SELECT reversed_by FROM open_item_applications WHERE id = x4) IS DISTINCT FROM f1 THEN
+      RAISE EXCEPTION 'FAIL T185g: un-applying a payment and a supplier credit from their items did not give the amounts back';
+    END IF;
+    BEGIN   -- the payment has its 600.00 again
+      INSERT INTO payment_allocations (company_id, payment_id, document_id, amount) VALUES (a, p1, inv, 600);
+      RAISE SQLSTATE 'P1185';
+    EXCEPTION WHEN SQLSTATE 'P1185' THEN NULL; END;
+    BEGIN   -- and can be reversed now
+      UPDATE payments SET status = 'reversed' WHERE id = p1;
+      RAISE SQLSTATE 'P1185';
+    EXCEPTION WHEN SQLSTATE 'P1185' THEN NULL; END;
+    SELECT count(*), sum(amount) INTO n, amt FROM application_log WHERE kind = 'item_application' AND item_application_id IN (x1, x2, x3, x4);
+    IF n <> 7 OR amt <> 200 THEN RAISE EXCEPTION 'FAIL T185g: the log holds % rows for % of the four applications, not 7 for 200.00', n, amt; END IF;
+
+    -- h: never inside closed books, applying or un-applying.
+    BEGIN
+      UPDATE companies SET books_closed_until = '2027-07-31' WHERE id = a;
+      BEGIN
+        INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (a, ir, io, 50, '2027-07-25');
+        RAISE EXCEPTION 'FAIL T185h: a credit was applied inside closed books';
+      EXCEPTION WHEN check_violation THEN NULL; END;
+      BEGIN
+        UPDATE open_item_applications SET reversed_on = '2027-07-25' WHERE id = x2;
+        RAISE EXCEPTION 'FAIL T185h: an application was un-applied inside closed books';
+      EXCEPTION WHEN check_violation THEN NULL; END;
+      INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (a, ir, io, 50, '2027-08-01');
+      RAISE SQLSTATE 'P1185';
+    EXCEPTION WHEN SQLSTATE 'P1185' THEN NULL; END;
+
+    -- i: one credit application un-applied on its own, a credit note's and a supplier credit's, and the pair applied again.
+    INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount, applied_on) VALUES (a, cn, inv, 200, '2027-07-03') RETURNING id INTO app;
+    PERFORM set_config('ledgerly.removed_on', '2027-07-15', true);
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (a, app, f1);
+    PERFORM set_config('ledgerly.removed_on', '', true);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+    IF (SELECT (amount_due, status) FROM documents WHERE id = inv) <> (800.00::numeric(20,2), 'posted'::text)
+       OR (SELECT (amount_due, status) FROM documents WHERE id = cn) <> (200.00::numeric(20,2), 'posted'::text)
+       OR (SELECT reversed_at FROM credit_applications WHERE id = app) IS NULL THEN
+      RAISE EXCEPTION 'FAIL T185i: un-applying a credit note did not give both amounts back and mark the application';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM application_log WHERE application_id = app AND event = 'removed' AND amount = -200 AND event_on = '2027-07-15') THEN
+      RAISE EXCEPTION 'FAIL T185i: a credit note un-applied was not logged on its day';
+    END IF;
+    BEGIN
+      INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (a, app, f1);
+      RAISE EXCEPTION 'FAIL T185i: a credit application was reversed twice';
+    EXCEPTION WHEN unique_violation OR check_violation THEN NULL; END;
+    INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount, applied_on, reversed_at) VALUES (a, cn, inv, 150, '2027-07-16', now());
+    IF (SELECT amount_due FROM documents WHERE id = inv) <> 650 OR (SELECT amount_due FROM documents WHERE id = cn) <> 50 THEN
+      RAISE EXCEPTION 'FAIL T185i: the same credit note and invoice were not applied again';
+    END IF;
+    IF (SELECT reversed_at FROM credit_applications WHERE credit_note_id = cn AND invoice_id = inv AND amount = 150) IS NOT NULL THEN
+      RAISE EXCEPTION 'FAIL T185i: an application started reversed';
+    END IF;
+    BEGIN
+      INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount, applied_on) VALUES (a, cn, inv, 50, '2027-07-16');
+      RAISE EXCEPTION 'FAIL T185i: one credit note has two live applications to one invoice';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount, applied_on) VALUES (a, vc, bill, 100, '2027-07-12') RETURNING id INTO app;
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (a, app, f1);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+    IF (SELECT amount_due FROM documents WHERE id = bill) <> 1000 OR (SELECT (amount_due, status) FROM documents WHERE id = vc) <> (100.00::numeric(20,2), 'posted'::text) THEN
+      RAISE EXCEPTION 'FAIL T185i: un-applying a supplier credit did not give both amounts back';
+    END IF;
+    INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount, applied_on) VALUES (a, vc, bill, 100, '2027-07-13');
+    IF (SELECT amount_due FROM documents WHERE id = bill) <> 900 THEN RAISE EXCEPTION 'FAIL T185i: the same supplier credit and bill were not applied again'; END IF;
+
+    -- j: another company sees none of it and does none of it.
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    SELECT count(*) INTO n FROM open_item_applications;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T185j: another company sees % of this company''s applications', n; END IF;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (b, ir, io, 10, '2027-08-01');
+      RAISE EXCEPTION 'FAIL T185j: another company applied this company''s credit as its own';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    BEGIN
+      INSERT INTO open_item_applications (company_id, credit_item_id, owed_item_id, amount, applied_on) VALUES (a, ir, io, 10, '2027-08-01');
+      RAISE EXCEPTION 'FAIL T185j: another company applied a credit in this company';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    UPDATE open_item_applications SET reversed_on = '2027-08-01' WHERE id = x2;
+    IF FOUND THEN RAISE EXCEPTION 'FAIL T185j: another company un-applied this company''s application'; END IF;
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    IF (SELECT amount_open FROM journal_open_items WHERE id = ir) <> 100 OR (SELECT reversed_at FROM open_item_applications WHERE id = x2) IS NOT NULL THEN
+      RAISE EXCEPTION 'FAIL T185j: another company moved this company''s open item';
+    END IF;
+
+    -- k: the application role adds an application and un-applies it, nothing more, and owns nothing.
+    IF NOT (has_table_privilege('ledgerly_app', 'open_item_applications', 'SELECT') AND has_table_privilege('ledgerly_app', 'open_item_applications', 'INSERT')
+            AND has_column_privilege('ledgerly_app', 'open_item_applications', 'reversed_on', 'UPDATE')
+            AND has_column_privilege('ledgerly_app', 'open_item_applications', 'reversed_by', 'UPDATE')) THEN
+      RAISE EXCEPTION 'FAIL T185k: the application role cannot apply and un-apply';
+    END IF;
+    IF has_table_privilege('ledgerly_app', 'open_item_applications', 'UPDATE') OR has_table_privilege('ledgerly_app', 'open_item_applications', 'DELETE')
+       OR has_table_privilege('ledgerly_app', 'open_item_applications', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'open_item_applications', 'TRIGGER')
+       OR has_table_privilege('ledgerly_app', 'open_item_applications', 'REFERENCES')
+       OR has_column_privilege('ledgerly_app', 'open_item_applications', 'amount', 'UPDATE') OR has_column_privilege('ledgerly_app', 'open_item_applications', 'applied_on', 'UPDATE')
+       OR has_column_privilege('ledgerly_app', 'open_item_applications', 'reversed_at', 'UPDATE') OR has_column_privilege('ledgerly_app', 'open_item_applications', 'company_id', 'UPDATE')
+       OR has_column_privilege('ledgerly_app', 'journal_open_items', 'amount_open', 'UPDATE') OR has_table_privilege('ledgerly_app', 'credit_applications', 'UPDATE') THEN
+      RAISE EXCEPTION 'FAIL T185k: the application role may do more than apply and un-apply';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'open_item_applications' AND tableowner IN ('ledgerly_app', 'ledgerly_web')) THEN
+      RAISE EXCEPTION 'FAIL T185k: the application role owns the applications';
+    END IF;
+    RAISE SQLSTATE 'P0185';
+  EXCEPTION WHEN SQLSTATE 'P0185' THEN NULL; END;
+  RAISE NOTICE 'PASS T185 a journal''s open items are applied and any one settlement un-applied by the database''s own rules, once, logged, and within the company';
+END $$;
+-- T185l: not even the owner removes or empties the applications.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    DELETE FROM open_item_applications;
+    IF FOUND THEN RAISE EXCEPTION 'FAIL T185l: the owner removed applications'; END IF;
+    TRUNCATE open_item_applications;
+    RAISE EXCEPTION 'FAIL T185l: the applications were emptied';
+  EXCEPTION WHEN insufficient_privilege OR feature_not_supported THEN NULL; END;
+  RAISE NOTICE 'PASS T185l the applications of open items are never emptied, even by the owner';
 END $$;
 SET ROLE ledgerly_web;
 
