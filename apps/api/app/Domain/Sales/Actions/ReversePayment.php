@@ -7,6 +7,7 @@ namespace App\Domain\Sales\Actions;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Sales\Models\Payment;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,8 @@ final class ReversePayment
                 $this->posting->reverse($fxEntry, new DateTimeImmutable($date), $userId, laterEvent: $bounced);
             }
             $released = $payment->allocations->map(fn ($a) => ['invoice' => $a->document?->number, 'amount' => (string) $a->amount])->all();
-            DB::table('payment_allocations')->where('payment_id', $payment->getKey())->delete();
+            // 139: logged as removed on the reversal's date.
+            ApplicationDates::removedOn($date, fn () => DB::table('payment_allocations')->where('payment_id', $payment->getKey())->delete());
             DB::table('payments')->where('id', $payment->getKey())->update(['status' => 'reversed', ...($bounced ? ['bounced_on' => $date] : [])]);
 
             $this->audit->record($payment->company_id, $bounced ? 'cheque_bounced' : 'payment_reversed', 'payment', $payment->getKey(),

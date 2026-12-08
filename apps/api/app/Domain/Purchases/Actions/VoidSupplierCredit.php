@@ -6,6 +6,7 @@ namespace App\Domain\Purchases\Actions;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Exceptions\LedgerException;
+use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Models\Membership;
@@ -60,13 +61,17 @@ final class VoidSupplierCredit
                     ->where(['ca.company_id' => $credit->company_id, 'ca.credit_note_id' => $credit->getKey()])->whereNull('r.id')
                     ->orderBy('ca.created_at')->orderBy('ca.id')
                     ->get(['ca.id', 'ca.amount', 'd.id as bill_id', 'd.number as bill_number']);
-                foreach ($applications as $a) {
-                    DB::table('credit_application_reversals')->insert([
-                        'id' => (string) Str::uuid7(), 'company_id' => $credit->company_id, 'application_id' => $a->id, 'reversed_by' => $userId,
-                    ]);
-                    $this->audit->record($this->current->id(), 'credit_unapplied', 'vendor_credit', $credit->getKey(),
-                        null, ['bill' => $a->bill_number, 'amount' => (string) $a->amount], $reason, $userId);   // named in after: the bill's history finds it
-                }
+                // 139: logged as removed on the day the void is dated.
+                $on = $this->workflow->voidDate($credit, $this->current->get())->format('Y-m-d');
+                ApplicationDates::removedOn($on, function () use ($applications, $credit, $reason, $userId) {
+                    foreach ($applications as $a) {
+                        DB::table('credit_application_reversals')->insert([
+                            'id' => (string) Str::uuid7(), 'company_id' => $credit->company_id, 'application_id' => $a->id, 'reversed_by' => $userId,
+                        ]);
+                        $this->audit->record($this->current->id(), 'credit_unapplied', 'vendor_credit', $credit->getKey(),
+                            null, ['bill' => $a->bill_number, 'amount' => (string) $a->amount], $reason, $userId);   // named in after: the bill's history finds it
+                    }
+                });
             }
 
             return $this->workflow->void($credit, $reason, $userId, $membership);

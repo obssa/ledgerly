@@ -131,6 +131,8 @@ final class CreditNoteController extends Controller
             DB::table('credit_applications')->insert([
                 'id' => (string) Str::uuid7(), 'company_id' => $current->id(), 'credit_note_id' => $cn->getKey(),
                 'invoice_id' => $inv->getKey(), 'amount' => $amount->toDecimalString(), 'created_by' => $request->user()->getKey(),
+                // 139: applied today, never before either document's date.
+                'applied_on' => \App\Domain\Receivables\ApplicationDates::latest($current->today(), $cn->issue_date?->format('Y-m-d'), $inv->issue_date?->format('Y-m-d')),
             ]);
             $this->audit->record($current->id(), 'credit_applied', 'credit_note', $cn->getKey(), null,
                 ['invoice' => $inv->number, 'amount' => $amount->toDecimalString()], userId: $request->user()->getKey());
