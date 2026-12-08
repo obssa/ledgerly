@@ -7723,6 +7723,293 @@ DO $$ BEGIN
 END $$;
 SET ROLE ledgerly_web;
 
+-- T184: a manual journal's line on accounts receivable or payable (140). Without a name it is refused; with a name of
+-- the wrong kind, an inactive one or another company's too; every other kept account stays closed. With the right name
+-- the line is its customer's or supplier's open item: at commit a line without its item is refused, an item says exactly
+-- what its line says (one per line), only what is open, the due date and the closing ever change, and it is never
+-- removed. A reversal's lines make no item: the item closes on the reversal's date, only then, only while nothing of it
+-- is applied, and a reversed journal leaves none open. Another company sees none; the application role adds and moves
+-- only those columns and owns nothing. Company A as f1, customer c1, supplier c8, receivable a11, sales a40. Rolled back.
+DO $$ DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2   constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  ap   constant uuid := '00000000-0000-0000-0000-000000184a01';
+  inv  constant uuid := '00000000-0000-0000-0000-000000184a02';
+  re   constant uuid := '00000000-0000-0000-0000-000000184a03';
+  knd  constant uuid := '00000000-0000-0000-0000-000000184a04';
+  gone constant uuid := '00000000-0000-0000-0000-000000184c01';
+  bsup constant uuid := '00000000-0000-0000-0000-000000184c02';
+  j0   constant uuid := '00000000-0000-0000-0000-000000184e00';
+  j1   constant uuid := '00000000-0000-0000-0000-000000184e01';
+  j2   constant uuid := '00000000-0000-0000-0000-000000184e02';
+  j3   constant uuid := '00000000-0000-0000-0000-000000184e03';
+  j4   constant uuid := '00000000-0000-0000-0000-000000184e04';
+  r1   constant uuid := '00000000-0000-0000-0000-000000184e05';
+  l1   constant uuid := '00000000-0000-0000-0000-000000184f01';
+  l1b  constant uuid := '00000000-0000-0000-0000-000000184f02';
+  l2   constant uuid := '00000000-0000-0000-0000-000000184f03';
+  l3   constant uuid := '00000000-0000-0000-0000-000000184f04';
+  l4   constant uuid := '00000000-0000-0000-0000-000000184f05';
+  acc  uuid;
+  who  uuid;
+  n    int;
+BEGIN
+  BEGIN
+    -- A supplier of company B, then company A's payable, three kept accounts and a supplier no longer active.
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    INSERT INTO contacts (id, company_id, name, is_vendor) VALUES (bsup, b, 'T184 supplier of B', true);
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+      (ap, a, 'T184AP', 'Accounts payable T184', 'liability', 'payable', 'accounts_payable'),
+      (inv, a, 'T184IN', 'Stock T184', 'asset', 'inventory', NULL),
+      (re, a, 'T184RE', 'Retained earnings T184', 'equity', NULL, 'retained_earnings'),
+      (knd, a, 'T184RC', 'Other receivables T184', 'asset', 'receivable', NULL);
+    INSERT INTO contacts (id, company_id, name, is_vendor, is_active) VALUES (gone, a, 'T184 old supplier', true, false);
+
+    -- a: a line on a control account names someone.
+    FOREACH acc IN ARRAY ARRAY[ap, ar] LOOP
+      BEGIN
+        INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (j0, a, 91840, '2027-07-10', 'ETB', 'manual');
+        INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+          (a, j0, 1, acc, 100, 0, 100), (a, j0, 2, sal, 0, 100, -100);
+        RAISE EXCEPTION 'FAIL T184a: a manual journal line on a control account named no one';
+      EXCEPTION WHEN check_violation THEN NULL; END;
+    END LOOP;
+    -- b: the right kind of name, active, of this company: a customer on the payable, a supplier on the receivable, a
+    -- supplier no longer active and another company's supplier are all refused.
+    FOR acc, who IN SELECT * FROM (VALUES (ap, c1), (ar, c8), (ap, gone), (ap, bsup)) v LOOP
+      BEGIN
+        INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (j0, a, 91840, '2027-07-10', 'ETB', 'manual');
+        INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+          (a, j0, 1, acc, 100, 0, 100, who), (a, j0, 2, sal, 0, 100, -100, NULL);
+        RAISE EXCEPTION 'FAIL T184b: a line on a control account named % (wrong kind, inactive or another company''s)', who;
+      EXCEPTION WHEN check_violation THEN NULL; END;
+    END LOOP;
+    -- c: every other kept account stays closed, with a name or without.
+    FOREACH acc IN ARRAY ARRAY[inv, re, knd] LOOP
+      BEGIN
+        INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (j0, a, 91840, '2027-07-10', 'ETB', 'manual');
+        INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+          (a, j0, 1, acc, 100, 0, 100, c1), (a, j0, 2, sal, 0, 100, -100, NULL);
+        RAISE EXCEPTION 'FAIL T184c: a manual journal posted to kept account %', acc;
+      EXCEPTION WHEN check_violation THEN NULL; END;
+    END LOOP;
+
+    -- d: with its supplier the line is taken, but not without its open item by commit.
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (j0, a, 91840, '2027-07-10', 'ETB', 'manual');
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+        (a, j0, 1, ap, 100, 0, 100, c8), (a, j0, 2, sal, 0, 100, -100, NULL);
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T184d: a manual line on the payable was kept without its open item';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+
+    -- j1: paid supplier c8 1,000.00 by journal on 10 Jul 2027 (Dr payable, Cr sales as the other side here).
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (j1, a, 91841, '2027-07-10', 'ETB', 'manual');
+    INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (l1, a, j1, 1, ap, 1000, 0, 1000, c8), (l1b, a, j1, 2, sal, 0, 1000, -1000, NULL);
+    -- An invoice's entry on the receivable, to try an item on (j4).
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (j4, a, 91844, '2027-07-10', 'ETB', 'invoice');
+    INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (l4, a, j4, 1, ar, 70, 0, 70, c1), (gen_random_uuid(), a, j4, 2, sal, 0, 70, -70, NULL);
+
+    -- e: an item says exactly what its line says, and starts open for its whole amount.
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1, c8, ap, 'payable', 'credit', 'ETB', 1, 999, 1000, 999, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: an open item was kept for another amount than its line';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1, c8, ap, 'payable', 'owed', 'ETB', 1, 1000, 1000, 1000, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: a debit on the payable was kept as owed to the supplier';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1, '00000000-0000-0000-0000-0000000000c7', ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: an open item was kept for another supplier than its line names';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-11');
+      RAISE EXCEPTION 'FAIL T184e: an open item was dated another day than its journal';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 400, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: an open item started partly applied';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1b, c8, sal, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: an open item was kept for a line that is not on a control account';
+    EXCEPTION WHEN check_violation OR not_null_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j4, l1, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: an open item was kept under another journal than its line''s';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j4, l4, c1, ar, 'receivable', 'owed', 'ETB', 1, 70, 70, 70, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: an invoice''s line was given an open item of a journal';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date, created_by)
+      VALUES (a, j1, l1, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-10', f1);
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184e: one line was given two open items';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+
+    -- f: a customer's debit on the receivable is owed, with a due date on or after its own; a dollar journal's item is in dollars.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (j2, a, 91842, '2027-07-12', 'ETB', 'manual');
+    INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (l2, a, j2, 1, ar, 500, 0, 500, c1), (gen_random_uuid(), a, j2, 2, sal, 0, 500, -500, NULL);
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date, due_date)
+        VALUES (a, j2, l2, c1, ar, 'receivable', 'owed', 'ETB', 1, 500, 500, 500, '2027-07-12', '2027-07-11');
+      RAISE EXCEPTION 'FAIL T184f: an open item fell due before its own date';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date, due_date)
+      VALUES (a, j2, l2, c1, ar, 'receivable', 'owed', 'ETB', 1, 500, 500, 500, '2027-07-12', '2027-08-11');
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type) VALUES (j3, a, 91843, '2027-07-13', 'USD', 150, 'manual');
+    INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (l3, a, j3, 1, sal, 15000, 0, 100, NULL), (gen_random_uuid(), a, j3, 2, ar, 0, 15000, -100, c1);
+    SELECT id INTO acc FROM journal_lines WHERE company_id = a AND journal_entry_id = j3 AND line_no = 2;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j3, acc, c1, ar, 'receivable', 'credit', 'ETB', 1, 15000, 15000, 15000, '2027-07-13');
+      RAISE EXCEPTION 'FAIL T184f: a dollar journal''s open item was kept in the company''s currency';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, j3, acc, c1, ar, 'receivable', 'credit', 'USD', 150, 100, 15000, 100, '2027-07-13');
+    -- Every manual line on a control account has its item now: the commit checks pass.
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+
+    -- g: only what is open, the due date and the closing change; nothing is removed.
+    BEGIN
+      UPDATE journal_open_items SET amount = 1 WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184g: an open item''s amount was changed';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_open_items SET contact_id = '00000000-0000-0000-0000-0000000000c7' WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184g: an open item was moved to another supplier';
+    EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
+    BEGIN
+      DELETE FROM journal_open_items WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184g: an open item was removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_open_items SET amount_open = 1000.01 WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184g: more was open than the item''s amount';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE journal_open_items SET due_date = '2027-08-31' WHERE journal_line_id = l2;
+
+    -- h: closing. Not without a reversal of its journal; not while part of it is applied; not on another day than the
+    -- reversal's; and a reversed journal leaves no item open by commit.
+    BEGIN
+      UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-20' WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184h: an open item was closed though its journal stands';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- The reversal of j1 on 20 Jul: its mirrored line on the payable is no manual journal's, so it needs no item.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (r1, a, 91845, '2027-07-20', 'ETB', 'reversal', j1);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (a, r1, 1, ap, 0, 1000, -1000, c8), (a, r1, 2, sal, 1000, 0, 1000, NULL);
+    BEGIN
+      UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = j1;
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T184h: a reversed journal kept an open item';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+    UPDATE journal_open_items SET amount_open = 600 WHERE journal_line_id = l1;   -- 400.00 of it applied
+    BEGIN
+      UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-20' WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184h: an open item was closed while part of it was applied';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE journal_open_items SET amount_open = 1000 WHERE journal_line_id = l1;  -- un-applied
+    BEGIN
+      UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-21' WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184h: an open item was closed on another day than its journal''s reversal';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE journal_open_items SET status = 'closed', closed_on = '2027-07-20' WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184h: a closed item kept an amount open';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = j1;
+    UPDATE journal_open_items SET status = 'closed', amount_open = 0, closed_on = '2027-07-20' WHERE journal_line_id = l1;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+    IF (SELECT count(*) FROM journal_open_items WHERE journal_entry_id = r1) <> 0 THEN RAISE EXCEPTION 'FAIL T184h: a reversal made an open item'; END IF;
+    -- Closed, it never changes again.
+    BEGIN
+      UPDATE journal_open_items SET due_date = '2027-09-30' WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184h: a closed item was changed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE journal_open_items SET status = 'open', amount_open = 1000, closed_on = NULL WHERE journal_line_id = l1;
+      RAISE EXCEPTION 'FAIL T184h: a closed item was opened again';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- No item for a journal already reversed.
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j1, l1b, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-10');
+      RAISE EXCEPTION 'FAIL T184h: a reversed journal was given an open item';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- i: another company sees none of it, and adds none to this company's lines.
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    SELECT count(*) INTO n FROM journal_open_items WHERE company_id = a OR journal_entry_id IN (j1, j2, j3);
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T184i: another company sees % of this company''s open items', n; END IF;
+    BEGIN
+      INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+        VALUES (a, j2, l2, c1, ar, 'receivable', 'owed', 'ETB', 1, 500, 500, 500, '2027-07-12');
+      RAISE EXCEPTION 'FAIL T184i: another company wrote an open item into this company';
+    EXCEPTION WHEN insufficient_privilege OR check_violation OR unique_violation THEN NULL; END;
+    UPDATE journal_open_items SET due_date = NULL WHERE journal_line_id = l2;
+    IF FOUND THEN RAISE EXCEPTION 'FAIL T184i: another company changed this company''s open item'; END IF;
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    IF (SELECT due_date FROM journal_open_items WHERE journal_line_id = l2) <> '2027-08-31' THEN RAISE EXCEPTION 'FAIL T184i: the open item''s due date did not stay'; END IF;
+
+    -- j: the application role adds an item and moves only what is open, the due date and the closing; it owns nothing.
+    IF NOT (has_table_privilege('ledgerly_app', 'journal_open_items', 'SELECT') AND has_table_privilege('ledgerly_app', 'journal_open_items', 'INSERT')
+            AND has_column_privilege('ledgerly_app', 'journal_open_items', 'amount_open', 'UPDATE') AND has_column_privilege('ledgerly_app', 'journal_open_items', 'status', 'UPDATE')
+            AND has_column_privilege('ledgerly_app', 'journal_open_items', 'closed_on', 'UPDATE') AND has_column_privilege('ledgerly_app', 'journal_open_items', 'due_date', 'UPDATE')) THEN
+      RAISE EXCEPTION 'FAIL T184j: the application role cannot keep open items';
+    END IF;
+    IF has_table_privilege('ledgerly_app', 'journal_open_items', 'UPDATE') OR has_table_privilege('ledgerly_app', 'journal_open_items', 'DELETE')
+       OR has_table_privilege('ledgerly_app', 'journal_open_items', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'journal_open_items', 'TRIGGER')
+       OR has_table_privilege('ledgerly_app', 'journal_open_items', 'REFERENCES')
+       OR has_column_privilege('ledgerly_app', 'journal_open_items', 'amount', 'UPDATE') OR has_column_privilege('ledgerly_app', 'journal_open_items', 'contact_id', 'UPDATE')
+       OR has_column_privilege('ledgerly_app', 'journal_open_items', 'journal_line_id', 'UPDATE') OR has_column_privilege('ledgerly_app', 'journal_open_items', 'company_id', 'UPDATE') THEN
+      RAISE EXCEPTION 'FAIL T184j: the application role may do more to open items than add them and move what is open';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'journal_open_items' AND tableowner IN ('ledgerly_app', 'ledgerly_web')) THEN
+      RAISE EXCEPTION 'FAIL T184j: the application role owns the open items';
+    END IF;
+    RAISE SQLSTATE 'P0184';
+  EXCEPTION WHEN SQLSTATE 'P0184' THEN NULL; END;
+  RAISE NOTICE 'PASS T184 a manual journal line on a control account names its customer or supplier and is their open item, closed only by its journal''s reversal';
+END $$;
+-- T184k: not even the owner removes or empties the open items.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    TRUNCATE journal_open_items;
+    RAISE EXCEPTION 'FAIL T184k: the open items were emptied';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T184k the open items of journals are never emptied, even by the owner';
+END $$;
+SET ROLE ledgerly_web;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
