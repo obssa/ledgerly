@@ -1,5 +1,4 @@
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
-import Link from "@/components/Link";
 import { ledgerHref } from "@/lib/drill";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { AsOfFilter } from "@/components/DateRangeFilter";
@@ -8,7 +7,9 @@ import { CompareTable } from "@/components/CompareTable";
 import { asOfLabel } from "@/lib/periods";
 import { COMPARE_FIELDS, compareQuery, pickAsOfComparisons, pickDiff } from "@/lib/compare";
 import { balanceSheetFolds, balanceSheetLines } from "@/lib/compareLines";
-import { TB_ROWS, collapseParam, pickCollapse, pickShowCodes, pickTbRows, toggleCollapse } from "@/lib/trialTree";
+import { TB_ROWS, collapseParam, pickCollapse, pickShowCodes, pickTbRows } from "@/lib/trialTree";
+import { foldUnion } from "@/lib/fold";
+import { FoldAll, FoldInput } from "@/components/Fold";
 import { formatDate } from "@/lib/dates";
 import { getBalanceSheet, getCompanySettings, getReportAsOf, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
@@ -53,17 +54,18 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
     .map((r) => ({ ...r, account_id: r.code, parent_id: null }));
   const params: Record<string, string | undefined> = { as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, diff), ...(fx ? { fx: "1" } : {}), ...dims,
     ...(show !== "all" ? { rows: show } : {}), ...(codes ? {} : { codes: "hide" }) };
-  const lines = shown ? balanceSheetLines(shown, collapse) : [];
+  // Every line the sheet can show, folded or open: the ▸/▾ fold in place (components/Fold.tsx).
+  const folding = shown ? foldUnion((c) => balanceSheetLines(shown, c), (l) => `${l.key}${l.fold?.folded ? ":folded" : ""}`, (l) => l.fold) : [];
+  const lines = folding.map((f) => f.line);
   const folds = shown ? balanceSheetFolds(balanceSheetLines(shown)) : [];
-  const here = (c: typeof collapse) => {
-    const v = collapseParam(c);
-    return `/reports/balance-sheet?${new URLSearchParams(Object.entries({ ...params, ...(v ? { collapse: v } : {}) }).filter(([, x]) => x) as [string, string][])}`;
-  };
+  // The sheet as opened, for the way back from a ledger (its links then follow what is folded now).
+  const here = `/reports/balance-sheet?${new URLSearchParams(Object.entries({ ...params, ...(collapseParam(collapse) ? { collapse: collapseParam(collapse) } : {}) }).filter(([, x]) => x) as [string, string][])}`;
 
   return (
     <>
       <PageTitle title="Balance sheet" actions={<ExportLink report="balance-sheet" params={{ ...params, collapse: collapseParam(collapse) }} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "pct", "fx", "rows", "codes", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "pct", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+        <FoldInput initial={collapseParam(collapse)} />
         <div>
           <label className="field-label" htmlFor="rows">Rows</label>
           <select className="field" id="rows" name="rows" defaultValue={show}>
@@ -92,15 +94,10 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
             <div className="mb-3 flex flex-wrap items-center justify-center gap-3">
               <FilteredNote dims={dims} />
               {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference, cur)}</Pill>}
-              {folds.length > 0 && (
-                <span className="flex gap-3 text-[13px] font-semibold print:hidden">
-                  <Link href={here({ all: true, codes: new Set() })} className="text-primary hover:underline">Collapse all</Link>
-                  <Link href={here({ all: false, codes: new Set() })} className="text-primary hover:underline">Expand all</Link>
-                </span>
-              )}
+              {folds.length > 0 && <FoldAll />}
             </div>
-            <CompareTable lines={lines} headers={headers} diff={diff} codes={codes} foldHref={(key) => here(toggleCollapse(collapse, key, folds))}
-              href={(l, i) => l.code ? ledgerHref({ code: l.code, to: i === 0 ? asOf : cmp.dates[i - 1]?.asOf, dims, back: here(collapse), subs: l.subs }) : null}
+            <CompareTable lines={lines} headers={headers} diff={diff} codes={codes} folding={{ lines: folding, collapse }}
+              href={(l, i) => l.code ? ledgerHref({ code: l.code, to: i === 0 ? asOf : cmp.dates[i - 1]?.asOf, dims, back: here, subs: l.subs }) : null}
               extra={fx ? { header: "Foreign balance", value: (l) => { const f = sheetForeign(foreign, l); return f ? <MoneyPair amount={f.amount} currency={f.currency} base={cur} /> : ""; } } : undefined} />
             <ReportFooter currency={cur} />
           </Card>
