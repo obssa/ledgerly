@@ -154,7 +154,9 @@ final class ContactStatementsController extends Controller
 
             return ['contact' => $c->only(['id', 'name', 'tax_id', 'email', 'address']), 'opening' => $type === 'balance_forward' ? $st['opening'] : null,
                 'closing' => $st['closing'], 'ageing' => $ageingRow,
-                'lines' => array_map(fn (array $l) => ['date' => $l['date'], 'type' => $l['type'], 'reference' => $l['reference'], 'document_id' => $l['document_id'],
+                'lines' => array_map(fn (array $l) => ['date' => $l['date'], 'type' => $l['type'], 'reference' => $l['reference'] ?? ($l['document_id'] || $l['payment_id'] ? null : $l['journal_no']), 'document_id' => $l['document_id'],
+                    // What the line opens: its document, its payment, or the journal entry when it is neither.
+                    'payment_id' => $l['payment_id'], 'journal_entry_id' => $l['document_id'] || $l['payment_id'] ? null : $l['entry_id'],
                     'memo' => $l['memo'], 'due_date' => $l['due_date'], 'charge' => $payable ? $l['credit'] : $l['debit'], 'payment' => $payable ? $l['debit'] : $l['credit'],
                     'amount' => bcsub($payable ? $l['credit'] : $l['debit'], $payable ? $l['debit'] : $l['credit'], 2), 'balance' => $l['balance']], $st['lines'])];
         })->values()->all();

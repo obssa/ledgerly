@@ -18,7 +18,6 @@ export default async function ReceivePaymentPage({ searchParams }: PageProps<"/p
   const options = await getReceiveOptions(who);
   // The draft is for the customer shown: choosing another starts a new payment.
   const draft = saved && field(saved.payload, "contact_id") === options.customer?.id ? saved : null;
-  const owedKey = [...options.invoices.map((i) => `${i.id}:${i.amount_due}`), ...(options.openItems?.owed ?? []).filter((o) => o.kind === "journal").map((o) => `${o.id}:${o.open}`)].join(",");
 
   return (
     <>
@@ -37,8 +36,9 @@ export default async function ReceivePaymentPage({ searchParams }: PageProps<"/p
       </Card>
       {/* 141: the customer's credits, used on the invoices before any money is received. */}
       {options.customer && options.openItems && !options.demo && <CreditsAvailable items={options.openItems} />}
-      {/* Keyed by what is owed too: after a credit is applied the list is drawn again with what is left. */}
-      {options.customer && <PaymentForm key={`${options.customer.id}-${draft?.id ?? "new"}-${owedKey}`} options={{ ...options, customer: options.customer }} draft={draft} />}
+      {/* Not keyed by what is owed: after a credit is applied the list is drawn again with what is left, and the form
+          keeps everything typed in it (each amount by the id of its row). */}
+      {options.customer && <PaymentForm key={`${options.customer.id}-${draft?.id ?? "new"}`} options={{ ...options, customer: options.customer }} draft={draft} />}
     </>
   );
 }

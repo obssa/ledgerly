@@ -4,6 +4,7 @@ import { byType, KIND_LABELS, naturalBalance } from "@/lib/chart";
 import { getChart, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
+import { moveHref } from "@/lib/moveToControl";
 import { AddAccount } from "./AccountForms";
 
 export const metadata = { title: "Chart of accounts" };
@@ -18,6 +19,7 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
   const foreign = enabled.length > 0 || chart.data.some((a) => a.foreign_balance !== undefined);
   // Sub-accounts under an account read on its own, or out of line with their main account's kind (135).
   const attention = archived ? [] : (chart.needs_attention ?? []);
+  const balances = new Map(chart.data.map((a) => [a.id, a.balance]));
 
   return (
     <>
@@ -59,6 +61,12 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
                 <Link href={`/accounts/${encodeURIComponent(item.id)}`} className="font-semibold hover:underline"><span className="num">{item.code}</span> {item.name}</Link>
                 <span className="text-muted">: {item.problem}</span>
                 <span className="block">What to do: {item.fix}</span>
+                {/* A balance under accounts receivable or payable is moved onto one name's account, when asked. */}
+                {item.move_to && chart.can.journals && Number(balances.get(item.id) ?? "0") !== 0 && (
+                  <Link href={moveHref(item.id)} className="mt-1 inline-block font-semibold text-brand hover:underline">
+                    Move to {item.move_to === "payable" ? "Accounts payable" : "Accounts receivable"}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

@@ -1,5 +1,7 @@
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
+import { BalanceParts } from "@/components/BalanceFigures";
+import { balanceParts } from "@/lib/balances";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { isDemoMode } from "@/lib/api";
 import { getBaseCurrency, getCompanyCountry, getCostAccounts, getPaymentTerms, getSupplier } from "@/lib/data";
@@ -14,6 +16,7 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
   const [supplier, accounts, terms, country, base] = await Promise.all([getSupplier(id), getCostAccounts(), getPaymentTerms(true), getCompanyCountry(), getBaseCurrency()]);
   if (!supplier) notFound();
   const editable = Boolean(supplier.can?.edit) && !supplier.demo;
+  const balance = balanceParts(supplier);
 
   return (
     <>
@@ -24,8 +27,10 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
       />
       <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[1_1_280px]" label="Balance">
-          <div className="text-[13px] text-muted">We owe on posted bills</div>
+          <div className="text-[13px] text-muted">{balance.hasCredits ? "We owe, less what is not applied" : "We owe on open bills"}</div>
           <div className="num mt-1 text-[28px] font-extrabold">{formatAmount(supplier.open_balance)}{base && <span className="ml-1.5 text-[15px] font-semibold text-muted">{base}</span>}</div>
+          <BalanceParts party={supplier} side="payable" id={supplier.id} link={!supplier.demo} className="mt-1 text-[13px]" />
+          {Number(balance.overdue) > 0 && <p className="mt-1 text-[13px] font-semibold text-warn">Overdue <span className="num">{formatAmount(balance.overdue)}</span></p>}
           {(supplier.open_foreign ?? []).length > 0 && (
             <p className="mt-1 text-[13px] text-muted">
               Of it, open in {(supplier.open_foreign ?? []).map((f, i) => <span key={f.currency}>{i > 0 && ", "}<span className="num font-semibold text-ink">{f.currency} {formatAmount(f.amount)}</span></span>)}
@@ -36,7 +41,7 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
           <div className="mt-4 flex flex-wrap gap-2">
             <Link href={`/suppliers/${encodeURIComponent(supplier.id)}/statement`} className="btn">Statement</Link>
             {supplier.can?.bill && supplier.is_active && !supplier.demo && <Link href="/bills/new" className="btn">New bill</Link>}
-            {supplier.open_balance !== "0.00" && !supplier.open_balance.startsWith("-") && !supplier.demo && <Link href={`/payments-made/new?supplier=${encodeURIComponent(supplier.id)}`} className="btn">Pay</Link>}
+            {Number(balance.owes) > 0 && !supplier.demo && <Link href={`/payments-made/new?supplier=${encodeURIComponent(supplier.id)}`} className="btn">Pay</Link>}
           </div>
           <h2 className="mb-2 mt-5 text-[15px] font-bold">Recent bills</h2>
           {(supplier.recent_bills ?? []).length === 0 ? (

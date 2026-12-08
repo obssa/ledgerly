@@ -1,7 +1,7 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
-
+import Link from "@/components/Link";
 import { Dt } from "@/components/Dt";
 
 import { useActionState, useMemo, useState } from "react";
@@ -18,10 +18,12 @@ const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile
  * The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number.
  * The withholding is suggested per supplier as on a single payment (lib/payments.ts) until something else is typed.
  */
-export function BatchPayForm({ bills, accounts, currency, advice = {} }: {
+export function BatchPayForm({ bills, accounts, currency, advice = {}, notApplied = {} }: {
   bills: Bill[]; accounts: { id: string; code: string; name: string; subtype?: string }[]; currency: string;
   /** The country's withholding rule for each supplier, by id. */
   advice?: Record<string, WithholdingAdvice | null>;
+  /** What each supplier has that is not applied yet, by id: the run pays in full, so the row points at Pay bills. */
+  notApplied?: Record<string, string>;
 }) {
   const [state, action, pending] = useActionState(payBatch, undefined);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -73,6 +75,12 @@ export function BatchPayForm({ bills, accounts, currency, advice = {} }: {
       ) : suppliers.map((s) => (
         <fieldset key={s.id} className="mb-4 min-w-0 rounded-xl border border-line p-3">
           <legend className="px-1 text-[15px] font-bold">{s.name}</legend>
+          {notApplied[s.id] && (
+            <p className="mb-2 text-[13px] text-muted">
+              Has {formatAmount(notApplied[s.id])} not applied:{" "}
+              <Link href={`/payments-made/new?supplier=${encodeURIComponent(s.id)}`} className="font-semibold text-brand hover:underline">use it in Pay bills</Link>
+            </p>
+          )}
           <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-left text-[12px] text-muted"><th className="w-8 py-1"><span className="sr-only">Pay</span></th><th className="py-1">Bill</th><th className="py-1">Due</th><th className="py-1 text-right">Owed</th><th className="py-1 text-right">Pay</th></tr></thead>

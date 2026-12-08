@@ -25,8 +25,8 @@ Four cards across the top:
 | Card | What it shows |
 | --- | --- |
 | **Cash and wallets** | The balance of your bank, cash and mobile money accounts, and how much it has moved in a month. Opens **Banking**. |
-| **Customers owe you** | Everything customers owe on posted invoices, with how many invoices are overdue and for how much. Opens the AR ageing report. |
-| **You owe suppliers** | Everything you owe on posted bills, with how many fall due within a week. Opens the AP ageing report. |
+| **Customers owe you** | Everything customers owe, less what they have that is not applied, with how many items are overdue and for how much. Opens the AR ageing report. |
+| **You owe suppliers** | Everything you owe, less advances and credits not applied, with how many bills fall due within a week. Opens the AP ageing report. |
 | **Net profit · *month* so far** | Income less costs for the current month to today, compared with last month. Opens the profit and loss report. |
 
 An arrow and the words "up" or "down" show which way each figure moved, so you never have to rely on colour alone.

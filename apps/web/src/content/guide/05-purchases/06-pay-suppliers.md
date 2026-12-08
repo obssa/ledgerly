@@ -211,6 +211,10 @@ button (see [Undo an application](guide:purchases/pay-suppliers#undo-an-applicat
 Each supplier gets one payment. All are made, or none: if one supplier's payment does not check out, the run stops and
 the message names them. Cheques are written one supplier at a time, from **Pay bills**.
 
+A run pays each bill with money; it does not use credits. When a supplier has an advance or a credit waiting, their
+group says so, such as "Has 1,000,000.00 not applied: use it in Pay bills". Click the link to apply it to their bills
+first (see [Use a credit](#use-a-credit)), then come back for the rest.
+
 ![Pay many bills, with open bills grouped by supplier](shot:purchases-pay-many-bills)
 
 ## Schedule a payment for later

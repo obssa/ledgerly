@@ -127,7 +127,8 @@ Where the open item shows:
   once the journal is reversed or edited.
 - In the ageing reports: an item that raises the balance is aged by its due date with the invoices or bills, as type
   **Journal** with its journal number; one that lowers it is listed under **Not applied**.
-- On the customer's or supplier's statement, with the journal number.
+- On the customer's or supplier's statement, with the journal number. Click the number to open the journal.
+- On the customer's or supplier's page and in their lists, in **Not applied** (a credit) or in what is owed.
 
 On a journal in another currency the open item is in that currency, and it is revalued at month end with the other
 foreign balances.
@@ -176,6 +177,36 @@ edit the journal as usual.
 Applying and un-applying is done by whoever records payments on that side: Owner, Admin and Accountant for suppliers;
 also Bookkeeper and Sales for customers. A journal's credit against an amount owed by another journal also needs a role
 that writes journals.
+
+## A payment recorded by journal entry
+
+A supplier was paid, and the payment was written as a journal entry instead of in **Pay bills**. The bill still shows
+as unpaid. Here is how the payment reaches the bill. The example is ETB 1,000,000.00 paid to Global CARS dealers.
+
+**If the journal put the amount in a sub-account** under Accounts payable (such as 20001 Global CARS dealers):
+
+1. Go to **Accounting › Chart of accounts**. The sub-account is listed under **Needs attention**.
+2. Click **Move to Accounts payable**, choose the supplier and click **Move to Accounts payable** again. See
+   [Move a balance to Accounts payable or receivable](guide:accounting/chart-of-accounts#move-a-balance-to-accounts-payable-or-receivable).
+
+**If the journal is not posted yet**, post it on **Accounts payable** itself and choose the supplier in **Name** on
+that line (see [Entries on Accounts payable or receivable](#entries-on-accounts-payable-or-receivable)).
+
+Either way, the supplier's page now shows **We owe 1,000,000.00 · Not applied 1,000,000.00** under a balance of 0.00:
+the bill is still open and the payment is waiting.
+
+3. Click **Use credits** on the supplier's page, or **Apply it to a bill** after the move. **Pay bills** opens for the
+   supplier, with the journal under **Credits available**.
+4. Click **Apply** beside it, tick the bill, check the **Date applied** and click **Apply credit**.
+
+The bill is now paid, and **Not applied** is back to zero. No second payment is recorded and the bank is not touched
+again: the journal already took the money out. For a customer the steps are the same with **Move to Accounts
+receivable**, **Receive a payment** and the invoice.
+
+> [!NOTE]
+> While the journal's amount is applied to a bill, the bill cannot be voided or edited: the message names the journal,
+> such as "BILL-0042 has 1,000,000.00 applied from journal JV-1809-001: un-apply it first."
+> [Un-apply it](#undo-an-application), then void or edit the bill.
 
 ## Save a draft
 

@@ -18,13 +18,28 @@ Conference Centre and Hamburg Kaffee Import GmbH.
 ## The customer list
 
 Go to **Sales › Customers**. The list shows each customer's **Name**, **TIN**, **Terms**, **Credit limit** and what they
-**Owes** on posted invoices, in your company's currency. A customer who owes in another currency shows that amount in
-small type under the total.
+**Owes**, in your company's currency: their open invoices, less anything of theirs that is not applied yet. A
+customer who owes in another currency shows that amount in small type under the total.
 
 - Type part of a name or a TIN in **Search by name or TIN** and click **Search**.
 - Tick **Include archived** to see customers you have archived as well.
 
 ![The customer list with five customers, their terms, credit limits and what each one owes](shot:sales-customers-list)
+
+### One balance: Owes, Not applied and the net figure
+
+Every page that shows what a customer owes reads the same three figures from their open items:
+
+| Figure | What it is |
+| --- | --- |
+| **Owes** | What is still open on their posted invoices, and on amounts a journal entry put on their account as owed |
+| **Not applied** | What they have that is waiting to be used: credit notes, payments not applied to an invoice, and credits a journal entry put on their account |
+| The main figure | **Owes** less **Not applied**. It is below zero when more is waiting than they owe |
+
+When nothing is waiting, only the main figure shows. When something is, **Owes** and **Not applied** show in small type
+under it, with **Use credits**: it opens **Receive a payment** for that customer, where the credit is applied to an
+invoice (see [Payments received](guide:sales/payments-received#use-a-credit)). The customer list, the customer's page,
+the credit limit, the statements and the AR ageing all agree, because they all read these figures.
 
 ## Add a customer
 
@@ -66,7 +81,9 @@ Click a customer's name in the list to open their page.
 
 ![A customer's page with the balance, recent invoices and the customer details](shot:sales-customer-detail)
 
-- **Balance** shows what they owe on posted invoices. If they owe in another currency, the page shows that amount too.
+- **Balance** shows what they owe on open invoices. When something of theirs is not applied, the label reads
+  **Owes, less what is not applied**, and **Owes**, **Not applied** and **Use credits** show under the figure. If any of
+  it is past its due date, **Overdue** shows how much. If they owe in another currency, the page shows that amount too.
   When the balance is over the credit limit, the limit is shown with **: over the limit**.
 - **Recent invoices** lists their latest posted invoices with what is still due and a status such as **Paid**,
   **Due in 12 days** or **Overdue 5 days**.
@@ -83,8 +100,10 @@ The buttons at the top start new work with this customer already chosen:
 A credit limit is a warning, never a block. When you save or approve an invoice that would take the customer over their
 limit, the invoice still saves and posts, and its page shows a message with what the customer would owe and their
 limit. For example, Sheger Grand Hotel has a limit of ETB 120,000.00: an invoice that takes what it owes to
-ETB 130,000.00 shows the warning. What counts is everything they owe on posted invoices, in ETB at each
-invoice's own rate, plus the invoice you are looking at if it is not posted yet.
+ETB 130,000.00 shows the warning. What counts is the same figure as on the customer's page: everything they owe on
+posted invoices, in ETB at each invoice's own rate, less what they have that is not applied, plus the invoice you are
+looking at if it is not posted yet. A customer with more waiting than they owe counts as owing that much less, so an
+advance of ETB 20,000.00 leaves room for ETB 20,000.00 more before the warning.
 
 ## Archive a customer
 

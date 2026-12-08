@@ -1,4 +1,5 @@
 import Link from "@/components/Link";
+import { BalanceParts } from "@/components/BalanceFigures";
 import { Card, PageTitle } from "@/components/ui";
 import { termsLabel } from "@/components/TermsSelect";
 import { getBaseCurrency, getCustomers, getPaymentTerms } from "@/lib/data";
@@ -49,7 +50,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                   <td className="num">{c.tax_id ?? "—"}</td>
                   <td>{termsLabel(terms, c.payment_terms_id, c.payment_terms_days)}</td>
                   <td className="num text-right">{c.credit_limit ? formatAmount(c.credit_limit) : "—"}</td>
-                  <td className="num text-right font-semibold">{formatAmount(c.open_balance)}{(c.open_foreign ?? []).map((f) => <span key={f.currency} className="block text-[12px] font-normal text-muted">{f.currency} {formatAmount(f.amount)}</span>)}</td>
+                  <td className="num text-right font-semibold">{formatAmount(c.open_balance)}<BalanceParts party={c} side="receivable" id={c.id} link={!demo} />{(c.open_foreign ?? []).map((f) => <span key={f.currency} className="block text-[12px] font-normal text-muted">{f.currency} {formatAmount(f.amount)}</span>)}</td>
                 </tr>
               ))}
             </tbody>

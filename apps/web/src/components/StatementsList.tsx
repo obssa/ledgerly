@@ -4,13 +4,21 @@ import { Card, PageTitle } from "@/components/ui";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { EmailStatements } from "@/components/EmailStatements";
-import type { StatementType } from "@/lib/api";
+import type { ContactStatementLine, StatementType } from "@/lib/api";
 import { getContactStatements, getCustomerChoices, getReportPeriod, getSupplierChoices, getDateFormatter } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { rangeLabel } from "@/lib/periods";
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
+import { transactionHref } from "@/lib/ledgerColumns";
 import { PrintButton } from "@/app/(app)/reports/PrintButton";
+
+/** A line's number, opening what it is: the bill or invoice, the payment, or the journal entry behind it. */
+function LineRef({ l }: { l: ContactStatementLine }) {
+  const href = transactionHref({ type: l.type, document_id: l.document_id, payment_id: l.payment_id, entry_id: l.journal_entry_id });
+  const text = l.reference || (l.journal_entry_id ? "Journal entry" : "—");
+  return href ? <Link href={href} className="font-semibold text-brand hover:underline print:text-ink">{text}</Link> : <>{text}</>;
+}
 
 type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -111,7 +119,7 @@ export async function StatementsList({ side, q }: { side: "customer" | "supplier
                       <tr key={`${l.document_id ?? l.reference}-${i}`}>
                         <td className="num"><Dt v={l.date} /></td>
                         <td>{typeLabel(l.type)}</td>
-                        <td className="num">{l.reference ?? "—"}</td>
+                        <td className="num"><LineRef l={l} /></td>
                         <td className="num">{l.due_date ? <Dt v={l.due_date} /> : ""}</td>
                         {openItem
                           ? <><td className="num text-right">{l.days_overdue && l.days_overdue > 0 ? l.days_overdue : "—"}</td><td className="num text-right">{formatAmount(l.total ?? l.amount)}</td><td className="num text-right">{formatAmount(l.amount)}</td></>

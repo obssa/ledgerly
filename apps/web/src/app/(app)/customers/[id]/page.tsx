@@ -1,6 +1,8 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
+import { BalanceParts } from "@/components/BalanceFigures";
+import { balanceParts } from "@/lib/balances";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getBaseCurrency, getCompanyCountry, getCompanyToday, getCustomer, getPaymentTerms, getPriceListChoices } from "@/lib/data";
 import { paymentStatus } from "@/lib/docStatus";
@@ -16,6 +18,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   if (!customer) notFound();
   const editable = Boolean(customer.can?.edit) && !customer.demo;
   const over = customer.credit_limit !== null && Number(customer.open_balance) > Number(customer.credit_limit);
+  const balance = balanceParts(customer);
 
   return (
     <>
@@ -34,8 +37,10 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
       />
       <div className="flex max-w-[1100px] flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[1_1_280px]" label="Balance">
-          <div className="text-[13px] text-muted">Owes on posted invoices</div>
+          <div className="text-[13px] text-muted">{balance.hasCredits ? "Owes, less what is not applied" : "Owes on open invoices"}</div>
           <div className="num mt-1 text-[28px] font-extrabold">{formatAmount(customer.open_balance)}{base && <span className="ml-1.5 text-[15px] font-semibold text-muted">{base}</span>}</div>
+          <BalanceParts party={customer} side="receivable" id={customer.id} link={!customer.demo} className="mt-1 text-[13px]" />
+          {Number(balance.overdue) > 0 && <p className="mt-1 text-[13px] font-semibold text-warn">Overdue <span className="num">{formatAmount(balance.overdue)}</span></p>}
           {(customer.open_foreign ?? []).length > 0 && (
             <p className="mt-1 text-[13px] text-muted">
               Of it, open in {(customer.open_foreign ?? []).map((f, i) => <span key={f.currency}>{i > 0 && ", "}<span className="num font-semibold text-ink">{f.currency} {formatAmount(f.amount)}</span></span>)}

@@ -334,6 +334,7 @@ final class JournalController extends Controller
             'side' => $plan['side'], 'direction' => $plan['direction'], 'control' => ['id' => $plan['control']->getKey(), 'code' => $plan['control']->code, 'name' => $plan['control']->name],
             'contact' => ['id' => $plan['contact']->getKey(), 'name' => $plan['contact']->name],
             'entry_id' => $posted ? $body['id'] : null,
+            'request_id' => $posted ? null : ($body['request']['id'] ?? null),
             'item' => $item === null ? null : ['id' => $item->id, 'direction' => $item->direction, 'amount' => (string) $item->amount, 'amount_open' => (string) $item->amount_open],
             'status' => $posted ? 'posted' : 'waiting for approval',
         ];

@@ -12,7 +12,7 @@ import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type Recur
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
 import { keptInBase } from "./moneyPair";
-import type { PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail } from "./api";
+import type { MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { api } from "./api";
@@ -440,10 +440,33 @@ export async function getJournalOptions(): Promise<{ accounts: Account[]; dimens
 }
 
 /** The chart of accounts with balances (archived accounts too, when asked). */
-export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean }; demo: boolean } & ChartRules> {
+export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean; journals?: boolean }; demo: boolean } & ChartRules> {
   await connection();
   if (isDemoMode()) return { data: [], kinds: {}, can: { manage: false }, demo: true };
   return { ...(await withApi((ctx) => ledgerly.chart(archived, ctx))), demo: false };
+}
+
+/**
+ * What moving a sub-account's balance onto accounts receivable or payable would do, with the customers or suppliers to
+ * choose from. null when the account is not one this moves (or in the demo); "forbidden" for a role that writes no journals.
+ */
+export async function getMoveOffer(id: string): Promise<{ offer: MoveOffer; people: { id: string; name: string }[]; today: string } | "forbidden" | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    return await withApi(async (ctx) => {
+      const offer = await ledgerly.moveOffer(id, ctx);
+      const [people, settings] = await Promise.all([
+        offer.side === "payable" ? ledgerly.suppliers({}, ctx) : ledgerly.customers({}, ctx),
+        getCompanyDay(),
+      ]);
+      return { offer, people: people.data.map((p) => ({ id: p.id, name: p.name })), today: settings.today };
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    if (error instanceof ApiError && error.status === 403) return "forbidden";
+    throw error;
+  }
 }
 
 /** The standard chart and what it would add, for a company that began with its own. null in the demo. */

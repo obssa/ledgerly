@@ -108,8 +108,23 @@ and the difference. When they differ it lists:
 - lines on the account with no customer or supplier, such as a journal entry. Click the journal number to open it;
 - sub-accounts under the account that hold a balance.
 
-The report only shows; it changes nothing. It is also an item of the month-end checklist (see
+How to clear each finding:
+
+| Finding | What to do |
+| --- | --- |
+| A sub-account holds a balance | Click **Move to Accounts payable** (or **receivable**) on its row, choose the supplier or customer and move it. See [Move a balance to Accounts payable or receivable](guide:accounting/chart-of-accounts#move-a-balance-to-accounts-payable-or-receivable) |
+| A line with no customer or supplier | Open the journal and edit it: choose the name on the line. See [Entries on Accounts payable or receivable](guide:accounting/journal-entries#entries-on-accounts-payable-or-receivable) |
+| A name's balance differs from their open items | Open their statement and compare it with the lines listed; an entry made before open items were kept is usually the cause. Ask your accountant before correcting it |
+
+The report itself only shows; it changes nothing. It is also an item of the month-end checklist (see
 [Close the books](guide:accounting/close-the-books)).
+
+## The same balance everywhere
+
+The supplier and customer lists, each one's page, the statements, the credit limit and these reports read the same
+open items, so they agree: **Owes** (or **We owe**) is what is open on invoices or bills, **Not applied** is what is
+waiting to be used, and the balance is one less the other. See [Customers](guide:sales/customers#the-customer-list) and
+[Suppliers](guide:purchases/suppliers#the-supplier-list).
 
 ## Customize, sort and group the lists
 

@@ -17,8 +17,21 @@ supplier record also tells Evenbooks how to treat withholding tax and where the 
 ## The supplier list
 
 Go to **Purchases › Suppliers**. The list shows each supplier's **Name**, **TIN**, **Terms** and **We owe**: what is
-still unpaid on their posted bills, in your company's currency. A supplier you owe in another currency shows that
-amount under it as well.
+still unpaid on their posted bills, less anything of yours with them that is not applied yet, in your company's
+currency. A supplier you owe in another currency shows that amount under it as well.
+
+Every page that shows what you owe a supplier reads the same three figures from their open items:
+
+| Figure | What it is |
+| --- | --- |
+| **We owe** (small type) | What is still open on their posted bills, and on amounts a journal entry put on their account as owed |
+| **Not applied** | What is waiting to be used: supplier credits, advances and payments not applied to a bill, and credits a journal entry put on their account |
+| The main figure | **We owe** less **Not applied**. It is below zero when more is waiting than you owe |
+
+When nothing is waiting, only the main figure shows. When something is, the two parts show under it with **Use
+credits**, which opens **Pay bills** for that supplier (see [Pay suppliers](guide:purchases/pay-suppliers#use-a-credit)).
+A payment that was recorded by a journal entry shows here as **Not applied** until it is applied to the bill: see
+[A payment recorded by journal entry](guide:accounting/journal-entries#a-payment-recorded-by-journal-entry).
 
 - Type in **Search by name or TIN** and click **Search** to find one.
 - Tick **Include archived** to see suppliers you have archived.
@@ -59,11 +72,14 @@ amount under it as well.
 
 Click a supplier's name in the list. Their page shows:
 
-- **We owe on posted bills**: the open balance, with any foreign-currency amounts listed under it.
+- **We owe on open bills**: the open balance, with any foreign-currency amounts listed under it. When something is not
+  applied, the label reads **We owe, less what is not applied**, and **We owe**, **Not applied** and **Use credits**
+  show under the figure. **Overdue** shows what is past its due date.
 - **Statement**: what you owed before a period, every bill and payment in it, and what you owe at the end. See
   [Supplier statements](guide:purchases/supplier-statements).
 - **New bill**: starts a bill (shown while the supplier is active).
-- **Pay**: opens **Pay bills** with this supplier already chosen (shown while you owe them something).
+- **Pay**: opens **Pay bills** with this supplier already chosen (shown while a bill of theirs is open, even when
+  credits cover it).
 - **Recent bills**: their latest posted bills, each with what is still due.
 - **Supplier details**: the same form as above. Change anything and click **Save supplier**.
 

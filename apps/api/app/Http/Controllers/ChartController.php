@@ -77,7 +77,9 @@ final class ChartController extends Controller
             'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart'),
                 'banking' => (bool) $this->current->membership()?->can('banking.manage'),
                 // Clear the birr left over on an account kept in another currency (137), as a revaluation is posted.
-                'revalue' => (bool) $this->current->membership()?->can('accounting.revalue')],
+                'revalue' => (bool) $this->current->membership()?->can('accounting.revalue'),
+                // Move an old balance on a sub-account under accounts receivable or payable onto a name's account: a journal.
+                'journals' => (bool) $this->current->membership()?->can('journals.create')],
         ]);
     }
 
