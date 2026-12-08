@@ -8011,7 +8011,8 @@ DO $$ BEGIN
   BEGIN
     TRUNCATE journal_open_items;
     RAISE EXCEPTION 'FAIL T184k: the open items were emptied';
-  EXCEPTION WHEN insufficient_privilege OR feature_not_supported THEN   -- 141: applications refer to them NULL; END;
+  EXCEPTION WHEN insufficient_privilege OR feature_not_supported THEN NULL;   -- 141: applications refer to them
+  END;
   RAISE NOTICE 'PASS T184k the open items of journals are never emptied, even by the owner';
 END $$;
 SET ROLE ledgerly_web;

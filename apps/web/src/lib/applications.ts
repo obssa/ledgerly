@@ -1,5 +1,4 @@
 import { parse, toString } from "./decimal";
-import { text } from "./forms";
 
 /**
  * Credits used against what is owed (141): what a customer or supplier owes next to the credits they hold, and the
@@ -99,15 +98,17 @@ export function targetsFor(credit: Pick<OpenItemLine, "kind" | "currency">, owed
 }
 
 const clean = (v: FormDataEntryValue | null): string => (typeof v === "string" ? v.replace(/[,\s]/g, "") : "");
+const plain = (v: FormDataEntryValue | null): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
 const blank = (v: string) => v === "" || /^0*(\.0*)?$/.test(v);
 
 /**
  * The body of "apply a credit": the credit (credit_type, credit_id), the day (date, optional), and one field per
  * target named "apply:<type>:<id>" holding the amount. Blank and zero amounts are left out.
  */
-export function applyBody(form: FormData): { credit: { type: string; id: string }; targets: { type: string; id: string; amount: string }[]; date?: string } {
-  // A date field gives its date as stored, whatever way it was typed (lib/forms text()).
-  const value = (name: string) => text(form, name) ?? "";
+export function applyBody(form: FormData, read: (name: string) => string | undefined = (name) => plain(form.get(name))): { credit: { type: string; id: string }; targets: { type: string; id: string; amount: string }[]; date?: string } {
+  // The action reads with lib/forms text(), which gives a date as stored however it was typed. That module is for the
+  // server only, so it is passed in: this file is also read by the forms in the browser.
+  const value = (name: string) => read(name) ?? "";
   const targets: { type: string; id: string; amount: string }[] = [];
   for (const [key, v] of form.entries()) {
     if (!key.startsWith("apply:")) continue;

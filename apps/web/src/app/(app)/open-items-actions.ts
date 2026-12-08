@@ -33,7 +33,7 @@ function refusal(error: unknown): FormState {
 /** One credit applied to what the same customer or supplier owes: every amount typed, or none of them. */
 export async function applyCreditToOwed(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  const body = applyBody(form);
+  const body = applyBody(form, (name) => text(form, name));
   if (body.targets.length === 0) return { error: "Type how much of the credit goes to each line first." };
   try {
     await ledgerly.applyOpenItems(body, ctx);
