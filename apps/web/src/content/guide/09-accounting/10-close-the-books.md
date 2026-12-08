@@ -41,6 +41,7 @@ Everyone else sees "Books are closed until" and the date when they try.
 | **Bank and wallet accounts reconciled** | Every bank and wallet account with entries is reconciled through the period end. The ones behind are listed with how far they are reconciled |
 | **Statement lines reviewed** | No imported bank statement line is still waiting to be matched or categorised |
 | **Stock valued** | Stock on hand agrees with the inventory account |
+| **Receivables and payables agree with open items** | Accounts receivable and payable equal their open invoices, bills and credits at the period end, with no line missing a customer or supplier. Click **Open** for the payables and receivables check |
 | **Documents of the period posted** | No draft or unapproved document is dated in the period |
 | **Manual journals decided** | No manual journal of the period is waiting for approval |
 | **Depreciation posted** | Depreciation is posted through the period end |

@@ -11,13 +11,14 @@ import { AsOfFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import {
-  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, DEFAULT_BUCKETS, ageRows, bucketLabel, groupAgeRows, pickAgeGroup, pickPeriods, sumOf,
+  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, groupAgeRows, pickAgeGroup, pickPeriods, sumOf,
   type AgeColumn, type AgeRow,
 } from "@/lib/ageing";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
 import { getApAgeing, getArAgeing, getReportAsOf, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { asOfLabel } from "@/lib/periods";
+import { transactionHref } from "@/lib/ledgerColumns";
 import { typeLabel } from "@/lib/transactionColumns";
 import { ExportLink } from "./ReportsNav";
 import { DimensionFilter } from "@/components/DimensionFilter";
@@ -26,10 +27,10 @@ import { DIM_FIELDS, pickDims } from "@/lib/dims";
 type Query = Record<string, string | string[] | undefined>;
 const KIND = {
   invoice: { report: "ar-ageing", path: "/reports/ar-ageing", short: "AR", title: "Accounts receivable ageing", eyebrow: "Receivables", party: "/customers",
-    doc: "/invoices", partyWord: "Customer", credits: "Credit not used", owes: "owes", none: "No customer owes anything.",
+    doc: "/invoices", partyWord: "Customer", owes: "owes", none: "No customer owes anything.",
     note: "each invoice at its own rate. The total equals the receivable account in the trial balance." },
   bill: { report: "ap-ageing", path: "/reports/ap-ageing", short: "AP", title: "Accounts payable ageing", eyebrow: "Payables", party: "/suppliers",
-    doc: "/bills", partyWord: "Supplier", credits: "Advances and credits not used", owes: "we owe", none: "Nothing is owed to suppliers.",
+    doc: "/bills", partyWord: "Supplier", owes: "we owe", none: "Nothing is owed to suppliers.",
     note: "each bill at its own rate. The total equals accounts payable in the trial balance." },
 } as const;
 
@@ -39,9 +40,10 @@ const tone = (key: string, buckets: string[]): "neutral" | "warn" | "bad" => {
 };
 
 /**
- * The AR or AP ageing. Summary: one line per customer (or supplier) by ageing period. Detail:
- * every open invoice (or bill), grouped by ageing period or by party, with the columns the reader
- * picks (Customize). Both take the periods: days per ageing period and number of periods. Amounts in the
+ * The AR or AP ageing at a date. Summary: one line per customer (or supplier) by ageing period, then the credits not
+ * applied, then any other ledger movement (what the party's ledger balance holds beyond its open items). Detail:
+ * every open invoice (or bill) and every credit not applied, grouped by ageing period or by party, with the columns the
+ * reader picks (Customize). Both take the periods: days per ageing period and number of periods. Amounts in the
  * company's currency, each document at its own rate; the foreign amounts show for a document in another currency.
  */
 export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Query }) {
@@ -122,7 +124,10 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
 function Summary({ kind, ageing }: { kind: "invoice" | "bill"; ageing: NonNullable<Awaited<ReturnType<typeof getArAgeing>>> }) {
   const k = KIND[kind];
   const buckets = ageing.buckets ?? DEFAULT_BUCKETS;
-  const columns: [string, string][] = [...buckets.map((b) => [b, bucketLabel(b)] as [string, string]), ["credits", kind === "bill" ? "Advances" : "Credit not used"], ["total", kind === "bill" ? "We owe" : "Owes"]];
+  // Other ledger movement only when some party has any.
+  const other = ageing.rows.some((r) => r.other && r.other !== "0.00");
+  const columns: [string, string][] = [...buckets.map((b) => [b, bucketLabel(b)] as [string, string]), ["not_applied", NOT_APPLIED],
+    ...(other ? [["other", OTHER_MOVEMENT] as [string, string]] : []), ["total", kind === "bill" ? "We owe" : "Owes"]];
   const last = buckets[buckets.length - 1];
   return (
     <Card className="!p-2" label={`${k.short} ageing`}>
@@ -153,9 +158,9 @@ function Summary({ kind, ageing }: { kind: "invoice" | "bill"; ageing: NonNullab
 
 const MONEY = new Set<AgeColumn>(["amount", "open_balance", "foreign_amount", "foreign_open_balance"]);
 
-/** A period's subtotal of an amount column (none for the credits, which have only what is left). */
+/** A group's subtotal of an amount column (none for other ledger movement, which has only a balance). */
 function groupSum(key: string, rows: AgeRow[], c: AgeColumn): string {
-  if (key === "credits" || (c !== "amount" && c !== "foreign_amount" && c !== "foreign_open_balance")) return "";
+  if (key === "other" || (c !== "amount" && c !== "foreign_amount" && c !== "foreign_open_balance")) return "";
   const sum = sumOf(rows, c);
   return sum === null ? "" : formatAmount(sum);
 }
@@ -163,10 +168,10 @@ function groupSum(key: string, rows: AgeRow[], c: AgeColumn): string {
 function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill"; rows: AgeRow[]; cols: AgeColumn[]; group: "age" | "name"; ageing: NonNullable<Awaited<ReturnType<typeof getArAgeing>>> }) {
   const k = KIND[kind];
   const buckets = ageing.buckets ?? DEFAULT_BUCKETS;
-  const blocks = groupAgeRows(ageing, rows, group, k.credits);
+  const blocks = groupAgeRows(ageing, rows, group);
   const align = (c: AgeColumn) => (rightAligned(AGE_COLUMNS.find((d) => d.key === c)!.kind) ? "num text-right" : c === "date" || c === "due_date" ? "num" : "");
   const label = (c: AgeColumn) => AGE_COLUMNS.find((d) => d.key === c)!.label;
-  // A line of only an amount (credit not used, a party's total): the label across the columns before Open balance.
+  // A line of only an amount (other ledger movement, a party's total): the label across the columns before Open balance.
   const at = Math.max(cols.indexOf("open_balance"), 0) || cols.length - 1;
   const amountLine = (text: string, amount: string, className = "") => (
     <tr className={className}>
@@ -179,9 +184,13 @@ function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill";
     const v = r[c];
     if (v === null || v === "") return "";
     if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
-    if (c === "type") return r.type === "credit" ? k.credits : typeLabel(String(v));
-    if (c === "age") return <Pill tone={tone(String(v), buckets)}>{bucketLabel(String(v))}</Pill>;
-    if (c === "number") return <Link href={`${k.doc}/${encodeURIComponent(r.id)}`} className="font-semibold text-ink hover:underline">{String(v)}</Link>;
+    if (c === "type") return r.type === "other" ? OTHER_MOVEMENT : typeLabel(String(v));
+    if (c === "age") return v === "not_applied" ? NOT_APPLIED : <Pill tone={tone(String(v), buckets)}>{bucketLabel(String(v))}</Pill>;
+    if (c === "number") {
+      // An invoice or bill, a credit note or supplier credit, a payment: each opens where it lives.
+      const to = transactionHref({ type: r.type, document_id: r.id, payment_id: r.id }) ?? `${k.doc}/${encodeURIComponent(r.id)}`;
+      return <Link href={to} className="font-semibold text-ink hover:underline">{String(v)}</Link>;
+    }
     if (c === "name") return <Link href={`${k.party}/${encodeURIComponent(r.contact_id)}/statement`} className="hover:underline">{String(v)}</Link>;
     if (c === "days_past_due") return <span className={Number(v) > 90 ? "font-semibold text-bad" : ""}>{String(v)}</span>;
     if (MONEY.has(c)) return formatAmount(String(v));
@@ -202,11 +211,11 @@ function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill";
                 </th>
               </tr>
               {b.rows.map((r) => (
-                r.type === "credit" ? <tr key={r.id}><td colSpan={Math.max(at, 1)}>{r.name}</td><td className="num text-right">{formatAmount(r.open_balance)}</td>
+                r.type === "other" ? <tr key={r.id}><td colSpan={Math.max(at, 1)}>{r.name}</td><td className="num text-right">{formatAmount(r.open_balance)}</td>
                   {cols.length - Math.max(at, 1) - 1 > 0 && <td colSpan={cols.length - Math.max(at, 1) - 1} />}</tr>
                   : <tr key={r.id}>{cols.map((c) => <td key={c} className={align(c)}>{cell(c, r)}</td>)}</tr>
               ))}
-              {b.credits && amountLine(k.credits, b.credits, "text-muted")}
+              {b.other && amountLine(OTHER_MOVEMENT, b.other, "text-muted")}
               {b.total !== null && (group === "name"
                 ? amountLine(`${b.label}: ${k.owes}`, b.total, "font-semibold")
                 : <tr className="font-semibold">{cols.map((c, i) => (

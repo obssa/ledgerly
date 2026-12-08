@@ -1,0 +1,140 @@
+import { Dt } from "@/components/Dt";
+import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
+import Link from "@/components/Link";
+import { asOfLabel } from "@/lib/periods";
+import { Card, PageTitle, Pill } from "@/components/ui";
+import { AsOfFilter } from "@/components/DateRangeFilter";
+import { getPayablesReceivablesCheck, getReportAsOf } from "@/lib/data";
+import { formatAmount } from "@/lib/format";
+import { typeLabel } from "@/lib/transactionColumns";
+import { ReportsNav } from "../ReportsNav";
+
+export const metadata = { title: "Payables and receivables check" };
+
+const SIDE = {
+  receivable: { title: "Accounts receivable", party: "/customers", partyWord: "Customer", ageing: "/reports/ar-ageing" },
+  payable: { title: "Accounts payable", party: "/suppliers", partyWord: "Supplier", ageing: "/reports/ap-ageing" },
+} as const;
+
+const money = (v: string) => (v === "0.00" ? "—" : formatAmount(v));
+
+/**
+ * Does each control account agree with its open items at a date? Accounts receivable against what customers owe less
+ * credits not applied, accounts payable the same for suppliers. Lists each customer or supplier whose two figures
+ * differ, the lines on the account with no customer or supplier, and sub-accounts under it that hold a balance. It
+ * only reports; nothing is changed.
+ */
+export default async function PayablesReceivablesCheckPage({ searchParams }: PageProps<"/reports/payables-receivables-check">) {
+  const q = await searchParams;
+  const at = await getReportAsOf(q);
+  const r = await getPayablesReceivablesCheck(at.asOf);
+
+  return (
+    <>
+      <PageTitle title="Payables and receivables check" />
+      <AsOfFilter picked={at.picked} keep={q} />
+      <div className="flex flex-wrap items-start gap-4">
+        <ReportsNav current="/reports/payables-receivables-check" />
+        {!r ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
+          <div className="min-w-0 flex-[4_1_560px] space-y-4">
+            <ReportHeader title="Payables and receivables check" period={asOfLabel(r.as_of, at.ctx)} filters={[]} />
+            <Card label="Result">
+              {r.problems === 0
+                ? <p className="text-sm"><Pill tone="good">Agree</Pill> Each account equals its open items.</p>
+                : <p className="text-sm"><Pill tone="warn">{r.problems === 1 ? "1 thing to look at" : `${r.problems} things to look at`}</Pill> See below.</p>}
+            </Card>
+            {r.accounts.map((a) => {
+              const s = SIDE[a.side];
+              return (
+                <Card key={a.account_id} className="!p-2" label={s.title}>
+                  <div className="px-3 pt-2">
+                    <h2 className="text-[15px] font-bold">{a.code} {a.name}</h2>
+                    <table className="tbl mt-2 max-w-[520px]">
+                      <tbody>
+                        <tr><td>Balance in the ledger</td><td className="num text-right">{formatAmount(a.ledger)}</td></tr>
+                        <tr><td>Open items (owed less credits not applied)</td><td className="num text-right">{formatAmount(a.open_items)}</td></tr>
+                        <tr className={`font-semibold ${a.difference !== "0.00" ? "text-bad" : ""}`}><td>Difference</td><td className="num text-right">{formatAmount(a.difference)}</td></tr>
+                      </tbody>
+                    </table>
+                    <p className="mt-1 text-[13px] text-muted">
+                      The open items are on the <Link href={`${s.ageing}?as_of=${r.as_of}&view=detail`} className="underline">ageing detail</Link>.
+                    </p>
+                  </div>
+
+                  {a.contacts.length > 0 && (
+                    <div className="mt-4 overflow-x-auto">
+                      <h3 className="px-3 text-[13.5px] font-bold">{s.partyWord}s whose balance differs from their open items</h3>
+                      <table className="tbl">
+                        <thead><tr><th scope="col">{s.partyWord}</th><th scope="col" className="!text-right">Ledger</th>
+                          <th scope="col" className="!text-right">Open items</th><th scope="col" className="!text-right">Difference</th></tr></thead>
+                        <tbody>
+                          {a.contacts.map((c) => (
+                            <tr key={c.contact_id}>
+                              <td><Link href={`${s.party}/${encodeURIComponent(c.contact_id)}/statement`} className="font-semibold hover:underline">{c.name || "No name"}</Link></td>
+                              <td className="num text-right">{money(c.ledger)}</td>
+                              <td className="num text-right">{money(c.open_items)}</td>
+                              <td className="num text-right font-semibold">{formatAmount(c.difference)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {a.no_contact.count > 0 && (
+                    <div className="mt-4 overflow-x-auto">
+                      <h3 className="px-3 text-[13.5px] font-bold">
+                        Lines with no {s.partyWord.toLowerCase()}: {a.no_contact.count}, balance {formatAmount(a.no_contact.total)}
+                      </h3>
+                      <table className="tbl">
+                        <thead><tr><th scope="col">Date</th><th scope="col">Journal no.</th><th scope="col">Type</th><th scope="col">Memo</th>
+                          <th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th></tr></thead>
+                        <tbody>
+                          {a.no_contact.lines.map((l, i) => (
+                            <tr key={`${l.entry_id}-${i}`}>
+                              <td className="num"><Dt v={l.date} /></td>
+                              <td><Link href={`/journal/${encodeURIComponent(l.entry_id)}`} className="font-semibold hover:underline">{l.journal_no}</Link></td>
+                              <td>{typeLabel(l.source_type)}</td>
+                              <td>{l.memo ?? ""}</td>
+                              <td className="num text-right">{money(l.debit)}</td>
+                              <td className="num text-right">{money(l.credit)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {a.no_contact.count > a.no_contact.lines.length && (
+                        <p className="px-3 text-[13px] text-muted">The first {a.no_contact.lines.length} shown; the general ledger has them all.</p>
+                      )}
+                    </div>
+                  )}
+
+                  {a.sub_accounts.length > 0 && (
+                    <div className="mt-4 overflow-x-auto">
+                      <h3 className="px-3 text-[13.5px] font-bold">Sub-accounts with a balance</h3>
+                      <table className="tbl">
+                        <thead><tr><th scope="col">Account</th><th scope="col" className="!text-right">Balance</th></tr></thead>
+                        <tbody>
+                          {a.sub_accounts.map((x) => (
+                            <tr key={x.account_id}>
+                              <td><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(x.account_id)}&to=${r.as_of}`} className="hover:underline">{x.code} {x.name}</Link></td>
+                              <td className="num text-right">{formatAmount(x.balance)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+            <ReportFooter basis={null} currency={r.currency} />
+            <p className="text-[13px] text-muted">
+              Amounts in the company&apos;s currency: receivables as what customers owe, payables as what we owe. A difference
+              usually comes from a journal entry on the account, or a revaluation of foreign balances.
+            </p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

@@ -14,7 +14,7 @@ import { trialTotals } from "./ledger";
 import { customTotalMeans } from "./reports";
 import type { PeriodContext } from "./periods";
 import { statementColumns, statementDefaults, statementRow } from "./ledgerColumns";
-import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, ageRows, bucketLabel, groupAgeRows, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
+import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, groupAgeRows, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
 import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
@@ -75,30 +75,34 @@ async function comparedAsOf<R, T>(p: Params, asOf: string, fetch: (date: string)
 /** A date inside a line of text, written the company's way. */
 const day = (p: Params, iso: string) => formatDate(iso, { calendar: p.calendar ?? "gregorian", dateFormat: pickDateFormat(p.dateFormat) });
 
-/** The ageing summary: one line per party, a column per ageing period (as many as were asked for). */
+/**
+ * The ageing summary: one line per party, a column per ageing period (as many as were asked for), Not applied, Other
+ * ledger movement (only when some party has any) and the total.
+ */
 const ageing = (title: string, r: Ageing): Export => {
   const buckets = r.buckets ?? DEFAULT_BUCKETS;
+  const extra = ["not_applied", ...(r.rows.some((x) => x.other && x.other !== "0.00") ? ["other"] : [])];
   return {
     title,
-    rows: [["Name", ...buckets.map(bucketLabel), "Credits", "Total"],
-      ...r.rows.map((x) => [x.name, ...buckets.map((b) => x[b] ?? null), x.credits, x.total]),
-      ["Total", ...buckets.map((b) => r.totals[b] ?? null), r.totals.credits, r.totals.total]],
+    rows: [["Name", ...buckets.map(bucketLabel), ...extra.map((c) => (c === "other" ? OTHER_MOVEMENT : NOT_APPLIED)), "Total"],
+      ...r.rows.map((x) => [x.name, ...[...buckets, ...extra].map((b) => x[b] ?? null), x.total]),
+      ["Total", ...[...buckets, ...extra].map((b) => r.totals[b] ?? null), r.totals.total]],
   };
 };
 
 /** The ageing detail as on screen: the columns chosen, in groups (ageing period or party), each with its subtotal. */
-const ageingDetail = (title: string, r: Ageing, p: Params, credits: string): Export => {
+const ageingDetail = (title: string, r: Ageing, p: Params): Export => {
   const list = ageRows(r);
   const q = { cols: p.cols };
   const cols = withoutUnusedForeign(chooseColumns(q, AGE_COLUMNS, AGE_DEFAULTS), list, q, AGE_FOREIGN);
-  const value = (row: AgeRow, c: AgeColumn): Cell => (c === "age" ? bucketLabel(row.age) : c === "type" && row.type === "credit" ? credits : row[c] === "" ? null : row[c] ?? null);
+  const value = (row: AgeRow, c: AgeColumn): Cell => (c === "age" ? (row.age === "not_applied" ? NOT_APPLIED : bucketLabel(row.age)) : row[c] === "" ? null : row[c] ?? null);
   const rows: Cell[][] = [cols.map((c) => AGE_COLUMNS.find((d) => d.key === c)!.label)];
   const open = cols.indexOf("open_balance");
   const line = (label: string, amount: string | null) => cols.map((c, i) => (i === 0 ? label : i === open ? amount : null));
-  for (const g of groupAgeRows(r, list, p.group === "name" ? "name" : "age", credits)) {
+  for (const g of groupAgeRows(r, list, p.group === "name" ? "name" : "age")) {
     rows.push(line(g.label, null));
-    for (const row of g.rows) rows.push(row.type === "credit" ? line(row.name, row.open_balance) : cols.map((c) => value(row, c)));
-    if (g.credits) rows.push(line(credits, g.credits));
+    for (const row of g.rows) rows.push(row.type === "other" ? line(row.name, row.open_balance) : cols.map((c) => value(row, c)));
+    if (g.other) rows.push(line(OTHER_MOVEMENT, g.other));
     if (g.total !== null) rows.push(line(`Total ${g.label}`, g.total));
   }
   rows.push(line("Total", r.totals.total ?? null));
@@ -375,7 +379,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         { label: "Total", value: (x) => x.totals.total ?? "0.00" }, report === "ar-ageing" ? "Customer" : "Supplier");
       if (compared) return { title: report, rows: compared };
       const r = await owed(p.as_of);
-      if (p.view === "detail") return ageingDetail(report, r, p, report === "ap-ageing" ? "Advances and credits not used" : "Credit not used");
+      if (p.view === "detail") return ageingDetail(report, r, p);
       return ageing(report, r);
     }
   }
