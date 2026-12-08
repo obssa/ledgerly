@@ -40,7 +40,7 @@ final class KpiTest extends TestCase
         $this->assertSame($ledger(null, 'accounts_receivable'), $k['receivable']['balance']);
         $this->assertSame($ledger(null, 'accounts_payable', true), $k['payable']['balance']);
         $overdue = $this->owner()->table('documents')->where(['company_id' => $c['company'], 'type' => 'invoice'])->whereIn('status', ['posted', 'part_paid'])
-            ->where('amount_due', '>', 0)->where('due_date', '<', $k['as_of'])->selectRaw('count(*) AS n, coalesce(sum(round(amount_due * fx_rate, 2)), 0)::numeric(20,2)::text AS a')->first();
+            ->where('amount_due', '>', 0)->whereRaw('coalesce(due_date, issue_date) < ?', [$k['as_of']])->selectRaw('count(*) AS n, coalesce(sum(round(amount_due * fx_rate, 2)), 0)::numeric(20,2)::text AS a')->first();
         $this->assertSame([(int) $overdue->n, (string) $overdue->a], [$k['receivable']['overdue_count'], $k['receivable']['overdue']]);
 
         // An invoice of 1,000.00 today: this month's sales and net profit, and what customers owe, rise by it.

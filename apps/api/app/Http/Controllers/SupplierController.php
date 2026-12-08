@@ -8,6 +8,7 @@ use App\Support\Website;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Receivables\OpenItems;
 use App\Domain\Reports\ReceivablesReport;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -56,11 +57,11 @@ final class SupplierController extends Controller
             ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'default_expense_account_id', 'is_active', 'address']);   // 112: the mailing address a new bill shows
 
         $balances = $this->balances($suppliers->pluck('id')->all());
-        $foreign = \App\Support\ForeignBalances::of($suppliers->pluck('id')->all(), 'bill', (string) app(CurrentCompany::class)->get()->base_currency);
 
         return response()->json([
-            // open_balance is in the company's currency; open_foreign, what is open in other currencies, in them.
-            'data' => $suppliers->map(fn (Contact $c) => [...$c->toArray(), 'open_balance' => $balances[$c->getKey()] ?? '0.00', 'open_foreign' => $foreign[$c->getKey()] ?? []]),
+            // open_balance is the net figure in the company's currency: owes less not_applied (credits and payments waiting to
+            // be used). overdue is the part of owes past due; open_foreign, the net in each other currency, in it.
+            'data' => $suppliers->map(fn (Contact $c) => [...$c->toArray(), ...OpenItems::figures($balances[$c->getKey()] ?? null)]),
             'can' => $this->can(),
         ]);
     }
@@ -171,25 +172,24 @@ final class SupplierController extends Controller
 
         return [
             ...$supplier->only(['id', 'is_customer', ...self::FIELDS]),
-            'open_balance' => $this->balances([$supplier->getKey()])[$supplier->getKey()] ?? '0.00',
-            'open_foreign' => \App\Support\ForeignBalances::of([$supplier->getKey()], 'bill', (string) app(CurrentCompany::class)->get()->base_currency)[$supplier->getKey()] ?? [],
+            ...OpenItems::figures($this->balances([$supplier->getKey()])[$supplier->getKey()] ?? null),
             'recent_bills' => $bills,
             'can' => $this->can(),
         ];
     }
 
-    /** @param list<string> $ids @return array<string, string> open balance per supplier, base currency */
+    /**
+     * The balance of each supplier, from the open items the ageing reads (OpenItems): what is owed, what is not applied, the
+     * net and what is overdue, in the base currency as at the company's today.
+     *
+     * @param list<string> $ids
+     * @return array<string, array<string, mixed>>
+     */
     private function balances(array $ids): array
     {
-        if ($ids === []) {
-            return [];
-        }
+        $current = app(CurrentCompany::class);
 
-        return DB::table('documents')
-            ->whereIn('contact_id', $ids)->where('type', 'bill')->whereIn('status', ['posted', 'part_paid'])
-            ->groupBy('contact_id')
-            ->selectRaw('contact_id, sum(round(amount_due * fx_rate, 2))::numeric(20,2)::text as balance')
-            ->pluck('balance', 'contact_id')->all();
+        return app(OpenItems::class)->balances($current->id(), 'payable', (string) $current->get()->base_currency, $current->today(), $ids);
     }
 
     /** What the signed-in member may do, so the screen offers only that; the API checks again on every call. */

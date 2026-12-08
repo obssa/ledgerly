@@ -250,6 +250,13 @@ final class JournalController extends Controller
         if ($lines->contains(fn ($l) => $l->status !== 'posted' || $l->source_type === 'reversal')) {
             throw ValidationException::withMessages(['line_ids' => ['A reversed entry and its reversal cancel out: leave their lines where they are.']]);
         }
+        // Onto accounts receivable or payable: a line there is one customer's or supplier's open item (140), which a
+        // reclassification cannot name. Said here, in its own words, before the journal's own check asks for a name.
+        $to = DB::table('accounts')->where(['company_id' => $companyId, 'id' => $data['to_account_id']])->first(['code', 'name', 'system_key']);
+        if ($to !== null && ($side = JournalItems::CONTROL[$to->system_key ?? ''] ?? null) !== null) {
+            $word = JournalItems::WORDS[$side];
+            throw ValidationException::withMessages(['to_account_id' => ["{$to->name} holds each {$word}'s account: move an amount there with a journal entry that names the {$word}."]]);
+        }
         if ($lines->max('entry_date') > $data['date']) {
             throw ValidationException::withMessages(['date' => ["The latest line is dated {$lines->max('entry_date')}: the reclassification is dated on or after it."]]);
         }
@@ -265,7 +272,6 @@ final class JournalController extends Controller
             $journal[] = [...$dims, 'account_id' => $l->account_id, ($debit->isZero() ? 'debit' : 'credit') => $amount, 'description' => $description];
             $journal[] = [...$dims, 'account_id' => $data['to_account_id'], ($debit->isZero() ? 'credit' : 'debit') => $amount, 'description' => $description];
         }
-        $to = DB::table('accounts')->where(['company_id' => $companyId, 'id' => $data['to_account_id']])->first(['code', 'name']);
         $memo = $data['memo'] ?? ("Reclassification from {$from->code} {$from->name}" . ($to ? " to {$to->code} {$to->name}" : ''));
         $response = $this->submit($request, $data['date'], $memo, $journal, null, $this->current->get()->base_currency, '1', null);
         $this->audit->record($companyId, 'journal_reclassified', 'account', $from->account_id, ['account_id' => $from->account_id],

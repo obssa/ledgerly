@@ -77,9 +77,10 @@ final class ReclassifyTest extends TestCase
         $this->reclassify(['line_ids' => [$roof], 'date' => '2026-11-08'])->assertUnprocessable()->assertJsonValidationErrors('date');
         $this->reclassify(['line_ids' => [(string) \Illuminate\Support\Str::uuid()]])->assertUnprocessable()->assertJsonValidationErrors('line_ids');
 
-        // Onto accounts receivable: refused like any manual journal there that names no customer.
+        // Onto accounts receivable: refused in a reclassification's own words (a line there names a customer).
         $receivable = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'accounts_receivable'])->value('id');
-        $this->reclassify(['line_ids' => [$roof], 'to_account_id' => $receivable])->assertUnprocessable()->assertJsonValidationErrors('lines.1.contact_id');
+        $onto = $this->reclassify(['line_ids' => [$roof], 'to_account_id' => $receivable])->assertUnprocessable()->assertJsonValidationErrors('to_account_id');
+        $this->assertStringContainsString("holds each customer's account: move an amount there with a journal entry that names the customer.", (string) $onto->json('errors.to_account_id.0'));
 
         // A reversed entry's line stays where it is.
         $entry = $this->owner()->table('journal_lines')->where('id', $roof)->value('journal_entry_id');

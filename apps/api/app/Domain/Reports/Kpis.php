@@ -4,20 +4,23 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Ledger\Money;
+use App\Domain\Receivables\OpenItems;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Module 10: the key figures on the home page, read from the books as they stand (base currency):
  *   - cash: what the bank, cash and wallet accounts hold today, and a month ago;
- *   - receivable: what customers owe (the receivables account), and how much of it is overdue on posted invoices;
- *   - payable: what is owed to suppliers (the payables account), and what is due within the next seven days;
+ *   - receivable: what customers owe (the receivables account: owed less what is not applied), and how much is overdue
+ *     on open invoices and journals' owed items;
+ *   - payable: what is owed to suppliers (the payables account, net the same way), and what is due within seven days;
  *   - this month's sales and net profit to date, against the whole of last month (accrual basis).
  * Every query is the company's own under row-level security; nothing is stored.
  */
 final class Kpis
 {
-    public function __construct(private readonly ReportService $reports)
+    public function __construct(private readonly ReportService $reports, private readonly OpenItems $openItems)
     {
     }
 
@@ -34,13 +37,31 @@ final class Kpis
 
             return (string) $q->selectRaw($creditPositive ? 'coalesce(sum(l.credit - l.debit), 0)::numeric(20,2)::text AS b' : 'coalesce(sum(l.debit - l.credit), 0)::numeric(20,2)::text AS b')->value('b');
         };
-        $open = fn (string $type) => DB::table('documents')->where(['company_id' => $companyId, 'type' => $type])->whereIn('status', ['posted', 'part_paid'])
-            ->where('amount_due', '>', 0);
+        // Overdue and due soon come from the open items the ageing reads (OpenItems): invoices or bills and journals' owed
+        // items, each for what is still open. Credits and payments not applied are never overdue or due.
+        $owed = function (string $side, string $dueBefore) use ($companyId, $currency, $today): array {
+            $types = [OpenItems::SIDES[$side]['owed']];
+            $n = 0;
+            $amount = Money::zero($currency);
+            $count = function (?string $due, string $date, string $baseOpen) use (&$n, &$amount, $dueBefore, $currency): void {
+                if (($due ?? $date) < $dueBefore) {
+                    $n++;
+                    $amount = $amount->plus(Money::of($baseOpen, $currency));
+                }
+            };
+            foreach ($this->openItems->documents($companyId, $types, $today) as $d) {
+                $count($d->due_date, $d->issue_date, OpenItems::inBase($d->open, $d->currency, $d->fx_rate, $currency));
+            }
+            foreach ($this->openItems->journalItems($companyId, $today, $side) as $j) {
+                if ($j->direction === 'owed') {
+                    $count($j->due_date, $j->date, OpenItems::journalBaseOpen($j, $currency));
+                }
+            }
 
-        $overdue = $open('invoice')->where('due_date', '<', $today)
-            ->selectRaw('count(*) AS n, coalesce(sum(round(amount_due * fx_rate, 2)), 0)::numeric(20,2)::text AS amount')->first();
-        $dueSoon = $open('bill')->where('due_date', '<=', $at->modify('+7 days')->format('Y-m-d'))
-            ->selectRaw('count(*) AS n, coalesce(sum(round(amount_due * fx_rate, 2)), 0)::numeric(20,2)::text AS amount')->first();
+            return ['n' => $n, 'amount' => $amount->toDecimalString()];
+        };
+        $overdue = (object) $owed('receivable', $today);
+        $dueSoon = (object) $owed('payable', $at->modify('+8 days')->format('Y-m-d'));   // due on or before the seventh day from today
 
         // This month and last, in the company's calendar (an E.C. month runs Meskerem 1-30; Nehase takes in Pagume).
         $months = new \App\Support\FiscalCalendar($calendar, 1);

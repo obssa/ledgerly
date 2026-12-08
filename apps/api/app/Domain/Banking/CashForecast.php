@@ -6,6 +6,7 @@ namespace App\Domain\Banking;
 
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\RecurringJournals;
+use App\Domain\Receivables\OpenItems;
 use App\Domain\Sales\PaymentTerms;
 use App\Domain\Sales\RecurringInvoices;
 use App\Domain\Tax\TaxCalculator;
@@ -15,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Module 5: the cash forecast, week by week (13 by default). It starts from what the bank, cash and wallet accounts
  * hold today (the ledger, in the base currency) and adds what is expected in and out each week: what customers still
- * owe on posted invoices by their due date, what is still owed on posted bills by theirs, and the post-dated cheques
+ * owe on posted invoices by their due date, what is still owed on posted bills by theirs (and journals' owed items on
+ * accounts receivable or payable, by theirs; credits and payments not applied are left out), and the post-dated cheques
  * held, by their cheque date; and what the recurring journals (their cash lines, on each date) and recurring invoices
  * (their total, by the customer's terms after each date) will bring in or pay out; and confirmed sales and purchase
  * orders, for what is not yet on a posted invoice or bill, by the date wanted plus the contact's terms. A bill with a
@@ -74,6 +76,23 @@ final class CashForecast
             if ($d->type === 'bill') {
                 $bills[$d->id] = ['week' => $i, 'overdue' => $date < $today, 'rate' => (string) $d->fx_rate];
             }
+        }
+        // Journals' owed items on accounts receivable or payable (140) are expected in or out as an invoice or a bill is: by
+        // their due date (their journal's date without one), for what is still open. Credits and payments not applied are
+        // left out on both sides: the forecast does not guess which invoice or bill they will be used on.
+        $baseOf = (string) DB::table('companies')->where('id', $companyId)->value('base_currency');
+        foreach (app(OpenItems::class)->journalItems($companyId, $today) as $j) {
+            $date = (string) ($j->due_date ?? $j->date);
+            if ($j->direction !== 'owed' || $date > $end) {
+                continue;
+            }
+            $base = OpenItems::journalBaseOpen($j, $baseOf);
+            $key = $j->side === 'receivable' ? 'receivables' : 'payables';
+            if ($date < $today) {
+                $overdue[$key] = bcadd($overdue[$key], $base, 2);
+            }
+            $i = $weekOf($date);
+            $rows[$i][$key] = bcadd($rows[$i][$key], $base, 2);
         }
 
         // Scheduled supplier payments (103): each planned amount leaves its bill's due-date week and goes out on the day
