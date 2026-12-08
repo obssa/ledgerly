@@ -614,6 +614,7 @@ Route::prefix('v1')->group(function () {
             Route::get('reports/ar-ageing', [LedgerController::class, 'arAgeing']);
             Route::get('reports/transactions', [\App\Http\Controllers\TransactionReportController::class, 'index']);   // invoice, bill, payment and transaction lists
             Route::get('reports/ap-ageing', [LedgerController::class, 'apAgeing']);
+            Route::get('reports/payables-receivables-check', [LedgerController::class, 'payablesReceivablesCheck']);   // 139: control accounts against open items
             Route::get('reports/profit-and-loss', [LedgerController::class, 'profitAndLoss']);
             Route::get('reports/profit-and-loss/columns', [LedgerController::class, 'profitAndLossColumns']);   // Display columns by
             Route::get('reports/budget-vs-actuals', [\App\Http\Controllers\BudgetController::class, 'vsActuals']);   // 119

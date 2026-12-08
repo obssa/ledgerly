@@ -132,6 +132,20 @@ final class LedgerController extends Controller
     }
 
     /**
+     * Payables and receivables check: each control account's balance next to its open items at the date, with the
+     * customers and suppliers whose figures differ, lines with no customer or supplier, and sub-accounts holding a
+     * balance. It only reports.
+     */
+    public function payablesReceivablesCheck(Request $request, \App\Domain\Reports\ControlCheck $check): JsonResponse
+    {
+        $this->authorizeCompany('reports.view');
+        $asOf = $request->validate(['as_of' => ['nullable', 'date_format:Y-m-d']])['as_of'] ?? $this->current->today();
+        $company = $this->current->get();
+
+        return response()->json($check->run($company->getKey(), $company->base_currency, $asOf));
+    }
+
+    /**
      * The ageing's date and periods: days per ageing period (1 to 365, 30 by default) and
      * number of periods (2 to 12, 4 by default).
      *
