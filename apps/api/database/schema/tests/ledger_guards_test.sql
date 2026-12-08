@@ -7542,6 +7542,187 @@ BEGIN
   RAISE NOTICE 'PASS T182 a transaction draft is its company''s, of six kinds, an object of at most 256 KB, and nothing refers to it';
 END $$;
 
+-- T183: settlements are dated and logged (139). An allocation counts from the later of its payment's date and its
+-- invoice's date (the payment's date when the payment is recorded in the same transaction, otherwise today), never
+-- earlier; a credit application the same from its credit's date. Every allocation, application, allocation removed and
+-- application reversed is a row of the log, written only by the database; removed on the day the application sets, or
+-- the reversal's date, or today. The log is never changed or removed, another company sees none of it, and the
+-- application role only reads it and owns nothing. Company A as f1, customer c1, supplier c8. Rolled back.
+DO $$ DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2   constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  inv  constant uuid := '00000000-0000-0000-0000-0000000d1831';
+  cn   constant uuid := '00000000-0000-0000-0000-0000000d1832';
+  bill constant uuid := '00000000-0000-0000-0000-0000000d1833';
+  vc   constant uuid := '00000000-0000-0000-0000-0000000d1834';
+  p1   constant uuid := '00000000-0000-0000-0000-0000000e1831';
+  p2   constant uuid := '00000000-0000-0000-0000-0000000e1832';
+  app  uuid;
+  d    date;
+  n    int;
+  amt  numeric;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    -- An invoice of 1,000.00 (1 Jul 2027), a credit note of 200.00 on it (3 Jul), a bill of 500.00 and a supplier credit of 100.00 on it.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+      ('00000000-0000-0000-0000-0000000f1831', a, 91831, '2027-07-01', 'ETB', 'invoice'),
+      ('00000000-0000-0000-0000-0000000f1832', a, 91832, '2027-07-03', 'ETB', 'credit_note'),
+      ('00000000-0000-0000-0000-0000000f1833', a, 91833, '2027-07-01', 'ETB', 'bill'),
+      ('00000000-0000-0000-0000-0000000f1834', a, 91834, '2027-07-02', 'ETB', 'vendor_credit');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (a, '00000000-0000-0000-0000-0000000f1831', 1, '00000000-0000-0000-0000-000000000a11', 1000, 0),
+      (a, '00000000-0000-0000-0000-0000000f1831', 2, '00000000-0000-0000-0000-000000000a40', 0, 1000),
+      (a, '00000000-0000-0000-0000-0000000f1832', 1, '00000000-0000-0000-0000-000000000a40', 200, 0),
+      (a, '00000000-0000-0000-0000-0000000f1832', 2, '00000000-0000-0000-0000-000000000a11', 0, 200),
+      (a, '00000000-0000-0000-0000-0000000f1833', 1, '00000000-0000-0000-0000-000000000a40', 500, 0),
+      (a, '00000000-0000-0000-0000-0000000f1833', 2, '00000000-0000-0000-0000-000000000a22', 0, 500),
+      (a, '00000000-0000-0000-0000-0000000f1834', 1, '00000000-0000-0000-0000-000000000a22', 100, 0),
+      (a, '00000000-0000-0000-0000-0000000f1834', 2, '00000000-0000-0000-0000-000000000a40', 0, 100);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due) VALUES
+      (inv, a, 'invoice', 'INV-T183', c1, '2027-07-01', 'ETB', 1000, 1000),
+      (bill, a, 'bill', 'BILL-T183', c8, '2027-07-01', 'ETB', 500, 500);
+    UPDATE documents SET status = 'posted', journal_entry_id = '00000000-0000-0000-0000-0000000f1831' WHERE id = inv;
+    UPDATE documents SET status = 'posted', journal_entry_id = '00000000-0000-0000-0000-0000000f1833' WHERE id = bill;
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, original_document_id) VALUES
+      (cn, a, 'credit_note', 'CN-T183', c1, '2027-07-03', 'ETB', 200, 200, inv),
+      (vc, a, 'vendor_credit', 'VC-T183', c8, '2027-07-02', 'ETB', 100, 100, bill);
+    UPDATE documents SET status = 'posted', journal_entry_id = '00000000-0000-0000-0000-0000000f1832' WHERE id = cn;
+    UPDATE documents SET status = 'posted', journal_entry_id = '00000000-0000-0000-0000-0000000f1834' WHERE id = vc;
+    -- p1 recorded now (5 Jul 2027); p2 recorded yesterday, dated 30 Jun 2027.
+    INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, amount) VALUES
+      (p1, a, 'in', c1, bank, '2027-07-05', 'cash', 'ETB', 600);
+    INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, amount, created_at) VALUES
+      (p2, a, 'in', c1, bank, '2027-06-30', 'cash', 'ETB', 100, now() - interval '1 day');
+
+    -- Never earlier than the payment's date and the invoice's.
+    BEGIN
+      INSERT INTO payment_allocations (company_id, payment_id, document_id, amount, applied_on) VALUES (a, p1, inv, 300, '2027-07-04');
+      RAISE EXCEPTION 'FAIL T183a: a payment of 5 Jul was applied on 4 Jul';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO payment_allocations (company_id, payment_id, document_id, amount, applied_on) VALUES (a, p2, inv, 50, '2027-06-30');
+      RAISE EXCEPTION 'FAIL T183a: a payment was applied before the invoice it settles was issued';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- Not given: the payment's own date when it is recorded in this transaction, otherwise today (never earlier).
+    INSERT INTO payment_allocations (company_id, payment_id, document_id, amount) VALUES (a, p1, inv, 300);
+    INSERT INTO payment_allocations (company_id, payment_id, document_id, amount) VALUES (a, p2, inv, 50);
+    SELECT applied_on INTO d FROM payment_allocations WHERE payment_id = p1;
+    IF d <> '2027-07-05' THEN RAISE EXCEPTION 'FAIL T183b: a payment recorded with its allocation was applied on %, not its own date', d; END IF;
+    SELECT applied_on INTO d FROM payment_allocations WHERE payment_id = p2;
+    IF d <> greatest(current_date, '2027-07-01'::date) THEN RAISE EXCEPTION 'FAIL T183b: a payment recorded earlier was applied on %, not today or the invoice date', d; END IF;
+    IF (SELECT amount_due FROM documents WHERE id = inv) <> 650 THEN RAISE EXCEPTION 'FAIL T183b: the allocations did not leave 650.00 due'; END IF;
+
+    -- Credit applications: from the credit's date when it is posted in this transaction, never earlier than either document.
+    BEGIN
+      INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount, applied_on) VALUES (a, cn, inv, 200, '2027-07-02');
+      RAISE EXCEPTION 'FAIL T183c: a credit note of 3 Jul was applied on 2 Jul';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount) VALUES (a, cn, inv, 200);
+    INSERT INTO credit_applications (company_id, credit_note_id, invoice_id, amount, applied_on) VALUES (a, vc, bill, 100, '2027-07-09') RETURNING id INTO app;
+    IF (SELECT applied_on FROM credit_applications WHERE credit_note_id = cn) <> '2027-07-03' THEN
+      RAISE EXCEPTION 'FAIL T183c: a credit note posted with its application was not applied from its own date';
+    END IF;
+
+    -- The log: a row per settlement made, as it was made.
+    SELECT count(*), sum(amount) INTO n, amt FROM application_log WHERE document_id IN (inv, bill) AND event = 'applied';
+    IF n <> 4 OR amt <> 650 THEN RAISE EXCEPTION 'FAIL T183d: % rows applied for % were logged, not 4 for 650.00', n, amt; END IF;
+    IF NOT EXISTS (SELECT 1 FROM application_log l JOIN payment_allocations pa ON pa.id = l.allocation_id
+                    WHERE l.kind = 'payment_allocation' AND pa.payment_id = p1 AND l.payment_id = p1 AND l.amount = 300 AND l.event_on = '2027-07-05' AND l.recorded_by = f1)
+       OR NOT EXISTS (SELECT 1 FROM application_log WHERE application_id = app AND credit_id = vc AND document_id = bill AND amount = 100 AND event_on = '2027-07-09') THEN
+      RAISE EXCEPTION 'FAIL T183d: a logged row does not say what was settled, by what, how much and when';
+    END IF;
+    -- Every allocation and application there is has its row (those of the tests before this one too).
+    IF EXISTS (SELECT 1 FROM payment_allocations pa WHERE NOT EXISTS (SELECT 1 FROM application_log l
+                WHERE l.allocation_id = pa.id AND l.event = 'applied' AND l.amount = pa.amount AND l.event_on = pa.applied_on))
+       OR EXISTS (SELECT 1 FROM credit_applications ca WHERE NOT EXISTS (SELECT 1 FROM application_log l
+                WHERE l.application_id = ca.id AND l.event = 'applied' AND l.amount = ca.amount AND l.event_on = ca.applied_on)) THEN
+      RAISE EXCEPTION 'FAIL T183d: an allocation or application has no row in the log';
+    END IF;
+
+    -- Removed: on the day the application sets, else the payment's reversal date, else today.
+    PERFORM set_config('ledgerly.removed_on', '2027-07-20', true);
+    DELETE FROM payment_allocations WHERE payment_id = p1;
+    PERFORM set_config('ledgerly.removed_on', '', true);
+    DELETE FROM payment_allocations WHERE payment_id = p2;
+    IF (SELECT amount_due FROM documents WHERE id = inv) <> 800 THEN RAISE EXCEPTION 'FAIL T183e: removing the allocations did not put 350.00 back'; END IF;
+    IF NOT EXISTS (SELECT 1 FROM application_log WHERE payment_id = p1 AND event = 'removed' AND amount = -300 AND event_on = '2027-07-20')
+       OR NOT EXISTS (SELECT 1 FROM application_log WHERE payment_id = p2 AND event = 'removed' AND amount = -50 AND event_on = current_date) THEN
+      RAISE EXCEPTION 'FAIL T183e: an allocation removed was not logged on the right day';
+    END IF;
+    -- A supplier credit's application reversed (124), on the day set for it.
+    PERFORM set_config('ledgerly.removed_on', '2027-07-25', true);
+    INSERT INTO credit_application_reversals (company_id, application_id, reversed_by) VALUES (a, app, f1);
+    PERFORM set_config('ledgerly.removed_on', '', true);
+    IF NOT EXISTS (SELECT 1 FROM application_log WHERE application_id = app AND event = 'removed' AND amount = -100 AND event_on = '2027-07-25' AND recorded_by = f1) THEN
+      RAISE EXCEPTION 'FAIL T183f: a credit application reversed was not logged';
+    END IF;
+
+    -- The log is history: the application neither writes, changes nor removes it.
+    BEGIN
+      INSERT INTO application_log (company_id, kind, event, allocation_id, payment_id, document_id, amount, event_on)
+        VALUES (a, 'payment_allocation', 'applied', gen_random_uuid(), p1, inv, 1, '2027-07-05');
+      RAISE EXCEPTION 'FAIL T183g: the application wrote the log itself';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE application_log SET amount = 1 WHERE document_id = inv;
+      RAISE EXCEPTION 'FAIL T183g: the log was changed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      DELETE FROM application_log WHERE document_id = inv;
+      RAISE EXCEPTION 'FAIL T183g: the log was removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+    -- Another company sees none of it.
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    SELECT count(*) INTO n FROM application_log WHERE document_id IN (inv, bill) OR company_id = a;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T183h: another company sees % rows of this company''s log', n; END IF;
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+
+    -- The application role reads the log and nothing more, and owns nothing.
+    IF NOT has_table_privilege('ledgerly_app', 'application_log', 'SELECT') THEN
+      RAISE EXCEPTION 'FAIL T183i: the application role cannot read the log';
+    END IF;
+    IF has_table_privilege('ledgerly_app', 'application_log', 'INSERT') OR has_table_privilege('ledgerly_app', 'application_log', 'UPDATE')
+       OR has_table_privilege('ledgerly_app', 'application_log', 'DELETE') OR has_table_privilege('ledgerly_app', 'application_log', 'TRUNCATE')
+       OR has_table_privilege('ledgerly_app', 'application_log', 'TRIGGER') OR has_table_privilege('ledgerly_app', 'application_log', 'REFERENCES') THEN
+      RAISE EXCEPTION 'FAIL T183i: the application role may do more than read the log';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'application_log' AND tableowner IN ('ledgerly_app', 'ledgerly_web')) THEN
+      RAISE EXCEPTION 'FAIL T183i: the application role owns the log';
+    END IF;
+    IF has_table_privilege('ledgerly_app', 'payment_allocations', 'UPDATE') OR has_table_privilege('ledgerly_app', 'credit_applications', 'UPDATE') THEN
+      RAISE EXCEPTION 'FAIL T183i: the application role may change a settlement''s date';
+    END IF;
+    RAISE SQLSTATE 'P0183';
+  EXCEPTION WHEN SQLSTATE 'P0183' THEN NULL; END;
+  RAISE NOTICE 'PASS T183 settlements are dated and logged by the database, never earlier than their documents, and the log is read-only history';
+END $$;
+-- T183j: not even the owner writes the log directly, changes it or empties it.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO application_log (company_id, kind, event, allocation_id, payment_id, document_id, amount, event_on)
+      VALUES ('00000000-0000-0000-0000-00000000000a', 'payment_allocation', 'applied', gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, '2027-07-05');
+    RAISE EXCEPTION 'FAIL T183j: the log was written outside the database''s own triggers';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE application_log SET amount = amount;
+    IF FOUND THEN RAISE EXCEPTION 'FAIL T183j: the owner changed the log'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    TRUNCATE application_log;
+    RAISE EXCEPTION 'FAIL T183j: the log was emptied';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T183j the log is written only by the database''s triggers, even for the owner';
+END $$;
+SET ROLE ledgerly_web;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
