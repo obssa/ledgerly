@@ -391,7 +391,10 @@ final class JournalController extends Controller
                 'l.location_id', 'dl.name as location', 'l.class_id', 'dc.name as class', 'l.project_id', 'dp.name as project']);
         // 140: the open item of each line on accounts receivable or payable (a reversal's lines have none).
         $items = JournalItems::ofEntry($companyId, (string) $entry->getKey());
+        // 141: what each open item is applied to, or what is applied to it.
+        $applied = app(\App\Domain\Receivables\Applications::class)->ofEntry($companyId, (string) $entry->getKey());
         $item = fn (object $l): ?array => ! isset($items[$l->id]) ? null : [
+            'applications' => $applied[$items[$l->id]->id] ?? [],
             'id' => $items[$l->id]->id, 'side' => $items[$l->id]->side, 'direction' => $items[$l->id]->direction, 'currency' => trim((string) $items[$l->id]->currency),
             'amount' => (string) $items[$l->id]->amount, 'amount_open' => (string) $items[$l->id]->amount_open,
             'due_date' => $items[$l->id]->due_date === null ? null : substr((string) $items[$l->id]->due_date, 0, 10), 'status' => $items[$l->id]->status,
@@ -449,7 +452,7 @@ final class JournalController extends Controller
     {
         return [
             'manual' => 'manual journal', 'invoice' => 'invoice', 'credit_note' => 'credit note', 'bill' => 'bill', 'expense' => 'expense',
-            'vendor_credit' => 'supplier credit', 'payment' => 'payment', 'payment_allocation' => 'payment applied later', 'transfer' => 'transfer',
+            'vendor_credit' => 'supplier credit', 'payment' => 'payment', 'payment_allocation' => 'payment applied later', 'open_item_application' => 'credit applied', 'transfer' => 'transfer',
             'deposit' => 'deposit', 'reversal' => 'reversal', 'opening' => 'opening balances', 'stock_adjustment' => 'stock adjustment',
             'bank_transaction' => 'bank statement line', 'cash_count' => 'cash count', 'bounced_cheque' => 'bounced cheque',
             'closing' => 'year-end close', 'adjustment' => 'audit adjustment', 'fx_remainder' => 'exchange difference cleared',

@@ -162,6 +162,11 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/customers' => 'contacts.create',
         'GET api/v1/customers/{customer}' => 'contacts.view',
         'GET api/v1/customers/{customer}/statement' => 'contacts.view',
+        // 141: open items used against each other. Either payment permission opens apply and un-apply; the record's side decides.
+        'GET api/v1/customers/{customer}/open-items' => 'payments.receive',
+        'GET api/v1/suppliers/{supplier}/open-items' => 'payments.pay',
+        'POST api/v1/open-items/apply' => 'payments.receive|payments.pay',
+        'POST api/v1/open-items/unapply' => 'payments.receive|payments.pay',
         'PUT api/v1/customers/{customer}' => 'contacts.edit',
 
         'GET api/v1/invoices' => 'invoices.view',

@@ -58,6 +58,8 @@ final class PaymentMadeController extends Controller
         return response()->json([
             ...$paymentMade->load(['contact:id,name,tax_id,payout', 'allocations.document:id,number,reference,issue_date,total,amount_due,status'])->toArray(),
             'unallocated' => $paymentMade->unallocated(),
+            // 141: what it is applied to (bills, amounts owed by journal), each with what un-applies it.
+            'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($paymentMade),
             // What the tax withheld is on: the price before VAT of what was paid, as goods and services (the certificate's base).
             'withholding_base' => app(\App\Domain\Purchases\WithholdingBase::class)->ofPayments($this->current->id(), [$paymentMade->getKey()])[$paymentMade->getKey()] ?? null,
             'can' => ['reverse' => (bool) $this->current->membership()?->can('payments.reverse'), 'allocate' => (bool) $this->current->membership()?->can('payments.pay'),
@@ -163,8 +165,13 @@ final class PaymentMadeController extends Controller
             'allocations' => ['nullable', 'array', 'max:200'],
             'allocations.*.bill_id' => ['required', 'uuid', 'distinct'],
             'allocations.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
+            // 141: amounts owed to the supplier by journal, paid like a bill.
+            'items' => ['nullable', 'array', 'max:200'],
+            'items.*.item_id' => ['required', 'uuid', 'distinct'],
+            'items.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
         ], [
             'allocations.*.bill_id.distinct' => 'Each bill appears once.',
+            'items.*.item_id.distinct' => 'Each journal item appears once.',
             'withholding_certificate.required_unless' => 'Give the number of the withholding receipt handed to the supplier.',
         ]);
 
