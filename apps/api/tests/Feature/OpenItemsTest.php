@@ -31,7 +31,8 @@ final class OpenItemsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
+        // The connector registry reads this once, when the company is made: the void test needs an invoice that is not cleared.
+        config(['einvoicing.force_sandbox' => $this->name() !== 'test_a_voided_invoice_counts_until_its_void_is_dated', 'queue.default' => 'sync']);
         $this->c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
         $this->h = ['X-Company-Id' => $this->c['company']];
     }
@@ -62,14 +63,14 @@ final class OpenItemsTest extends TestCase
         return (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => $key])->value('id');
     }
 
-    /** A line on a control account that is no open item (what a journal on it will be): posted as the owner, as a fixture. */
+    /** A line on a control account that is no open item (as old books may hold), written as the owner, as a fixture: a manual journal is refused there. */
     private function ledgerLine(string $account, ?string $contact, string $date, string $amount): void
     {
         $this->owner()->transaction(function () use ($account, $contact, $date, $amount) {
             $entry = (string) Str::uuid7();
             $number = 1 + (int) $this->owner()->table('journal_entries')->where('company_id', $this->c['company'])->max('number');
             $this->owner()->table('journal_entries')->insert(['id' => $entry, 'company_id' => $this->c['company'], 'number' => $number, 'entry_date' => $date,
-                'currency' => 'ETB', 'source_type' => 'manual', 'memo' => 'Fixture line on a control account']);
+                'currency' => 'ETB', 'source_type' => 'fixture', 'memo' => 'Fixture line on a control account']);
             $this->owner()->table('journal_lines')->insert([
                 ['company_id' => $this->c['company'], 'journal_entry_id' => $entry, 'line_no' => 1, 'entry_date' => $date, 'account_id' => $account,
                     'debit' => $amount, 'credit' => '0', 'contact_id' => $contact, 'description' => 'Fixture'],
@@ -156,7 +157,6 @@ final class OpenItemsTest extends TestCase
 
     public function test_a_voided_invoice_counts_until_its_void_is_dated(): void
     {
-        config(['einvoicing.force_sandbox' => false]);   // not cleared by the tax authority, so it can be voided
         $other = $this->postJson('/api/v1/invoices', ['contact_id' => $this->c['contact'], 'issue_date' => '2026-11-06', 'currency' => 'ETB',
             'lines' => [['description' => 'Coffee', 'quantity' => '1', 'unit_price' => '500', 'account_id' => $this->c['sales']]]], $this->h)->assertCreated()->json('id');
         $this->postJson("/api/v1/invoices/{$other}/approve", [], $this->h)->assertOk();
