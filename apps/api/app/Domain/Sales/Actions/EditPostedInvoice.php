@@ -64,6 +64,10 @@ final class EditPostedInvoice
 
             return "{$invoice->number} is matched to a {$note}: issue {$credit} for what was wrong, or void the {$note} and it first.";
         }
+        // 141: a journal's open item applied to it is un-applied first; named here, before the general "has a payment".
+        if (($applied = \App\Domain\Receivables\Applications::journalBlock($invoice)) !== null) {
+            return $applied;
+        }
         if ($invoice->status !== 'posted') {
             return "{$invoice->number} has a payment against it: issue {$credit} for the difference, or remove the payment first and then edit it.";
         }

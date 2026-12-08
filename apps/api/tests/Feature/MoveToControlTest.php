@@ -154,6 +154,12 @@ final class MoveToControlTest extends TestCase
         $this->getJson("/api/v1/suppliers/{$supplier}", $this->h)->assertOk()->assertJsonPath('owes', '1000000.00')->assertJsonPath('not_applied', '0.00')
             ->assertJsonPath('open_balance', '1000000.00');
 
+        // While the journal's item is applied, the bill is neither voided nor edited, and says which journal to un-apply.
+        $refused = $this->postJson("/api/v1/bills/{$bill}/void", ['reason' => 'Entered twice'], $this->h)->assertUnprocessable();
+        $this->assertStringContainsString('has 1,000,000.00 applied from journal ', (string) $refused->json('message'));
+        $this->assertStringEndsWith(': un-apply it first.', (string) $refused->json('message'));
+        $this->assertSame($refused->json('message'), $this->getJson("/api/v1/bills/{$bill}", $this->h)->assertOk()->json('correct_blocked'));
+
         // Nothing is left on 20001, so it archives.
         $this->putJson("/api/v1/accounts/{$sub}", ['is_active' => false], $this->h)->assertOk();
         $this->assertFalse((bool) $this->owner()->table('accounts')->where('id', $sub)->value('is_active'));
