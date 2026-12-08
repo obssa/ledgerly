@@ -11,6 +11,7 @@ import { ReverseJournal } from "../JournalForms";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { AppliedList } from "@/components/AppliedList";
 
 export const metadata = { title: "Journal entry" };
 
@@ -87,6 +88,33 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
           </table>
         </div>
       </Card>
+      {/* 141: each open item with what it is applied to, and where to apply what is left of it. */}
+      {e.lines.map((l) => {
+        const item = l.open_item;
+        if (!item) return null;
+        const may = Boolean(e.can.apply?.[item.side]);
+        const left = item.status === "open" && item.amount_open !== "0.00";
+        const payable = item.side === "payable";
+        const href = !l.contact_id ? null : payable ? `/payments-made/new?supplier=${encodeURIComponent(l.contact_id)}` : `/payments/new?customer=${encodeURIComponent(l.contact_id)}`;
+        const applied = item.applications ?? [];
+        if (applied.length === 0 && !(left && may && href)) return null;
+        return (
+          <Card key={l.line_no} className="mb-4 max-w-[900px]" label="Open item">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[15px] font-bold">{l.contact}: <span className="num">{openItemLabel(item, formatAmount, foreign ? item.currency : undefined)}</span></h2>
+              {left && may && href && <Link href={href} className="btn">{item.direction === "credit" ? "Apply" : payable ? "Pay it" : "Receive payment"}</Link>}
+            </div>
+            {left && may && href && (
+              <p className="mt-1 text-[13px] text-muted">
+                {item.direction === "credit"
+                  ? `Apply opens ${payable ? "Pay bills" : "Receive a payment"} for ${l.contact ?? "this name"}: the credit is listed there under Credits available.`
+                  : `${payable ? "Pay bills" : "Receive a payment"} lists this amount with ${payable ? "the supplier's bills" : "the customer's invoices"}, to be paid like one.`}
+              </p>
+            )}
+            <AppliedList bare applications={applied} canUnapply={may} />
+          </Card>
+        );
+      })}
       {/* 086: the files behind the entry: a board minute, a loan schedule, the bank's letter. */}
       <div className="mb-4 max-w-[600px]"><AttachmentsPanel kind="journal" documentId={e.id} flag={typeof attachment === "string" ? attachment : undefined} /></div>
       <div className="mb-4 max-w-[600px]"><TagsPanel kind="journal" id={e.id} /></div>

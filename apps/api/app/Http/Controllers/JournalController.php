@@ -444,6 +444,8 @@ final class JournalController extends Controller
             'can' => [
                 'reverse' => $entry->source_type === 'manual' && $entry->status === 'posted' && (bool) $membership?->can('journals.create'),
                 'edit' => $blocked === null && (bool) $membership?->can('journals.create'),
+                // 141: its open items are applied and un-applied by whoever records that side's payments.
+                'apply' => ['receivable' => (bool) $membership?->can('payments.receive'), 'payable' => (bool) $membership?->can('payments.pay')],
             ],
         ];
     }

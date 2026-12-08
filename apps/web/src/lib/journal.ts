@@ -1,5 +1,6 @@
 import { ancestorsOf, type AccountLine, type NamedAccount } from "./accountTree";
 import { parse, toString } from "./decimal";
+import type { Application } from "./applications";
 
 /* Module 6, manual journals: the lines the form keeps, their totals, and what is sent. The API checks everything again. */
 
@@ -156,7 +157,9 @@ export function openItemNote(side: ControlSide, line: Pick<JournalLineInput, "de
 
 /** The open item a posted line on a control account made (the API's `open_item`). */
 export type OpenItem = { id: string; side: ControlSide; direction: "owed" | "credit"; currency: string; amount: string; amount_open: string;
-  due_date: string | null; status: "open" | "closed"; closed_on: string | null };
+  due_date: string | null; status: "open" | "closed"; closed_on: string | null;
+  /** 141: what it is applied to, or what is applied to it. */
+  applications?: Application[] };
 
 /** What the journal page says of a line's open item: how much of it is not applied, or that it is closed. `shown` formats an amount. */
 export function openItemLabel(item: OpenItem, shown: (v: string) => string, currency?: string): string {

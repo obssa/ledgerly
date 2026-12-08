@@ -4,6 +4,7 @@
  */
 import type { Dims } from "./dims";
 import type { EntrySource, OpenItem } from "./journal";
+import type { Application, PartyOpenItems } from "./applications";
 
 export interface Company {
   id: string;
@@ -624,7 +625,8 @@ export interface JournalDetail {
   versions?: number;
   /** Why a standing manual journal cannot be edited now (an edit waiting for approval), else null. */
   edit_blocked?: string | null;
-  can: { reverse: boolean; edit?: boolean };
+  /** apply: who may use this journal's open items against invoices, bills and payments, by side (141). */
+  can: { reverse: boolean; edit?: boolean; apply?: { receivable: boolean; payable: boolean } };
 }
 
 /** Module 6: a manual journal above the approval limit, waiting for (or decided by) someone other than the asker. */
@@ -1138,6 +1140,8 @@ export interface Bill extends Invoice {
 }
 
 export interface BillDetail extends Bill {
+  /** 141: the settlements standing on it (payments, credits, journals' open items), each un-applied on its own. */
+  applications?: Application[];
   /** A supplier credit (vendor_credit) is read and approved through the bill routes, like a credit note through invoices. */
   type: "bill" | "vendor_credit";
   fx_rate: string;
@@ -1192,6 +1196,8 @@ export interface SalesReceipt extends Invoice {
 }
 
 export interface InvoiceDetail extends Invoice {
+  /** 141: the settlements standing on it (payments, credits, journals' open items), each un-applied on its own. */
+  applications?: Application[];
   type: "invoice" | "credit_note";
   /** 120: what it is called on paper, as on its PDF: "Tax invoice" while the company is registered for VAT, "Credit note". */
   title?: string;
@@ -1446,6 +1452,8 @@ export interface PaymentReceived {
   /** A cheque's number (029); the day it bounced, for a cheque received that did. */
   cheque_number?: string | null;
   bounced_on?: string | null;
+  /** 141: what it is applied to (invoices or bills, amounts owed by journal), each un-applied on its own. */
+  applications?: Application[];
   allocations_count?: number;
   allocations?: { id: string; amount: string; document_id: string; document?: { id: string; number: string | null; reference?: string | null; issue_date?: string; total: string; amount_due: string; status: string } }[];
 }
@@ -2309,10 +2317,20 @@ export const ledgerly = {
   createCustomer: (body: Record<string, unknown>, ctx: RequestOptions) => api<Customer>("customers", { ...ctx, method: "POST", body }),
   updateCustomer: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<Customer>(`customers/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
-  openInvoices: (contactId: string, ctx: RequestOptions) =>
-    api<{ data: Invoice[] }>("invoices", { ...ctx, query: { contact_id: contactId, open: "1" } }),
-  openBills: (contactId: string, ctx: RequestOptions) =>
-    api<{ data: Bill[] }>("bills", { ...ctx, query: { contact_id: contactId, open: "1" } }),
+  /** A page of a customer's open invoices; `cursor` (the page before's next_cursor) reads on. */
+  openInvoices: (contactId: string, ctx: RequestOptions, cursor?: string) =>
+    api<{ data: Invoice[] } & ListCursor>("invoices", { ...ctx, query: { contact_id: contactId, open: "1", ...(cursor ? { cursor } : {}) } }),
+  openBills: (contactId: string, ctx: RequestOptions, cursor?: string) =>
+    api<{ data: Bill[] } & ListCursor>("bills", { ...ctx, query: { contact_id: contactId, open: "1", ...(cursor ? { cursor } : {}) } }),
+  /** 141: what a customer or supplier owes next to the credits they hold, every one of them. */
+  customerOpenItems: (id: string, ctx: RequestOptions) => api<PartyOpenItems>(`customers/${encodeURIComponent(id)}/open-items`, ctx),
+  supplierOpenItems: (id: string, ctx: RequestOptions) => api<PartyOpenItems>(`suppliers/${encodeURIComponent(id)}/open-items`, ctx),
+  /** One credit applied to what the same customer or supplier owes: all of the targets, or none. */
+  applyOpenItems: (body: { credit: { type: string; id: string }; targets: { type: string; id: string; amount: string }[]; date?: string }, ctx: RequestOptions) =>
+    api<{ applied: { kind: string; id: string | null; target: string; amount: string }[] }>("open-items/apply", { ...ctx, method: "POST", body }),
+  /** One settlement undone; both sides are open again. */
+  unapplyOpenItem: (body: { kind: string; id: string; date?: string }, ctx: RequestOptions) =>
+    api<{ kind: string; id: string; credit: string; target: string; amount: string }>("open-items/unapply", { ...ctx, method: "POST", body }),
   paymentsMade: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: PaymentReceived[] } & ListCursor>("payments-made", { ...ctx, query }),
   /** Module 3: one payment per supplier for the bills given, all or none. */
   requisitions: (ctx: RequestOptions, query: ListQuery = {}) => api<RequisitionList>("purchase-requisitions", { ...ctx, query }),

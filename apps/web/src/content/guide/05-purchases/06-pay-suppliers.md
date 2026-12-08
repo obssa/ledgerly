@@ -95,6 +95,58 @@ can type the **Rate**; leave it empty for the company's rate for the date. Payin
 paid in ETB**: what the bank actually took. Each bill is settled at its own rate, and the difference is an exchange
 gain or loss.
 
+## Use a credit
+
+When you choose the supplier in **Pay bills**, **Credits available** lists every credit you hold with them that is not
+applied yet: supplier credits, advances (payments with a part not applied) and amounts paid by journal. Use them before
+you pay, so you pay only what is left.
+
+1. In **Credits available**, click **Apply** beside the credit.
+2. What you owe the supplier in that currency is listed, with the credit already spread over it, the oldest first.
+   Change any amount in **Apply**, or click **Oldest first** to spread it again.
+3. Check **Date applied**. It cannot be before the credit's date or the date of a bill it settles.
+4. Check **Applied** and **Credit left**, then click **Apply credit**.
+
+One credit can settle several bills, several credits can settle one bill, and a credit can be used in part: the rest
+stays under **Credits available**. A credit larger than the bills settles them in full and keeps what is left over.
+Evenbooks refuses to apply more than the credit has left, or more than a bill still owes.
+
+For example, Sidama Growers billed you ETB 2,000,000.00, and ETB 1,000,000.00 of it was paid by a journal that debits
+Accounts payable. Under **Credits available**, click **Apply** beside the journal and apply it to the bill: the bill's
+open balance becomes ETB 1,000,000.00, and the ageing no longer shows the journal under **Not applied**.
+
+Applying a credit moves no money and posts no entry: the supplier's balance is the same, and the bill simply owes less.
+In a foreign currency, when the credit and the bill were recorded at different rates, the difference is posted as an
+exchange gain or loss on the date applied.
+
+An amount you owe the supplier by journal is listed in **Bills to pay** after the bills, as **Journal** with its
+number. Pay it like a bill, or apply a credit to it.
+
+> [!NOTE]
+> Every open bill of the supplier is listed, however many there are.
+
+## Undo an application
+
+Every settlement can be taken back on its own, without touching anything else.
+
+1. Open the bill, the payment, the supplier credit or the journal. Its **Applied** list shows each settlement: what it is with, the date and the amount.
+2. Click **Un-apply** beside the one to undo.
+3. Check **Date un-applied**. It cannot be before the date it was applied.
+4. Click **Un-apply**. (**Keep it** closes the question and changes nothing.)
+
+The bill owes that amount again, and the credit is available again. Nothing else changes: both records stay as they are, with their numbers, dates and
+entries, and every other application is left alone. An exchange difference posted when it was applied is reversed on
+the date un-applied.
+
+- One bill of a payment that paid several is un-applied without reversing the payment. That amount becomes an
+  advance to the supplier, ready to apply to another bill or to take back as a refund.
+- A journal with an open item that is applied cannot be reversed or edited: un-apply it first, and the message says so.
+- Nothing is applied or un-applied on a date inside closed books: choose a later date.
+- A refund is not un-applied. Reverse the refund on its own page.
+
+The ageing reports follow the dates: as at a day before the application, or after it was un-applied, the bill shows
+as open and the credit as not applied.
+
 ## Save a draft
 
 If the payment is not ready yet, click **Save draft** instead of **Record payment**. Nothing is in the books until it is
@@ -131,7 +183,8 @@ withholding return.
 ## A payment's page
 
 Click a payment's date in the list. You see the date, method, reference, **Tax withheld**, **Withholding receipt**,
-**Bank fee** and the **Bills settled**.
+**Bank fee** and what the payment is **Applied** to: each bill, and each amount owed by journal, with an **Un-apply**
+button (see [Undo an application](guide:purchases/pay-suppliers#undo-an-application)).
 
 - **Print** beside a cheque number lays out the cheque (payee, date, amount in figures and words) to print or copy onto
   the cheque leaf.
@@ -222,6 +275,7 @@ back. Reversed payments are left out.
 | --- | --- |
 | Pay bills, pay many bills, confirm or change scheduled payments, make the bank file | Owner, Admin, Accountant. |
 | Reverse a payment | Owner, Admin, Accountant. |
+| Apply a credit, un-apply a settlement | Owner, Admin, Accountant (whoever can pay suppliers). A journal's credit against an amount owed by journal also needs a role that writes journals. |
 | See payments and scheduled payments | Also Bookkeeper, Sales, Approver and Viewer. |
 
 ## Related

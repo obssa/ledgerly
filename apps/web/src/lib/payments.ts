@@ -2,8 +2,9 @@ import { parse, parseRate, toString } from "./decimal";
 import { formatAmount } from "./format";
 
 /**
- * The payment forms (received and made): header fields, and one allocation field per open invoice or bill named
- * "alloc:<id>". Blank or zero allocations are left out; amounts keep their decimal string, thousands separators removed.
+ * The payment forms (received and made): header fields, one allocation field per open invoice or bill named
+ * "alloc:<id>", and one per amount owed by journal named "item:<id>" (141). Blank or zero allocations are left out;
+ * amounts keep their decimal string, thousands separators removed.
  */
 
 const clean = (v: FormDataEntryValue | null): string => (typeof v === "string" ? v.replace(/[,\s]/g, "") : "");
@@ -33,7 +34,29 @@ export function paymentBody(form: FormData, settles: "invoice" | "bill" = "invoi
     if (!blank(amount)) allocations.push({ [`${settles}_id`]: key.slice(6), amount });
   }
   if (allocations.length > 0) body.allocations = allocations;
+  // 141: amounts owed by journal, paid like an invoice or a bill.
+  const items: { item_id: string; amount: string }[] = [];
+  for (const [key, v] of form.entries()) {
+    if (!key.startsWith("item:")) continue;
+    const amount = clean(v);
+    if (!blank(amount)) items.push({ item_id: key.slice(5), amount });
+  }
+  if (items.length > 0) body.items = items;
   return body;
+}
+
+/**
+ * What a payment settles, spread over several lists at once (invoices or bills, and amounts owed by journal): the
+ * earliest due first across all of them. Each list comes back in its own order, as decimal strings ("" for nothing).
+ */
+export function spreadOverOwed(settles: string, lists: readonly (readonly { due: string | null; open: string }[])[]): string[][] {
+  const all = lists.flatMap((list, l) => list.map((row, i) => ({ l, i, due: row.due ?? "", open: row.open })));
+  // No due date sorts first, as the oldest; equal dates keep the order given.
+  const order = all.map((row, n) => ({ ...row, n })).sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.n - b.n));
+  const spread = allocateOldestFirst(settles, order.map((o) => o.open));
+  const out = lists.map((list) => list.map(() => ""));
+  order.forEach((o, n) => { out[o.l][o.i] = spread[n]; });
+  return out;
 }
 
 /**
@@ -186,7 +209,7 @@ export function settleProblem(settled: string[], openCount: number, keepAsCredit
     : "Fill in the Pay column first: type how much of this payment goes to each bill, or click \"Spread the amount\". Left empty, no bill would be marked as paid.";
 }
 
-/** The Settle values of a submitted payment form (fields named alloc:<id>). */
+/** The Settle values of a submitted payment form (fields named alloc:<id>, and item:<id> for amounts owed by journal). */
 export function settledIn(form: FormData): string[] {
-  return [...form.entries()].filter(([k]) => k.startsWith("alloc:")).map(([, v]) => String(v));
+  return [...form.entries()].filter(([k]) => k.startsWith("alloc:") || k.startsWith("item:")).map(([, v]) => String(v));
 }

@@ -7,7 +7,8 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { ReceiveOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { allocateOldestFirst, bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem } from "@/lib/payments";
+import { bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed } from "@/lib/payments";
+import { itemLabel } from "@/lib/applications";
 import { receivePayment } from "../actions";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
@@ -24,7 +25,8 @@ const METHODS: Record<string, string> = {
 
 /**
  * A payment from the chosen customer, allocated to their open invoices (oldest first with one click). What it settles
- * is the amount received plus the tax the customer withheld; anything left stays as the customer's credit. Save draft
+ * is the amount received plus the tax the customer withheld; anything left stays as the customer's credit. An amount
+ * the customer owes by journal is settled like an invoice (141). Save draft
  * keeps it to finish later (E2); `draft` opens one again with what was saved, and recording it posts the draft.
  */
 export function PaymentForm({ options, draft }: { options: ReceiveOptions & { customer: NonNullable<ReceiveOptions["customer"]> }; draft?: TransactionDraftDetail | null }) {
@@ -32,9 +34,13 @@ export function PaymentForm({ options, draft }: { options: ReceiveOptions & { cu
   const today = todayIn();
   const kept = (n: string) => field(draft?.payload, n);
   // The customer's currency, or that of their open invoices (a customer with no currency of their own may still owe in dollars).
-  const choices = paymentCurrencies(options.customer.currency, options.invoices, options.baseCurrency, options.currencies);
+  const owedByJournal = (options.openItems?.owed ?? []).filter((o) => o.kind === "journal");
+  const choices = paymentCurrencies(options.customer.currency, [...options.invoices, ...owedByJournal], options.baseCurrency, options.currencies);
   const [currency, setCurrency] = useState(choices.find((c) => c === kept("currency")) ?? choices[0] ?? options.baseCurrency);
   const invoices = options.invoices.filter((i) => i.currency === currency);
+  // 141: what the customer owes by journal in this currency, listed after the invoices and settled like one.
+  const journals = owedByJournal.filter((o) => o.currency === currency);
+  const owedCount = invoices.length + journals.length;
 
   const [amount, setAmount] = useState(groupAmount(kept("amount")));
   // An account in the payment's currency, or in the company's: through a birr account, what it moved is entered.
@@ -53,7 +59,11 @@ export function PaymentForm({ options, draft }: { options: ReceiveOptions & { cu
     const saved = new Map(rows(draft?.payload, "allocations").map((a) => [String(a.invoice_id ?? ""), String(a.amount ?? "")]));
     return invoices.map((i) => groupAmount(saved.get(i.id)));
   });
-  const totals = paymentTotals(amount, withholding, alloc);
+  const [itemAlloc, setItemAlloc] = useState<string[]>(() => {
+    const saved = new Map(rows(draft?.payload, "items").map((a) => [String(a.item_id ?? ""), String(a.amount ?? "")]));
+    return journals.map((j) => groupAmount(saved.get(j.id)));
+  });
+  const totals = paymentTotals(amount, withholding, [...alloc, ...itemAlloc]);
   const [keepAsCredit, setKeepAsCredit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Submitted by hand: the fields keep what was typed when a save is refused, and an empty Settle column is caught first.
@@ -62,16 +72,25 @@ export function PaymentForm({ options, draft }: { options: ReceiveOptions & { cu
     e.preventDefault();
     const by = (e.nativeEvent as unknown as SubmitEvent).submitter;
     const keeping = by instanceof HTMLButtonElement && by.value === "draft";
-    const missing = keeping ? null : settleProblem(alloc, invoices.length, keepAsCredit, "invoice");
+    const missing = keeping ? null : settleProblem([...alloc, ...itemAlloc], owedCount, keepAsCredit, "invoice");
     setProblem(missing);
     if (missing) {
-      e.currentTarget.querySelector<HTMLInputElement>('input[name^="alloc:"]')?.focus();
+      e.currentTarget.querySelector<HTMLInputElement>('input[name^="alloc:"], input[name^="item:"]')?.focus();
       return;
     }
     const data = formDataOf(e.currentTarget, by);
     startTransition(() => action(data));
   };
   const bad = (name: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === name || k.startsWith(`${name}.`)));
+  /** What the payment settles, over the invoices and the journals' amounts together: the earliest due first. */
+  const spread = () => {
+    const [toInvoices, toJournals] = spreadOverOwed(totals.settles, [
+      invoices.map((i) => ({ due: i.due_date ?? i.issue_date, open: i.amount_due })),
+      journals.map((j) => ({ due: j.due_date ?? j.date, open: j.open })),
+    ]);
+    setAlloc(toInvoices);
+    setItemAlloc(toJournals);
+  };
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -85,7 +104,7 @@ export function PaymentForm({ options, draft }: { options: ReceiveOptions & { cu
       {choices.length > 1 && (
         <div className="max-w-[240px]">
           <label className="field-label" htmlFor="currency_choice">Currency</label>
-          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAlloc(options.invoices.filter((i) => i.currency === e.target.value).map(() => "")); }}>
+          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAlloc(options.invoices.filter((i) => i.currency === e.target.value).map(() => "")); setItemAlloc(owedByJournal.filter((o) => o.currency === e.target.value).map(() => "")); }}>
             {choices.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
@@ -125,7 +144,7 @@ export function PaymentForm({ options, draft }: { options: ReceiveOptions & { cu
       </Card>
 
       <Card className="!p-2" label="Invoices settled">
-        {invoices.length === 0 ? (
+        {owedCount === 0 ? (
           <p className="p-3 text-sm text-muted">No open invoices in {currency}. The whole payment stays as the customer&apos;s credit.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -146,17 +165,29 @@ export function PaymentForm({ options, draft }: { options: ReceiveOptions & { cu
                     </td>
                   </tr>
                 ))}
+                {journals.map((j, i) => (
+                  <tr key={j.id} className={bad(`items.${i}`) ? "bg-bad-tint" : ""}>
+                    <td className="num font-semibold">{itemLabel(j)}{j.memo ? <span className="ml-2 font-normal text-muted">{j.memo}</span> : null}</td>
+                    <td className="num"><Dt v={j.date} /></td>
+                    <td className="num"><Dt v={j.due_date} /></td>
+                    <td className="num text-right">{formatAmount(j.open)}</td>
+                    <td className="text-right">
+                      <input aria-label={`Settle ${itemLabel(j)}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${problem ? "!border-bad" : ""}`} name={`item:${j.id}`}
+                        value={itemAlloc[i] ?? ""} onChange={(e) => setItemAlloc((a) => a.map((v, k) => (k === i ? e.target.value : v)))} />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-2 pt-3 text-sm">
-          {invoices.length > 0 && (
-            <button type="button" className="btn" onClick={() => setAlloc(allocateOldestFirst(totals.settles, invoices.map((i) => i.amount_due)))}>
+          {owedCount > 0 && (
+            <button type="button" className="btn" onClick={spread}>
               Settle oldest first
             </button>
           )}
-          {invoices.length > 0 && (
+          {owedCount > 0 && (
             <label className="flex items-center gap-2 text-[13px]">
               <input type="checkbox" name="keep_as_credit" className="size-4" checked={keepAsCredit} onChange={(e) => { setKeepAsCredit(e.target.checked); setProblem(null); }} />
               Settle nothing now: keep it all as the customer&apos;s credit

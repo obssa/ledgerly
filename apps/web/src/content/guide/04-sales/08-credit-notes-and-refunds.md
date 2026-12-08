@@ -71,6 +71,26 @@ already paid (or the credit is bigger than what was owed), the rest stays on the
 
 If the customer has no other open invoice, the credit simply waits on their account.
 
+## Use a credit
+
+A credit note with credit left is also listed under **Credits available** when you choose its customer in **Sales ›
+Payments received › Receive a payment**. Click **Apply** beside it to spread it over several invoices at once, the
+oldest first, or over an amount the customer owes by journal. See
+[Use a credit](guide:sales/payments-received#use-a-credit).
+
+## Undo an application
+
+A credit note taken off an invoice can be put back, while both stay posted.
+
+1. Open the credit note or the invoice. Its **Applied** list shows each settlement: what it is with, the date and the
+   amount.
+2. Click **Un-apply** beside the one to undo, check **Date un-applied**, and click **Un-apply**.
+
+The invoice owes that amount again and the credit note has it as **Remaining credit** again. Neither document changes
+otherwise, and the credit can be applied again, to the same invoice or another. This works for the application made
+when the credit note was approved too. See [Undo an application](guide:sales/payments-received#undo-an-application)
+for the rules on dates and closed books.
+
 ## Refund a customer
 
 When the customer wants their money back rather than a credit:
@@ -146,7 +166,7 @@ A credit note reduces your sales and the VAT you owe in the period of its date.
 | Role | Credit notes and refunds |
 | --- | --- |
 | Owner, Admin, Accountant | Issue, approve and apply credit notes; refund customers; reverse refunds. |
-| Bookkeeper, Sales | Write credit notes as drafts and send them for approval; apply credit. They cannot refund. |
+| Bookkeeper, Sales | Write credit notes as drafts and send them for approval; apply credit and un-apply it. They cannot refund. |
 | Approver | Approve credit notes. |
 
 ## Related

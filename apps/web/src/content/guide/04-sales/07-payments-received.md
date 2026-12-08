@@ -60,6 +60,54 @@ What you do not allocate stays as the **Customer credit**. A customer with no op
 open invoices": the whole payment becomes their credit. Use it later on the payment's page (below), or pay it back with
 a refund.
 
+## Use a credit
+
+When you choose the customer in **Receive a payment**, **Credits available** lists every credit they hold that is not
+applied yet: credit notes, payments with a part not applied and credits by journal. Use them before you record new
+money, so the customer pays only what is left.
+
+1. In **Credits available**, click **Apply** beside the credit.
+2. What the customer owes in that currency is listed, with the credit already spread over it, the oldest first. Change
+   any amount in **Apply**, or click **Oldest first** to spread it again.
+3. Check **Date applied**. It cannot be before the credit's date or the date of an invoice it settles.
+4. Check **Applied** and **Credit left**, then click **Apply credit**.
+
+One credit can settle several invoices, several credits can settle one invoice, and a credit can be used in part: the
+rest stays under **Credits available**. Evenbooks refuses to apply more than the credit has left, or more than an
+invoice still owes.
+
+Applying a credit moves no money and posts no entry: the customer's balance is the same, and the invoice simply owes
+less. In a foreign currency, when the credit and the invoice were recorded at different rates, the difference is posted
+as an exchange gain or loss on the date applied.
+
+An amount the customer owes by journal is listed in **Invoices settled** after the invoices, as **Journal** with its
+number. Settle it like an invoice, or apply a credit to it.
+
+> [!NOTE]
+> Every open invoice of the customer is listed, however many there are.
+
+## Undo an application
+
+Every settlement can be taken back on its own, without touching anything else.
+
+1. Open the invoice, the payment, the credit note or the journal. Its **Applied** list shows each settlement: what it is with, the date and the amount.
+2. Click **Un-apply** beside the one to undo.
+3. Check **Date un-applied**. It cannot be before the date it was applied.
+4. Click **Un-apply**. (**Keep it** closes the question and changes nothing.)
+
+The invoice owes that amount again, and the credit is available again. Nothing else changes: both records stay as they are, with their numbers, dates and
+entries, and every other application is left alone. An exchange difference posted when it was applied is reversed on
+the date un-applied.
+
+- One invoice of a payment that settled several is un-applied without reversing the payment. That amount becomes
+  the customer's credit, ready to apply to another invoice or to pay back as a refund.
+- A journal with an open item that is applied cannot be reversed or edited: un-apply it first, and the message says so.
+- Nothing is applied or un-applied on a date inside closed books: choose a later date.
+- A refund is not un-applied. Reverse the refund on its own page.
+
+The ageing reports follow the dates: as at a day before the application, or after it was un-applied, the invoice shows
+as open and the credit as not applied.
+
 ## Save a draft
 
 If the payment is not ready yet, click **Save draft** instead of **Record payment**. Nothing is in the books until it is
@@ -90,8 +138,9 @@ An invoice paid in the meantime is no longer listed when you open the draft.
 
 ## A payment's page
 
-The page shows the date, method, reference, cheque number, **Tax withheld**, **Bank fee**, and the **Invoices settled**
-with the amount on each. The panels on the right depend on what is left.
+The page shows the date, method, reference, cheque number, **Tax withheld**, **Bank fee**, and what the payment is
+**Applied** to: each invoice, and each amount owed by journal, with the amount and an **Un-apply** button (see
+[Undo an application](guide:sales/payments-received#undo-an-application)). The panels on the right depend on what is left.
 
 ![A payment's page with the invoices it settled and the panels to apply or refund what is left](shot:sales-payment-detail)
 
@@ -147,8 +196,8 @@ A bounced cheque or reversal posts the opposite entry on its date.
 
 | Role | Payments received |
 | --- | --- |
-| Owner, Admin, Accountant | Record, apply, refund, reverse and record bounced cheques. |
-| Bookkeeper, Sales | Record payments and apply credit. |
+| Owner, Admin, Accountant | Record, apply, un-apply, refund, reverse and record bounced cheques. |
+| Bookkeeper, Sales | Record payments, apply credit and un-apply it. |
 | Approver, Viewer | See payments. |
 
 ## Related

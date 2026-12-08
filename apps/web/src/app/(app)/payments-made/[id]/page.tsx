@@ -8,6 +8,7 @@ import { AllocateLeft } from "../../payments/[id]/AllocateLeft";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { ReversePayment } from "../../payments/[id]/ReversePayment";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { AppliedList } from "@/components/AppliedList";
 
 export const metadata = { title: "Payment made" };
 
@@ -51,6 +52,10 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
             <div><dt className="text-muted">Bank fee</dt><dd className="num">{formatAmount(payment.fee)}</dd></div>
             {Number(payment.fx_rate) !== 1 && <div><dt className="text-muted">Rate</dt><dd className="num">{payment.fx_rate}</dd></div>}
           </dl>
+          {/* 141: what it is applied to (bills, amounts owed by journal), each un-applied on its own. */}
+          {(payment.applications ?? []).length > 0 ? (
+            <AppliedList bare applications={payment.applications!} canUnapply={payment.status === "posted" && payment.can.allocate} />
+          ) : <>
           <h2 className="mb-2 mt-5 text-[15px] font-bold">Bills settled</h2>
           {(payment.allocations ?? []).length === 0 ? (
             <p className="text-sm text-muted">{payment.status === "reversed" ? "None: the payment was reversed and its bills are open again." : "None: the payment is an advance to the supplier."}</p>
@@ -67,6 +72,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
               ))}
             </ul>
           )}
+          </>}
         </Card>
         {payment.status === "posted" && (
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
