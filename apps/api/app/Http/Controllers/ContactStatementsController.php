@@ -145,7 +145,9 @@ final class ContactStatementsController extends Controller
                 $open = $documents->get($c->getKey(), collect())->sortBy('issue_date')->values();
 
                 return ['contact' => $c->only(['id', 'name', 'tax_id', 'email', 'address']), 'opening' => null, 'closing' => $ageingRow['total'], 'ageing' => $ageingRow,
-                    'lines' => $open->map(fn (array $d) => ['date' => $d['issue_date'], 'type' => $d['type'], 'reference' => $d['number'], 'document_id' => $d['id'],
+                    'lines' => $open->map(fn (array $d) => ['date' => $d['issue_date'], 'type' => $d['type'], 'reference' => $d['number'],
+                        // A manual journal's open item (140) is no document: it names its journal instead.
+                        'document_id' => $d['type'] === 'journal' ? null : $d['id'], 'journal_entry_id' => $d['journal_entry_id'] ?? null,
                         'due_date' => $d['due_date'], 'days_overdue' => $d['days_late'], 'amount' => $d['amount'], 'total' => $d['base_total'], 'balance' => null])->all()];
             }
             $st = $this->receivables->statement($company->getKey(), $account, $c->getKey(), $currency, $from, $to, $payable);
