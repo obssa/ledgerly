@@ -23,8 +23,10 @@ export default async function NewJournalPage({ searchParams }: PageProps<"/journ
           <JournalForm key={draft ? `draft-${draft.id}` : typeof saved === "string" ? saved : "new"} options={options} nextReference={next ?? ""}
             saved={typeof saved === "string" ? saved : undefined} draft={draft} />
           <p className="mt-4 text-[13px] text-muted">
-            Receivables, payables, stock, undeposited funds and retained earnings are kept by their documents and are not offered here:
-            correct them with a credit note, a stock adjustment or a deposit.
+            A line on Accounts receivable or Accounts payable needs the customer or supplier under Name: it goes on their account as an
+            open item and is not applied to an invoice or a bill by itself. Stock, undeposited funds, retained earnings and the
+            sub-accounts of receivables and payables are kept by their documents and are not offered here: correct them with a
+            credit note, a stock adjustment or a deposit.
           </p>
         </Card>
       )}

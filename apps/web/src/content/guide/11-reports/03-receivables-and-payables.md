@@ -19,8 +19,12 @@ Each customer is one row. The columns are the ageing periods: **Current** (not y
 **31–60 days**, **61–90 days** and **Over 90 days** late. **Not applied** is the credit notes and payments the
 customer has not yet applied to an invoice. **Owes** is their balance.
 
-When a customer's balance holds something that is not an invoice or a credit, such as a journal entry on Accounts
-receivable or a revaluation of a foreign balance, it shows in **Other ledger movement**. The column appears only when
+A journal line on Accounts receivable for a customer counts as well: one that raises what they owe is aged by its due
+date (the journal's date when it has none) with the invoices, and one that lowers it is in **Not applied**. In the
+detail it is type **Journal**, with its journal number.
+
+When a customer's balance holds something that is not an invoice, a credit or a journal's open item, such as a
+revaluation of a foreign balance, it shows in **Other ledger movement**. The column appears only when
 some customer has an amount in it.
 
 The report is as at the date you choose: a payment, credit note, write-off or void counts from its own date, so a
