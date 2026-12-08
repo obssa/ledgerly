@@ -16,7 +16,9 @@ import { ExportLink } from "../ReportsNav";
 import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { trialTotals } from "@/lib/ledger";
-import { TB_ROWS, collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbRows, toggleCollapse, trialBalanceTree } from "@/lib/trialTree";
+import { TB_ROWS, collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "@/lib/trialTree";
+import { foldUnion, isHidden } from "@/lib/fold";
+import { FoldAll, FoldInput, FoldLink, FoldRow, FoldToggle } from "@/components/Fold";
 
 export const metadata = { title: "Trial balance" };
 
@@ -44,7 +46,9 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
   const rows = results[0];
   const all = results.every(Boolean) ? (results as NonNullable<(typeof results)[number]>[]) : null;
   const totals = (all ?? []).map((r) => trialTotals(r));
-  const lines = all ? trialBalanceTree(all, collapse) : [];
+  // Every line the trial balance can show, folded or open: the ▸/▾ fold in place (components/Fold.tsx).
+  const lines = all ? foldUnion((c) => trialBalanceTree(all, c), (l) => `${l.kind}-${l.account_id}${l.folded ? "-folded" : ""}`,
+    (l) => (l.parent && l.kind === "account" ? { key: l.code, folded: l.folded } : undefined)) : [];
   const parents = all ? parentCodes(trialBalanceTree(all)) : [];
   // Show foreign currency: an account kept in another currency, with that currency and its balance in it at the date.
   const fx = q.fx === "1";
@@ -55,21 +59,19 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
   const money = (v: string | null) => (v === null || v === "0.00" ? "" : formatAmount(v));
   const left = (codes ? 1 : 0) + 1 + (fx ? 1 : 0);
 
-  // The page as it stands, for the file, the way back from a ledger, and the fold links.
+  // The page as it stands, for the file and the way back from a ledger (their links then follow what is folded now).
   const options = { ...(show !== "all" ? { rows: show } : {}), ...(codes ? {} : { codes: "hide" }) };
   const params: Record<string, string | undefined> = { as_of: asOf, range: at.picked.preset, ...compareQuery(cmp.slots, null), ...(fx ? { fx: "1" } : {}), ...dims, ...options };
-  const here = (c: typeof collapse) => {
-    const v = collapseParam(c);
-    return `/reports/trial-balance?${new URLSearchParams(Object.entries({ ...params, ...(v ? { collapse: v } : {}) }).filter(([, x]) => x) as [string, string][])}`;
-  };
-  const back = here(collapse);
+  const foldNow = collapseParam(collapse);
+  const back = `/reports/trial-balance?${new URLSearchParams(Object.entries({ ...params, ...(foldNow ? { collapse: foldNow } : {}) }).filter(([, x]) => x) as [string, string][])}`;
 
   return (
     <>
       <PageTitle
         title={<>Trial balance {rows && (totals[0]?.balanced ? <Pill tone="good">Balanced</Pill> : <Pill tone="bad">Out of balance</Pill>)}</>}
         actions={<ExportLink report="trial-balance" params={{ ...params, collapse: collapseParam(collapse) }} />} />
-      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", "rows", "codes", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+      <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+        <FoldInput initial={foldNow} />
         <div>
           <label className="field-label" htmlFor="rows">Rows</label>
           <select className="field" id="rows" name="rows" defaultValue={show}>
@@ -92,12 +94,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
           <div className="px-3 pt-3"><ReportHeader title="Trial balance" period={asOfLabel(asOf, at.ctx)}
             filters={[show === "active" ? "Accounts with activity" : show === "non_zero" ? "Accounts with a balance" : null,
               compared ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null, ...dimLabels]} /><FilteredNote dims={dims} /></div>
-          {parents.length > 0 && (
-            <p className="flex gap-3 px-3 pb-2 text-[13px] font-semibold print:hidden">
-              <Link href={here({ all: true, codes: new Set() })} className="text-primary hover:underline">Collapse all</Link>
-              <Link href={here({ all: false, codes: new Set() })} className="text-primary hover:underline">Expand all</Link>
-            </p>
-          )}
+          {parents.length > 0 && <FoldAll className="px-3 pb-2" />}
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>
@@ -106,33 +103,29 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
               </thead>
               <tbody>
                 {lines.length === 0 && <tr><td colSpan={left + 2 * dates.length} className="text-muted">{show === "all" ? "No accounts yet." : "Nothing posted yet."}</td></tr>}
-                {lines.map((l) => {
+                {lines.map((fl) => {
+                  const l = fl.line;
                   const total = l.kind === "total";
                   const own = !total && !l.folded;
                   // In the account's natural sign (a loan owed is positive), a folded or total line with its sub-accounts' (137).
                   const f = fx && rows && base ? trialForeign(rows, l) : null;
                   return (
-                    <tr key={`${l.kind}-${l.account_id}`} className={total || l.folded ? "font-semibold" : ""}>
+                    <FoldRow key={fl.id} hiders={fl.hiders} variantOf={fl.variantOf} hidden={isHidden(fl, collapse)} className={total || l.folded ? "font-semibold" : ""}>
                       {codes && <td className="num">{total ? "" : l.code}</td>}
                       <td style={{ paddingInlineStart: `${12 + l.depth * 20}px` }}>
                         {total ? l.name : (
                           <span className="inline-flex items-baseline gap-1.5">
-                            {l.parent && (
-                              <Link href={here(toggleCollapse(collapse, l.code, parents))} className="text-muted hover:text-ink print:hidden"
-                                aria-label={l.folded ? `Expand ${l.name}` : `Collapse ${l.name}`} title={l.folded ? "Show its sub-accounts" : "Fold into one line"}>
-                                {l.folded ? "▸" : "▾"}
-                              </Link>
-                            )}
+                            {l.parent && <FoldToggle foldKey={l.code} label={l.name} folded={l.folded} />}
                             <Link href={`/reports/general-ledger?${new URLSearchParams({ account_id: l.account_id, from, to: asOf, range: "custom", ...(l.folded ? { subs: "1" } : {}) })}`} className="hover:underline">{l.name}</Link>
                           </span>
                         )}
                       </td>
                       {fx && <td className="text-right">{f && base ? <MoneyPair amount={f.amount} currency={f.currency} base={base} /> : ""}</td>}
                       {l.values.map((v, i) => (
-                        <td key={i} className={`num text-right ${total ? "border-t border-line" : ""}`}>{money(v) && <Link className="hover:underline" title={own ? "See the transactions" : "See the transactions, its sub-accounts' too"}
-                          href={ledgerHref({ code: l.code, to: dates[Math.floor(i / 2)], dims, back, subs: !own })}>{money(v)}</Link>}</td>
+                        <td key={i} className={`num text-right ${total ? "border-t border-line" : ""}`}>{money(v) && <FoldLink where="back" className="hover:underline" title={own ? "See the transactions" : "See the transactions, its sub-accounts' too"}
+                          href={ledgerHref({ code: l.code, to: dates[Math.floor(i / 2)], dims, back, subs: !own })}>{money(v)}</FoldLink>}</td>
                       ))}
-                    </tr>
+                    </FoldRow>
                   );
                 })}
               </tbody>

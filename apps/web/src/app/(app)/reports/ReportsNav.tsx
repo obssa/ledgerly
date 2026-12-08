@@ -1,6 +1,7 @@
 import Link from "@/components/Link";
 import { SAVEABLE } from "@/lib/saved-reports";
 import { PrintButton } from "./PrintButton";
+import { FoldLink } from "@/components/Fold";
 
 /** The reports, grouped by the accounting cycle; every entry is a page that exists. */
 const CYCLE: { stage: string; reports: [string, string][] }[] = [
@@ -58,11 +59,18 @@ export function ReportsNav({ current }: { current: string }) {
 /** A CSV or Excel download, or print and save as PDF, of the report as shown (each recorded in the audit log), and saving it to open again or be sent. */
 export function ExportLink({ report, params }: { report: string; params: Record<string, string | undefined> }) {
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
+  const save = `/reports/saved?${new URLSearchParams({ report, ...Object.fromEntries(Object.entries(params).filter(([, v]) => v)) }).toString()}`;
+  const csv = `/reports/export/${report}${query ? `?${query}` : ""}`;
+  const xlsx = `/reports/export/${report}?${new URLSearchParams([...new URLSearchParams(query), ["format", "xlsx"]]).toString()}`;
+  // A report that folds in place (components/Fold.tsx) names `collapse`: its links follow what is folded now.
+  const folds = "collapse" in params;
   return (
     <span className="flex flex-wrap gap-2 print:hidden">
-      {SAVEABLE[report] && <Link className="btn" href={`/reports/saved?${new URLSearchParams({ report, ...Object.fromEntries(Object.entries(params).filter(([, v]) => v)) }).toString()}`}>Save</Link>}
-      <a className="btn" href={`/reports/export/${report}${query ? `?${query}` : ""}`}>Download CSV</a>
-      <a className="btn" href={`/reports/export/${report}?${new URLSearchParams([...new URLSearchParams(query), ["format", "xlsx"]]).toString()}`}>Download Excel</a>
+      {SAVEABLE[report] && (folds
+        ? <FoldLink where="self" className="btn" href={save}>Save</FoldLink>
+        : <Link className="btn" href={save}>Save</Link>)}
+      {folds ? <FoldLink where="self" plain className="btn" href={csv}>Download CSV</FoldLink> : <a className="btn" href={csv}>Download CSV</a>}
+      {folds ? <FoldLink where="self" plain className="btn" href={xlsx}>Download Excel</FoldLink> : <a className="btn" href={xlsx}>Download Excel</a>}
       <PrintButton report={report} params={params} />
     </span>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { recordPrint } from "./print-actions";
+import { liveCollapse } from "@/components/Fold";
 
 /**
  * Module 10: a report as PDF through the browser's print dialog (Save as PDF), from the page as shown, Amharic names
@@ -13,7 +14,9 @@ export function PrintButton({ report, params }: { report: string; params: Record
     <button type="button" className="btn print:hidden" disabled={busy} onClick={async () => {
       setBusy(true);
       try {
-        await recordPrint(report, params, document.querySelectorAll("main table tbody tr").length);
+        // A report that folds records what is folded now, and counts only the rows shown.
+        const now = "collapse" in params ? { ...params, collapse: liveCollapse(params.collapse) } : params;
+        await recordPrint(report, now, document.querySelectorAll("main table tbody tr:not([hidden])").length);
       } finally {
         setBusy(false);
       }
