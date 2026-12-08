@@ -207,9 +207,11 @@ Inventory, VAT payable and receivable, Retained earnings, Opening balance equity
 and others. A system account can be renamed and re-coded to fit your own numbering, but its kind stays and it cannot be
 archived.
 
-Some accounts are kept by their documents and never take a manual journal: the receivable, the payable, inventory,
-goods received not invoiced, undeposited funds and retained earnings. They are corrected through credit notes, stock
-adjustments, deposits and the year-end close.
+Some accounts are kept by their documents and never take a manual journal: inventory, goods received not invoiced,
+undeposited funds, retained earnings, and the sub-accounts under Accounts receivable and Accounts payable. They are
+corrected through credit notes, stock adjustments, deposits and the year-end close. Accounts receivable and Accounts
+payable themselves take a journal line only with a customer or supplier on it: see
+[Journal entries](guide:accounting/journal-entries#entries-on-accounts-payable-or-receivable).
 
 ## Archive an account
 

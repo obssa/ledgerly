@@ -34,8 +34,10 @@ export type AgeRow = {
   id: string; contact_id: string; date: string; type: string; number: string | null; reference: string | null; memo: string | null; name: string;
   due_date: string | null; days_past_due: number | null; age: string; amount: string; open_balance: string; foreign_amount: string | null;
   foreign_open_balance: string | null; currency: string | null; exchange_rate: string | null; location: string | null; created_by: string | null; posted_by: string | null;
+  /** A journal's open item (type `journal`): the journal it opens. */
+  entry_id?: string | null;
 };
-export type AgeColumn = Exclude<keyof AgeRow, "id" | "contact_id">;
+export type AgeColumn = Exclude<keyof AgeRow, "id" | "contact_id" | "entry_id">;
 
 export const AGE_COLUMNS: ColumnDef<AgeColumn>[] = [
   { key: "date", label: "Date", group: "Transaction", kind: "date" },
@@ -85,7 +87,7 @@ export function ageRows(ageing: ArAgeing): AgeRow[] {
       amount: d.base_total ?? d.amount, open_balance: d.amount,
       foreign_amount: foreign ? d.total : null, foreign_open_balance: foreign ? d.amount_due : null,
       currency: foreign ? d.currency : null, exchange_rate: foreign ? d.exchange_rate ?? null : null,
-      location: d.location ?? null, created_by: d.created_by ?? null, posted_by: d.posted_by ?? null,
+      location: d.location ?? null, created_by: d.created_by ?? null, posted_by: d.posted_by ?? null, entry_id: d.journal_entry_id ?? null,
     };
   });
   const credits = (ageing.not_applied ?? []).map((c): AgeRow => {
@@ -96,7 +98,7 @@ export function ageRows(ageing: ArAgeing): AgeRow[] {
       amount: neg(c.base_total), open_balance: c.amount,
       foreign_amount: foreign ? neg(c.total) : null, foreign_open_balance: foreign ? neg(c.open) : null,
       currency: foreign ? c.currency : null, exchange_rate: foreign ? c.exchange_rate : null,
-      location: c.location ?? null, created_by: c.created_by ?? null, posted_by: c.posted_by ?? null,
+      location: c.location ?? null, created_by: c.created_by ?? null, posted_by: c.posted_by ?? null, entry_id: c.journal_entry_id ?? null,
     };
   });
   return [...owed, ...credits];

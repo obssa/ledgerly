@@ -187,8 +187,8 @@ function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill";
     if (c === "type") return r.type === "other" ? OTHER_MOVEMENT : typeLabel(String(v));
     if (c === "age") return v === "not_applied" ? NOT_APPLIED : <Pill tone={tone(String(v), buckets)}>{bucketLabel(String(v))}</Pill>;
     if (c === "number") {
-      // An invoice or bill, a credit note or supplier credit, a payment: each opens where it lives.
-      const to = transactionHref({ type: r.type, document_id: r.id, payment_id: r.id }) ?? `${k.doc}/${encodeURIComponent(r.id)}`;
+      // An invoice or bill, a credit note or supplier credit, a payment, a journal's open item: each opens where it lives.
+      const to = transactionHref({ type: r.type, document_id: r.id, payment_id: r.id, entry_id: r.entry_id }) ?? `${k.doc}/${encodeURIComponent(r.id)}`;
       return <Link href={to} className="font-semibold text-ink hover:underline">{String(v)}</Link>;
     }
     if (c === "name") return <Link href={`${k.party}/${encodeURIComponent(r.contact_id)}/statement`} className="hover:underline">{String(v)}</Link>;

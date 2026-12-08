@@ -6,7 +6,7 @@ import type { JournalDetail } from "@/lib/api";
 import { getCurrencies, getJournalEntry } from "@/lib/data";
 import { foreignSide } from "@/lib/ledgerColumns";
 import { formatAmount } from "@/lib/format";
-import { entryLabel, entryTitle, sourceHref } from "@/lib/journal";
+import { entryLabel, entryTitle, openItemLabel, sourceHref } from "@/lib/journal";
 import { ReverseJournal } from "../JournalForms";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
@@ -66,7 +66,16 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
                 <tr key={l.line_no}>
                   <td><Link href={`/accounts/${encodeURIComponent(l.account_id)}`} className="hover:underline"><span className="num">{l.code}</span> {l.account}</Link></td>
                   <td>{l.description ?? ""}</td>
-                  <td>{l.contact ?? ""}</td>
+                  <td>
+                    {l.contact ?? ""}
+                    {/* 140: a line on Accounts receivable or payable is an open item on that name's account. */}
+                    {l.open_item && (
+                      <span className="block text-[13px] text-muted">
+                        <span className="num">{openItemLabel(l.open_item, formatAmount, foreign ? l.open_item.currency : undefined)}</span>
+                        {l.open_item.status === "open" && l.open_item.due_date && <>, due <span className="num"><Dt v={l.open_item.due_date} /></span></>}
+                      </span>
+                    )}
+                  </td>
                   <td className="text-[13px] text-muted">{dims(l)}</td>
                   <td className="num text-right">{l.debit === "0.00" ? "" : formatAmount(l.debit)}</td>
                   <td className="num text-right">{l.credit === "0.00" ? "" : formatAmount(l.credit)}</td>
