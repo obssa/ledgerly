@@ -197,7 +197,8 @@ final class BillTest extends TestCase
         $this->getJson("/api/v1/bills/{$id}/history", $this->h)->assertOk()->assertJsonCount(1, 'versions');
 
         $this->postJson("/api/v1/bills/{$id}/void", ['reason' => 'Entered twice'], $this->h)->assertOk()->assertJsonPath('status', 'void');
-        $this->getJson("/api/v1/suppliers/{$this->c['supplier']}", $this->h)->assertJsonPath('open_balance', '0.00');
+        // Nothing is owed any more; the fixture's advance (90.00 not applied) is still waiting, so the one balance is -90.00.
+        $this->getJson("/api/v1/suppliers/{$this->c['supplier']}", $this->h)->assertJsonPath('owes', '0.00')->assertJsonPath('not_applied', '90.00')->assertJsonPath('open_balance', '-90.00');
         $tb = collect($this->getJson('/api/v1/reports/trial-balance?as_of=2026-11-30', $this->h)->json('data'));
         $this->assertSame('90.00', $tb->firstWhere('account_id', $this->account('2000'))['debit'], 'once the only posted bill is void, only the fixture\'s advance is left (10.00 refunded)');
     }

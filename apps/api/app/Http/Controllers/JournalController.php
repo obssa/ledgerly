@@ -9,6 +9,8 @@ use App\Domain\Ledger\EditPostedJournal;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\ManualJournal;
+use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\MoveToControl;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
@@ -279,6 +281,70 @@ final class JournalController extends Controller
             userId: $request->user()->getKey());
 
         return $response;
+    }
+
+    /**
+     * What "Move to Accounts payable" (or receivable) would do for a sub-account under a control account: its balance, the
+     * side, and the customer or supplier to suggest. 404 for any other account. Nothing is posted.
+     */
+    public function moveOffer(Account $account): JsonResponse
+    {
+        $this->authorizeCompany('journals.create');
+        $offer = MoveToControl::offer($this->current->get(), $account);
+        if ($offer === null) {
+            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+        }
+
+        return response()->json(['account' => ['id' => $account->getKey(), 'code' => $account->code, 'name' => $account->name], ...$offer,
+            'approval_limit' => ManualJournal::approvalLimit($this->current->get())?->toDecimalString()]);
+    }
+
+    /**
+     * An old balance on a sub-account under accounts receivable or payable, moved onto the control account for one
+     * customer or supplier (MoveToControl): one manual journal, posted the way any is (above the approval limit it waits
+     * for approval). Its line on the control account is the name's open item, not applied to anything yet.
+     */
+    public function moveToControl(Request $request, Account $account): JsonResponse
+    {
+        $this->authorizeCompany('journals.create');
+        $today = $this->current->today();
+        $data = $request->validate([
+            'contact_id' => ['required', 'uuid'],
+            'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:' . $today],
+            'amount' => ['nullable', 'decimal:0,2', 'gt:0', 'max:999999999999999999'],
+            'memo' => ['nullable', 'string', 'min:3', 'max:500'],
+        ], ['contact_id.required' => 'Choose the customer or supplier the amount belongs to.', 'date.before_or_equal' => 'Date the move today or earlier.',
+            'amount.gt' => 'The amount to move is above zero.']);
+        $company = $this->current->get();
+        $date = $data['date'] ?? $today;
+        // Said here in the form's own field; the posting service and the database refuse a closed day again.
+        $closedUntil = DB::table('companies')->where('id', $company->getKey())->value('books_closed_until');
+        if ($closedUntil !== null && $date <= substr((string) $closedUntil, 0, 10)) {
+            throw ValidationException::withMessages(['date' => ['The books are closed through ' . substr((string) $closedUntil, 0, 10) . ': date the move after that day.']]);
+        }
+        $plan = MoveToControl::plan($company, $account, $data['contact_id'], isset($data['amount']) ? (string) $data['amount'] : null, $data['memo'] ?? null);
+
+        $response = $this->submit($request, $date, $plan['memo'], $plan['lines'], null, $company->base_currency, '1', null);
+        $posted = $response->status() === 201;
+        $body = $response->getData(true);
+        $item = $posted ? DB::table('journal_open_items')->where(['company_id' => $company->getKey(), 'journal_entry_id' => $body['id']])->first(['id', 'direction', 'amount', 'amount_open']) : null;
+        $moved = [
+            'account' => ['id' => $account->getKey(), 'code' => $account->code, 'name' => $account->name], 'amount' => $plan['amount'],
+            'balance_left' => $posted ? MoveToControl::balance($account) : $plan['balance'],
+            'side' => $plan['side'], 'direction' => $plan['direction'], 'control' => ['id' => $plan['control']->getKey(), 'code' => $plan['control']->code, 'name' => $plan['control']->name],
+            'contact' => ['id' => $plan['contact']->getKey(), 'name' => $plan['contact']->name],
+            'entry_id' => $posted ? $body['id'] : null,
+            'item' => $item === null ? null : ['id' => $item->id, 'direction' => $item->direction, 'amount' => (string) $item->amount, 'amount_open' => (string) $item->amount_open],
+            'status' => $posted ? 'posted' : 'waiting for approval',
+        ];
+        $this->audit->record($company->getKey(), 'moved_to_control', 'account', $account->getKey(), ['balance' => $plan['balance']],
+            ['amount' => $plan['amount'], 'balance' => $posted ? $moved['balance_left'] : $plan['balance'], 'to' => "{$plan['control']->code} {$plan['control']->name}",
+                'contact' => $plan['contact']->name, 'contact_id' => $plan['contact']->getKey(), 'date' => $date,
+                'journal_entry' => $posted ? ($body['display_number'] ?? $body['number']) : null, 'journal_entry_id' => $moved['entry_id'],
+                'journal_request_id' => $posted ? null : ($body['request']['id'] ?? null), 'status' => $moved['status']],
+            userId: $request->user()->getKey());
+
+        return response()->json([...$body, 'moved' => $moved], $response->status());
     }
 
     /**
