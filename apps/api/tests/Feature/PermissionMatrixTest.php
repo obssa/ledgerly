@@ -73,6 +73,7 @@ final class PermissionMatrixTest extends TestCase
         'PUT api/v1/opening-balances' => 'accounting.opening',
         'POST api/v1/opening-balances/invoices' => 'accounting.opening',
         'POST api/v1/opening-balances/bills' => 'accounting.opening',
+        'POST api/v1/opening-balances/credits' => 'accounting.opening',
 
         'GET api/v1/accounts' => 'company.view',
         'GET api/v1/chart' => 'accounting.view',

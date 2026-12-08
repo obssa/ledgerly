@@ -224,7 +224,8 @@ final class MoveToControlTest extends TestCase
         // The account: a sub-account under accounts receivable or payable, with a balance.
         $this->move($this->c['rent'], ['contact_id' => $supplier])->assertUnprocessable()->assertJsonValidationErrors('account');
         $this->move($this->system('accounts_payable'), ['contact_id' => $supplier])->assertUnprocessable()->assertJsonValidationErrors('account');
-        $elsewhere = (string) $this->postJson('/api/v1/accounts', ['code' => '6109', 'name' => 'Rent of the store', 'type' => 'expense', 'parent_id' => $this->c['rent']], $this->h)->assertCreated()->json('id');
+        $elsewhere = $this->oldSubAccount($this->c['company'], '6109', 'Rent of the store', 'expense',
+            $this->owner()->table('accounts')->where('id', $this->c['rent'])->value('subtype'), $this->c['rent']);
         $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-12', 'memo' => 'Store rent', 'lines' => [
             ['account_id' => $elsewhere, 'debit' => '75'], ['account_id' => $this->c['equity'], 'credit' => '75']]], $this->h)->assertCreated();
         $this->move($elsewhere, ['contact_id' => $supplier])->assertUnprocessable()->assertJsonValidationErrors('account');
