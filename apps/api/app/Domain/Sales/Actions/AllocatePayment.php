@@ -57,6 +57,10 @@ final class AllocatePayment
             $total = Money::zero($currency);
             $errors = [];
             $rows = [];
+            // One allocation per payment and document (006): more of the same payment on a document it already settles
+            // part of is applied by un-applying that part first.
+            $already = DB::table('payment_allocations')->where(['company_id' => $company->getKey(), 'payment_id' => $payment->getKey()])
+                ->whereIn('document_id', array_column($requested, 'document_id'))->pluck('amount', 'document_id');
             foreach (array_values($requested) as $i => $r) {
                 $doc = $docs[$r['document_id']] ?? null;
                 $amount = Money::of($r['amount'], $currency);
@@ -64,6 +68,8 @@ final class AllocatePayment
                     $errors["allocations.{$i}.{$key}"] = ["Not an open {$settles} of this " . ($settles === 'bill' ? 'supplier.' : 'customer.')];
                 } elseif (! in_array($doc->status, ['posted', 'part_paid'], true) || $doc->currency !== $currency) {
                     $errors["allocations.{$i}.{$key}"] = ["{$doc->label()} is not open in {$currency}."];
+                } elseif (isset($already[$doc->getKey()])) {
+                    $errors["allocations.{$i}.{$key}"] = ["This payment already settles {$already[$doc->getKey()]} of {$doc->number}: un-apply that first, then apply the whole amount."];
                 } elseif (Money::of((string) $doc->amount_due, $currency)->minus($amount)->isNegative()) {
                     $errors["allocations.{$i}.amount"] = ["Only {$doc->amount_due} is still due on {$doc->number}."];
                 } else {

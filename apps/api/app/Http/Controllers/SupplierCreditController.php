@@ -113,7 +113,7 @@ final class SupplierCreditController extends Controller
     }
 
     /** Applies credit left on a posted supplier credit to another open bill of the same supplier and currency. */
-    public function apply(Request $request, Document $supplierCredit, CurrentCompany $current): JsonResponse
+    public function apply(Request $request, Document $supplierCredit, \App\Domain\Receivables\ApplyCredit $apply): JsonResponse
     {
         $this->authorizeCompany('payments.pay');
         $credit = $supplierCredit;
@@ -122,34 +122,8 @@ final class SupplierCreditController extends Controller
             'amount' => ['required', 'decimal:0,2', 'gt:0'],
         ]);
 
-        return DB::transaction(function () use ($data, $credit, $current, $request) {
-            $target = Document::query()->where('type', 'bill')->find($data['bill_id'])
-                ?? throw ValidationException::withMessages(['bill_id' => ['Not a bill of this company.']]);
-            $docs = Document::query()->whereIn('id', [$credit->getKey(), $target->getKey()])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-            $vc = $docs[$credit->getKey()];
-            $doc = $docs[$target->getKey()];
-            $amount = Money::of($data['amount'], $vc->currency);
+        $applied = $apply->handle($credit, $data['bill_id'], $data['amount'], $request->user()->getKey(), 'bill_id');
 
-            if (! in_array($vc->status, ['posted', 'part_paid'], true)) {
-                throw ValidationException::withMessages(['amount' => ['This supplier credit has no credit left to apply.']]);
-            }
-            if ($doc->contact_id !== $vc->contact_id || $doc->currency !== $vc->currency || ! in_array($doc->status, ['posted', 'part_paid'], true)) {
-                throw ValidationException::withMessages(['bill_id' => ['Choose an open bill of the same supplier, in the same currency.']]);
-            }
-            if (Money::of((string) $vc->amount_due, $vc->currency)->minus($amount)->isNegative() || Money::of((string) $doc->amount_due, $vc->currency)->minus($amount)->isNegative()) {
-                throw ValidationException::withMessages(['amount' => ["At most {$vc->amount_due} of credit is left, and {$doc->number} has {$doc->amount_due} to pay."]]);
-            }
-
-            DB::table('credit_applications')->insert([
-                'id' => (string) Str::uuid7(), 'company_id' => $current->id(), 'credit_note_id' => $vc->getKey(),
-                'invoice_id' => $doc->getKey(), 'amount' => $amount->toDecimalString(), 'created_by' => $request->user()->getKey(),
-                // 139: applied today, never before either document's date.
-                'applied_on' => \App\Domain\Receivables\ApplicationDates::latest($current->today(), $vc->issue_date?->format('Y-m-d'), $doc->issue_date?->format('Y-m-d')),
-            ]);
-            $this->audit->record($current->id(), 'credit_applied', 'vendor_credit', $vc->getKey(), null,
-                ['bill' => $doc->number, 'amount' => $amount->toDecimalString()], userId: $request->user()->getKey());
-
-            return response()->json(['credit' => $vc->fresh(), 'bill' => $doc->fresh()]);
-        });
+        return response()->json(['credit' => $applied['credit'], 'bill' => $applied['target']]);
     }
 }
