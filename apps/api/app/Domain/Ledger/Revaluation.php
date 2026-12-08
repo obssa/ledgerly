@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Month-end revaluation of foreign-currency balances (IAS 21: monetary items at the closing rate). At a date, each
  * account kept in another currency (137: bank, wallet, cash, loan, deposit and General asset and liability accounts, the
- * only ones that may be), each open foreign-currency invoice, credit note, bill and supplier credit, and
+ * only ones that may be), each open foreign-currency invoice, credit note, bill and supplier credit, each open item a
+ * manual journal made on the receivable or the payable in another currency (140), and
  * each foreign payment not yet applied (a customer's credit on receivables, an advance to a supplier on payables) is
  * valued at that day's rate; the difference from its value in the books is an unrealised exchange gain or loss. The
  * entry is reversed the next day, so documents keep their own rates and every month starts again from them (034).
@@ -79,6 +80,20 @@ final class Revaluation
             $items[] = ['kind' => $in ? 'customer_credit' : 'supplier_advance', 'account_id' => $in ? $receivable : $payable, 'contact_id' => $p->contact_id,
                 'label' => ($in ? 'Payment received ' : 'Payment made ') . ($p->reference ?? ''), 'document_id' => null, 'payment_id' => $p->id,
                 'currency' => $p->currency, 'amount' => $left->toDecimalString(), 'booked' => $left->convertTo($base, (string) $p->fx_rate)->toDecimalString(), 'sign' => $in ? -1 : 1];
+        }
+
+        // A manual journal's open item in another currency (140): held on the receivable or the payable for its customer
+        // or supplier at the journal's rate, and valued at the day's like a document.
+        $journalItems = $this->open->journalItems($id, $asOf, null, [], $base);
+        $numbers = EntryNumbers::for($id, array_map(fn (object $x) => $x->journal_entry_id, $journalItems));
+        foreach ($journalItems as $j) {
+            $currency = trim((string) $j->currency);
+            // In the ledger's terms: owed by a customer and a credit with a supplier are debits; the other two are credits.
+            $debit = ($j->side === 'receivable') === ($j->direction === 'owed');
+            $items[] = ['kind' => 'journal', 'account_id' => $j->account_id, 'contact_id' => $j->contact_id,
+                'label' => 'Journal ' . EntryNumbers::label($numbers[(string) $j->journal_entry_id]['display_number'] ?? null, $j->entry_number),
+                'document_id' => null, 'journal_entry_id' => $j->journal_entry_id, 'currency' => $currency,
+                'amount' => Money::of((string) $j->open, $currency)->toDecimalString(), 'booked' => OpenItems::journalBaseOpen($j, $base), 'sign' => $debit ? 1 : -1];
         }
 
         $rates = [];

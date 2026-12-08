@@ -415,6 +415,11 @@ final class ImportController extends Controller
                     } catch (ValidationException $ex) {
                         foreach ($ex->errors() as $field => $messages) {
                             $line = preg_match('/^lines\.(\d+)\./', $field, $m) ? (int) $m[1] : null;
+                            // 140: a line on accounts receivable or payable names one customer or supplier, which a file has no column for.
+                            if (preg_match('/^lines\.\d+\.contact_id$/', $field) && str_starts_with((string) ($messages[0] ?? ''), 'Choose the ')) {
+                                $messages = ["A line on accounts receivable or payable goes on one customer's or supplier's account, and a file cannot name one: "
+                                    . 'enter this journal by hand under Journal entries, where you choose the name.'];
+                            }
                             $errors[] = ['row' => $line !== null ? ($e['rows'][$line] ?? $e['rows'][0]) : $e['rows'][0], 'name' => $e['reference'] ?: null, 'messages' => array_values($messages)];
                         }
                     }

@@ -10,6 +10,7 @@ use InvalidArgumentException;
  * One line of a journal entry before posting.
  * $debit / $credit are in the company's BASE currency; $amountTxn is the signed amount in the entry's
  * transaction currency (+ debit, - credit), kept for foreign-currency reporting.
+ * $dueDate: only for a manual journal's line on accounts receivable or payable, the day its open item falls due (140).
  */
 final readonly class JournalLineDraft
 {
@@ -24,6 +25,7 @@ final readonly class JournalLineDraft
         public ?string $description = null,
         public ?string $contactId = null,
         public array $dimensions = [],
+        public ?string $dueDate = null,
     ) {
         if ($debit->isNegative() || $credit->isNegative()) {
             throw new InvalidArgumentException('Debit and credit must not be negative');
@@ -49,7 +51,13 @@ final readonly class JournalLineDraft
     /** The same line with no amount in the entry's currency: a change in value only (137). */
     public function withoutForeignAmount(): self
     {
-        return new self($this->accountId, $this->debit, $this->credit, Money::zero($this->amountTxn->currency), $this->description, $this->contactId, $this->dimensions);
+        return new self($this->accountId, $this->debit, $this->credit, Money::zero($this->amountTxn->currency), $this->description, $this->contactId, $this->dimensions, $this->dueDate);
+    }
+
+    /** The same line with the day its open item falls due (Y-m-d), or none. */
+    public function withDueDate(?string $dueDate): self
+    {
+        return new self($this->accountId, $this->debit, $this->credit, $this->amountTxn, $this->description, $this->contactId, $this->dimensions, $dueDate);
     }
 
     public function isDebit(): bool

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Receivables;
 
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Money;
 use App\Domain\Reports\DimensionFilter;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,10 @@ use Illuminate\Support\Facades\DB;
  *
  * What a payment had not applied on the date is what it brought (amount and tax withheld), less its allocations in
  * effect on the date and its refunds standing on the date (023).
+ *
+ * A manual journal's line on the control account is an open item too (140, JournalItems): owed when it raises the
+ * balance, a credit when it lowers it. It counts from the journal's date until the day before its journal is reversed
+ * (closed_on); on a day before that reversal it was open for its whole amount.
  *
  * Every query is static SQL with bound values and the company bound on every table (CLAUDE.md rule 1); row-level
  * security keeps it to the company as well.
@@ -62,8 +67,8 @@ final class OpenItems
     /**
      * The open items on a control account at a date, in the order they fall due (owed) or were made (credits).
      *
-     * Each item: kind (invoice, bill, credit_note, vendor_credit, payment_received, payment_made), side (owed, credit),
-     * id, number, reference, memo, date, due_date, contact_id, currency, fx_rate, original and open (its own currency),
+     * Each item: kind (invoice, bill, credit_note, vendor_credit, payment_received, payment_made, journal), side (owed,
+     * credit), id, journal_entry_id (a journal's item only: id is then the item's), number (a journal's: its journal number), reference, memo, date, due_date, contact_id, currency, fx_rate, original and open (its own currency),
      * base_original and base_open ($base, at its own rate), days_past_due and bucket (owed only), location, created_by,
      * posted_by. Amounts are positive; a credit reduces what is owed.
      *
@@ -92,9 +97,69 @@ final class OpenItems
                 $credits[] = $this->paymentItem($p, $base);
             }
         }
+        $journal = $this->journalItems($companyId, $asOf, $side, $dims);
+        $numbers = EntryNumbers::for($companyId, array_map(fn (object $j) => $j->journal_entry_id, $journal));
+        foreach ($journal as $j) {
+            $item = $this->journalItem($j, $base, $numbers[(string) $j->journal_entry_id]['display_number'] ?? null, $interval, $periods);
+            if ($j->direction === 'owed') {
+                $owed[] = $item;
+            } else {
+                $credits[] = $item;
+            }
+        }
+        if ($journal !== []) {   // back in the order they fall due, as the documents alone already are
+            usort($owed, fn (array $a, array $b) => [$a['due_date'] ?? $a['date'], $a['date'], (string) $a['number']] <=> [$b['due_date'] ?? $b['date'], $b['date'], (string) $b['number']]);
+        }
         usort($credits, fn (array $a, array $b) => [$a['date'], (string) $a['number']] <=> [$b['date'], (string) $b['number']]);
 
         return ['side' => $side, 'owed' => $owed, 'credits' => $credits];
+    }
+
+    /**
+     * The open items manual journals made on a control account (140), as they stood at the date: dated on or before it,
+     * and not closed by their journal's reversal on or before it. One whose journal was reversed after the date was open
+     * for its whole amount on it. Also what revaluation reads: $notCurrency leaves out items in that currency.
+     *
+     * @param ?string $side 'receivable', 'payable' or both (null)
+     * @param array{class_id?: string, location_id?: string} $dims only items whose line has that class or location
+     * @return list<object>
+     */
+    public function journalItems(string $companyId, string $asOf, ?string $side = null, array $dims = [], ?string $notCurrency = null): array
+    {
+        $sides = $side === null ? ['receivable', 'payable'] : [$side];
+        $in = implode(', ', array_fill(0, count($sides), '?'));
+        $and = '';
+        $bind = [];
+        if ($notCurrency !== null) {
+            $and .= ' AND i.currency <> ?';
+            $bind[] = $notCurrency;
+        }
+        if (isset($dims['class_id'])) {
+            $and .= ' AND l.class_id = ?::uuid';
+            $bind[] = $dims['class_id'];
+        }
+        if (isset($dims['location_id'])) {
+            $and .= ' AND l.location_id = ?::uuid';
+            $bind[] = $dims['location_id'];
+        }
+
+        $rows = DB::select(<<<SQL
+            SELECT i.id, i.journal_entry_id, i.side, i.direction, i.contact_id, i.account_id, i.currency, i.fx_rate::text AS fx_rate,
+                   i.amount::text AS total, i.base_amount::text AS base_total,
+                   (CASE WHEN i.closed_on IS NOT NULL THEN i.amount ELSE i.amount_open END)::text AS open,
+                   i.item_date::text AS date, i.due_date::text AS due_date, greatest(?::date - coalesce(i.due_date, i.item_date), 0) AS days,
+                   e.number AS entry_number, coalesce(l.description, e.memo) AS memo, pu.name AS posted_by, loc.name AS location
+              FROM journal_open_items i
+              JOIN journal_entries e ON e.company_id = i.company_id AND e.id = i.journal_entry_id
+              JOIN journal_lines l ON l.company_id = i.company_id AND l.id = i.journal_line_id
+              LEFT JOIN users pu ON pu.id = e.posted_by
+              LEFT JOIN dimensions loc ON loc.company_id = l.company_id AND loc.id = l.location_id
+             WHERE i.company_id = ?::uuid AND i.item_date <= ?::date AND (i.closed_on IS NULL OR i.closed_on > ?::date)
+               AND i.side IN ({$in}){$and}
+             ORDER BY i.item_date, e.number, l.line_no
+            SQL, [$asOf, $companyId, $asOf, $asOf, ...$sides, ...$bind]);
+
+        return array_values(array_filter($rows, fn (object $r) => ! Money::of($r->open, trim((string) $r->currency))->isZero()));
     }
 
     /**
@@ -231,6 +296,38 @@ final class OpenItems
             'base_original' => self::inBase($p->total, $p->currency, $p->fx_rate, $base), 'base_open' => self::inBase($p->open, $p->currency, $p->fx_rate, $base),
             'days_past_due' => null, 'bucket' => null, 'location' => null, 'created_by' => null, 'posted_by' => $p->posted_by,
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function journalItem(object $j, string $base, ?string $displayNumber, int $interval, int $periods): array
+    {
+        $owed = $j->direction === 'owed';
+        $days = (int) $j->days;
+        $currency = trim((string) $j->currency);
+        $open = Money::of($j->open, $currency);
+
+        return [
+            'kind' => 'journal', 'side' => $owed ? 'owed' : 'credit', 'id' => $j->id, 'journal_entry_id' => $j->journal_entry_id,
+            'number' => EntryNumbers::label($displayNumber, $j->entry_number), 'reference' => null, 'memo' => $j->memo,
+            'date' => $j->date, 'due_date' => $j->due_date, 'contact_id' => $j->contact_id, 'currency' => $currency, 'fx_rate' => $j->fx_rate,
+            'original' => $j->total, 'open' => $open->toDecimalString(),
+            'base_original' => Money::of($j->base_total, $base)->toDecimalString(), 'base_open' => self::journalBaseOpen($j, $base),
+            'days_past_due' => $owed ? $days : null, 'bucket' => $owed ? self::bucket($days, $interval, $periods) : null,
+            'location' => $j->location, 'created_by' => $j->posted_by, 'posted_by' => $j->posted_by,
+        ];
+    }
+
+    /**
+     * What a journal's item has open, in the base currency: wholly open, exactly what its line put on the ledger (a cent
+     * of rounding on a foreign journal included); partly, the open amount at the journal's rate.
+     */
+    public static function journalBaseOpen(object $j, string $base): string
+    {
+        $currency = trim((string) $j->currency);
+
+        return Money::of($j->open, $currency)->equals(Money::of($j->total, $currency))
+            ? Money::of($j->base_total, $base)->toDecimalString()
+            : self::inBase((string) $j->open, $currency, (string) $j->fx_rate, $base);
     }
 
     /** An amount in its own currency in the base currency at its own rate, rounded to the cent. */
