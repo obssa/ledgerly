@@ -28,6 +28,7 @@ final class CloseChecklist
             $this->banksReconciled($id, $periodEnd),
             $this->statementLines($id, $periodEnd),
             $this->stockValued($id, $base, $periodEnd),
+            $this->receivablesPayables($id, $base, $periodEnd),
             $this->openDocuments($id, $periodEnd),
             $this->journalRequests($id, $periodEnd),
             $this->depreciation($id, $periodEnd),
@@ -95,6 +96,36 @@ final class CloseChecklist
             'detail' => $difference->isZero() ? 'Stock on hand (' . self::amount($stock->toDecimalString()) . ') agrees with the inventory account.'
                 : 'The inventory account (' . self::amount($ledger->toDecimalString()) . ') and the stock on hand (' . self::amount($stock->toDecimalString()) . ') differ by ' . self::amount($difference->toDecimalString()) . '.',
             'items' => [], 'link' => "/reports/inventory-valuation?as_of={$end}"];
+    }
+
+    /** Accounts receivable and payable agree with their open items (the Payables and receivables check). */
+    private function receivablesPayables(string $company, string $base, string $end): array
+    {
+        $check = app(\App\Domain\Reports\ControlCheck::class)->run($company, $base, $end);
+        $link = "/reports/payables-receivables-check?as_of={$end}";
+        $items = [];
+        foreach ($check['accounts'] as $a) {
+            $label = "{$a['code']} {$a['name']}";
+            $n = count($a['contacts']);
+            if ($n > 0 || $a['difference'] !== '0.00') {
+                $items[] = ['id' => $a['account_id'], 'label' => $label, 'link' => $link,
+                    'note' => "differs from its open items by " . self::amount($a['difference']) . ($n > 0 ? " ({$n} " . ($a['side'] === 'payable' ? 'supplier' : 'customer') . ($n === 1 ? '' : 's') . ')' : '')];
+            }
+            if ($a['no_contact']['count'] > 0) {
+                $items[] = ['id' => $a['account_id'], 'label' => $label, 'link' => $link,
+                    'note' => "{$a['no_contact']['count']} line" . ($a['no_contact']['count'] === 1 ? '' : 's') . ' with no ' . ($a['side'] === 'payable' ? 'supplier' : 'customer')];
+            }
+            foreach ($a['sub_accounts'] as $s) {
+                $items[] = ['id' => $s['account_id'], 'label' => "{$s['code']} {$s['name']}", 'link' => $link,
+                    'note' => "sub-account of {$a['code']} holding " . self::amount($s['balance'])];
+            }
+        }
+        $ok = $check['problems'] === 0;
+
+        return ['key' => 'receivables_payables', 'label' => 'Receivables and payables agree with open items', 'status' => $ok ? 'ok' : 'warn',
+            'detail' => $ok ? 'Accounts receivable and payable equal their open invoices, bills and credits.'
+                : 'Accounts receivable or payable does not equal its open items: see the Payables and receivables check.',
+            'items' => $items, 'link' => $link];
     }
 
     /** Documents of the period still drafts or waiting for approval: not in the books yet. */

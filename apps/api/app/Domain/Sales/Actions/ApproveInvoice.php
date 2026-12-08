@@ -118,6 +118,8 @@ final class ApproveInvoice
                     DB::table('credit_applications')->insert([
                         'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'credit_note_id' => $invoice->getKey(),
                         'invoice_id' => $original->getKey(), 'amount' => $apply->toDecimalString(), 'created_by' => $userId,
+                        // 139: applied as it is posted, from its own date (never before what it credits).
+                        'applied_on' => \App\Domain\Receivables\ApplicationDates::latest($invoice->issue_date?->format('Y-m-d'), $original->issue_date?->format('Y-m-d')),
                     ]);
                 }
             }

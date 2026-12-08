@@ -64,11 +64,20 @@ export const AGE_GROUPS = [["age", "Ageing period"], ["name", "Customer or suppl
 export type AgeGroup = (typeof AGE_GROUPS)[number][0];
 export const pickAgeGroup = (q: Query): AgeGroup => (q.group === "name" ? "name" : "age");
 
-/** Each open document as a row of the detail; foreign fields only for a document in another currency. */
+/** The two groups after the ageing periods: credits not applied, and what else the ledger holds for a party. */
+export const NOT_APPLIED = "Not applied";
+export const OTHER_MOVEMENT = "Other ledger movement";
+
+const neg = (v: string) => toString(-parse(v));
+
+/**
+ * The rows of the detail: each open invoice (or bill), then each credit not applied (a credit note, a supplier credit,
+ * a payment's part not applied: negative); foreign fields only for an item in another currency.
+ */
 export function ageRows(ageing: ArAgeing): AgeRow[] {
   const base = ageing.currency ?? "";
   const names = new Map(ageing.rows.map((r) => [r.contact_id, r.name]));
-  return (ageing.documents ?? []).map((d) => {
+  const owed = (ageing.documents ?? []).map((d): AgeRow => {
     const foreign = d.currency !== base;
     return {
       id: d.id, contact_id: d.contact_id, date: d.issue_date, type: d.type ?? "invoice", number: d.number, reference: d.reference, memo: d.memo ?? null,
@@ -79,6 +88,18 @@ export function ageRows(ageing: ArAgeing): AgeRow[] {
       location: d.location ?? null, created_by: d.created_by ?? null, posted_by: d.posted_by ?? null,
     };
   });
+  const credits = (ageing.not_applied ?? []).map((c): AgeRow => {
+    const foreign = c.currency !== base;
+    return {
+      id: c.id, contact_id: c.contact_id, date: c.date, type: c.type, number: c.number, reference: c.reference, memo: c.memo ?? null,
+      name: names.get(c.contact_id) ?? "", due_date: null, days_past_due: null, age: "not_applied",
+      amount: neg(c.base_total), open_balance: c.amount,
+      foreign_amount: foreign ? neg(c.total) : null, foreign_open_balance: foreign ? neg(c.open) : null,
+      currency: foreign ? c.currency : null, exchange_rate: foreign ? c.exchange_rate : null,
+      location: c.location ?? null, created_by: c.created_by ?? null, posted_by: c.posted_by ?? null,
+    };
+  });
+  return [...owed, ...credits];
 }
 
 /** The sum of an amount column (foreign ones only when the rows share one currency). */
@@ -87,30 +108,33 @@ export function sumOf(rows: AgeRow[], key: "amount" | "open_balance" | "foreign_
   return toString(rows.reduce((s, r) => (r[key] ? s + parse(r[key]!) : s), 0n));
 }
 
-export type AgeGroupBlock = { key: string; label: string; contactId: string | null; rows: AgeRow[]; credits: string | null; total: string | null };
+export type AgeGroupBlock = { key: string; label: string; contactId: string | null; rows: AgeRow[]; other: string | null; total: string | null };
+
+const nonZero = (v: string | undefined) => (v && parse(v) !== 0n ? v : null);
 
 /**
- * The detail in groups. By ageing period: each period, oldest last, then the credit not yet used per party. By party:
- * each customer or supplier with their documents, credit not used, and what they owe (their ledger balance).
+ * The detail in groups. By ageing period: each period, then Not applied (each credit), then Other ledger movement (a
+ * line per party whose ledger balance holds more than its open items) when there is any. By party: each customer or
+ * supplier with their invoices (or bills) and credits, any other ledger movement, and what they owe (their ledger balance).
  */
-export function groupAgeRows(ageing: ArAgeing, rows: AgeRow[], group: AgeGroup, creditsLabel: string): AgeGroupBlock[] {
+export function groupAgeRows(ageing: ArAgeing, rows: AgeRow[], group: AgeGroup): AgeGroupBlock[] {
   if (group === "name") {
     return ageing.rows.map((r) => ({ key: r.contact_id, label: r.name, contactId: r.contact_id, rows: rows.filter((d) => d.contact_id === r.contact_id),
-      credits: r.credits !== "0.00" ? r.credits : null, total: r.total }))
-      .filter((g) => g.rows.length > 0 || g.credits !== null);
+      other: nonZero(r.other), total: r.total }))
+      .filter((g) => g.rows.length > 0 || g.other !== null);
   }
   const buckets = ageing.buckets ?? DEFAULT_BUCKETS;
-  const out: AgeGroupBlock[] = buckets.map((b) => {
+  const out: AgeGroupBlock[] = [...buckets, "not_applied"].map((b) => {
     const list = rows.filter((d) => d.age === b);
-    return { key: b, label: bucketLabel(b), contactId: null, rows: list, credits: null, total: sumOf(list, "open_balance") };
+    return { key: b, label: b === "not_applied" ? NOT_APPLIED : bucketLabel(b), contactId: null, rows: list, other: null, total: sumOf(list, "open_balance") };
   }).filter((g) => g.rows.length > 0);
-  const credits = ageing.rows.filter((r) => r.credits !== "0.00");
-  if (credits.length > 0) {
-    out.push({ key: "credits", label: creditsLabel, contactId: null, credits: null,
-      rows: credits.map((r) => ({ id: `credit-${r.contact_id}`, contact_id: r.contact_id, date: "", type: "credit", number: null, reference: null, memo: null, name: r.name,
-        due_date: null, days_past_due: null, age: "credits", amount: "", open_balance: r.credits, foreign_amount: null, foreign_open_balance: null,
+  const other = ageing.rows.filter((r) => nonZero(r.other) !== null);
+  if (other.length > 0) {
+    out.push({ key: "other", label: OTHER_MOVEMENT, contactId: null, other: null,
+      rows: other.map((r) => ({ id: `other-${r.contact_id}`, contact_id: r.contact_id, date: "", type: "other", number: null, reference: null, memo: null, name: r.name,
+        due_date: null, days_past_due: null, age: "other", amount: "", open_balance: r.other!, foreign_amount: null, foreign_open_balance: null,
         currency: null, exchange_rate: null, location: null, created_by: null, posted_by: null })),
-      total: toString(credits.reduce((s, r) => s + parse(r.credits), 0n)) });
+      total: toString(other.reduce((s, r) => s + parse(r.other!), 0n)) });
   }
   return out;
 }

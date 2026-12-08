@@ -1467,12 +1467,37 @@ export interface ArAgeing {
   interval?: number;
   periods?: number;
   buckets?: string[];
-  rows: ({ contact_id: string; name: string; credits: string; total: string } & Record<string, string>)[];
+  /**
+   * Per party: each period, `not_applied` (credits not applied: negative), `other` (what else the ledger holds for the
+   * party), `credits` (the two together, kept for older readers) and `total` (the ledger balance).
+   */
+  rows: ({ contact_id: string; name: string; not_applied?: string; other?: string; credits: string; total: string } & Record<string, string>)[];
   totals: Record<string, string>;
-  /** The detail: every open invoice (or bill), oldest due first; `amount` is what is still due in the company's currency. */
+  /** The detail: every open invoice (or bill) at the date, oldest due first; `amount` is what was still due in the company's currency. */
   documents?: { id: string; contact_id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null;
     days_late: number; bucket: string; currency: string; total: string; amount_due: string; amount: string;
     type?: string; memo?: string | null; base_total?: string; exchange_rate?: string; created_by?: string | null; posted_by?: string | null; location?: string | null }[];
+  /** Each credit not applied at the date: a credit note, a supplier credit, a payment's part not applied. `amount` is negative, in the company's currency. */
+  not_applied?: AgeingCredit[];
+}
+
+/** A credit not applied at the ageing's date; `open` in its own currency, `amount` (negative) in the company's. */
+export type AgeingCredit = { id: string; contact_id: string; type: "credit_note" | "vendor_credit" | "payment_received" | "payment_made" | string;
+  number: string | null; reference: string | null; memo: string | null; date: string; currency: string; total: string; open: string; amount: string;
+  base_total: string; exchange_rate: string; created_by?: string | null; posted_by?: string | null; location?: string | null };
+
+/** GET /reports/payables-receivables-check: each control account against its open items at a date. */
+export interface PayablesReceivablesCheck {
+  as_of: string;
+  currency: string;
+  /** How many things to look at: parties that differ, accounts with lines with no party, sub-accounts with a balance. */
+  problems: number;
+  accounts: {
+    side: "receivable" | "payable"; account_id: string; code: string; name: string; ledger: string; open_items: string; difference: string;
+    contacts: { contact_id: string; name: string; ledger: string; open_items: string; difference: string }[];
+    no_contact: { count: number; total: string; lines: { date: string; entry_id: string; journal_no: string; source_type: string; memo: string | null; debit: string; credit: string }[] };
+    sub_accounts: { account_id: string; code: string; name: string; balance: string }[];
+  }[];
 }
 
 /** GET /customers/{id}/statement: the receivable account's lines for the customer, with a running balance. */
@@ -2669,6 +2694,8 @@ export const ledgerly = {
   finaliseAudit: (id: string, ctx: RequestOptions) => api<AdjustedTrialBalance>(`fiscal-years/${encodeURIComponent(id)}/finalise`, { ...ctx, method: "POST" }),
   reopenYear: (id: string, reason: string, ctx: RequestOptions) => api<{ reversal: { number: number } }>(`fiscal-years/${encodeURIComponent(id)}/reopen`, { ...ctx, method: "POST", body: { reason } }),
   closeChecklist: (periodEnd: string | undefined, ctx: RequestOptions) => api<CloseChecklist>("close-checklist", { ...ctx, query: { period_end: periodEnd } }),
+  payablesReceivablesCheck: (asOf: string | undefined, ctx: RequestOptions) =>
+    api<PayablesReceivablesCheck>("reports/payables-receivables-check", { ...ctx, query: { as_of: asOf } }),
   generalLedger: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<GeneralLedger>("reports/general-ledger", { ...ctx, query: q }),
   journalReport: (q: { from?: string; to?: string; source?: string } & Dims, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
   trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>

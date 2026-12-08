@@ -8,6 +8,7 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
+use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Ledger\PaymentAccount;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Purchases\BillPaymentPostingBuilder;
@@ -103,6 +104,7 @@ final class PayBills
                 DB::table('payment_allocations')->insert([
                     'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'payment_id' => $paymentId,
                     'document_id' => $a['bill']->getKey(), 'amount' => $a['amount']->toDecimalString(),
+                    'applied_on' => ApplicationDates::latest($data['payment_date'], $a['bill']->issue_date?->format('Y-m-d')),   // 139
                 ]);
             }
 

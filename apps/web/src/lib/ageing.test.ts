@@ -11,11 +11,13 @@ const doc = (o: Partial<NonNullable<ArAgeing["documents"]>[number]>) => ({
 const ageing: ArAgeing = {
   as_of: "2026-11-30", currency: "ETB", buckets: ["current", "days_1_30", "days_31_60", "days_61_90", "over_90"],
   rows: [
-    { contact_id: "c1", name: "Abebe", current: "0.00", days_1_30: "1000.00", days_31_60: "0.00", days_61_90: "0.00", over_90: "0.00", credits: "-300.00", total: "700.00" },
-    { contact_id: "c2", name: "Sara", current: "0.00", days_1_30: "0.00", days_31_60: "0.00", days_61_90: "0.00", over_90: "460.00", credits: "0.00", total: "460.00" },
+    { contact_id: "c1", name: "Abebe", current: "0.00", days_1_30: "1000.00", days_31_60: "0.00", days_61_90: "0.00", over_90: "0.00", not_applied: "-300.00", other: "0.00", credits: "-300.00", total: "700.00" },
+    { contact_id: "c2", name: "Sara", current: "0.00", days_1_30: "0.00", days_31_60: "0.00", days_61_90: "0.00", over_90: "460.00", not_applied: "0.00", other: "25.00", credits: "25.00", total: "485.00" },
   ],
-  totals: { current: "0.00", days_1_30: "1000.00", days_31_60: "0.00", days_61_90: "0.00", over_90: "460.00", credits: "-300.00", total: "1160.00" },
+  totals: { current: "0.00", days_1_30: "1000.00", days_31_60: "0.00", days_61_90: "0.00", over_90: "460.00", not_applied: "-300.00", other: "25.00", credits: "-275.00", total: "1185.00" },
   documents: [doc({}), doc({ id: "d2", contact_id: "c2", number: "INV-2", days_late: 120, bucket: "over_90", currency: "USD", total: "8.00", amount_due: "8.00", amount: "460.00", base_total: "460.00", exchange_rate: "57.500000" })],
+  not_applied: [{ id: "p1", contact_id: "c1", type: "payment_received", number: "PAY-1", reference: null, memo: null, date: "2026-11-20", currency: "ETB",
+    total: "500.00", open: "300.00", amount: "-300.00", base_total: "500.00", exchange_rate: "1.000000" }],
 };
 
 describe("the ageing periods", () => {
@@ -32,22 +34,33 @@ describe("the ageing periods", () => {
 });
 
 describe("the ageing detail", () => {
-  it("has each document's fields, with foreign amounts only for another currency", () => {
-    const [etb, usd] = ageRows(ageing);
+  it("has each document's fields, with foreign amounts only for another currency, then each credit not applied", () => {
+    const [etb, usd, credit] = ageRows(ageing);
     expect(etb).toMatchObject({ date: "2026-11-02", type: "invoice", name: "Abebe", days_past_due: 28, amount: "1050.00", open_balance: "1000.00", currency: null, foreign_amount: null });
     expect(usd).toMatchObject({ name: "Sara", currency: "USD", foreign_amount: "8.00", foreign_open_balance: "8.00", exchange_rate: "57.500000", open_balance: "460.00" });
+    expect(credit).toMatchObject({ type: "payment_received", number: "PAY-1", name: "Abebe", age: "not_applied", amount: "-500.00", open_balance: "-300.00", due_date: null, currency: null });
   });
 
-  it("groups by ageing period, then the credit not yet used, or by party with what each owes", () => {
+  it("groups by ageing period, then Not applied, then Other ledger movement; or by party with what each owes", () => {
     const rows = ageRows(ageing);
-    const byAge = groupAgeRows(ageing, rows, "age", "Credit not used");
-    expect(byAge.map((g) => [g.label, g.rows.length, g.total])).toEqual([["1–30 days", 1, "1000.00"], ["Over 90 days", 1, "460.00"], ["Credit not used", 1, "-300.00"]]);
-    const byName = groupAgeRows(ageing, rows, "name", "Credit not used");
-    expect(byName.map((g) => [g.label, g.credits, g.total])).toEqual([["Abebe", "-300.00", "700.00"], ["Sara", null, "460.00"]]);
+    const byAge = groupAgeRows(ageing, rows, "age");
+    expect(byAge.map((g) => [g.label, g.rows.length, g.total])).toEqual([
+      ["1–30 days", 1, "1000.00"], ["Over 90 days", 1, "460.00"], ["Not applied", 1, "-300.00"], ["Other ledger movement", 1, "25.00"]]);
+    expect(byAge[3].rows[0]).toMatchObject({ type: "other", name: "Sara", open_balance: "25.00" });
+    // The groups add up to the total: the ledger.
+    expect(byAge.reduce((s, g) => s + Number(g.total), 0).toFixed(2)).toBe(ageing.totals.total);
+    const byName = groupAgeRows(ageing, rows, "name");
+    expect(byName.map((g) => [g.label, g.rows.map((r) => r.number), g.other, g.total])).toEqual([
+      ["Abebe", ["INV-1", "PAY-1"], null, "700.00"], ["Sara", ["INV-2"], "25.00", "485.00"]]);
+  });
+
+  it("has no Other ledger movement group when the open items explain the ledger", () => {
+    const plain: ArAgeing = { ...ageing, rows: ageing.rows.map((r) => ({ ...r, other: "0.00" })) };
+    expect(groupAgeRows(plain, ageRows(plain), "age").map((g) => g.key)).toEqual(["days_1_30", "over_90", "not_applied"]);
   });
 
   it("totals foreign amounts only when the rows share a currency", () => {
-    const rows = ageRows(ageing);
+    const rows = ageRows(ageing).slice(0, 2);
     expect(sumOf(rows, "open_balance")).toBe("1460.00");
     expect(sumOf(rows, "foreign_open_balance")).toBeNull();
     expect(sumOf(rows.slice(1), "foreign_open_balance")).toBe("8.00");

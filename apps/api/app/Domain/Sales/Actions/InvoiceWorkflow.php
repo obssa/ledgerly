@@ -73,10 +73,7 @@ final class InvoiceWorkflow
                     throw new LedgerException("{$invoice->number} is registered with the tax authority; issue a credit note instead.");
                 }
 
-                // In a closed period the reversal is dated the first open day, so the closed period's figures stay as reported.
-                $date = $inClosedPeriod
-                    ? (new DateTimeImmutable($closedUntil))->modify('+1 day')
-                    : DateTimeImmutable::createFromInterface($invoice->issue_date);
+                $date = $this->voidDate($invoice, $company);
                 $reversalId = $this->posting->reverse($invoice->journal_entry_id, $date, $userId)->getKey();
                 app(DocumentStock::class)->onVoid($invoice, $company, $date, $userId);   // goods back, or out again (025)
             }
@@ -90,6 +87,19 @@ final class InvoiceWorkflow
 
             return $invoice->refresh();
         });
+    }
+
+    /**
+     * The date a posted document's void is dated: its own date, or in a closed period the first open day, so the closed
+     * period's figures stay as reported.
+     */
+    public function voidDate(Document $invoice, \App\Domain\Tenancy\Models\Company $company): DateTimeImmutable
+    {
+        $closedUntil = $company->books_closed_until?->format('Y-m-d');
+
+        return $closedUntil !== null && $invoice->issue_date->format('Y-m-d') <= $closedUntil
+            ? (new DateTimeImmutable($closedUntil))->modify('+1 day')
+            : DateTimeImmutable::createFromInterface($invoice->issue_date);
     }
 
     private function move(Document $invoice, string $to, string $action, ?string $reason, string $userId): Document

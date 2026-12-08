@@ -16,8 +16,15 @@ What each customer owes, spread by how late it is.
 ![The AR ageing summary, one row per customer, with what is current and what is overdue](shot:reports-ar-ageing)
 
 Each customer is one row. The columns are the ageing periods: **Current** (not yet due), then **1–30 days**,
-**31–60 days**, **61–90 days** and **Over 90 days** late. **Credit not used** is a credit note or payment the customer
-has not yet applied, and **Owes** is their balance.
+**31–60 days**, **61–90 days** and **Over 90 days** late. **Not applied** is the credit notes and payments the
+customer has not yet applied to an invoice. **Owes** is their balance.
+
+When a customer's balance holds something that is not an invoice or a credit, such as a journal entry on Accounts
+receivable or a revaluation of a foreign balance, it shows in **Other ledger movement**. The column appears only when
+some customer has an amount in it.
+
+The report is as at the date you choose: a payment, credit note, write-off or void counts from its own date, so a
+past date shows what was open on that day.
 
 The total equals Accounts receivable in the trial balance. Amounts in another currency are shown in birr, each invoice
 at its own rate.
@@ -40,9 +47,11 @@ Every open invoice behind the summary.
 1. On the AR ageing report, click **Detail** (beside **Summary**).
 2. Choose the date and periods as for the summary, and click **Run report**.
 
-Rows are grouped by ageing period. Each shows the **Date**, **Transaction type**, **No.**, **Name**, **Due date**,
+Rows are grouped by ageing period, then **Not applied** lists each credit note and payment not yet applied, and
+**Other ledger movement** (if any) shows the rest of each customer's balance. Each row shows the **Date**, **Transaction type**, **No.**, **Name**, **Due date**,
 **Past due (days)**, **Amount** and **Open balance**, and for a document in another currency its **Foreign open
-balance** and **Currency**. When the rows are grouped by customer, click a customer's name to open their statement.
+balance** and **Currency**. Click a number to open the invoice, credit note or payment. When the rows are grouped by
+customer, click a customer's name to open their statement.
 
 To change what you see, open **Customize: columns and grouping**:
 
@@ -57,8 +66,8 @@ To change what you see, open **Customize: columns and grouping**:
 The same reports for what you owe suppliers. Go to **Reports › AP ageing summary**, and click **Detail** for the bills
 one by one.
 
-The columns read **Advances** (payments made in advance and supplier credits not yet used) and **We owe**. The total
-equals Accounts payable in the trial balance.
+**Not applied** is the payments made in advance and supplier credits not yet applied to a bill, and the last column
+reads **We owe**. The total equals Accounts payable in the trial balance.
 
 ![The AP ageing detail, every open bill grouped by how late it is](shot:reports-ap-ageing-detail)
 
@@ -79,7 +88,24 @@ ref.** Open **All reports** and click **Unpaid bills**. It works like open invoi
 
 > [!NOTE]
 > **Open invoices** and **Unpaid bills** list documents by their date in the period you choose. The ageing reports
-> show balances at a date and include credits not yet used, so use the ageing to reconcile with the trial balance.
+> show balances at a date and include credits not yet applied, so use the ageing to reconcile with the trial balance.
+
+## Payables and receivables check
+
+Does Accounts receivable (and Accounts payable) agree with the open items behind it?
+
+1. Open **All reports** and click **Payables and receivables check** (under Ledger and trial balance).
+2. Choose the date and click **Run report**.
+
+For each account the report shows the balance in the ledger, the open items (what is owed less credits not applied)
+and the difference. When they differ it lists:
+
+- each customer or supplier whose balance differs from their open items;
+- lines on the account with no customer or supplier, such as a journal entry. Click the journal number to open it;
+- sub-accounts under the account that hold a balance.
+
+The report only shows; it changes nothing. It is also an item of the month-end checklist (see
+[Close the books](guide:accounting/close-the-books)).
 
 ## Customize, sort and group the lists
 

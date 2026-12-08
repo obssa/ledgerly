@@ -9,6 +9,7 @@ use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
+use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\Payment;
@@ -81,6 +82,8 @@ final class AllocatePayment
                 DB::table('payment_allocations')->insert([
                     'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'payment_id' => $payment->getKey(),
                     'document_id' => $row['doc']->getKey(), 'amount' => $row['amount']->toDecimalString(),
+                    // 139: applied today, never before the payment's date or the document's.
+                    'applied_on' => ApplicationDates::latest($this->current->today(), $payment->payment_date?->format('Y-m-d'), $row['doc']->issue_date?->format('Y-m-d')),
                 ]);
             }
             $this->postExchangeDifference($payment, $rows, $userId);

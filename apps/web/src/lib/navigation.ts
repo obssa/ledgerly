@@ -127,6 +127,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/reports/ar-ageing?view=detail", label: "AR ageing detail", keywords: "receivables aged debtors by invoice", tabHidden: true },
       { href: "/reports/ap-ageing", label: "AP ageing summary", keywords: "payables aged creditors" },
       { href: "/reports/ap-ageing?view=detail", label: "AP ageing detail", keywords: "payables aged creditors by bill", tabHidden: true },
+      { href: "/reports/payables-receivables-check", label: "Payables and receivables check", keywords: "control account reconcile open items difference", tabHidden: true },
       { href: "/reports/cash-forecast", label: "Cash forecast", keywords: "13 week cash outlook" },
       { href: "/reports/financial-health", label: "Financial health", keywords: "ratios kpi" },
       { href: "/reports/changes", label: "Changes", keywords: "edits who changed what history corrections audit" },

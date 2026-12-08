@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Ledger;
 
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Receivables\OpenItems;
 use App\Domain\Tenancy\Models\Company;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -19,13 +20,12 @@ use Illuminate\Validation\ValidationException;
  * valued at that day's rate; the difference from its value in the books is an unrealised exchange gain or loss. The
  * entry is reversed the next day, so documents keep their own rates and every month starts again from them (034).
  *
- * What a document owed on the date: its amount due now, plus what payments dated after the date and credits applied
- * after it took off. (A payment dated before the date but reversed after it is not added back: rare, and the next
- * month's run is right again.)
+ * What a document owed on the date, and what a payment had not applied, are read from the open items as they stood on
+ * that date (OpenItems): settlements count from their own dates, reversals and voids from theirs.
  */
 final class Revaluation
 {
-    public function __construct(private readonly ExchangeRates $rates, private readonly PostingService $posting)
+    public function __construct(private readonly ExchangeRates $rates, private readonly PostingService $posting, private readonly OpenItems $open)
     {
     }
 
@@ -59,15 +59,9 @@ final class Revaluation
         $receivable = Account::system('accounts_receivable')->getKey();
         $payable = Account::system('accounts_payable')->getKey();
         $sides = ['invoice' => [$receivable, 1], 'credit_note' => [$receivable, -1], 'bill' => [$payable, -1], 'vendor_credit' => [$payable, 1]];
-        $docs = DB::table('documents')->where('company_id', $id)->whereIn('type', array_keys($sides))->whereIn('status', ['posted', 'part_paid', 'paid'])
-            ->where('currency', '<>', $base)->where('issue_date', '<=', $asOf)->orderBy('issue_date')->orderBy('number')
-            ->get(['id', 'type', 'number', 'contact_id', 'currency', 'fx_rate', 'amount_due']);
-        $later = $this->takenOffAfter($id, $asOf, $docs->pluck('id')->all());
+        $docs = collect($this->open->documents($id, array_keys($sides), $asOf, [], $base))->sortBy(fn ($d) => [$d->issue_date, (string) $d->number])->values();
         foreach ($docs as $d) {
-            $due = Money::of((string) $d->amount_due, $d->currency)->plus(Money::of($later[$d->id] ?? '0', $d->currency));
-            if ($due->isZero()) {
-                continue;
-            }
+            $due = Money::of((string) $d->open, $d->currency);
             [$account, $sign] = $sides[$d->type];
             $items[] = ['kind' => $d->type, 'account_id' => $account, 'contact_id' => $d->contact_id, 'label' => $d->number ?? $d->type, 'document_id' => $d->id,
                 'currency' => $d->currency, 'amount' => $due->toDecimalString(), 'booked' => $due->convertTo($base, (string) $d->fx_rate)->toDecimalString(), 'sign' => $sign];
@@ -75,18 +69,9 @@ final class Revaluation
 
         // A foreign payment not yet applied to invoices or bills, nor refunded by the date: a customer's credit is held on
         // receivables (as a credit note is), an advance to a supplier on payables (as a supplier credit is), at the
-        // payment's own rate. Its applications count from its own date, as the documents' do (takenOffAfter).
-        $payments = DB::table('payments')->where(['company_id' => $id, 'status' => 'posted', 'kind' => 'payment'])->whereNotNull('contact_id')
-            ->where('currency', '<>', $base)->where('payment_date', '<=', $asOf)->orderBy('payment_date')
-            ->get(['id', 'direction', 'reference', 'contact_id', 'currency', 'fx_rate', 'amount', 'withholding']);
-        $applied = $payments->isEmpty() ? collect() : DB::table('payment_allocations')->where('company_id', $id)->whereIn('payment_id', $payments->pluck('id')->all())
-            ->groupBy('payment_id')->select('payment_id')->selectRaw('sum(amount)::text AS n')->pluck('n', 'payment_id');
-        $refunded = $payments->isEmpty() ? collect() : DB::table('payments')->where(['company_id' => $id, 'status' => 'posted'])->where('payment_date', '<=', $asOf)
-            ->whereIn('refunds_payment_id', $payments->pluck('id')->all())->groupBy('refunds_payment_id')
-            ->select('refunds_payment_id')->selectRaw('sum(amount)::text AS n')->pluck('n', 'refunds_payment_id');
-        foreach ($payments as $p) {
-            $left = Money::of((string) $p->amount, $p->currency)->plus(Money::of((string) $p->withholding, $p->currency))
-                ->minus(Money::of((string) ($applied[$p->id] ?? '0'), $p->currency))->minus(Money::of((string) ($refunded[$p->id] ?? '0'), $p->currency));
+        // payment's own rate. What it had applied and refunded is counted as at the date, as the documents' settlements are.
+        foreach ($this->open->payments($id, $asOf, null, $base) as $p) {
+            $left = Money::of((string) $p->open, $p->currency);
             if ($left->isZero() || $left->isNegative()) {
                 continue;
             }
@@ -215,36 +200,5 @@ final class Revaluation
 
             return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'cleared' => $left->toDecimalString(), 'currency' => $base];
         });
-    }
-
-    /** @param list<string> $ids @return array<string, string> per document, what payments and credits after the date took off */
-    private function takenOffAfter(string $company, string $asOf, array $ids): array
-    {
-        if ($ids === []) {
-            return [];
-        }
-        $out = [];
-        $add = function (string $doc, string $amount) use (&$out) {
-            $out[$doc] = (string) \Brick\Math\BigDecimal::of($out[$doc] ?? '0')->plus($amount);
-        };
-        foreach (DB::table('payment_allocations as pa')->join('payments as p', 'p.id', '=', 'pa.payment_id')
-            ->where(['pa.company_id' => $company, 'p.status' => 'posted'])->where('p.payment_date', '>', $asOf)->whereIn('pa.document_id', $ids)
-            ->groupBy('pa.document_id')->select('pa.document_id')->selectRaw('sum(pa.amount)::text AS n')->get() as $r) {
-            $add($r->document_id, $r->n);
-        }
-        foreach (['invoice_id', 'credit_note_id'] as $side) {
-            foreach (DB::table('credit_applications')->where('company_id', $company)->whereDate('created_at', '>', $asOf)->whereIn($side, $ids)
-                ->groupBy($side)->select($side)->selectRaw('sum(amount)::text AS n')->get() as $r) {
-                $add($r->{$side}, $r->n);
-            }
-            // 124: an application reversed after the date (its supplier credit voided) gave back what it took off.
-            foreach (DB::table('credit_application_reversals as r')->join('credit_applications as ca', 'ca.id', '=', 'r.application_id')
-                ->where('r.company_id', $company)->whereDate('r.reversed_at', '>', $asOf)->whereIn("ca.{$side}", $ids)
-                ->groupBy("ca.{$side}")->select("ca.{$side}")->selectRaw('(-sum(ca.amount))::text AS n')->get() as $r) {
-                $add($r->{$side}, $r->n);
-            }
-        }
-
-        return $out;
     }
 }
