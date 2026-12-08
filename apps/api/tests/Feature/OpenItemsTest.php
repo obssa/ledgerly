@@ -63,7 +63,10 @@ final class OpenItemsTest extends TestCase
         return (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => $key])->value('id');
     }
 
-    /** A line on a control account that is no open item (as old books may hold), written as the owner, as a fixture: a manual journal is refused there. */
+    /**
+     * A line on a control account that is no open item (as old books may hold), written as the owner, as a fixture. Not a
+     * manual journal: one of those on a control account names its customer and is an open item (140, JournalOpenItemsTest).
+     */
     private function ledgerLine(string $account, ?string $contact, string $date, string $amount): void
     {
         $this->owner()->transaction(function () use ($account, $contact, $date, $amount) {
