@@ -3,6 +3,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getPayOptions, getTransactionDraft } from "@/lib/data";
 import { field } from "@/lib/transactionDrafts";
 import { PayForm } from "./PayForm";
+import { CreditsAvailable } from "@/components/CreditsAvailable";
 
 export const metadata = { title: "Pay bills" };
 
@@ -18,6 +19,7 @@ export default async function PayBillsPage({ searchParams }: PageProps<"/payment
   const options = await getPayOptions(who);
   // The draft is for the supplier shown: choosing another starts a new payment.
   const draft = saved && field(saved.payload, "contact_id") === options.supplier?.id ? saved : null;
+  const owedKey = [...options.bills.map((b) => `${b.id}:${b.amount_due}`), ...(options.openItems?.owed ?? []).filter((o) => o.kind === "journal").map((o) => `${o.id}:${o.open}`)].join(",");
 
   return (
     <>
@@ -35,7 +37,10 @@ export default async function PayBillsPage({ searchParams }: PageProps<"/payment
           <button type="submit" className="btn">Show open bills</button>
         </form>
       </Card>
-      {options.supplier && <PayForm key={`${options.supplier.id}-${draft?.id ?? "new"}`} options={{ ...options, supplier: options.supplier }} draft={draft} />}
+      {/* 141: credits held with the supplier, used on the bills before any money is paid. */}
+      {options.supplier && options.openItems && !options.demo && <CreditsAvailable items={options.openItems} />}
+      {/* Keyed by what is owed too: after a credit is applied the list is drawn again with what is left. */}
+      {options.supplier && <PayForm key={`${options.supplier.id}-${draft?.id ?? "new"}-${owedKey}`} options={{ ...options, supplier: options.supplier }} draft={draft} />}
     </>
   );
 }

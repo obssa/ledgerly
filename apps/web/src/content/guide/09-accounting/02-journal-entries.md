@@ -119,7 +119,7 @@ payable** when it says whose account it belongs to.
 Each such line becomes an **open item** on that customer's or supplier's account. It is **not applied to an invoice or
 a bill by itself**: the invoices and bills stay open as they were. For example, a journal that debits Accounts payable
 for Sidama Growers by ETB 1,000,000.00 lowers what you owe them by that amount, and their bills still show as unpaid
-until the amount is applied to them.
+until the amount is applied to them (see [Use a credit](guide:accounting/journal-entries#use-a-credit)).
 
 Where the open item shows:
 
@@ -137,11 +137,45 @@ foreign balances.
 > settle the bills and invoices as they go. A journal on these accounts settles nothing by itself.
 
 Reversing the journal closes its open items, and editing it replaces them (a line that stays on the same account for
-the same name keeps its due date). An open item that has been applied to an invoice or a bill must be un-applied
-first; the message says so.
+the same name keeps its due date). An open item that has been applied to an invoice, a bill or a payment must be
+un-applied first; the message says so.
 
 A recurring journal and an imported journal cannot post to Accounts receivable or Accounts payable: enter such a
 journal by hand.
+
+## Use a credit
+
+An open item that lowers the balance (a debit on Accounts payable, a credit on Accounts receivable) is a **credit**:
+apply it to what that supplier is owed or that customer owes.
+
+1. Open the journal. Under its lines, the open item shows what of it is not applied, with an **Apply** button.
+2. Click **Apply**. **Pay bills** (or **Receive a payment**) opens for that supplier or customer, with the journal
+   listed under **Credits available**.
+3. Click **Apply** beside it, check the amounts and the **Date applied**, and click **Apply credit**.
+
+It can settle bills or invoices, and amounts owed by another journal. The full steps are in
+[Pay suppliers](guide:purchases/pay-suppliers#use-a-credit) and
+[Payments received](guide:sales/payments-received#use-a-credit).
+
+An open item that raises the balance (a credit on Accounts payable, a debit on Accounts receivable) is **owed**. It is
+listed with the bills in **Pay bills** and with the invoices in **Receive a payment**, to be paid like one, and credits
+can be applied to it. Its button on the journal's page is **Pay it** or **Receive payment**.
+
+Applying posts no entry: the journal already moved the balance. In a foreign currency the difference between the two
+rates is posted as an exchange gain or loss on the date applied.
+
+## Undo an application
+
+Under each open item, the journal's page lists what it is **Applied** to, or what is applied to it: the other record,
+the date and the amount. Click **Un-apply** beside one, check **Date un-applied** and click **Un-apply**. Both sides are
+open again for that amount, and nothing else changes.
+
+While any part of an open item is applied, the journal cannot be reversed or edited. Un-apply it first; then reverse or
+edit the journal as usual.
+
+Applying and un-applying is done by whoever records payments on that side: Owner, Admin and Accountant for suppliers;
+also Bookkeeper and Sales for customers. A journal's credit against an amount owed by another journal also needs a role
+that writes journals.
 
 ## Save a draft
 

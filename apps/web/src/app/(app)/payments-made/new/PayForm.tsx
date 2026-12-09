@@ -7,7 +7,8 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { PayOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { allocateOldestFirst, bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { itemLabel } from "@/lib/applications";
 import { payBills } from "../actions";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
@@ -25,7 +26,8 @@ const METHODS: Record<string, string> = {
 /**
  * A payment to the chosen supplier, allocated to their open bills (by due date with one click). What it settles is the
  * amount paid plus the tax withheld; the country pack's withholding rule is offered as a suggestion, worked out on the
- * price before VAT. Anything not allocated is an advance to the supplier. Save draft keeps it to finish later (E2);
+ * price before VAT. Anything not allocated is an advance to the supplier. An amount owed to the supplier by journal is
+ * paid like a bill (141). Save draft keeps it to finish later (E2);
  * `draft` opens one again with what was saved, and recording it posts the draft.
  */
 export function PayForm({ options, draft }: { options: PayOptions & { supplier: NonNullable<PayOptions["supplier"]> }; draft?: TransactionDraftDetail | null }) {
@@ -33,9 +35,13 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
   const today = todayIn();
   const kept = (n: string) => field(draft?.payload, n);
   // The supplier's currency, or that of their open bills (a supplier with no currency of their own may still owe in dollars).
-  const choices = paymentCurrencies(options.supplier.currency, options.bills, options.baseCurrency, options.currencies);
+  const owedByJournal = (options.openItems?.owed ?? []).filter((o) => o.kind === "journal");
+  const choices = paymentCurrencies(options.supplier.currency, [...options.bills, ...owedByJournal], options.baseCurrency, options.currencies);
   const [currency, setCurrency] = useState(choices.find((c) => c === kept("currency")) ?? choices[0] ?? options.baseCurrency);
   const bills = options.bills.filter((b) => b.currency === currency);
+  // 141: what is owed to the supplier by journal in this currency, listed after the bills and paid like one.
+  const journals = owedByJournal.filter((o) => o.currency === currency);
+  const owedCount = bills.length + journals.length;
   const advice = options.advice;
 
   const [amount, setAmount] = useState(groupAmount(kept("amount")));
@@ -56,7 +62,11 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
     const saved = new Map(rows(draft?.payload, "allocations").map((a) => [String(a.bill_id ?? ""), String(a.amount ?? "")]));
     return bills.map((b) => groupAmount(saved.get(b.id)));
   });
-  const totals = paymentTotals(amount, withholding, alloc);
+  const [itemAlloc, setItemAlloc] = useState<string[]>(() => {
+    const saved = new Map(rows(draft?.payload, "items").map((a) => [String(a.item_id ?? ""), String(a.amount ?? "")]));
+    return journals.map((j) => groupAmount(saved.get(j.id)));
+  });
+  const totals = paymentTotals(amount, withholding, [...alloc, ...itemAlloc]);
   const [keepAsCredit, setKeepAsCredit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Submitted by hand: the fields keep what was typed when a save is refused, and an empty Settle column is caught first.
@@ -65,10 +75,10 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
     e.preventDefault();
     const by = (e.nativeEvent as unknown as SubmitEvent).submitter;
     const keeping = by instanceof HTMLButtonElement && by.value === "draft";
-    const missing = keeping ? null : settleProblem(alloc, bills.length, keepAsCredit, "bill");
+    const missing = keeping ? null : settleProblem([...alloc, ...itemAlloc], owedCount, keepAsCredit, "bill");
     setProblem(missing);
     if (missing) {
-      e.currentTarget.querySelector<HTMLInputElement>('input[name^="alloc:"]')?.focus();
+      e.currentTarget.querySelector<HTMLInputElement>('input[name^="alloc:"], input[name^="item:"]')?.focus();
       return;
     }
     const data = formDataOf(e.currentTarget, by);
@@ -84,11 +94,22 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
   /** Pays every open bill by due date; with the suggested withholding, what leaves the bank is the rest. */
   const payAll = () => {
     const full = bills.map((b) => b.amount_due);
+    const fullItems = journals.map((j) => j.open);
     setAlloc(full);
+    setItemAlloc(fullItems);
     const wht = advice?.applies ? suggestedWithholding(advice, withholdingBasis(full, bills)) : "";
     setWithholding(wht);
-    const due = paymentTotals("0", "0", full).allocated;
+    const due = paymentTotals("0", "0", [...full, ...fullItems]).allocated;
     setAmount(paymentTotals(due, "0", [wht || "0"]).credit);   // what leaves the bank: the bills less the tax withheld
+  };
+  /** What the payment settles, over the bills and the journals' amounts together: the earliest due first. */
+  const spread = () => {
+    const [toBills, toJournals] = spreadOverOwed(totals.settles, [
+      bills.map((b) => ({ due: b.due_date ?? b.issue_date, open: b.amount_due })),
+      journals.map((j) => ({ due: j.due_date ?? j.date, open: j.open })),
+    ]);
+    setAlloc(toBills);
+    setItemAlloc(toJournals);
   };
 
   return (
@@ -103,14 +124,14 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
       {choices.length > 1 && (
         <div className="max-w-[240px]">
           <label className="field-label" htmlFor="currency_choice">Currency</label>
-          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAlloc(options.bills.filter((b) => b.currency === e.target.value).map(() => "")); }}>
+          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAlloc(options.bills.filter((b) => b.currency === e.target.value).map(() => "")); setItemAlloc(owedByJournal.filter((o) => o.currency === e.target.value).map(() => "")); }}>
             {choices.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
       )}
 
       <Card className="!p-2" label="Bills to pay">
-        {bills.length === 0 ? (
+        {owedCount === 0 ? (
           <p className="p-3 text-sm text-muted">No open bills in {currency}. A payment now is an advance to the supplier.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -131,18 +152,30 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
                     </td>
                   </tr>
                 ))}
+                {journals.map((j, i) => (
+                  <tr key={j.id} className={bad(`items.${i}`) ? "bg-bad-tint" : ""}>
+                    <td className="num font-semibold">{itemLabel(j)}</td>
+                    <td>{j.memo ?? "—"}</td>
+                    <td className={`num ${j.due_date !== null && j.due_date < today ? "font-semibold text-bad" : ""}`}><Dt v={j.due_date} /></td>
+                    <td className="num text-right">{formatAmount(j.open)}</td>
+                    <td className="text-right">
+                      <input aria-label={`Pay ${itemLabel(j)}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${problem ? "!border-bad" : ""}`} name={`item:${j.id}`}
+                        value={itemAlloc[i] ?? ""} onChange={(e) => setItemAlloc((a) => a.map((v, k) => (k === i ? e.target.value : v)))} />
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-2 pt-3 text-sm">
-          {bills.length > 0 && (
+          {owedCount > 0 && (
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn" onClick={payAll}>Pay all, with withholding</button>
-              <button type="button" className="btn" onClick={() => setAlloc(allocateOldestFirst(totals.settles, bills.map((b) => b.amount_due)))}>Spread the amount</button>
+              <button type="button" className="btn" onClick={spread}>Spread the amount</button>
             </div>
           )}
-          {bills.length > 0 && (
+          {owedCount > 0 && (
             <label className="flex items-center gap-2 text-[13px]">
               <input type="checkbox" name="keep_as_credit" className="size-4" checked={keepAsCredit} onChange={(e) => { setKeepAsCredit(e.target.checked); setProblem(null); }} />
               Pay no bill now: keep it all as an advance to the supplier

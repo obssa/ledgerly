@@ -37,7 +37,10 @@ class Payment extends Model
         return $this->belongsTo(Contact::class);
     }
 
-    /** What the payment brought (amount + tax withheld) and has not settled or refunded: a customer's credit or an advance. */
+    /**
+     * What the payment brought (amount + tax withheld) and has not settled or refunded: a customer's credit or an advance.
+     * What it paid of a journal's owed items (141) counts as settled, as the database's payment_unused() counts it.
+     */
     public function unallocated(): string
     {
         if ($this->status !== 'posted') {
@@ -45,8 +48,11 @@ class Payment extends Model
         }
         $allocated = (string) $this->allocations()->sum('amount');
         $refunded = (string) self::query()->where(['refunds_payment_id' => $this->getKey(), 'status' => 'posted'])->sum('amount');
+        $onItems = (string) \Illuminate\Support\Facades\DB::table('open_item_applications')
+            ->where(['company_id' => $this->company_id, 'payment_id' => $this->getKey()])->whereNull('reversed_at')->sum('amount');
 
         return \App\Domain\Ledger\Money::of((string) $this->amount, $this->currency)->plus(\App\Domain\Ledger\Money::of((string) $this->withholding, $this->currency))
-            ->minus(\App\Domain\Ledger\Money::of($allocated, $this->currency))->minus(\App\Domain\Ledger\Money::of($refunded, $this->currency))->toDecimalString();
+            ->minus(\App\Domain\Ledger\Money::of($allocated, $this->currency))->minus(\App\Domain\Ledger\Money::of($refunded, $this->currency))
+            ->minus(\App\Domain\Ledger\Money::of($onItems, $this->currency))->toDecimalString();
     }
 }

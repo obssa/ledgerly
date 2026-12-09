@@ -57,6 +57,8 @@ final class PaymentReceivedController extends Controller
         $payment->load(['contact:id,name', 'allocations.document:id,number,issue_date,total,amount_due,status']);
 
         return response()->json([...$payment->toArray(), 'unallocated' => $payment->unallocated(),
+            // 141: what it is applied to (invoices, amounts owed by journal), each with what un-applies it.
+            'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($payment),
             'can' => ['allocate' => (bool) app(\App\Domain\Tenancy\Support\CurrentCompany::class)->membership()?->can('payments.receive'),
                 'reverse' => (bool) app(\App\Domain\Tenancy\Support\CurrentCompany::class)->membership()?->can('payments.reverse'),
                 'refund' => (bool) app(\App\Domain\Tenancy\Support\CurrentCompany::class)->membership()?->can('payments.pay')]]);
@@ -94,7 +96,11 @@ final class PaymentReceivedController extends Controller
             'allocations' => ['nullable', 'array', 'max:200'],
             'allocations.*.invoice_id' => ['required', 'uuid', 'distinct'],
             'allocations.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
-        ], ['allocations.*.invoice_id.distinct' => 'Each invoice appears once.']);
+            // 141: amounts the customer owes by journal, paid like an invoice.
+            'items' => ['nullable', 'array', 'max:200'],
+            'items.*.item_id' => ['required', 'uuid', 'distinct'],
+            'items.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
+        ], ['allocations.*.invoice_id.distinct' => 'Each invoice appears once.', 'items.*.item_id.distinct' => 'Each journal item appears once.']);
 
         return response()->json($receive->handle($data, $request->user()->getKey()), 201);
     }

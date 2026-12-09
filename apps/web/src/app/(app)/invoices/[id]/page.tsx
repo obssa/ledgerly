@@ -11,6 +11,7 @@ import { parse } from "@/lib/decimal";
 import { invoiceRecipients } from "@/lib/invoice";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { ApplyCredit } from "./ApplyCredit";
+import { AppliedList } from "@/components/AppliedList";
 import { Reminders } from "./Reminders";
 import { RetentionPanel } from "./RetentionPanel";
 import { BadDebtPanel } from "./BadDebtPanel";
@@ -207,6 +208,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           <DocumentHistoryPanel history={history} timeZone={company.timezone || "Africa/Addis_Ababa"} auditHref={`/audit?subject_id=${encodeURIComponent(invoice.id)}`} />
           <AttachmentsPanel kind="invoice" documentId={invoice.id} flag={typeof attachment === "string" ? attachment : undefined} demo={invoice.demo} />
           <TagsPanel kind="invoice" id={invoice.id} demo={invoice.demo} />
+          {/* 141: what settles it (or what this credit note settles), each un-applied on its own. */}
+          <AppliedList applications={invoice.applications ?? []} canUnapply={invoice.can.apply && !invoice.demo} />
           {canApply && <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices} />}
           {canRefund && <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} />}
           <Card label="E-invoice">

@@ -37,6 +37,8 @@ final class InvoiceController extends Controller
 
         return response()->json([
             ...$invoice->toArray(),
+            // 141: the settlements standing on it (payments, credits, journals' open items), each with what un-applies it.
+            'applications' => $invoice->isPosted() ? app(\App\Domain\Receivables\Applications::class)->ofDocument($invoice) : [],
             // 120: what it is called on paper, as on its PDF: "Tax invoice" while the company is registered for VAT.
             'title' => \App\Domain\Sales\InvoicePdf::title($this->current->get(), $invoice),
             // 109: the term it is on, by name (a term turned off still reads back).

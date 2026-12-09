@@ -16,6 +16,7 @@ import type { PayablesReceivablesCheck, RealizedGains, UnrealizedGains, Transact
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { api } from "./api";
+import type { PartyOpenItems } from "./applications";
 import type { IssueGroup, IssueReport, IssueReportList, IssueStatusSummary } from "./issues";
 import { DEFAULT_DATE_PREFS, formatDate, formatDateTime, pickDateFormat, todayIn, type DatePrefs } from "@/lib/dates";
 import type { AsOfPreset, PeriodContext, RangePreset } from "./periods";
@@ -1267,7 +1268,7 @@ export async function getSupplierCredits(q: ListQuery = {}) {
 export async function getOpenBills(contactId: string, currency: string): Promise<Bill[]> {
   await connection();
   if (isDemoMode()) return [];
-  return (await withApi((ctx) => ledgerly.openBills(contactId, ctx))).data.filter((b) => b.currency === currency);
+  return (await withApi((ctx) => everyPage((cursor) => ledgerly.openBills(contactId, ctx, cursor)))).filter((b) => b.currency === currency);
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
@@ -1464,11 +1465,36 @@ export async function getInvoice(id: string): Promise<(InvoiceDetail & { demo: b
   }
 }
 
+/** Every page of a list the API pages by cursor (open invoices, open bills): all of them, not the first 50. */
+async function everyPage<T>(page: (cursor?: string) => Promise<{ data: T[]; next_cursor?: string | null }>): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | undefined;
+  for (let n = 0; n < 200; n++) {
+    const got = await page(cursor);
+    all.push(...got.data);
+    if (!got.next_cursor) break;
+    cursor = got.next_cursor;
+  }
+  return all;
+}
+
+/** 141: what the customer or supplier owes and the credits they hold; null when this member may not apply on that side. */
+async function partyOpenItems(side: "customer" | "supplier", id: string, ctx: Parameters<typeof ledgerly.customerOpenItems>[1]): Promise<PartyOpenItems | null> {
+  try {
+    return await (side === "customer" ? ledgerly.customerOpenItems(id, ctx) : ledgerly.supplierOpenItems(id, ctx));
+  } catch (error) {
+    if (error instanceof ApiError && [403, 404].includes(error.status)) return null;
+    throw error;
+  }
+}
+
 export interface ReceiveOptions {
   customers: { id: string; name: string }[];
   customer: { id: string; name: string; currency: string | null } | null;
-  /** The chosen customer's open invoices, oldest first. */
+  /** The chosen customer's open invoices, oldest first: every one of them. */
   invoices: Invoice[];
+  /** 141: the customer's credits (credit notes, payments not applied, credits by journal) and all they owe, journals' amounts too. */
+  openItems?: PartyOpenItems | null;
   accounts: (AccountLine & { currency: string | null })[];
   currencies: string[];
   baseCurrency: string;
@@ -1484,11 +1510,14 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
   return withApi(async (ctx) => {
     const [customers, accounts, currencies] = await Promise.all([ledgerly.customers({}, ctx), ledgerly.accounts(ctx), ledgerly.currencies(ctx)]);
     const customer = customers.data.find((c) => c.id === customerId) ?? null;
-    const invoices = customer ? (await ledgerly.openInvoices(customer.id, ctx)).data : [];
+    const [invoices, openItems] = customer
+      ? await Promise.all([everyPage((cursor) => ledgerly.openInvoices(customer.id, ctx, cursor)), partyOpenItems("customer", customer.id, ctx)])
+      : [[] as Invoice[], null];
     return {
       customers: customers.data.map((c) => ({ id: c.id, name: c.name })),
       customer: customer ? { id: customer.id, name: customer.name, currency: customer.currency } : null,
       invoices,
+      openItems,
       accounts: accounts.data
         .filter((a) => a.is_active && (a.system_key === "undeposited_funds" || ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")))
         .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
@@ -1503,8 +1532,10 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
 export interface PayOptions {
   suppliers: { id: string; name: string }[];
   supplier: { id: string; name: string; currency: string | null; tax_id: string | null } | null;
-  /** The chosen supplier's open bills, by due date. */
+  /** The chosen supplier's open bills, by due date: every one of them. */
   bills: Bill[];
+  /** 141: the credits held with the supplier (supplier credits, advances, credits by journal) and all that is owed, journals' amounts too. */
+  openItems?: PartyOpenItems | null;
   accounts: (AccountLine & { currency: string | null })[];
   currencies: string[];
   baseCurrency: string;
@@ -1521,13 +1552,14 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
   return withApi(async (ctx) => {
     const [suppliers, accounts, currencies] = await Promise.all([ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.currencies(ctx)]);
     const supplier = suppliers.data.find((s) => s.id === supplierId) ?? null;
-    const [bills, advice] = supplier
-      ? await Promise.all([ledgerly.openBills(supplier.id, ctx), ledgerly.withholdingAdvice(supplier.id, ctx)])
-      : [{ data: [] as Bill[] }, null];
+    const [bills, advice, openItems] = supplier
+      ? await Promise.all([everyPage((cursor) => ledgerly.openBills(supplier.id, ctx, cursor)), ledgerly.withholdingAdvice(supplier.id, ctx), partyOpenItems("supplier", supplier.id, ctx)])
+      : [[] as Bill[], null, null];
     return {
       suppliers: suppliers.data.map((s) => ({ id: s.id, name: s.name })),
       supplier: supplier ? { id: supplier.id, name: supplier.name, currency: supplier.currency, tax_id: supplier.tax_id } : null,
-      bills: bills.data,
+      bills,
+      openItems,
       accounts: accounts.data
         .filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
         .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
@@ -1650,7 +1682,7 @@ export async function getCreditNotes(q: ListQuery = {}): Promise<Paged<(Invoice 
 export async function getOpenInvoices(contactId: string, currency: string): Promise<Invoice[]> {
   await connection();
   if (isDemoMode()) return [];
-  return (await withApi((ctx) => ledgerly.openInvoices(contactId, ctx))).data.filter((i) => i.currency === currency);
+  return (await withApi((ctx) => everyPage((cursor) => ledgerly.openInvoices(contactId, ctx, cursor)))).filter((i) => i.currency === currency);
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */

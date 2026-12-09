@@ -43,6 +43,8 @@ final class BillController extends Controller
 
         return response()->json([
             ...$bill->toArray(),
+            // 141: the settlements standing on it (payments, credits, journals' open items), each with what un-applies it.
+            'applications' => $bill->isPosted() ? app(\App\Domain\Receivables\Applications::class)->ofDocument($bill) : [],
             // 109: the term it is on, by name (a term turned off still reads back).
             'payment_terms' => $bill->payment_terms_id ? \App\Domain\Sales\Models\PaymentTerm::query()->find($bill->payment_terms_id, ['id', 'name'])?->only(['id', 'name']) : null,
             // Why it cannot be corrected in place (a payment, goods received…); null when it can.

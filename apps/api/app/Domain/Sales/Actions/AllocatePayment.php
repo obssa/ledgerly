@@ -5,16 +5,12 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Actions;
 
 use App\Domain\Audit\AuditLogger;
-use App\Domain\Ledger\JournalDraft;
-use App\Domain\Ledger\JournalLineDraft;
-use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
-use App\Domain\Ledger\PostingService;
+use App\Domain\Receivables\ExchangeDifference;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Tenancy\Support\CurrentCompany;
-use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -32,19 +28,23 @@ final class AllocatePayment
 {
     public function __construct(
         private readonly CurrentCompany $current,
-        private readonly PostingService $posting,
+        private readonly ExchangeDifference $difference,
         private readonly AuditLogger $audit,
     ) {
     }
 
-    /** @param list<array{document_id: string, amount: string}> $requested */
-    public function handle(Payment $payment, array $requested, string $userId): Payment
+    /**
+     * @param list<array{document_id: string, amount: string}> $requested
+     * @param ?string $date the day it is applied (today when not given); never before the payment's date or a document's
+     */
+    public function handle(Payment $payment, array $requested, string $userId, ?string $date = null): Payment
     {
+        $date ??= $this->current->today();
         $company = $this->current->get();
         $settles = $payment->direction === 'in' ? 'invoice' : 'bill';
         $key = "{$settles}_id";
 
-        return DB::transaction(function () use ($payment, $requested, $userId, $company, $settles, $key) {
+        return DB::transaction(function () use ($payment, $requested, $userId, $company, $settles, $key, $date) {
             $payment = Payment::query()->lockForUpdate()->findOrFail($payment->getKey());
             if ($payment->status !== 'posted') {
                 throw ValidationException::withMessages(['allocations' => ['This payment is reversed: it settles nothing.']]);
@@ -57,6 +57,10 @@ final class AllocatePayment
             $total = Money::zero($currency);
             $errors = [];
             $rows = [];
+            // One allocation per payment and document (006): more of the same payment on a document it already settles
+            // part of is applied by un-applying that part first.
+            $already = DB::table('payment_allocations')->where(['company_id' => $company->getKey(), 'payment_id' => $payment->getKey()])
+                ->whereIn('document_id', array_column($requested, 'document_id'))->pluck('amount', 'document_id');
             foreach (array_values($requested) as $i => $r) {
                 $doc = $docs[$r['document_id']] ?? null;
                 $amount = Money::of($r['amount'], $currency);
@@ -64,6 +68,8 @@ final class AllocatePayment
                     $errors["allocations.{$i}.{$key}"] = ["Not an open {$settles} of this " . ($settles === 'bill' ? 'supplier.' : 'customer.')];
                 } elseif (! in_array($doc->status, ['posted', 'part_paid'], true) || $doc->currency !== $currency) {
                     $errors["allocations.{$i}.{$key}"] = ["{$doc->label()} is not open in {$currency}."];
+                } elseif (isset($already[$doc->getKey()])) {
+                    $errors["allocations.{$i}.{$key}"] = ["This payment already settles {$already[$doc->getKey()]} of {$doc->number}: un-apply that first, then apply the whole amount."];
                 } elseif (Money::of((string) $doc->amount_due, $currency)->minus($amount)->isNegative()) {
                     $errors["allocations.{$i}.amount"] = ["Only {$doc->amount_due} is still due on {$doc->number}."];
                 } else {
@@ -82,11 +88,11 @@ final class AllocatePayment
                 DB::table('payment_allocations')->insert([
                     'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'payment_id' => $payment->getKey(),
                     'document_id' => $row['doc']->getKey(), 'amount' => $row['amount']->toDecimalString(),
-                    // 139: applied today, never before the payment's date or the document's.
-                    'applied_on' => ApplicationDates::latest($this->current->today(), $payment->payment_date?->format('Y-m-d'), $row['doc']->issue_date?->format('Y-m-d')),
+                    // 139: applied on the day given (today), never before the payment's date or the document's.
+                    'applied_on' => ApplicationDates::latest($date, $payment->payment_date?->format('Y-m-d'), $row['doc']->issue_date?->format('Y-m-d')),
                 ]);
             }
-            $this->postExchangeDifference($payment, $rows, $userId);
+            $this->postExchangeDifference($payment, $rows, $userId, $date);
 
             $this->audit->record($company->getKey(), 'payment_allocated', 'payment', $payment->getKey(), null, [
                 'allocations' => array_map(fn (array $r) => [$settles => $r['doc']->number, 'amount' => $r['amount']->toDecimalString()], $rows),
@@ -97,46 +103,19 @@ final class AllocatePayment
     }
 
     /**
-     * The advance was booked at the payment's rate; the documents it now settles carry their own. Moves each allocation
-     * from the one rate to the other on the contact's account and books the gap. Nothing to do in the base currency.
+     * The advance was booked at the payment's rate; the documents it now settles carry their own. One entry moves each
+     * allocation from the one rate to the other on the contact's account and books the gap (ExchangeDifference: nothing
+     * in the base currency).
      *
      * @param list<array{doc: Document, amount: Money}> $rows
      */
-    private function postExchangeDifference(Payment $payment, array $rows, string $userId): void
+    private function postExchangeDifference(Payment $payment, array $rows, string $userId, string $date): void
     {
-        $company = $this->current->get();
-        $base = $company->base_currency;
-        $rows = array_filter($rows, fn (array $r) => (string) $r['doc']->fx_rate !== (string) $payment->fx_rate);
-        if ($payment->currency === $base || $rows === []) {
-            return;
-        }
-
-        $control = Account::system($payment->direction === 'in' ? 'accounts_receivable' : 'accounts_payable')->getKey();
-        $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($this->current->today()), $base, $payment->currency,
-            (string) $payment->fx_rate, 'Exchange difference on applying a payment', 'payment_allocation', $payment->getKey());
-        $atRate = fn (Money $m, string $rate): Money => $m->convertTo($base, $rate)->roundToCurrency();
-        foreach ($rows as $r) {
-            $atPayment = $atRate($r['amount'], (string) $payment->fx_rate);
-            $atDocument = $atRate($r['amount'], (string) $r['doc']->fx_rate);
-            if ($payment->direction === 'in') {
-                // Customer credit (a credit on receivable at the payment's rate) settles an invoice (a debit at its rate).
-                $draft->add(JournalLineDraft::debit($control, $atPayment, $r['amount'], 'Customer credit used', $payment->contact_id));
-                $draft->add(JournalLineDraft::credit($control, $atDocument, $r['amount'], "Invoice {$r['doc']->number} settled", $payment->contact_id));
-            } else {
-                // An advance (a debit on payable at the payment's rate) settles a bill (a credit at its rate).
-                $draft->add(JournalLineDraft::credit($control, $atPayment, $r['amount'], 'Advance used', $payment->contact_id));
-                $draft->add(JournalLineDraft::debit($control, $atDocument, $r['amount'], "Bill {$r['doc']->number} paid", $payment->contact_id));
-            }
-        }
-        $gap = $draft->totalDebit()->minus($draft->totalCredit());
-        if ($gap->isZero()) {
-            return;
-        }
-        $fx = Account::system('fx_gain_loss')->getKey();
-        $zero = Money::zero($payment->currency);
-        $draft->add($gap->isNegative()
-            ? JournalLineDraft::debit($fx, $gap->negated(), $zero, 'Exchange loss')
-            : JournalLineDraft::credit($fx, $gap, $zero, 'Exchange gain'));
-        $this->posting->post($draft, $userId);
+        $in = $payment->direction === 'in';
+        $this->difference->post($in ? 'receivable' : 'payable', (string) $payment->contact_id, $payment->currency,
+            array_map(fn (array $r) => ['amount' => $r['amount'], 'credit_rate' => (string) $payment->fx_rate, 'owed_rate' => (string) $r['doc']->fx_rate,
+                'credit_label' => $in ? 'Customer credit used' : 'Advance used',
+                'owed_label' => $in ? "Invoice {$r['doc']->number} settled" : "Bill {$r['doc']->number} paid"], $rows),
+            ApplicationDates::latest($date, $payment->payment_date?->format('Y-m-d')), (string) $payment->fx_rate, 'Exchange difference on applying a payment', 'payment_allocation', $payment->getKey(), $userId);
     }
 }

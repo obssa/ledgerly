@@ -9,6 +9,7 @@ import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { ApplyCredit } from "../../invoices/[id]/ApplyCredit";
+import { AppliedList } from "@/components/AppliedList";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { InvoiceActions } from "../../invoices/[id]/InvoiceActions";
 import { LandedCostPanel } from "./LandedCostPanel";
@@ -183,6 +184,8 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           <DocumentHistoryPanel history={history} timeZone={settings?.timezone || "Africa/Addis_Ababa"} auditHref={`/audit?subject_id=${encodeURIComponent(bill.id)}`} />
           <AttachmentsPanel kind="bill" documentId={bill.id} flag={typeof attachment === "string" ? attachment : undefined} demo={bill.demo} />
           <TagsPanel kind="bill" id={bill.id} demo={bill.demo} />
+          {/* 141: what settles it (or what this credit settles), each un-applied on its own. */}
+          <AppliedList applications={bill.applications ?? []} canUnapply={Boolean(bill.can.apply) && !bill.demo} />
           {canApply && <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills} bills />}
           {canRefund && <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={bill.contact.id} currency={bill.currency} left={bill.amount_due} creditId={bill.id} accounts={moneyAccounts} draft={refundDraft} />}
           <Card label="Pay to">

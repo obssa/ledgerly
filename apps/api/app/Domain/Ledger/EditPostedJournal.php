@@ -54,7 +54,7 @@ final class EditPostedJournal
             return 'An edit of this journal is waiting for approval: withdraw it, or wait for the decision.';
         }
         if (JournalItems::applied((string) $entry->company_id, (string) $entry->getKey())) {
-            return 'An open item of this journal is applied to an invoice or a bill: un-apply it first, then edit the journal.';
+            return 'An open item of this journal is applied: un-apply it first, then edit the journal.';
         }
 
         return null;

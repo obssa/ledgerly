@@ -44,9 +44,9 @@ final class PaymentAllocationTest extends TestCase
         $this->assertSame($ar, $this->balance('1200'), 'the receivable does not move: the money was already there');
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $payment, 'action' => 'payment_allocated'])->count());
 
-        // Nothing is left to allocate, and a reversal puts the invoice back.
+        // The payment already settles this invoice, so more of it is refused; a reversal puts the invoice back.
         $this->postJson("/api/v1/payments-received/{$payment}/allocate", ['allocations' => [['invoice_id' => $this->c['invoice'], 'amount' => '0.01']]], $this->h)
-            ->assertUnprocessable()->assertJsonValidationErrors('allocations');
+            ->assertUnprocessable()->assertJsonValidationErrors('allocations.0.invoice_id');
         $this->postJson("/api/v1/payments-received/{$payment}/reverse", ['date' => '2026-11-11', 'reason' => 'Cheque bounced'], $this->h)->assertOk();
         $this->getJson("/api/v1/invoices/{$this->c['invoice']}", $this->h)->assertJsonPath('amount_due', '1000.00');
         $this->postJson("/api/v1/payments-received/{$payment}/allocate", ['allocations' => [['invoice_id' => $this->c['invoice'], 'amount' => '1']]], $this->h)

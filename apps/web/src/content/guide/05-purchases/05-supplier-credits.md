@@ -108,6 +108,26 @@ Open the credit. If any of it is left, the right side shows what you can do with
 
 If the supplier has no other open bill, the panel says so and the credit waits for their next bill.
 
+### Use a credit
+
+A supplier credit with credit left is also listed under **Credits available** when you choose its supplier in
+**Purchases › Payments made › + Pay bills**. Click **Apply** beside it to spread it over several bills at once, the
+oldest first, or over an amount you owe the supplier by journal. See
+[Use a credit](guide:purchases/pay-suppliers#use-a-credit).
+
+### Undo an application
+
+A supplier credit taken off a bill can be put back without voiding the credit, while both stay posted.
+
+1. Open the supplier credit or the bill. Its **Applied** list shows each settlement: what it is with, the date and the
+   amount.
+2. Click **Un-apply** beside the one to undo, check **Date un-applied**, and click **Un-apply**.
+
+The bill owes that amount again and the credit has it as **Remaining credit** again. Neither document changes
+otherwise, and the credit can be applied again, to the same bill or another. This works for the application made when
+the credit was approved too. See [Undo an application](guide:purchases/pay-suppliers#undo-an-application) for the rules
+on dates and closed books.
+
 ### Take a refund
 
 When the supplier pays you the money back instead:
@@ -128,7 +148,7 @@ Not ready to record it yet? Click **Save draft** instead. It waits on the **Draf
 | --- | --- |
 | Record a supplier credit, edit its draft | Owner, Admin, Accountant, Bookkeeper, Purchasing. |
 | Approve it | Owner, Admin, Accountant, Approver. |
-| Apply credit to a bill | Owner, Admin, Accountant (whoever can pay suppliers). |
+| Apply credit to a bill, un-apply it | Owner, Admin, Accountant (whoever can pay suppliers). |
 | Record a refund received | Owner, Admin, Accountant, Bookkeeper, Sales (whoever can receive payments). |
 | Void a supplier credit, draft or posted | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
 

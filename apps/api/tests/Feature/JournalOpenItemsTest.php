@@ -234,8 +234,9 @@ final class JournalOpenItemsTest extends TestCase
     public function test_an_applied_item_stops_the_reversal_and_the_edit_until_it_is_unapplied(): void
     {
         $entry = $this->paidByJournal()->assertCreated()->json();
-        // 100.00 of it applied (what applying it to a bill will do): arranged as the owner.
-        $this->items()->update(['amount_open' => '200']);
+        // 100.00 of it applied to the supplier's bill (141).
+        $applied = $this->postJson('/api/v1/open-items/apply', ['credit' => ['type' => 'journal', 'id' => $this->items()->sole()->id], 'date' => '2026-11-15',
+            'targets' => [['type' => 'bill', 'id' => $this->c['posted_bill'], 'amount' => '100']]], $this->h)->assertOk()->json('applied.0');
 
         $refused = $this->postJson("/api/v1/journal-entries/{$entry['id']}/reverse", ['date' => '2026-11-20', 'reason' => 'Paid twice'], $this->h)->assertUnprocessable();
         $this->assertStringContainsString('un-apply it first', (string) $refused->json('message'));
@@ -249,7 +250,8 @@ final class JournalOpenItemsTest extends TestCase
         $this->assertSame(0, $this->owner()->table('journal_entries')->where(['company_id' => $this->c['company'], 'source_type' => 'reversal', 'source_id' => $entry['id']])->count());
 
         // Un-applied, it reverses.
-        $this->items()->update(['amount_open' => '300']);
+        $this->postJson('/api/v1/open-items/unapply', ['kind' => $applied['kind'], 'id' => $applied['id'], 'date' => '2026-11-18'], $this->h)->assertOk();
+        $this->assertSame('300.00', (string) $this->items()->sole()->amount_open);
         $this->postJson("/api/v1/journal-entries/{$entry['id']}/reverse", ['date' => '2026-11-20', 'reason' => 'Paid twice'], $this->h)->assertCreated();
         $this->assertSame('closed', $this->items()->sole()->status);
     }
