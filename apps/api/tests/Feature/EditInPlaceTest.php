@@ -30,7 +30,8 @@ final class EditInPlaceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
+        // No sandbox connector: an invoice registered with the tax authority is not edited, and these tests edit one.
+        config(['einvoicing.force_sandbox' => false, 'queue.default' => 'sync']);
         $this->c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
         $this->h = ['X-Company-Id' => $this->c['company']];
     }
@@ -124,6 +125,7 @@ final class EditInPlaceTest extends TestCase
 
         // To tick on a bank statement: the line that stands, not the two that cancel.
         $lineOf = fn (string $entry) => (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $entry, 'account_id' => $this->c['bank']])->value('id');
+        $this->deleteJson("/api/v1/reconciliations/{$this->c['reconciliation']}", ['reason' => 'Starting again to a later date'], $this->h)->assertSuccessful();   // the fixture's draft
         $toTick = collect($this->postJson("/api/v1/bank-accounts/{$this->c['bank']}/reconciliations", ['statement_date' => '2026-11-30', 'ending_balance' => '0'], $this->h)
             ->assertCreated()->json('lines'))->pluck('journal_line_id');
         $this->assertTrue($toTick->contains($lineOf($t->new)));
