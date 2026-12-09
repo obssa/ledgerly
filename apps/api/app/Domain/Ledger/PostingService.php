@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
 
 /**
  * The ONLY code path that writes to journal_entries / journal_lines.
- * Modules (sales, purchases, banking, inventory) build a JournalDraft and hand it here.
+ * Modules (sales, purchases, banking, inventory) build a JournalDraft and hand it here: post() for a new entry,
+ * reverse() for a reversal that is meant to be seen, replace() for an edit (the entry is replaced in place, 142).
  *
  * Locks, always in this order so two postings can never deadlock:
  *   1. the company's period, SHARED: many postings run side by side; closing a period takes it
@@ -30,88 +31,16 @@ final class PostingService
         $draft->assertBalanced();
 
         return DB::transaction(function () use ($draft, $userId) {
-            DB::select('select pg_advisory_xact_lock_shared(ledger_period_lock_key(?::uuid))', [$draft->companyId]);
-
-            // Read after the lock: a close that was in flight has committed by now. The database checks the
-            // same rule (and the subscription and company state) in its own trigger.
-            $closedUntil = DB::table('companies')->where('id', $draft->companyId)->value('books_closed_until');
-            $date = $draft->date->format('Y-m-d');
-
-            if ($closedUntil !== null && $date <= $closedUntil) {
-                throw PeriodLocked::until($closedUntil, $date);
-            }
-
-            $this->assertAccountsUsable($draft);
-            $this->assertForeignAmounts($draft);
-            // A reconciled period is locked per account (028): the database refuses it too; this says it plainly.
-            $accountIds = array_values(array_unique(array_map(fn (JournalLineDraft $l) => $l->accountId, $draft->lines())));
-            $reconciled = DB::table('reconciliations as r')->join('accounts as a', 'a.id', '=', 'r.account_id')
-                ->where(['r.company_id' => $draft->companyId, 'r.status' => 'completed'])->whereIn('r.account_id', $accountIds)
-                ->where('r.statement_date', '>=', $date)->orderByDesc('r.statement_date')->first(['a.code', 'a.name', 'r.statement_date']);
-            if ($reconciled !== null) {
-                throw new LedgerException("{$reconciled->code} {$reconciled->name} is reconciled through {$reconciled->statement_date}: date the entry after that, or undo the reconciliation.");
-            }
-            // A filed tax return locks its period for that tax's accounts (039): the database refuses it too.
-            $kinds = DB::table('accounts')->whereIn('id', $accountIds)
-                ->whereIn('system_key', ['vat_payable', 'vat_receivable', 'withholding_payable', 'withholding_receivable'])->pluck('system_key')
-                ->map(fn (string $key) => str_starts_with($key, 'vat_') ? 'vat' : 'withholding')->unique()->values()->all();
-            $filed = $kinds === [] ? null : DB::table('tax_returns')->where('company_id', $draft->companyId)->whereIn('kind', $kinds)
-                ->where('period_start', '<=', $date)->where('period_end', '>=', $date)->first(['kind', 'period_start', 'period_end', 'filed_on']);
-            if ($filed !== null) {
-                $what = $filed->kind === 'vat' ? 'VAT' : 'withholding tax';
-                throw new LedgerException("The {$what} return for {$filed->period_start} to {$filed->period_end} was filed on {$filed->filed_on}: date this after the period, or correct it in a later return.");
-            }
-
-            $this->assertGrantBudgets($draft);
-
-            $entryId = (string) Str::uuid7(); // time-ordered: new rows land together in the index
-            $number = $this->nextNumber($draft->companyId, 'journal');
-
-            DB::table('journal_entries')->insert([
-                'id' => $entryId,
-                'company_id' => $draft->companyId,
-                'number' => $number,
-                'entry_date' => $date,
-                'memo' => $draft->memo,
-                'source_type' => $draft->sourceType,
-                'source_id' => $draft->sourceId,
-                'reference' => $draft->reference,
-                'currency' => $draft->currency,
-                'fx_rate' => $draft->fxRate,
-                'posted_by' => $userId,
-            ]);
-
-            $rows = [];
-            foreach ($draft->lines() as $i => $line) {
-                $rows[] = [
-                    'id' => (string) Str::uuid7(),
-                    'company_id' => $draft->companyId,
-                    'journal_entry_id' => $entryId,
-                    'line_no' => $i + 1,
-                    'account_id' => $line->accountId,
-                    'description' => $line->description,
-                    'debit' => $line->debit->toDecimalString(),
-                    'credit' => $line->credit->toDecimalString(),
-                    'amount_txn' => $line->amountTxn->toDecimalString(),
-                    'contact_id' => $line->contactId,
-                    'location_id' => $line->dimensions['location_id'] ?? null,
-                    'class_id' => $line->dimensions['class_id'] ?? null,
-                    'project_id' => $line->dimensions['project_id'] ?? null,
-                ];
-            }
-            DB::table('journal_lines')->insert($rows); // one statement: the balances trigger runs once per entry
-            // 140: a manual journal's line on accounts receivable or payable is an open item of the name on it, written
-            // with the line (the database refuses one without the other at commit).
-            $openItems = JournalItems::record($draft, $entryId, $rows, $userId);
+            $written = $this->write($draft, $userId);
 
             DB::table('outbox_events')->insert([
                 'company_id' => $draft->companyId,
                 'event_type' => 'journal_entry.posted',
                 'aggregate_type' => 'journal_entry',
-                'aggregate_id' => $entryId,
+                'aggregate_id' => $written['id'],
                 'payload' => json_encode([
-                    'number' => $number,
-                    'date' => $date,
+                    'number' => $written['number'],
+                    'date' => $written['date'],
                     'source_type' => $draft->sourceType,
                     'source_id' => $draft->sourceId,
                     'total' => $draft->totalDebit()->toDecimalString(),
@@ -125,12 +54,105 @@ final class PostingService
                 'actor_type' => $userId ? 'user' : 'system',
                 'action' => 'posted',
                 'subject_type' => 'journal_entry',
-                'subject_id' => $entryId,
-                'after' => json_encode(['number' => $number, 'memo' => $draft->memo, ...($openItems !== [] ? ['open_items' => $openItems] : [])], JSON_THROW_ON_ERROR),
+                'subject_id' => $written['id'],
+                'after' => json_encode(['number' => $written['number'], 'memo' => $draft->memo, ...($written['open_items'] !== [] ? ['open_items' => $written['open_items']] : [])], JSON_THROW_ON_ERROR),
             ]);
 
-            return JournalEntry::query()->with('lines')->where('company_id', $draft->companyId)->findOrFail($entryId);
+            return JournalEntry::query()->with('lines')->where('company_id', $draft->companyId)->findOrFail($written['id']);
         });
+    }
+
+    /**
+     * Writes one entry and its lines: the checks every entry passes (the period, the accounts, a reconciled account, a
+     * filed tax return, foreign amounts, grant budgets), then the rows. Shared by post() and replace(); the caller is
+     * inside a transaction.
+     *
+     * $number: null takes the next entry number (after every check, so a refused entry uses none); an edit passes the
+     * number of the entry it replaces. $status and $replacesId are what an edit writes (schema 142): the entry that
+     * cancels the old one is written 'replaced', the one in its place names the old one.
+     *
+     * @return array{id: string, number: int, date: string, open_items: list<array<string, mixed>>}
+     */
+    private function write(JournalDraft $draft, ?string $userId, ?int $number = null, string $status = 'posted', ?string $replacesId = null): array
+    {
+        $draft->assertBalanced();
+        DB::select('select pg_advisory_xact_lock_shared(ledger_period_lock_key(?::uuid))', [$draft->companyId]);
+
+        // Read after the lock: a close that was in flight has committed by now. The database checks the
+        // same rule (and the subscription and company state) in its own trigger.
+        $closedUntil = DB::table('companies')->where('id', $draft->companyId)->value('books_closed_until');
+        $date = $draft->date->format('Y-m-d');
+
+        if ($closedUntil !== null && $date <= $closedUntil) {
+            throw PeriodLocked::until($closedUntil, $date);
+        }
+
+        $this->assertAccountsUsable($draft);
+        $this->assertForeignAmounts($draft);
+        // A reconciled period is locked per account (028): the database refuses it too; this says it plainly.
+        $accountIds = array_values(array_unique(array_map(fn (JournalLineDraft $l) => $l->accountId, $draft->lines())));
+        $reconciled = DB::table('reconciliations as r')->join('accounts as a', 'a.id', '=', 'r.account_id')
+            ->where(['r.company_id' => $draft->companyId, 'r.status' => 'completed'])->whereIn('r.account_id', $accountIds)
+            ->where('r.statement_date', '>=', $date)->orderByDesc('r.statement_date')->first(['a.code', 'a.name', 'r.statement_date']);
+        if ($reconciled !== null) {
+            throw new LedgerException("{$reconciled->code} {$reconciled->name} is reconciled through {$reconciled->statement_date}: date the entry after that, or undo the reconciliation.");
+        }
+        // A filed tax return locks its period for that tax's accounts (039): the database refuses it too.
+        $kinds = DB::table('accounts')->whereIn('id', $accountIds)
+            ->whereIn('system_key', ['vat_payable', 'vat_receivable', 'withholding_payable', 'withholding_receivable'])->pluck('system_key')
+            ->map(fn (string $key) => str_starts_with($key, 'vat_') ? 'vat' : 'withholding')->unique()->values()->all();
+        $filed = $kinds === [] ? null : DB::table('tax_returns')->where('company_id', $draft->companyId)->whereIn('kind', $kinds)
+            ->where('period_start', '<=', $date)->where('period_end', '>=', $date)->first(['kind', 'period_start', 'period_end', 'filed_on']);
+        if ($filed !== null) {
+            $what = $filed->kind === 'vat' ? 'VAT' : 'withholding tax';
+            throw new LedgerException("The {$what} return for {$filed->period_start} to {$filed->period_end} was filed on {$filed->filed_on}: date this after the period, or correct it in a later return.");
+        }
+
+        $this->assertGrantBudgets($draft);
+
+        $entryId = (string) Str::uuid7(); // time-ordered: new rows land together in the index
+        $number ??= $this->nextNumber($draft->companyId, 'journal');
+
+        DB::table('journal_entries')->insert([
+            'id' => $entryId,
+            'company_id' => $draft->companyId,
+            'number' => $number,
+            'entry_date' => $date,
+            'memo' => $draft->memo,
+            'source_type' => $draft->sourceType,
+            'source_id' => $draft->sourceId,
+            'reference' => $draft->reference,
+            'currency' => $draft->currency,
+            'fx_rate' => $draft->fxRate,
+            'status' => $status,
+            'replaces_id' => $replacesId,
+            'posted_by' => $userId,
+        ]);
+
+        $rows = [];
+        foreach ($draft->lines() as $i => $line) {
+            $rows[] = [
+                'id' => (string) Str::uuid7(),
+                'company_id' => $draft->companyId,
+                'journal_entry_id' => $entryId,
+                'line_no' => $i + 1,
+                'account_id' => $line->accountId,
+                'description' => $line->description,
+                'debit' => $line->debit->toDecimalString(),
+                'credit' => $line->credit->toDecimalString(),
+                'amount_txn' => $line->amountTxn->toDecimalString(),
+                'contact_id' => $line->contactId,
+                'location_id' => $line->dimensions['location_id'] ?? null,
+                'class_id' => $line->dimensions['class_id'] ?? null,
+                'project_id' => $line->dimensions['project_id'] ?? null,
+            ];
+        }
+        DB::table('journal_lines')->insert($rows); // one statement: the balances trigger runs once per entry
+        // 140: a manual journal's line on accounts receivable or payable is an open item of the name on it, written
+        // with the line (the database refuses one without the other at commit).
+        $openItems = JournalItems::record($draft, $entryId, $rows, $userId);
+
+        return ['id' => $entryId, 'number' => $number, 'date' => $date, 'open_items' => $openItems];
     }
 
     /**
@@ -148,47 +170,136 @@ final class PostingService
             $label = EntryNumbers::labelOf((string) $entry->company_id, (string) $entry->getKey(), $entry->number);
 
             if ($entry->status !== 'posted') {
-                throw new LedgerException("Journal {$label} is already reversed.");
+                throw new LedgerException($entry->status === 'replaced'
+                    ? "Journal {$label} was edited since: open it again and reverse it as it stands now."
+                    : "Journal {$label} is already reversed.");
             }
             $afterwards = $laterEvent && $date->format('Y-m-d') > substr((string) $entry->entry_date, 0, 10);
-            // A reconciled entry is part of a statement the books agreed with (028): undo the reconciliation first.
-            if (! $afterwards && DB::table('reconciliation_lines as rl')
-                ->join('reconciliations as r', fn ($j) => $j->on('r.company_id', '=', 'rl.company_id')->on('r.id', '=', 'rl.reconciliation_id'))
-                ->where(['rl.company_id' => $entry->company_id, 'r.status' => 'completed'])->whereIn('rl.journal_line_id', $entry->lines->pluck('id')->all())->exists()) {
-                throw new LedgerException("Journal {$label} is in a completed bank reconciliation: undo the reconciliation first.");
-            }
-            // A bank statement line explained by this entry would be left pointing at money that never moved (027).
-            if (! $afterwards && DB::table('bank_transactions')->where('company_id', $entry->company_id)->whereIn('journal_line_id', $entry->lines->pluck('id')->all())->exists()) {
-                throw new LedgerException("Journal {$label} is matched to a bank statement line: undo the match on the statement first.");
+            if (! $afterwards) {
+                $this->assertNotOnStatement($entry, $label);
             }
 
             // An open item of this journal that is applied would be left settling something with nothing behind it (140).
             JournalItems::assertNotApplied((string) $entry->company_id, (string) $entry->getKey(), $label);
 
-            $baseCurrency = DB::table('companies')->where('id', $entry->company_id)->value('base_currency');
-            $reversal = new JournalDraft(
-                $entry->company_id, $date, $baseCurrency, $entry->currency, (string) $entry->fx_rate,
-                "Reversal of {$label}" . ($entry->memo ? ": {$entry->memo}" : ''), 'reversal', $entry->id,
-            );
-
-            // Swap every side; amount_txn flips sign with it.
-            foreach ($entry->lines as $line) {
-                $debit = Money::of($line->debit, $baseCurrency);
-                $txn = Money::of($line->amount_txn, $entry->currency)->negated();
-                $dimensions = array_filter(['location_id' => $line->location_id, 'class_id' => $line->class_id, 'project_id' => $line->project_id]);
-
-                $reversal->add($debit->isZero()
-                    ? JournalLineDraft::debit($line->account_id, Money::of($line->credit, $baseCurrency), $txn, $line->description, $line->contact_id, $dimensions)
-                    : JournalLineDraft::credit($line->account_id, $debit, $txn->negated(), $line->description, $line->contact_id, $dimensions));
-            }
-
-            $posted = $this->post($reversal, $userId);
+            $posted = $this->post($this->mirrorOf($entry, $date, $label), $userId);
             DB::table('journal_entries')->where(['company_id' => $entry->company_id, 'id' => $entry->id])->update(['status' => 'reversed']);
             // The mirrored lines make no open items: the journal's own close on the reversal's date (140).
             JournalItems::close((string) $entry->company_id, (string) $entry->getKey(), $date->format('Y-m-d'));
 
             return $posted;
         });
+    }
+
+    /**
+     * An edit (schema 142): the entry is replaced in place, and nothing shows as a reversal. Underneath the books stay
+     * append-only, three rows under the one entry number:
+     *
+     *   the old entry    marked 'replaced', its lines untouched
+     *   its mirror       cancels it on its own date, written 'replaced' (source 'reversal' of the old entry)
+     *   the successor    $draft, 'posted', naming the old entry; this is the entry that stands
+     *
+     * The old entry and its mirror come to nothing on one date, so every total is what the successor alone makes it;
+     * lists leave out 'replaced' (Standing). Both writes pass every check a posting passes, each on its own date, and
+     * what stops a reversal stops an edit: a completed reconciliation, a matched statement line, an applied open item.
+     * No entry number is taken. The caller records the edit once (who, why, what changed, the three ids): no "posted"
+     * audit rows are written here. One outbox event, journal_entry.replaced, for the successor.
+     *
+     * Reverse, void, a bounced cheque, the year-end and revaluation keep using reverse(): those are meant to be seen.
+     */
+    public function replace(string $oldEntryId, JournalDraft $draft, ?string $userId = null): Replacement
+    {
+        $draft->assertBalanced();
+
+        return DB::transaction(function () use ($oldEntryId, $draft, $userId) {
+            $entry = JournalEntry::query()->with('lines')->lockForUpdate()->findOrFail($oldEntryId);
+            $label = EntryNumbers::labelOf((string) $entry->company_id, (string) $entry->getKey(), $entry->number);
+
+            if ((string) $entry->company_id !== $draft->companyId) {
+                throw new LedgerException('An entry is edited within its own company.');
+            }
+            if ($entry->status !== 'posted') {
+                throw new LedgerException("Journal {$label} was reversed or edited meanwhile: open it again.");
+            }
+            if ($entry->source_type === 'reversal' || $entry->source_type !== $draft->sourceType) {
+                throw new LedgerException("Journal {$label} is edited as what it is: a reversal is not edited, and an entry keeps its kind.");
+            }
+            $this->assertNotOnStatement($entry, $label);
+            // An open item of this journal that is applied would be left settling something with nothing behind it (140).
+            JournalItems::assertNotApplied((string) $entry->company_id, (string) $entry->getKey(), $label);
+
+            $on = new \DateTimeImmutable(substr((string) $entry->entry_date, 0, 10));
+            $number = (int) $entry->number;
+            // The old entry first: the database takes its mirror and its successor only once it is replaced.
+            DB::table('journal_entries')->where(['company_id' => $entry->company_id, 'id' => $entry->id])->update(['status' => 'replaced']);
+            $mirror = $this->write($this->mirrorOf($entry, $on, $label), $userId, $number, 'replaced');
+            // The mirrored lines make no open items: the old entry's own close on its date, so they are open on no day (140).
+            JournalItems::close((string) $entry->company_id, (string) $entry->getKey(), $on->format('Y-m-d'));
+            $written = $this->write($draft, $userId, $number, 'posted', (string) $entry->getKey());
+
+            DB::table('outbox_events')->insert([
+                'company_id' => $draft->companyId,
+                'event_type' => 'journal_entry.replaced',
+                'aggregate_type' => 'journal_entry',
+                'aggregate_id' => $written['id'],
+                'payload' => json_encode([
+                    'number' => $number,
+                    'date' => $written['date'],
+                    'source_type' => $draft->sourceType,
+                    'source_id' => $draft->sourceId,
+                    'total' => $draft->totalDebit()->toDecimalString(),
+                    'currency' => $draft->baseCurrency,
+                    'replaced_entry_id' => (string) $entry->getKey(),
+                    'mirror_entry_id' => $mirror['id'],
+                ], JSON_THROW_ON_ERROR),
+            ]);
+
+            return new Replacement(
+                JournalEntry::query()->with('lines')->where('company_id', $draft->companyId)->findOrFail($written['id']),
+                (string) $entry->getKey(), $mirror['id'], $written['open_items'],
+            );
+        });
+    }
+
+    /**
+     * What stops an entry being cancelled as if it never happened: it is part of a completed reconciliation (028), or a
+     * bank statement line is explained by it (027).
+     */
+    private function assertNotOnStatement(JournalEntry $entry, string $label): void
+    {
+        $lineIds = $entry->lines->pluck('id')->all();
+        // A reconciled entry is part of a statement the books agreed with (028): undo the reconciliation first.
+        if (DB::table('reconciliation_lines as rl')
+            ->join('reconciliations as r', fn ($j) => $j->on('r.company_id', '=', 'rl.company_id')->on('r.id', '=', 'rl.reconciliation_id'))
+            ->where(['rl.company_id' => $entry->company_id, 'r.status' => 'completed'])->whereIn('rl.journal_line_id', $lineIds)->exists()) {
+            throw new LedgerException("Journal {$label} is in a completed bank reconciliation: undo the reconciliation first.");
+        }
+        // A bank statement line explained by this entry would be left pointing at money that never moved (027).
+        if (DB::table('bank_transactions')->where('company_id', $entry->company_id)->whereIn('journal_line_id', $lineIds)->exists()) {
+            throw new LedgerException("Journal {$label} is matched to a bank statement line: undo the match on the statement first.");
+        }
+    }
+
+    /** The entry that cancels $entry on $date: every line with its side swapped (amount_txn flips sign with it), same name and dimensions. */
+    private function mirrorOf(JournalEntry $entry, \DateTimeImmutable $date, string $label): JournalDraft
+    {
+        $baseCurrency = DB::table('companies')->where('id', $entry->company_id)->value('base_currency');
+        $reversal = new JournalDraft(
+            $entry->company_id, $date, $baseCurrency, $entry->currency, (string) $entry->fx_rate,
+            "Reversal of {$label}" . ($entry->memo ? ": {$entry->memo}" : ''), 'reversal', $entry->id,
+        );
+
+        foreach ($entry->lines as $line) {
+            $debit = Money::of($line->debit, $baseCurrency);
+            $txn = Money::of($line->amount_txn, $entry->currency)->negated();
+            $dimensions = array_filter(['location_id' => $line->location_id, 'class_id' => $line->class_id, 'project_id' => $line->project_id]);
+
+            $reversal->add($debit->isZero()
+                ? JournalLineDraft::debit($line->account_id, Money::of($line->credit, $baseCurrency), $txn, $line->description, $line->contact_id, $dimensions)
+                : JournalLineDraft::credit($line->account_id, $debit, $txn->negated(), $line->description, $line->contact_id, $dimensions));
+        }
+
+        return $reversal;
     }
 
     /** 093: a restricted grant with a budget is spent only on its budget lines; the database refuses it too. */

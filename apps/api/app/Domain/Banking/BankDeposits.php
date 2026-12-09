@@ -28,8 +28,8 @@ use Illuminate\Validation\ValidationException;
  *
  *   make:  the entry is posted (Dr the account, Dr cash back, Cr undeposited funds per payment, Cr each other line's
  *          account), then the deposit and its lines that name it.
- *   edit:  the deposit as it stood is kept; its entry is reversed on its own date, and the corrected deposit is posted as
- *          the next version under the same number, with the reason.
+ *   edit:  the deposit as it stood is kept; its entry is replaced in place (kept, and cancelled on its own date, neither
+ *          shown as a reversal: 142), and the corrected deposit is the next version under the same number, with the reason.
  *   void:  its entry is reversed on its own date; its payments wait to be deposited again.
  *
  * In the company's own currency. Closed books are reopened for an edit or a void by an admin only, and closed again; both
@@ -136,20 +136,25 @@ final class BankDeposits
                 }
                 $this->reopen($reopen, $closedUntil, "To edit deposit {$replaces->number}: {$reason}", $userId);
                 $before = $this->snapshot($replaces);
-                $this->posting->reverse($replaces->journal_entry_id, new DateTimeImmutable((string) $replaces->deposit_date), $userId);
-                DB::table('bank_deposits')->where('id', $replaces->getKey())->update(['status' => 'replaced']);
             }
 
             $depositId = (string) Str::uuid7();
             $number = $replaces?->number ?? $this->posting->nextNumber($company->getKey(), 'bank_deposit');
             $memo = $data['memo'] ?? null;
-            $entry = $this->posting->post($this->builder->deposit(
+            $draft = $this->builder->deposit(
                 $company->getKey(), new DateTimeImmutable($data['date']), $depositId, $bank->getKey(),
                 array_map(fn (array $l) => ['account_id' => $l['account_id'], 'amount' => $l['amount'], 'description' => $l['entry_description'],
                     'contact_id' => $l['contact_id'], 'dimensions' => $l['dimensions']], $lines),
                 $cashBackAccount?->getKey(), $cashBack, 'Deposit ' . $number . ($memo ? ': ' . Str::limit(str_replace("\n", ' ', $memo), 200) : ''),
                 $data['cash_back_memo'] ?? null,
-            ), $userId);
+            );
+            // An edit: the corrected entry takes the place of the old version's entry, under its entry number; that one
+            // is kept, replaced, and the old version of the deposit with it.
+            $replacement = $replaces === null ? null : $this->posting->replace((string) $replaces->journal_entry_id, $draft, $userId);
+            if ($replaces !== null) {
+                DB::table('bank_deposits')->where('id', $replaces->getKey())->update(['status' => 'replaced']);
+            }
+            $entry = $replacement?->entry ?? $this->posting->post($draft, $userId);
 
             DB::table('bank_deposits')->insert([
                 'id' => $depositId, 'company_id' => $company->getKey(), 'number' => $number,
@@ -174,7 +179,7 @@ final class BankDeposits
 
             $after = $this->snapshot(BankDeposit::query()->with('lines')->findOrFail($depositId));
             $this->audit->record($company->getKey(), $replaces === null ? 'deposit_made' : 'deposit_edited', 'bank_deposit', $depositId,
-                $before, [...$after, 'journal_entry' => $entry->number], $reason, $userId);
+                $before, [...$after, 'journal_entry' => $entry->number, ...($replacement?->ids() ?? [])], $reason, $userId);
             $this->relock($reopen, $closedUntil, $replaces === null ? null : "After editing deposit {$replaces->number}", $userId);
 
             return $depositId;

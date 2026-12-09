@@ -20,11 +20,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Edits a posted invoice or credit note without losing anything:
+ * Edits a posted invoice, credit note or bill in place, without losing anything (142):
  *
  *   1. the document as it stands is saved to document_versions (version 1, 2, 3 ...)
- *   2. its journal entry is reversed, never edited or deleted
- *   3. the corrected document is posted as a new journal entry
+ *   2. its journal entry is kept, marked replaced, and cancelled on its own date by an entry kept with it; neither
+ *      shows in any list, ledger, statement or report, and nothing shows as a reversal
+ *   3. the corrected document's entry stands in its place, under the same entry number
  *   4. an audit record stores who, when, why, every changed field and the three entry ids
  *
  * All in one transaction. While the fiscal year is open, anyone with `transactions.edit` may edit.
@@ -156,14 +157,13 @@ final class EditPostedInvoice
                 'edited_by' => $userId,
             ]);
 
-            // 2. Reverse the original entry on its own date.
+            // 2. The original entry is replaced below, once the corrected one is built: cancelled on its own date.
             $oldEntryId = $invoice->journal_entry_id;
-            $reversal = $this->posting->reverse($oldEntryId, DateTimeImmutable::createFromInterface($invoice->issue_date), $userId);
             // Its goods go back as they left (or leave as they came), then move again for the lines as edited (025).
             $stock = app(\App\Domain\Inventory\DocumentStock::class);
             $stock->onVoid($invoice, $company, DateTimeImmutable::createFromInterface($invoice->issue_date), $userId, editing: true);
 
-            // 3. Apply the corrected lines and post the corrected entry.
+            // 3. Apply the corrected lines and put the corrected entry in the place of the original.
             SaveInvoiceDraft::writeLines($invoice, $calc['lines']);
             $invoice->fill($calc['header']);
             if ($invoice->type === 'bill') {
@@ -172,7 +172,8 @@ final class EditPostedInvoice
             $invoice->setRelation('lines', $invoice->lines()->get());
             $draft = $this->approver->journalDraftFor($invoice);
             $stock->onPosting($invoice, $draft, $company, $userId);
-            $corrected = $this->posting->post($draft, $userId);
+            $replacement = $this->posting->replace((string) $oldEntryId, $draft, $userId);
+            $corrected = $replacement->entry;
 
             $invoice->forceFill($calc['totals']);
             $invoice->amount_due = $newTotal->minus($paid)->toDecimalString();
@@ -186,9 +187,11 @@ final class EditPostedInvoice
                 [
                     'changes' => $changes,
                     'version_saved' => $version,
+                    // The three entries of the edit (142); the first three names are the ones older records carry.
                     'original_entry_id' => $oldEntryId,
-                    'reversal_entry_id' => $reversal->getKey(),
+                    'reversal_entry_id' => $replacement->mirrorEntryId,
                     'corrected_entry_id' => $corrected->getKey(),
+                    ...$replacement->ids(),
                 ],
                 $reason, $userId);
 
