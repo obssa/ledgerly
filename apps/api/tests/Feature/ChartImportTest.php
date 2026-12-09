@@ -98,10 +98,10 @@ final class ChartImportTest extends TestCase
         $this->postJson('/api/v1/imports/opening-balances', ['csv' => $csv], $this->h)->assertCreated()->assertJsonPath('added', 2);
         $this->getJson('/api/v1/opening-balances', $this->h)->assertOk()->assertJsonPath('difference', '45000.00');
 
-        // Again, as one signed balance per account: the earlier entry is reversed and replaced.
+        // Again, as one signed balance per account: the earlier entry is replaced in place (142).
         $this->postJson('/api/v1/imports/opening-balances', ['csv' => "Code,Balance\n{$bank},60000\n{$vat},-5000\n"], $this->h)->assertCreated()->assertJsonPath('added', 2);
         $this->getJson('/api/v1/opening-balances', $this->h)->assertOk()->assertJsonPath('difference', '55000.00');
-        $this->assertSame(2, $opening());   // the first (reversed) and the second
+        $this->assertSame(2, $opening());   // the first (replaced) and the second
         $this->assertSame(2, $this->owner()->table('audit_log')->where('company_id', $this->company)->whereIn('action', ['opening_balances_entered', 'opening_balances_replaced'])->count());
     }
 }

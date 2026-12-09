@@ -62,7 +62,7 @@ final class OpeningBalanceTest extends TestCase
         $this->assertSame('5000.00', json_decode($audit->after, true)['difference']);
     }
 
-    public function test_entering_them_again_reverses_the_previous_entry_and_posts_the_new_one(): void
+    public function test_entering_them_again_replaces_the_previous_entry_in_place(): void
     {
         $this->setConversionDate('2026-07-07');
         $this->enter([['account_id' => $this->account('bank'), 'debit' => '1000'], ['account_id' => $this->account('retained_earnings'), 'credit' => '900']])->assertOk();
@@ -74,9 +74,10 @@ final class OpeningBalanceTest extends TestCase
                 ['account_id' => $this->account('retained_earnings'), 'debit' => '0.00', 'credit' => '1200.00'],
             ]);
 
-        $entries = $this->owner()->table('journal_entries')->where('company_id', $this->company)->orderBy('number')->get(['source_type', 'status']);
-        $this->assertSame([['opening', 'reversed'], ['reversal', 'posted'], ['opening', 'posted']],
-            $entries->map(fn ($e) => [$e->source_type, $e->status])->all());
+        // 142: the earlier entry and the entry that cancels it are kept, replaced; the new one stands under the same number.
+        $entries = $this->owner()->table('journal_entries')->where('company_id', $this->company)->get(['source_type', 'status', 'number']);
+        $this->assertEqualsCanonicalizing(['opening/replaced', 'reversal/replaced', 'opening/posted'], $entries->map(fn ($e) => "{$e->source_type}/{$e->status}")->all());
+        $this->assertCount(1, $entries->pluck('number')->unique());
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'opening_balances_replaced'])->count());
 
         // The bank balance is the new figure, not both added up.
