@@ -22,7 +22,8 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
     source: typeof q.source === "string" && /^[a-z_]+$/.test(q.source) ? q.source : undefined,
     search: typeof q.search === "string" && q.search.trim() ? q.search.trim().slice(0, 100) : undefined,
     page: typeof q.page === "string" && /^\d{1,4}$/.test(q.page) ? q.page : undefined,
-    earlier: q.earlier === "1" ? "1" : undefined,
+    // An edited entry is listed once, as it stands. Ticked: its earlier versions too (`earlier` is the switch's first name, in old links).
+    versions: q.versions === "1" || q.earlier === "1" ? "1" : undefined,
   };
   const [journal, requests, drafts] = await Promise.all([getJournal(filters), getJournalRequests(), getTransactionDrafts("journal")]);
   const pageHref = (page: number) => `/journal?${new URLSearchParams(Object.entries({ ...filters, page: String(page) }).filter(([, v]) => v) as [string, string][]).toString()}`;
@@ -62,14 +63,14 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
           </div>
         </Card>
       )}
-      <DateRangeFilter picked={period.picked} keep={q} fields={["earlier", "search", "source"]}>
+      <DateRangeFilter picked={period.picked} keep={q} fields={["versions", "search", "source"]}>
         <div>
           <label className="field-label" htmlFor="source">Source</label>
           <select className="field" id="source" name="source" defaultValue={filters.source ?? ""}>{SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </div>
         <div><label className="field-label" htmlFor="search">Memo or journal no.</label><input className="field" id="search" name="search" defaultValue={filters.search} /></div>
-        <label className="flex h-[42px] items-center gap-2 text-sm" title="An edited invoice or bill shows as its entry as it stands now. Tick to list the entries each edit replaced as well; they are always kept.">
-          <input type="checkbox" name="earlier" value="1" defaultChecked={filters.earlier === "1"} className="size-4" /> Show earlier entries of edited documents
+        <label className="flex h-[42px] items-center gap-2 text-sm" title="An edited entry is listed once, under its number, as it stands now. Tick to list the versions before each edit as well, marked Replaced; they are always kept.">
+          <input type="checkbox" name="versions" value="1" defaultChecked={filters.versions === "1"} className="size-4" /> Show earlier versions of edited entries
         </label>
       </DateRangeFilter>
       <Card className="!p-2" label="Entries">
@@ -81,11 +82,13 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
               {journal.data.map((e) => {
                 // The journal number opens the entry; the source opens the record that made it (a bill, a deposit), if any.
                 const from = sourceHref(e.source);
+                // An earlier version of an edited entry opens as it was; without as_was its page goes to the entry that stands.
+                const replaced = e.status === "replaced";
                 return (
                 <tr key={e.id}>
-                  <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">{entryLabel(e)}</Link></td>
+                  <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(e.id)}${replaced ? "?as_was=1" : ""}`} className="hover:underline">{entryLabel(e)}</Link></td>
                   <td className="num"><Dt v={e.date} /></td>
-                  <td className="max-w-[420px] truncate" title={e.memo ?? undefined}>{e.memo ?? "—"}{e.status === "reversed" && <span className="ml-2"><Pill>Reversed</Pill></span>}</td>
+                  <td className="max-w-[420px] truncate" title={e.memo ?? undefined}>{e.memo ?? "—"}{e.status === "reversed" && <span className="ml-2"><Pill>Reversed</Pill></span>}{replaced && <span className="ml-2"><Pill>Replaced</Pill></span>}</td>
                   <td className="text-[13px]">{from ? <Link href={from} className="hover:underline">{sourceWord(e)}</Link> : <span className="text-muted">{sourceWord(e)}</span>}</td>
                   <td className="text-[13px]">{e.posted_by ?? "—"}</td>
                   <td className="num text-right">{formatAmount(e.total)}</td>

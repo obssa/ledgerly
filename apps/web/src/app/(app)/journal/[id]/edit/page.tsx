@@ -1,5 +1,5 @@
 import Link from "@/components/Link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle } from "@/components/ui";
 import { getJournalEntry, getJournalOptions, getNextJournalReference } from "@/lib/data";
 import { entryLabel } from "@/lib/journal";
@@ -8,13 +8,15 @@ import { JournalForm } from "../../JournalForms";
 export const metadata = { title: "Edit journal entry" };
 
 /**
- * Module 6: edit a posted manual journal. Saving reverses it on its date and posts the corrected journal, keeping this
- * version in its history with the reason; above the approval limit the edit waits for approval.
+ * Module 6: edit a posted manual journal. Saving keeps its number and shows the new figures; the version before stays
+ * in its history with the reason, and no reversal shows anywhere; above the approval limit the edit waits for approval.
  */
 export default async function EditJournalPage({ params }: PageProps<"/journal/[id]/edit">) {
   const { id } = await params;
   const [entry, options] = await Promise.all([getJournalEntry(id), getJournalOptions()]);
   if (!entry) notFound();
+  // An earlier version is never edited: the edit is of the journal as it stands.
+  if (entry.standing) redirect(`/journal/${encodeURIComponent(entry.standing.id)}/edit`);
   // An older journal without a number of its own is given the next one as it is edited; one with a number keeps it.
   const next = entry.reference ? undefined : (await getNextJournalReference()) ?? undefined;
   const title = <>Edit journal <span className="num">{entryLabel(entry)}</span></>;
