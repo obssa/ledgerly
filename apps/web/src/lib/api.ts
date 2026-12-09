@@ -1036,7 +1036,10 @@ export interface StockOnHand {
   total_value: string;
 }
 
-/** GET /reports/bin-card. */
+/**
+ * GET /reports/bin-card. An edited invoice or bill is listed once, as edited; a move of kind "edit" carries no
+ * quantity, only the value an edit of a bill left on the stock (its goods left at the day's average cost).
+ */
 export interface BinCard {
   opening: { quantity: string; value: string };
   moves: { moved_on: string; kind: string; reference: string | null; qty_in: string; qty_out: string; unit_cost: string; value: string; balance_qty: string; balance_value: string;

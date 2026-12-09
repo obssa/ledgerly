@@ -45,6 +45,14 @@ The kinds of move in **What** are: *Opening*, *Received*, *Sold*, *Returned in*,
 *Transfer out*, *Adjustment*, *Production* (an assembly built), *Issued to a project* and *Landed cost* (freight or
 duty added to stock already received).
 
+An invoice or bill you edited after posting is one line, as it stands now. The bin card does not show the goods going
+back and moving again; the version before is in the document's **History**. *Returned in* and *Returned out* appear
+only for goods that really came back or went back (a credit note, a supplier credit) and for a document you voided.
+
+Editing a bill can leave one extra line, **Cost changed by an edit**, with no quantity. It appears when the product's
+average cost on the bill's date is not the cost on the bill, and shows the value the edit left on the stock. The same amount is
+posted to **Inventory adjustments**, so the Inventory account still equals the stock on hand.
+
 > [!TIP]
 > The last **Value** in the period is what the product in that warehouse is worth. Add up the bin cards of every
 > product and warehouse and you have the balance of the Inventory account.
