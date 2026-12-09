@@ -375,9 +375,11 @@ final class DocumentStock
         $moves = DB::table('stock_moves')->where(['company_id' => $company->getKey(), 'document_id' => $doc->getKey()])
             ->whereIn('kind', match ($doc->type) { 'credit_note' => ['sale_return'], 'vendor_credit' => ['purchase_return'], default => ['sale', 'purchase', 'price_adjustment'] })
             ->orderBy('seq')->get();
-        if ($editing) {
-            // A posted document edited more than once: only the moves of its latest posting are undone (the earlier
-            // ones were undone by the edit before, whose own moves end with a return).
+        if ($editing || ! in_array($doc->type, ['credit_note', 'vendor_credit'], true)) {
+            // A posted document edited before: only the moves of its latest posting are undone (the earlier ones were
+            // undone by the edit before, whose own moves end with a return). That holds for a void after an edit as for
+            // another edit: without it the void took back every version's goods, not the standing one's. (A credit
+            // note's own moves are returns, so for those the rule is applied on an edit only, as it always was.)
             $undone = DB::table('stock_moves')->where(['company_id' => $company->getKey(), 'document_id' => $doc->getKey()])
                 ->whereIn('kind', ['sale_return', 'purchase_return'])->max('seq');
             $moves = $undone === null ? $moves : $moves->where('seq', '>', $undone)->values();

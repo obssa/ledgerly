@@ -221,6 +221,34 @@ final class StockEditInPlaceTest extends TestCase
             $row['closing_qty'], $row['closing_value']]);
     }
 
+    public function test_a_void_after_an_edit_takes_back_the_goods_as_edited_and_no_more(): void
+    {
+        // 5 sold, edited to 8, then voided: the 8 come back, not the 5 and the 8.
+        $id = $this->invoice('5');
+        $this->editInvoice($id, '8');
+        $this->postJson("/api/v1/invoices/{$id}/void", ['reason' => 'Sent to the wrong customer'], $this->h)->assertOk();
+        $this->assertSame(['20.00', '1000.00'], $this->onHand());
+        $this->assertSame('1000.00', $this->inventoryAccount(), 'the inventory account equals the stock on hand');
+        $this->assertSame(['sale', 'sale_return', 'sale', 'sale_return'], $this->moves($id)->pluck('kind')->all());
+        // The card: the invoice as it stood, and its void. The edit before is not a third and fourth line.
+        $card = $this->card();
+        $lines = $this->linesOf($card, $id);
+        $this->assertSame([['sale', '0.00', '8.00'], ['sale_return', '8.00', '0.00']], $lines->map(fn ($l) => [$l['kind'], $l['qty_in'], $l['qty_out']])->all());
+        $this->assertStringStartsWith('Void of ', (string) $lines[1]['reference']);
+        $this->assertCardAgrees($card);
+
+        // 10 bought at 80.00, edited to 12, then voided: the 12 go out, and the account follows the stock.
+        $bill = $this->bill('SUP-VOID-1', '10', '80');
+        $this->editBill($bill, 'SUP-VOID-1', '12', '80');
+        $this->assertSame('32.00', $this->onHand()[0]);
+        $this->postJson("/api/v1/bills/{$bill}/void", ['reason' => 'Goods sent back'], $this->h)->assertOk();
+        $this->assertSame('20.00', $this->onHand()[0]);
+        $this->assertSame($this->onHand()[1], $this->inventoryAccount(), 'the inventory account equals the stock on hand');
+        $this->assertSame(['purchase', 'purchase_return', 'purchase', 'purchase_return'], $this->moves($bill)->pluck('kind')->all());
+        $this->assertCardAgrees($this->card());
+        $this->assertSame([], $this->owner()->select('select * from ledger_verify(?)', [$this->c['company']]));
+    }
+
     public function test_an_edited_bill_shows_its_goods_once_and_the_cost_the_edit_moved_as_one_line(): void
     {
         // 10 at 80.00 onto 20 at 50.00: 30 on hand worth 1,800.00, an average of 60.00.
