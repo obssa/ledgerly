@@ -231,6 +231,9 @@ final class StockEditInPlaceTest extends TestCase
         $credit = $this->postJson("/api/v1/invoices/{$sold}/credit-notes", $body('2'), $this->h)->assertCreated()->json('id');
         $this->postJson("/api/v1/invoices/{$credit}/approve", [], $this->h)->assertOk();
         $this->assertSame(['17.00', '850.00'], $this->onHand());
+        // Approving applied the credit to its invoice, and a credit note that is applied is not edited: it is un-applied first.
+        $applied = $this->owner()->table('credit_applications')->where(['credit_note_id' => $credit, 'invoice_id' => $sold])->sole();
+        $this->postJson('/api/v1/open-items/unapply', ['kind' => 'credit_application', 'id' => $applied->id], $this->h)->assertOk();
         $edit = function (string $qty) use ($credit, $body): void {
             $version = $this->getJson("/api/v1/invoices/{$credit}", $this->h)->assertOk()->json('lock_version');
             $this->putJson("/api/v1/invoices/{$credit}", ['reason' => "{$qty} bags came back, not what was written", 'lock_version' => $version, ...$body($qty)], $this->h)->assertOk();
