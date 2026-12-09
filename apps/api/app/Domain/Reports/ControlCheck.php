@@ -7,6 +7,7 @@ namespace App\Domain\Reports;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
+use App\Domain\Ledger\Standing;
 use App\Domain\Ledger\SubAccounts;
 use App\Domain\Receivables\OpenItems;
 use Illuminate\Support\Facades\DB;
@@ -95,7 +96,8 @@ final class ControlCheck
         // Lines on the account with no customer or supplier: not part of anyone's balance.
         $lineQuery = DB::table('journal_lines as l')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
-            ->where(['l.company_id' => $companyId, 'l.account_id' => $account->getKey()])->whereNull('l.contact_id')->where('l.entry_date', '<=', $asOf);
+            ->where(['l.company_id' => $companyId, 'l.account_id' => $account->getKey()])->whereNull('l.contact_id')->where('l.entry_date', '<=', $asOf)
+            ->where('e.status', '<>', Standing::REPLACED);   // 142: an edited entry is listed as it stands, once
         $count = (clone $lineQuery)->count();
         $lines = $count === 0 ? collect() : (clone $lineQuery)->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(self::MAX_LINES)
             ->get(['l.entry_date', 'e.id as entry_id', 'e.number', 'e.source_type', 'e.memo', 'l.description', 'l.debit', 'l.credit']);

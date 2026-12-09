@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tax;
 
+use App\Domain\Ledger\Standing;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,6 +41,7 @@ final class TaxAuditFile
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->join('accounts as a', 'a.id', '=', 'l.account_id')->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->where('l.company_id', $companyId)->whereBetween('l.entry_date', [$from, $to])
+            ->where('e.status', '<>', Standing::REPLACED)   // 142: as the general ledger lists it, so the two agree
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(self::MAX_ROWS + 1)
             ->get(['e.number', 'l.entry_date', 'e.source_type', 'e.memo', 'a.code', 'a.name', 'l.description', 'c.name as contact', 'l.debit', 'l.credit', 'e.status']);
 

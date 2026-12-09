@@ -9,6 +9,7 @@ use App\Domain\Banking\Models\Reconciliation;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
+use App\Domain\Ledger\Standing;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\QueryException;
@@ -260,6 +261,9 @@ final class ReconciliationController extends Controller
             ->leftJoin('bank_transactions as bt', fn ($j) => $j->on('bt.company_id', '=', 'l.company_id')->on('bt.journal_line_id', '=', 'l.id'))
             ->where(['l.company_id' => $companyId, 'l.account_id' => $account->getKey()])
             ->where('l.entry_date', '<=', $r->statement_date)
+            // 142: only what stands. A line ticked here before its entry was edited stays listed while it is ticked, so it
+            // can be seen and un-ticked: what is ticked is always what the cleared balance counts.
+            ->where(fn ($w) => $w->where('e.status', '<>', Standing::REPLACED)->orWhereNotNull('mine.journal_line_id'))
             ->whereNotExists(fn ($q) => $q->from('reconciliation_lines as other')->whereColumn('other.company_id', 'l.company_id')
                 ->whereColumn('other.journal_line_id', 'l.id')->where('other.reconciliation_id', '<>', $r->getKey()))
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(5000)

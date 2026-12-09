@@ -133,7 +133,10 @@ final class TransactionReport
         foreign_amount, foreign_open_balance, currency, exchange_rate, location, account, method, applied_to, created_by, created_at, posted_by, reference, applied_to_reference,
         subject_id';
 
-    /** Every posted entry of the books in the period, with its invoice, bill or payment when it has one. */
+    /**
+     * Every entry of the books in the period that stands, with its invoice, bill or payment when it has one. An entry an
+     * edit replaced, and the entry that cancels it, are left out (142): the edited entry is listed once, as it stands.
+     */
     private function ledgerSql(array $where): string
     {
         $and = $where === [] ? '' : ' AND ' . implode(' AND ', $where);
@@ -171,7 +174,7 @@ final class TransactionReport
             LEFT JOIN users pu ON pu.id = je.posted_by
             LEFT JOIN dimensions loc ON loc.company_id = je.company_id AND loc.id = d.location_id
             LEFT JOIN accounts ba ON ba.company_id = je.company_id AND ba.id = p.account_id
-            WHERE je.company_id = :company AND je.entry_date BETWEEN :from AND :to{$and}
+            WHERE je.company_id = :company AND je.entry_date BETWEEN :from AND :to AND je.status <> 'replaced'{$and}
         ) x ORDER BY date, sort_number LIMIT " . (self::MAX_ROWS + 1);
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Standing;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -288,7 +289,8 @@ final class ProjectController extends Controller
         // Closing entries move a year's profit to retained earnings; a project's profit is what it earned and spent.
         return DB::table('journal_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
-            ->where('l.company_id', $companyId)->where('e.source_type', '<>', 'closing');
+            ->where('l.company_id', $companyId)->where('e.source_type', '<>', 'closing')
+            ->where('e.status', '<>', Standing::REPLACED);   // 142: lists show an edited entry once; the totals are the same either way
     }
 
     private function query(): \Illuminate\Database\Query\Builder

@@ -52,6 +52,7 @@ final class ExchangeGainsController extends Controller
               LEFT JOIN contacts pc ON pc.company_id = l.company_id AND pc.id = p.contact_id
              WHERE l.company_id = ? AND l.account_id = ? AND l.entry_date BETWEEN ? AND ?
                AND e.source_type <> 'revaluation'
+               AND e.status <> 'replaced'   -- 142: an edited entry is listed as it stands, once
                AND NOT (e.source_type = 'reversal' AND EXISTS (SELECT 1 FROM journal_entries o WHERE o.company_id = e.company_id AND o.id = e.source_id AND o.source_type = 'revaluation'))
              ORDER BY l.entry_date, e.number, l.line_no
             SQL, [$company->getKey(), $fx, $q['from'], $q['to']]);

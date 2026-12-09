@@ -9,6 +9,7 @@ use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
+use App\Domain\Ledger\Standing;
 use App\Domain\Ledger\SubAccounts;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Brick\Math\BigDecimal;
@@ -298,6 +299,9 @@ final class BankAccountController extends Controller
         $rows = EntryReference::add(DB::table('journal_lines as l')->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->where(['l.company_id' => $company->getKey(), 'l.account_id' => $bankAccount->getKey()])->whereBetween('l.entry_date', [$from, $to])
+            // 142: an edited deposit or journal is one line, as it stands; what it replaced and the entry that cancels
+            // that come to nothing on one date, so the running balance is the same.
+            ->where('e.status', '<>', Standing::REPLACED)
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')
             ->select(['l.entry_date as date', 'e.number as entry', 'e.source_type', 'e.memo', 'l.description', 'c.name as contact',
                 'l.debit', 'l.credit', 'l.amount_txn']))->get();
