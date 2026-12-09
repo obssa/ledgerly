@@ -382,6 +382,11 @@ final class ReportService
     /**
      * Bin card (stock card) for one item in one warehouse: every movement with running quantity and value.
      *
+     * 143: an edited invoice or bill is listed once, as edited. The move the edit took back and the move that took it
+     * back (which names it) are on one day and come to no quantity, so both are left out; when they do not come to no
+     * value (goods bought leave at the day's average, not at the bill's cost), the difference is listed as one line of
+     * kind 'edit', value only. The balances after each day are the sums of every move, as before.
+     *
      * @return array{opening: array{quantity: string, value: string}, moves: list<object>}
      */
     public function binCard(string $companyId, string $itemId, string $warehouseId, string $from, string $to): array
@@ -404,11 +409,19 @@ final class ReportService
                    (?::numeric + sum(m.amount) OVER w)::numeric(20,2)::text AS balance_value,
                    d.id AS document_id, d.type AS document_type, d.number AS document_number, c.name AS name,
                    u.name AS created_by, m.created_at::text AS created_at
-              FROM stock_moves m
+              FROM (SELECT s.company_id, s.moved_on, s.seq, s.reference, s.document_id, s.created_by, s.created_at,
+                           CASE WHEN s.undoes_id IS NULL THEN s.kind ELSE 'edit' END                         AS kind,
+                           (CASE WHEN s.undoes_id IS NULL THEN s.quantity ELSE 0 END)::numeric(18,2)         AS quantity,
+                           (CASE WHEN s.undoes_id IS NULL THEN s.unit_cost ELSE 0 END)::numeric(20,6)        AS unit_cost,
+                           (s.amount + coalesce(o.amount, 0))::numeric(20,2)                                 AS amount
+                      FROM stock_moves s
+                      LEFT JOIN stock_moves o ON o.company_id = s.company_id AND o.id = s.undoes_id
+                     WHERE s.company_id = ? AND s.item_id = ? AND s.warehouse_id = ? AND s.moved_on BETWEEN ? AND ?
+                       AND NOT EXISTS (SELECT 1 FROM stock_moves r WHERE r.company_id = s.company_id AND r.undoes_id = s.id)
+                       AND (s.undoes_id IS NULL OR s.amount + o.amount <> 0)) m
               LEFT JOIN documents d ON d.company_id = m.company_id AND d.id = m.document_id
               LEFT JOIN contacts c ON c.company_id = d.company_id AND c.id = d.contact_id
               LEFT JOIN users u ON u.id = m.created_by
-             WHERE m.company_id = ? AND m.item_id = ? AND m.warehouse_id = ? AND m.moved_on BETWEEN ? AND ?
             WINDOW w AS (ORDER BY m.moved_on, m.seq ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
              ORDER BY m.moved_on, m.seq
             SQL, [$opening->quantity, $opening->value, $companyId, $itemId, $warehouseId, $from, $to]);

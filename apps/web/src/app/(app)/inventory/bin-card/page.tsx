@@ -18,7 +18,9 @@ export const metadata = { title: "Bin card" };
 
 const KIND: Record<string, string> = { opening: "Opening", purchase: "Received", sale: "Sold", sale_return: "Returned in", purchase_return: "Returned out",
   transfer_in: "Transfer in", transfer_out: "Transfer out", adjustment: "Adjustment", production: "Production", project_issue: "Issued to a project",
-  landed_cost: "Landed cost" };
+  landed_cost: "Landed cost", price_adjustment: "Price adjustment",
+  // An edited invoice or bill is listed once, as edited; this line is the value its edit left on the stock (143).
+  edit: "Cost changed by an edit" };
 const DOC_PATH: Record<string, string> = { Invoice: "/invoices", "Credit note": "/credit-notes", Bill: "/bills", "Cash sale": "/sales-receipts" };
 const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
 const def = (c: BinColumn) => BIN_COLUMNS.find((d) => d.key === c)!;
@@ -39,7 +41,8 @@ function cell(c: BinColumn, r: BinRow) {
 
 /**
  * The stock card of one item in one warehouse: every move in and out, with the running quantity and value. Customize
- * adds each move's document, its customer or supplier, the value moved and who made it.
+ * adds each move's document, its customer or supplier, the value moved and who made it. An edited invoice or bill is
+ * one line, as it stands now: the version before is in the document's History, not here.
  */
 export default async function BinCardPage({ searchParams }: PageProps<"/inventory/bin-card">) {
   const q = await searchParams;
