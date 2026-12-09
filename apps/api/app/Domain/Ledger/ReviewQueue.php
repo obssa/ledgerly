@@ -49,6 +49,7 @@ final class ReviewQueue
         $zone = $company->timezone ?: 'UTC';
         $entries = DB::table('journal_entries as e')->leftJoin('users as u', 'u.id', '=', 'e.posted_by')
             ->where('e.company_id', $id)->whereBetween('e.entry_date', [$from, $to])
+            ->where('e.status', '<>', Standing::REPLACED)   // 142: an edited entry is reviewed as it stands (and again, after the edit)
             ->orderByDesc('e.number')->limit(self::MAX_ENTRIES + 1)
             ->select('e.id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type', 'e.source_id', 'e.status', 'e.posted_by', 'u.name as posted_by_name', 'e.posted_at')
             ->selectRaw("to_char(e.posted_at AT TIME ZONE ?, 'YYYY-MM-DD HH24:MI') AS posted_local", [$zone])
@@ -126,7 +127,7 @@ final class ReviewQueue
     {
         $row = DB::query()->fromSub(
             DB::table('journal_lines as l')->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
-                ->where(['l.company_id' => $companyId, 'e.source_type' => 'manual'])
+                ->where(['l.company_id' => $companyId, 'e.source_type' => 'manual'])->where('e.status', '<>', Standing::REPLACED)
                 ->whereBetween('e.entry_date', [(new \DateTimeImmutable($to))->modify('-1 year')->format('Y-m-d'), $to])
                 ->groupBy('e.id')->selectRaw('sum(l.debit) AS total'), 't')
             ->selectRaw('count(*) AS n, avg(total)::numeric(20,2)::text AS average')->first();

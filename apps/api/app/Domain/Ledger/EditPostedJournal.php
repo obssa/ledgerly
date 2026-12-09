@@ -11,20 +11,21 @@ use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Receivables\JournalItems;
 use App\Domain\Tenancy\Models\Membership;
 use App\Domain\Tenancy\Support\CurrentCompany;
-use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Edits a posted manual journal without losing anything, as a posted invoice is edited:
+ * Edits a posted manual journal in place, without losing anything, as a posted invoice is edited (142):
  *
- *   1. the journal is reversed on its own date, never changed or deleted
- *   2. the corrected journal is posted as a new entry, keeping its journal number unless it is changed
+ *   1. the journal as it was is kept, marked replaced, and cancelled on its own date by an entry that is kept with it;
+ *      neither shows in any list, ledger or report, and nothing shows as a reversal
+ *   2. the corrected journal stands in its place under the same entry number, with its journal number unless that is
+ *      changed, and with the tags the journal had
  *   3. journal_versions keeps the journal as it was, the entry it was, the entry that replaced it, who and why (130)
- *   4. the audit log keeps every changed field, before and after
+ *   4. the audit log keeps every changed field, before and after, in one record of the edit
  *
- * A journal with open items (140, a line on accounts receivable or payable): the reversal closes each item on the
- * journal's own date, so it is open on no day, and the corrected journal's lines get their own; a line still on the same
+ * A journal with open items (140, a line on accounts receivable or payable): each item of the journal as it was closes
+ * on the journal's own date, so it is open on no day, and the corrected journal's lines get their own; a line still on the same
  * account for the same name keeps its due date unless another is given. Never two open items for one line. While an item
  * is applied to an invoice or a bill the journal is not edited: it is un-applied first.
  *
@@ -46,6 +47,9 @@ final class EditPostedJournal
     {
         if ($entry->source_type !== 'manual') {
             return 'This entry was made by another part of the books: correct it where it was made (the document, payment or transfer).';
+        }
+        if ($entry->status === Standing::REPLACED) {
+            return 'This is the journal as it was before it was edited: edit the journal as it stands now.';
         }
         if ($entry->status !== 'posted') {
             return 'This journal is reversed: a reversed journal is not edited. Enter a new journal instead.';
@@ -115,15 +119,15 @@ final class EditPostedJournal
                 }
             }
 
-            // 1. Reverse the journal as it stands, on its own date: its number is free for the corrected one. Its open
-            //    items close with it (an applied one stops the edit here).
-            $this->posting->reverse($entry->getKey(), new DateTimeImmutable(substr((string) $entry->entry_date, 0, 10)), $userId);
-
-            // 2. Post the corrected journal.
+            // 1 and 2. The corrected journal takes the place of the journal as it stands, under its entry number: that
+            //    one is kept, replaced and cancelled on its own date, and its journal number is free for the corrected
+            //    one. Its open items close with it (an applied one stops the edit here).
             $reference = array_key_exists('reference', $data) ? $data['reference'] : $entry->reference;
             $draft = ManualJournal::draft($company, $data['date'], $data['memo'], $data['lines'], $sourceId, 'manual',
                 $data['currency'] ?? null, isset($data['fx_rate']) ? (string) $data['fx_rate'] : null, $reference);
-            $edited = $this->posting->post($draft, $userId);
+            $replacement = $this->posting->replace((string) $entry->getKey(), $draft, $userId);
+            $edited = $replacement->entry;
+            $this->carryTags((string) $company->getKey(), (string) $entry->getKey(), (string) $edited->getKey());
 
             // 3. Keep the version it was.
             $chain = DB::table('journal_versions')->where(['company_id' => $company->getKey(), 'replaced_by' => $entry->getKey()])->value('chain_id') ?? $entry->getKey();
@@ -137,7 +141,9 @@ final class EditPostedJournal
             // 4. Record what changed.
             $after = $this->snapshot($edited->refresh()->load('lines'));
             $this->audit->record($company->getKey(), 'journal_edited', 'journal_entry', $edited->getKey(),
-                [...self::compared($before), 'entry' => $before['number']], [...self::compared($after), 'entry' => $after['number'], 'version_saved' => $version],
+                [...self::compared($before), 'entry' => $before['number']],
+                [...self::compared($after), 'entry' => $after['number'], 'version_saved' => $version, ...$replacement->ids(),
+                    ...($replacement->openItems !== [] ? ['open_items' => $replacement->openItems] : [])],
                 trim($reason), userId: $userId);
 
             if ($closedUntil !== null) {
@@ -148,6 +154,20 @@ final class EditPostedJournal
 
             return $edited->refresh();
         });
+    }
+
+    /**
+     * The tags on the journal as it was go on the journal in its place (094): rows are only added, with who tagged it
+     * first. A tag switched off since is not put on again (the database refuses one).
+     */
+    private function carryTags(string $companyId, string $from, string $to): void
+    {
+        $tags = DB::table('transaction_tags as t')->join('tags as g', fn ($j) => $j->on('g.company_id', '=', 't.company_id')->on('g.id', '=', 't.tag_id'))
+            ->where(['t.company_id' => $companyId, 't.journal_entry_id' => $from, 'g.is_active' => true])->orderBy('t.created_at')->get(['t.tag_id', 't.created_by']);
+        foreach ($tags as $tag) {
+            DB::table('transaction_tags')->insert(['id' => (string) Str::uuid7(), 'company_id' => $companyId, 'tag_id' => $tag->tag_id,
+                'journal_entry_id' => $to, 'created_by' => $tag->created_by]);
+        }
     }
 
     /**

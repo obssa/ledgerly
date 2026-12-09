@@ -87,7 +87,7 @@ DO $$ BEGIN
   END;
 END $$;
 
--- T5: posted lines and entries are immutable; only posted -> reversed is allowed
+-- T5: posted lines and entries are immutable; only posted -> reversed is allowed (and posted -> replaced by an edit: T186)
 DO $$ BEGIN
   BEGIN
     UPDATE journal_lines SET debit = 1 WHERE journal_entry_id = '00000000-0000-0000-0000-00000000e001' AND line_no = 1;
@@ -6554,8 +6554,9 @@ END $$;
 -- T175: bank deposits (131). A deposit goes into a bank, wallet or cash account, never undeposited funds, on its own
 -- entry's date; a payment line takes a payment received into undeposited funds for what it put there, and one payment is
 -- on one standing deposit only; lines less cash back make the total; a posted deposit is not rewritten; it is voided or
--- replaced only once its entry is reversed, and the replacement is the next version under its number; a deposited
--- payment is not reversed; lines are never removed; another company sees none. Rolled back.
+-- only once its entry is reversed and replaced only once its entry is replaced by the edit (142), and the replacement is
+-- the next version under its number, on the entry written in place of the old one; a deposited payment is not reversed;
+-- lines are never removed; another company sees none. Rolled back.
 DO $$
 DECLARE
   ba  constant uuid := '00000000-0000-0000-0000-000000000d51';
@@ -6571,6 +6572,7 @@ DECLARE
   e2  constant uuid := '00000000-0000-0000-0000-00000000e752';
   e3  constant uuid := '00000000-0000-0000-0000-00000000e753';
   e4  constant uuid := '00000000-0000-0000-0000-00000000e754';
+  e5  constant uuid := '00000000-0000-0000-0000-00000000e755';
   n int;
 BEGIN
   BEGIN
@@ -6646,10 +6648,22 @@ BEGIN
       UPDATE bank_deposits SET status = 'voided', voided_at = now(), voided_by = app_user_id(), void_reason = 'Wrong bank' WHERE id = d1;
       RAISE EXCEPTION 'FAIL T175j: a deposit was voided with its entry standing';
     EXCEPTION WHEN check_violation THEN NULL; END;
-    -- The edit: d1's entry reversed, d1 replaced by d4, version 2 under number 1.
-    UPDATE journal_entries SET status = 'reversed' WHERE id = e1;
+    BEGIN
+      UPDATE bank_deposits SET status = 'replaced' WHERE id = d1;
+      RAISE EXCEPTION 'FAIL T175j: a deposit was replaced with its entry standing';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    -- The edit (142): d1's entry replaced, cancelled by e5 on its date, and e4 written in its place under its number;
+    -- d1 replaced by d4, version 2 under number 1.
+    UPDATE journal_entries SET status = 'replaced' WHERE id = e1;
+    BEGIN
+      UPDATE bank_deposits SET status = 'voided', voided_at = now(), voided_by = app_user_id(), void_reason = 'Wrong bank' WHERE id = d1;
+      RAISE EXCEPTION 'FAIL T175j: a deposit was voided though its entry was replaced by an edit, not reversed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (e5, app_company_id(), 91751, '2027-07-02', 'ETB', 'reversal', e1, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (app_company_id(), e5, 1, ba, 0, 1200, -1200), (app_company_id(), e5, 2, uf, 1000, 0, 1000), (app_company_id(), e5, 3, inc, 200, 0, 200);
     UPDATE bank_deposits SET status = 'replaced' WHERE id = d1;
-    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e4, app_company_id(), 91754, '2027-07-02', 'ETB', 'deposit', d4);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, replaces_id) VALUES (e4, app_company_id(), 91751, '2027-07-02', 'ETB', 'deposit', d4, e1);
     INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
       (app_company_id(), e4, 1, ba, 1000, 0, 1000), (app_company_id(), e4, 2, uf, 0, 1000, -1000);
     BEGIN
@@ -6678,7 +6692,7 @@ BEGIN
     END IF;
     RAISE SQLSTATE 'P0175';
   EXCEPTION WHEN SQLSTATE 'P0175' THEN NULL; END;
-  RAISE NOTICE 'PASS T175 deposits take waiting payments once, add up, are never rewritten, and are voided or replaced only with their entry reversed';
+  RAISE NOTICE 'PASS T175 deposits take waiting payments once, add up, are never rewritten, and are voided with their entry reversed or replaced with it replaced';
 END $$;
 
 -- T171: issue reports (127). A report is its reporter's own: a colleague in the same company or another company sees
@@ -6803,8 +6817,8 @@ BEGIN
 END $$;
 
 -- T174: journal numbers, edits and requests (130). Two standing manual journals never share a number (letters compared
--- without case); a reversed one frees it; only manual journals have one. A journal version names a reversed manual
--- journal and the standing one that replaced it, in order, edited by the person signed in; the application never
+-- without case); a replaced one frees it; only manual journals have one. A journal version names a manual journal an
+-- edit replaced and the standing one written in its place (142), in order, edited by the person signed in; the application never
 -- changes or removes a version, and another company sees none. A request moves only along journal_request's
 -- transitions. Rolled back.
 DO $$
@@ -6830,9 +6844,9 @@ BEGIN
       INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (e2, app_company_id(), 91742, '2027-06-30', 'ETB', 'manual', ' JE-2');
       RAISE EXCEPTION 'FAIL T174c: a number was kept with spaces around it';
     EXCEPTION WHEN check_violation THEN NULL; END;
-    -- The edit: e1 reversed, e3 posted in its place with its number.
-    UPDATE journal_entries SET status = 'reversed' WHERE id = e1;
-    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (e3, app_company_id(), 91743, '2027-06-30', 'ETB', 'manual', 'JE-1');
+    -- The edit (142): e1 replaced, e3 written in its place under its entry number, with its journal number.
+    UPDATE journal_entries SET status = 'replaced' WHERE id = e1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference, replaces_id) VALUES (e3, app_company_id(), 91741, '2027-06-30', 'ETB', 'manual', 'JE-1', e1);
     BEGIN
       INSERT INTO journal_versions (company_id, chain_id, version, journal_entry_id, replaced_by, snapshot, reason, edited_by)
       VALUES (app_company_id(), e3, 1, e3, e1, '{}', 'Backwards', app_user_id());
@@ -8428,6 +8442,278 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T185l the applications of open items are never emptied, even by the owner';
 END $$;
 SET ROLE ledgerly_web;
+
+-- T186: an edit replaces an entry in place (142). A posted entry moves only to reversed or, unless it is a reversal, to
+-- replaced, and nothing else on it changes; a reversed or replaced entry never changes again. An entry is written
+-- posted, or replaced as the mirror of a replaced entry with its date and number; a successor names a replaced entry
+-- of its company and kind, under its number; one mirror and one successor each. By commit a replaced entry has both,
+-- and it and its mirror cancel on every account. The three share one number, which no other standing entry takes; the
+-- journal number of a replaced manual journal is free for its successor only; a journal version is a replaced journal
+-- and the entry written in its place; a replaced journal leaves no open item open. Another company sees and does none
+-- of it, and the application role changes nothing else on an entry. (A deposit replaced with its entry: T175.)
+-- Company A as f1, supplier c8. Rolled back.
+DO $$ DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b   constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2  constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  c8  constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  sal constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vat constant uuid := '00000000-0000-0000-0000-000000000a22';
+  ap  constant uuid := '00000000-0000-0000-0000-000000186a01';
+  e1  constant uuid := '00000000-0000-0000-0000-000000186e01';   -- a bill's entry, edited
+  m1  constant uuid := '00000000-0000-0000-0000-000000186e02';   -- its mirror
+  s1  constant uuid := '00000000-0000-0000-0000-000000186e03';   -- its successor
+  e2  constant uuid := '00000000-0000-0000-0000-000000186e04';   -- a bill's entry that stands
+  r2  constant uuid := '00000000-0000-0000-0000-000000186e05';   -- an ordinary reversal, standing
+  x   constant uuid := '00000000-0000-0000-0000-000000186e06';   -- every entry that must be refused
+  j1  constant uuid := '00000000-0000-0000-0000-000000186e07';   -- a manual journal with a journal number, edited
+  jm  constant uuid := '00000000-0000-0000-0000-000000186e08';
+  j2  constant uuid := '00000000-0000-0000-0000-000000186e09';
+  jo  constant uuid := '00000000-0000-0000-0000-000000186e0a';   -- a manual journal with an open item, edited
+  om  constant uuid := '00000000-0000-0000-0000-000000186e0b';
+  os  constant uuid := '00000000-0000-0000-0000-000000186e0c';
+  lo  constant uuid := '00000000-0000-0000-0000-000000186f01';
+  n   int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES (ap, a, 'T186AP', 'Accounts payable T186', 'liability', 'payable', 'accounts_payable');
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+      (e1, a, 91871, '2027-07-25', 'ETB', 'bill'), (e2, a, 91872, '2027-07-25', 'ETB', 'bill');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (a, e1, 1, sal, 500, 0), (a, e1, 2, vat, 0, 500), (a, e2, 1, sal, 70, 0), (a, e2, 2, vat, 0, 70);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (r2, a, 91873, '2027-07-26', 'ETB', 'reversal', e2);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, r2, 1, sal, 0, 70), (a, r2, 2, vat, 70, 0);
+
+    -- a: what an entry is written as, and the moves it makes.
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, status) VALUES (x, a, 91879, '2027-07-25', 'ETB', 'bill', 'reversed');
+      RAISE EXCEPTION 'FAIL T186a: an entry was written already reversed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, status) VALUES (x, a, 91879, '2027-07-25', 'ETB', 'bill', 'replaced');
+      RAISE EXCEPTION 'FAIL T186a: an entry that cancels nothing was written as replaced';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE journal_entries SET status = 'replaced', memo = 'Rewritten' WHERE company_id = a AND id = e1;
+      RAISE EXCEPTION 'FAIL T186a: an entry was rewritten as it was replaced';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_entries SET status = 'replaced', replaces_id = e2 WHERE company_id = a AND id = e1;
+      RAISE EXCEPTION 'FAIL T186a: an entry was given something to replace as it was replaced';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = r2;
+      RAISE EXCEPTION 'FAIL T186a: a standing reversal was marked replaced';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+    -- d: by commit a replaced entry has its mirror and its successor, and it and its mirror cancel exactly.
+    BEGIN
+      UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 91871, '2027-07-25', 'ETB', 'reversal', e1, 'replaced');
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, m1, 1, sal, 0, 500), (a, m1, 2, vat, 500, 0);
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T186d: an entry was replaced with nothing in its place';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+    BEGIN
+      UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (s1, a, 91871, '2027-07-25', 'ETB', 'bill', e1);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, s1, 1, sal, 450, 0), (a, s1, 2, vat, 0, 450);
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T186d: an entry was replaced without the entry that cancels it';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+    BEGIN
+      UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 91871, '2027-07-25', 'ETB', 'reversal', e1, 'replaced');
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, m1, 1, sal, 0, 400), (a, m1, 2, vat, 400, 0);
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (s1, a, 91871, '2027-07-25', 'ETB', 'bill', e1);
+      INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, s1, 1, sal, 450, 0), (a, s1, 2, vat, 0, 450);
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T186d: an entry was replaced though the entry that cancels it leaves 100.00 standing';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+
+    -- The edit of e1: replaced, cancelled by m1 on its date, s1 in its place, all under number 91871.
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+    BEGIN
+      UPDATE journal_entries SET status = 'posted' WHERE company_id = a AND id = e1;
+      RAISE EXCEPTION 'FAIL T186a: a replaced entry stood again';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = e1;
+      RAISE EXCEPTION 'FAIL T186a: a replaced entry was marked reversed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+    -- b: the mirror names the replaced entry, with its date and its number, and replaces nothing itself.
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (x, a, 91871, '2027-07-26', 'ETB', 'reversal', e1, 'replaced');
+      RAISE EXCEPTION 'FAIL T186b: an edited entry was cancelled on another date than its own';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (x, a, 91879, '2027-07-25', 'ETB', 'reversal', e1, 'replaced');
+      RAISE EXCEPTION 'FAIL T186b: the entry that cancels an edited entry took another number';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (x, a, 91872, '2027-07-25', 'ETB', 'reversal', e2, 'replaced');
+      RAISE EXCEPTION 'FAIL T186b: a standing entry was cancelled out of sight';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status, replaces_id) VALUES (x, a, 91871, '2027-07-25', 'ETB', 'reversal', e1, 'replaced', e1);
+      RAISE EXCEPTION 'FAIL T186b: the entry that cancels an edited entry also replaced it';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 91871, '2027-07-25', 'ETB', 'reversal', e1, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, m1, 1, sal, 0, 500), (a, m1, 2, vat, 500, 0);
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (x, a, 91871, '2027-07-25', 'ETB', 'reversal', e1, 'replaced');
+      RAISE EXCEPTION 'FAIL T186b: an edited entry was cancelled twice';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+
+    -- c: the successor names a replaced entry of its kind, under its number.
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (x, a, 91879, '2027-07-25', 'ETB', 'bill', e1);
+      RAISE EXCEPTION 'FAIL T186c: an edited entry took a new number';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (x, a, 91871, '2027-07-25', 'ETB', 'invoice', e1);
+      RAISE EXCEPTION 'FAIL T186c: a bill''s entry was replaced by an invoice''s';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (x, a, 91879, '2027-07-25', 'ETB', 'bill', e2);
+      RAISE EXCEPTION 'FAIL T186c: a standing entry was replaced';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, replaces_id) VALUES (x, a, 91871, '2027-07-25', 'ETB', 'reversal', e1, m1);
+      RAISE EXCEPTION 'FAIL T186c: the entry that cancels an edited entry was itself replaced';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (s1, a, 91871, '2027-07-28', 'ETB', 'bill', e1);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, s1, 1, sal, 450, 0), (a, s1, 2, vat, 0, 450);
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (x, a, 91871, '2027-07-25', 'ETB', 'bill', e1);
+      RAISE EXCEPTION 'FAIL T186c: an edited entry was replaced twice';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    SET CONSTRAINTS ALL IMMEDIATE;   -- the edit is whole
+    SET CONSTRAINTS ALL DEFERRED;
+
+    -- e: one number for the three, and for no other standing entry; the books come to the same as the successor alone.
+    SELECT count(*) INTO n FROM journal_entries WHERE company_id = a AND number = 91871;
+    IF n <> 3 THEN RAISE EXCEPTION 'FAIL T186e: the edit''s three entries do not share their number (%)', n; END IF;
+    SELECT count(*) INTO n FROM journal_entries WHERE company_id = a AND number = 91871 AND status <> 'replaced';
+    IF n <> 1 THEN RAISE EXCEPTION 'FAIL T186e: % standing entries have number 91871', n; END IF;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 91871, '2027-07-25', 'ETB', 'bill');
+      RAISE EXCEPTION 'FAIL T186e: another standing entry took an edited entry''s number';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    IF (SELECT sum(l.debit - l.credit) FROM journal_lines l JOIN journal_entries e ON e.company_id = l.company_id AND e.id = l.journal_entry_id
+         WHERE l.company_id = a AND e.number = 91871 AND l.account_id = sal) <> 450 THEN
+      RAISE EXCEPTION 'FAIL T186e: the edited entry and what it replaced do not come to the new figure';
+    END IF;
+    -- The successor is edited or reversed like any standing entry; an ordinary reversal is still written and marked.
+    UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = e2;
+
+    -- f: a replaced manual journal's journal number is free for the journal written in its place, and its version is kept.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (j1, a, 91874, '2027-07-25', 'ETB', 'manual', 'JE-T186');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, j1, 1, sal, 30, 0), (a, j1, 2, vat, 0, 30);
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = j1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (jm, a, 91874, '2027-07-25', 'ETB', 'reversal', j1, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, jm, 1, sal, 0, 30), (a, jm, 2, vat, 30, 0);
+    BEGIN
+      INSERT INTO journal_versions (company_id, chain_id, version, journal_entry_id, replaced_by, snapshot, reason, edited_by)
+      VALUES (a, j1, 1, j1, s1, '{}', 'Not its successor', f1);
+      RAISE EXCEPTION 'FAIL T186f: a journal version named an entry that did not replace it';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference, replaces_id) VALUES (j2, a, 91874, '2027-07-25', 'ETB', 'manual', 'JE-T186', j1);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, j2, 1, sal, 35, 0), (a, j2, 2, vat, 0, 35);
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, reference) VALUES (x, a, 91879, '2027-07-25', 'ETB', 'manual', 'je-t186');
+      RAISE EXCEPTION 'FAIL T186f: another journal took the edited journal''s number';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    INSERT INTO journal_versions (company_id, chain_id, version, journal_entry_id, replaced_by, snapshot, reason, edited_by)
+    VALUES (a, j1, 1, j1, j2, '{"memo": "as it was"}', 'Amount corrected', f1);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+
+    -- g: a replaced journal leaves no open item open; its item closes on its own date, with the entry that cancels it.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (jo, a, 91875, '2027-07-25', 'ETB', 'manual');
+    INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (lo, a, jo, 1, ap, 1000, 0, 1000, c8), (gen_random_uuid(), a, jo, 2, sal, 0, 1000, -1000, NULL);
+    INSERT INTO journal_open_items (company_id, journal_entry_id, journal_line_id, contact_id, account_id, side, direction, currency, fx_rate, amount, base_amount, amount_open, item_date)
+      VALUES (a, jo, lo, c8, ap, 'payable', 'credit', 'ETB', 1, 1000, 1000, 1000, '2027-07-25');
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = jo;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (om, a, 91875, '2027-07-25', 'ETB', 'reversal', jo, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (a, om, 1, ap, 0, 1000, -1000, c8), (a, om, 2, sal, 1000, 0, 1000, NULL);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (os, a, 91875, '2027-07-25', 'ETB', 'manual', jo);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, os, 1, vat, 900, 0, 900), (a, os, 2, sal, 0, 900, -900);
+    BEGIN
+      SET CONSTRAINTS ALL IMMEDIATE;
+      RAISE EXCEPTION 'FAIL T186g: a replaced journal kept an open item';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    SET CONSTRAINTS ALL DEFERRED;
+    UPDATE journal_open_items SET status = 'closed', closed_on = '2027-07-25' WHERE company_id = a AND journal_line_id = lo;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    SET CONSTRAINTS ALL DEFERRED;
+    IF (SELECT count(*) FROM journal_open_items WHERE company_id = a AND journal_entry_id = om) <> 0 THEN
+      RAISE EXCEPTION 'FAIL T186g: the entry that cancels an edited journal made an open item';
+    END IF;
+
+    -- i: the application role moves a status and nothing else, removes nothing and owns nothing.
+    BEGIN
+      UPDATE journal_entries SET replaces_id = e1 WHERE company_id = a AND id = j2;
+      RAISE EXCEPTION 'FAIL T186i: the application pointed a standing entry at another one';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_entries SET number = 91879 WHERE company_id = a AND id = s1;
+      RAISE EXCEPTION 'FAIL T186i: the application renumbered an entry';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      DELETE FROM journal_entries WHERE company_id = a AND id = m1;
+      RAISE EXCEPTION 'FAIL T186i: the application removed the entry that cancels an edited one';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_lines SET debit = 1 WHERE company_id = a AND journal_entry_id = e1 AND line_no = 1;
+      RAISE EXCEPTION 'FAIL T186i: a line of a replaced entry was changed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    IF has_table_privilege('ledgerly_app', 'journal_entries', 'DELETE') OR has_table_privilege('ledgerly_app', 'journal_entries', 'TRUNCATE')
+       OR has_table_privilege('ledgerly_app', 'journal_entries', 'TRIGGER') OR has_table_privilege('ledgerly_app', 'journal_lines', 'UPDATE') THEN
+      RAISE EXCEPTION 'FAIL T186i: the application role may do more to the ledger than write it and mark it';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'journal_entries' AND tableowner IN ('ledgerly_app', 'ledgerly_web')) THEN
+      RAISE EXCEPTION 'FAIL T186i: the application role owns the ledger';
+    END IF;
+
+    -- j: another company sees none of it, and neither cancels nor replaces this company's entries.
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    SELECT count(*) INTO n FROM journal_entries WHERE id IN (e1, m1, s1, j1, jm, j2);
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T186j: another company saw an edited entry'; END IF;
+    UPDATE journal_entries SET status = 'replaced' WHERE id = e2;
+    IF FOUND THEN RAISE EXCEPTION 'FAIL T186j: another company replaced this company''s entry'; END IF;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (x, b, 91871, '2027-07-25', 'KES', 'bill', e1);
+      RAISE EXCEPTION 'FAIL T186j: another company''s entry replaced this company''s';
+    EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (x, b, 91871, '2027-07-25', 'KES', 'reversal', e1, 'replaced');
+      RAISE EXCEPTION 'FAIL T186j: another company''s entry cancelled this company''s';
+    EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (x, a, 91879, '2027-07-25', 'ETB', 'bill', e1);
+      RAISE EXCEPTION 'FAIL T186j: an entry was written into another company';
+    EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+
+    -- k: the moves are the configured ones.
+    IF NOT state_transition_allowed('journal_entry', 'posted', 'replaced') OR NOT state_transition_allowed('journal_entry', '', 'replaced')
+       OR state_transition_allowed('journal_entry', 'replaced', 'posted') OR state_transition_allowed('journal_entry', 'reversed', 'replaced')
+       OR state_transition_allowed('journal_entry', 'replaced', 'reversed') THEN
+      RAISE EXCEPTION 'FAIL T186k: journal_entry''s transitions are not as configured';
+    END IF;
+    RAISE SQLSTATE 'P0186';
+  EXCEPTION WHEN SQLSTATE 'P0186' THEN NULL; END;
+  RAISE NOTICE 'PASS T186 an edit replaces an entry in place: one number, one mirror, one successor, cancelling exactly, within the company';
+END $$;
 
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).

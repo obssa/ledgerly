@@ -43,10 +43,11 @@ return [
         'reopened' => ['closed'],
     ],
 
-    // Journal entry. A posted entry is never edited: an edit is a reversal plus a new entry.
+    // Journal entry. A posted entry is never changed. Reversing or voiding marks it reversed; an edit marks it replaced,
+    // with the entry that cancels it (written replaced) and the entry that takes its place under its number (142).
     'journal_entry' => [
-        '' => ['posted'],
-        'posted' => ['reversed'],
+        '' => ['posted', 'replaced'],
+        'posted' => ['reversed', 'replaced'],
     ],
 
     // Manual journal waiting for approval (journal_requests, 033 and 130): decided once. An edit of a posted journal

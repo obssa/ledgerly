@@ -7,6 +7,7 @@ namespace App\Domain\Reports;
 use App\Domain\Audit\RecordHistory;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Money;
+use App\Domain\Ledger\Standing;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -660,11 +661,15 @@ final class ReportService
      * A ledger line with its transaction: the invoice, bill or payment behind the entry, the other side of the entry
      * ("Split": the one other account, or -Split- for several), and who made and posted it. Fixed SQL: the base
      * currency is a binding, nothing from the request is SQL (CLAUDE.md rule 1).
+     *
+     * Only the entries that stand (142): an entry an edit replaced and the entry that cancels it are left out. They come
+     * to nothing on one date, so the balances brought forward and carried on are the same with them or without.
      */
     private function withTransactions(\Illuminate\Database\Query\Builder $q, string $base): \Illuminate\Database\Query\Builder
     {
         return $q
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
+            ->where('e.status', '<>', Standing::REPLACED)
             ->leftJoin('documents as d', fn ($j) => $j->on('d.company_id', '=', 'l.company_id')->on('d.id', '=', 'e.source_id')
                 ->whereIn('e.source_type', ['invoice', 'credit_note', 'bill', 'vendor_credit', 'sales_receipt', 'expense']))
             ->leftJoin('payments as p', fn ($j) => $j->on('p.company_id', '=', 'l.company_id')->on('p.journal_entry_id', '=', 'e.id'))

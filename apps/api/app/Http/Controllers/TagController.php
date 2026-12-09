@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Models\JournalEntry;
+use App\Domain\Ledger\Standing;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Database\Query\Builder;
@@ -35,8 +36,7 @@ final class TagController extends Controller
     public function index(): JsonResponse
     {
         $this->authorizeCompany('company.view');
-        $used = DB::table('transaction_tags')->where('company_id', $this->current->id())->groupBy('tag_id')->select('tag_id')
-            ->selectRaw('count(*) AS n')->pluck('n', 'tag_id');
+        $used = $this->taggings()->groupBy('t.tag_id')->select('t.tag_id')->selectRaw('count(*) AS n')->pluck('n', 'tag_id');
 
         return response()->json([
             'data' => DB::table('tags')->where('company_id', $this->current->id())->orderByDesc('is_active')->orderBy('name')->limit(500)
@@ -77,7 +77,7 @@ final class TagController extends Controller
         $t = $this->tag($tag);
 
         return response()->json(['id' => $t->id, 'name' => $t->name, 'is_active' => (bool) $t->is_active,
-            'used' => DB::table('transaction_tags')->where(['company_id' => $this->current->id(), 'tag_id' => $t->id])->count()]);
+            'used' => $this->taggings()->where('t.tag_id', $t->id)->count()]);
     }
 
     /** The tags on an invoice, bill or expense, and the active tags it can have. */
@@ -135,7 +135,7 @@ final class TagController extends Controller
                 ->selectRaw("sum(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE l.debit - l.credit END)::numeric(20,2)::text AS amount")->get();
             $income = $accounts->where('type', 'income')->reduce(fn (string $s, $a) => bcadd($s, $a->amount, 2), '0.00');
             $expenses = $accounts->where('type', 'expense')->reduce(fn (string $s, $a) => bcadd($s, $a->amount, 2), '0.00');
-            $used = DB::table('transaction_tags')->where(['company_id' => $companyId, 'tag_id' => $t->id])->count();
+            $used = $this->taggings()->where('t.tag_id', $t->id)->count();
             if ($used === 0 && ! $t->is_active) {
                 continue;
             }
@@ -147,7 +147,21 @@ final class TagController extends Controller
         return response()->json(['from' => $q['from'], 'to' => $q['to'], 'data' => $rows]);
     }
 
-    /** The journal entries a tag is on: its documents' own entries and the entries tagged themselves. */
+    /**
+     * The taggings that count: a journal edited since keeps its tags on each version of it (142), and is one transaction,
+     * so the version an edit replaced is not counted again.
+     */
+    private function taggings(): Builder
+    {
+        return DB::table('transaction_tags as t')->where('t.company_id', $this->current->id())
+            ->whereNotExists(fn ($q) => $q->from('journal_entries as e')->whereColumn('e.company_id', 't.company_id')->whereColumn('e.id', 't.journal_entry_id')
+                ->where('e.status', Standing::REPLACED));
+    }
+
+    /**
+     * The journal entries a tag is on: its documents' own entries and the entries tagged themselves. Every version of an
+     * edited one is here, and report() adds the entries that cancel them, so together they come to the entry as it stands.
+     */
     private function entriesOf(string $companyId, string $tagId): Builder
     {
         $tagged = fn (string $column) => DB::table('transaction_tags')->where(['company_id' => $companyId, 'tag_id' => $tagId])->whereNotNull($column)->select($column);

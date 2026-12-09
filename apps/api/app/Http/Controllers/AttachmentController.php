@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Files\Attachments;
 use App\Domain\Ledger\Models\JournalEntry;
+use App\Domain\Ledger\Standing;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
@@ -38,14 +39,17 @@ final class AttachmentController extends Controller
     {
     }
 
-    /** 086: the files kept with a journal entry. */
+    /**
+     * 086: the files kept with a journal entry. An edited journal is one journal through every version of it (142): a
+     * file added before an edit is still its file after it.
+     */
     public function indexJournal(JournalEntry $entry): JsonResponse
     {
         $this->authorizeCompany(self::PERMISSIONS['journal'][0]);
 
         return response()->json([
             'data' => DB::table('attachments as a')->join('users as u', 'u.id', '=', 'a.created_by')
-                ->where(['a.company_id' => $entry->company_id, 'a.journal_entry_id' => $entry->getKey()])->whereNull('a.removed_at')
+                ->where('a.company_id', $entry->company_id)->whereIn('a.journal_entry_id', Standing::chain((string) $entry->company_id, (string) $entry->getKey()))->whereNull('a.removed_at')
                 ->orderBy('a.created_at')->get(['a.id', 'a.file_name', 'a.content_type', 'a.size_bytes', 'a.created_at', 'u.name as added_by']),
             'can' => ['add' => (bool) $this->current->membership()?->can(self::PERMISSIONS['journal'][1])],
         ]);

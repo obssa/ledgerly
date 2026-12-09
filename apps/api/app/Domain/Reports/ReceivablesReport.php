@@ -185,6 +185,9 @@ final class ReceivablesReport
               LEFT JOIN users pu ON pu.id = e.posted_by
              WHERE l.company_id = ?::uuid AND l.account_id = ?::uuid AND l.contact_id = ?::uuid
                AND l.entry_date BETWEEN ?::date AND ?::date
+               -- Only what stands (142): an edited invoice or bill is one line, as it is now. What it replaced and the
+               -- entry that cancels that come to nothing on one date, so the balances are the same without them.
+               AND e.status <> 'replaced'
              ORDER BY l.entry_date, e.number, l.line_no
             SQL, [$currency, $currency, $currency, $companyId, $receivableAccountId, $contactId, $from, $to]);
 

@@ -122,9 +122,12 @@ final class InvoiceFlowTest extends TestCase
         $this->assertNotNull($after['reversal_entry_id']);
         $this->assertNotNull($after['corrected_entry_id']);
 
-        // The ledger kept the original, its reversal and the correction; the trial balance shows the net.
-        $entries = $this->owner()->table('journal_entries')->where('company_id', $companyId)->orderBy('number')->get(['source_type', 'status']);
-        $this->assertSame([['invoice', 'reversed'], ['reversal', 'posted'], ['invoice', 'posted']], $entries->map(fn ($e) => [$e->source_type, $e->status])->all());
+        // The ledger kept the original and the entry that cancels it, both replaced (142), and the correction stands in
+        // their place under the same entry number; the trial balance shows the net.
+        $entries = $this->owner()->table('journal_entries')->where('company_id', $companyId)->get(['source_type', 'status', 'number']);
+        $this->assertEqualsCanonicalizing(['invoice/replaced', 'reversal/replaced', 'invoice/posted'], $entries->map(fn ($e) => "{$e->source_type}/{$e->status}")->all());
+        $this->assertCount(1, $entries->pluck('number')->unique());
+        $this->assertSame($after['corrected_entry_id'], $after['entry_id']);
         $tb = collect($this->getJson('/api/v1/reports/trial-balance?as_of=2026-11-30', $headers)->json('data'));
         $this->assertSame('264500.00', $tb->firstWhere('code', '1200')['debit']);
 

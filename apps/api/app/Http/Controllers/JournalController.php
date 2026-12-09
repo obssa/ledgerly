@@ -14,6 +14,7 @@ use App\Domain\Ledger\MoveToControl;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Ledger\Standing;
 use App\Domain\Receivables\JournalItems;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
@@ -29,8 +30,11 @@ use Illuminate\Validation\ValidationException;
  * A manual journal never touches an account kept by documents (032), except accounts receivable and payable when the
  * line names a customer or a supplier: that line is an open item on their account (140, JournalItems). It carries its own journal number (unique among
  * the company's standing journals), may be in another of the company's currencies at a rate, and is corrected by an
- * edit that reverses it and posts the corrected one, keeping every version (EditPostedJournal), or by reversing it. An
+ * edit in place that keeps its number and every version of it (EditPostedJournal, 142), or by reversing it. An
  * entry made by a document (an invoice, a payment) is corrected through that document instead.
+ *
+ * The list shows the entries that stand: an edited entry once, as it is now. A reversed entry and its reversal are both
+ * listed, because someone reversed it. The entries an edit replaced are kept and listed only when asked for.
  */
 final class JournalController extends Controller
 {
@@ -48,19 +52,17 @@ final class JournalController extends Controller
             'source' => ['nullable', 'string', 'max:40', 'regex:/^[a-z_]+$/'],
             'search' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
-            // An edited document shows as its entry as it stands now. With this, the entries each edit replaced (and the
-            // entries that cancel them) are listed too: they are always kept.
+            // An edited entry shows as it stands now. With this, the entries each edit replaced (and the entries that
+            // cancel them) are listed too: they are always kept. `earlier` is the same switch under its first name.
+            'versions' => ['nullable', 'boolean'],
             'earlier' => ['nullable', 'boolean'],
         ]);
         $companyId = $this->current->id();
-        $replaced = fn () => DB::table('document_versions')->where('company_id', $companyId)->whereNotNull('journal_entry_id')->select('journal_entry_id')
-            ->union(DB::table('journal_versions')->where('company_id', $companyId)->select('journal_entry_id'));
         $page = (int) ($q['page'] ?? 1);
         $rows = DB::table('journal_entries as e')
             ->leftJoin('users as u', 'u.id', '=', 'e.posted_by')
             ->where('e.company_id', $companyId)
-            ->when(! ($q['earlier'] ?? false), fn ($b) => $b->whereNotIn('e.id', $replaced())
-                ->where(fn ($w) => $w->where('e.source_type', '!=', 'reversal')->orWhereNotIn('e.source_id', $replaced())))
+            ->when(! ($q['versions'] ?? $q['earlier'] ?? false), fn ($b) => Standing::only($b, 'e'))
             ->when($q['from'] ?? null, fn ($b, $v) => $b->where('e.entry_date', '>=', $v))
             ->when($q['to'] ?? null, fn ($b, $v) => $b->where('e.entry_date', '<=', $v))
             ->when($q['source'] ?? null, fn ($b, $v) => $b->where('e.source_type', $v))
@@ -86,7 +88,10 @@ final class JournalController extends Controller
         ]);
     }
 
-    /** One entry with its lines, who posted it, where it came from, and what reversed it. */
+    /**
+     * One entry with its lines, who posted it, where it came from, and what reversed it. An entry an edit replaced (or
+     * the entry that cancels one) is still found by its id, as it was, and names the entry that stands in its place.
+     */
     public function show(JournalEntry $entry): JsonResponse
     {
         $this->authorizeCompany('accounting.view');
@@ -444,7 +449,8 @@ final class JournalController extends Controller
             throw ValidationException::withMessages(['date' => ["This entry was made by a {$this->sourceLabel($entry->source_type)}: correct it there (void, reverse or credit it), so the document and the books agree."]]);
         }
         if ($entry->status !== 'posted') {
-            throw ValidationException::withMessages(['date' => ['Journal ' . EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number) . ' is already reversed.']]);
+            throw ValidationException::withMessages(['date' => ['Journal ' . EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number)
+                . ($entry->status === Standing::REPLACED ? ' was edited since: reverse the journal as it stands now.' : ' is already reversed.')]]);
         }
         $reversal = $this->guarded(fn () => $this->posting->reverse($entry->getKey(), new DateTimeImmutable($data['date']), $request->user()->getKey()));
         $this->audit->record($this->current->id(), 'journal_reversed', 'journal_entry', $entry->getKey(), ['status' => 'posted'],
@@ -475,7 +481,12 @@ final class JournalController extends Controller
             'closed_on' => $items[$l->id]->closed_on === null ? null : substr((string) $items[$l->id]->closed_on, 0, 10),
         ];
         $postedBy = DB::table('users')->where('id', $entry->posted_by)->value('name');
-        $reversedBy = DB::table('journal_entries')->where(['company_id' => $companyId, 'source_type' => 'reversal', 'source_id' => $entry->getKey()])->first(['id', 'number', 'entry_date']);
+        // What reversed it, when someone did. The entry that cancels an edited one is not a reversal anyone asked for (142).
+        $reversedBy = DB::table('journal_entries')->where(['company_id' => $companyId, 'source_type' => 'reversal', 'source_id' => $entry->getKey()])
+            ->where('status', '<>', Standing::REPLACED)->first(['id', 'number', 'entry_date']);
+        // An earlier version of an edited entry, or the entry that cancels one: the entry that stands in its place today.
+        $standing = $entry->status === Standing::REPLACED ? Standing::of($companyId, (string) $entry->getKey()) : null;
+        $standing = $standing !== null && $standing['id'] !== (string) $entry->getKey() ? $standing : null;
         $reverses = $entry->source_type === 'reversal' && $entry->source_id
             ? DB::table('journal_entries')->where(['company_id' => $companyId, 'id' => $entry->source_id])->first(['id', 'number', 'entry_date']) : null;
         $document = DB::table('documents')->where(['company_id' => $companyId, 'journal_entry_id' => $entry->getKey()])->first(['id', 'type', 'number']);
@@ -491,7 +502,7 @@ final class JournalController extends Controller
         $blocked = $editor->blockedReason($entry);
         $base = $this->current->get()->base_currency;
         // The journal numbers people see, for this entry and the ones it links to (the entry's own number is internal).
-        $numbers = EntryNumbers::for($companyId, [$entry->getKey(), $reversedBy?->id, $reverses?->id, $replacedBy?->id]);
+        $numbers = EntryNumbers::for($companyId, [$entry->getKey(), $reversedBy?->id, $reverses?->id, $replacedBy?->id, $standing['id'] ?? null]);
         $shown = fn (?object $e) => $e === null ? null : ($numbers[$e->id]['display_number'] ?? null);
 
         return [
@@ -514,6 +525,7 @@ final class JournalController extends Controller
             'reverses' => $reverses ? ['id' => $reverses->id, 'number' => (int) $reverses->number, 'display_number' => $shown($reverses), 'date' => $reverses->entry_date] : null,
             'replaced_by' => $replacedBy ? ['id' => $replacedBy->id, 'number' => (int) $replacedBy->number, 'display_number' => $shown($replacedBy), 'version' => (int) $replacedBy->version] : null,
             'versions' => $versions,
+            'standing' => $standing === null ? null : ['id' => $standing['id'], 'number' => $standing['number'], 'display_number' => $numbers[$standing['id']]['display_number'] ?? null],
             'edit_blocked' => $entry->source_type === 'manual' && $entry->status === 'posted' ? $blocked : null,
             'can' => [
                 'reverse' => $entry->source_type === 'manual' && $entry->status === 'posted' && (bool) $membership?->can('journals.create'),

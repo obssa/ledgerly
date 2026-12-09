@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Module 6, a journal as accountants keep one (130): its own journal number, checked as it is typed; a currency at a
- * rate; a name on a line; and edits that reverse and repost it, keeping every version, its reason and who made it.
+ * rate; a name on a line; and edits in place (142) that keep its entry number, every version, its reason and who made it.
  */
 final class JournalEditTest extends TestCase
 {
@@ -73,7 +73,7 @@ final class JournalEditTest extends TestCase
         $this->assertSame([$first['id']], $found->pluck('id')->all());
     }
 
-    public function test_an_edit_reverses_and_reposts_the_journal_and_keeps_every_version(): void
+    public function test_an_edit_replaces_the_journal_in_place_and_keeps_every_version(): void
     {
         $first = $this->journal('400.00', ['reference' => 'JE-7'])->assertCreated()->json();
         $edit = fn (string $id, array $body) => $this->putJson("/api/v1/journal-entries/{$id}", [...[
@@ -85,7 +85,10 @@ final class JournalEditTest extends TestCase
         $second = $edit($first['id'], [])->assertOk()->assertJsonPath('reference', 'JE-7')->assertJsonPath('total', '450.00')
             ->assertJsonPath('date', '2026-11-12')->assertJsonPath('versions', 2)->assertJsonPath('can.edit', true)->json();
         $this->assertNotSame($first['id'], $second['id']);
-        $this->getJson("/api/v1/journal-entries/{$first['id']}", $this->h)->assertOk()->assertJsonPath('status', 'reversed')
+        $this->assertSame($first['number'], $second['number'], 'an edit keeps the entry number');
+        // The version it replaced is kept and found by its id: it was edited, not reversed, and names what stands now.
+        $this->getJson("/api/v1/journal-entries/{$first['id']}", $this->h)->assertOk()->assertJsonPath('status', 'replaced')
+            ->assertJsonPath('reversed_by', null)->assertJsonPath('standing.id', $second['id'])
             ->assertJsonPath('replaced_by.id', $second['id'])->assertJsonPath('replaced_by.version', 1)->assertJsonPath('can.edit', false);
         $edit($first['id'], [])->assertUnprocessable()->assertJsonValidationErrors('entry');   // the old version is not edited again
 

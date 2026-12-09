@@ -35,8 +35,9 @@ use Illuminate\Validation\ValidationException;
  * company switched to Evenbooks), posted as one journal entry through the PostingService.
  *
  * If the lines do not balance, the difference goes to Opening balance equity and is flagged, so the books balance
- * and someone looks at it before the first period is closed. Entering them again reverses the previous opening entry
- * and posts the new one; nothing is overwritten.
+ * and someone looks at it before the first period is closed. Entering them again replaces the opening entry in place
+ * (142): the one before is kept, cancelled on its own date, and the new one stands under its number; nothing is
+ * overwritten and nothing shows as a reversal.
  *
  * Receivables, payables and stock are not entered here as one figure: they come from the open invoices, bills and
  * stock counts behind them, so the control account always equals its detail. A customer's credit or an advance paid to a
@@ -127,9 +128,6 @@ final class OpeningBalanceController extends Controller
         $userId = $request->user()->getKey();
         DB::transaction(function () use ($company, $date, $lines, $base, $posting, $userId) {
             $previous = $this->openingEntry();
-            if ($previous !== null) {
-                $posting->reverse($previous->getKey(), new DateTimeImmutable($date), $userId);
-            }
 
             $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1', 'Opening balances', 'opening');
             foreach ($lines as $line) {
@@ -142,11 +140,14 @@ final class OpeningBalanceController extends Controller
                     ? JournalLineDraft::debit($equity, $difference->negated(), null, self::DIFFERENCE)
                     : JournalLineDraft::credit($equity, $difference, null, self::DIFFERENCE));
             }
-            $entry = $posting->post($draft, $userId);
+            // Entered again: the opening entry before is cancelled on its own date (not the conversion date as it is now,
+            // should that have moved), and this one stands in its place.
+            $replacement = $previous === null ? null : $posting->replace((string) $previous->getKey(), $draft, $userId);
+            $entry = $replacement?->entry ?? $posting->post($draft, $userId);
 
             $this->audit->record($company->getKey(), $previous === null ? 'opening_balances_entered' : 'opening_balances_replaced', 'journal_entry', $entry->getKey(),
                 $previous === null ? null : ['journal_entry' => $previous->number],
-                ['journal_entry' => $entry->number, 'as_at' => $date, 'lines' => count($lines), 'difference' => $difference->toDecimalString()],
+                ['journal_entry' => $entry->number, 'as_at' => $date, 'lines' => count($lines), 'difference' => $difference->toDecimalString(), ...($replacement?->ids() ?? [])],
                 userId: $userId);
         });
 

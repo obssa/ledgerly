@@ -8,6 +8,7 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\RecurringJournals;
+use App\Domain\Ledger\Standing;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -186,6 +187,7 @@ final class RecurringJournalController extends Controller
         $lines = json_decode((string) $t->lines, true, 512, JSON_THROW_ON_ERROR);
         $accounts = $withLines ? DB::table('accounts')->where('company_id', $companyId)->whereIn('id', array_column($lines, 'account_id'))->get(['id', 'code', 'name'])->keyBy('id') : collect();
         $entries = $withLines ? DB::table('journal_entries')->where(['company_id' => $companyId, 'source_type' => 'manual', 'source_id' => $t->id])
+            ->where('status', '<>', Standing::REPLACED)   // 142: not the version of one that was edited since
             ->orderByDesc('number')->limit(24)->get(['id', 'number', 'reference', 'entry_date', 'status']) : collect();
 
         return [

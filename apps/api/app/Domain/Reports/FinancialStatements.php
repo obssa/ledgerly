@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Ledger\Standing;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +43,9 @@ final class FinancialStatements
             ->where('l.company_id', $companyId)->where('l.entry_date', '<=', $to)
             ->when($from, fn ($q, $v) => $q->where('l.entry_date', '>=', $v))
             ->where('e.source_type', '<>', 'closing')
+            // 142: these sums are split by the kind of entry (the opening position, revaluations), and an entry an edit
+            // replaced is of its kind while the entry that cancels it is a reversal: both are left out together.
+            ->where('e.status', '<>', Standing::REPLACED)
             ->when($withoutRevaluations, fn ($q) => $q->where('e.source_type', '<>', 'asset_revaluation'))   // 092: no cash in them
             ->whereNotExists(fn ($q) => $q->from('journal_entries as c')->whereColumn('c.company_id', 'e.company_id')->whereColumn('c.id', 'e.source_id')
                 ->where('e.source_type', 'reversal')->where('c.source_type', 'closing'))

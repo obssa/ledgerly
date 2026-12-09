@@ -11,6 +11,7 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Ledger\Rounding;
+use App\Domain\Ledger\Standing;
 use App\Domain\Purchases\WithholdingBase;
 use App\Domain\Tenancy\Models\Company;
 use Brick\Math\BigDecimal;
@@ -104,6 +105,7 @@ final class TaxReturns
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->where('l.company_id', $id)->whereIn('l.account_id', $kind === 'vat' ? [$payable, $receivable] : [$payable])
             ->whereBetween('l.entry_date', [$from, $to])->where('e.source_type', '<>', 'tax_settlement')
+            ->where('e.status', '<>', Standing::REPLACED)   // 142: what an edit replaced, and what cancels it, is no movement
             ->whereNotIn('e.id', array_values(array_unique($explained)))
             ->groupBy('e.id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type')->orderBy('e.entry_date')->orderBy('e.number')
             ->select('e.id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type')
