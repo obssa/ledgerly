@@ -39,11 +39,13 @@ Journal report, statements and downloads.
 - Anything else (a transfer, a reversal, a year-end close, a depreciation run) shows **JE-** and a number, such as
   **JE-215**.
 
-### Edited documents
+### Edited entries
 
-An invoice, a bill or a manual journal can be edited after it is posted, while its fiscal year is open. When it is,
-its entry is replaced, and the list shows the entry as it stands now. Tick **Show earlier entries of edited documents** to list the entries
-each edit replaced as well. They are always kept, so you can see exactly what changed.
+An invoice, a bill, a bank deposit or a manual journal can be edited after it is posted, while its fiscal year is open.
+An edit is not a reversal: the entry keeps its number, and the list shows it once, as it stands now, with the new
+figures. Tick **Show earlier versions of edited entries** to list the versions before each edit as well, marked
+**Replaced**. They are always kept, so you can see exactly what changed. Only **Reverse** and **Void** show a reversal
+in the list.
 
 ## Post a manual journal
 
@@ -124,7 +126,7 @@ until the amount is applied to them (see [Use a credit](guide:accounting/journal
 Where the open item shows:
 
 - On the journal's page, under the name on the line: **Open item: 1,000,000.00 not applied**, or **Open item: closed**
-  once the journal is reversed or edited.
+  once the journal is reversed.
 - In the ageing reports: an item that raises the balance is aged by its due date with the invoices or bills, as type
   **Journal** with its journal number; one that lowers it is listed under **Not applied**.
 - On the customer's or supplier's statement, with the journal number. Click the number to open the journal.
@@ -286,13 +288,14 @@ to be an accountant, owner or admin.
 3. In **What changed and why**, give the reason, such as "the landlord billed 450, not 400". It is required.
 4. Click **Save changes**.
 
-Nothing is deleted. The journal as it was is reversed on its own date, and the corrected journal is posted with the same
-journal number (unless you changed it). The entry's page then shows **Edited · version 2**. Opening the earlier entry
-shows **Replaced by an edit** and links to the journal as it stands.
+The journal keeps its number (unless you changed it) and shows the new figures. An edit is not a reversal: the journal
+list, the general ledger, the statements and every other report show the journal once, as it stands. Nothing is
+deleted: the version before stays in its **History**. The entry's page then shows **Edited · version 2**.
 
 The **History** at the foot of the page lists every edit: who made it, when (to the second), the reason, each field that
 changed (date, memo, journal number, currency, rate) and each line removed or added. Click **Show version 1 as it was** to
-see the earlier journal in full.
+see the earlier journal in full. On the journal list, **Show earlier versions of edited entries** lists the versions
+before as well; opening one shows **Replaced by an edit**, cannot be changed, and links to the journal as it stands.
 
 Some journals cannot be edited:
 
@@ -307,14 +310,15 @@ The person who approves it makes the edit.
 ## Reverse an entry
 
 A manual journal can also be cancelled by reversing it: a mirror entry swaps every debit and credit, so the two cancel
-out.
+out. Use it for a journal that should not count any more. To correct an amount, an account or the date, use **Edit**
+instead: it keeps the journal's number and shows no reversal.
 
 1. Open the entry.
 2. Under **Reverse this entry**, choose **Reverse on**: the entry's own date or later, up to today.
 3. In **Why**, give the reason. It goes in the audit log.
 4. Click **Reverse entry**.
 
-The original is kept and marked **Reversed**; each entry links to the other. An entry made by an invoice, bill or
+The original is kept and marked **Reversed**; each entry links to the other, and both show in the lists and reports. An entry made by an invoice, bill or
 payment cannot be reversed here: correct it on that document (void, reverse or credit it), so the document and the
 books agree.
 

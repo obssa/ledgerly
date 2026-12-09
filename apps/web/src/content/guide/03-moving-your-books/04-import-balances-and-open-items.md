@@ -44,8 +44,8 @@ opening balances**: an import replaces everything entered before, including them
 
 **What it posts:** one entry dated the conversion date, debiting and crediting each account as in your file. If the
 debits and credits differ, the difference goes to Opening balance equity, so the books still balance and the
-difference stays visible. Importing again replaces the opening balances entered before: the earlier entry is reversed
-and the new one posted. Both are kept in the history. See [Opening balances](guide:moving-your-books/opening-balances).
+difference stays visible. Importing again replaces the opening balances entered before: the opening entry keeps
+its number and shows the new figures, and the version before stays in its History. See [Opening balances](guide:moving-your-books/opening-balances).
 
 ## Open invoices
 

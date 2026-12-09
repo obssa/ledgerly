@@ -54,6 +54,10 @@ Each account opens with its balance at the start of the period, then one row per
 **No.**, **Name**, **Memo/Description**, **Split** (the other account of the entry), **Debit**, **Credit** and
 **Balance**. Click the account's name to open it in the chart of accounts.
 
+An invoice, bill, deposit or journal that was edited shows once, under its number, with the figures as they stand: an
+edit adds no reversal line here or in any other report. The version before each edit is in the transaction's
+**History**. A line marked as a reversal is there only because someone clicked **Reverse** or **Void**.
+
 Open **Customize: columns** to add columns such as **Journal no.** (the entry's journal number: a manual journal's own,
 the document's number, or JE- and a number), **Due date**, **Location**, **Class**, **Project**,
 **Created by**, **Posted by** or **Last modified by**, and to change their order.
@@ -79,6 +83,8 @@ Every journal entry of a period with all its lines: the books as a list of debit
 
 Each entry shows its lines with **Date**, **Transaction type**, **No.**, **Name**, **Memo/Description**, **Account**,
 **Debit** and **Credit**. Up to 5,000 lines are shown; for more, choose a shorter period or one kind of entry.
+**Reversals** lists the entries made by **Reverse** and **Void**. An edited entry is listed once, as it stands; to see
+the versions before, tick **Show earlier versions of edited entries** on **Accounting › Journal entries**.
 
 ## Transaction list by date
 

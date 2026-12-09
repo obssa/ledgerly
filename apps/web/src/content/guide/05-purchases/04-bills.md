@@ -157,7 +157,7 @@ The journal entry the bill posted is shown under it.
 | The bill is | What to do |
 | --- | --- |
 | **Draft** or **Awaiting approval** | Click **Edit draft** and change anything. Nothing is in the books yet. |
-| Posted, nothing paid | Click **Edit**, change the lines, dates or amounts, type the **Reason for the change** and click **Save changes**. The bill keeps its number; the entry is reversed and posted again, and the version before is kept. |
+| Posted, nothing paid | Click **Edit**, change the lines, dates or amounts, type the **Reason for the change** and click **Save changes**. The bill and its entry keep their numbers and show the new figures. An edit is not a reversal: the ledger, the supplier's statement and the reports show the bill once, as it stands. The version before stays in its **History**. |
 | Posted and paid, or goods received against it | It cannot be edited as it is; the panel says why. Record a [supplier credit](guide:purchases/supplier-credits) for the difference. |
 | Should never have existed, nothing paid | Type a reason in **Void: reason** and click **Void bill**. The entry is reversed and the number kept. A draft can be voided too (nothing is reversed); one awaiting approval is rejected back to draft first. |
 
