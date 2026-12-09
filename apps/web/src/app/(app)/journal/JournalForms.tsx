@@ -259,7 +259,7 @@ type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: Jou
  * A manual journal: date, journal number, currency and rate when another, a memo of several lines, and balanced lines
  * (opening with eight rows). New: optionally the day it reverses, then "Save and close" or "Save and new", or Save draft
  * to finish later (E2; `draft` opens one again as saved). Edit: the journal as posted, and what changed and why; saving
- * reverses it and posts the corrected one, keeping this version.
+ * keeps its number and shows the new figures; the version before stays in its History.
  */
 export function JournalForm({ options, nextReference, entry, saved, draft }: {
   options: JournalOptions; nextReference?: string; entry?: JournalDetail; saved?: string; draft?: TransactionDraftDetail | null;
@@ -360,7 +360,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft }: {
           <>
             <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
             <Link href={`/journal/${encodeURIComponent(entry.id)}`} className="btn">Cancel</Link>
-            <span className="text-[13px] text-muted">Journal {entryLabel(entry)} is reversed on its date and the corrected journal posted; nothing is deleted.</span>
+            <span className="text-[13px] text-muted">Journal {entryLabel(entry)} keeps its number and shows the new figures; the version before stays in its History. Nothing is deleted.</span>
           </>
         ) : (
           <>

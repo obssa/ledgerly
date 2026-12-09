@@ -9,7 +9,7 @@ export const metadata = { title: "Edit invoice" };
 /**
  * Module 2: a draft (or one awaiting approval) is changed in the same form it was made in, filled with what was saved.
  * A posted invoice is corrected here too, with a reason, when the API says it can be (nothing paid, not registered
- * with the tax authority…): it reverses the entry, posts the corrected one and keeps the old version. The save
+ * with the tax authority…): it keeps its number and shows the new figures; the version before stays in its History. The save
  * names the version it was read at, so it is refused if someone else changed it in the meantime.
  */
 export default async function EditInvoicePage({ params }: PageProps<"/invoices/[id]/edit">) {
