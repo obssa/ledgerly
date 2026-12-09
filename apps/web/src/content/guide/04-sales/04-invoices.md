@@ -163,8 +163,9 @@ The **Fix a mistake** card on every invoice shows the ways to put it right for t
 
 - **A draft**: click **Edit draft**, change anything and save.
 - **A posted invoice with nothing paid**: click **Edit**. A card **Editing a posted invoice** asks for a **Reason for
-  the change**. Change what is wrong and click **Save changes**. The invoice keeps its number; the old entry is reversed
-  and the corrected one posted, and the **History** keeps the version before with your name, the time and the reason.
+  the change**. Change what is wrong and click **Save changes**. The invoice and its entry keep their numbers and show
+  the new figures. An edit is not a reversal: the ledger, the customer's statement and the reports show the invoice
+  once, as it stands. The **History** keeps the version before with your name, the time and the reason.
 - **Part of it was wrong, or it is paid**: click **Issue a credit note**. See
   [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
 - **It should never have existed**: under **Void: reason**, type why (at least three characters) and click **Void
@@ -207,6 +208,7 @@ a closed period, only an owner or admin can change it; see [Close the books](gui
 | Stock product on the invoice | Cost of goods sold | Inventory (at cost) |
 | Discount on the invoice | Discounts given (the discount) | Sales is credited before the discount; Accounts receivable takes the total after it |
 | Void | The approval entry is reversed on the invoice date | |
+| Edit a posted invoice | The entry keeps its number and shows the new figures; no reversal is shown | |
 | Write off a bad debt | Bad debts | Accounts receivable |
 | Hold retention | Retention receivable | Accounts receivable |
 

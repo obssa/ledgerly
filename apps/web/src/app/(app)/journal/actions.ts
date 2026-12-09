@@ -50,7 +50,7 @@ export async function postJournal(_: FormState | undefined, form: FormData): Pro
   redirect(to);
 }
 
-/** Save the edit of a posted journal: reversed and posted as corrected (or, above the limit, sent for approval). */
+/** Save the edit of a posted journal: it keeps its number and shows the new figures, the version before kept (or, above the limit, sent for approval). */
 export async function editJournal(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   let to: string;

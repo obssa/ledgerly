@@ -385,7 +385,7 @@ export function DepositForm({ options, deposit, saved, draft }: {
           <textarea className={`field min-h-[64px] [field-sizing:content] ${fields.reason ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
             placeholder="The second cheque was banked the next week" />
           {fields.reason && <p className="mt-1 text-[12px] text-bad">{fields.reason[0]}</p>}
-          <p className="mt-1.5 text-[13px] text-muted">The deposit as it is now is kept: its entry is reversed and the corrected deposit is posted under the same number.</p>
+          <p className="mt-1.5 text-[13px] text-muted">The deposit keeps its number and shows the new figures; the version before stays in its History. Nothing is deleted.</p>
         </Card>
       )}
 

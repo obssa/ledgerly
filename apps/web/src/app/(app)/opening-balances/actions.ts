@@ -7,7 +7,7 @@ import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { openingLines } from "@/lib/opening";
 import { getSession } from "@/lib/session";
 
-/** Enters (or replaces) the opening balances. The API reverses the previous opening entry and posts the new one. */
+/** Enters (or replaces) the opening balances. Entered again, the opening entry keeps its number and shows the new figures; the version before is kept. */
 export async function saveOpeningBalances(_: FormState | undefined, form: FormData): Promise<FormState> {
   const { token, companyId } = await getSession();
   if (!token) redirect("/sign-in");

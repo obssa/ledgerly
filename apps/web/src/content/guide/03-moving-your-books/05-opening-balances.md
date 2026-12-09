@@ -85,8 +85,9 @@ open invoices, bills and stock come in. Once everything is in, **Opening balance
 left on it usually means a figure was missed, entered twice, or differs from the old books.
 
 > [!NOTE]
-> Entering the balances again replaces them: the earlier opening entry is reversed and the new one posted, both on the
-> conversion date. Nothing is overwritten, and the change is kept in the history and the audit log.
+> Entering the balances again replaces them: the opening entry keeps its number and its date (the conversion date) and
+> shows the new figures. No reversal is shown, and nothing is deleted: the version before stays in the entry's History
+> and the audit log.
 
 ## Bring in one open invoice or bill
 

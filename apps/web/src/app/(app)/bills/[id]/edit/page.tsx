@@ -9,8 +9,8 @@ export const metadata = { title: "Edit bill" };
 
 /**
  * Module 3: a draft bill is changed in the form it was made in; a posted bill is corrected there with a reason when
- * the API says it can be (nothing paid, no goods received against it…): the entry is reversed and reposted and the
- * old version kept. A draft supplier credit is changed in the form it was recorded in; a posted one is voided instead.
+ * the API says it can be (nothing paid, no goods received against it…): the bill keeps its number and shows the new figures, and
+ * the version before stays in its History. A draft supplier credit is changed in the form it was recorded in; a posted one is voided instead.
  */
 export default async function EditBillPage({ params }: PageProps<"/bills/[id]/edit">) {
   const { id } = await params;

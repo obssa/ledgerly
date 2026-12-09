@@ -6,7 +6,7 @@ import { DepositForm } from "../../DepositForm";
 
 export const metadata = { title: "Edit bank deposit" };
 
-/** An edit of a posted deposit: it is kept as it was, its entry reversed, and the corrected one posted as its next version. */
+/** An edit of a posted deposit: it keeps its number and shows the new figures; the version before stays in its History. */
 export default async function EditBankDepositPage({ params }: PageProps<"/banking/deposits/[id]/edit">) {
   const { id } = await params;
   const [deposit, options] = await Promise.all([getBankDeposit(id), getBankDepositOptions(id)]);

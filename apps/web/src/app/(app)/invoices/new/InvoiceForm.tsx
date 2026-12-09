@@ -145,7 +145,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const quote = kind === "quote" || kind === "sales_order" || purchase || requisition;
   // A quote already sent, or an order already confirmed, is revised: its earlier version is kept, with what changed.
   const revision = quote && draft !== undefined && draft.status !== "draft";
-  // A posted invoice or bill corrected in place: the API reverses its entry, posts the corrected one and keeps the old version.
+  // A posted invoice or bill corrected in place: it keeps its number and shows the new figures; the version before stays in its History.
   const correcting = (kind === "invoice" || kind === "bill") && draft !== undefined && draft.status === "posted";
   const [state, action, pending] = useActionState(kind === "bill" ? createBill : kind === "expense" ? createExpense : kind === "sales_receipt" ? createSalesReceipt
     : requisition ? saveRequisition : purchase ? savePurchaseOrder : quote ? saveQuote : createInvoice, undefined);

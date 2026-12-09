@@ -630,7 +630,8 @@ export interface JournalRow {
   source_id: string | null;
   /** The record that made the entry (a document, payment, refund or bank deposit), when it has one. */
   source?: EntrySource | null;
-  status: "posted" | "reversed";
+  /** replaced: an earlier version of an edited entry, or the entry that cancels one (142); listed only with versions=1. */
+  status: "posted" | "reversed" | "replaced";
   currency: string;
   total: string;
   posted_by: string | null;
@@ -647,7 +648,8 @@ export interface JournalDetail {
   source_type: string;
   source_label: string;
   source?: EntrySource | null;
-  status: "posted" | "reversed";
+  /** replaced: an earlier version of an edited entry, or the entry that cancels one (142). */
+  status: "posted" | "reversed" | "replaced";
   currency: string;
   base_currency?: string;
   fx_rate: string;
@@ -667,6 +669,8 @@ export interface JournalDetail {
   replaced_by?: { id: string; number: number; display_number?: string | null; version: number } | null;
   /** How many versions the journal has had (0 for one never edited). */
   versions?: number;
+  /** On an earlier version of an edited entry (or the entry that cancels one): the entry that stands in its place today. */
+  standing?: { id: string; number: number; display_number?: string | null } | null;
   /** Why a standing manual journal cannot be edited now (an edit waiting for approval), else null. */
   edit_blocked?: string | null;
   /** apply: who may use this journal's open items against invoices, bills and payments, by side (141). */
@@ -2259,7 +2263,7 @@ export const ledgerly = {
   rateFor: (currency: string, date: string, ctx: RequestOptions) =>
     api<{ currency: string; rate: string | null; rate_date: string | null }>("exchange-rates/for-date", { ...ctx, query: { currency, date } }),
   accounts: (ctx: RequestOptions) => api<{ data: Account[] }>("accounts", ctx),
-  journal: (q: { from?: string; to?: string; source?: string; search?: string; page?: string; earlier?: string }, ctx: RequestOptions) =>
+  journal: (q: { from?: string; to?: string; source?: string; search?: string; page?: string; versions?: string }, ctx: RequestOptions) =>
     api<{ data: JournalRow[]; page: number; more: boolean; can: { create: boolean } }>("journal-entries", { ...ctx, query: q }),
   journalEntry: (id: string, ctx: RequestOptions) => api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}`, ctx),
   postJournal: (body: Record<string, unknown>, ctx: RequestOptions) => api<JournalDetail | { request: JournalRequest }>("journal-entries", { ...ctx, method: "POST", body }),

@@ -91,9 +91,10 @@ Filter by date, by status (**Posted** or **Voided**), or by number, slip or memo
 3. In **What changed and why**, give the reason. It is required.
 4. Click **Save changes**.
 
-Nothing is deleted. The deposit as it was is kept, its entry is reversed on its own date, and the corrected deposit is
-posted under the same number as its next version. The deposit's **History** lists every version: who made it, when (to
-the second) and why. Opening an earlier version shows **Replaced by an edit** and links to the deposit as it stands.
+The deposit and its entry keep their numbers and show the new figures. An edit is not a reversal: the bank register,
+the reconciliation, the ledger and the reports show the deposit once, as it stands. Nothing is deleted: the version
+before stays in the deposit's **History**, which lists every version: who made it, when (to the second) and why.
+Opening an earlier version shows **Replaced by an edit** and links to the deposit as it stands.
 
 A deposit dated in closed books can be edited by an admin only. The books are reopened for the edit and closed again,
 and both steps are recorded.

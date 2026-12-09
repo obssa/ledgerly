@@ -1,6 +1,6 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { JournalDetail } from "@/lib/api";
 import { getCurrencies, getJournalEntry } from "@/lib/data";
@@ -15,12 +15,24 @@ import { AppliedList } from "@/components/AppliedList";
 
 export const metadata = { title: "Journal entry" };
 
-/** Module 6: one entry of the books, its lines and dimensions, where it came from, and its reversal. */
+/**
+ * Module 6: one entry of the books, its lines and dimensions, where it came from, and its reversal.
+ *
+ * An edit keeps the entry's number and leaves the version before in the books (142). The id of an earlier version (or of
+ * the entry that cancels one) opens the entry that stands in its place; with ?as_was=1, as the list of earlier
+ * versions and a replaced deposit ask, it is shown as it was: read-only, with the way to the entry as it stands.
+ */
 export default async function JournalEntryPage({ params, searchParams }: PageProps<"/journal/[id]">) {
   const { id } = await params;
-  const { attachment } = await searchParams;
+  const { attachment, as_was: asWas } = await searchParams;
   const e = await getJournalEntry(id);
   if (!e) notFound();
+  if (e.standing && asWas !== "1") redirect(`/journal/${encodeURIComponent(e.standing.id)}`);
+  // An earlier version of an edited entry, or the entry that cancels one underneath: kept, never changed, never reversed.
+  const earlier = e.status === "replaced";
+  const cancels = earlier && e.source_type === "reversal";
+  const stands = e.standing ?? e.replaced_by ?? null;
+  const what = e.source_type === "manual" ? "journal" : "entry";
   // Where it came from: the document, payment or deposit that made it (lib/journal sourceHref).
   const from = sourceHref(e.source);
   const title = entryTitle(e);
@@ -33,16 +45,18 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
   return (
     <>
       <PageTitle crumbs={<><Link href="/journal" className="hover:underline">Journal entries</Link> › <span className="num">{entryLabel(e)}</span></>}
-        title={<>{title} {e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
-          {(e.versions ?? 0) > 1 && !e.replaced_by ? <span className="ml-2 align-middle"><Pill>Edited · version {e.versions}</Pill></span> : null}</>}
-        actions={e.can.edit ? <Link href={`/journal/${encodeURIComponent(e.id)}/edit`} className="btn btn-primary">Edit</Link> : undefined} />
-      {e.replaced_by && (
+        title={<>{title} {earlier || e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
+          {(e.versions ?? 0) > 1 && !earlier && !e.replaced_by ? <span className="ml-2 align-middle"><Pill>Edited · version {e.versions}</Pill></span> : null}</>}
+        actions={e.can.edit && !earlier ? <Link href={`/journal/${encodeURIComponent(e.id)}/edit`} className="btn btn-primary">Edit</Link> : undefined} />
+      {(earlier || e.replaced_by) && (
         <p role="note" className="mb-3 rounded-lg border border-line bg-brand-tint/40 px-3 py-2 text-[14px]">
-          This is version {e.replaced_by.version} of the journal, kept as it was. It was edited:{" "}
-          <Link href={`/journal/${encodeURIComponent(e.replaced_by.id)}`} className="font-semibold text-brand hover:underline">open it as it stands ({entryLabel(e.replaced_by)})</Link>.
+          {cancels
+            ? "This entry cancels the version before an edit. It is kept with that version and is not in any list or report."
+            : `This is ${e.replaced_by ? `version ${e.replaced_by.version} of the ${what}, ` : `the ${what} `}as it was before an edit. It is kept and cannot be changed.`}
+          {stands && <>{" "}<Link href={`/journal/${encodeURIComponent(stands.id)}`} className="font-semibold text-brand hover:underline">Open it as it stands (entry {entryLabel(stands)})</Link>.</>}
         </p>
       )}
-      {e.edit_blocked && <p role="note" className="mb-3 text-[13px] text-muted">{e.edit_blocked}</p>}
+      {e.edit_blocked && !earlier && <p role="note" className="mb-3 text-[13px] text-muted">{e.edit_blocked}</p>}
       <RecordStamp kind="journal_entry" id={id} />
       <Card className="mb-4" label="Entry">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
@@ -52,8 +66,8 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
           <div><dt className="text-muted">Source</dt><dd>{from ? <Link href={from} className="font-semibold text-brand hover:underline">{e.source_label}{e.source?.number ? ` ${e.source.number}` : ""}</Link> : e.source_label}</dd></div>
           <div><dt className="text-muted">Posted by</dt><dd>{e.posted_by ?? "—"}</dd></div>
           {foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {e.currency} = {e.fx_rate} {base}</dd></div>}
-          {e.reverses && <div><dt className="text-muted">Reverses</dt><dd><Link href={`/journal/${encodeURIComponent(e.reverses.id)}`} className="num hover:underline">{entryLabel(e.reverses)}</Link></dd></div>}
-          {e.reversed_by && <div><dt className="text-muted">Reversed by</dt><dd><Link href={`/journal/${encodeURIComponent(e.reversed_by.id)}`} className="num hover:underline">{entryLabel(e.reversed_by)}</Link> on <span className="num"><Dt v={e.reversed_by.date} /></span></dd></div>}
+          {e.reverses && !earlier && <div><dt className="text-muted">Reverses</dt><dd><Link href={`/journal/${encodeURIComponent(e.reverses.id)}`} className="num hover:underline">{entryLabel(e.reverses)}</Link></dd></div>}
+          {e.reversed_by && !earlier && <div><dt className="text-muted">Reversed by</dt><dd><Link href={`/journal/${encodeURIComponent(e.reversed_by.id)}`} className="num hover:underline">{entryLabel(e.reversed_by)}</Link> on <span className="num"><Dt v={e.reversed_by.date} /></span></dd></div>}
         </dl>
         {e.memo && <p className="mt-3 whitespace-pre-line text-[14px]">{e.memo}</p>}
       </Card>
@@ -91,7 +105,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       {/* 141: each open item with what it is applied to, and where to apply what is left of it. */}
       {e.lines.map((l) => {
         const item = l.open_item;
-        if (!item) return null;
+        if (!item || earlier) return null;
         const may = Boolean(e.can.apply?.[item.side]);
         const left = item.status === "open" && item.amount_open !== "0.00";
         const payable = item.side === "payable";
@@ -116,12 +130,13 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
         );
       })}
       {/* 086: the files behind the entry: a board minute, a loan schedule, the bank's letter. */}
-      <div className="mb-4 max-w-[600px]"><AttachmentsPanel kind="journal" documentId={e.id} flag={typeof attachment === "string" ? attachment : undefined} /></div>
-      <div className="mb-4 max-w-[600px]"><TagsPanel kind="journal" id={e.id} /></div>
-      {e.can.reverse && (
+      {/* An earlier version is read-only: its files and tags are on the entry as it stands. */}
+      {!earlier && <div className="mb-4 max-w-[600px]"><AttachmentsPanel kind="journal" documentId={e.id} flag={typeof attachment === "string" ? attachment : undefined} /></div>}
+      {!earlier && <div className="mb-4 max-w-[600px]"><TagsPanel kind="journal" id={e.id} /></div>}
+      {e.can.reverse && !earlier && (
         <Card className="max-w-[900px]" label="Reverse">
           <h2 className="mb-1 text-[15px] font-bold">Reverse this entry</h2>
-          <p className="mb-3 text-[13px] text-muted">A mirror entry is posted on the day you choose; this one is kept and marked reversed. The reason goes in the audit log. To correct an amount, an account or the date instead, use Edit.</p>
+          <p className="mb-3 text-[13px] text-muted">For a journal that should not count any more. A mirror entry is posted on the day you choose; this one is kept and marked reversed, and both show in the lists and reports. The reason goes in the audit log. To correct an amount, an account or the date, use Edit instead: the journal keeps its number and shows the new figures, with no reversal.</p>
           <ReverseJournal id={e.id} date={e.date} />
         </Card>
       )}

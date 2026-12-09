@@ -172,8 +172,10 @@ years.
 
 **Retained earnings.** The profits of past years kept in the business.
 
-**Reversal.** An entry that cancels another, with the same amounts on the opposite sides. Posted entries are corrected
-by reversal, never deleted.
+**Reversal.** An entry that cancels another, with the same amounts on the opposite sides. Reversing a journal or a
+payment, or voiding a document, posts one, and both entries show in the lists and reports. An edit is not a reversal:
+the edited entry keeps its number and shows the new figures, and the version before stays in its History. Posted
+entries are never deleted.
 
 ## S
 
@@ -212,7 +214,8 @@ until you revalue. See [Currencies and revaluation](guide:accounting/currencies-
 **VAT (value added tax).** A tax on sales, 15% in Ethiopia. A registered business charges it on sales (output VAT),
 reclaims it on purchases (input VAT) and pays the difference. See [VAT](guide:tax/vat).
 
-**Void.** Cancelling a posted document: its entry is reversed and its number kept, with the reason you give.
+**Void.** Cancelling a posted document: its entry is reversed and its number kept, with the reason you give. To
+correct a document that should stay, edit it instead.
 
 ## W
 

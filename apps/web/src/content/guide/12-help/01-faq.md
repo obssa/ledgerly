@@ -41,15 +41,18 @@ script, and they show correctly on screen, on printed documents and in CSV and E
 
 ### Can I change an invoice after it is posted?
 
-Yes, while its period is open. Owners, admins, accountants and bookkeepers can edit a posted invoice or bill, and every
-change is kept: the **Changes** report shows who changed what, when and why. If the books are closed for that date,
+Yes, while its period is open. Owners, admins, accountants and bookkeepers can edit a posted invoice or bill. It keeps
+its number and shows the new figures, and the lists and reports show it once, as it stands: an edit is not a reversal.
+Every change is kept: the version before is in its **History**, and the **Changes** report shows who changed what, when
+and why. If the books are closed for that date,
 only an owner or admin can reopen the period, and must give a reason. See
 [Close the books](guide:accounting/close-the-books).
 
 ### Can I delete a posted transaction?
 
 No. Posted entries are never deleted, so your books always have a full history. To cancel a posted invoice or bill,
-void it (you give a reason): the entry is reversed and its number kept. To correct part of it, issue a credit note.
+void it (you give a reason): the entry is reversed and its number kept. An edit deletes nothing either: the version
+before stays in the History. To correct part of it, issue a credit note.
 See [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
 
 ### Why does an invoice need someone else to approve it?
