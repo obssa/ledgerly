@@ -463,7 +463,8 @@ export async function getMoveOffer(id: string): Promise<{ offer: MoveOffer; peop
       return { offer, people: people.data.map((p) => ({ id: p.id, name: p.name })), today: settings.today };
     });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return null;
+    // 422: the account is there but has nothing to move, so there is no such page for it either.
+    if (error instanceof ApiError && (error.status === 404 || error.status === 422)) return null;
     if (error instanceof ApiError && error.status === 403) return "forbidden";
     throw error;
   }

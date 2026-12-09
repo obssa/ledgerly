@@ -235,7 +235,7 @@ final class MoveToControlTest extends TestCase
         $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-12', 'memo' => 'Store rent', 'lines' => [
             ['account_id' => $elsewhere, 'debit' => '75'], ['account_id' => $this->c['equity'], 'credit' => '75']]], $this->h)->assertCreated();
         $this->move($elsewhere, ['contact_id' => $supplier])->assertUnprocessable()->assertJsonValidationErrors('account');
-        $this->getJson("/api/v1/accounts/{$elsewhere}/move-to-control", $this->h)->assertNotFound();
+        $this->getJson("/api/v1/accounts/{$elsewhere}/move-to-control", $this->h)->assertUnprocessable()->assertJsonValidationErrors('account');
         $empty = $this->oldBalance('accounts_payable', '20005', 'Never used', 'debit', '0');
         $nothing = $this->move($empty, ['contact_id' => $supplier])->assertUnprocessable()->assertJsonValidationErrors('account');
         $this->assertStringContainsString('has no balance', (string) $nothing->json('errors.account.0'));

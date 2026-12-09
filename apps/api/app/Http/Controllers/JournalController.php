@@ -292,7 +292,8 @@ final class JournalController extends Controller
         $this->authorizeCompany('journals.create');
         $offer = MoveToControl::offer($this->current->get(), $account);
         if ($offer === null) {
-            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+            // The account is the company's own, so it is found: it is refused, with the reason.
+            throw ValidationException::withMessages(['account' => "{$account->code} {$account->name} holds no balance to move: only a sub-account under accounts receivable or payable with a balance is moved."]);
         }
 
         return response()->json(['account' => ['id' => $account->getKey(), 'code' => $account->code, 'name' => $account->name], ...$offer,
