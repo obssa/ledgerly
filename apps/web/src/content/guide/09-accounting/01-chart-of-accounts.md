@@ -42,14 +42,38 @@ You may see:
   Inventory, VAT payable or receivable, Withholding tax payable or receivable, Undeposited funds, Retained earnings or
   Opening balance equity. Invoices, bills, the ageing reports, the tax returns and stock valuation read those accounts
   by themselves, so a sub-account under one of them is left out. Open it and choose another place in **Under** (the top
-  of the chart, or another main account). If it holds a balance that belongs to the main account, ask your accountant
-  how to move it before you archive it.
+  of the chart, or another main account). If it holds a balance that belongs to a supplier or a customer, move the
+  balance instead: see [Move a balance to Accounts payable or receivable](#move-a-balance-to-accounts-payable-or-receivable).
 - **A sub-account whose kind is not its main account's** and that could not be changed for you: a system account, a
   bank, wallet or cash account, an account kept by its documents (receivable, payable, inventory), or one with entries
   made as another kind under a bank account. Move it to the top of the chart or under a main account it fits.
 - **An account more than four levels deep**: move it, or the account above it, higher up.
 
 The same note shows on the account's own page.
+
+### Move a balance to Accounts payable or receivable
+
+Older books sometimes kept one supplier's or customer's money in a sub-account under Accounts payable or Accounts
+receivable, such as **20001 Global CARS dealers**. A payment posted there does not reach the supplier's account, so
+their bills still show as unpaid. Moving the balance puts it on their account, where it can be applied.
+
+1. In the **Needs attention** note, click **Move to Accounts payable** (or **Move to Accounts receivable**) beside the
+   sub-account. The same button is on the account's own page and in the
+   [payables and receivables check](guide:reports/receivables-and-payables#payables-and-receivables-check).
+2. Choose the **Supplier** (or **Customer**) the balance belongs to. When the sub-account is named after one, it is
+   chosen for you.
+3. Check the **Date** and the **Amount**. The amount starts as the whole balance; type less to move part of it.
+4. Change the **Memo** if you wish, read the note under the form, and click **Move to Accounts payable**.
+
+It posts one journal entry: the amount leaves the sub-account and goes on that supplier's account under Accounts
+payable. A balance that was a payment shows there as **Not applied**, and the page offers **Apply it to a bill**, which
+opens **Pay bills** with the credit listed under **Credits available**. Once the sub-account holds nothing, **Archive**
+and its code is offered too.
+
+> [!NOTE]
+> The move needs a role that posts journal entries. Where journals over an amount need approval, a larger move waits
+> for approval like any other journal. A sub-account of another kind than its main account, or one kept in another
+> currency, is not moved this way: the page says why.
 
 ## Types and kinds
 

@@ -53,6 +53,11 @@ final class InvoiceWorkflow
 
         return DB::transaction(function () use ($invoice, $reason, $userId, $membership, $company) {
             $invoice = Document::query()->lockForUpdate()->findOrFail($invoice->getKey());
+            // A journal's open item applied to it (141) keeps it part paid, which the state machine refuses in general
+            // terms: said here in words, with the journal to un-apply.
+            if (($applied = \App\Domain\Receivables\Applications::journalBlock($invoice)) !== null) {
+                throw new LedgerException($applied);
+            }
             $this->states->assert('invoice', $invoice->status, 'void', $invoice->label());
             // The database refuses it too (050); said here in words.
             if (DB::table('invoice_retentions')->where('document_id', $invoice->getKey())->whereNull('released_on')->exists()) {

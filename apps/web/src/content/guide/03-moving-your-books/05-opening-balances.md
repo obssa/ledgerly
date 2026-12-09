@@ -1,6 +1,6 @@
 ---
 title: Opening balances
-summary: Enter your trial balance at the conversion date by hand, and bring in single open invoices and bills from the old books.
+summary: Enter your trial balance at the conversion date by hand, and bring in single open invoices, bills, credits and advances from the old books.
 ---
 
 The opening balances are where your books stood on the conversion date: the balance of each bank and cash account,
@@ -112,6 +112,26 @@ balance** now, after any payments. Click its number to open it.
 **What it posts:** an invoice debits Accounts receivable and credits Opening balance equity; a bill debits Opening
 balance equity and credits Accounts payable, both on the conversion date. No sale, cost or tax is recorded again, and
 the invoice is never sent to the tax authority. A mistake is voided from the invoice or bill and entered again.
+
+## Bring in a customer's credit or a supplier's advance
+
+On the conversion date a customer may have paid or been credited more than their invoices, or a supplier may have been
+holding an advance of yours. Enter each one in the card **Opening credits**, which shows once the conversion date is
+set.
+
+1. Under **Bring in**, choose **A customer's credit** or **An advance paid to a supplier**.
+2. Choose the **Customer** or **Supplier**.
+3. Choose the **Currency**, if you use more than one.
+4. In **Not applied on** (the conversion date), type the amount that was waiting on that day.
+5. Click **Bring in the credit** or **Bring in the advance**.
+
+Each one appears in the table above the form with its journal number, the amount **At conversion** and what of it is
+**Not applied** now. It shows on the customer's or supplier's page as **Not applied**, and is used on an invoice in
+**Receive a payment** or on a bill in **Pay bills**, like any other credit.
+
+**What it posts:** one journal entry on the conversion date. A customer's credit debits Opening balance equity and
+credits Accounts receivable; a supplier's advance debits Accounts payable and credits Opening balance equity. A mistake
+is corrected on the journal entry: open it from the table and reverse or edit it.
 
 ## Related
 

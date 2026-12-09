@@ -125,9 +125,10 @@ final class OpenItems
      *
      * @param ?string $side 'receivable', 'payable' or both (null)
      * @param array{class_id?: string, location_id?: string} $dims only items whose line has that class or location
+     * @param ?list<string> $contactIds only these customers' or suppliers' items
      * @return list<object>
      */
-    public function journalItems(string $companyId, string $asOf, ?string $side = null, array $dims = [], ?string $notCurrency = null): array
+    public function journalItems(string $companyId, string $asOf, ?string $side = null, array $dims = [], ?string $notCurrency = null, ?array $contactIds = null): array
     {
         $sides = $side === null ? ['receivable', 'payable'] : [$side];
         $in = implode(', ', array_fill(0, count($sides), '?'));
@@ -144,6 +145,10 @@ final class OpenItems
         if (isset($dims['location_id'])) {
             $and .= ' AND l.location_id = ?::uuid';
             $bind[] = $dims['location_id'];
+        }
+        if ($contactIds !== null) {
+            $and .= ' AND i.contact_id = ANY(?::uuid[])';
+            $bind[] = self::uuids($contactIds);
         }
 
         $rows = DB::select(<<<SQL
@@ -178,9 +183,10 @@ final class OpenItems
      *
      * @param list<string> $types
      * @param array{class_id?: string, location_id?: string} $dims
+     * @param ?list<string> $contactIds only these customers' or suppliers' documents
      * @return list<object>
      */
-    public function documents(string $companyId, array $types, string $asOf, array $dims = [], ?string $notCurrency = null): array
+    public function documents(string $companyId, array $types, string $asOf, array $dims = [], ?string $notCurrency = null, ?array $contactIds = null): array
     {
         if ($types === []) {
             return [];
@@ -188,6 +194,10 @@ final class OpenItems
         [$and, $bind] = DimensionFilter::documentSql($dims);
         $in = implode(', ', array_fill(0, count($types), '?'));
         $currency = $notCurrency !== null ? ' AND d.currency <> ?' : '';
+        if ($contactIds !== null) {
+            $and .= ' AND d.contact_id = ANY(?::uuid[])';
+            $bind[] = self::uuids($contactIds);
+        }
 
         $rows = DB::select(<<<SQL
             WITH ev AS (   -- settlements in effect only after the date (applied rows +, removed rows -)
@@ -234,13 +244,15 @@ final class OpenItems
      * Payments (not refunds) with a part not applied at the date: received ('in') or made ('out'), or both (null).
      * Also what revaluation reads: $notCurrency leaves out payments in that currency.
      *
+     * @param ?list<string> $contactIds only these customers' or suppliers' payments
      * @return list<object>
      */
-    public function payments(string $companyId, string $asOf, ?string $direction = null, ?string $notCurrency = null): array
+    public function payments(string $companyId, string $asOf, ?string $direction = null, ?string $notCurrency = null, ?array $contactIds = null): array
     {
         $directions = $direction === null ? ['in', 'out'] : [$direction];
         $in = implode(', ', array_fill(0, count($directions), '?'));
         $currency = $notCurrency !== null ? ' AND p.currency <> ?' : '';
+        $who = $contactIds !== null ? ' AND p.contact_id = ANY(?::uuid[])' : '';
 
         $rows = DB::select(<<<SQL
             WITH applied AS (   -- allocations in effect on the date (applied rows +, removed rows -)
@@ -271,13 +283,108 @@ final class OpenItems
                    AND p.payment_date <= ?::date AND p.journal_entry_id IS NOT NULL
                    -- Reversed: still standing on the date only when the reversal is dated after it.
                    AND (p.status = 'posted' OR EXISTS (SELECT 1 FROM journal_entries v WHERE v.company_id = p.company_id AND v.source_type = 'reversal'
-                                                         AND v.source_id = p.journal_entry_id AND v.entry_date > ?::date)){$currency}
+                                                         AND v.source_id = p.journal_entry_id AND v.entry_date > ?::date)){$currency}{$who}
             ) q
              WHERE q.open::numeric <> 0
              ORDER BY q.date, q.reference
-            SQL, [$companyId, $asOf, $companyId, $asOf, $asOf, $companyId, ...$directions, $asOf, $asOf, ...($notCurrency !== null ? [$notCurrency] : [])]);
+            SQL, [$companyId, $asOf, $companyId, $asOf, $asOf, $companyId, ...$directions, $asOf, $asOf, ...($notCurrency !== null ? [$notCurrency] : []),
+            ...($contactIds !== null ? [self::uuids($contactIds)] : [])]);
 
         return $rows;
+    }
+
+    /**
+     * The one balance of each customer (receivable) or supplier (payable) at a date, from the same open items the ageing
+     * reads, in three queries whatever the number of names:
+     *   owes        what is owed and open: invoices or bills, and journals' owed items;
+     *   not_applied what is waiting to be used: credit notes or supplier credits, payments (advances) not applied, and
+     *               journals' credit items;
+     *   net         owes less not_applied (below zero when more is waiting than is owed);
+     *   overdue     of what is owed, what is past its due date (a credit is never overdue);
+     *   foreign     the same three figures for each other currency, in that currency.
+     * Amounts are in the company's currency, each item at its own rate. Names with nothing open are left out.
+     *
+     * @param ?list<string> $contactIds only these names (null: every one)
+     * @return array<string, array{owes: string, not_applied: string, net: string, overdue: string, foreign: list<array{currency: string, amount: string, owes: string, not_applied: string}>}>
+     */
+    public function balances(string $companyId, string $side, string $base, string $asOf, ?array $contactIds = null): array
+    {
+        if ($contactIds === []) {
+            return [];
+        }
+        $s = self::SIDES[$side];
+        $zero = Money::zero($base);
+        $sum = [];       // contact => [owes, not_applied, overdue] as Money
+        $foreign = [];   // contact => currency => [owes, not_applied] as Money
+        $add = function (string $contact, bool $owed, string $baseOpen, string $open, string $currency, bool $late) use (&$sum, &$foreign, $zero, $base): void {
+            $sum[$contact] ??= ['owes' => $zero, 'not_applied' => $zero, 'overdue' => $zero];
+            $key = $owed ? 'owes' : 'not_applied';
+            $sum[$contact][$key] = $sum[$contact][$key]->plus(Money::of($baseOpen, $base));
+            if ($owed && $late) {
+                $sum[$contact]['overdue'] = $sum[$contact]['overdue']->plus(Money::of($baseOpen, $base));
+            }
+            if ($currency !== $base) {
+                $foreign[$contact][$currency] ??= ['owes' => Money::zero($currency), 'not_applied' => Money::zero($currency)];
+                $foreign[$contact][$currency][$key] = $foreign[$contact][$currency][$key]->plus(Money::of($open, $currency));
+            }
+        };
+        foreach ($this->documents($companyId, [$s['owed'], $s['credit']], $asOf, [], null, $contactIds) as $d) {
+            if ($d->contact_id !== null) {
+                $add((string) $d->contact_id, $d->type === $s['owed'], self::inBase($d->open, $d->currency, $d->fx_rate, $base), (string) $d->open, (string) $d->currency, (int) $d->days > 0);
+            }
+        }
+        foreach ($this->payments($companyId, $asOf, $s['direction'], null, $contactIds) as $p) {
+            $add((string) $p->contact_id, false, self::inBase($p->open, $p->currency, $p->fx_rate, $base), (string) $p->open, (string) $p->currency, false);
+        }
+        foreach ($this->journalItems($companyId, $asOf, $side, [], null, $contactIds) as $j) {
+            $add((string) $j->contact_id, $j->direction === 'owed', self::journalBaseOpen($j, $base), (string) $j->open, trim((string) $j->currency), (int) $j->days > 0);
+        }
+
+        $out = [];
+        foreach ($sum as $contact => $m) {
+            $other = [];
+            foreach ($foreign[$contact] ?? [] as $currency => $f) {
+                if ($f['owes']->isZero() && $f['not_applied']->isZero()) {
+                    continue;
+                }
+                $other[] = ['currency' => $currency, 'amount' => $f['owes']->minus($f['not_applied'])->toDecimalString(),
+                    'owes' => $f['owes']->toDecimalString(), 'not_applied' => $f['not_applied']->toDecimalString()];
+            }
+            usort($other, fn (array $a, array $b) => $a['currency'] <=> $b['currency']);
+            $out[$contact] = ['owes' => $m['owes']->toDecimalString(), 'not_applied' => $m['not_applied']->toDecimalString(),
+                'net' => $m['owes']->minus($m['not_applied'])->toDecimalString(), 'overdue' => $m['overdue']->toDecimalString(), 'foreign' => $other];
+        }
+
+        return $out;
+    }
+
+    /**
+     * A name's balance as the customer and supplier endpoints give it. open_balance is the net figure (what the lists
+     * and exports always read); owes and not_applied are its two parts, overdue the part of owes past due; open_foreign
+     * is the net in each other currency, in that currency (left out when it nets to nothing).
+     *
+     * @param ?array<string, mixed> $balance one row of balances(), or null for a name with nothing open
+     * @return array{open_balance: string, owes: string, not_applied: string, overdue: string, open_foreign: list<array{currency: string, amount: string}>}
+     */
+    public static function figures(?array $balance): array
+    {
+        $foreign = [];
+        foreach ($balance['foreign'] ?? [] as $f) {
+            if ($f['amount'] !== '0.00') {
+                $foreign[] = ['currency' => $f['currency'], 'amount' => $f['amount']];
+            }
+        }
+
+        return ['open_balance' => $balance['net'] ?? '0.00', 'owes' => $balance['owes'] ?? '0.00', 'not_applied' => $balance['not_applied'] ?? '0.00',
+            'overdue' => $balance['overdue'] ?? '0.00', 'open_foreign' => $foreign];
+    }
+
+    /** Ids as one bound PostgreSQL array value: each is checked to be a uuid first, so the text holds nothing else. */
+    private static function uuids(array $ids): string
+    {
+        $ids = array_values(array_filter(array_map('strval', $ids), fn (string $id) => \Illuminate\Support\Str::isUuid($id)));
+
+        return '{' . implode(',', $ids) . '}';
     }
 
     /** @return array<string, mixed> */

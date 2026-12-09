@@ -6,13 +6,18 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\JournalDraft;
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\JournalLineDraft;
+use App\Domain\Ledger\JournalReferences;
+use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Ledger\Rounding;
+use App\Domain\Receivables\JournalItems;
 use App\Domain\Sales\Actions\EnterOpeningDocument;
+use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\ExchangeRates;
@@ -34,7 +39,8 @@ use Illuminate\Validation\ValidationException;
  * and posts the new one; nothing is overwritten.
  *
  * Receivables, payables and stock are not entered here as one figure: they come from the open invoices, bills and
- * stock counts behind them, so the control account always equals its detail.
+ * stock counts behind them, so the control account always equals its detail. A customer's credit or an advance paid to a
+ * supplier that stood on the conversion date is entered per name too (credit()), as an open item not applied.
  *
  * A bank, cash or wallet account kept in another currency is entered with its balance in that currency
  * (foreign_debit or foreign_credit) and the rate on the conversion date (fx_rate; the company's own rate for that
@@ -180,6 +186,95 @@ final class OpeningBalanceController extends Controller
     }
 
     /**
+     * A customer's credit, or an advance paid to a supplier, standing on the conversion date (140): what a customer had
+     * paid or been credited beyond their invoices, or what a supplier held of the company's money, in the old books. It
+     * posts on the conversion date as a manual journal does (ManualJournal, the posting service): a customer's credit Dr
+     * opening balance equity, Cr accounts receivable; a supplier's advance Dr accounts payable, Cr opening balance equity.
+     * The line on the control account is that name's open item, a credit not applied, used against an invoice or a bill
+     * like any other. A mistake is corrected on the journal itself (edited or reversed), which closes the item.
+     */
+    public function credit(Request $request, CurrentCompany $current, PostingService $posting): JsonResponse
+    {
+        $this->authorizeCompany('accounting.opening');
+        $data = $request->validate([
+            'side' => ['required', Rule::in(['receivable', 'payable'])],
+            'contact_id' => ['required', 'uuid'],
+            'currency' => ['nullable', Rule::in(Currency::all())],
+            'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0', 'max:1000000'],
+            'amount' => ['required', 'decimal:0,2', 'gt:0', 'max:999999999999999999'],
+            'memo' => ['nullable', 'string', 'min:3', 'max:500'],
+        ], ['contact_id.required' => 'Choose the customer or supplier the credit belongs to.', 'amount.gt' => 'The credit is above zero.']);
+        $company = $current->get();
+        $date = $company->conversion_date?->format('Y-m-d');
+        if ($date === null) {
+            throw ValidationException::withMessages(['conversion_date' => ['Set the conversion date under Settings, Accounting first: opening credits are as at that date.']]);
+        }
+        $side = (string) $data['side'];
+        $word = JournalItems::WORDS[$side];
+        // Loaded through the company-scoped model: a name of another company is simply not found.
+        $contact = Contact::query()->find($data['contact_id']);
+        if ($contact === null || ! $contact->is_active) {
+            throw ValidationException::withMessages(['contact_id' => ["Choose an active {$word} of this company."]]);
+        }
+        if (! ($side === 'receivable' ? $contact->is_customer : $contact->is_vendor)) {
+            throw ValidationException::withMessages(['contact_id' => ["{$contact->name} is not a {$word}."]]);
+        }
+        [$currency, $rate] = ManualJournal::rate($company, $date, $data['currency'] ?? null, isset($data['fx_rate']) ? (string) $data['fx_rate'] : null);
+        $amount = Money::of((string) $data['amount'], $currency)->toDecimalString();
+        $control = Account::system($side === 'receivable' ? 'accounts_receivable' : 'accounts_payable')->getKey();
+        $equity = Account::system('opening_balance_equity')->getKey();
+        $memo = isset($data['memo']) && trim((string) $data['memo']) !== '' ? trim((string) $data['memo'])
+            : ($side === 'receivable' ? "Opening credit of {$contact->name}" : "Opening advance paid to {$contact->name}");
+        $description = 'Brought in from the old books at conversion';
+        // The control line lowers what is owed: a credit on the receivable, a debit on the payable.
+        $draft = ManualJournal::draft($company, $date, $memo, [
+            ['account_id' => $control, ($side === 'receivable' ? 'credit' : 'debit') => $amount, 'contact_id' => $contact->getKey(), 'description' => $description],
+            ['account_id' => $equity, ($side === 'receivable' ? 'debit' : 'credit') => $amount, 'description' => $description],
+        ], null, 'manual', $currency, $rate);
+        $userId = $request->user()->getKey();
+        $entry = app(JournalController::class)->guarded(fn () => JournalReferences::postWithNext($company->getKey(), function (string $next) use ($posting, $draft, $userId, $company, $side, $contact, $currency, $amount, $date) {
+            $entry = $posting->post($draft->withReference($next), $userId);
+            $this->audit->record($company->getKey(), 'opening_credit_entered', 'journal_entry', $entry->getKey(), null,
+                ['side' => $side, 'contact' => $contact->name, 'contact_id' => $contact->getKey(), 'currency' => $currency, 'amount' => $amount,
+                    'journal_entry' => $next, 'as_at' => $date], userId: $userId);
+
+            return $entry;
+        }));
+        $item = DB::table('journal_open_items')->where(['company_id' => $company->getKey(), 'journal_entry_id' => $entry->getKey()])->first(['id', 'direction', 'amount', 'amount_open']);
+
+        return response()->json(['journal_entry_id' => $entry->getKey(), 'number' => $entry->reference, 'side' => $side,
+            'contact' => ['id' => $contact->getKey(), 'name' => $contact->name], 'currency' => $currency, 'amount' => $amount,
+            'item' => $item === null ? null : ['id' => $item->id, 'direction' => $item->direction, 'amount' => (string) $item->amount, 'amount_open' => (string) $item->amount_open]], 201);
+    }
+
+    /**
+     * Opening credits standing: the open items that journals dated on the conversion date made against opening balance
+     * equity, lowering what a customer owes or what a supplier is owed (credit()), oldest first.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function credits(?string $date): array
+    {
+        $companyId = app(CurrentCompany::class)->id();
+        $equity = Account::query()->where('system_key', 'opening_balance_equity')->value('id');
+        if ($date === null || $equity === null) {
+            return [];
+        }
+        $rows = DB::table('journal_open_items as i')
+            ->join('contacts as c', fn ($j) => $j->on('c.company_id', '=', 'i.company_id')->on('c.id', '=', 'i.contact_id'))
+            ->where(['i.company_id' => $companyId, 'i.direction' => 'credit', 'i.status' => 'open'])->whereDate('i.item_date', $date)
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('journal_lines as l')->whereColumn('l.company_id', 'i.company_id')
+                ->whereColumn('l.journal_entry_id', 'i.journal_entry_id')->where('l.account_id', $equity))
+            ->orderBy('i.side')->orderBy('i.created_at')->orderBy('i.id')->limit(500)
+            ->get(['i.id', 'i.journal_entry_id', 'i.side', 'i.contact_id', 'c.name', 'i.currency', 'i.amount', 'i.amount_open']);
+        $numbers = EntryNumbers::for($companyId, $rows->pluck('journal_entry_id')->all());
+
+        return $rows->map(fn ($r) => ['id' => $r->id, 'journal_entry_id' => $r->journal_entry_id, 'number' => $numbers[(string) $r->journal_entry_id]['display_number'] ?? null,
+            'side' => $r->side, 'contact' => ['id' => $r->contact_id, 'name' => $r->name], 'currency' => trim((string) $r->currency),
+            'amount' => (string) $r->amount, 'amount_open' => (string) $r->amount_open])->values()->all();
+    }
+
+    /**
      * The line of an account kept in another currency: its balance in that currency at the rate given, or else at the
      * company's rate for the conversion date. Null when the line is empty; the errors, by field, when it is wrong.
      *
@@ -271,6 +366,8 @@ final class OpeningBalanceController extends Controller
                 ->get(['id', 'type', 'number', 'reference', 'contact_id', 'issue_date', 'due_date', 'currency', 'total', 'amount_due', 'status'])
                 ->map(fn (Document $d) => [...$d->only(['id', 'type', 'number', 'reference', 'issue_date', 'due_date', 'currency', 'total', 'amount_due', 'status']),
                     'contact' => $d->contact?->only(['id', 'name'])])->values(),
+            // Customers' credits and advances to suppliers brought in at conversion (140): open items, not documents.
+            'credits' => $this->credits($date),
             // Whether the signed-in member may enter them; the API checks again on save.
             'can' => ['enter' => (bool) app(CurrentCompany::class)->membership()?->can('accounting.opening')],
         ];

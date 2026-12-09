@@ -42,6 +42,10 @@ final class VoidSupplierCredit
         if (DB::table('payment_allocations')->where(['company_id' => $credit->company_id, 'document_id' => $credit->getKey()])->exists()) {
             return "The supplier refunded part of {$credit->number}: reverse that refund first, then void the supplier credit.";
         }
+        // 141: applied to an amount owed by journal, it is un-applied there first.
+        if (($applied = \App\Domain\Receivables\Applications::journalBlock($credit)) !== null) {
+            return $applied;
+        }
 
         return null;
     }

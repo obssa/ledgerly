@@ -48,6 +48,11 @@ Everyone else sees "Books are closed until" and the date when they try.
 | **Receipts banked** | Nothing received is left waiting to be banked |
 | **Books balance** | Debits and credits agree on the trial balance |
 
+When **Receivables and payables agree with open items** needs attention, the check names what is behind it and how to
+clear it: a balance kept in a sub-account is moved onto the supplier's or customer's account with **Move to Accounts
+payable** (or **receivable**), and a journal line with no name is edited to name one. See
+[Payables and receivables check](guide:reports/receivables-and-payables#payables-and-receivables-check).
+
 The checklist informs the close; it does not block it. A good month end also includes posting any accruals and
 recurring journals, revaluing foreign balances (see
 [Currencies and revaluation](guide:accounting/currencies-and-revaluation)) and working through the

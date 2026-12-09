@@ -5,6 +5,7 @@ import { getOpeningBalances } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
 import { OpeningBalancesForm } from "./OpeningBalancesForm";
+import { OpeningCreditForm } from "./OpeningCreditForm";
 import { OpeningDocumentForm } from "./OpeningDocumentForm";
 
 export const metadata = { title: "Opening balances" };
@@ -27,6 +28,7 @@ export default async function OpeningBalancesPage() {
 
   const { opening, accounts, customers, suppliers, currencies } = data;
   const documents = opening.documents ?? [];
+  const credits = opening.credits ?? [];
   // Accounts kept in another currency are entered with their balance in that currency and the rate.
   const usable = accounts.filter((a) => a.is_active && !opening.from_detail.includes(a.system_key ?? ""));
 
@@ -50,7 +52,7 @@ export default async function OpeningBalancesPage() {
               in {opening.base_currency}. A bank, cash or wallet account kept in another currency is entered in that currency with the
               rate of the conversion date, and counts at its value in {opening.base_currency}. If debits and credits differ, the difference goes to Opening balance equity, so the books
               balance and the difference stays visible. Entering them again replaces the previous figures; the change is kept in the
-              history. Customer and supplier balances and stock are entered from their open invoices, bills and stock counts.
+              history. Customer and supplier balances and stock are entered from their open invoices, bills, credits and stock counts.
             </p>
             <OpeningBalancesForm opening={opening} accounts={usable} />
           </>
@@ -91,6 +93,36 @@ export default async function OpeningBalancesPage() {
             </div>
           )}
           {opening.can.enter && <OpeningDocumentForm conversionDate={opening.conversion_date} customers={customers} suppliers={suppliers} currencies={currencies} />}
+        </Card>
+      )}
+
+      {opening.conversion_date !== null && (
+        <Card className="mt-4 max-w-[1000px]" label="Opening credits">
+          <h2 className="text-[17px] font-bold">Customer credits and supplier advances from the old books</h2>
+          <p className="mt-1 max-w-[720px] text-sm text-muted">
+            A customer who had paid or been credited more than their invoices, or a supplier holding an advance, on <Dt v={opening.conversion_date} />:
+            enter who and how much. It posts one journal entry on the conversion date against opening balance equity and waits on their
+            account as <strong>not applied</strong>, used on an invoice in Receive a payment or on a bill in Pay bills. A mistake is corrected on the journal entry.
+          </p>
+          {credits.length > 0 && (
+            <div className="mt-3 overflow-x-auto">
+              <table className="tbl">
+                <thead><tr><th scope="col">Type</th><th scope="col">Journal no.</th><th scope="col">Name</th><th scope="col" className="!text-right">At conversion</th><th scope="col" className="!text-right">Not applied</th></tr></thead>
+                <tbody>
+                  {credits.map((c) => (
+                    <tr key={c.id}>
+                      <td>{c.side === "payable" ? "Advance to a supplier" : "Customer credit"}</td>
+                      <td className="num font-semibold"><Link href={`/journal/${encodeURIComponent(c.journal_entry_id)}`} className="hover:underline">{c.number ?? "Journal"}</Link></td>
+                      <td><Link href={`/${c.side === "payable" ? "suppliers" : "customers"}/${encodeURIComponent(c.contact.id)}`} className="hover:underline">{c.contact.name}</Link></td>
+                      <td className="num text-right">{formatMoney(c.amount, c.currency)}</td>
+                      <td className="num text-right font-semibold">{formatMoney(c.amount_open, c.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {opening.can.enter && <OpeningCreditForm conversionDate={opening.conversion_date} customers={customers} suppliers={suppliers} currencies={currencies} />}
         </Card>
       )}
     </>

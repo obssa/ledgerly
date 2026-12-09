@@ -108,6 +108,39 @@ export interface Account {
 }
 
 /** GET /opening-balances: the trial balance entered as at the conversion date. */
+/** An old balance on a sub-account under accounts receivable or payable, before it is moved onto a name's account. */
+export interface MoveOffer {
+  account: { id: string; code: string; name: string };
+  side: "receivable" | "payable";
+  /** "Accounts receivable" or "Accounts payable". */
+  label: string;
+  control: { id: string; code: string; name: string };
+  /** Debits less credits; amount is the same without its sign. */
+  balance: string;
+  amount: string;
+  /** What the amount becomes on the name's account: owed, or a credit not applied. */
+  direction: "owed" | "credit";
+  /** The customer or supplier to suggest: the one name on its lines, or the one called what the account is. */
+  contact: { id: string; name: string } | null;
+  approval_limit: string | null;
+}
+
+/** What a move did, or asked for when it waits for approval. */
+export interface Moved {
+  account: { id: string; code: string; name: string };
+  amount: string;
+  balance_left: string;
+  side: "receivable" | "payable";
+  direction: "owed" | "credit";
+  control: { id: string; code: string; name: string };
+  contact: { id: string; name: string };
+  entry_id: string | null;
+  item: { id: string; direction: string; amount: string; amount_open: string } | null;
+  /** The journal waiting for approval, when the move is above the approval limit. */
+  request_id?: string | null;
+  status: "posted" | "waiting for approval";
+}
+
 export interface OpeningBalances {
   conversion_date: string | null;
   base_currency: string;
@@ -125,6 +158,8 @@ export interface OpeningBalances {
   rates?: Record<string, { rate: string; rate_date: string } | null>;
   /** Open invoices and bills brought in from the old books at conversion (057), not voided. */
   documents?: OpeningDocument[];
+  /** Customers' credits and advances to suppliers brought in at conversion (140): open items of journals, not documents. */
+  credits?: { id: string; journal_entry_id: string; number: string | null; side: "receivable" | "payable"; contact: { id: string; name: string }; currency: string; amount: string; amount_open: string }[];
   can: { enter: boolean };
 }
 
@@ -147,7 +182,8 @@ export interface OpeningDocument {
 export type StatementType = "balance_forward" | "open_item" | "transaction";
 export interface StatementsQuery { type?: StatementType; from?: string; to?: string; contact_id?: string; who?: "balance" | "overdue" | "all" }
 export interface ContactStatementLine {
-  date: string; type: string; reference: string | null; document_id: string | null; memo?: string | null; due_date: string | null;
+  date: string; type: string; reference: string | null; document_id: string | null; payment_id?: string | null; journal_entry_id?: string | null;
+  memo?: string | null; due_date: string | null;
   days_overdue?: number; charge?: string; payment?: string; amount: string; total?: string; balance: string | null;
 }
 export interface ContactStatements {
@@ -235,8 +271,15 @@ export interface Customer {
   delivery_address?: Address;
   notes?: string | null;
   is_active: boolean;
+  /** The one balance, net: owes less not_applied, in the company's currency (below zero when more waits than is owed). */
   open_balance: string;
-  /** What is open in other currencies, in them (the open balance above is all of it, in the company's currency). */
+  /** What is owed and open: invoices or bills, and amounts owed by journal. */
+  owes?: string;
+  /** What waits to be used: credits, payments not applied, credits by journal. */
+  not_applied?: string;
+  /** Of what is owed, what is past its due date. */
+  overdue?: string;
+  /** The net in other currencies, in them (the open balance above is all of it, in the company's currency). */
   open_foreign?: { currency: string; amount: string }[];
   recent_invoices?: { id: string; number: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
   can?: { create: boolean; edit: boolean };
@@ -567,7 +610,8 @@ export type ChartRules = {
   bank_names?: string[];
   kind_notes?: Record<string, string>;
   no_sub_accounts?: { id: string; reason: string }[];
-  needs_attention?: { id: string; code: string; name: string; problem: string; fix: string }[];
+  /** move_to: the control account side a balance on it is moved to ("Move to Accounts payable"), for a sub-account under one. */
+  needs_attention?: { id: string; code: string; name: string; problem: string; fix: string; move_to?: "receivable" | "payable" | null }[];
 };
 
 /** Module 6: an entry of the books, as listed. */
@@ -1024,8 +1068,15 @@ export interface Supplier {
   notes?: string | null;
   is_active: boolean;
   is_customer?: boolean;
+  /** The one balance, net: owes less not_applied, in the company's currency (below zero when more waits than is owed). */
   open_balance: string;
-  /** What is open in other currencies, in them (the open balance above is all of it, in the company's currency). */
+  /** What is owed and open: invoices or bills, and amounts owed by journal. */
+  owes?: string;
+  /** What waits to be used: credits, payments not applied, credits by journal. */
+  not_applied?: string;
+  /** Of what is owed, what is past its due date. */
+  overdue?: string;
+  /** The net in other currencies, in them (the open balance above is all of it, in the company's currency). */
   open_foreign?: { currency: string; amount: string }[];
   recent_bills?: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
   can?: { create: boolean; edit: boolean; bill?: boolean };
@@ -2282,7 +2333,7 @@ export const ledgerly = {
   reverseJournal: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   chart: (archived: boolean, ctx: RequestOptions) =>
-    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
+    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean; journals?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
   addAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>("accounts", { ...ctx, method: "POST", body }),
   industryTemplates: (ctx: RequestOptions) => api<IndustryTemplates>("chart/industries", ctx),
   standardChart: (ctx: RequestOptions) => api<StandardChart>("chart/standard", ctx),
@@ -2297,6 +2348,13 @@ export const ledgerly = {
   clearRemainder: (id: string, body: { date?: string }, ctx: RequestOptions) =>
     api<{ entry: { id: string; number: number }; cleared: string; currency: string }>(`accounts/${encodeURIComponent(id)}/clear-remainder`, { ...ctx, method: "POST", body }),
   openingBalances: (ctx: RequestOptions) => api<OpeningBalances>("opening-balances", ctx),
+  /** A customer's credit or an advance paid to a supplier at conversion: an open item, not applied (140). */
+  enterOpeningCredit: (body: { side: "receivable" | "payable"; contact_id: string; amount: string; currency?: string; fx_rate?: string; memo?: string }, ctx: RequestOptions) =>
+    api<{ journal_entry_id: string; number: string | null; amount: string; currency: string; contact: { id: string; name: string } }>("opening-balances/credits", { ...ctx, method: "POST", body }),
+  /** What moving a sub-account's balance onto its control account would do; 404 for any other account. */
+  moveOffer: (id: string, ctx: RequestOptions) => api<MoveOffer>(`accounts/${encodeURIComponent(id)}/move-to-control`, ctx),
+  moveToControl: (id: string, body: { contact_id: string; date?: string; amount?: string; memo?: string }, ctx: RequestOptions) =>
+    api<{ moved: Moved }>(`accounts/${encodeURIComponent(id)}/move-to-control`, { ...ctx, method: "POST", body }),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),
   saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string }[], ctx: RequestOptions) =>

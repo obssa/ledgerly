@@ -7,6 +7,7 @@ import { AsOfFilter } from "@/components/DateRangeFilter";
 import { getPayablesReceivablesCheck, getReportAsOf } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { typeLabel } from "@/lib/transactionColumns";
+import { moveHref } from "@/lib/moveToControl";
 import { ReportsNav } from "../ReportsNav";
 
 export const metadata = { title: "Payables and receivables check" };
@@ -21,8 +22,8 @@ const money = (v: string) => (v === "0.00" ? "—" : formatAmount(v));
 /**
  * Does each control account agree with its open items at a date? Accounts receivable against what customers owe less
  * credits not applied, accounts payable the same for suppliers. Lists each customer or supplier whose two figures
- * differ, the lines on the account with no customer or supplier, and sub-accounts under it that hold a balance. It
- * only reports; nothing is changed.
+ * differ, the lines on the account with no customer or supplier, and sub-accounts under it that hold a balance (each
+ * with the way to move it onto a name's account). The report itself changes nothing.
  */
 export default async function PayablesReceivablesCheckPage({ searchParams }: PageProps<"/reports/payables-receivables-check">) {
   const q = await searchParams;
@@ -111,13 +112,18 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                   {a.sub_accounts.length > 0 && (
                     <div className="mt-4 overflow-x-auto">
                       <h3 className="px-3 text-[13.5px] font-bold">Sub-accounts with a balance</h3>
+                      <p className="px-3 text-[13px] text-muted">
+                        A balance kept here is not on any {s.partyWord.toLowerCase()}&apos;s account. Move it to the {s.partyWord.toLowerCase()} it belongs to; then apply it or archive the sub-account.
+                      </p>
                       <table className="tbl">
-                        <thead><tr><th scope="col">Account</th><th scope="col" className="!text-right">Balance</th></tr></thead>
+                        <thead><tr><th scope="col">Account</th><th scope="col" className="!text-right">Balance</th><th scope="col"><span className="sr-only">Move</span></th></tr></thead>
                         <tbody>
                           {a.sub_accounts.map((x) => (
                             <tr key={x.account_id}>
                               <td><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(x.account_id)}&to=${r.as_of}`} className="hover:underline">{x.code} {x.name}</Link></td>
                               <td className="num text-right">{formatAmount(x.balance)}</td>
+                              {/* The fix: its balance onto one name's account, by a journal entry the form explains. */}
+                              <td className="text-right"><Link href={moveHref(x.account_id)} className="btn">Move to {s.title}</Link></td>
                             </tr>
                           ))}
                         </tbody>

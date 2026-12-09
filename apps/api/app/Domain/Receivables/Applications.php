@@ -142,6 +142,36 @@ final class Applications
     }
 
     /**
+     * Why a document cannot be voided or edited while a journal's open item is applied to it (or, for a credit note or
+     * supplier credit, while it is applied to a journal's owed item), in words for the screen; null when none is. Said
+     * before the state machine refuses the move in general terms: the settlement is un-applied on the journal's or the
+     * document's Applied list first.
+     */
+    public static function journalBlock(Document $document): ?string
+    {
+        $companyId = (string) $document->company_id;
+        $credit = in_array($document->type, ['credit_note', 'vendor_credit'], true);
+        $rows = DB::table('open_item_applications')->where(['company_id' => $companyId, ($credit ? 'credit_document_id' : 'document_id') => $document->getKey()])
+            ->whereNull('reversed_at')->orderBy('applied_on')->orderBy('id')->get(['amount', 'credit_item_id', 'owed_item_id']);
+        if ($rows->isEmpty()) {
+            return null;
+        }
+        $journals = (new self())->journals($companyId, $rows->pluck($credit ? 'owed_item_id' : 'credit_item_id')->all());
+        $byJournal = [];
+        foreach ($rows as $r) {
+            $number = $journals[$credit ? $r->owed_item_id : $r->credit_item_id]['number'] ?? '';
+            $byJournal[$number] = bcadd($byJournal[$number] ?? '0', (string) $r->amount, 2);
+        }
+        $parts = [];
+        foreach ($byJournal as $number => $amount) {
+            $parts[] = number_format((float) $amount, 2) . ($credit ? ' applied to journal ' : ' applied from journal ') . $number;
+        }
+        $label = $document->number ?? $document->reference ?? 'This document';
+
+        return "{$label} has " . implode(' and ', $parts) . ': un-apply ' . (count($rows) > 1 ? 'them' : 'it') . ' first.';
+    }
+
+    /**
      * @param list<?string> $itemIds
      * @return array<string, array{type: string, id: string, number: string}> item id => its journal
      */

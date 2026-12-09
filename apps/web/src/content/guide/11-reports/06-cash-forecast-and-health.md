@@ -37,6 +37,9 @@ Amounts already overdue are counted in the first week, and a note says how much:
 
 ### How the forecast is worked out
 
+- Amounts a journal entry put on a customer's or supplier's account as owed count with the invoices and bills, by
+  their due date. Credits and advances not applied are left out: the forecast shows the bills in full until a credit
+  is applied to them.
 - Invoices and bills count by their due date. A recurring invoice counts by the customer's payment terms after each date.
 - Confirmed sales and purchase orders count for what is not yet on a posted invoice or bill, by the date wanted plus the
   customer's or supplier's terms.

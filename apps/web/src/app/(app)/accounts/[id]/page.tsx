@@ -5,6 +5,7 @@ import { KIND_LABELS, naturalBalance, TYPE_LABELS } from "@/lib/chart";
 import { getBankAccounts, getChart, getCurrencies } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
+import { moveHref } from "@/lib/moveToControl";
 import { ClearRemainder } from "@/components/ClearRemainder";
 import { leftOver } from "@/lib/moneyPair";
 import { EditAccount, MakeMoneyAccount } from "../AccountForms";
@@ -56,6 +57,9 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
           <div role="note" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px]">
             <p><strong>Needs attention:</strong> {attention.problem}</p>
             <p className="mt-1">What to do: {attention.fix}</p>
+            {attention.move_to && chart.can.journals && Number(account.balance) !== 0 && (
+              <p className="mt-2"><Link href={moveHref(account.id)} className="btn">Move to {attention.move_to === "payable" ? "Accounts payable" : "Accounts receivable"}</Link></p>
+            )}
           </div>
         )}
         {account.is_system && <p className="mt-3 text-[13px] text-muted">A system account: the books post to it on their own (invoices, bills, payments, tax). It can be renamed and re-coded, not archived.</p>}

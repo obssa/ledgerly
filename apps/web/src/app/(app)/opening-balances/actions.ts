@@ -61,3 +61,37 @@ export async function enterOpeningDocument(_: FormState | undefined, form: FormD
   refresh();
   return { notice: `${type === "bill" ? "Bill" : "Invoice"} ${number} brought in. It is owed from the conversion date and paid like any other.` };
 }
+
+/**
+ * A customer's credit, or an advance paid to a supplier, standing on the conversion date (140): it posts on that date
+ * against opening balance equity and waits on the name's account as not applied, used like any other credit.
+ */
+export async function enterOpeningCredit(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const { token, companyId } = await getSession();
+  if (!token) redirect("/sign-in");
+  if (!companyId) redirect("/company/resume");
+  const side = form.get("side") === "payable" ? "payable" : "receivable";
+  const who = side === "payable" ? "credit_supplier_id" : "credit_customer_id";
+  const amount = (text(form, "credit_amount") ?? "").replace(/[\s,]/g, "");
+  let made: { amount: string; currency: string; contact: { name: string } };
+  try {
+    made = await ledgerly.enterOpeningCredit({
+      side, contact_id: text(form, who) ?? "", amount,
+      ...(text(form, "credit_currency") ? { currency: text(form, "credit_currency") } : {}),
+    }, { token, companyId });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
+    if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot enter opening balances. Ask an accountant, owner or admin." };
+    const state = formStateFromError(error);
+    // The form's own field names for what the API calls contact_id, amount and currency.
+    if (state.fields) {
+      const { contact_id, amount: a, currency, ...rest } = state.fields;
+      state.fields = { ...rest, ...(contact_id ? { [who]: contact_id } : {}), ...(a ? { credit_amount: a } : {}), ...(currency ? { credit_currency: currency } : {}) };
+    }
+    return state;
+  }
+  refresh();
+  return { notice: side === "payable"
+    ? `Advance of ${made.currency} ${made.amount} to ${made.contact.name} brought in. It waits as not applied: use it in Pay bills.`
+    : `Credit of ${made.currency} ${made.amount} for ${made.contact.name} brought in. It waits as not applied: use it in Receive a payment.` };
+}

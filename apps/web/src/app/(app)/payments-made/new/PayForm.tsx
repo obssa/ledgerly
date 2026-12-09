@@ -18,6 +18,7 @@ import type { TransactionDraftDetail } from "@/lib/api";
 import { formDataOf } from "@/lib/formData";
 import { groupAmount } from "@/lib/amountFormat";
 import { field, rows } from "@/lib/transactionDrafts";
+import { typedById, typedList, type TypedById } from "@/lib/allocations";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cheque: "Cheque", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other",
@@ -57,15 +58,21 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
   const rate = cross ? bankRate(moved, amount) : null;
   const [withholding, setWithholding] = useState(groupAmount(kept("withholding")));
   const [method, setMethod] = useState(kept("method") ?? "bank_transfer");
-  const [alloc, setAlloc] = useState<string[]>(() => {
+  // What is typed against each row is kept by its id (lib/allocations.ts): when a credit is applied above and the list
+  // is drawn again with what is left, every amount stays with its own row and nothing typed in the form is lost.
+  const [allocBy, setAllocBy] = useState<TypedById>(() => {
     // A draft's allocations, by bill; a bill since paid or no longer open is left out.
     const saved = new Map(rows(draft?.payload, "allocations").map((a) => [String(a.bill_id ?? ""), String(a.amount ?? "")]));
-    return bills.map((b) => groupAmount(saved.get(b.id)));
+    return Object.fromEntries(bills.map((b) => [b.id, groupAmount(saved.get(b.id))]));
   });
-  const [itemAlloc, setItemAlloc] = useState<string[]>(() => {
+  const [itemBy, setItemBy] = useState<TypedById>(() => {
     const saved = new Map(rows(draft?.payload, "items").map((a) => [String(a.item_id ?? ""), String(a.amount ?? "")]));
-    return journals.map((j) => groupAmount(saved.get(j.id)));
+    return Object.fromEntries(journals.map((j) => [j.id, groupAmount(saved.get(j.id))]));
   });
+  const alloc = typedList(allocBy, bills.map((b) => b.id));
+  const itemAlloc = typedList(itemBy, journals.map((j) => j.id));
+  const setAlloc = (list: string[]) => setAllocBy(typedById(bills.map((b) => b.id), list));
+  const setItemAlloc = (list: string[]) => setItemBy(typedById(journals.map((j) => j.id), list));
   const totals = paymentTotals(amount, withholding, [...alloc, ...itemAlloc]);
   const [keepAsCredit, setKeepAsCredit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -124,7 +131,7 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
       {choices.length > 1 && (
         <div className="max-w-[240px]">
           <label className="field-label" htmlFor="currency_choice">Currency</label>
-          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAlloc(options.bills.filter((b) => b.currency === e.target.value).map(() => "")); setItemAlloc(owedByJournal.filter((o) => o.currency === e.target.value).map(() => "")); }}>
+          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAllocBy({}); setItemBy({}); }}>
             {choices.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
@@ -148,7 +155,7 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
                     <td className="num text-right">{formatAmount(b.amount_due)}</td>
                     <td className="text-right">
                       <input aria-label={`Pay ${b.number}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${problem ? "!border-bad" : ""}`} name={`alloc:${b.id}`}
-                        value={alloc[i]} onChange={(e) => setAlloc((a) => a.map((v, j) => (j === i ? e.target.value : v)))} />
+                        value={alloc[i] ?? ""} onChange={(e) => setAllocBy((a) => ({ ...a, [b.id]: e.target.value }))} />
                     </td>
                   </tr>
                 ))}
@@ -160,7 +167,7 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
                     <td className="num text-right">{formatAmount(j.open)}</td>
                     <td className="text-right">
                       <input aria-label={`Pay ${itemLabel(j)}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${problem ? "!border-bad" : ""}`} name={`item:${j.id}`}
-                        value={itemAlloc[i] ?? ""} onChange={(e) => setItemAlloc((a) => a.map((v, k) => (k === i ? e.target.value : v)))} />
+                        value={itemAlloc[i] ?? ""} onChange={(e) => setItemBy((a) => ({ ...a, [j.id]: e.target.value }))} />
                     </td>
                   </tr>
                 ))}

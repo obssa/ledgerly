@@ -73,6 +73,7 @@ final class PermissionMatrixTest extends TestCase
         'PUT api/v1/opening-balances' => 'accounting.opening',
         'POST api/v1/opening-balances/invoices' => 'accounting.opening',
         'POST api/v1/opening-balances/bills' => 'accounting.opening',
+        'POST api/v1/opening-balances/credits' => 'accounting.opening',
 
         'GET api/v1/accounts' => 'company.view',
         'GET api/v1/chart' => 'accounting.view',
@@ -95,6 +96,8 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/accounts' => 'accounting.chart',
         'PUT api/v1/accounts/{account}' => 'accounting.chart',
         'POST api/v1/accounts/{account}/make-money-account' => 'banking.manage',
+        'GET api/v1/accounts/{account}/move-to-control' => 'journals.create',
+        'POST api/v1/accounts/{account}/move-to-control' => 'journals.create',
         'GET api/v1/journal-entries' => 'accounting.view',
         'POST api/v1/journal-entries' => 'journals.create',
         'POST api/v1/journal-entries/reclassify' => 'journals.create',

@@ -55,6 +55,31 @@ final class CreditLimitTest extends TestCase
             ->assertJsonPath('contact.name', 'Abyssinia Coffee customer');
     }
 
+    public function test_what_the_customer_owes_is_net_of_credits_not_applied_and_never_below_zero(): void
+    {
+        // A credit of 200.00 by journal (Cr accounts receivable for the customer): the one balance is 1,000.00 - 200.00 = 800.00.
+        $receivable = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'accounts_receivable'])->value('id');
+        $credit = fn (string $amount) => $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-02', 'memo' => 'Credit agreed with the customer', 'lines' => [
+            ['account_id' => $receivable, 'credit' => $amount, 'contact_id' => $this->c['contact']], ['account_id' => $this->c['equity'], 'debit' => $amount]]], $this->h)->assertCreated();
+        $credit('200');
+        $this->getJson("/api/v1/customers/{$this->c['contact']}", $this->h)->assertOk()->assertJsonPath('owes', '1000.00')->assertJsonPath('not_applied', '200.00')
+            ->assertJsonPath('open_balance', '800.00');
+
+        // 800.00 + 600.00 = 1,400.00: within the limit, where it was over before the credit. 800.00 + 701.00 is over.
+        $this->draft('600')->assertCreated()->assertJsonPath('warnings', []);
+        $id = $this->draft('701')->assertCreated()->assertJsonPath('warnings.0.type', 'CreditLimit')->assertJsonPath('warnings.0.balance_after', '1501.00')->json('id');
+        // Posted, it is part of the balance: the warning says the same figure, not the invoice twice.
+        $this->postJson("/api/v1/invoices/{$id}/approve", [], $this->h)->assertOk()->assertJsonPath('warnings.0.balance_after', '1501.00');
+
+        // More credit than is owed (1,701.00 owed, 5,200.00 waiting): a new invoice uses the credit up first, and what
+        // they would owe is never shown below zero.
+        $credit('5000');
+        $this->getJson("/api/v1/customers/{$this->c['contact']}", $this->h)->assertOk()->assertJsonPath('open_balance', '-3499.00');
+        $this->draft('1501')->assertCreated()->assertJsonPath('warnings', []);
+        $this->draft('4999')->assertCreated()->assertJsonPath('warnings', []);
+        $this->draft('5000')->assertCreated()->assertJsonPath('warnings.0.balance_after', '1501.00');
+    }
+
     private function draft(string $price): TestResponse
     {
         return $this->postJson('/api/v1/invoices', [

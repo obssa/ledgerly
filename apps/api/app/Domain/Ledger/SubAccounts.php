@@ -225,7 +225,7 @@ final class SubAccounts
                 'problem' => "Kept in {$a->currency}, but " . ($a->type === 'asset' || $a->type === 'liability' ? $kind : "an {$a->type} account")
                     . " is kept in {$base}: its {$a->currency} balance means nothing (only bank, wallet, cash, loan, deposit and General accounts are kept in another currency).",
                 'fix' => "With no entries, open it and set Currency to {$base}. With entries, open a new account like it in {$base}, move the balance across "
-                    . "with a journal in {$a->currency} (this account on one line, the new one on the other), then archive this one."];
+                    . "with a journal in {$a->currency} (this account on one line, the new one on the other), then archive this one.", 'move_to' => null];
         }
 
         return $out;
@@ -234,7 +234,7 @@ final class SubAccounts
     /**
      * @param Collection<int, Account> $accounts
      * @param array<string, int> $depth
-     * @return list<array{id: string, code: string, name: string, problem: string, fix: string}>
+     * @return list<array{id: string, code: string, name: string, problem: string, fix: string, move_to: ?string}>
      */
     private static function outOfLineAttention(Collection $accounts, array $depth): array
     {
@@ -244,8 +244,15 @@ final class SubAccounts
             $parent = $a->parent_id !== null ? $byId->get($a->parent_id) : null;
             $item = null;
             if ($parent !== null && ($readers = self::NO_SUB_ACCOUNTS[$parent->system_key ?? ''] ?? null) !== null) {
+                // Under accounts receivable or payable: a balance here belongs on a customer's or supplier's account, and
+                // MoveToControl puts it there when asked (move_to says which side the chart offers).
+                $side = \App\Domain\Receivables\JournalItems::CONTROL[$parent->system_key] ?? null;
+                $word = $side === null ? null : \App\Domain\Receivables\JournalItems::WORDS[$side];
                 $item = ["Sits under {$parent->code} {$parent->name}, which is read on its own by {$readers}: this sub-account is not counted there.",
-                    "Open it and choose another place under Under (the top of the chart, or another main account). If it holds a balance that belongs to {$parent->code}, ask your accountant how to move it before you archive this one."];
+                    $side !== null
+                        ? "If it holds a balance that belongs to a {$word}, use Move to " . MoveToControl::LABELS[$side] . " to put it on that {$word}'s account, then archive this one. Otherwise open it and choose another place under Under (the top of the chart, or another main account)."
+                        : "Open it and choose another place under Under (the top of the chart, or another main account). If it holds a balance that belongs to {$parent->code}, ask your accountant how to move it before you archive this one.",
+                    $side];
             } elseif ($parent !== null && $parent->subtype !== null && $a->subtype !== $parent->subtype) {
                 $item = self::outOfLine($a, $parent);
             } elseif (($depth[$a->getKey()] ?? 0) >= 4) {
@@ -253,7 +260,7 @@ final class SubAccounts
                     'Open it, or the account above it, and choose a main account higher up the chart under Under.'];
             }
             if ($item !== null) {
-                $out[] = ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'problem' => $item[0], 'fix' => $item[1]];
+                $out[] = ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'problem' => $item[0], 'fix' => $item[1], 'move_to' => $item[2] ?? null];
             }
         }
 

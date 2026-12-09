@@ -257,6 +257,7 @@ Route::prefix('v1')->group(function () {
             Route::put('opening-balances', [OpeningBalanceController::class, 'update']);
             Route::post('opening-balances/invoices', [OpeningBalanceController::class, 'invoice']);
             Route::post('opening-balances/bills', [OpeningBalanceController::class, 'bill']);
+            Route::post('opening-balances/credits', [OpeningBalanceController::class, 'credit']);   // a customer's credit or a supplier's advance at conversion (140)
 
             Route::get('accounts', [LedgerController::class, 'accounts']);
             Route::get('chart', [ChartController::class, 'index']);
@@ -268,6 +269,9 @@ Route::prefix('v1')->group(function () {
             Route::put('accounts/{account}', [ChartController::class, 'update']);
             // A General asset opened in the chart for money in a bank, wallet or cash box becomes one (136; banking.manage).
             Route::post('accounts/{account}/make-money-account', [BankAccountController::class, 'convert']);
+            // An old balance on a sub-account under accounts receivable or payable, onto the control account for one name (journals.create).
+            Route::get('accounts/{account}/move-to-control', [JournalController::class, 'moveOffer']);
+            Route::post('accounts/{account}/move-to-control', [JournalController::class, 'moveToControl']);
             Route::get('journal-entries', [JournalController::class, 'index']);
             Route::post('journal-entries', [JournalController::class, 'store']);
             Route::post('journal-entries/reclassify', [JournalController::class, 'reclassify']);
