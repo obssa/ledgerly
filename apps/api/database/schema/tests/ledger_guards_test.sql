@@ -8715,6 +8715,178 @@ BEGIN
   RAISE NOTICE 'PASS T186 an edit replaces an entry in place: one number, one mirror, one successor, cancelling exactly, within the company';
 END $$;
 
+-- T187: an edit's stock moves are marked, not returned (143). The move an edit writes to take back a move names it:
+-- a move of the same company, document, item, warehouse and date, not itself a taking-back, with exactly the opposite
+-- quantity; goods sold come back or goods bought go out, on a posted invoice or bill; a move is taken back once. The
+-- two come to no quantity, the balance is the sum of every move as before, and the mark is written with the row and
+-- never changed. Another company sees and marks none of it. Company A as f1, warehouse a1, an item of its own.
+-- Rolled back.
+DO $$ DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b    constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2   constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  a1   constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vat  constant uuid := '00000000-0000-0000-0000-000000000a22';
+  ap   constant uuid := '00000000-0000-0000-0000-000000187a01';
+  it   constant uuid := '00000000-0000-0000-0000-000000187b01';
+  bill constant uuid := '00000000-0000-0000-0000-000000187d01';
+  inv  constant uuid := '00000000-0000-0000-0000-000000187d02';
+  dft  constant uuid := '00000000-0000-0000-0000-000000187d03';   -- an invoice still in draft
+  e1   constant uuid := '00000000-0000-0000-0000-000000187e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000187e02';
+  s0   constant uuid := '00000000-0000-0000-0000-000000187f00';   -- stock counted in
+  s1   constant uuid := '00000000-0000-0000-0000-000000187f01';   -- sold on the invoice
+  p1   constant uuid := '00000000-0000-0000-0000-000000187f02';   -- bought on the bill
+  s2   constant uuid := '00000000-0000-0000-0000-000000187f03';   -- on the draft
+  r1   constant uuid := '00000000-0000-0000-0000-000000187f04';   -- the edit takes the sale back
+  r2   constant uuid := '00000000-0000-0000-0000-000000187f05';   -- the edit takes the purchase back
+  x    constant uuid := '00000000-0000-0000-0000-000000187f06';   -- every move that must be refused
+  n    int;
+  amt  numeric;
+  qty  numeric;
+  bal  record;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES (ap, a, 'T187AP', 'Accounts payable T187', 'liability', 'payable', 'accounts_payable');
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+      (e1, a, 91881, '2027-07-01', 'ETB', 'bill'), (e2, a, 91882, '2027-07-01', 'ETB', 'invoice');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (a, e1, 1, sal, 150, 0), (a, e1, 2, vat, 0, 150), (a, e2, 1, ar, 800, 0), (a, e2, 2, sal, 0, 800);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due) VALUES
+      (bill, a, 'bill', 'BILL-T187', c8, '2027-07-01', 'ETB', 150, 150),
+      (inv, a, 'invoice', 'INV-T187', c1, '2027-07-01', 'ETB', 800, 800);
+    UPDATE documents SET status = 'posted', journal_entry_id = e1 WHERE id = bill;
+    UPDATE documents SET status = 'posted', journal_entry_id = e2 WHERE id = inv;
+    INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES (dft, a, 'invoice', c1, '2027-07-01', 'ETB');
+    INSERT INTO items (id, company_id, name, type) VALUES (it, a, 'T187 beans', 'inventory');
+    -- 10 at 10.00; 4 sold on the invoice (40.00); 5 bought on the bill at 30.00; 1 on the draft.
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost) VALUES (s0, a, it, a1, '2027-07-01', 'adjustment', 10, 10);
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id) VALUES
+      (s1, a, it, a1, '2027-07-01', 'sale', -4, 0, inv);
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id) VALUES
+      (p1, a, it, a1, '2027-07-01', 'purchase', 5, 30, bill);
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id) VALUES
+      (s2, a, it, a1, '2027-07-01', 'sale', -1, 0, dft);
+    IF (SELECT amount FROM stock_moves WHERE company_id = a AND id = s1) <> -40 THEN RAISE EXCEPTION 'FAIL T187: 4 of 10 at 10.00 did not leave at 40.00'; END IF;
+
+    -- a: what an edit may take back.
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale_return', 4, 0, inv, 40, x);
+      RAISE EXCEPTION 'FAIL T187a: a move took itself back';
+    EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale_return', 4, 0, inv, 40, '00000000-0000-0000-0000-000000187fff');
+      RAISE EXCEPTION 'FAIL T187a: a move that does not exist was taken back';
+    EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'adjustment', -10, 0, s0);
+      RAISE EXCEPTION 'FAIL T187a: a move of no document was taken back as an edit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'adjustment', 4, 0, inv, 40, s1);
+      RAISE EXCEPTION 'FAIL T187a: an adjustment took back goods sold';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale_return', 3, 0, inv, 30, s1);
+      RAISE EXCEPTION 'FAIL T187a: an edit took back a part of a move';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-02', 'sale_return', 4, 0, inv, 40, s1);
+      RAISE EXCEPTION 'FAIL T187a: an edit took a move back on another day';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale_return', 4, 0, bill, 40, s1);
+      RAISE EXCEPTION 'FAIL T187a: an edit of one document took back a move of another';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale_return', 1, 0, dft, 10, s2);
+      RAISE EXCEPTION 'FAIL T187a: a draft''s move was taken back as an edit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- b: the invoice is edited: its goods come back as they left, marked. Once, and the taking-back is not taken back.
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+      (r1, a, it, a1, '2027-07-01', 'sale_return', 4, 0, inv, 40, s1);
+    SELECT sum(quantity), sum(amount) INTO qty, amt FROM stock_moves WHERE company_id = a AND id IN (s1, r1);
+    IF qty <> 0 OR amt <> 0 THEN RAISE EXCEPTION 'FAIL T187b: goods sold and taken back at their cost do not come to nothing (% and %)', qty, amt; END IF;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale_return', 4, 0, inv, 40, s1);
+      RAISE EXCEPTION 'FAIL T187b: a move was taken back twice';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale', -4, 0, inv, r1);
+      RAISE EXCEPTION 'FAIL T187b: the move that takes one back was itself taken back';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- c: the bill is edited: its goods go out at the average of the day, which is not what they came in at. The
+    -- quantity comes to nothing; the value that does not is kept, and the balance is still the sum of every move.
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+      (r2, a, it, a1, '2027-07-01', 'purchase_return', -5, 0, bill, p1);
+    SELECT sum(quantity), sum(amount) INTO qty, amt FROM stock_moves WHERE company_id = a AND id IN (p1, r2);
+    IF qty <> 0 THEN RAISE EXCEPTION 'FAIL T187c: goods bought and taken back do not come to no quantity (%)', qty; END IF;
+    IF amt = 0 THEN RAISE EXCEPTION 'FAIL T187c: 5 bought at 30.00 left at 30.00, not at the average'; END IF;
+    SELECT quantity, value INTO bal FROM stock_balances WHERE company_id = a AND item_id = it AND warehouse_id = a1;
+    SELECT sum(quantity), sum(amount) INTO qty, amt FROM stock_moves WHERE company_id = a AND item_id = it AND warehouse_id = a1;
+    IF bal.quantity <> qty OR bal.value <> amt OR qty <> 9 THEN
+      RAISE EXCEPTION 'FAIL T187c: the stock on hand (% worth %) is not the sum of every move (% worth %)', bal.quantity, bal.value, qty, amt;
+    END IF;
+    -- A void and a real return carry no mark, and are written as before.
+    INSERT INTO stock_moves (company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount) VALUES
+      (a, it, a1, '2027-07-03', 'sale_return', 1, 0, dft, 10);
+
+    -- d: the mark is written with the row and never changed; nothing is removed.
+    BEGIN
+      UPDATE stock_moves SET undoes_id = NULL WHERE company_id = a AND id = r1;
+      RAISE EXCEPTION 'FAIL T187d: the mark was taken off a move';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE stock_moves SET undoes_id = s2 WHERE company_id = a AND kind = 'sale_return' AND document_id = dft;
+      RAISE EXCEPTION 'FAIL T187d: a move already written was marked as an edit''s';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      DELETE FROM stock_moves WHERE company_id = a AND id IN (s1, r1);
+      RAISE EXCEPTION 'FAIL T187d: an edited move and the move that takes it back were removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    IF has_table_privilege('ledgerly_app', 'stock_moves', 'UPDATE') OR has_table_privilege('ledgerly_app', 'stock_moves', 'DELETE')
+       OR has_table_privilege('ledgerly_app', 'stock_moves', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'stock_moves', 'TRIGGER') THEN
+      RAISE EXCEPTION 'FAIL T187d: the application role may do more to the stock moves than write them';
+    END IF;
+
+    -- e: another company sees none of it and takes back none of it.
+    PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+    SELECT count(*) INTO n FROM stock_moves WHERE id IN (s0, s1, p1, r1, r2);
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T187e: another company saw these stock moves'; END IF;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, b, it, a1, '2027-07-01', 'sale_return', 1, 0, dft, 10, s2);
+      RAISE EXCEPTION 'FAIL T187e: another company took back this company''s move';
+    EXCEPTION WHEN check_violation OR foreign_key_violation OR insufficient_privilege THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-01', 'sale_return', 1, 0, dft, 10, s2);
+      RAISE EXCEPTION 'FAIL T187e: a move was written into another company';
+    EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    RAISE SQLSTATE 'P0187';
+  EXCEPTION WHEN SQLSTATE 'P0187' THEN NULL; END;
+  RAISE NOTICE 'PASS T187 an edit''s stock moves are marked: the whole of a move of its document, once, on its day, the sums unchanged, within the company';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
