@@ -8887,6 +8887,95 @@ BEGIN
   RAISE NOTICE 'PASS T187 an edit''s stock moves are marked: the whole of a move of its document, once, on its day, the sums unchanged, within the company';
 END $$;
 
+-- T188: an edited credit note's taking-back is marked too (144). Goods that came back on a posted credit note going out
+-- again name the move that brought them in: the whole of it, once, on its day. Goods sold are still not taken back by
+-- a sale, and nothing of 143 is loosened. Company A as f1, warehouse a1, an item of its own. Rolled back.
+DO $$ DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  a1   constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  it   constant uuid := '00000000-0000-0000-0000-000000188b01';
+  inv  constant uuid := '00000000-0000-0000-0000-000000188d01';
+  cn   constant uuid := '00000000-0000-0000-0000-000000188d02';
+  e1   constant uuid := '00000000-0000-0000-0000-000000188e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000188e02';
+  s0   constant uuid := '00000000-0000-0000-0000-000000188f00';   -- stock counted in
+  s1   constant uuid := '00000000-0000-0000-0000-000000188f01';   -- sold on the invoice
+  r1   constant uuid := '00000000-0000-0000-0000-000000188f02';   -- back on the credit note
+  u1   constant uuid := '00000000-0000-0000-0000-000000188f03';   -- the edit takes the return back
+  x    constant uuid := '00000000-0000-0000-0000-000000188f04';   -- every move that must be refused
+  qty  numeric;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+      (e1, a, 91891, '2027-07-02', 'ETB', 'invoice'), (e2, a, 91892, '2027-07-02', 'ETB', 'credit_note');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+      (a, e1, 1, ar, 800, 0), (a, e1, 2, sal, 0, 800), (a, e2, 1, sal, 200, 0), (a, e2, 2, ar, 0, 200);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due) VALUES
+      (inv, a, 'invoice', 'INV-T188', c1, '2027-07-02', 'ETB', 800, 800);
+    UPDATE documents SET status = 'posted', journal_entry_id = e1 WHERE id = inv;
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, original_document_id) VALUES
+      (cn, a, 'credit_note', 'CN-T188', c1, '2027-07-02', 'ETB', 200, 200, inv);
+    INSERT INTO items (id, company_id, name, type) VALUES (it, a, 'T188 beans', 'inventory');
+    -- 10 at 10.00; 4 sold on the invoice; 2 of them back on the credit note, still a draft.
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost) VALUES (s0, a, it, a1, '2027-07-02', 'adjustment', 10, 10);
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id) VALUES
+      (s1, a, it, a1, '2027-07-02', 'sale', -4, 0, inv);
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount) VALUES
+      (r1, a, it, a1, '2027-07-02', 'sale_return', 2, 0, cn, 20);
+
+    -- a: not while the credit note is a draft.
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-02', 'sale', -2, 0, cn, r1);
+      RAISE EXCEPTION 'FAIL T188a: a draft credit note''s goods were taken back as an edit';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE documents SET status = 'posted', journal_entry_id = e2 WHERE id = cn;
+
+    -- b: the whole of the return, on its day; and goods sold are not taken back by a sale.
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-02', 'sale', -1, 0, cn, r1);
+      RAISE EXCEPTION 'FAIL T188b: an edit took back a part of a credit note''s goods';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-03', 'sale', -2, 0, cn, r1);
+      RAISE EXCEPTION 'FAIL T188b: an edit took a credit note''s goods back on another day';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-02', 'sale', 4, 0, inv, s1);
+      RAISE EXCEPTION 'FAIL T188b: goods sold were taken back by a sale';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-02', 'purchase_return', -2, 0, cn, r1);
+      RAISE EXCEPTION 'FAIL T188b: a credit note''s goods were taken back as goods sent to a supplier';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- c: the credit note is edited: its goods go out again, marked. Once.
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+      (u1, a, it, a1, '2027-07-02', 'sale', -2, 0, cn, r1);
+    SELECT sum(quantity) INTO qty FROM stock_moves WHERE company_id = a AND id IN (r1, u1);
+    IF qty <> 0 THEN RAISE EXCEPTION 'FAIL T188c: goods returned and taken back do not come to no quantity (%)', qty; END IF;
+    BEGIN
+      INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+        (x, a, it, a1, '2027-07-02', 'sale', -2, 0, cn, r1);
+      RAISE EXCEPTION 'FAIL T188c: a credit note''s goods were taken back twice';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    -- The goods the edit brings in for the lines as edited are within what the invoice sold: 4 sold, none back now.
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount) VALUES
+      (x, a, it, a1, '2027-07-02', 'sale_return', 4, 0, cn, 40);
+    RAISE SQLSTATE 'P0188';
+  EXCEPTION WHEN SQLSTATE 'P0188' THEN NULL; END;
+  RAISE NOTICE 'PASS T188 an edited credit note''s goods are taken back marked: the whole of the return, once, on its day';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
