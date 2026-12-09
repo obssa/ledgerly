@@ -199,7 +199,7 @@ final class SaveInvoiceDraft
      * @param list<array<string, mixed>> $lines
      * @return list<array<string, mixed>>
      */
-    private function stockLinesToInventory(array $lines): array
+    public function stockLinesToInventory(array $lines): array
     {
         $stock = Item::query()->whereIn('id', array_filter(array_column($lines, 'item_id')))->where('type', 'inventory')->pluck('id')->all();
         if ($stock === []) {
