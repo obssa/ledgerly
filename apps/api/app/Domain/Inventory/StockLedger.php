@@ -21,6 +21,9 @@ use Illuminate\Validation\ValidationException;
  * expire first, as many moves as it takes (one per batch); what is returned is their total. 096: an item tracked by
  * serial number is a batch of one per unit: a move of several units lists their serial numbers (one move each), and
  * goods out without them take the oldest in stock.
+ *
+ * 143: the move an edit of a posted invoice or bill writes to take back one of the document's moves names it
+ * ($undoesId): the whole of that move, on its day. The stock card then lists the edited document once.
  */
 final class StockLedger
 {
@@ -32,7 +35,7 @@ final class StockLedger
     public function move(string $companyId, string $baseCurrency, string $itemId, string $warehouseId, DateTimeImmutable $date, string $kind,
         string $quantity, string $unitCost, ?string $reference, ?string $documentId, ?string $userId, ?string $amount = null, ?string $transferGroup = null,
         ?string $projectId = null, ?string $goodsReceiptId = null, ?string $deliveryNoteId = null, ?string $batchId = null, ?array $batch = null,
-        ?string $assemblyBuildId = null): array
+        ?string $assemblyBuildId = null, ?string $undoesId = null): array
     {
         $out = str_starts_with(trim($quantity), '-');
         // The database refuses stock going below zero (024); saying so here gives the person a clear answer.
@@ -58,6 +61,7 @@ final class StockLedger
             'delivery_note_id' => $deliveryNoteId,   // the delivery note's own moves (071)
             'batch_id' => $b,   // 074
             'assembly_build_id' => $assemblyBuildId,   // the build's own moves (087)
+            'undoes_id' => $undoesId,   // the move an edit takes back (143)
         ];
 
         if (! $tracked) {

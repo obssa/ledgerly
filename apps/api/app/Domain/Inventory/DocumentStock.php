@@ -33,6 +33,9 @@ use Illuminate\Validation\ValidationException;
  * On void, the moves are undone: goods sold come back at the cost they left with; goods bought (or returned on a credit
  * note) go out at today's average, and any difference from what the entry put on the inventory account is booked as an
  * inventory adjustment, so the inventory account always equals the stock on hand.
+ * On an edit of a posted invoice or bill the same happens on the document's own date, and each move that takes one back
+ * names it (143): the stock card and the stock movement report then show the document's goods once, as edited, and
+ * any value the two moves do not cancel as one line. A void's moves name nothing and are listed as they are.
  */
 final class DocumentStock
 {
@@ -384,7 +387,10 @@ final class DocumentStock
         }
         $base = $company->base_currency;
         $difference = Money::zero($base);
+        $why = ($editing ? 'Edit of ' : 'Void of ') . $doc->number;
         foreach ($moves as $m) {
+            // 143: an edit's taking back of goods sold on an invoice or bought on a bill names the move it takes back.
+            $undoes = $editing && (($doc->type === 'invoice' && $m->kind === 'sale') || ($doc->type === 'bill' && $m->kind === 'purchase')) ? (string) $m->id : null;
             if ($m->kind === 'price_adjustment') {
                 // 069: the price difference comes off the goods again, when they are still there to take it.
                 $back = Money::of((string) $m->amount, $base)->negated();
@@ -393,21 +399,22 @@ final class DocumentStock
                     && ! Money::of((string) $balance->value, $base)->plus($back)->isNegative();
                 if ($possible) {
                     $this->stock->move($company->getKey(), $base, $m->item_id, $m->warehouse_id, $date, 'price_adjustment', '0', '0',
-                        "Void of {$doc->number}", $doc->getKey(), $userId, $back->toDecimalString());
+                        $why, $doc->getKey(), $userId, $back->toDecimalString());
                 }
                 // The reversal takes the difference off the inventory account; what the stock could not give back is an adjustment.
                 $difference = $difference->plus($possible ? Money::zero($base) : Money::of((string) $m->amount, $base));
             } elseif ($m->kind === 'purchase_return') {
                 // Goods sent back come in again at the cost they left with: the journal reversal puts back exactly that.
                 $this->stock->move($company->getKey(), $base, $m->item_id, $m->warehouse_id, $date, 'purchase',
-                    ltrim((string) $m->quantity, '-'), '0', "Void of {$doc->number}", $doc->getKey(), $userId, ltrim((string) $m->amount, '-'), batchId: $m->batch_id);
+                    ltrim((string) $m->quantity, '-'), '0', $why, $doc->getKey(), $userId, ltrim((string) $m->amount, '-'), batchId: $m->batch_id);
             } elseif ($m->kind === 'sale') {
                 // Back in at the cost it left with: the journal reversal puts back exactly that.
                 $this->stock->move($company->getKey(), $base, $m->item_id, $m->warehouse_id, $date, 'sale_return',
-                    ltrim((string) $m->quantity, '-'), '0', "Void of {$doc->number}", $doc->getKey(), $userId, ltrim((string) $m->amount, '-'), batchId: $m->batch_id);
+                    ltrim((string) $m->quantity, '-'), '0', $why, $doc->getKey(), $userId, ltrim((string) $m->amount, '-'), batchId: $m->batch_id,
+                    undoesId: $undoes);
             } else {
                 $out = $this->stock->move($company->getKey(), $base, $m->item_id, $m->warehouse_id, $date, $m->kind === 'sale_return' ? 'sale' : 'purchase_return',
-                    '-' . $m->quantity, '0', "Void of {$doc->number}", $doc->getKey(), $userId, batchId: $m->batch_id);
+                    '-' . $m->quantity, '0', $why, $doc->getKey(), $userId, batchId: $m->batch_id, undoesId: $undoes);
                 // The reversal takes the bill's cost off the inventory account; the stock went out at today's average.
                 $difference = $difference->plus(Money::of((string) $m->amount, $base))->minus($out['amount']->negated());
             }
@@ -415,7 +422,8 @@ final class DocumentStock
         if ($difference->isZero()) {
             return;
         }
-        $draft = new JournalDraft($company->getKey(), $date, $base, $base, '1', "Stock on void of {$doc->number}: cost against today's average", 'stock_adjustment', $doc->getKey());
+        $draft = new JournalDraft($company->getKey(), $date, $base, $base, '1',
+            'Stock on ' . ($editing ? 'edit' : 'void') . " of {$doc->number}: cost against today's average", 'stock_adjustment', $doc->getKey());
         $inventory = Account::system('inventory')->getKey();
         $adjustment = Account::system('inventory_adjustment')->getKey();
         $draft->add($difference->isNegative() ? JournalLineDraft::credit($inventory, $difference->negated()) : JournalLineDraft::debit($inventory, $difference));
