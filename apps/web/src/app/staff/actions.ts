@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { ApiError } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
-import { STAFF_COOKIE, STAFF_COOKIE_OPTIONS, staffApi, staffToken } from "@/lib/staff";
+import { STAFF_COOKIE, STAFF_COOKIE_OPTIONS, staffApi, staffToken, type StaffResetState } from "@/lib/staff";
 
 /* The staff console (SECURITY.md S8). The API checks the address, the password, the code and the token every time. */
 
@@ -89,4 +89,30 @@ export async function staffUpdateIssue(_: FormState | undefined, form: FormData)
   }
   refresh();
   return { notice: done.emailed ? "Saved. The reporter was emailed." : "Saved." };
+}
+
+/**
+ * A lost authenticator (145, SECURITY.md S8d), in two steps. "check" finds the account the email belongs to, for the
+ * staff member to confirm it is the right person; "reset" does it: the authenticator, the recovery codes and every
+ * sign-in go, the person is emailed, and the reason and how they were checked are kept in the staff log.
+ */
+export async function staffResetAuthenticator(_: StaffResetState | undefined, form: FormData): Promise<StaffResetState> {
+  const token = await staffToken();
+  if (!token) redirect("/staff/sign-in");
+  const typed = { email: value(form, "email").toLowerCase(), reason: value(form, "reason"), checked: value(form, "checked") };
+  if (!typed.email) return { error: "Give the email address of the account.", typed };
+  if (typed.reason.length < 10) return { error: "Say why the authenticator is reset: at least ten characters, kept in the staff log.", typed };
+  if (typed.checked.length < 10) return { error: "Say how you checked who the person is: at least ten characters, kept in the staff log.", typed };
+  try {
+    if (value(form, "step") !== "reset") {
+      const account = await staffApi.findAccount(token, typed.email);
+      if (account.own_account) return { error: "This is your own account: another staff member resets it.", typed };
+      if (!account.authenticator) return { error: "This account has no authenticator app to reset: it signs in with its password.", typed };
+      return { account, typed };
+    }
+    return { done: await staffApi.resetAuthenticator(token, typed) };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/staff/sign-in");
+    return { ...refusal(error, "The authenticator could not be reset."), typed };
+  }
 }

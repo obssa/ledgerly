@@ -51,7 +51,29 @@ export const staffApi = {
   issue: (token: string, id: string) => api<StaffIssue>(`staff/issues/${encodeURIComponent(id)}`, { token }),
   updateIssue: (token: string, id: string, body: { status?: "in_progress" | "fixed" | "declined"; body?: string }) =>
     api<{ id: string; status: IssueStatus; emailed: boolean }>(`staff/issues/${encodeURIComponent(id)}`, { token, method: "POST", body }),
+  // A lost authenticator (145, SECURITY.md S8d): the account an email belongs to, then the reset. The email goes in the body.
+  findAccount: (token: string, email: string) => api<StaffAccount>("staff/accounts/find", { token, method: "POST", body: { email } }),
+  resetAuthenticator: (token: string, body: { email: string; reason: string; checked: string }) =>
+    api<StaffAuthenticatorReset>("staff/accounts/reset-authenticator", { token, method: "POST", body }),
 };
+
+/** A customer's account as the confirm step of a reset names it: who it is and where they work, nothing that signs in. */
+export interface StaffAccount {
+  name: string; email: string; authenticator: boolean; recovery_codes: number;
+  companies: { name: string; role: string }[]; own_account: boolean;
+}
+
+export interface StaffAuthenticatorReset {
+  reset: boolean; name: string; email: string; sign_ins_ended: number; recovery_codes_removed: number; companies_told: number; emailed: boolean;
+}
+
+/** What the reset form shows next: the account to confirm, or what was done. `typed` fills the form again after Back or a refusal. */
+export interface StaffResetState {
+  error?: string;
+  typed?: { email: string; reason: string; checked: string };
+  account?: StaffAccount;
+  done?: StaffAuthenticatorReset;
+}
 
 export interface StaffIssueRow {
   id: string; number: number; company_id: string; company_name: string; reporter_name: string; status: IssueStatus;
