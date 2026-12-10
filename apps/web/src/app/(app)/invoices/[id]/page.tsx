@@ -66,7 +66,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
         crumbs={<>{kind}</>}
         title={<><span className="print:hidden">{kind}</span><span className="hidden print:inline">{printed}</span> {invoice.number ? <span className="num">{invoice.number}</span> : "(draft)"} <span className="print:hidden"><Pill tone={status.tone}>{status.label}</Pill></span></>}
         actions={["posted", "part_paid", "paid"].includes(invoice.status)
-          ? <>{!creditNote && invoice.can.correct && !invoice.demo && <Link href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} className="btn print:hidden">Edit</Link>}<a href={`/invoices/${encodeURIComponent(invoice.id)}/pdf`} className="btn print:hidden">Download PDF</a><PrintInvoice title={`${printed} ${invoice.number ?? ""}`.trim()} /></>
+          ? <>{invoice.can.correct && !invoice.demo && <Link href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} className="btn print:hidden">Edit</Link>}<a href={`/invoices/${encodeURIComponent(invoice.id)}/pdf`} className="btn print:hidden">Download PDF</a><PrintInvoice title={`${printed} ${invoice.number ?? ""}`.trim()} /></>
           : !creditNote && invoice.can.edit && !invoice.demo && ["draft", "awaiting_approval"].includes(invoice.status)
             ? <Link href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} className="btn print:hidden">Edit draft</Link> : undefined}
       />
@@ -186,7 +186,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           {!invoice.demo && invoice.can.renumber && (
             <ChangeNumber id={invoice.id} current={invoice.number ?? ""} field="number" noun={creditNote ? "credit note" : "invoice"} />
           )}
-          {!creditNote && !invoice.demo && <FixMistake kind="invoice" doc={invoice} />}
+          {/* A posted credit note is edited like an invoice; while its credit is applied, the card says to un-apply it first. */}
+          {!invoice.demo && <FixMistake kind={creditNote ? "credit_note" : "invoice"} doc={invoice} />}
           {!creditNote && !invoice.demo && ["posted", "part_paid"].includes(invoice.status) && Number(invoice.amount_due) > 0 && (
             <Reminders invoiceId={invoice.id} sent={invoice.reminders ?? []} canSend={Boolean(invoice.can.remind)} />
           )}

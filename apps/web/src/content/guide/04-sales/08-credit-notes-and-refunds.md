@@ -91,6 +91,37 @@ otherwise, and the credit can be applied again, to the same invoice or another. 
 when the credit note was approved too. See [Undo an application](guide:sales/payments-received#undo-an-application)
 for the rules on dates and closed books.
 
+## Fix a mistake on a credit note
+
+A posted credit note with a wrong quantity, price, date or reason is edited in place, like an invoice. The **Fix a
+mistake** card on the credit note shows whether it can be edited now.
+
+1. Open the credit note from **Sales › Credit notes**.
+2. If its credit is applied, un-apply it first: in the **Applied** list, click **Un-apply** beside each one (see
+   [Undo an application](guide:sales/credit-notes-and-refunds#undo-an-application)). Approving a credit note applies
+   it to its own invoice, so most credit notes need this step.
+3. Click **Edit**, at the top of the page or in the **Fix a mistake** card.
+4. In **What changed and why**, say what you are correcting, for example "Three bags came back, not two". Required.
+5. Change the **Date**, the **Reason (printed on the credit note)** or the **Lines credited**.
+6. Click **Save changes**. The credit note opens again with **Changes saved**.
+7. Apply the credit again if it should settle an invoice: see
+   [Apply it to another invoice](guide:sales/credit-notes-and-refunds#apply-it-to-another-invoice).
+
+The credit note and its entry keep their numbers and show the new figures. An edit is not a reversal: the ledger, the
+customer's statement and the reports show the credit note once, as it stands. The **History** keeps the version before
+with your name, the time and the reason.
+
+Some things an edit never changes:
+
+- The **Customer**, the **Currency** and the **Original invoice** stay as they are.
+- Whether **the goods came back into stock** stays as it was chosen when the credit note was made. When they did come
+  back, changing a quantity moves the stock with it, and no more of a product can come back than the invoice sold.
+- The credit notes of one invoice still cannot add up to more than the invoice.
+
+A credit note cannot be edited while its credit is applied or has been paid back (un-apply it, or reverse the refund,
+first), or once it is registered with the tax authority. The card then says why. In a closed period, only an owner or
+admin can change it; see [Close the books](guide:accounting/close-the-books).
+
 ## Refund a customer
 
 When the customer wants their money back rather than a credit:
@@ -167,6 +198,7 @@ A credit note reduces your sales and the VAT you owe in the period of its date.
 | --- | --- |
 | Owner, Admin, Accountant | Issue, approve and apply credit notes; refund customers; reverse refunds. |
 | Bookkeeper, Sales | Write credit notes as drafts and send them for approval; apply credit and un-apply it. They cannot refund. |
+| Owner, Admin, Accountant, Bookkeeper | Edit a posted credit note. A custom role needs **Edit posted invoices and bills**. |
 | Approver | Approve credit notes. |
 
 ## Related

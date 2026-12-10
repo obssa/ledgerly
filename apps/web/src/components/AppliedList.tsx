@@ -73,5 +73,6 @@ export function AppliedList({ applications, canUnapply, bare = false }: {
       </ul>
     </>
   );
-  return bare ? body : <Card label="Applied">{body}</Card>;
+  // Named, so a page can point to it ("un-apply it first": a credit note that cannot be edited while applied).
+  return bare ? body : <Card label="Applied" id="applied" className="scroll-mt-24">{body}</Card>;
 }
