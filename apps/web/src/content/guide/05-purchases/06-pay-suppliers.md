@@ -91,7 +91,8 @@ ETB 26,880.00.
 ### Foreign-currency bills
 
 If the supplier bills you in another currency, choose it in **Currency**. Paying from an account in that currency, you
-can type the **Rate**; leave it empty for the company's rate for the date. Paying from a birr account, type **Amount
+can type the **Rate**; leave it empty for the company's rate for the date, or the official rate when the company
+entered none. Paying from a birr account, type **Amount
 paid in ETB**: what the bank actually took. Each bill is settled at its own rate, and the difference is an exchange
 gain or loss.
 

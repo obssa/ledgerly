@@ -37,8 +37,52 @@ An accountant, owner or admin enters rates.
 Entering a second rate for the same currency and date corrects the first.
 
 > [!IMPORTANT]
-> New documents need a recent rate. When a currency's latest rate is more than 7 days old, the card warns "Older than 7
-> days: new USD documents need a rate of the day." Enter the day's rate before you raise the next document in it.
+> New documents need a recent rate. When a currency's latest rate is more than 7 days old and no official rate is
+> offered for it, the card warns "Older than 7 days: new USD documents need a rate of the day." Enter the day's rate
+> before you raise the next document in it.
+
+## Official rates
+
+You do not have to type a rate every day. Evenbooks collects the rates published each day and offers them on your
+forms.
+
+| Your company | The rate offered |
+| --- | --- |
+| In Ethiopia, books in ETB | The National Bank of Ethiopia's daily rate. The **Weighted average** is offered unless you choose the **Buying rate** or the **Selling rate**. |
+| In a country whose central bank's rates are collected (Kenya, for example) | That central bank's rate, named on the screen. |
+| Anywhere else, or a currency the central bank does not publish | A reference rate blended from central bank rates. It is called a **Reference** rate wherever it shows, because it is no central bank's own figure. |
+
+Rates other than the National Bank of Ethiopia's own come through Frankfurter, a public service that gathers central
+bank rates. Only the date is asked for: nothing about your company or your customers is sent.
+
+How a form picks the rate when you choose a foreign currency:
+
+1. A rate your company entered for that day always comes first.
+2. Otherwise the official rate of that day is filled in, or the latest one published before it (a weekend takes
+   Friday's). Under the field you read whose it is, for example "Official rate of 09 Dec 2026 (National Bank of
+   Ethiopia, weighted average). Type another to use your own."
+3. With no official rate in the last 7 days, or when your company entered a rate on a later day than the newest
+   official one, the latest rate your company entered in that time is used.
+
+You can overwrite the rate on any document: type the rate you agreed. Official rates are never copied into your own
+rates, and a document that is already posted keeps the rate it was posted at.
+
+In the **Currencies** card, each currency shows the latest **Official** or **Reference** rate with its date, under
+your own latest rate. The **Official rates** block (titled **Reference rates** when the blended rate is what your
+company gets) names the source.
+
+To change the figure or stop the offer (owners and admins):
+
+1. Go to **Settings › Accounting** and find **Official rates** in the **Currencies** card.
+2. In **On forms**, choose **Offer the official rate**, or **We type our own rates** to use only the rates your
+   company enters.
+3. For an Ethiopian company, choose the **Figure**: **Weighted average**, **Buying rate** or **Selling rate**.
+4. Click **Save**. The change is recorded in the audit log, and applies to documents you raise from then on.
+
+> [!NOTE]
+> Which National Bank of Ethiopia figure to use for your tax returns is a question for your tax adviser. Evenbooks
+> starts on the weighted average, and that default is still to be confirmed with ours. If your adviser asks for the
+> buying or the selling rate, switch the **Figure**.
 
 ## How foreign transactions are recorded
 
@@ -107,8 +151,9 @@ You need to be an accountant, owner or admin.
 
 1. Go to **Accounting › Revaluation**.
 2. In **At the end of**, enter the month end, such as `30 Nov 2026`. It must be before today.
-3. Click **Preview**. A rate field appears for each currency, filled with the company's rate for that day. Change a
-   rate if you need to and click **Preview** again.
+3. Click **Preview**. A rate field appears for each currency, filled with the rate for that day: your company's own,
+   or the official rate when you entered none. A line under the fields says where each came from. Change a rate if you
+   need to and click **Preview** again.
 4. Check the table. Each line shows **What** is restated, its **Kind**, the foreign **Amount**, its value **In the
    books**, its value **At the rate**, and the **Difference**. The foot shows the net **Unrealised gain** or
    **Unrealised loss**.

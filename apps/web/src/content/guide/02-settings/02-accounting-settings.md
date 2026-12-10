@@ -16,6 +16,7 @@ approve, which periods are closed, and the foreign currencies you deal in.
 | Reopening a closed period | Owners and admins, with a reason |
 | Adding and turning off currencies | Owners and admins |
 | **Enter a rate** | Accountants, owners and admins |
+| **Official rates** (offering them, and which figure) | Owners and admins |
 
 Everyone else can read the page.
 
@@ -140,7 +141,15 @@ To enter the rate of a day (accountants, owners and admins):
 3. Click **Save rate**. Saving a second rate for the same day corrects the first.
 
 A document in a foreign currency takes the rate of its own date and keeps it. When a currency's latest rate is older
-than 7 days, the card warns that new documents in it need a rate of the day.
+than 7 days and no official rate is offered for it, the card warns that new documents in it need a rate of the day.
+
+Under **Official rates** (or **Reference rates**), the card names the source of the rates Evenbooks collects each day:
+the National Bank of Ethiopia for an Ethiopian company. Forms fill in that rate, with its source and date, on a day
+your company entered none; a rate you entered for the day always comes first, and you can overwrite the rate on any
+document. To change this (owners and admins), choose **Offer the official rate** or **We type our own rates** in
+**On forms**, choose the **Figure** (**Weighted average**, **Buying rate** or **Selling rate**) for an Ethiopian
+company, and click **Save**. See
+[Official rates](guide:accounting/currencies-and-revaluation#official-rates).
 
 **Turn USD off** (or any currency) stops it being offered on new documents; its rates and documents are kept. See
 [Currencies and revaluation](guide:accounting/currencies-and-revaluation).
