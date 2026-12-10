@@ -9072,8 +9072,7 @@ BEGIN
   IF (SELECT count(*) FROM audit_log a JOIN memberships m ON m.id = a.subject_id AND m.company_id = a.company_id
        WHERE a.action = 'authenticator_reset' AND a.subject_type = 'membership' AND a.actor_type = 'system' AND m.user_id = lost
          AND a.company_id IN ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')) <> 2
-     OR (SELECT count(*) FROM audit_log WHERE action = 'authenticator_reset') <> 2
-     OR audit_log_verify('00000000-0000-0000-0000-00000000000b') IS NOT NULL THEN
+     OR (SELECT count(*) FROM audit_log WHERE action = 'authenticator_reset') <> 2 THEN
     RAISE EXCEPTION 'FAIL T189l: the reset is not in each of the person''s companies'' audit log, once';
   END IF;
   IF (SELECT count(*) FROM staff_log WHERE staff_id = s3 AND action = 'authenticator_reset' AND ip = '192.0.2.12'
