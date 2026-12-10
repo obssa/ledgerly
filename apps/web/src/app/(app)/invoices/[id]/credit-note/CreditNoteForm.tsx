@@ -1,16 +1,18 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
+import { useStateDraft } from "@/components/FormDrafts";
 
 import { useActionState, useMemo, useState } from "react";
 import { Card } from "@/components/ui";
+import Link from "@/components/Link";
 import { DimensionSelect, withDimension } from "@/components/QuickAdd";
 import type { DimensionOption } from "@/lib/dimensions";
 import type { BillDetail, InvoiceDetail, InvoiceLine, SalesReceipt } from "@/lib/api";
 import { documentAmounts, taxByRate } from "@/lib/decimal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { createSupplierCredit } from "../../../bills/actions";
-import { createCreditNote } from "../../actions";
+import { createCreditNote, editCreditNote } from "../../actions";
 import { todayIn } from "@/lib/dates";
 import { LineText } from "@/components/LineText";
 import { groupAmount } from "@/lib/amountFormat";
@@ -24,9 +26,13 @@ const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
  * quantities, remove the rest. The customer, currency and rate are the invoice's; the API never lets the credit notes
  * of an invoice add up to more than the invoice. Each line keeps the invoice line's project (while it is active), so
  * the credit comes off that project's income; it can be changed or cleared.
+ *
+ * A posted credit note is edited in this form too (`editing.posted`): it starts from its own lines, asks what changed
+ * and why, and shows what an edit never changes: its customer, its currency, the invoice it corrects, and whether the
+ * goods came back into stock.
  */
 export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing }: {
-  /** The invoice or bill credited; when a supplier credit's draft is changed, that draft itself (its lines are the start). */
+  /** The invoice or bill credited; when a supplier credit's draft or a posted credit note is changed, that document itself (its lines are the start). */
   invoice: InvoiceDetail | BillDetail | (SalesReceipt & { lines: InvoiceLine[] });
   taxRates: { id: string; name: string; rate: string }[];
   projects?: { id: string; code: string; name: string }[];
@@ -36,7 +42,11 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   locations?: DimensionOption[];
   canAdd?: boolean;
   /** A draft supplier credit being changed: what it says now, and the bill's date (the earliest it can have). */
-  editing?: { id: string; billId: string; lockVersion?: number; reference: string | null; issueDate: string; notes: string | null; restock: boolean; earliest: string };
+  editing?: {
+    id: string; billId: string; lockVersion?: number; reference: string | null; issueDate: string; notes: string | null; restock: boolean; earliest: string;
+    /** A posted credit note edited in place: its number, its customer and the document it corrects, none of which an edit changes. */
+    posted?: { number: string | null; customer: { id: string; name: string }; original: { href: string; number: string | null } };
+  };
 }) {
   const [classes, setClasses] = useState(classList);
   const [locations, setLocations] = useState(locationList);
@@ -44,7 +54,8 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   const locationsBy = tracking?.locations ?? "off";
   // A supplier credit: what the supplier gives back on this bill (or the draft credit being changed).
   const bill = invoice.type === "bill" || invoice.type === "vendor_credit";
-  const [state, action, pending] = useActionState(bill ? createSupplierCredit : createCreditNote, undefined);
+  const posted = bill ? undefined : editing?.posted;
+  const [state, action, pending] = useActionState(bill ? createSupplierCredit : posted ? editCreditNote : createCreditNote, undefined);
   const today = todayIn();
   const [lines, setLines] = useState<Line[]>(invoice.lines.map((l, i) => ({
     key: i + 1, itemId: l.item_id ?? "", description: l.description, quantity: groupAmount(l.quantity), unitPrice: groupAmount(l.unit_price), taxRateId: l.tax_rate_id ?? "", accountId: l.account_id,
@@ -52,6 +63,8 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
     batchNumber: l.batch_number ?? "",   // 074: the batch it came in as (or left as), to change by hand
     classId: l.class_id ?? "", locationId: l.location_id ?? "",
   })));
+  // Kept in this browser until saved, like the fields typed into the form: lines half changed open again as they were left.
+  const keptLines = useStateDraft("lines", lines, setLines);
   const batches = lines.some((l) => l.batchNumber !== "");
   // The credit is worked out as the document it corrects was (the API sends its tax mode): amounts that include tax
   // have the tax taken out of them; out of scope of tax carries none.
@@ -73,14 +86,59 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
   const withItems = lines.some((l) => l.itemId !== "");
 
   return (
-    <ActionForm action={action} state={state} pending={pending} className="flex flex-col gap-4">
+    <ActionForm action={action} state={state} pending={pending} drafts={[keptLines]} className="flex flex-col gap-4">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       <input type="hidden" name="invoice_id" value={editing ? editing.billId : invoice.id} />
       {editing && <input type="hidden" name="credit_id" value={editing.id} />}
       {editing?.lockVersion && <input type="hidden" name="lock_version" value={editing.lockVersion} />}
       {invoice.type === "sales_receipt" && <input type="hidden" name="from" value="sales_receipt" />}
       <input type="hidden" name="lines" value={json} />
+      {posted && (
+        <>
+          {/* Sent as the credit note has them; the API keeps its own whatever arrives. */}
+          <input type="hidden" name="contact_id" value={posted.customer.id} />
+          <input type="hidden" name="currency" value={invoice.currency} />
+          <Card label="Editing a posted credit note" className="border-brand/40 bg-brand-tint/40">
+            <h2 className="text-[17px] font-bold">Editing a posted credit note</h2>
+            <p className="mt-1.5 max-w-[760px] text-[13px] text-muted">
+              Change what is wrong and save: the books and every report show the new figures. The credit note keeps its number and shows
+              the new figures; the version before stays in its History, with your name, the time and the reason.
+            </p>
+            <div className="mt-3 max-w-[640px]">
+              <label className="field-label" htmlFor="reason">What changed and why</label>
+              <textarea className={`field min-h-[64px] ${state?.fields?.reason ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
+                placeholder="Three bags came back, not two" aria-invalid={state?.fields?.reason ? true : undefined} />
+            </div>
+          </Card>
+        </>
+      )}
       <Card label={bill ? "Supplier credit" : "Credit note"}>
+        {posted && (
+          <>
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 text-sm">
+            <div>
+              <dt className="text-[13px] text-muted">Credit note</dt>
+              <dd className="num font-semibold">{posted.number ?? "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted">Customer</dt>
+              <dd><Link href={`/customers/${encodeURIComponent(posted.customer.id)}`} className="font-semibold hover:underline">{posted.customer.name}</Link></dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted">Original invoice</dt>
+              <dd><Link href={posted.original.href} className="num font-semibold hover:underline">{posted.original.number ?? "Open it"}</Link></dd>
+            </div>
+            <div>
+              <dt className="text-[13px] text-muted">Currency</dt>
+              <dd className="num font-semibold">{invoice.currency}</dd>
+            </div>
+          </dl>
+          <p className="mb-4 mt-2 text-[13px] text-muted">
+            The customer, the currency and the invoice it corrects stay as they are. With the other credit notes of that invoice, it
+            cannot add up to more than the invoice.
+          </p>
+          </>
+        )}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
           {bill && (
             <div>
@@ -97,7 +155,18 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
             <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required defaultValue={editing?.notes ?? ""}
               placeholder={bill ? "For example: 200 bags returned, misprinted" : "For example: two bags returned, damaged in transit"} />
           </div>
-          {withItems && (
+          {posted && (withItems || editing?.restock) && (
+            <div className="sm:col-span-2 text-sm">
+              <div className="font-semibold">{editing?.restock ? "The goods came back into stock" : "The goods did not come back into stock"}</div>
+              <p className="text-[13px] text-muted">
+                {editing?.restock
+                  ? "Stock products on this credit note return to the warehouse they left from, at the cost they left with. Change a quantity and the stock follows; no more of a product can come back than its invoice sold."
+                  : "This credit note is a price correction: it moves no stock."}
+                {" "}This was chosen when the credit note was made, and an edit does not change it.
+              </p>
+            </div>
+          )}
+          {!posted && withItems && (
             <div className="sm:col-span-2">
               <label className="flex items-start gap-2 text-sm font-semibold">
                 <input type="checkbox" name="restock" value="1" className="mt-0.5 size-[18px] accent-brand" defaultChecked={editing?.restock ?? false} />

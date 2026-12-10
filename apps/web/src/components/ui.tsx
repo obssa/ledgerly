@@ -3,9 +3,9 @@ import Link from "@/components/Link";
 import { PageCrumbs } from "@/components/app-shell/PageCrumbs";
 import { tabHref, type PageTab } from "@/lib/tabs";
 
-export function Card({ children, className = "", label }: { children: ReactNode; className?: string; label?: string }) {
+export function Card({ children, className = "", label, id }: { children: ReactNode; className?: string; label?: string; id?: string }) {
   return (
-    <section aria-label={label} className={`rounded-[14px] border border-line bg-surface p-5 shadow-card ${className}`}>
+    <section id={id} aria-label={label} className={`rounded-[14px] border border-line bg-surface p-5 shadow-card ${className}`}>
       {children}
     </section>
   );

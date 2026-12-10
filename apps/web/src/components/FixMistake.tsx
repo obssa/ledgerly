@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "@/components/Link";
 import { Card } from "@/components/ui";
+import type { Application } from "@/lib/applications";
+import { creditNoteFix } from "@/lib/creditNote";
 
 type Doc = {
   id: string;
@@ -8,6 +10,7 @@ type Doc = {
   can: { edit: boolean; void: boolean; credit?: boolean; correct?: boolean };
   correct_blocked?: string | null;
   void_blocked?: string | null;
+  applications?: Application[];
 };
 
 function Option({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
@@ -64,12 +67,51 @@ function SupplierCreditFixes({ doc }: { doc: Doc }) {
 }
 
 /**
+ * A posted credit note's own ways: it is edited in place like an invoice, with what changed and why. While its credit
+ * is applied to an invoice (approving it applies it to its own) or paid back, it is not edited: the credit is
+ * un-applied first, on the Applied list of the same page. A draft has nothing here: it is approved or left as it is.
+ */
+function CreditNoteFixes({ doc }: { doc: Doc }) {
+  const fix = creditNoteFix(doc);
+  if (!fix) return null;
+  return (
+    <Card label="Fix a mistake">
+      <h2 className="text-[17px] font-bold">Fix a mistake</h2>
+      <ul className="mt-2.5 grid gap-2">
+        {fix.state === "edit" && (
+          <Option title="Edit this credit note" action={<Link href={`/invoices/${encodeURIComponent(doc.id)}/edit`} className="btn btn-primary">Edit</Link>}>
+            Change the lines, the date or the reason, say what changed and why, and save. The credit note keeps its number and shows the
+            new figures; the version before stays in its History. Its customer and the invoice it corrects stay as they are.
+          </Option>
+        )}
+        {fix.state === "applied" && (
+          <Option title="This credit note cannot be edited as it is"
+            action={fix.unapply ? <a href="#applied" className="btn">Go to Applied</a> : undefined}>
+            {fix.reason}{" "}
+            {fix.unapply
+              ? "The Applied list on this page shows where its credit went: click Un-apply beside each one, then come back to Edit. The credit can be applied again after the edit."
+              : "The Applied list on this page shows where its credit went."}
+          </Option>
+        )}
+        {fix.state === "blocked" && <Option title="This credit note cannot be edited as it is">{fix.reason}</Option>}
+        {fix.state === "role" && (
+          <Option title="Edit this credit note">
+            Only an Owner, Admin, Accountant or Bookkeeper, or a custom role with &quot;Edit posted invoices and bills&quot;, can edit a posted credit note. Ask your admin.
+          </Option>
+        )}
+      </ul>
+    </Card>
+  );
+}
+
+/**
  * "Fix a mistake": the ways to put an invoice or bill right, for the state it is in, so nobody has to guess between
  * editing, correcting, a credit note and voiding. Every one of them keeps the history.
  */
-export function FixMistake({ kind, doc }: { kind: "invoice" | "bill" | "supplier_credit"; doc: Doc }) {
+export function FixMistake({ kind, doc }: { kind: "invoice" | "bill" | "supplier_credit" | "credit_note"; doc: Doc }) {
   if (doc.status === "void") return null;
   if (kind === "supplier_credit") return <SupplierCreditFixes doc={doc} />;
+  if (kind === "credit_note") return <CreditNoteFixes doc={doc} />;
   const base = `/${kind === "bill" ? "bills" : "invoices"}/${encodeURIComponent(doc.id)}`;
   const noun = kind === "bill" ? "bill" : "invoice";
   const creditWord = kind === "bill" ? "supplier credit" : "credit note";

@@ -8,6 +8,7 @@ import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
 import { invoiceBody } from "@/lib/invoice";
+import { creditNoteEditBody, creditNoteEditProblem } from "@/lib/creditNote";
 import { getSession } from "@/lib/session";
 
 /*
@@ -100,6 +101,27 @@ export async function createCreditNote(_: FormState | undefined, form: FormData)
     return refusal(error);
   }
   redirect(`/invoices/${encodeURIComponent(id)}`);
+}
+
+/**
+ * A posted credit note edited in place, with what changed and why: it keeps its number and shows the new figures; the
+ * version before stays in its History. The API keeps its customer, currency and invoice, checks it against what the
+ * invoice still allows, and refuses it while its credit is applied (or if someone else saved it first).
+ */
+export async function editCreditNote(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const id = text(form, "credit_id") ?? "";
+  const problem = creditNoteEditProblem(form);
+  if (problem) return problem;
+  try {
+    await ledgerly.updateInvoice(id, creditNoteEditBody(form), ctx);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      return { error: "Someone else changed this credit note after you opened it. Open it again to see their changes, then make yours." };
+    }
+    return refusal(error);
+  }
+  redirect(`/invoices/${encodeURIComponent(id)}?corrected=1`);
 }
 
 export async function applyCredit(_: FormState | undefined, form: FormData): Promise<FormState> {
