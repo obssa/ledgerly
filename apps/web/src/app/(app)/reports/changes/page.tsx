@@ -3,6 +3,7 @@ import { rangeLabel } from "@/lib/periods";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
+import { sourceHref } from "@/lib/journal";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getAuditLog, getReportPeriod } from "@/lib/data";
 import { actionLabel, changesOf } from "@/lib/history";
@@ -11,7 +12,6 @@ import { ReportsNav } from "../ReportsNav";
 export const metadata = { title: "Changes" };
 
 const KIND: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", sales_receipt: "Cash sale", company: "Books" };
-const HREF: Record<string, string> = { invoice: "/invoices", credit_note: "/invoices", bill: "/bills", vendor_credit: "/bills", expense: "/expenses", sales_receipt: "/sales-receipts" };
 
 /**
  * Changes: every invoice, bill or credit that was edited, voided or credited, newest first. For each: which document,
@@ -52,7 +52,7 @@ export default async function ChangesReport({ searchParams }: PageProps<"/report
                       {log.data.map((e) => {
                         const changes = changesOf({ id: e.id, action: e.action, user_id: e.user?.id ?? null, before: e.before, after: e.after, reason: e.reason, created_at: e.at });
                         const doc = e.document;
-                        const href = doc && HREF[doc.type] ? `${HREF[doc.type]}/${encodeURIComponent(doc.id)}` : null;
+                        const href = doc ? sourceHref({ type: doc.type, id: doc.id }) : null;
                         return (
                           <tr key={e.id} className="align-top">
                             <td className="num">{when(e.at)}</td>

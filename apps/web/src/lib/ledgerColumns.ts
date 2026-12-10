@@ -1,22 +1,13 @@
 import type { ColumnDef } from "./columns";
 import { parse, toString } from "./decimal";
 import type { BinCard, JournalReport, LedgerLine, PartyStatementLine } from "./api";
-import { entryLabel } from "./journal";
+import { entryLabel, type EntrySource } from "./journal";
 
 /**
  * The general ledger's and the customer and supplier statements' columns (Customize, Columns), with the
  * standard ones: General ledger shows Date, Transaction type, No., Name, Memo, Split, Debit, Credit, Balance; a
  * statement shows Date, Transaction type, No., Memo, Due date, the charges and payments, and the running balance.
  */
-
-/** Where a transaction opens: its invoice, bill or payment, or else its journal entry. */
-export function transactionHref(t: { type?: string | null; document_id?: string | null; payment_id?: string | null; entry_id?: string | null }): string | null {
-  const doc: Record<string, string> = { invoice: "/invoices", credit_note: "/invoices", bill: "/bills", vendor_credit: "/bills", expense: "/expenses", sales_receipt: "/sales-receipts" };
-  if (t.type && doc[t.type] && t.document_id) return `${doc[t.type]}/${encodeURIComponent(t.document_id)}`;
-  const pay: Record<string, string> = { payment_received: "/payments", payment_made: "/payments-made" };
-  if (t.type && pay[t.type] && t.payment_id) return `${pay[t.type]}/${encodeURIComponent(t.payment_id)}`;
-  return t.entry_id ? `/journal/${encodeURIComponent(t.entry_id)}` : null;
-}
 
 /**
  * A signed amount in the entry's currency (+ debit, − credit) as its debit or its credit, the Foreign debit
@@ -31,12 +22,15 @@ export function foreignSide(amountTxn: string | null | undefined, side: "debit" 
 }
 
 export type GlRow = {
-  id: string; entry_id: string; document_id: string | null; payment_id: string | null; date: string; type: string; number: string | null; entry: string; name: string | null;
+  id: string; entry_id: string; document_id: string | null; payment_id: string | null;
+  /** What the line's number opens (lib/journal sourceHref): the record that made its entry. */
+  source: EntrySource | null;
+  date: string; type: string; number: string | null; entry: string; name: string | null;
   memo: string | null; split: string | null; due_date: string | null; debit: string; credit: string; amount: string; balance: string; foreign_debit: string; foreign_credit: string; foreign_amount: string | null; foreign_balance: string | null;
   currency: string | null; exchange_rate: string | null; location: string | null; class: string | null; project: string | null; created_by: string | null; posted_by: string | null;
   created_at: string | null; modified_by: string | null; modified_at: string | null;
 };
-export type GlColumn = Exclude<keyof GlRow, "id" | "entry_id" | "document_id" | "payment_id">;
+export type GlColumn = Exclude<keyof GlRow, "id" | "entry_id" | "document_id" | "payment_id" | "source">;
 
 export const GL_COLUMNS: ColumnDef<GlColumn>[] = [
   { key: "date", label: "Date", group: "Transaction", kind: "date" },
@@ -76,7 +70,7 @@ export const GL_FOREIGN: GlColumn[] = ["foreign_debit", "foreign_credit", "forei
 
 export function glRow(l: LedgerLine): GlRow {
   return {
-    id: l.line_id, entry_id: l.entry_id, document_id: l.document_id ?? null, payment_id: l.payment_id ?? null, date: l.date, type: l.type ?? l.source_type,
+    id: l.line_id, entry_id: l.entry_id, document_id: l.document_id ?? null, payment_id: l.payment_id ?? null, source: l.source ?? null, date: l.date, type: l.type ?? l.source_type,
     number: l.number ?? null, entry: entryLabel({ number: l.entry, display_number: l.journal_no }), name: l.contact, memo: l.description ?? l.memo, split: l.split ?? null, due_date: l.due_date ?? null,
     debit: l.debit, credit: l.credit, amount: l.amount ?? "", balance: l.balance,
     foreign_debit: foreignSide(l.foreign_amount, "debit"), foreign_credit: foreignSide(l.foreign_amount, "credit"), foreign_amount: l.foreign_amount ?? null, foreign_balance: l.foreign_balance ?? null, currency: l.currency ?? null,
@@ -87,11 +81,12 @@ export function glRow(l: LedgerLine): GlRow {
 }
 
 export type StatementRow = {
-  id: string; entry_id: string | null; document_id: string | null; payment_id: string | null; date: string; type: string; number: string | null; their_reference: string | null; entry: string; memo: string | null;
+  id: string; entry_id: string | null; document_id: string | null; payment_id: string | null; source: EntrySource | null;
+  date: string; type: string; number: string | null; their_reference: string | null; entry: string; memo: string | null;
   due_date: string | null; charge: string; payment: string; balance: string; open_balance: string | null; foreign_amount: string | null; currency: string | null;
   exchange_rate: string | null; created_by: string | null;
 };
-export type StatementColumn = Exclude<keyof StatementRow, "id" | "entry_id" | "document_id" | "payment_id">;
+export type StatementColumn = Exclude<keyof StatementRow, "id" | "entry_id" | "document_id" | "payment_id" | "source">;
 
 /** A customer's charges are debits on the receivable account; a supplier's bills are credits on accounts payable. */
 export function statementColumns(payable: boolean): ColumnDef<StatementColumn>[] {
@@ -124,7 +119,7 @@ export function statementRow(l: PartyStatementLine, i: number, payable: boolean)
   // A foreign amount is signed on the ledger (+debit, -credit); on the statement it reads as the charge or payment.
   const foreign = l.foreign_amount ? (payable ? negate(l.foreign_amount) : l.foreign_amount) : null;
   return {
-    id: `${l.entry}-${i}`, entry_id: l.entry_id ?? null, document_id: l.document_id, payment_id: l.payment_id ?? null, date: l.date, type, number: l.reference, their_reference: l.their_reference ?? null,
+    id: `${l.entry}-${i}`, entry_id: l.entry_id ?? null, document_id: l.document_id, payment_id: l.payment_id ?? null, source: l.source ?? null, date: l.date, type, number: l.reference, their_reference: l.their_reference ?? null,
     entry: entryLabel({ number: l.entry, display_number: l.journal_no }), memo: l.memo, due_date: l.due_date ?? null, charge: payable ? l.credit : l.debit, payment: payable ? l.debit : l.credit, balance: l.balance,
     open_balance: l.open_balance ?? null, foreign_amount: foreign, currency: l.currency ?? null, exchange_rate: l.exchange_rate ?? null, created_by: l.created_by ?? null,
   };
@@ -157,10 +152,10 @@ export function journalEntries(lines: JournalReport["lines"]): { entryId: string
 
 /** The bin card: each stock move with its document, customer or supplier, and who made it. */
 export type BinRow = {
-  id: string; document_id: string | null; date: string; kind: string; reference: string | null; document: string | null; name: string | null;
+  id: string; document_id: string | null; source: EntrySource | null; date: string; kind: string; reference: string | null; document: string | null; name: string | null;
   qty_in: string; qty_out: string; unit_cost: string; value: string; balance_qty: string; balance_value: string; created_by: string | null;
 };
-export type BinColumn = Exclude<keyof BinRow, "id" | "document_id">;
+export type BinColumn = Exclude<keyof BinRow, "id" | "document_id" | "source">;
 export const BIN_COLUMNS: ColumnDef<BinColumn>[] = [
   { key: "date", label: "Date", group: "Move", kind: "date" },
   { key: "kind", label: "What", group: "Move", kind: "text" },
@@ -175,13 +170,16 @@ export const BIN_COLUMNS: ColumnDef<BinColumn>[] = [
   { key: "balance_value", label: "Value", group: "Value", kind: "money" },
   { key: "created_by", label: "Created by", group: "People", kind: "text" },
 ];
-export const BIN_DEFAULTS: BinColumn[] = ["date", "kind", "reference", "name", "qty_in", "qty_out", "unit_cost", "balance_qty", "balance_value"];
+/** The document is shown from the start: it is what opens the transaction behind a move. */
+export const BIN_DEFAULTS: BinColumn[] = ["date", "kind", "reference", "document", "name", "qty_in", "qty_out", "unit_cost", "balance_qty", "balance_value"];
 
 const DOC_WORD: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", bill: "Bill", vendor_credit: "Supplier credit", sales_receipt: "Cash sale",
   delivery_note: "Delivery note", goods_receipt: "Goods received" };
 
 export function binRow(m: BinCard["moves"][number], i: number): BinRow {
   const doc = m.document_number ? `${DOC_WORD[m.document_type ?? ""] ?? ""} ${m.document_number}`.trim() : null;
-  return { id: `${m.moved_on}-${i}`, document_id: m.document_id ?? null, date: m.moved_on, kind: m.kind, reference: m.reference, document: doc, name: m.name ?? null,
+  // The API's `source`; a move read from before it carried one still names its document.
+  const source = m.source ?? (m.document_id && m.document_type ? { type: m.document_type, id: m.document_id, number: m.document_number ?? null } : null);
+  return { id: `${m.moved_on}-${i}`, document_id: m.document_id ?? null, source, date: m.moved_on, kind: m.kind, reference: m.reference, document: doc, name: m.name ?? null,
     qty_in: m.qty_in, qty_out: m.qty_out, unit_cost: m.unit_cost, value: m.value, balance_qty: m.balance_qty, balance_value: m.balance_value, created_by: m.created_by ?? null };
 }

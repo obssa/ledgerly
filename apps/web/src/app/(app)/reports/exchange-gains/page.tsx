@@ -1,4 +1,3 @@
-import { transactionHref } from "@/lib/ledgerColumns";
 import Link from "@/components/Link";
 import { Dt } from "@/components/Dt";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
@@ -6,7 +5,7 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { Card, PageTitle } from "@/components/ui";
 import { getRealizedGains, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { entryLabel } from "@/lib/journal";
+import { entryLabel, sourceHref, sourceWord } from "@/lib/journal";
 import { exportPeriod } from "@/lib/periodParams";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
@@ -24,10 +23,10 @@ export default async function RealizedGainsPage({ searchParams }: PageProps<"/re
   const period = await getReportPeriod(q, "this_fiscal_year_to_date");
   const r = await getRealizedGains({ from: period.from, to: period.to });
   const what = (l: NonNullable<typeof r>["lines"][number]) =>
-    l.payment_id ? (l.direction === "in" ? "Payment received" : "Payment made") : l.document_type ? typeLabel(l.document_type) : typeLabel(l.source_type);
+    l.source?.id ? sourceWord(l) : l.payment_id ? (l.direction === "in" ? "Payment received" : "Payment made") : l.document_type ? typeLabel(l.document_type) : typeLabel(l.source_type);
   const href = (l: NonNullable<typeof r>["lines"][number]) =>
-    l.payment_id ? `/${l.direction === "in" ? "payments" : "payments-made"}/${encodeURIComponent(l.payment_id)}`
-      : transactionHref({ type: l.document_type ?? null, document_id: l.document_id ?? null, entry_id: l.entry_id }) ?? `/journal/${encodeURIComponent(l.entry_id)}`;
+    // The record behind the line (a refund opens as a refund, not as a payment), else the document it names, else its entry.
+    sourceHref(l.source?.id ? l.source : l.document_id && l.document_type ? { type: l.document_type, id: l.document_id } : null, l.entry_id) ?? `/journal/${encodeURIComponent(l.entry_id)}`;
 
   return (
     <>

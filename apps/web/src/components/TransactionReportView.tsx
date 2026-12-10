@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import type { ReactNode } from "react";
 import Link from "@/components/Link";
+import { sourceHref } from "@/lib/journal";
 import { Card, PageTitle } from "@/components/ui";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
@@ -15,17 +16,18 @@ import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel, type RangePreset } from "@/lib/periods";
 import {
   COLUMNS, FOREIGN, GROUPS, TX_REPORTS, column, customQuery, groupRows, isMoney, pickColumns, pickGroup, pickSort, sortRows, statusLabel,
-  totals, typeLabel, type TxColumn, type TxReport, type TxRow,
+  totals, typeLabel, type TxColumn, type TxLine, type TxReport, type TxRow,
 } from "@/lib/transactionColumns";
 
 type Query = Record<string, string | string[] | undefined>;
 const STATUSES = [["", "All but void"], ["open", "Open"], ["overdue", "Overdue"], ["paid", "Paid"], ["draft", "Draft or awaiting approval"], ["void", "Void"]] as const;
 
-/** Where a row's number leads: the document, the payment, or the journal entry. */
-function href(report: TxReport, r: TxRow): string | null {
-  if (report === "transaction-list") return `/journal/${encodeURIComponent(r.id)}`;
-  const path: Record<string, string> = { invoice: "invoices", bill: "bills", sales_receipt: "sales-receipts", payment_received: "payments", payment_made: "payments-made" };
-  return path[r.type] ? `/${path[r.type]}/${encodeURIComponent(r.id)}` : null;
+/**
+ * Where a row's number leads: the record the row came from (an invoice, a credit note, a bill, an expense, a payment,
+ * a refund …), else its journal entry. On the transaction list a row is an entry; on the other lists it is the record.
+ */
+function href(report: TxReport, r: TxLine): string | null {
+  return sourceHref(r.source ?? (report === "transaction-list" ? null : { type: r.type, id: r.id }), r.entry_id ?? (report === "transaction-list" ? r.id : null));
 }
 
 function cell(key: TxColumn, r: TxRow): ReactNode {
@@ -127,7 +129,7 @@ export async function TransactionReportView({ report, q }: { report: TxReport; q
   );
 }
 
-function GroupRows({ label, rows, cols, report, subtotal }: { label: string; rows: TxRow[]; cols: TxColumn[]; report: TxReport; subtotal: Partial<Record<TxColumn, string>> | null }) {
+function GroupRows({ label, rows, cols, report, subtotal }: { label: string; rows: TxLine[]; cols: TxColumn[]; report: TxReport; subtotal: Partial<Record<TxColumn, string>> | null }) {
   return (
     <>
       {subtotal && <tr><th scope="rowgroup" colSpan={cols.length} className="!pt-4 text-left !text-[13px] !text-ink">{label}</th></tr>}

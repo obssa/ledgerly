@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balancingAmount, blankLine, controlSide, emptyLine, entryLabel, entryTitle, itemDirection, journalAccounts, journalBody, journalTotals, namesFor, openItemLabel, openItemNote, reclassifyBody, recurringBody, sourceHref, sourceWord, type OpenItem } from "./journal";
+import { balancingAmount, blankLine, controlSide, emptyLine, entryLabel, entryTitle, itemDirection, journalAccounts, journalBody, journalTotals, namesFor, openItemLabel, openItemNote, reclassifyBody, recurringBody, sourceHref, sourceLabel, sourceWord, type OpenItem } from "./journal";
 
 describe("journalTotals", () => {
   it("adds debits and credits exactly and says when the entry balances", () => {
@@ -206,6 +206,8 @@ describe("an entry's journal number", () => {
       .toBe("Bill BILL-09-2018-0001 · journal");
     expect(entryTitle({ number: 9, display_number: "DEP-3", source_type: "deposit", source: { type: "deposit", id: "d1", number: "DEP-3" } })).toBe("Deposit DEP-3 · journal");
     expect(entryTitle({ number: 9, display_number: null, source_type: "transfer" })).toBe("Journal JE-9");
+    // A kind with no record of its own (the API gives its kind and no id) is still a journal.
+    expect(entryTitle({ number: 9, display_number: "JV-1809-001", source_type: "manual", source: { type: "manual", id: null, number: "JV-1809-001" } })).toBe("Journal JV-1809-001");
   });
 
   it("links to the record that made it, and says what it is", () => {
@@ -217,9 +219,40 @@ describe("an entry's journal number", () => {
     expect(sourceHref({ type: "deposit", id: "d1" })).toBe("/banking/deposits/d1");
     expect(sourceHref({ type: "something_else", id: "x" })).toBeNull();
     expect(sourceHref(null)).toBeNull();
+    expect(sourceLabel({ type: "bill", id: "b1", number: "BILL-0001" })).toBe("Bill BILL-0001");
+    expect(sourceLabel({ type: "transfer", id: null })).toBe("Transfer");
     expect(sourceWord({ source_type: "bill", source: { type: "bill", id: "b1" } })).toBe("Bill");
     expect(sourceWord({ source_type: "payment", source: { type: "payment_made", id: "p" } })).toBe("Payment made");
     expect(sourceWord({ source_type: "manual" })).toBe("Manual journal");
     expect(sourceWord({ source_type: "fx_gain" })).toBe("Fx gain");
+  });
+
+  it("opens every kind of record on its own page, and anything else on its journal entry", () => {
+    // Every kind that has a page: the number opens the record, whether or not the entry is known.
+    const pages: [string, string][] = [
+      ["invoice", "/invoices/x1"], ["credit_note", "/invoices/x1"], ["bill", "/bills/x1"], ["vendor_credit", "/bills/x1"],
+      ["expense", "/expenses/x1"], ["sales_receipt", "/sales-receipts/x1"], ["payment_received", "/payments/x1"], ["payment_made", "/payments-made/x1"],
+      ["refund", "/refunds/x1"], ["deposit", "/banking/deposits/x1"], ["expense_claim", "/expense-claims/x1"], ["goods_receipt", "/goods-received/x1"],
+      ["delivery_note", "/delivery-notes/x1"], ["asset_disposal", "/fixed-assets/x1"], ["asset_revaluation", "/fixed-assets/x1"],
+      ["asset_impairment", "/fixed-assets/x1"], ["lease", "/leases/x1"], ["lease_payment", "/leases/x1"], ["tax_settlement", "/tax/returns/x1"],
+      ["closing", "/close/years/x1"],
+    ];
+    for (const [type, href] of pages) {
+      expect(sourceHref({ type, id: "x1" }), type).toBe(href);
+      expect(sourceHref({ type, id: "x1" }, "e1"), type).toBe(href);
+      // The kind without its record (a note since voided, a run of many assets): the journal entry.
+      expect(sourceHref({ type, id: null }, "e1"), type).toBe("/journal/e1");
+      expect(sourceHref({ type, id: null }), type).toBeNull();
+    }
+    // Kinds with no page of their own open their journal entry, with or without an id; nothing when there is no entry.
+    for (const type of ["manual", "reversal", "opening", "transfer", "depreciation", "stock_adjustment", "cash_count", "payment_allocation", "bank_transaction", "revaluation", "anything_new"]) {
+      expect(sourceHref({ type, id: null }, "e 1"), type).toBe("/journal/e%201");
+      expect(sourceHref({ type, id: "x1" }, "e1"), type).toBe("/journal/e1");
+      expect(sourceHref({ type, id: "x1" }), type).toBeNull();
+    }
+    expect(sourceHref(null, "e1")).toBe("/journal/e1");
+    expect(sourceHref(undefined, null)).toBeNull();
+    // Ids are escaped.
+    expect(sourceHref({ type: "refund", id: "r 1" })).toBe("/refunds/r%201");
   });
 });

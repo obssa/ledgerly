@@ -1,6 +1,7 @@
 import { isDateKey, isMomentKey } from "@/lib/columns";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
+import { sourceHref } from "@/lib/journal";
 import { notFound } from "next/navigation";
 import { Card, PageTitle } from "@/components/ui";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
@@ -9,7 +10,7 @@ import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
 import { getCustomerStatement, getReportPeriod, getSupplierStatement, getDateFormatter } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { STATEMENT_FOREIGN, statementColumns, statementDefaults, statementRow, transactionHref, type StatementColumn, type StatementRow } from "@/lib/ledgerColumns";
+import { STATEMENT_FOREIGN, statementColumns, statementDefaults, statementRow, type StatementColumn, type StatementRow } from "@/lib/ledgerColumns";
 import { exportPeriod, periodQuery, OPEN_FROM, OPEN_TO } from "@/lib/periodParams";
 import { ExportLink } from "@/app/(app)/reports/ReportsNav";
 import { rangeLabel } from "@/lib/periods";
@@ -49,7 +50,7 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
     if (c === "type") return typeLabel(v);
     if (MONEY.has(c)) return v === "0.00" && (c === "charge" || c === "payment") ? "" : formatAmount(v);
     if (c === "number" || c === "entry") {
-      const link = c === "entry" ? (r.entry_id ? `/journal/${encodeURIComponent(r.entry_id)}` : null) : transactionHref(r);
+      const link = c === "entry" ? (r.entry_id ? `/journal/${encodeURIComponent(r.entry_id)}` : null) : sourceHref(r.source, r.entry_id);
       return link ? <Link href={link} className="hover:underline">{v}</Link> : v;
     }
     return v;

@@ -3,6 +3,7 @@ import { typeLabel } from "@/lib/transactionColumns";
 import { entryLabel } from "@/lib/journal";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
+import { SourceLink } from "@/components/SourceLink";
 import { AccountTabs, type AccountView } from "./AccountTabs";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -54,8 +55,10 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
               {register.lines.map((l, i) => (
                 <tr key={`${l.entry}-${i}`}>
                   <td className="num"><Dt v={l.date} /></td>
-                  <td className="whitespace-nowrap" title={`Journal ${entryLabel({ number: l.entry, display_number: l.number })}`}>{typeLabel(l.type ?? l.source_type)}</td>
-                  <td className="num whitespace-nowrap">{l.number ?? ""}</td>
+                  {/* The number opens the transaction; a line with no number (a transfer, a manual journal) opens from its type. */}
+                  <td className="whitespace-nowrap" title={`Journal ${entryLabel({ number: l.entry, display_number: l.number })}`}>
+                    {l.number ? typeLabel(l.type ?? l.source_type) : <SourceLink source={l.source} entryId={l.entry_id}>{typeLabel(l.type ?? l.source_type)}</SourceLink>}</td>
+                  <td className="num whitespace-nowrap"><SourceLink source={l.source} entryId={l.entry_id}>{l.number ?? ""}</SourceLink></td>
                   <td>{l.source_type === "revaluation" ? "Currency revaluation" : l.memo ?? l.description ?? l.source_type}</td>
                   <td>{l.contact ?? "—"}</td>
                   <td className="num text-right">{l.in === "0.00" ? "" : formatAmount(l.in)}</td>

@@ -1,6 +1,7 @@
 import { isDateKey, isMomentKey } from "@/lib/columns";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
+import { sourceHref } from "@/lib/journal";
 import { Card, PageTitle } from "@/components/ui";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
@@ -9,7 +10,7 @@ import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns
 import { getJournalReport, getReportPeriod, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
-import { JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, journalEntries, transactionHref, type JournalColumn, type JournalRow } from "@/lib/ledgerColumns";
+import { JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, journalEntries, type JournalColumn, type JournalRow } from "@/lib/ledgerColumns";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel } from "@/lib/periods";
 import { typeLabel } from "@/lib/transactionColumns";
@@ -27,13 +28,15 @@ const def = (c: JournalColumn) => JOURNAL_COLUMNS.find((d) => d.key === c)!;
 
 function cell(c: JournalColumn, r: JournalRow) {
   const v = r[c];
+  // A line with no number of its own (a manual journal, a transfer) still opens its entry.
+  if (c === "number" && (v === null || v === "")) return <Link href={sourceHref(r.source, r.entry_id) ?? `/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{r.entry}</Link>;
   if (v === null || v === "") return "";
   if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
   if (MONEY.has(c)) return v === "0.00" && (c === "debit" || c === "credit") ? "" : formatAmount(v);
   if (c === "type") return typeLabel(v);
   if (c === "entry") return <Link href={`/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{v}</Link>;
   if (c === "number") {
-    const href = transactionHref(r);
+    const href = sourceHref(r.source, r.entry_id);
     return href ? <Link href={href} className="hover:underline">{v}</Link> : v;
   }
   return v;

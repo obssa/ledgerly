@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
+import { sourceHref, sourceWord } from "@/lib/journal";
 import { notFound } from "next/navigation";
 import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
 import { pickTab, type PageTab } from "@/lib/tabs";
@@ -16,10 +17,6 @@ export const metadata = { title: "Project" };
 
 const STATUS = Object.fromEntries(PROJECT_STATUSES) as Record<string, string>;
 const BILLING = Object.fromEntries(PROJECT_BILLING) as Record<string, string>;
-const DOC: Record<string, [string, string]> = {
-  invoice: ["Invoice", "invoices"], credit_note: ["Credit note", "invoices"], sales_receipt: ["Cash sale", "sales-receipts"],
-  bill: ["Bill", "bills"], vendor_credit: ["Supplier credit", "bills"], expense: ["Expense", "expenses"],
-};
 
 /** What a budget or contract leaves: the budget less the actual, as a figure and a share. */
 function Against({ label, actual, budget }: { label: string; actual: string; budget: string | null }) {
@@ -161,7 +158,7 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               {p.documents.map((d) => (
                 <tr key={d.id}>
                   <td className="num"><Dt v={d.date} /></td>
-                  <td><Link href={`/${DOC[d.type]?.[1] ?? "invoices"}/${encodeURIComponent(d.id)}`} className="hover:underline">{DOC[d.type]?.[0] ?? d.type} {d.number ?? ""}</Link></td>
+                  <td><Link href={sourceHref({ type: d.type, id: d.id }) ?? `/invoices/${encodeURIComponent(d.id)}`} className="hover:underline">{sourceWord({ source_type: d.type })} {d.number ?? ""}</Link></td>
                   <td>{d.contact}</td>
                   <td className="num text-right">{d.currency} {formatAmount(d.amount)}</td>
                 </tr>

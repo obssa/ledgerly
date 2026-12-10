@@ -204,6 +204,8 @@ export type StatementType = "balance_forward" | "open_item" | "transaction";
 export interface StatementsQuery { type?: StatementType; from?: string; to?: string; contact_id?: string; who?: "balance" | "overdue" | "all" }
 export interface ContactStatementLine {
   date: string; type: string; reference: string | null; document_id: string | null; payment_id?: string | null; journal_entry_id?: string | null;
+  /** What the line opens (sourceHref): the record that made its entry, and the entry. */
+  source?: EntrySource | null; entry_id?: string | null;
   memo?: string | null; due_date: string | null;
   days_overdue?: number; charge?: string; payment?: string; amount: string; total?: string; balance: string | null;
 }
@@ -443,7 +445,7 @@ export interface BankRegister {
   to: string;
   opening: string;
   closing: string;
-  lines: { date: string; entry: number; source_type: string; type?: string; number?: string | null; memo: string | null; description: string | null; contact: string | null; in: string; out: string; balance: string;
+  lines: { date: string; entry: number; entry_id?: string | null; source?: EntrySource | null; source_type: string; type?: string; number?: string | null; memo: string | null; description: string | null; contact: string | null; in: string; out: string; balance: string;
     /** A foreign account's line in the company's currency, and the rate it was booked at (none for a revaluation). */
     amount_base?: string; rate?: string | null }[];
   /** A foreign account: the company's currency and the balance brought forward in it. */
@@ -467,7 +469,7 @@ export interface StatementLine {
   status: "imported" | "matched" | "categorised" | "excluded" | "reconciled";
   note: string | null;
   source: string;
-  entry: { id: string; number: number; date: string; memo: string | null; source_type: string; status: string; type?: string; reference?: string | null } | null;
+  entry: { id: string; number: number; date: string; memo: string | null; source_type: string; status: string; type?: string; reference?: string | null; source?: EntrySource | null } | null;
   suggestions?: { journal_line_id: string; entry: number; date: string; memo: string | null; description: string | null; contact: string | null; source_type: string; type?: string; number?: string | null; days_apart: number }[];
   /** 076: the bank rule that fits a line to review: where it would categorise it. */
   rule?: { rule_id: string; name: string; account: { id: string; code: string; name: string }; contact: { id: string; name: string } | null; memo: string | null; class_id?: string | null } | null;
@@ -531,6 +533,9 @@ export interface ReconciliationLine {
   journal_line_id?: string;
   date: string;
   entry: number;
+  /** What the line opens (sourceHref). A report saved before lines carried links finds them again by the entry number. */
+  entry_id?: string | null;
+  source?: EntrySource | null;
   source_type: string;
   /** The transaction's type and its own number (invoice no., payment reference). */
   type?: string;
@@ -1064,7 +1069,9 @@ export interface StockOnHand {
 export interface BinCard {
   opening: { quantity: string; value: string };
   moves: { moved_on: string; kind: string; reference: string | null; qty_in: string; qty_out: string; unit_cost: string; value: string; balance_qty: string; balance_value: string;
-    document_id?: string | null; document_type?: string | null; document_number?: string | null; name?: string | null; created_by?: string | null; created_at?: string }[];
+    document_id?: string | null; document_type?: string | null; document_number?: string | null; name?: string | null; created_by?: string | null; created_at?: string;
+    /** The document the move came from (sourceHref); none for a count or an adjustment. */
+    source?: EntrySource | null; entry_id?: string | null }[];
 }
 
 /** Where a supplier is paid: a bank account, a mobile-money wallet, or both. */
@@ -1567,7 +1574,9 @@ export interface ArAgeing {
     days_late: number; bucket: string; currency: string; total: string; amount_due: string; amount: string;
     type?: string; memo?: string | null; base_total?: string; exchange_rate?: string; created_by?: string | null; posted_by?: string | null; location?: string | null;
     /** Type `journal` only: the journal whose line on the account this open item is. */
-    journal_entry_id?: string | null }[];
+    journal_entry_id?: string | null;
+    /** What the row opens (sourceHref): the document, or a journal's entry. */
+    source?: EntrySource | null; entry_id?: string | null }[];
   /** Each credit not applied at the date: a credit note, a supplier credit, a payment's part not applied. `amount` is negative, in the company's currency. */
   not_applied?: AgeingCredit[];
 }
@@ -1575,7 +1584,8 @@ export interface ArAgeing {
 /** A credit not applied at the ageing's date; `open` in its own currency, `amount` (negative) in the company's. */
 export type AgeingCredit = { id: string; contact_id: string; type: "credit_note" | "vendor_credit" | "payment_received" | "payment_made" | string;
   number: string | null; reference: string | null; memo: string | null; date: string; currency: string; total: string; open: string; amount: string;
-  base_total: string; exchange_rate: string; created_by?: string | null; posted_by?: string | null; location?: string | null; journal_entry_id?: string | null };
+  base_total: string; exchange_rate: string; created_by?: string | null; posted_by?: string | null; location?: string | null; journal_entry_id?: string | null;
+  source?: EntrySource | null; entry_id?: string | null };
 
 /** GET /reports/payables-receivables-check: each control account against its open items at a date. */
 export interface PayablesReceivablesCheck {
@@ -1593,7 +1603,7 @@ export interface PayablesReceivablesCheck {
 
 /** GET /customers/{id}/statement: the receivable account's lines for the customer, with a running balance. */
 /** A statement line: the ledger line with its transaction (type, number, due date, open balance, foreign amount, who made it). */
-export type PartyStatementLine = { date: string; entry_id?: string; entry: number; journal_no?: string | null; source_type: string; memo: string | null; reference: string | null; their_reference?: string | null; document_id: string | null;
+export type PartyStatementLine = { date: string; entry_id?: string; entry: number; journal_no?: string | null; source?: EntrySource | null; source_type: string; memo: string | null; reference: string | null; their_reference?: string | null; document_id: string | null;
   payment_id?: string | null; debit: string; credit: string; balance: string; type?: string; due_date?: string | null; open_balance?: string | null;
   foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null; created_by?: string | null; posted_by?: string | null };
 
@@ -1612,6 +1622,8 @@ export interface CustomerStatement {
 export type LedgerLine = { line_id: string; date: string; entry_id: string; entry: number;
   /** The journal number people see (entryLabel); `entry` is the books' own, internal. */
   journal_no?: string | null; source_type: string; status: string; memo: string | null; description: string | null;
+  /** What the line opens (sourceHref): the record that made its entry; its kind alone, without an id, when it has none. */
+  source?: EntrySource | null;
   contact: string | null; debit: string; credit: string; balance: string; amount?: string; type?: string; number?: string | null; document_id?: string | null;
   payment_id?: string | null; due_date?: string | null; split?: string | null; foreign_amount?: string | null; currency?: string | null; exchange_rate?: string | null;
   location?: string | null; class?: string | null; project?: string | null; created_by?: string | null; posted_by?: string | null;
@@ -1871,7 +1883,7 @@ export interface AuditLog {
 /** Module 10: a transaction report (Invoice list, Open invoices, Transaction list by date …): every row has every field. */
 export interface TransactionReportData {
   report: string; from: string; to: string; currency: string; truncated: boolean;
-  rows: import("./transactionColumns").TxRow[];
+  rows: import("./transactionColumns").TxLine[];
 }
 
 /** Module 10: a report saved by the person signed in, with the dates its period covers today. */
@@ -2853,7 +2865,7 @@ export const ledgerly = {
 /** GET /reports/exchange-gains/realized: exchange differences booked when foreign money moved (revaluations left out). */
 export interface RealizedGains {
   from: string; to: string; currency: string; total: string;
-  lines: { date: string; entry_id: string; entry: number; source_type: string; memo: string | null; description: string | null; name: string | null;
+  lines: { date: string; entry_id: string; entry: number; source?: EntrySource | null; source_type: string; memo: string | null; description: string | null; name: string | null;
     payment_id: string | null; direction: "in" | "out" | null; reference: string | null; document_id: string | null; document_type: string | null; document_number: string | null;
     currency: string | null; foreign_amount: string | null; exchange_rate: string | null; gain: string }[];
 }

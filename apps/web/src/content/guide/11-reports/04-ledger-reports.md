@@ -6,6 +6,13 @@ summary: The trial balance, general ledger, journal report and transaction list,
 The ledger reports show your books at the level of accounts and entries. Your accountant uses them to check the books
 before a month or year end; you can use them to find any transaction and see exactly where it posted.
 
+## A number opens the transaction
+
+On every report and list, click a number in the **No.** column to open the transaction it came from: the invoice, bill,
+credit note, expense, payment, refund or deposit. A line with no page of its own, such as a manual journal or a
+transfer, opens its journal entry. The same holds on customer and supplier statements, the bank register and a
+reconciliation.
+
 ## Trial balance
 
 Every account with its debit or credit balance at a date. The debits and credits must be equal.

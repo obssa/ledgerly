@@ -1,3 +1,4 @@
+import { sourceHref } from "./journal";
 import { parse, toString } from "./decimal";
 
 /**
@@ -52,11 +53,6 @@ const WORDS: Record<string, string> = {
   payment_received: "Payment", payment_made: "Payment", refund: "Refund", journal: "Journal",
 };
 
-const PAGES: Record<string, string> = {
-  invoice: "/invoices", credit_note: "/invoices", bill: "/bills", vendor_credit: "/bills",
-  payment_received: "/payments", payment_made: "/payments-made", refund: "/refunds", journal: "/journal",
-};
-
 /** What the other side of a settlement is called: "Invoice INV-0004", "Journal JV-12", "Payment TT-778". */
 export function otherLabel(other: { type: string; number: string | null }): string {
   const word = WORDS[other.type] ?? "Record";
@@ -66,10 +62,12 @@ export function otherLabel(other: { type: string; number: string | null }): stri
   return number === "" ? word : `${word} ${number}`;
 }
 
-/** The page of the other side, or null when there is none to open. */
+/**
+ * The page of the other side, or null when there is none to open. A thin wrapper over the one resolver (lib/journal
+ * sourceHref): here a `journal` names its entry by id, where a ledger line names the entry beside its source.
+ */
 export function otherHref(other: { type: string; id: string | null }): string | null {
-  const page = PAGES[other.type];
-  return page && other.id ? `${page}/${encodeURIComponent(other.id)}` : null;
+  return other.type === "journal" ? sourceHref(null, other.id) : sourceHref(other);
 }
 
 /** An open item as a line of a list: what it is and its number. */
