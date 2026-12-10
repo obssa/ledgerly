@@ -1,0 +1,108 @@
+name: edits
+
+# Two promises of the books, clicked through in a real browser against the real API and the production web build
+# (apps/web/e2e/edits-and-open-items.mjs), in the demo company's books: an edited journal, invoice or bill keeps its
+# number and shows once, with no reversal; a journal line on Accounts payable is an open item, applied to a bill and
+# un-applied again. Unlike the walkthrough it writes, so it has books of its own.
+# A workflow of its own, so it never holds up "ci" and the deploy that follows it: it runs on pull requests and pushes
+# to main that change the API, the web app or itself, and on demand for any branch:
+#   gh workflow run edits.yml --ref <branch>
+# The report is in the run's summary; the report and the pages of failed steps are its artifact "edits".
+
+on:
+  pull_request:
+    paths: ['apps/**', '.github/workflows/edits.yml']
+  push:
+    branches: [main]
+    paths: ['apps/**', '.github/workflows/edits.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  edits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: ledgerly_owner, POSTGRES_PASSWORD: ledgerly_owner, POSTGRES_DB: ledgerly }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U ledgerly_owner" --health-interval 5s --health-retries 20
+    env:
+      DB_HOST: localhost
+      PGHOST: localhost
+      PGUSER: ledgerly_owner
+      PGPASSWORD: ledgerly_owner
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
+      DEMO_LOGINS: 'true'
+      # Not the sandbox connector: it registers every invoice with the tax authority as it is posted, and a registered
+      # invoice is corrected with a credit note, never edited. With Ethiopia's own connector (not live yet) invoices
+      # stay queued, and a queued invoice can be edited. Set before the demo books are made and the API starts.
+      EINVOICE_FORCE_SANDBOX: 'false'
+      WEB_SERVER_KEY: ci-edits-web-key-0123456789
+      FRONTEND_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Database roles, as in local development
+        run: psql -d ledgerly -v ON_ERROR_STOP=1 -f docker/postgres/init.sql
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: pdo_pgsql, bcmath, intl, gd, coverage: none }
+      - uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+      - name: API, with the demo company's books
+        working-directory: apps/api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          mkdir -p storage/framework/views storage/framework/cache/data storage/framework/sessions storage/logs bootstrap/cache
+          cp .env.example .env && php artisan key:generate
+          php artisan migrate --database=owner --force
+          php artisan ledgerly:demo-setup --no-interaction
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8000 -t public > /tmp/api.log 2>&1 &
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - name: Web, the production build
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public   # the service worker and icons, as the production image has them
+          cd .next/standalone
+          LEDGERLY_API_URL=http://127.0.0.1:8000 LEDGERLY_WEB_URL=http://localhost:3000 LEDGERLY_WEB_KEY=$WEB_SERVER_KEY             PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > /tmp/web.log 2>&1 &
+      - name: Both answer
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8000/up >/dev/null && curl -sf http://localhost:3000/sign-in >/dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Edits in place and open items, clicked through
+        working-directory: apps/web
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          BASE=http://localhost:3000 OUT=edits node e2e/edits-and-open-items.mjs
+      - name: Report
+        if: always()
+        run: cat apps/web/edits/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Server logs, when it failed
+        if: failure()
+        run: tail -n 80 /tmp/api.log /tmp/web.log apps/api/storage/logs/laravel.log
+      - name: The report, and the pages it failed on
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edits
+          path: apps/web/edits
+          if-no-files-found: ignore
+          retention-days: 7
