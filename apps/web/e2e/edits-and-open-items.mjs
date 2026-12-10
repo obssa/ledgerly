@@ -17,6 +17,10 @@
 //   ONLY      steps to run, by the start of their name, separated by commas (e.g. "A1,B"), for a quicker run
 //   WAIT_MS   how long one step of a page may take (default 60000)
 //   PAUSE_MS  the pause after each page (default 1500): the API allows 300 requests a minute for one session
+//
+// The API must run with EINVOICE_FORCE_SANDBOX=false, as the workflow sets it: with the sandbox connector every invoice
+// is registered with the tax authority the moment it is posted, and a registered invoice is corrected with a credit
+// note, never edited. Without it the invoice steps (A3, A5) check that the page says so and are skipped.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -51,6 +55,9 @@ const page = await browser.newPage({ viewport: { width: 1366, height: 860 } });
 page.setDefaultTimeout(WAIT);
 const started = Date.now();
 const pathOf = () => new URL(page.url()).pathname;
+// The pages opened before stay in the document, hidden, for the router to come back to (a form's fields and a list's
+// rows are then there twice): only what shows counts. Buttons and links found by their role never include hidden ones.
+const $ = (selector) => page.locator(`${selector} >> visible=true`);
 const problems = [];
 page.on("pageerror", (e) => problems.push(`page error on ${pathOf()}: ${String(e).slice(0, 200)}`));
 // What the browser said and where it went, printed when a step fails.
@@ -80,24 +87,24 @@ async function settle() {
 /** The page is there. An error page once is the rate limit: a minute later it opens, or it is real. */
 async function landed() {
   await settle();
-  if (!(await page.getByText("This page didn't load").count())) return;
+  if (!(await page.getByText("This page didn't load").locator("visible=true").count())) return;
   await page.waitForTimeout(61_000);
   await page.reload({ waitUntil: "domcontentloaded" });
   await settle();
-  check(!(await page.getByText("This page didn't load").count()), `${pathOf()} shows "This page didn't load" (twice, a minute apart)`);
+  check(!(await page.getByText("This page didn't load").locator("visible=true").count()), `${pathOf()} shows "This page didn't load" (twice, a minute apart)`);
 }
 
 async function open(to) {
   await page.goto(base + to, { waitUntil: "domcontentloaded" });
   await landed();
-  check(!(await page.getByText("This page could not be found").count()), `${to} says the page could not be found`);
+  check(!(await page.getByText("This page could not be found").locator("visible=true").count()), `${to} says the page could not be found`);
 }
 
 const tidy = (s) => s.replace(/\s+/g, " ").trim();
 const textOf = async (locator) => tidy(await locator.innerText());
-const mainText = () => textOf(page.locator("main").first());
+const mainText = () => textOf($("main").first());
 /** What the page says in red, if anything: a refused save, a field that is wrong. */
-const refusals = async () => (await page.locator("main [role=alert]").allInnerTexts().catch(() => [])).map(tidy).filter(Boolean).join(" | ");
+const refusals = async () => (await $("main [role=alert]").allInnerTexts().catch(() => [])).map(tidy).filter(Boolean).join(" | ");
 
 /** "ETB 1,400.00" or "−1,000.00" in cents. */
 function cents(shown) {
@@ -110,20 +117,20 @@ const money = (c) => `${c < 0 ? "−" : ""}${String(Math.floor(Math.abs(c) / 100
 
 /** The figure beside a label in a list of figures ("Total", "Balance due", "Journal no."). */
 async function figure(label) {
-  const row = page.locator("dl div").filter({ has: page.locator("dt", { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }) }).first();
+  const row = $("dl div").filter({ has: page.locator("dt", { hasText: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }) }).first();
   check(await row.count(), `${pathOf()} shows no "${label}"`);
   return textOf(row.locator("dd").first());
 }
 
 /** The cells of every row matching a selector, as text. */
-const cellsOf = (rows) => page.locator(rows).evaluateAll((trs) => trs.map((tr) => [...tr.cells].map((td) => td.innerText.replace(/\s+/g, " ").trim())));
+const cellsOf = (rows) => $(rows).evaluateAll((trs) => trs.map((tr) => [...tr.cells].map((td) => td.innerText.replace(/\s+/g, " ").trim())));
 
 /**
  * Chooses from a list by the words of the choice. The page's own <select> is the real control (the search box over it
  * writes to it the same way), and an account list's choices are indented, so the match is on the words.
  */
 async function choose(select, words) {
-  const list = typeof select === "string" ? page.locator(select) : select;
+  const list = typeof select === "string" ? $(select) : select;
   await list.waitFor();
   const found = await list.evaluate((el, source) => {
     const rx = new RegExp(source, "i");
@@ -155,7 +162,7 @@ const at = (pattern) => (u) => new RegExp(`^${pattern}$`).test(u.pathname);
 
 /** A period form's button (Run report): the page opens again with what was chosen. */
 async function runReport() {
-  await page.locator('form[aria-label="Report period"], form[aria-label="As of"]').first().locator('button[type="submit"]').click();
+  await $('form[aria-label="Report period"], form[aria-label="As of"]').first().locator('button[type="submit"]').click();
   await page.waitForURL((u) => u.searchParams.has("shown"));
   await landed();
 }
@@ -175,10 +182,10 @@ async function discardKept(form) {
 /** The journal list as filtered: its rows as [journal no., date, memo and pills, source, posted by, amount]. */
 async function journalList({ search = "", source = "", versions = false }) {
   await open("/journal");
-  const filter = page.locator('form[aria-label="Report period"]');
+  const filter = $('form[aria-label="Report period"]');
   if (search) await filter.locator("#search").fill(search);
   if (source) await filter.locator("#source").selectOption(source);
-  if (versions) await page.getByLabel("Show earlier versions of edited entries").check();
+  if (versions) await $('input[name="versions"]').check();
   await runReport();
   return cellsOf('section[aria-label="Entries"] tbody tr');
 }
@@ -190,11 +197,11 @@ async function fillJournal({ memo, lines }) {
   for (const [i, l] of lines.entries()) {
     await choose(`#account-${i}`, l.account);
     if (l.name) await choose(`#name-${i}`, l.name);
-    await page.fill(l.debit ? `#debit-${i}` : `#credit-${i}`, l.debit ?? l.credit);
+    await $(l.debit ? `#debit-${i}` : `#credit-${i}`).fill(l.debit ?? l.credit);
   }
-  await page.fill("#memo", memo);
-  check(/Balanced/.test(await textOf(page.locator("table.line-cards tfoot"))), `the journal's lines do not balance: ${await textOf(page.locator("table.line-cards tfoot"))}`);
-  const number = (await page.inputValue("#reference")).trim();
+  await $("#memo").fill(memo);
+  check(/Balanced/.test(await textOf($("table.line-cards tfoot"))), `the journal's lines do not balance: ${await textOf($("table.line-cards tfoot"))}`);
+  const number = (await $("#reference").inputValue()).trim();
   check(number !== "", "the journal form suggests no Journal no.");
   return number;
 }
@@ -207,23 +214,30 @@ async function postDocument(kind, fill) {
   await discardKept(`The ${kind} form`);
   await fill();
   await send(page.getByRole("button", { name: "Save and approve" }), at(`/${kind}s/${UUID}`));
-  check(!page.url().includes("posted=0"), `the ${kind} was saved as a draft but not posted: ${await textOf(page.locator("main [role=status]").first()).catch(() => "no reason shown")}`);
-  check(!/Draft|Awaiting approval/.test(await textOf(page.locator("h1").first())), `the ${kind} is not posted: its title reads "${await textOf(page.locator("h1").first())}"`);
+  check(!page.url().includes("posted=0"), `the ${kind} was saved as a draft but not posted: ${await textOf($("main [role=status]").first()).catch(() => "no reason shown")}`);
+  check(!/Draft|Awaiting approval/.test(await textOf($("h1").first())), `the ${kind} is not posted: its title reads "${await textOf($("h1").first())}"`);
 }
 
 /** The posted invoice or bill on screen, edited: one field changed, the reason given, saved. */
 async function correctDocument(kind, field, value, reason) {
   const edit = page.getByRole("link", { name: "Edit", exact: true });
+  if (!(await edit.count()) && kind === "invoice") {
+    // Registered with the tax authority (the sandbox connector registers at once), an invoice is corrected with a
+    // credit note: the page must say so where Edit would be. The edit itself cannot be tried on such an invoice.
+    const page_ = await mainText();
+    check(/Registered with the tax authority: correct it with a credit note/.test(page_), "the posted invoice offers no Edit and does not say why");
+    throw new Skip("the invoice was registered with the tax authority as it was posted (EINVOICE_FORCE_SANDBOX is on), so it offers no Edit and says to correct it with a credit note; the edit was not exercised in these books");
+  }
   check(await edit.count(), `the posted ${kind} offers no Edit`);
   await edit.first().click();
   await page.waitForURL(at(`/${kind}s/${UUID}/edit`));
   await landed();
   check(/Editing a posted/.test(await mainText()), `the ${kind}'s edit page does not say it edits a posted ${kind}`);
-  await page.locator(field).first().fill(value);
-  await page.fill("#reason", reason);
+  await $(field).first().fill(value);
+  await $("#reason").fill(reason);
   await send(page.getByRole("button", { name: "Save changes" }), at(`/${kind}s/${UUID}`));
   check(/Changes saved/.test(await mainText()), `the ${kind} page does not say "Changes saved" after the edit`);
-  const history = await textOf(page.locator('section[aria-label="History"]').first());
+  const history = await textOf($('section[aria-label="History"]').first());
   check(/Edited/.test(history), `the ${kind}'s History does not show "Edited": ${history.slice(0, 200)}`);
   check(history.includes(reason), `the ${kind}'s History does not keep the reason "${reason}"`);
 }
@@ -231,7 +245,7 @@ async function correctDocument(kind, field, value, reason) {
 /** The statement of the customer or supplier of the document on screen: its rows. */
 async function statementOf(kind) {
   const party = kind === "invoice" ? "customers" : "suppliers";
-  await page.locator(`section[aria-label="${kind === "invoice" ? "Invoice" : "Bill"}"] a[href^="/${party}/"]`).first().click();
+  await $(`section[aria-label="${kind === "invoice" ? "Invoice" : "Bill"}"] a[href^="/${party}/"]`).first().click();
   await page.waitForURL(at(`/${party}/${UUID}`));
   await landed();
   await page.getByRole("link", { name: "Statement", exact: true }).first().click();
@@ -277,7 +291,7 @@ async function step(id, what, run, needs = []) {
 
 try {
   await page.goto(`${base}/sign-in`, { waitUntil: "networkidle" });
-  await page.locator('button[name="role"][value="owner"]').click();
+  await $('button[name="role"][value="owner"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 90_000 });
   await landed();
   console.log(`· signed in as the demo company's owner, on ${pathOf()}`);
@@ -289,25 +303,25 @@ try {
     const number = await fillJournal({ memo: `${mark}: marketing paid from the bank`, lines: [{ account: MARKETING, debit: "1250" }, { account: BANK, credit: "1250" }] });
     await saveJournal();
     check((await figure("Journal no.")) === number, `the journal was posted as ${await figure("Journal no.")}, not the ${number} its form showed`);
-    check((await textOf(page.locator('section[aria-label="Lines"]'))).includes("1,250.00"), "the posted journal does not show 1,250.00");
+    check((await textOf($('section[aria-label="Lines"]'))).includes("1,250.00"), "the posted journal does not show 1,250.00");
 
     const edit = page.getByRole("link", { name: "Edit", exact: true });
     check(await edit.count(), "the posted journal offers no Edit");
     await edit.first().click();
     await page.waitForURL(at(`${JOURNAL}/edit`));
     await landed();
-    const debit = (await page.inputValue("#debit-0")).trim() !== "" ? 0 : 1;   // the line that was the debit
-    await page.fill(`#debit-${debit}`, "1400");
-    await page.fill(`#credit-${1 - debit}`, "1400");
-    await page.fill("#reason", "E2E: the agency billed 1,400, not 1,250");
-    check(/Balanced/.test(await textOf(page.locator("table.line-cards tfoot"))), "the edited lines do not balance");
+    const debit = (await $("#debit-0").inputValue()).trim() !== "" ? 0 : 1;   // the line that was the debit
+    await $(`#debit-${debit}`).fill("1400");
+    await $(`#credit-${1 - debit}`).fill("1400");
+    await $("#reason").fill("E2E: the agency billed 1,400, not 1,250");
+    check(/Balanced/.test(await textOf($("table.line-cards tfoot"))), "the edited lines do not balance");
     await send(page.getByRole("button", { name: "Save changes" }), at(JOURNAL));
 
-    const title = await textOf(page.locator("h1").first());
+    const title = await textOf($("h1").first());
     check((await figure("Journal no.")) === number, `after the edit the journal is ${await figure("Journal no.")}, not ${number}`);
     check(/Edited · version 2/.test(title), `the edited journal's title does not say "Edited · version 2": "${title}"`);
     check(!/Reversed|Replaced/.test(title), `the edited journal's title says it is reversed or replaced: "${title}"`);
-    const lines = await textOf(page.locator('section[aria-label="Lines"]'));
+    const lines = await textOf($('section[aria-label="Lines"]'));
     check(lines.includes("1,400.00") && !lines.includes("1,250.00"), `the edited journal's lines do not show 1,400.00 alone: ${lines.slice(0, 300)}`);
 
     let rows = await journalList({ search: mark });
@@ -322,7 +336,7 @@ try {
     await choose('form[aria-label="Report period"] #account_id', MARKETING);
     await runReport();
     const card = 'section[aria-label^="6500 "]';
-    check(await page.locator(card).count(), "the general ledger shows no 6500 account for the period");
+    check(await $(card).count(), "the general ledger shows no 6500 account for the period");
     const ledger = await cellsOf(`${card} tbody tr`);
     const mine = ledger.filter((r) => r.some((c) => c === number || c.includes(mark)));
     check(mine.length === 1, `the general ledger shows ${mine.length} lines for journal ${number} on 6500, not one: ${JSON.stringify(mine)}`);
@@ -336,13 +350,13 @@ try {
     const number = await fillJournal({ memo: `${mark}: fuel entered twice`, lines: [{ account: FUEL, debit: "300" }, { account: BANK, credit: "300" }] });
     await saveJournal();
     const original = pathOf();
-    await page.fill("#reverse_reason", "E2E: entered twice");
+    await $("#reverse_reason").fill("E2E: entered twice");
     await send(page.getByRole("button", { name: "Reverse entry" }), (u) => at(JOURNAL)(u) && u.pathname !== original);
     const reversal = await figure("Journal no.");
     check((await figure("Reverses")).includes(number), `the reversal does not say it reverses ${number}: "${await figure("Reverses")}"`);
 
     await open(original);
-    const title = await textOf(page.locator("h1").first());
+    const title = await textOf($("h1").first());
     check(/Reversed/.test(title), `the reversed journal's title does not say Reversed: "${title}"`);
     check((await figure("Reversed by")).includes(reversal), `the reversed journal does not name its reversal ${reversal}`);
 
@@ -358,17 +372,17 @@ try {
   await step("A3", "an invoice, edited after posting: same number, new total, History says Edited, one line on the statement", async () => {
     await postDocument("invoice", async () => {
       await choose("#contact_id", CUSTOMER);
-      await choose(page.locator('select[aria-label="Product/service"]').first(), SERVICE);
-      const price = page.locator('input[aria-label="Unit price"]').first();
+      await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+      const price = $('input[aria-label="Unit price"]').first();
       if ((await price.inputValue()).trim() === "") await price.fill("6500");
-      await page.locator('input[aria-label="Quantity"]').first().fill("2");
+      await $('input[aria-label="Quantity"]').first().fill("2");
     });
-    const number = await textOf(page.locator("h1 span.num").first());
+    const number = await textOf($("h1 span.num").first());
     const before = cents(await figure("Total"));
     check(before > 0, `the posted invoice's total is ${await figure("Total")}`);
 
     await correctDocument("invoice", 'input[aria-label="Quantity"]', "3", `E2E A3 ${stamp}: three events, not two`);
-    check((await textOf(page.locator("h1 span.num").first())) === number, `after the edit the invoice is ${await textOf(page.locator("h1 span.num").first())}, not ${number}`);
+    check((await textOf($("h1 span.num").first())) === number, `after the edit the invoice is ${await textOf($("h1 span.num").first())}, not ${number}`);
     const after = cents(await figure("Total"));
     check(after * 2 === before * 3, `the edited invoice's total is ${money(after)}; three for two of ${money(before)} is ${money(before * 3 / 2)}`);
     check(cents(await figure("Balance due")) === after, `the edited invoice's balance due is ${await figure("Balance due")}, not its total ${money(after)}`);
@@ -388,18 +402,18 @@ try {
     const billNo = `E2E-${stamp}-A4`;
     await postDocument("bill", async () => {
       await choose("#contact_id", BILL_SUPPLIER);
-      await page.fill("#reference", billNo);
-      await choose(page.locator('select[aria-label="Category"]').first(), FUEL);
-      await page.locator('[aria-label="Description"]').first().fill("E2E: diesel for the delivery van");
-      await page.locator('input[aria-label="Amount"]').first().fill("2500");
+      await $("#reference").fill(billNo);
+      await choose($('select[aria-label="Category"]').first(), FUEL);
+      await $('[aria-label="Description"]').first().fill("E2E: diesel for the delivery van");
+      await $('input[aria-label="Amount"]').first().fill("2500");
     });
-    check((await textOf(page.locator("h1 span.num").first())) === billNo, `the bill was posted as ${await textOf(page.locator("h1 span.num").first())}, not ${billNo}`);
-    const ours = await textOf(page.locator("h1 span.num").nth(1));   // our reference (BILL-…), which its journal entry is known by
+    check((await textOf($("h1 span.num").first())) === billNo, `the bill was posted as ${await textOf($("h1 span.num").first())}, not ${billNo}`);
+    const ours = await textOf($("h1 span.num").nth(1));   // our reference (BILL-…), which its journal entry is known by
     const before = cents(await figure("Total"));
 
     await correctDocument("bill", 'input[aria-label="Amount"]', "3000", `E2E A4 ${stamp}: the station charged 3,000`);
-    check((await textOf(page.locator("h1 span.num").first())) === billNo && (await textOf(page.locator("h1 span.num").nth(1))) === ours,
-      `after the edit the bill is ${await textOf(page.locator("h1").first())}, not ${billNo} (${ours})`);
+    check((await textOf($("h1 span.num").first())) === billNo && (await textOf($("h1 span.num").nth(1))) === ours,
+      `after the edit the bill is ${await textOf($("h1").first())}, not ${billNo} (${ours})`);
     const after = cents(await figure("Total"));
     check(after * 5 === before * 6, `the edited bill's total is ${money(after)}; 3,000 for 2,500 of ${money(before)} is ${money(before * 6 / 5)}`);
 
@@ -416,16 +430,16 @@ try {
   await step("A5", "an invoice of a stock product, edited: one movement on the bin card", async () => {
     await open("/invoices/new");
     await discardKept("The invoice form");
-    const items = await page.locator('select[aria-label="Product/service"]').first().evaluate((el) => [...el.options].map((o) => o.text));
+    const items = await $('select[aria-label="Product/service"]').first().evaluate((el) => [...el.options].map((o) => o.text));
     if (!items.some((t) => STOCK_ITEM.test(t.trim()))) throw new Skip("the sample books have no stock product called Roasted coffee, Yirgacheffe 1 kg");
     await choose("#contact_id", STOCK_CUSTOMER);
-    await choose(page.locator('select[aria-label="Product/service"]').first(), STOCK_ITEM);
-    await page.locator('input[aria-label="Quantity"]').first().fill("2");
-    if (!(await page.locator("#warehouse_id").count())) throw new Skip("the invoice form asks for no warehouse for the stock product");
+    await choose($('select[aria-label="Product/service"]').first(), STOCK_ITEM);
+    await $('input[aria-label="Quantity"]').first().fill("2");
+    if (!(await $("#warehouse_id").count())) throw new Skip("the invoice form asks for no warehouse for the stock product");
     await choose("#warehouse_id", WAREHOUSE);
     await send(page.getByRole("button", { name: "Save and approve" }), at(`/invoices/${UUID}`));
-    check(!page.url().includes("posted=0"), `the stock invoice was saved as a draft but not posted: ${await textOf(page.locator("main [role=status]").first()).catch(() => "no reason shown")}`);
-    const number = await textOf(page.locator("h1 span.num").first());
+    check(!page.url().includes("posted=0"), `the stock invoice was saved as a draft but not posted: ${await textOf($("main [role=status]").first()).catch(() => "no reason shown")}`);
+    const number = await textOf($("h1 span.num").first());
 
     await correctDocument("invoice", 'input[aria-label="Quantity"]', "3", `E2E A5 ${stamp}: three bags, not two`);
 
@@ -436,12 +450,12 @@ try {
     await page.waitForURL((u) => u.searchParams.has("item") && u.searchParams.has("warehouse"));
     await landed();
     // The Document column names the invoice of each move: ticked under Customize.
-    await page.locator("summary", { hasText: "Customize: columns" }).click();
-    await page.getByLabel("Document", { exact: true }).check();
+    await $("summary").filter({ hasText: "Customize: columns" }).click();
+    await $('input[name="col"][value="document"]').check();
     await page.getByRole("button", { name: "Apply", exact: true }).click();
     await page.waitForURL((u) => u.searchParams.get("customize") === "1");
     await landed();
-    const heads = (await page.locator('section[aria-label="Bin card"] thead th').allInnerTexts()).map(tidy);
+    const heads = (await $('section[aria-label="Bin card"] thead th').allTextContents()).map(tidy);
     const [what, doc, sold] = ["What", "Document", "Out"].map((h) => heads.indexOf(h));
     check(what >= 0 && doc >= 0 && sold >= 0, `the bin card has no What, Document and Out columns: ${heads.join(", ")}`);
     const moves = (await cellsOf('section[aria-label="Bin card"] tbody tr')).filter((r) => r[doc] === `Invoice ${number}`);
@@ -462,20 +476,20 @@ try {
     const mark = `E2E B1 ${stamp}`;
     await fillJournal({ memo: `${mark}: paid the utility from the bank`, lines: [{ account: PAYABLE, name: new RegExp(`^${OPEN_ITEM_SUPPLIER}$`), debit: "1000" }, { account: BANK, credit: "1000" }] })
       .then((number) => { made.journal = number; });
-    const under = await textOf(page.locator("#item-note-0"));
+    const under = await textOf($("#item-note-0"));
     check(new RegExp(`This lowers what you owe ${OPEN_ITEM_SUPPLIER} by (ETB )?1,000(\\.00)?\\.`).test(under), `the note under the payable line does not say what it lowers: "${under}"`);
     check(under.includes("It is not applied to a bill yet."), `the note under the payable line does not say "It is not applied to a bill yet.": "${under}"`);
     await saveJournal();
     made.journalPath = pathOf();
     const journal = await mainText();
     check(journal.includes("Open item: 1,000.00 not applied"), `the journal does not say "Open item: 1,000.00 not applied" under ${OPEN_ITEM_SUPPLIER}`);
-    const item = page.locator('section[aria-label="Open item"]');
+    const item = $('section[aria-label="Open item"]');
     check(await item.count(), "the journal has no Open item card");
     check((await textOf(item.first())).includes("Credits available") && await item.first().getByRole("link", { name: "Apply", exact: true }).count(),
       `the journal's Open item card does not lead to Credits available with an Apply link: "${await textOf(item.first())}"`);
 
     await open("/reports/ap-ageing");
-    const heads = (await page.locator('section[aria-label="AP ageing"] thead th').allInnerTexts()).map(tidy);
+    const heads = (await $('section[aria-label="AP ageing"] thead th').allTextContents()).map(tidy);
     const column = heads.indexOf("Not applied");
     check(column >= 0, `the payables ageing has no Not applied column: ${heads.join(", ")}`);
     const row = (await cellsOf('section[aria-label="AP ageing"] tbody tr')).find((r) => r[0] === OPEN_ITEM_SUPPLIER);
@@ -483,11 +497,11 @@ try {
     check(Math.abs(cents(row[column])) === 100000, `the payables ageing shows ${row[column]} not applied for ${OPEN_ITEM_SUPPLIER}, not 1,000.00: ${JSON.stringify(row)}`);
 
     await open("/suppliers");
-    await page.locator('section[aria-label="Suppliers"]').getByRole("link", { name: OPEN_ITEM_SUPPLIER, exact: true }).click();
+    await $('section[aria-label="Suppliers"]').getByRole("link", { name: OPEN_ITEM_SUPPLIER, exact: true }).click();
     await page.waitForURL(at(`/suppliers/${UUID}`));
     await landed();
     made.supplierPath = pathOf();
-    const balance = await textOf(page.locator('section[aria-label="Balance"]').first());
+    const balance = await textOf($('section[aria-label="Balance"]').first());
     check(balance.includes("We owe, less what is not applied"), `the supplier's balance is not headed "We owe, less what is not applied": "${balance.slice(0, 200)}"`);
     check(/We owe 0\.00 · Not applied [−-]?1,000\.00/.test(balance), `the supplier does not show "We owe 0.00 · Not applied 1,000.00": "${balance.slice(0, 200)}"`);
     check(/[−-]\s?1,000\.00 ?ETB/.test(balance), `the supplier's net balance is not −1,000.00 ETB: "${balance.slice(0, 200)}"`);
@@ -498,10 +512,10 @@ try {
     const billNo = `E2E-${stamp}-B2`;
     await postDocument("bill", async () => {
       await choose("#contact_id", new RegExp(`^${OPEN_ITEM_SUPPLIER}$`));
-      await page.fill("#reference", billNo);
-      await choose(page.locator('select[aria-label="Category"]').first(), UTILITIES);
-      await page.locator('[aria-label="Description"]').first().fill("E2E: electricity, roastery");
-      await page.locator('input[aria-label="Amount"]').first().fill("2500");
+      await $("#reference").fill(billNo);
+      await choose($('select[aria-label="Category"]').first(), UTILITIES);
+      await $('[aria-label="Description"]').first().fill("E2E: electricity, roastery");
+      await $('input[aria-label="Amount"]').first().fill("2500");
     });
     const bill = pathOf();
     const owed = cents(await figure("Balance due"));
@@ -510,7 +524,7 @@ try {
     await page.getByRole("link", { name: "Pay this bill", exact: true }).click();
     await page.waitForURL(at("/payments-made/new"));
     await landed();
-    const credits = page.locator('section[aria-label="Credits available"]');
+    const credits = $('section[aria-label="Credits available"]');
     check(await credits.count(), `Pay bills shows no Credits available for ${OPEN_ITEM_SUPPLIER}`);
     // Each credit's row: [what it is, date, not applied, Apply].
     const offered = await cellsOf('section[aria-label="Credits available"] tbody tr');
@@ -529,7 +543,7 @@ try {
     await credits.getByRole("button", { name: "Apply credit" }).click();
     // Applied in full, the credit leaves the list, and its form and "Applied." with it: either says it is done.
     for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
-      if (!(await amounts.count()) || await page.getByText("Applied.", { exact: true }).count()) break;
+      if (!(await amounts.count()) || await page.getByText("Applied.", { exact: true }).locator("visible=true").count()) break;
       const refused = await refusals();
       check(!refused, `applying the credit was refused: ${refused}`);
       check(Date.now() < until, "applying the credit led nowhere");
@@ -538,7 +552,7 @@ try {
 
     await open(bill);
     check(cents(await figure("Balance due")) === owed - 100000, `after the credit the bill owes ${await figure("Balance due")}, not ${money(owed - 100000)}`);
-    const applied = page.locator('section[aria-label="Applied"]');
+    const applied = $('section[aria-label="Applied"]');
     check(await applied.count(), "the bill has no Applied list after the credit");
     check(/Journal/.test(await textOf(applied.first())) && (await textOf(applied.first())).includes("1,000.00"), `the bill's Applied list does not show the journal's 1,000.00: "${await textOf(applied.first())}"`);
 
@@ -546,7 +560,7 @@ try {
     await applied.getByText("What it settled owes again").waitFor();
     await applied.locator('button[type="submit"]').click();
     for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
-      if (await page.getByText("Un-applied. Both are open again.").count() || !(await applied.getByRole("button", { name: "Un-apply", exact: true }).count())) break;
+      if (await page.getByText("Un-applied. Both are open again.").locator("visible=true").count() || !(await applied.getByRole("button", { name: "Un-apply", exact: true }).count())) break;
       const refused = await refusals();
       check(!refused, `un-applying was refused: ${refused}`);
       check(Date.now() < until, "un-applying led nowhere");
@@ -561,9 +575,9 @@ try {
 
   await step("B3", "Move to Accounts payable, for a balance on a sub-account under it", async () => {
     await open("/accounts");
-    check(await page.locator("#parent_id").count(), "the chart of accounts has no New account form for the owner");
-    await page.selectOption("#type", "liability");
-    const under = await page.locator("#parent_id").evaluate((el) => {
+    check(await $("#parent_id").count(), "the chart of accounts has no New account form for the owner");
+    await $("#type").selectOption("liability");
+    const under = await $("#parent_id").evaluate((el) => {
       const o = [...el.options].find((x) => /^2000 /.test(x.text.replace(/\s+/g, " ").trim()));
       return o ? { disabled: o.disabled, why: o.title } : null;
     });
@@ -577,15 +591,15 @@ try {
 
   await step("B4", "the Payables and receivables check opens", async () => {
     await open("/reports/payables-receivables-check");
-    check((await textOf(page.locator("h1").first())) === "Payables and receivables check", `the report's title is "${await textOf(page.locator("h1").first())}"`);
+    check((await textOf($("h1").first())) === "Payables and receivables check", `the report's title is "${await textOf($("h1").first())}"`);
     const main = await mainText();
     check(!main.includes("Not available in the demo"), "the report says it is not available in the demo");
-    const result = page.locator('section[aria-label="Result"]');
+    const result = $('section[aria-label="Result"]');
     check(await result.count(), "the report shows no Result");
     const says = await textOf(result.first());
     check(/Agree|to look at/.test(says), `the report's Result reads "${says}"`);
     for (const account of ["Accounts receivable", "Accounts payable"]) {
-      const card = page.locator(`section[aria-label="${account}"]`);
+      const card = $(`section[aria-label="${account}"]`);
       check(await card.count(), `the report has no ${account} card`);
       check(/Balance in the ledger .* Open items .* Difference/.test(await textOf(card.first())), `the report's ${account} card does not show ledger, open items and difference`);
     }
