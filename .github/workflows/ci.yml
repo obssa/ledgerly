@@ -188,6 +188,88 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  edits:
+    # Two promises of the books, clicked through in a real browser against the real API and the production web build
+    # (apps/web/e2e/edits-and-open-items.mjs): an edited journal, invoice or bill keeps its number and shows once, with
+    # no reversal; a journal line on Accounts payable is an open item, applied to a bill and un-applied again.
+    # A job of its own, in the demo company's books: "journey" has a brand-new, empty company (no customer, supplier,
+    # product or stock to post with) and the walkthrough only looks, so neither may be written to by this.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: ledgerly_owner, POSTGRES_PASSWORD: ledgerly_owner, POSTGRES_DB: ledgerly }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U ledgerly_owner" --health-interval 5s --health-retries 20
+    env:
+      DB_HOST: localhost
+      PGHOST: localhost
+      PGUSER: ledgerly_owner
+      PGPASSWORD: ledgerly_owner
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
+      DEMO_LOGINS: 'true'
+      WEB_SERVER_KEY: ci-edits-web-key-0123456789
+      FRONTEND_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Database roles, as in local development
+        run: psql -d ledgerly -v ON_ERROR_STOP=1 -f docker/postgres/init.sql
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: pdo_pgsql, bcmath, intl, gd, coverage: none }
+      - uses: actions/cache@v6
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('apps/api/composer.lock') }}
+      - name: API, with the demo company's books
+        working-directory: apps/api
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          mkdir -p storage/framework/views storage/framework/cache/data storage/framework/sessions storage/logs bootstrap/cache
+          cp .env.example .env && php artisan key:generate
+          php artisan migrate --database=owner --force
+          php artisan ledgerly:demo-setup --no-interaction
+          PHP_CLI_SERVER_WORKERS=4 nohup php -S 127.0.0.1:8000 -t public > /tmp/api.log 2>&1 &
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - name: Web, the production build
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+          cp -r .next/static .next/standalone/.next/static
+          cd .next/standalone
+          LEDGERLY_API_URL=http://127.0.0.1:8000 LEDGERLY_WEB_URL=http://localhost:3000 LEDGERLY_WEB_KEY=$WEB_SERVER_KEY             PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > /tmp/web.log 2>&1 &
+      - name: Both answer
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8000/up >/dev/null && curl -sf http://localhost:3000/sign-in >/dev/null && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Edits in place and open items, clicked through
+        working-directory: apps/web
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          BASE=http://localhost:3000 OUT=edits node e2e/edits-and-open-items.mjs
+      - name: Report
+        if: always()
+        run: cat apps/web/edits/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Server logs, when it failed
+        if: failure()
+        run: tail -n 80 /tmp/api.log /tmp/web.log apps/api/storage/logs/laravel.log
+      - name: The report, and the pages it failed on
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edits
+          path: apps/web/edits
+          if-no-files-found: ignore
+          retention-days: 7
+
   images:
     # The production images build on every pull request (not pushed), so a broken Dockerfile never reaches main.
     runs-on: ubuntu-latest
