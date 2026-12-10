@@ -426,6 +426,12 @@ final class ReportService
              ORDER BY m.moved_on, m.seq
             SQL, [$opening->quantity, $opening->value, $companyId, $itemId, $warehouseId, $from, $to]);
 
+        // What each move opens: its document (the same block as a ledger line's `source`); none for a count or an adjustment.
+        foreach ($moves as $m) {
+            $m->source = $m->document_id === null ? null : EntryNumbers::sourceFor((string) $m->document_type, (string) $m->document_id, $m->document_number);
+            $m->entry_id = null;   // a stock move names no journal entry
+        }
+
         return ['opening' => (array) $opening, 'moves' => $moves];
     }
 
@@ -696,7 +702,8 @@ final class ReportService
             ->select(['l.id as line_id', 'l.account_id', 'l.amount_txn', 'l.entry_date as date', 'e.id as entry_id', 'e.number as entry', 'e.source_type', 'e.status', 'e.memo', 'l.description',
                 'c.name as contact', 'l.debit', 'l.credit', 'd.id as document_id', 'p.id as payment_id', 'd.due_date', 'cu.name as created_by', 'pu.name as posted_by',
                 'loc.name as location', 'cls.name as class', 'prj.name as project'])
-            ->selectRaw("coalesce(d.type, CASE p.direction WHEN 'in' THEN 'payment_received' WHEN 'out' THEN 'payment_made' END, e.source_type) AS type")
+            // A refund is a payment of kind 'refund': told apart here, so it reads and opens as a refund.
+            ->selectRaw("coalesce(d.type, CASE WHEN p.kind = 'refund' THEN 'refund' WHEN p.direction = 'in' THEN 'payment_received' WHEN p.direction = 'out' THEN 'payment_made' END, e.source_type) AS type")
             ->selectRaw('coalesce(d.number, p.reference) AS number')
             // When the transaction was made: its document, its payment, or the entry itself (fixed SQL).
             ->selectRaw('coalesce(d.created_at, p.created_at, e.posted_at)::text AS created_at')
@@ -731,7 +738,9 @@ final class ReportService
      * number (journal_no) is the one people see (EntryNumbers); null when the entry has none, shown as JE- and its number.
      *
      * @param  array<string, array{by: ?string, at: string, system: bool}>  $changes
-     * @param  array<string, array{display_number: ?string}>  $numbers
+     * `source` is what the line opens (EntryNumbers): the record that made its entry, or the entry's kind with no id.
+     *
+     * @param  array<string, array{display_number: ?string, source: array{type: string, id: ?string, number: ?string}}>  $numbers
      * @return array<string, mixed>
      */
     private function lineFields(object $l, Money $d, Money $c, array $changes = [], array $numbers = []): array
@@ -740,7 +749,8 @@ final class ReportService
         $change = $changes[(string) ($l->document_id ?? $l->payment_id ?? $l->entry_id)] ?? null;
 
         return ['line_id' => $l->line_id, 'date' => $l->date, 'entry_id' => $l->entry_id, 'entry' => (int) $l->entry,
-            'journal_no' => $numbers[(string) $l->entry_id]['display_number'] ?? null, 'source_type' => $l->source_type, 'status' => $l->status, 'memo' => $l->memo,
+            'journal_no' => $numbers[(string) $l->entry_id]['display_number'] ?? null, 'source' => EntryNumbers::sourceOf($numbers, (string) $l->entry_id),
+            'source_type' => $l->source_type, 'status' => $l->status, 'memo' => $l->memo,
             'description' => $l->description, 'contact' => $l->contact, 'debit' => $d->toDecimalString(), 'credit' => $c->toDecimalString(),
             'amount' => $d->minus($c)->toDecimalString(),
             'type' => $l->type, 'number' => $l->number, 'document_id' => $l->document_id, 'payment_id' => $l->payment_id, 'due_date' => $l->due_date,

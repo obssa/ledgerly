@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Revaluation;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -57,9 +58,12 @@ final class ExchangeGainsController extends Controller
              ORDER BY l.entry_date, e.number, l.line_no
             SQL, [$company->getKey(), $fx, $q['from'], $q['to']]);
 
+        // What each line opens (`source`): the record that made its entry, looked up once for the page, within the company.
+        $numbers = EntryNumbers::for($company->getKey(), array_map(fn ($r) => $r->entry_id, $rows));
         $total = \Brick\Math\BigDecimal::zero();
         foreach ($rows as $r) {
             $total = $total->plus($r->gain);
+            $r->source = EntryNumbers::sourceOf($numbers, (string) $r->entry_id);
         }
 
         return response()->json(['from' => $q['from'], 'to' => $q['to'], 'currency' => $company->base_currency, 'lines' => $rows,

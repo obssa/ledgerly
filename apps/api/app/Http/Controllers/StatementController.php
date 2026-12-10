@@ -11,6 +11,7 @@ use App\Domain\Banking\StatementFormats;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
@@ -442,11 +443,15 @@ final class StatementController extends Controller
             return [];
         }
 
-        return EntryReference::add(DB::table('journal_lines as l')
+        $rows = EntryReference::add(DB::table('journal_lines as l')
             ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
             ->where('l.company_id', $this->current->id())->whereIn('l.id', $ids)
-            ->select(['l.id', 'e.id as entry_id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type', 'e.status']))->get()
-            ->mapWithKeys(fn ($r) => [$r->id => ['id' => $r->entry_id, 'number' => $r->number, 'date' => $r->entry_date, 'memo' => $r->memo,
+            ->select(['l.id', 'e.id as entry_id', 'e.number', 'e.entry_date', 'e.memo', 'e.source_type', 'e.status']))->get();
+        // What the entry opens (`source`): the record that made it, looked up once for the page, within the company.
+        $numbers = EntryNumbers::for($this->current->id(), $rows->pluck('entry_id'));
+
+        return $rows->mapWithKeys(fn ($r) => [$r->id => ['id' => $r->entry_id, 'entry_id' => $r->entry_id, 'number' => $r->number, 'date' => $r->entry_date, 'memo' => $r->memo,
+                'source' => EntryNumbers::sourceOf($numbers, (string) $r->entry_id),
                 'source_type' => $r->source_type, 'status' => $r->status, 'type' => $r->ref_type, 'reference' => $r->ref_number]])->all();
     }
 

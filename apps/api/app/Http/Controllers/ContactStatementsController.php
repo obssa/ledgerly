@@ -148,6 +148,7 @@ final class ContactStatementsController extends Controller
                     'lines' => $open->map(fn (array $d) => ['date' => $d['issue_date'], 'type' => $d['type'], 'reference' => $d['number'],
                         // A manual journal's open item (140) is no document: it names its journal instead.
                         'document_id' => $d['type'] === 'journal' ? null : $d['id'], 'journal_entry_id' => $d['journal_entry_id'] ?? null,
+                        'entry_id' => $d['entry_id'] ?? null, 'source' => $d['source'] ?? null,
                         'due_date' => $d['due_date'], 'days_overdue' => $d['days_late'], 'amount' => $d['amount'], 'total' => $d['base_total'], 'balance' => null])->all()];
             }
             $st = $this->receivables->statement($company->getKey(), $account, $c->getKey(), $currency, $from, $to, $payable);
@@ -157,6 +158,7 @@ final class ContactStatementsController extends Controller
                 'lines' => array_map(fn (array $l) => ['date' => $l['date'], 'type' => $l['type'], 'reference' => $l['reference'] ?? ($l['document_id'] || $l['payment_id'] ? null : $l['journal_no']), 'document_id' => $l['document_id'],
                     // What the line opens: its document, its payment, or the journal entry when it is neither.
                     'payment_id' => $l['payment_id'], 'journal_entry_id' => $l['document_id'] || $l['payment_id'] ? null : $l['entry_id'],
+                    'entry_id' => $l['entry_id'], 'source' => $l['source'],
                     'memo' => $l['memo'], 'due_date' => $l['due_date'], 'charge' => $payable ? $l['credit'] : $l['debit'], 'payment' => $payable ? $l['debit'] : $l['credit'],
                     'amount' => bcsub($payable ? $l['credit'] : $l['debit'], $payable ? $l['debit'] : $l['credit'], 2), 'balance' => $l['balance']], $st['lines'])];
         })->values()->all();
