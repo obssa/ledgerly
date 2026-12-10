@@ -31,7 +31,7 @@ async function Customers({ searchParams }: Pick<PageProps<"/staff">, "searchPara
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-[22px] font-extrabold tracking-tight">Customers</h1>
-        <form action={staffSignOut} className="flex items-center gap-3 text-[13px]"><Link href="/staff/issues" className="font-semibold text-brand">Issue reports</Link><span className="text-muted">{me.name}</span><button type="submit" className="btn">Sign out</button></form>
+        <form action={staffSignOut} className="flex items-center gap-3 text-[13px]"><Link href="/staff/issues" className="font-semibold text-brand">Issue reports</Link><Link href="/staff/authenticator" className="font-semibold text-brand">Lost authenticator</Link><span className="text-muted">{me.name}</span><button type="submit" className="btn">Sign out</button></form>
       </div>
       <form action="/staff" className="mb-4 flex gap-2">
         <input className="field max-w-[320px]" name="search" defaultValue={q} placeholder="Company name" aria-label="Find a company" />
