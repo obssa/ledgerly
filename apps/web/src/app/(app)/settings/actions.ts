@@ -75,6 +75,20 @@ export async function addExchangeRate(_: FormState | undefined, form: FormData):
   return { notice: `Rate saved: 1 ${body.currency} = ${body.rate} on ${await companyDate(body.rate_date)}.` };
 }
 
+/** 146: official exchange rates offered on forms or not ("we type our own"), and which figure of the source. */
+export async function saveOfficialRates(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const off = form.get("source") === "off";
+  const figure = (["weighted_average", "buying", "selling"] as const).find((f) => f === form.get("figure"));
+  try {
+    await ledgerly.saveCompanySettings({ version: text(form, "version") ?? "", rates: { source: off ? "off" : "official", ...(figure ? { figure } : {}) } }, ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: off ? "Saved. Forms use only the rates the company enters." : "Saved. Forms offer the published rate when the company has none of its own for the day." };
+}
+
 export async function saveNumbering(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {

@@ -55,6 +55,14 @@ final readonly class CountryPack
         public array $fiscalYear = [],
         /** Banks and mobile-money wallets of the country, by the names people write: a chart account so named is probably money in one. */
         public array $bankNames = [],
+        /**
+         * Where the country's official exchange rates come from (146): source 'nbe' (the National Bank of Ethiopia, with
+         * the figure offered unless the company chooses another) or 'frankfurter' (the international reference rates;
+         * with a provider, the country's own central bank as Frankfurter carries it, and its name for the screen).
+         *
+         * @var array{source: string, figure?: string, provider?: string, name?: string}
+         */
+        public array $exchangeRates = ['source' => 'frankfurter'],
     ) {
     }
 
@@ -96,6 +104,7 @@ final readonly class CountryPack
             taxIdLabel: $pack['tax_id_label'] ?? 'Tax ID',
             fiscalYear: $pack['fiscal_year'] ?? [],
             bankNames: array_values(array_filter($pack['bank_names'] ?? [], 'is_string')),
+            exchangeRates: array_intersect_key($pack['exchange_rates'] ?? ['source' => 'frankfurter'], array_flip(['source', 'figure', 'provider', 'name'])),
         );
         $instance->validate();
 
@@ -184,6 +193,18 @@ final readonly class CountryPack
             if (! is_numeric($rate['rate']) || $rate['rate'] < 0 || $rate['rate'] >= 1) {
                 throw new InvalidArgumentException("{$this->countryCode}: tax rate {$rate['code']} must be between 0 and 1");
             }
+        }
+
+        $rates = $this->exchangeRates;
+        $known = match ($rates['source'] ?? null) {
+            'nbe' => in_array($rates['figure'] ?? null, ['weighted_average', 'buying', 'selling'], true) && ! isset($rates['provider']) && is_string($rates['name'] ?? null),
+            // A provider is a central bank by its Frankfurter key, and always comes with the name the screen shows.
+            'frankfurter' => ! isset($rates['figure']) && (! isset($rates['provider'])
+                || (is_string($rates['provider']) && preg_match('/^[A-Z]{2,12}$/', $rates['provider']) === 1 && is_string($rates['name'] ?? null) && $rates['name'] !== '')),
+            default => false,
+        };
+        if (! $known) {
+            throw new InvalidArgumentException("{$this->countryCode}: exchange_rates names no known source of official rates");
         }
     }
 

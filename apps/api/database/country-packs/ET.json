@@ -70,6 +70,12 @@
     "legal_basis": "Electronic Invoicing System Administration Directive No. 1142/2026",
     "status": "Directive in force; the Ministry's implementation schedule (Article 29) and technical specification are not yet published. Software must be authorised by the Ministry. Invoices stay queued until Evenbooks is authorised."
   },
+  "exchange_rates": {
+    "source": "nbe",
+    "figure": "weighted_average",
+    "name": "National Bank of Ethiopia",
+    "note": "The National Bank of Ethiopia publishes a buying, a selling and a weighted average (indicative) rate each working day. The weighted average is offered unless the company chooses buying or selling. Which figure the books must use is to be confirmed by the tax adviser."
+  },
   "payment_methods": [
     "bank_transfer",
     "cash",

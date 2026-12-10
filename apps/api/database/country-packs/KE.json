@@ -74,6 +74,11 @@
     "connector": "kenya_etims",
     "status": "Mandatory"
   },
+  "exchange_rates": {
+    "source": "frankfurter",
+    "provider": "CBK",
+    "name": "Central Bank of Kenya"
+  },
   "payment_methods": [
     "bank_transfer",
     "cash",

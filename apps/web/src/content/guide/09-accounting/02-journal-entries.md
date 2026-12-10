@@ -57,7 +57,8 @@ You need to be an accountant, owner or admin.
    (JV-1809-001 is followed by JV-1809-002). Change it if you number journals your own way. If another journal already
    has the number you type, the field says so at once and offers the next free number: click **Use** to take it.
 4. If your company works in more than one currency, choose the **Currency**. In another currency, check the
-   **Exchange rate**: it starts as your company's rate for the date, and you can type the rate you were given.
+   **Exchange rate**: it starts as your company's rate for the date, or the official rate when you entered none, and
+   you can type the rate you were given.
 5. The form opens with eight lines. On each line you use, choose the **Account** and type the amount in **Debit** or
    **Credit** (one or the other, never both). When you choose an account on an empty line, the amount still needed to
    balance is filled in for you.

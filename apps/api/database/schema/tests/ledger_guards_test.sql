@@ -9104,6 +9104,82 @@ SET ROLE ledgerly_web;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', false),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', false) \gset ignore_
 
+-- T190: published exchange rates (146) are public reference data every company reads and no company writes. The
+-- application role has no INSERT, UPDATE or DELETE on the table; rows come only through publish_rate(), outside any
+-- company, one checked rate at a time; the same source, day, pair and figure again corrects the rate; nothing is deleted.
+DO $$
+DECLARE
+  bad record;
+BEGIN
+  BEGIN
+    INSERT INTO published_rates (source, rate_date, base_currency, currency, figure, rate) VALUES ('nbe', '2026-01-05', 'ETB', 'USD', 'weighted_average', 150);
+    RAISE EXCEPTION 'FAIL T190a: the application role wrote a published rate directly';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE published_rates SET rate = 1;
+    RAISE EXCEPTION 'FAIL T190b: the application role changed published rates directly';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM published_rates;
+    RAISE EXCEPTION 'FAIL T190c: the application role deleted published rates';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM publish_rate('nbe', '2026-01-05', 'ETB', 'USD', 'weighted_average', 150.1234);
+    RAISE EXCEPTION 'FAIL T190d: a rate was published inside a company''s context';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  PERFORM set_config('app.company_id', '', true), set_config('app.user_id', '', true);
+  PERFORM publish_rate('nbe', '2026-01-05', 'ETB', 'USD', 'weighted_average', 150.1234);
+  PERFORM publish_rate('nbe', '2026-01-05', 'ETB', 'USD', 'buying', 150.1234);
+  PERFORM publish_rate('nbe', '2026-01-05', 'ETB', 'USD', 'weighted_average', 150.123456);   -- the same key again corrects it
+  PERFORM publish_rate('frankfurter', '2026-01-05', 'USD', 'ETB', 'reference', 150.12);
+  PERFORM publish_rate('frankfurter_nbe', '2026-01-05', 'USD', 'ETB', 'reference', 150.1234);
+  IF (SELECT count(*) FROM published_rates) <> 4 THEN
+    RAISE EXCEPTION 'FAIL T190e: four published rates expected, % found', (SELECT count(*) FROM published_rates);
+  END IF;
+  IF (SELECT rate FROM published_rates WHERE source = 'nbe' AND figure = 'weighted_average') <> 150.123456 THEN
+    RAISE EXCEPTION 'FAIL T190f: the same source, day, pair and figure again did not correct the rate';
+  END IF;
+
+  -- Each of these is refused: an unknown source, a lower-case or equal currency, an unknown figure, a figure or base
+  -- the source does not publish, no rate, a negative one, more than 6 places, a date before 2024 or in the future.
+  FOR bad IN SELECT * FROM (VALUES
+      ('ecb', DATE '2026-01-05', 'USD', 'ETB', 'reference', 150::numeric),
+      ('frankfurter_', DATE '2026-01-05', 'USD', 'ETB', 'reference', 150),
+      ('nbe', DATE '2026-01-05', 'ETB', 'usd', 'buying', 150),
+      ('nbe', DATE '2026-01-05', 'ETB', 'ETB', 'buying', 150),
+      ('nbe', DATE '2026-01-05', 'ETB', 'USD', 'middle', 150),
+      ('nbe', DATE '2026-01-05', 'ETB', 'USD', 'reference', 150),
+      ('nbe', DATE '2026-01-05', 'USD', 'EUR', 'buying', 150),
+      ('frankfurter', DATE '2026-01-05', 'USD', 'ETB', 'buying', 150),
+      ('frankfurter', DATE '2026-01-05', 'EUR', 'ETB', 'reference', 150),
+      ('nbe', DATE '2026-01-05', 'ETB', 'USD', 'buying', NULL),
+      ('nbe', DATE '2026-01-05', 'ETB', 'USD', 'buying', 0),
+      ('nbe', DATE '2026-01-05', 'ETB', 'USD', 'buying', -150),
+      ('nbe', DATE '2026-01-05', 'ETB', 'USD', 'buying', 150.1234567),
+      ('nbe', DATE '2023-12-31', 'ETB', 'USD', 'buying', 150),
+      ('nbe', DATE '2999-01-01', 'ETB', 'USD', 'buying', 150)
+    ) AS t (source, day, base, currency, figure, rate) LOOP
+    BEGIN
+      PERFORM publish_rate(bad.source, bad.day, bad.base, bad.currency, bad.figure, bad.rate);
+      RAISE EXCEPTION 'FAIL T190g: a rate that is not one was published (%, %, %, %, %, %)', bad.source, bad.day, bad.base, bad.currency, bad.figure, bad.rate;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+  IF (SELECT count(*) FROM published_rates) <> 4 THEN
+    RAISE EXCEPTION 'FAIL T190h: a refused rate was kept';
+  END IF;
+
+  -- Inside a company the rates are read, the same for every company.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+  IF (SELECT count(*) FROM published_rates) <> 4 THEN
+    RAISE EXCEPTION 'FAIL T190i: a company does not read the published rates';
+  END IF;
+  RAISE NOTICE 'PASS T190 published rates are read by every company and written only through the checked function, outside any company';
+END $$;
+RESET ROLE;
+DELETE FROM published_rates;
+SET ROLE ledgerly_web;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

@@ -127,4 +127,13 @@ final class CountryPackTest extends TestCase
         $this->assertTrue(count(Currency::all()) > 140);
         $this->assertSame(count(Currency::all()), count(array_unique(Currency::all())));
     }
+
+    public function test_every_pack_names_where_its_official_exchange_rates_come_from(): void
+    {
+        // 146: the National Bank of Ethiopia with its default figure; a central bank Frankfurter carries, by its key and
+        // name; and Frankfurter's blended reference rate for every country without a pack.
+        $this->assertSame(['source' => 'nbe', 'figure' => 'weighted_average', 'name' => 'National Bank of Ethiopia'], CountryPack::load('ET')->exchangeRates);
+        $this->assertSame(['source' => 'frankfurter', 'provider' => 'CBK', 'name' => 'Central Bank of Kenya'], CountryPack::load('KE')->exchangeRates);
+        $this->assertSame(['source' => 'frankfurter'], CountryPack::load('BR')->exchangeRates);
+    }
 }

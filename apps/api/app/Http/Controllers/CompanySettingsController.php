@@ -142,6 +142,11 @@ final class CompanySettingsController extends Controller
             'date_format' => ['sometimes', 'required', Rule::in(\App\Support\DateFormat::FORMATS)],
             // 110: The default "Amounts are" for new sales and purchase documents.
             'amounts_are' => ['sometimes', 'required', Rule::in(['exclusive', 'inclusive', 'out_of_scope'])],
+            // 146: official exchange rates offered on forms or not ("we type our own"), and which of the figures the
+            // source publishes (buying, selling or weighted average, where it publishes more than one).
+            'rates' => ['sometimes', 'array:source,figure'],
+            'rates.source' => ['sometimes', 'required', Rule::in(['official', 'off'])],
+            'rates.figure' => ['sometimes', 'required', Rule::in(\App\Domain\Rates\PublishedRates::figuresFor($company))],
             // 111: Customize, Sales and Purchase form content.
             ...\App\Domain\Sales\FormContent::rules(),
             // How invoices look on paper and as PDF files: an accent colour, how to pay, a footer line.
@@ -149,7 +154,7 @@ final class CompanySettingsController extends Controller
             'invoice_template.accent' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'invoice_template.payment_details' => ['nullable', 'string', 'max:600'],
             'invoice_template.footer' => ['nullable', 'string', 'max:300'],
-        ], ['invoice_template.accent.regex' => 'A colour such as #0C7C59.', 'tin.required' => "Enter the company's {$pack->taxIdLabel}.",
+        ], ['invoice_template.accent.regex' => 'A colour such as #0C7C59.', 'rates.figure.in' => 'The source of this company\'s official rates does not publish that figure.', 'tin.required' => "Enter the company's {$pack->taxIdLabel}.",
             'phone.required' => "Enter the company's phone number."]);
 
         if ($data['version'] !== $this->version($company)) {
@@ -209,6 +214,12 @@ final class CompanySettingsController extends Controller
         if (array_key_exists('amounts_are', $data)) {
             $company->settings = [...($company->settings ?? []), 'amounts_are' => (string) $data['amounts_are']];
             unset($data['amounts_are']);
+        }
+        if (array_key_exists('rates', $data)) {
+            // Only what the company chose is kept; the rest follows its country (PublishedRates::settingsOf).
+            $chosen = array_filter([...\App\Domain\Rates\PublishedRates::settingsOf($company), ...$data['rates']], fn ($v) => $v !== null);
+            $company->settings = [...($company->settings ?? []), 'rates' => $chosen];
+            unset($data['rates']);
         }
         if (array_key_exists('authenticator', $data)) {
             $company->settings = [...($company->settings ?? []), 'authenticator' => (string) $data['authenticator']];
@@ -371,6 +382,7 @@ final class CompanySettingsController extends Controller
         $fields['authenticator'] = \App\Domain\Identity\AuthenticatorPolicy::forCompany($company);
         $fields['date_format'] = \App\Support\DateFormat::of($company);
         $fields['amounts_are'] = (string) ($company->settings['amounts_are'] ?? 'exclusive');
+        $fields['rates'] = \App\Domain\Rates\PublishedRates::settingsOf($company);
         $fields['form_content'] = \App\Domain\Sales\FormContent::of($company);
         $fields['late_interest'] = \App\Domain\Sales\LateInterest::settingsOf($company);
         $fields['invoice_template'] = self::template($company->settings['invoice_template'] ?? []);

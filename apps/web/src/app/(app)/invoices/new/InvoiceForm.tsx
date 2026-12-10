@@ -20,6 +20,8 @@ import { createExpense } from "../../expenses/actions";
 import { createSalesReceipt } from "../../sales-receipts/actions";
 import { createInvoice } from "../actions";
 import { rateFor } from "../../exchange-rate-actions";
+import { isOfficial, rateOrigin, type FoundRate } from "@/lib/rateHint";
+import { useDates } from "@/components/DatePrefs";
 import { saveQuote } from "../../quotes/actions";
 import { savePurchaseOrder } from "../../purchase-orders/actions";
 import { saveRequisition } from "../../purchase-requisitions/actions";
@@ -207,7 +209,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const foreign = currency !== options.baseCurrency;
   const [rate, setRate] = useState(draft && draft.currency !== options.baseCurrency ? draft.fx_rate ?? "" : "");
   const [rateTyped, setRateTyped] = useState(Boolean(draft && draft.currency !== options.baseCurrency));
-  const [rateFound, setRateFound] = useState<{ key: string; rate: string | null; rate_date: string | null } | null>(null);
+  const [rateFound, setRateFound] = useState<({ key: string } & FoundRate) | null>(null);
+  const { date: written } = useDates();
   // Amounts are (110): the document's own, else the company's default. Out of scope of tax: no tax at all.
   const [mode, setMode] = useState<TaxMode>(draft ? draft.tax_mode ?? (draft.prices_include_tax ? "inclusive" : "exclusive") : options.amountsAre ?? "exclusive");
   const inclusive = mode === "inclusive";
@@ -773,10 +776,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                   {rateTyped
                     ? "Your rate for this document. Product prices are converted at it."
                     : rateFound?.key === rateKey && rateFound.rate
-                      ? `The company's rate of ${rateFound.rate_date}. Product prices in ${options.baseCurrency} are converted at it.`
+                      ? `${rateOrigin(rateFound, (iso) => written(iso))}${isOfficial(rateFound) ? " Type another to use your own." : ""} Product prices in ${options.baseCurrency} are converted at it.`
                       : rateFound?.key === rateKey
                         ? `No ${currency} rate for this date or the week before: enter one, or add it under Currencies.`
-                        : `The company's rate for the date. Product prices in ${options.baseCurrency} are converted at it.`}
+                        : `The rate for the date. Product prices in ${options.baseCurrency} are converted at it.`}
                 </p>
               </div>
             )}

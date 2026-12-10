@@ -281,6 +281,8 @@ final class TenantIsolationTest extends TestCase
             $table === 'user_email_tokens' => $db->table('user_email_tokens')->where('user_id', $this->b['user'])->count(),
             $table === 'companies' => $db->table('companies')->where('id', $this->b['company'])->count(),
             $table === 'organisations' => $db->table('organisations')->where('id', $this->b['organisation'])->count(),
+            // 146: public reference data (the rates their sources publish), the same for every company: no row is company B's.
+            $table === 'published_rates' => 0,
             $hasCompany => $db->table($table)->where('company_id', $this->b['company'])->count(),
             default => $this->fail("{$table} has row-level security but no company_id: teach TenantIsolationTest how to find company B's rows."),
         };

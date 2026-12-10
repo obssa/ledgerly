@@ -121,7 +121,8 @@ final class CurrencyTest extends TestCase
         $this->rate('2026-11-20', '136.25')->assertCreated();
         $for = fn (string $q) => $this->getJson("/api/v1/exchange-rates/for-date?{$q}", $this->h)->assertOk();
 
-        $for('currency=USD&date=2026-11-22')->assertExactJson(['currency' => 'USD', 'rate' => '136.250000', 'rate_date' => '2026-11-20']);
+        $for('currency=USD&date=2026-11-22')->assertExactJson(['currency' => 'USD', 'rate' => '136.250000', 'rate_date' => '2026-11-20',
+            'origin' => 'company', 'source_label' => null, 'reference' => false]);
         $for('currency=USD&date=2026-11-05')->assertJsonPath('rate', '134.523333')->assertJsonPath('rate_date', '2026-11-02');
         // Older than a week: none, so the form asks for one (as saving would).
         $for('currency=USD&date=2026-11-15')->assertJsonPath('rate', null);
