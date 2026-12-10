@@ -361,7 +361,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/expenses' => 'expenses.view',
         'POST api/v1/expenses' => 'expenses.create',
         'GET api/v1/expenses/{expense}' => 'expenses.view',
-        'PUT api/v1/expenses/{expense}' => 'expenses.create',   // the fixture's is posted: refused in words (422) once allowed
+        'PUT api/v1/expenses/{expense}' => 'transactions.edit',   // the fixture's is posted: edited in place, as here; a draft asks for expenses.create
         'POST api/v1/expenses/{expense}/post' => 'expenses.create',
         'GET api/v1/expenses/{expense}/history' => 'expenses.view',
         'POST api/v1/expenses/{expense}/void' => 'transactions.edit',

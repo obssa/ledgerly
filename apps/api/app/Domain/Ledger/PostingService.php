@@ -91,9 +91,7 @@ final class PostingService
         $this->assertForeignAmounts($draft);
         // A reconciled period is locked per account (028): the database refuses it too; this says it plainly.
         $accountIds = array_values(array_unique(array_map(fn (JournalLineDraft $l) => $l->accountId, $draft->lines())));
-        $reconciled = DB::table('reconciliations as r')->join('accounts as a', 'a.id', '=', 'r.account_id')
-            ->where(['r.company_id' => $draft->companyId, 'r.status' => 'completed'])->whereIn('r.account_id', $accountIds)
-            ->where('r.statement_date', '>=', $date)->orderByDesc('r.statement_date')->first(['a.code', 'a.name', 'r.statement_date']);
+        $reconciled = $this->reconciledThrough($draft->companyId, $accountIds, $date);
         if ($reconciled !== null) {
             throw new LedgerException("{$reconciled->code} {$reconciled->name} is reconciled through {$reconciled->statement_date}: date the entry after that, or undo the reconciliation.");
         }
@@ -259,6 +257,41 @@ final class PostingService
                 (string) $entry->getKey(), $mirror['id'], $written['open_items'],
             );
         });
+    }
+
+    /**
+     * Why replace() would refuse this entry on account of the bank's statement, in words for a screen that offers the
+     * edit; null when the statement does not stop it. The same checks replace() makes (the entry in a completed
+     * reconciliation or matched to a statement line, one of its accounts reconciled through its date), read only: the
+     * edit itself still passes through replace(), which checks again.
+     */
+    public function statementBlock(string $entryId): ?string
+    {
+        $entry = JournalEntry::query()->with('lines')->find($entryId);
+        if ($entry === null || $entry->status !== 'posted') {
+            return null;
+        }
+        try {
+            $this->assertNotOnStatement($entry, EntryNumbers::labelOf((string) $entry->company_id, (string) $entry->getKey(), $entry->number));
+        } catch (LedgerException $e) {
+            return $e->getMessage();
+        }
+        $reconciled = $this->reconciledThrough((string) $entry->company_id, $entry->lines->pluck('account_id')->unique()->values()->all(), substr((string) $entry->entry_date, 0, 10));
+
+        return $reconciled === null ? null : "{$reconciled->code} {$reconciled->name} is reconciled through {$reconciled->statement_date}: undo the reconciliation first.";
+    }
+
+    /**
+     * The latest completed reconciliation of any of these accounts that reaches $date (028): the account's code and name
+     * and the statement date; null when none does.
+     *
+     * @param  list<string>  $accountIds
+     */
+    private function reconciledThrough(string $companyId, array $accountIds, string $date): ?object
+    {
+        return DB::table('reconciliations as r')->join('accounts as a', 'a.id', '=', 'r.account_id')
+            ->where(['r.company_id' => $companyId, 'r.status' => 'completed'])->whereIn('r.account_id', $accountIds)
+            ->where('r.statement_date', '>=', $date)->orderByDesc('r.statement_date')->first(['a.code', 'a.name', 'r.statement_date']);
     }
 
     /**
