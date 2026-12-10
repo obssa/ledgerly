@@ -26,6 +26,7 @@ use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\FinancialStatementController;
 use App\Http\Controllers\FixedAssetController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffIssueController;
 use App\Http\Controllers\IssueReportController;
@@ -139,6 +140,9 @@ Route::prefix('v1')->group(function () {
             Route::get('issues/{report}', [StaffIssueController::class, 'show']);
             Route::get('issues/{report}/files/{file}', [StaffIssueController::class, 'file']);
             Route::post('issues/{report}', [StaffIssueController::class, 'update']);
+            // A lost authenticator, reset after checking who the person is (145, S8d): at most ten requests a minute.
+            Route::post('accounts/find', [StaffAccountController::class, 'find'])->middleware('throttle:auth');
+            Route::post('accounts/reset-authenticator', [StaffAccountController::class, 'resetAuthenticator'])->middleware('throttle:auth');
         });
     });
     // A quote seen and answered by the customer through its emailed link (065): no account, the token's hash checked.
