@@ -18,6 +18,7 @@ Schedule::command('ledgerly:remind-scheduled-payments')->hourly();
 Schedule::command('ledgerly:subscriptions-tick')->dailyAt('01:00');
 Schedule::command('ledgerly:send-tax-reminders')->dailyAt('05:00');
 Schedule::command('ledgerly:expire-quotes')->dailyAt('00:30');
+Schedule::command('ledgerly:import-rates')->hourlyAt(20)->withoutOverlapping();
 
 /*
 | Posts recurring journals that have come due (App\Domain\Ledger\RecurringJournals), each in its own company's
@@ -435,6 +436,40 @@ Artisan::command('ledgerly:demo-setup', function (\App\Domain\Identity\DemoSetup
 
     return 0;
 })->purpose('Set up the demo company and its shared sign-in accounts (DEMO_LOGINS=true)');
+
+/*
+| Official exchange rates (146, App\Domain\Rates\RateImport): every hour, the day's rates of the National Bank of
+| Ethiopia and of the international reference source, until they are in, and a few days missed. Runs as the application
+| outside any company: a request carries a date and nothing of a company, and rates are kept only through
+| publish_rate(). Off with RATES_IMPORT=false. By hand, for a day held back or missed:
+|   php artisan ledgerly:import-rates --date=2026-12-09 --source=nbe --force
+*/
+Artisan::command('ledgerly:import-rates {--date= : one day (Y-m-d) instead of the days that are due}
+        {--source= : one source only (nbe, frankfurter, frankfurter_cbk, ...)}
+        {--force : keep rates that moved more than the guard allows (after checking them)}', function (\App\Domain\Rates\RateImport $import) {
+    if (! config('rates.import')) {
+        $this->info('The import of official rates is off (RATES_IMPORT): nothing is fetched.');
+
+        return 0;
+    }
+    $date = $this->option('date');
+    if ($date !== null && (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1 || $date < '2024-01-01' || $date > now('UTC')->addDay()->format('Y-m-d'))) {
+        $this->error('--date is a day as 2026-12-09, from 2024 on and not in the future.');
+
+        return 1;
+    }
+    $source = $this->option('source');
+    if ($source !== null && ! array_key_exists($source, $import->sources())) {
+        $this->error('--source is one of: ' . implode(', ', array_keys($import->sources())) . '.');
+
+        return 1;
+    }
+    foreach ($import->run($date, $source, (bool) $this->option('force')) as $r) {
+        $this->line("{$r['source']} {$r['date']}: {$r['status']}, {$r['rows']} rates" . ($r['held'] > 0 ? ", {$r['held']} held back" : ''));
+    }
+
+    return 0;
+})->purpose('Fetch the official exchange rates of the day (National Bank of Ethiopia, Frankfurter)');
 
 /*
 | Quotes sent and unanswered past their valid-until date expire (056), each in its own company's context and checked

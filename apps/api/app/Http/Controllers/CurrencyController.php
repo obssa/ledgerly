@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\ExchangeRates;
+use App\Domain\Rates\PublishedRates;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Brick\Math\BigDecimal;
 use Illuminate\Http\JsonResponse;
@@ -18,12 +19,13 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Module 1, currencies: the foreign currencies a company works in (turned on and off by an owner or admin) and their
- * exchange rates, entered by an accountant. Rates are corrected, never deleted; every change is audited. A feed
- * from the central bank can write the same table later (source 'central_bank').
+ * exchange rates, entered by an accountant. Rates are corrected, never deleted; every change is audited. Official
+ * rates (146) are not written here: they are read from the shared published_rates and offered when the company has
+ * no rate of its own for the day (ExchangeRates, PublishedRates).
  */
 final class CurrencyController extends Controller
 {
-    public function __construct(private readonly AuditLogger $audit, private readonly ExchangeRates $rates)
+    public function __construct(private readonly AuditLogger $audit, private readonly ExchangeRates $rates, private readonly PublishedRates $published)
     {
     }
 
@@ -52,9 +54,22 @@ final class CurrencyController extends Controller
                 'accounts' => collect($accounts[$c->currency] ?? [])->map(fn ($a) => ['id' => $a->id, 'code' => $a->code, 'name' => $a->name])->values(),
             ]);
 
+        // 146: where official rates come from for this company, its choice, and today's official rate of each currency
+        // in use (read only; shown beside the company's own).
+        $today = $current->today();
+        $from = (new \DateTimeImmutable($today))->modify('-' . ExchangeRates::MAX_AGE_DAYS . ' days')->format('Y-m-d');
+        $official = [];
+        foreach ($currencies as $c) {
+            $found = $c['is_enabled'] ? $this->published->official($company, $c['currency'], $from, $today) : null;
+            if ($found !== null) {
+                $official[$c['currency']] = array_diff_key($found, ['source' => true]);
+            }
+        }
+
         return response()->json(['base_currency' => $company->base_currency, 'data' => $currencies->values(),
             // A rate older than this is not used for a new document (ExchangeRates::MAX_AGE_DAYS).
-            'rate_max_age_days' => \App\Domain\Ledger\ExchangeRates::MAX_AGE_DAYS]);
+            'rate_max_age_days' => \App\Domain\Ledger\ExchangeRates::MAX_AGE_DAYS,
+            'official' => [...PublishedRates::describe($company), 'rates' => (object) $official]]);
     }
 
     /** Turns a foreign currency on or off. Off keeps its rates and documents; it only stops new documents using it. */
@@ -105,9 +120,11 @@ final class CurrencyController extends Controller
     }
 
     /**
-     * The rate a new document in this currency dated this day takes when none is typed (ExchangeRates::on): the newest
-     * rate on that day or up to a week before. The forms show it as "1 USD = … ETB". The base
-     * currency is 1; a currency the company does not work in, or one with no recent rate, gives null.
+     * The rate a new document in this currency dated this day takes when none is typed (ExchangeRates::on): the
+     * company's own rate of that day, else the official rate of the day or up to a week before, else the company's
+     * newest of that week. The forms show it as "1 USD = … ETB" with whose it is (origin: company or official), its
+     * day and, for an official one, its source in words; the person may type another. The base currency is 1; a
+     * currency the company does not work in, or one with no recent rate, gives null.
      */
     public function rateFor(Request $request, CurrentCompany $current): JsonResponse
     {
@@ -119,11 +136,12 @@ final class CurrencyController extends Controller
         ]);
         $company = $current->get();
         if ($data['currency'] === $company->base_currency) {
-            return response()->json(['currency' => $data['currency'], 'rate' => '1', 'rate_date' => $data['date']]);
+            return response()->json(['currency' => $data['currency'], 'rate' => '1', 'rate_date' => $data['date'], 'origin' => 'company', 'source_label' => null, 'reference' => false]);
         }
-        $rate = $this->rates->isEnabled($company->getKey(), $data['currency']) ? $this->rates->on($company->getKey(), $data['currency'], $data['date']) : null;
+        $rate = $this->rates->isEnabled($company->getKey(), $data['currency']) ? $this->rates->on($company->getKey(), $data['currency'], $data['date'], $company) : null;
 
-        return response()->json(['currency' => $data['currency'], 'rate' => $rate['rate'] ?? null, 'rate_date' => $rate['rate_date'] ?? null]);
+        return response()->json(['currency' => $data['currency'], 'rate' => $rate['rate'] ?? null, 'rate_date' => $rate['rate_date'] ?? null,
+            'origin' => $rate['origin'] ?? null, 'source_label' => $rate['source_label'] ?? null, 'reference' => $rate['reference'] ?? false]);
     }
 
     /** Records the rate of one day; a second entry for the same day corrects it, with the old value in the audit log. */

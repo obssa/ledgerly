@@ -35,7 +35,11 @@ final class Revaluation
      * currency with no rate in the week listed with no rate instead of refused.
      *
      * @param array<string, string> $given closing rates entered for the run (base per unit), by currency
-     * @return array{as_of: string, rates: array<string, ?string>, lines: list<array<string, mixed>>, net: string}
+     * A closing rate not entered for the run is the one a document of that day would take (ExchangeRates::on): the
+     * company's own, else the official one its source published; rate_sources says which for each currency (whose it
+     * is, its day and, for an official one, its source in words), and null for a rate entered for the run.
+     *
+     * @return array{as_of: string, rates: array<string, ?string>, rate_sources: array<string, ?array<string, mixed>>, lines: list<array<string, mixed>>, net: string}
      */
     public function preview(Company $company, string $asOf, array $given = [], bool $report = false): array
     {
@@ -97,9 +101,11 @@ final class Revaluation
         }
 
         $rates = [];
+        $sources = [];
         foreach (array_unique(array_column($items, 'currency')) as $currency) {
-            $found = isset($given[$currency]) ? null : $this->rates->on($id, $currency, $asOf);
+            $found = isset($given[$currency]) ? null : $this->rates->on($id, $currency, $asOf, $company);
             $rate = $given[$currency] ?? ($found['rate'] ?? null);
+            $sources[$currency] = $found === null ? null : array_diff_key($found, ['rate' => true]);
             if ($rate === null || $rate === '') {
                 if ($report) {
                     $rates[$currency] = null;   // listed, not guessed
@@ -129,7 +135,7 @@ final class Revaluation
                 'difference' => $difference->toDecimalString()];
         }
 
-        return ['as_of' => $asOf, 'rates' => $rates, 'lines' => $lines, 'net' => $net->toDecimalString()];
+        return ['as_of' => $asOf, 'rates' => $rates, 'rate_sources' => $sources, 'lines' => $lines, 'net' => $net->toDecimalString()];
     }
 
     /** Post the revaluation dated $asOf and its reversal the next day, and keep the run (034). */
