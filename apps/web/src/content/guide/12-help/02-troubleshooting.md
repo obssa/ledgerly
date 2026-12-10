@@ -26,6 +26,7 @@ wants you to know something. Two common warnings:
 | --- | --- |
 | "Wrong email, password or code." | One of the three is wrong. Check the email address, and that the code is the current one in your authenticator app. |
 | "Too many wrong codes. Try again in 15 minutes." | Wait 15 minutes, then try again with a fresh code. |
+| You lost the phone with your authenticator app | Type one of your recovery codes instead of the code. None left? Write to support through **Help and support**: after checking who you are, support resets the app and you set it up again. See [Sign-in security](guide:getting-started/sign-in-security#lost-your-phone). |
 | "Confirm your email address first: we sent you a link when you signed up." | Open the link in the confirmation email. Check your spam folder. |
 | "This invitation link is not valid any more. Ask for a new one." | Ask the person who invited you to resend the invitation from **Settings › Team**. |
 | "Your session is ending" | You have been inactive for nearly an hour, or signed in nearly 12 hours ago. Click **Stay signed in**. Unsaved forms are kept if you are signed out. |

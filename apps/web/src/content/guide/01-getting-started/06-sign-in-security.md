@@ -49,7 +49,8 @@ You need an authenticator app on your phone. Most phones offer several free ones
 
 > [!WARNING]
 > The recovery codes are shown only once. Each one signs you in once if you lose your phone. Keep them somewhere safe
-> and away from your phone; without the app or a recovery code you cannot sign in.
+> and away from your phone; without the app or a recovery code you cannot sign in until support has checked who you
+> are and reset the app (see [Lost your phone](#lost-your-phone)).
 
 ## Get new recovery codes
 
@@ -71,11 +72,35 @@ From now on, after your email and password, the **Enter your code** page asks fo
 for Evenbooks. The code changes every 30 seconds; type the one showing now and click **Sign in**.
 
 If you have lost your phone, type one of your recovery codes in the same box. Each recovery code works only once.
-Lost your recovery codes too? Click **Get help** on the same page (see
-[Troubleshooting](guide:help/troubleshooting#still-stuck)).
+Lost your recovery codes too? See [Lost your phone](#lost-your-phone).
 
 If you wait too long on this page, it says **This sign-in has expired**. Click **Back to sign in** and enter your
 password again.
+
+## Lost your phone
+
+If the phone with your authenticator app is lost, stolen or replaced, you can still get back in.
+
+1. **Use a recovery code.** On the **Enter your code** page, type one of your ten recovery codes instead of the
+   six-digit code. Each works once. Once you are in, open **Sign-in security**, turn the app off or set it up on your
+   new phone, and get new recovery codes.
+2. **No recovery code left? Write to support.** On the **Enter your code** page click **Get help**, or open
+   **Help and support**: you can open it without signing in. Say that you lost your authenticator app and have no
+   recovery codes.
+3. **Support checks who you are.** Expect questions, or a call back on a number already on record. Support never asks
+   for your password or for a code.
+4. **Support resets your authenticator app.** Your old app and any recovery codes stop working, and you are signed out
+   on every device. You get an email saying that the sign-in code for your account was reset by support, and when.
+5. **Sign in with your password and set the app up again.** If a company requires an authenticator app for your role,
+   Evenbooks takes you straight to this page with **One more step**. Follow
+   [Set up an authenticator app](#set-up-an-authenticator-app) and save your new recovery codes.
+
+Your password, your role and your company's books are not changed by a reset. Owners and admins see in the company's
+audit log that support reset a member's authenticator app.
+
+> [!IMPORTANT]
+> Got the email but did not ask for a reset? Change your password straight away (see
+> [Change your password](#change-your-password)) and tell support through **Help and support**.
 
 ## Turn the authenticator app off
 
