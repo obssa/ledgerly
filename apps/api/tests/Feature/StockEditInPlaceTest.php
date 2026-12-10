@@ -221,6 +221,56 @@ final class StockEditInPlaceTest extends TestCase
             $row['closing_qty'], $row['closing_value']]);
     }
 
+    public function test_an_edited_credit_note_takes_its_goods_back_once_and_shows_one_move(): void
+    {
+        // 5 sold, 2 back on a credit note: 17 on hand worth 850.00.
+        $sold = $this->invoice('5');
+        $body = fn (string $qty) => ['contact_id' => $this->c['contact'], 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'warehouse_id' => $this->c['store'],
+            'notes' => 'Bags came back', 'restock' => true,
+            'lines' => [['description' => 'Roasted coffee', 'quantity' => $qty, 'unit_price' => '1150', 'account_id' => $this->c['sales'], 'item_id' => $this->c['stock_item']]]];
+        $credit = $this->postJson("/api/v1/invoices/{$sold}/credit-notes", $body('2'), $this->h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/invoices/{$credit}/approve", [], $this->h)->assertOk();
+        $this->assertSame(['17.00', '850.00'], $this->onHand());
+        // Approving applied the credit to its invoice, and a credit note that is applied is not edited: it is un-applied first.
+        $applied = $this->owner()->table('credit_applications')->where(['credit_note_id' => $credit, 'invoice_id' => $sold])->sole();
+        $this->postJson('/api/v1/open-items/unapply', ['kind' => 'credit_application', 'id' => $applied->id], $this->h)->assertOk();
+        $edit = function (string $qty) use ($credit, $body): void {
+            $version = $this->getJson("/api/v1/invoices/{$credit}", $this->h)->assertOk()->json('lock_version');
+            $this->putJson("/api/v1/invoices/{$credit}", ['reason' => "{$qty} bags came back, not what was written", 'lock_version' => $version, ...$body($qty)], $this->h)->assertOk();
+        };
+
+        // It was 3, not 2. The 2 go out again and 3 come in: 18 on hand, not 20 (the 2 were never taken back before).
+        $edit('3');
+        $this->assertSame(['18.00', '900.00'], $this->onHand());
+        $this->assertSame('900.00', $this->inventoryAccount(), 'the inventory account equals the stock on hand');
+        $moves = $this->moves($credit);
+        $this->assertSame(['sale_return', 'sale', 'sale_return'], $moves->pluck('kind')->all());
+        $this->assertSame((string) $moves[0]->id, (string) $moves[1]->undoes_id, 'the move that takes the first back names it');
+        $this->assertNull($moves[2]->undoes_id);
+
+        // Edited again, to 1: only the 3 that stand are taken back.
+        $edit('1');
+        $this->assertSame(['16.00', '800.00'], $this->onHand());
+        $this->assertSame(['sale_return', 'sale', 'sale_return', 'sale', 'sale_return'], $this->moves($credit)->pluck('kind')->all());
+
+        // The card: the credit note's goods once, as they stand.
+        $card = $this->card();
+        $this->assertSame([['sale_return', '1.00', '0.00']], $this->linesOf($card, $credit)->map(fn ($l) => [$l['kind'], $l['qty_in'], $l['qty_out']])->all());
+        $this->assertCardAgrees($card);
+
+        // Voided: the 1 that stands goes out again, and that is shown. All 5 sold can then come back on another note.
+        $this->postJson("/api/v1/invoices/{$credit}/void", ['reason' => 'The bags were not ours'], $this->h)->assertOk();
+        $this->assertSame(['15.00', '750.00'], $this->onHand());
+        $this->assertSame('750.00', $this->inventoryAccount(), 'the inventory account equals the stock on hand');
+        $voided = $this->moves($credit)->last();
+        $this->assertSame(['sale', '-1.00', null], [$voided->kind, number_format((float) $voided->quantity, 2, '.', ''), $voided->undoes_id]);
+        $this->assertCardAgrees($this->card());
+        $all = $this->postJson("/api/v1/invoices/{$sold}/credit-notes", $body('5'), $this->h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/invoices/{$all}/approve", [], $this->h)->assertOk();
+        $this->assertSame(['20.00', '1000.00'], $this->onHand());
+        $this->assertSame([], $this->owner()->select('select * from ledger_verify(?)', [$this->c['company']]));
+    }
+
     public function test_a_void_after_an_edit_takes_back_the_goods_as_edited_and_no_more(): void
     {
         // 5 sold, edited to 8, then voided: the 8 come back, not the 5 and the 8.

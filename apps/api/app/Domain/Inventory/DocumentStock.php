@@ -375,15 +375,15 @@ final class DocumentStock
         $moves = DB::table('stock_moves')->where(['company_id' => $company->getKey(), 'document_id' => $doc->getKey()])
             ->whereIn('kind', match ($doc->type) { 'credit_note' => ['sale_return'], 'vendor_credit' => ['purchase_return'], default => ['sale', 'purchase', 'price_adjustment'] })
             ->orderBy('seq')->get();
-        if ($editing || ! in_array($doc->type, ['credit_note', 'vendor_credit'], true)) {
-            // A posted document edited before: only the moves of its latest posting are undone (the earlier ones were
-            // undone by the edit before, whose own moves end with a return). That holds for a void after an edit as for
-            // another edit: without it the void took back every version's goods, not the standing one's. (A credit
-            // note's own moves are returns, so for those the rule is applied on an edit only, as it always was.)
-            $undone = DB::table('stock_moves')->where(['company_id' => $company->getKey(), 'document_id' => $doc->getKey()])
-                ->whereIn('kind', ['sale_return', 'purchase_return'])->max('seq');
-            $moves = $undone === null ? $moves : $moves->where('seq', '>', $undone)->values();
-        }
+        // A posted document edited before: only the moves of its latest posting are undone. The earlier ones were undone
+        // by the edit before, whose own moves end with the move that takes them back: goods sold come back and goods
+        // bought go out, and for a credit note or supplier credit the other way round (its own moves are the returns,
+        // so what takes them back is a sale or a purchase naming it). Without this a void or another edit took back
+        // every version's goods, and an edited credit note took back none and brought its goods in twice.
+        $undone = DB::table('stock_moves')->where(['company_id' => $company->getKey(), 'document_id' => $doc->getKey()])
+            ->whereIn('kind', match ($doc->type) { 'credit_note' => ['sale'], 'vendor_credit' => ['purchase'], default => ['sale_return', 'purchase_return'] })
+            ->max('seq');
+        $moves = $undone === null ? $moves : $moves->where('seq', '>', $undone)->values();
         if ($moves->isEmpty()) {
             return;
         }
@@ -391,8 +391,9 @@ final class DocumentStock
         $difference = Money::zero($base);
         $why = ($editing ? 'Edit of ' : 'Void of ') . $doc->number;
         foreach ($moves as $m) {
-            // 143: an edit's taking back of goods sold on an invoice or bought on a bill names the move it takes back.
-            $undoes = $editing && (($doc->type === 'invoice' && $m->kind === 'sale') || ($doc->type === 'bill' && $m->kind === 'purchase')) ? (string) $m->id : null;
+            // 143, 144: an edit's taking back of goods sold on an invoice, bought on a bill or returned on a credit note names the move it takes back.
+            $undoes = $editing && (($doc->type === 'invoice' && $m->kind === 'sale') || ($doc->type === 'bill' && $m->kind === 'purchase')
+                || ($doc->type === 'credit_note' && $m->kind === 'sale_return')) ? (string) $m->id : null;   // 144: a credit note's goods too
             if ($m->kind === 'price_adjustment') {
                 // 069: the price difference comes off the goods again, when they are still there to take it.
                 $back = Money::of((string) $m->amount, $base)->negated();
