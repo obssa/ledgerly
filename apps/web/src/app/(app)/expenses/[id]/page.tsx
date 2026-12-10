@@ -7,29 +7,42 @@ import { TransactionJournal } from "@/components/TransactionJournal";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidExpense } from "./VoidExpense";
 import { PostExpense } from "./PostExpense";
+import { FixExpense } from "./FixExpense";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Expense" };
 
-/** One expense: who was paid, from which account, the lines and totals. A draft (E1) offers Edit, Post and Void. */
+/**
+ * One expense: who was paid, from which account, the lines and totals. A draft (E1) offers Edit, Post and Void. A
+ * posted one offers Edit (in place, with a reason: it keeps its number, and the version before stays in its History)
+ * beside Void.
+ */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
-  const [{ id }, { attachment }] = await Promise.all([params, searchParams]);
+  const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
   const expense = await getExpense(id);
   if (!expense) notFound();
   const books = await getDocumentBooks(expense);
   const voided = expense.status === "void";
   const draft = expense.status === "draft";
+  const posted = !voided && !draft;
+  const editHref = `/expenses/${encodeURIComponent(expense.id)}/edit`;
 
   return (
     <>
       <PageTitle
         crumbs={<>Expense</>}
         title={<>Expense <span className="num">{expense.number}</span> {voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}</>}
-        actions={draft && expense.can?.edit ? <Link href={`/expenses/${encodeURIComponent(expense.id)}/edit`} className="btn">Edit draft</Link> : undefined}
+        actions={draft && expense.can?.edit ? <Link href={editHref} className="btn">Edit draft</Link>
+          : posted && expense.can?.correct ? <Link href={editHref} className="btn">Edit</Link> : undefined}
       />
       <RecordStamp kind="expense" id={id} />
+      {corrected === "1" && (
+        <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
+          Changes saved. The history below shows what changed, and the version before.
+        </p>
+      )}
       {draft && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
           A draft: nothing is in the books yet. Post it when it is ready, or edit it first.
@@ -73,6 +86,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           {draft && expense.can?.post && <PostExpense id={expense.id} />}
+          {posted && <FixExpense id={expense.id} canCorrect={Boolean(expense.can?.correct)} blocked={expense.correct_blocked} canVoid={Boolean(expense.can?.void)} />}
           {!voided && expense.can?.void && <VoidExpense id={expense.id} draft={draft} />}
           <AttachmentsPanel kind="expense" documentId={expense.id} flag={typeof attachment === "string" ? attachment : undefined} />
           <TagsPanel kind="expense" id={expense.id} />

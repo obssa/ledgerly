@@ -20,7 +20,7 @@ opens the next year.
 | What | Who | How it is booked |
 | --- | --- | --- |
 | Post anything new dated in it (an invoice, a payment, a journal, depreciation) | No one | Refused |
-| Edit a posted invoice, credit note or bill dated in it | Owner or admin, with a reason | In the closed period: the lock is lifted for the edit and set again, both in the audit log. The closed figures change |
+| Edit a posted invoice, credit note, bill or expense dated in it | Owner or admin, with a reason | In the closed period: the lock is lifted for the edit and set again, both in the audit log. The closed figures change |
 | Void a posted document dated in it (an invoice, credit note, bill, expense, cash sale, goods received note or delivery note) | Owner or admin, with a reason | The reversal is dated the first open day, so the closed figures stay as they were |
 | Reverse a payment or a manual journal dated in it | Whoever may reverse it | On a date after the lock date |
 

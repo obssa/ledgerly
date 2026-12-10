@@ -1253,8 +1253,10 @@ export interface Expense extends Bill {
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
-  /** A draft is changed and posted by whoever may record expenses. */
-  can?: { void: boolean; edit?: boolean; post?: boolean };
+  /** Why a posted expense cannot be edited in place (matched to a bank statement line, reconciled…); null when it can. */
+  correct_blocked?: string | null;
+  /** edit and post: a draft, by whoever may record expenses (E1). correct: a posted expense edited in place, with a reason; it keeps its number. */
+  can?: { void: boolean; edit?: boolean; post?: boolean; correct?: boolean };
 }
 
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
@@ -2539,7 +2541,7 @@ export const ledgerly = {
   expenses: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Expense[] } & ListCursor>("expenses", { ...ctx, query }),
   expense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}`, ctx),
   createExpense: (body: Record<string, unknown>, ctx: RequestOptions) => api<Expense>("expenses", { ...ctx, method: "POST", body }),
-  /** A draft expense changed, and posted too with intent=post (E1). */
+  /** A draft expense changed, and posted too with intent=post (E1); a posted one edited in place, with a reason. */
   updateExpense: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<Expense>(`expenses/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   postExpense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}/post`, { ...ctx, method: "POST" }),
