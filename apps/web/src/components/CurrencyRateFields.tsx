@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { rateFor } from "@/app/(app)/exchange-rate-actions";
+import { isOfficial, rateOrigin, type FoundRate } from "@/lib/rateHint";
+import { useDates } from "./DatePrefs";
 
 /**
  * A transaction's currency and, when it is another than the company's, its exchange rate ("1 USD = … ETB"). The rate
- * starts as the company's rate for the date (as saving would take it) until the person types one; a typed rate stays.
+ * starts as the one saving would take for the date (the company's own rate of the day, else the official rate, named
+ * with its source and day) until the person types one; a typed rate stays.
  * Shown only when the company works in more than one currency. Used by journals and deposits; documents keep their own,
  * which also reprices product lines.
  */
@@ -16,7 +19,8 @@ export function CurrencyRateFields({ currencies, base, currency, onCurrency, dat
   typedAtStart?: boolean;
 }) {
   const [typed, setTyped] = useState(typedAtStart);
-  const [found, setFound] = useState<{ key: string; rate: string | null; rate_date: string | null } | null>(null);
+  const [found, setFound] = useState<({ key: string } & FoundRate) | null>(null);
+  const { date: written } = useDates();
   const foreign = currency !== base;
   const key = `${currency}|${date}`;
   useEffect(() => {
@@ -53,9 +57,9 @@ export function CurrencyRateFields({ currencies, base, currency, onCurrency, dat
           </div>
           <p id="fx_rate_hint" className={`mt-1.5 text-[13px] ${!typed && found?.key === key && !found.rate ? "text-bad" : "text-muted"}`}>
             {typed ? "The rate this is booked at."
-              : found?.key === key && found.rate ? `The company's rate of ${found.rate_date}.`
+              : found?.key === key && found.rate ? `${rateOrigin(found, (iso) => written(iso))}${isOfficial(found) ? " Type another to use your own." : ""}`
                 : found?.key === key ? `No ${currency} rate for this date or the week before: enter one, or add it under Currencies.`
-                  : "The company's rate for the date."}
+                  : "The rate for the date."}
           </p>
         </div>
       )}

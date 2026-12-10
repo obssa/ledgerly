@@ -11,7 +11,7 @@ import { Pill } from "@/components/ui";
 import { useActionState, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { timeZoneGroups, zoneLabel, zoneOffset } from "@/lib/timezones";
 import { FiscalStartFields } from "@/components/FiscalStartFields";
-import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm } from "@/lib/api";
+import type { AuthenticatorPolicy, CompanySettings, Currencies, Dimension, FormContent, Numbering, PaymentTerm, RateFigure } from "@/lib/api";
 import { describeTerm } from "@/lib/terms";
 import { DATE_PARTS, exampleNumber, type DatePart } from "@/lib/numbering";
 import { INDUSTRIES, dialOf, taxIdOf } from "@/lib/countries";
@@ -20,7 +20,7 @@ import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
 import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN } from "@/lib/settings";
-import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, setCurrency, setPeriodLock, toggleDimension } from "./actions";
+import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
 
@@ -453,6 +453,12 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
   const [added, add, adding] = useActionState(setCurrency, undefined);
   const [rated, rate, rating] = useActionState(addExchangeRate, undefined);
   const [toggled, toggle, toggling] = useActionState(setCurrency, undefined);
+  const [chosen, choose, choosing] = useActionState(saveOfficialRates, undefined);
+  // 146: the official rates of the company's source, read only, beside its own; none when it types its own.
+  const official = currencies.official;
+  const offered = official?.setting.source === "official";
+  // A central bank's figures are official; the blend of many central banks is a reference rate and is called one.
+  const kind = !official || official.source === "nbe" || official.name ? "official" : "reference";
   const enabled = currencies.data.filter((c) => c.is_enabled);
   const manage = settings.can.manage && !settings.demo;
   const enterRates = settings.can.enter_rates && !settings.demo && enabled.length > 0;
@@ -493,10 +499,17 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
                       <p className="num text-sm font-semibold">{c.latest_rate} <span className="font-normal text-muted">{currencies.base_currency}</span></p>
                       <p className="num text-[12px] text-muted"><Dt v={c.latest_rate_date} /></p>
                     </>
-                  ) : <p className="text-[13px] text-muted">No rate yet</p>}
+                  ) : <p className="text-[13px] text-muted">{official?.rates[c.currency] ? "No rate of its own" : "No rate yet"}</p>}
+                  {official?.rates[c.currency] && (
+                    <p className="mt-1 text-[12px] text-muted" title={official.rates[c.currency].source_label}>
+                      {official.rates[c.currency].reference ? "Reference" : "Official"}{" "}
+                      <span className="num font-semibold text-ink">{official.rates[c.currency].rate}</span>{" "}
+                      <span className="num">(<Dt v={official.rates[c.currency].rate_date} />)</span>
+                    </p>
+                  )}
                 </div>
               </div>
-              {c.is_enabled && stale(c.latest_rate_date) && (
+              {c.is_enabled && stale(c.latest_rate_date) && !official?.rates[c.currency] && (
                 <p role="status" className="mt-1.5 text-[12px] font-semibold text-warn">
                   {c.latest_rate ? `Older than ${maxAge} days` : "Enter a rate"}: new {c.currency} documents need a rate of the day.
                 </p>
@@ -531,6 +544,41 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
         </ActionForm>
       )}
 
+      {official && (
+        <div className="mt-5 border-t border-line pt-4">
+          <h3 className="mb-1 text-[15px] font-bold">{kind === "official" ? "Official rates" : "Reference rates"}</h3>
+          <p className="text-[13px] text-muted">
+            {offered
+              ? <>When the company has no rate of its own for a day, forms offer the {kind} rate with its source and date. It can be overwritten on each document; a rate the company enters for a day always comes first. Posted documents keep their rate.</>
+              : `${kind === "official" ? "Official" : "Reference"} rates are not offered: forms use only the rates the company enters.`}
+          </p>
+          <p className="mt-1.5 text-[12.5px] font-semibold">{official.credit}</p>
+          {official.source === "frankfurter" && !official.name && (
+            <p className="mt-1 text-[12.5px] text-muted">A reference rate blended from central bank rates; it is no central bank&apos;s own figure.</p>
+          )}
+          {manage ? (
+            <ActionForm action={choose} state={chosen} pending={choosing} className="mt-3">
+              <Message state={chosen} />
+              <input type="hidden" name="version" value={settings.version} />
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5">
+                <Select name="source" label="On forms" defaultValue={official.setting.source} required>
+                  <option value="official">Offer the {kind} rate</option>
+                  <option value="off">We type our own rates</option>
+                </Select>
+                {official.figures.length > 0 && (
+                  <Select name="figure" label="Figure" defaultValue={official.setting.figure ?? official.figures[0]} required>
+                    {official.figures.map((f) => <option key={f} value={f}>{RATE_FIGURES[f]}</option>)}
+                  </Select>
+                )}
+              </div>
+              <button type="submit" className="btn mt-3" disabled={choosing}>{choosing ? "Saving…" : "Save"}</button>
+            </ActionForm>
+          ) : official.setting.figure && offered ? (
+            <p className="mt-1 text-[12.5px] text-muted">Figure: {RATE_FIGURES[official.setting.figure]}. An owner or admin can change it.</p>
+          ) : null}
+        </div>
+      )}
+
       {enterRates && (
         <ActionForm action={rate} state={rated} pending={rating} className="mt-5 border-t border-line pt-4">
           <h3 className="mb-2 text-[15px] font-bold">Enter a rate</h3>
@@ -548,6 +596,9 @@ export function CurrenciesPanel({ settings, currencies }: { settings: Settings; 
     </div>
   );
 }
+
+/** 146: the figures the National Bank of Ethiopia publishes, as the choice names them. */
+const RATE_FIGURES: Record<RateFigure, string> = { weighted_average: "Weighted average", buying: "Buying rate", selling: "Selling rate" };
 
 const KINDS: { kind: Dimension["kind"]; label: string; hint: string }[] = [
   { kind: "location", label: "Branches and locations", hint: "Shops, branches, sites" },

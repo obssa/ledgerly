@@ -52,6 +52,18 @@ export default async function RevaluationPage({ searchParams }: PageProps<"/reva
                 ))}
                 <button type="submit" className="btn">Preview</button>
               </form>
+              {/* 146: where each rate not typed here came from: the company's own, or the official one of its source. */}
+              {Object.entries(preview?.preview?.rate_sources ?? {}).some(([c, s]) => s && !given[c]) && (
+                <ul className="mt-2 text-[12.5px] text-muted" aria-label="Where the rates come from">
+                  {Object.entries(preview?.preview?.rate_sources ?? {}).map(([c, s]) => (s && !given[c] ? (
+                    <li key={c}>
+                      <span className="num">{c}</span>:{" "}
+                      {s.origin === "official" ? (s.reference ? "reference rate of " : "official rate of ") : "the company's rate of "}
+                      <span className="num"><Dt v={s.rate_date} /></span>{s.source_label ? ` (${s.source_label})` : ""}. Type another to use your own.
+                    </li>
+                  ) : null))}
+                </ul>
+              )}
               {preview?.error && <p role="alert" className="mt-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{preview.error}</p>}
               {preview?.preview && (
                 preview.preview.lines.length === 0 ? <p className="mt-3 text-[14px] text-muted">Nothing to revalue at <Dt v={preview.preview.as_of} />.</p> : (

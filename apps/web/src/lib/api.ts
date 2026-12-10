@@ -71,6 +71,8 @@ export interface CompanySettings {
   authenticator?: AuthenticatorPolicy;
   /** 110: the default Amounts are of new documents. */
   amounts_are?: TaxMode;
+  /** 146: official exchange rates offered on forms or not, and which figure where the source publishes several. */
+  rates?: { source: "official" | "off"; figure: RateFigure | null };
   /** 111: Customize. */
   form_content?: FormContent;
   /** Interest on late payment (079): an annual rate and the income account it goes to. */
@@ -91,6 +93,25 @@ export interface Currencies {
     accounts?: { id: string; code: string; name: string }[] }[];
   /** A rate older than this many days is not used for a new document. */
   rate_max_age_days?: number;
+  /** 146: where this company's official rates come from, its choice, and today's official rate of each currency in use. */
+  official?: OfficialRates;
+}
+
+/** What the National Bank of Ethiopia publishes for each currency. */
+export type RateFigure = "weighted_average" | "buying" | "selling";
+
+/** 146: the official exchange rates of a company (read only; the company's own rate of a day always comes first). */
+export interface OfficialRates {
+  source: "nbe" | "frankfurter";
+  /** The central bank the rates are from, when there is one for the country. */
+  name: string | null;
+  /** How the source is credited on screen: "Source: National Bank of Ethiopia", "Rates via Frankfurter". */
+  credit: string;
+  /** The figures to choose between; empty where the source publishes one rate. */
+  figures: RateFigure[];
+  setting: { source: "official" | "off"; figure: RateFigure | null };
+  /** By currency: the newest official rate of the last week, with its day and source in words. */
+  rates: Record<string, { rate: string; rate_date: string; source_label: string; reference: boolean }>;
 }
 
 export interface Account {
@@ -1661,6 +1682,8 @@ export interface RevaluationLine {
 export interface RevaluationPreview {
   as_of: string;
   rates: Record<string, string>;
+  /** 146: where each rate not entered for the run came from (the company's own or the official one); null when entered. */
+  rate_sources?: Record<string, { rate_date: string; origin: "company" | "official"; source_label: string | null; reference: boolean } | null>;
   lines: RevaluationLine[];
   net: string;
 }
@@ -2264,7 +2287,8 @@ export const ledgerly = {
     api<{ id: string }>("exchange-rates", { ...ctx, method: "POST", body }),
   /** The rate a document in this currency dated this day takes when none is typed; null when there is none. */
   rateFor: (currency: string, date: string, ctx: RequestOptions) =>
-    api<{ currency: string; rate: string | null; rate_date: string | null }>("exchange-rates/for-date", { ...ctx, query: { currency, date } }),
+    api<{ currency: string; rate: string | null; rate_date: string | null; origin?: "company" | "official" | null; source_label?: string | null; reference?: boolean }>(
+      "exchange-rates/for-date", { ...ctx, query: { currency, date } }),
   accounts: (ctx: RequestOptions) => api<{ data: Account[] }>("accounts", ctx),
   journal: (q: { from?: string; to?: string; source?: string; search?: string; page?: string; versions?: string }, ctx: RequestOptions) =>
     api<{ data: JournalRow[]; page: number; more: boolean; can: { create: boolean } }>("journal-entries", { ...ctx, query: q }),
