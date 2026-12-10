@@ -8976,6 +8976,135 @@ BEGIN
   RAISE NOTICE 'PASS T188 an edited credit note''s goods are taken back marked: the whole of the return, once, on its day';
 END $$;
 
+-- T189: support staff reset a lost authenticator (145). Only with a valid staff token, a reason and how the person's
+-- identity was checked; the account is found by its exact email; the staff member's own account and an account without
+-- an authenticator are refused; the reset clears the authenticator, the recovery codes and every sign-in, and leaves the
+-- password, the memberships and everyone else alone; it is in the staff log and in each of the person's companies'
+-- audit log; a staff member resets at most 10 in an hour. Staff 5f3 (password only, T172); the framework's token table
+-- is not part of the schema files, so it is made here and dropped again.
+RESET ROLE;
+CREATE TABLE personal_access_tokens (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, tokenable_type text NOT NULL, tokenable_id uuid NOT NULL, name text NOT NULL, token text NOT NULL UNIQUE);
+INSERT INTO users (id, name, email, password, mfa_secret, mfa_confirmed_at, mfa_last_step) VALUES
+  ('00000000-0000-0000-0000-0000000189a1', 'Lost Phone', 'lost.phone@example.test', 'kept-password', repeat('s', 40), now(), 5000),
+  ('00000000-0000-0000-0000-0000000189a2', 'Has Phone', 'has.phone@example.test', 'kept-password', repeat('t', 40), now(), 5000),
+  ('00000000-0000-0000-0000-0000000189a3', 'Password Only', 'password.only@ledgerly.example', 'kept-password', repeat('u', 40), now(), 5000);
+INSERT INTO memberships (company_id, user_id, role) VALUES
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000189a1', 'viewer'),
+  ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000189a1', 'bookkeeper'),
+  ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000189a2', 'viewer');
+INSERT INTO user_recovery_codes (user_id, code_hash) VALUES
+  ('00000000-0000-0000-0000-0000000189a1', 't189-code-1'), ('00000000-0000-0000-0000-0000000189a1', 't189-code-2'),
+  ('00000000-0000-0000-0000-0000000189a2', 't189-code-3');
+INSERT INTO personal_access_tokens (tokenable_type, tokenable_id, name, token) VALUES
+  ('user', '00000000-0000-0000-0000-0000000189a1', 'web', 't189-token-1'), ('user', '00000000-0000-0000-0000-0000000189a1', 'web', 't189-token-2'),
+  ('user', '00000000-0000-0000-0000-0000000189a2', 'web', 't189-token-3');
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '', false), set_config('app.company_id', '', false) \gset ignore_
+DO $$
+DECLARE
+  s3  constant uuid := '00000000-0000-0000-0000-0000000005f3';
+  tok constant text := repeat('9a', 32);
+  why constant text := 'Phone stolen on 9 Dec, no recovery codes left';
+  how constant text := 'Called back on the number on the company profile';
+  r   record;
+BEGIN
+  PERFORM staff_sign_in_complete(s3, NULL, tok, 8, '192.0.2.12');
+  IF EXISTS (SELECT 1 FROM staff_user_find(repeat('00', 32), 'lost.phone@example.test')) THEN
+    RAISE EXCEPTION 'FAIL T189a: an account was looked up without a staff token';
+  END IF;
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(repeat('00', 32), 'lost.phone@example.test', why, how, '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189a: an authenticator was reset without a staff token';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(tok, 'lost.phone@example.test', 'lost', how, '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189b: an authenticator was reset without a reason';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(tok, 'lost.phone@example.test', why, NULL, '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189b: an authenticator was reset without saying how the person was checked';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(tok, 'nobody@example.test', why, how, '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189c: an account that does not exist was reset';
+  EXCEPTION WHEN no_data_found THEN NULL; END;
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(tok, 'password.only@ledgerly.example', why, how, '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189d: a staff member reset their own account';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(tok, 'admin@access.test', why, how, '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189e: an account without an authenticator was reset';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  SELECT * INTO r FROM staff_user_find(tok, ' Lost.Phone@Example.test ');
+  IF r.account_name IS DISTINCT FROM 'Lost Phone' OR NOT r.authenticator OR r.recovery_codes <> 2 OR jsonb_array_length(r.companies) <> 2 THEN
+    RAISE EXCEPTION 'FAIL T189f: the account to reset was not named as it is';
+  END IF;
+  SELECT * INTO r FROM staff_reset_authenticator(tok, ' Lost.Phone@Example.test ', why, how, '192.0.2.12');
+  IF r.account_email IS DISTINCT FROM 'lost.phone@example.test' OR r.sign_ins_ended <> 2 OR r.recovery_codes_removed <> 2 OR r.companies_told <> 2 THEN
+    RAISE EXCEPTION 'FAIL T189g: the reset did not end what it should (% sign-ins, % codes, % companies)', r.sign_ins_ended, r.recovery_codes_removed, r.companies_told;
+  END IF;
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(tok, 'lost.phone@example.test', why, how, '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189h: an authenticator already reset was reset again';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+RESET ROLE;
+DO $$
+DECLARE
+  s3   constant uuid := '00000000-0000-0000-0000-0000000005f3';
+  lost constant uuid := '00000000-0000-0000-0000-0000000189a1';
+  has  constant uuid := '00000000-0000-0000-0000-0000000189a2';
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = lost AND mfa_secret IS NULL AND mfa_confirmed_at IS NULL AND mfa_last_step IS NULL AND password = 'kept-password')
+     OR EXISTS (SELECT 1 FROM user_recovery_codes WHERE user_id = lost) OR EXISTS (SELECT 1 FROM personal_access_tokens WHERE tokenable_id = lost) THEN
+    RAISE EXCEPTION 'FAIL T189i: the authenticator, the recovery codes or a sign-in outlived the reset, or the password changed';
+  END IF;
+  IF (SELECT count(*) FROM memberships WHERE user_id = lost AND status = 'active' AND role IN ('viewer', 'bookkeeper')) <> 2 THEN
+    RAISE EXCEPTION 'FAIL T189j: the reset changed a membership';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = has AND mfa_secret = repeat('t', 40) AND mfa_confirmed_at IS NOT NULL AND mfa_last_step = 5000)
+     OR (SELECT count(*) FROM user_recovery_codes WHERE user_id = has) <> 1 OR (SELECT count(*) FROM personal_access_tokens WHERE tokenable_id = has) <> 1 THEN
+    RAISE EXCEPTION 'FAIL T189k: the reset touched another person''s account';
+  END IF;
+  IF (SELECT count(*) FROM audit_log a JOIN memberships m ON m.id = a.subject_id AND m.company_id = a.company_id
+       WHERE a.action = 'authenticator_reset' AND a.subject_type = 'membership' AND a.actor_type = 'system' AND m.user_id = lost
+         AND a.company_id IN ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')) <> 2
+     OR (SELECT count(*) FROM audit_log WHERE action = 'authenticator_reset') <> 2
+     OR audit_log_verify('00000000-0000-0000-0000-00000000000b') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL T189l: the reset is not in each of the person''s companies'' audit log, once';
+  END IF;
+  IF (SELECT count(*) FROM staff_log WHERE staff_id = s3 AND action = 'authenticator_reset' AND ip = '192.0.2.12'
+        AND detail->>'user_id' = lost::text AND detail->>'email' = 'lost.phone@example.test'
+        AND detail->>'reason' = 'Phone stolen on 9 Dec, no recovery codes left'
+        AND detail->>'checked' = 'Called back on the number on the company profile') <> 1
+     OR (SELECT count(*) FROM staff_log WHERE action = 'authenticator_reset') <> 1 THEN
+    RAISE EXCEPTION 'FAIL T189m: the reset is not in the staff log with its reason and how the person was checked';
+  END IF;
+  -- Nine more in the log within the hour: the tenth was the last this staff member may do for now.
+  INSERT INTO staff_log (staff_id, action, detail) SELECT s3, 'authenticator_reset', '{}'::jsonb FROM generate_series(1, 9);
+END $$;
+SET ROLE ledgerly_web;
+DO $$ BEGIN
+  BEGIN
+    PERFORM 1 FROM staff_reset_authenticator(repeat('9a', 32), 'has.phone@example.test', 'Phone stolen on 9 Dec, no recovery codes left',
+                                             'Called back on the number on the company profile', '192.0.2.12');
+    RAISE EXCEPTION 'FAIL T189n: a staff member reset more than 10 authenticators in an hour';
+  EXCEPTION WHEN program_limit_exceeded THEN NULL; END;
+  IF NOT EXISTS (SELECT 1 FROM users WHERE id = '00000000-0000-0000-0000-0000000189a2' AND mfa_confirmed_at IS NOT NULL) THEN
+    RAISE EXCEPTION 'FAIL T189n: a refused reset still cleared an authenticator';
+  END IF;
+  PERFORM staff_sign_out(repeat('9a', 32));
+  RAISE NOTICE 'PASS T189 support resets a lost authenticator only with a staff token, a reason and a check; the reset ends every sign-in, touches nobody else and is on record';
+END $$;
+RESET ROLE;
+DROP TABLE personal_access_tokens;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', false),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', false) \gset ignore_
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
