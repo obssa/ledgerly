@@ -34,7 +34,7 @@ exists but has not been executed anywhere (Laravel could not be installed in the
 ### Tenant isolation
 | Control | State |
 |---|---|
-| Every business table has `company_id` and PostgreSQL row-level security; no context means no rows | Tested: T8, T22, T24, T35 |
+| Every business table has `company_id` and PostgreSQL row-level security; no context means no rows. Two tables of shared reference data have no `company_id`: `state_transitions` and `published_rates` (official exchange rates, below) | Tested: T8, T22, T24, T35 |
 | The context is set per transaction, so a pooled connection cannot carry it to the next request | Tested: T24 |
 | Partitions cannot be read directly, only through the parent table where the policy applies | Tested: T16 |
 | The application connects as `ledgerly_web`: not owner, not superuser, no BYPASSRLS, cannot create or alter anything | Tested: T34, T35 |
@@ -168,6 +168,24 @@ subscription, like any company. Unlike others, their owners may empty them and f
 | Taking a company out of the demo removes its demo accounts, switches off their membership and sign-ins, and retires their addresses, so demo sign-in can be turned on again later without touching it | Tested |
 | Accounts the operator makes get a 20-character generated password written only to a mode-600 file on the server, never to the run's log or by email; it is read once and the file deleted | Written |
 | Every change (owners added, demo removed, name, mark, start fresh, fill) is in the company's audit log | Tested |
+
+### Official exchange rates (146)
+Once an hour `ledgerly:import-rates` asks the National Bank of Ethiopia and Frankfurter (a public service that gathers
+central bank rates) for the day's rates and keeps them in `published_rates`. Forms offer them when the company entered
+no rate for the day.
+| Control | State |
+|---|---|
+| `published_rates` is the one table besides `state_transitions` with no `company_id`: it holds public reference data, the same for every company, and nothing a company wrote. This is the exception to "every new table has `company_id`"; row-level security is still on, with one policy that lets everyone read | Tested: T190, T35, `TenantIsolationTest` |
+| The application role can only read the table. Rows enter through `publish_rate()` alone, which refuses inside a company or user context, takes only a known source, known currency-code shapes and figure, a positive rate of at most 6 places and a date from 1 Jan 2024 to today (one day ahead allowed for time zones), and never deletes | Tested: T190 |
+| The requests carry a date and a generic User-Agent, nothing else: no company, customer or account data leaves the server, and the command runs outside any company | Tested: `RateImportTest` |
+| Only the source, the date, the status and the row count are logged, never a response body. An answer in an unknown shape is dropped whole; a rate that moved more than 25% from the last one kept is held back until an operator runs the command with `--force` | Tested: `RateImportTest` |
+| 20 seconds per request, at most 3 tries with a pause on 429, 5xx and connection errors, then nothing until the next hour; the address of each source comes from the environment (`RATES_NBE_URL`, `RATES_FRANKFURTER_URL`), not from input; `RATES_IMPORT=false` turns it off | Tested: `RateImportTest` |
+| A rate the company entered for the day always wins; official rates are never copied into a company's `exchange_rates`, and a posted document keeps its rate | Tested: `OfficialRatesTest` |
+| Turning the offer off or choosing the figure is the company's setting: owners and admins (`company.manage`), in the audit log | Tested: `OfficialRatesTest` |
+
+Open: the default National Bank of Ethiopia figure (the weighted average) is the owner's choice of 10 Dec 2026 and
+**still has to be confirmed by the tax adviser**; a company can switch to the buying or the selling rate meanwhile.
+The published rates are a convenience, not advice: the person can always type the rate.
 
 ### Requests
 | Control | State |
