@@ -70,7 +70,10 @@ final class EditPostedInvoice
             return $applied;
         }
         if ($invoice->status !== 'posted') {
-            return "{$invoice->number} has a payment against it: issue {$credit} for the difference, or remove the payment first and then edit it.";
+            // A credit note has no payment against it: its credit was used on an invoice, or paid back to the customer.
+            return $invoice->type === 'credit_note'
+                ? "{$invoice->number} has credit applied to an invoice or paid back: un-apply it (or reverse the refund) first, then edit it."
+                : "{$invoice->number} has a payment against it: issue {$credit} for the difference, or remove the payment first and then edit it.";
         }
         // Tax-authority rule: a registered e-invoice is corrected with a credit note and a new invoice.
         if (EInvoiceSubmission::query()->where('document_id', $invoice->getKey())->where('status', 'cleared')->exists()) {
@@ -104,6 +107,12 @@ final class EditPostedInvoice
         }
 
         $company = $this->current->get();
+        // A credit note stays the credit note of its invoice: the rules it was drafted under hold when it is edited.
+        $original = null;
+        if ($invoice->type === 'credit_note') {
+            $original = Document::query()->findOrFail($invoice->original_document_id);
+            $data = $this->creditNoteData($invoice, $original, $data);
+        }
         // A posted credit note keeps its invoice's salesperson; an invoice's may change to another active member.
         $data['salesperson_id'] = $invoice->type === 'invoice' ? $this->calculator->salesperson($data, $invoice) : $invoice->salesperson_id;
         \App\Domain\Tax\VatRegistration::assertSale($company, (string) $invoice->type, $data, $invoice->issue_date?->format('Y-m-d'));
@@ -112,6 +121,10 @@ final class EditPostedInvoice
             // As when the bill was first saved: a line with a stock item is inventory, whatever account was chosen.
             // Without this an edited bill charged the goods to that account and brought them into stock at no value.
             $calc['lines'] = $this->calculator->stockLinesToInventory($calc['lines']);
+        }
+        if ($original !== null) {
+            // The credits of one invoice never add up to more than it: said in words here, before the database refuses it (017).
+            $this->calculator->assertCreditable($original, $calc['totals']['total'], $invoice);
         }
         $calc['lock_version'] = $data['lock_version'] ?? null;
 
@@ -217,6 +230,49 @@ final class EditPostedInvoice
         });
 
         return $edited->fresh(['lines', 'einvoiceSubmissions']);
+    }
+
+    /**
+     * What an edit of a posted credit note may say, as when it was drafted (CreditNoteController, SaveInvoiceDraft): a
+     * reason, printed on it; a date on or after its invoice's; lines with a quantity and a price above zero. Its
+     * customer, currency, rate, warehouse and tax mode are the ones it was posted with (its invoice's), whatever was
+     * sent, and it carries no discount or deposit. Whether the goods came back (restock) is not part of an edit: it
+     * stays as posted. Its type and the invoice it corrects are never written by an edit.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function creditNoteData(Document $creditNote, Document $original, array $data): array
+    {
+        $problems = [];
+        if (mb_strlen(trim((string) ($data['notes'] ?? ''))) < 3) {
+            $problems['notes'] = ['Say why: the reason is printed on the credit note.'];
+        }
+        if ((string) ($data['issue_date'] ?? '') < $original->issue_date->format('Y-m-d')) {
+            $problems['issue_date'] = ["A credit note is dated on or after {$original->label()}, the document it corrects."];
+        }
+        foreach (array_values($data['lines'] ?? []) as $i => $line) {
+            if (bccomp((string) ($line['quantity'] ?? '0'), '0', 2) <= 0) {
+                $problems["lines.{$i}.quantity"] = ['A credit note line has a quantity above zero.'];
+            }
+            if (bccomp((string) ($line['unit_price'] ?? '0'), '0', 2) <= 0) {
+                $problems["lines.{$i}.unit_price"] = ['A credit note line has a price above zero.'];
+            }
+        }
+        if ($problems !== []) {
+            throw ValidationException::withMessages($problems);
+        }
+        unset($data['discount_type'], $data['discount_value'], $data['deposit_amount'], $data['deposit_account_id'], $data['payment_terms_id'], $data['due_date']);
+
+        return [
+            ...$data,
+            'contact_id' => $creditNote->contact_id,
+            'currency' => $creditNote->currency,
+            'fx_rate' => (string) $creditNote->fx_rate,
+            'warehouse_id' => $creditNote->warehouse_id,
+            'tax_mode' => $creditNote->tax_mode,
+            'prices_include_tax' => (bool) $creditNote->prices_include_tax,
+        ];
     }
 
     /** The fields compared before and after an edit, lines included. */
