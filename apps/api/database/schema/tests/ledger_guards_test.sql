@@ -9363,6 +9363,464 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T193 a posted expense stays posted and is edited again and again; one left paid is edited too; a paid invoice or bill is not';
 END $$;
 
+-- T194: a reconciled or matched entry is edited or reversed only under an acknowledgement on record (150). A plain
+-- entry in a reconciled period is refused as ever. The entries that cancel and replace an entry pass only with an
+-- acknowledgement of this transaction, this company and this entry, naming 'reconciled'. A tick moves only from a
+-- line of the replaced entry to the line written in its place on the same account for the same amount, and comes off
+-- only once the entry is replaced or reversed; each leaves its record by commit, with the lines' own amounts and
+-- dates. A statement match moves and is released the same way. The completed reconciliation's own row never changes.
+-- Both new tables are append-only (the owner included) and seen by their company alone.
+-- A new wallet of company A with four entries (400, 250, 100, 50 in), all on one completed reconciliation to 10 Jul,
+-- three of them matched to statement lines. One transaction, rolled back.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b   constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2  constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  sal constant uuid := '00000000-0000-0000-0000-000000000a40';
+  w   constant uuid := '00000000-0000-0000-0000-000000194a01';   -- the wallet
+  r   constant uuid := '00000000-0000-0000-0000-000000194c01';   -- its reconciliation to 10 Jul
+  e1  constant uuid := '00000000-0000-0000-0000-000000194e01';   -- 400 in: edited, the wallet's side unchanged
+  e2  constant uuid := '00000000-0000-0000-0000-000000194e02';   -- 250 in: edited to 300
+  e3  constant uuid := '00000000-0000-0000-0000-000000194e03';   -- 100 in: reversed
+  e4  constant uuid := '00000000-0000-0000-0000-000000194e04';   -- 50 in: never acknowledged
+  m1  constant uuid := '00000000-0000-0000-0000-000000194e11';   -- the mirrors
+  m2  constant uuid := '00000000-0000-0000-0000-000000194e12';
+  s1  constant uuid := '00000000-0000-0000-0000-000000194e21';   -- the successors
+  s2  constant uuid := '00000000-0000-0000-0000-000000194e22';
+  v3  constant uuid := '00000000-0000-0000-0000-000000194e13';   -- the reversal of e3
+  x   constant uuid := '00000000-0000-0000-0000-000000194e0f';   -- every entry that must be refused
+  l1  constant uuid := '00000000-0000-0000-0000-000000194f01';   -- the wallet lines of e1 to e4
+  l2  constant uuid := '00000000-0000-0000-0000-000000194f02';
+  l3  constant uuid := '00000000-0000-0000-0000-000000194f03';
+  l4  constant uuid := '00000000-0000-0000-0000-000000194f04';
+  k1  constant uuid := '00000000-0000-0000-0000-000000194f11';   -- the wallet line of m1
+  n1  constant uuid := '00000000-0000-0000-0000-000000194f21';   -- the wallet lines of s1 and s2
+  n2  constant uuid := '00000000-0000-0000-0000-000000194f22';
+  o1  constant uuid := '00000000-0000-0000-0000-000000194f31';   -- the sales line of s1
+  b1  constant uuid := '00000000-0000-0000-0000-000000194b01';   -- the statement lines of e1, e2 and e4
+  b2  constant uuid := '00000000-0000-0000-0000-000000194b02';
+  b4  constant uuid := '00000000-0000-0000-0000-000000194b04';
+  head jsonb;
+  ch   record;
+BEGIN
+  INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES (w, a, '1194', 'T194 wallet', 'asset', 'mobile_money');
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 91941, '2027-07-05', 'ETB', 'test'), (e2, a, 91942, '2027-07-06', 'ETB', 'test'),
+    (e3, a, 91943, '2027-07-07', 'ETB', 'test'), (e4, a, 91944, '2027-07-08', 'ETB', 'test');
+  INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (l1, a, e1, 1, w, 400, 0, 400), (gen_random_uuid(), a, e1, 2, sal, 0, 400, -400),
+    (l2, a, e2, 1, w, 250, 0, 250), (gen_random_uuid(), a, e2, 2, sal, 0, 250, -250),
+    (l3, a, e3, 1, w, 100, 0, 100), (gen_random_uuid(), a, e3, 2, sal, 0, 100, -100),
+    (l4, a, e4, 1, w, 50, 0, 50),   (gen_random_uuid(), a, e4, 2, sal, 0, 50, -50);
+  INSERT INTO bank_transactions (id, company_id, account_id, posted_on, description, amount, source) VALUES
+    (b1, a, w, '2027-07-05', 'T194 in 400', 400, 'statement'), (b2, a, w, '2027-07-06', 'T194 in 250', 250, 'statement'),
+    (b4, a, w, '2027-07-08', 'T194 in 50', 50, 'statement');
+  UPDATE bank_transactions SET status = 'matched', journal_line_id = l1 WHERE id = b1;
+  UPDATE bank_transactions SET status = 'matched', journal_line_id = l2 WHERE id = b2;
+  UPDATE bank_transactions SET status = 'matched', journal_line_id = l4 WHERE id = b4;
+  INSERT INTO reconciliations (id, company_id, account_id, statement_date, opening_balance, ending_balance) VALUES (r, a, w, '2027-07-10', 0, 800);
+  INSERT INTO reconciliation_lines (company_id, reconciliation_id, journal_line_id) VALUES (a, r, l1), (a, r, l2), (a, r, l3), (a, r, l4);
+  UPDATE reconciliations SET status = 'completed', report = '{"cleared": 4}', completed_at = now() WHERE id = r;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  IF (SELECT count(*) FROM bank_transactions WHERE id IN (b1, b2, b4) AND status = 'reconciled') <> 3 THEN
+    RAISE EXCEPTION 'FAIL T194: the statement lines were not reconciled with their entries';
+  END IF;
+  SELECT to_jsonb(t) INTO head FROM reconciliations t WHERE t.id = r;
+
+  -- a: a plain new entry in the reconciled period is refused, as before.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 91949, '2027-07-09', 'ETB', 'test');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, x, 1, w, 5, 0, 5), (a, x, 2, sal, 0, 5, -5);
+    RAISE EXCEPTION 'FAIL T194a: an entry was posted into the reconciled period';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%reconciled through%' THEN RAISE EXCEPTION 'FAIL T194a: refused for another reason: %', SQLERRM; END IF;
+  END;
+
+  -- b: so is the entry that cancels an edited entry, with no acknowledgement.
+  BEGIN
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 91941, '2027-07-05', 'ETB', 'reversal', e1, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, m1, 1, w, 0, 400, -400), (a, m1, 2, sal, 400, 0, 400);
+    RAISE EXCEPTION 'FAIL T194b: a reconciled entry was edited with no acknowledgement';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%reconciled through%' THEN RAISE EXCEPTION 'FAIL T194b: refused for another reason: %', SQLERRM; END IF;
+  END;
+  -- ... and a reversal.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (v3, a, 91945, '2027-07-07', 'ETB', 'reversal', e3);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, v3, 1, w, 0, 100, -100), (a, v3, 2, sal, 100, 0, 100);
+    RAISE EXCEPTION 'FAIL T194b: a reconciled entry was reversed with no acknowledgement';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%reconciled through%' THEN RAISE EXCEPTION 'FAIL T194b: refused for another reason: %', SQLERRM; END IF;
+  END;
+
+  -- c: what an acknowledgement is: the person signed in, known kinds and at least one, a reason, a standing entry of
+  -- the company.
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e1, '{reconciled}', 'T194 confirmed', f2);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement was written in another person''s name';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e1, '{}', 'T194 confirmed', f1);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement of nothing was written';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e1, '{reconciled,everything}', 'T194 confirmed', f1);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement of an unknown kind was written';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e1, ARRAY['reconciled', NULL], 'T194 confirmed', f1);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement with an empty kind was written';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e1, '{reconciled}', ' x ', f1);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement was written without a reason';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, x, '{reconciled}', 'T194 confirmed', f1);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement was written for an entry that does not exist';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  -- Another company writes none for this company's entry, in its own name or in this company's.
+  PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (b, e1, '{reconciled,matched}', 'T194 confirmed', f2);
+    RAISE EXCEPTION 'FAIL T194c: another company acknowledged a change to this company''s entry';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e1, '{reconciled,matched}', 'T194 confirmed', f2);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement was written into another company';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  -- One that does not name 'reconciled', and one for another entry, open nothing for e1.
+  BEGIN
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e1, '{matched,closed_period,closed_year}', 'T194 confirmed', f1);
+    INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e4, '{reconciled,matched}', 'T194 confirmed', f1);
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 91941, '2027-07-05', 'ETB', 'reversal', e1, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, m1, 1, w, 0, 400, -400), (a, m1, 2, sal, 400, 0, 400);
+    RAISE EXCEPTION 'FAIL T194c: an acknowledgement that does not name the reconciliation, or names another entry, opened the reconciled period';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%reconciled through%' THEN RAISE EXCEPTION 'FAIL T194c: refused for another reason: %', SQLERRM; END IF;
+  END;
+
+  -- d: e1 edited under its acknowledgement, the wallet's side as it was. The database stamps the transaction and the time.
+  INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id, txid, created_at)
+    VALUES (a, e1, '{reconciled,matched}', 'T194 the memo was wrong', f1, 1, '2000-01-01');
+  IF (SELECT o.txid <> txid_current() OR o.created_at <> now() FROM edit_overrides o WHERE o.journal_entry_id = e1) THEN
+    RAISE EXCEPTION 'FAIL T194d: the caller chose an acknowledgement''s transaction or time';
+  END IF;
+  BEGIN
+    DELETE FROM reconciliation_lines WHERE company_id = a AND journal_line_id = l1;
+    RAISE EXCEPTION 'FAIL T194d: a tick came off an entry that still stands';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 91941, '2027-07-05', 'ETB', 'reversal', e1, 'replaced');
+  INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (k1, a, m1, 1, w, 0, 400, -400), (gen_random_uuid(), a, m1, 2, sal, 400, 0, 400);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (s1, a, 91941, '2027-07-05', 'ETB', 'test', e1);
+  INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (n1, a, s1, 1, w, 400, 0, 400), (o1, a, s1, 2, sal, 0, 400, -400);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- It opened the period for those two entries only.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 91949, '2027-07-09', 'ETB', 'test');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, x, 1, w, 5, 0, 5), (a, x, 2, sal, 0, 5, -5);
+    RAISE EXCEPTION 'FAIL T194d: an acknowledged edit let another entry into the reconciled period';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- The tick goes to the line written in its place, and nowhere else.
+  BEGIN
+    UPDATE reconciliation_lines SET journal_line_id = k1 WHERE company_id = a AND journal_line_id = l1;
+    RAISE EXCEPTION 'FAIL T194d: a tick moved to the line that cancels its entry';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE reconciliation_lines SET journal_line_id = o1 WHERE company_id = a AND journal_line_id = l1;
+    RAISE EXCEPTION 'FAIL T194d: a tick moved to a line on another account';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE reconciliation_lines SET journal_line_id = l2 WHERE company_id = a AND journal_line_id = l1;
+    RAISE EXCEPTION 'FAIL T194d: a tick moved to a line of another entry';
+  EXCEPTION WHEN check_violation OR unique_violation THEN NULL; END;
+  BEGIN
+    UPDATE reconciliation_lines SET journal_line_id = n1 WHERE company_id = a AND journal_line_id = l1;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION 'FAIL T194d: a tick moved on a completed reconciliation and left no record';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%recorded among its changes%' THEN RAISE EXCEPTION 'FAIL T194d: refused for another reason: %', SQLERRM; END IF;
+  END;
+  SET CONSTRAINTS ALL DEFERRED;
+  UPDATE reconciliation_lines SET journal_line_id = n1 WHERE company_id = a AND journal_line_id = l1;
+  -- Its record: by the person signed in, for the acknowledged entry's line and the line in its place; the figures are the lines' own.
+  BEGIN
+    INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, new_journal_line_id, reason, user_id)
+      VALUES (a, r, w, 'carried', l1, n1, 'T194 the memo was wrong', f2);
+    RAISE EXCEPTION 'FAIL T194d: a change was recorded in another person''s name';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, new_journal_line_id, reason, user_id)
+      VALUES (a, r, w, 'carried', l1, k1, 'T194 the memo was wrong', f1);
+    RAISE EXCEPTION 'FAIL T194d: a change was recorded to the line that cancels the entry';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, reason, user_id)
+      VALUES (a, r, w, 'released', l4, 'T194 the memo was wrong', f1);
+    RAISE EXCEPTION 'FAIL T194d: a change was recorded for an entry nobody acknowledged';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, new_journal_line_id, reason, user_id)
+      VALUES (a, r, sal, 'carried', l1, n1, 'T194 the memo was wrong', f1);
+    RAISE EXCEPTION 'FAIL T194d: a change was recorded on an account the reconciliation is not of';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, new_journal_line_id,
+                                      old_amount, new_amount, old_date, new_date, reason, user_id)
+    VALUES (a, r, w, 'carried', l1, n1, 1, 1, '2000-01-01', '2000-01-01', 'T194 the memo was wrong', f1);
+  SELECT * INTO ch FROM reconciliation_changes WHERE company_id = a AND old_journal_line_id = l1;
+  IF (ch.old_amount, ch.new_amount, ch.old_date, ch.new_date) IS DISTINCT FROM (400::numeric, 400::numeric, DATE '2027-07-05', DATE '2027-07-05') THEN
+    RAISE EXCEPTION 'FAIL T194d: a change kept the caller''s figures (%, %, %, %)', ch.old_amount, ch.new_amount, ch.old_date, ch.new_date;
+  END IF;
+  -- The statement line follows its entry the same way, and stays reconciled.
+  BEGIN
+    UPDATE bank_transactions SET journal_line_id = k1 WHERE id = b1;
+    RAISE EXCEPTION 'FAIL T194d: a statement match moved to the line that cancels its entry';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE bank_transactions SET journal_line_id = n1 WHERE id = b1;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  IF (SELECT status FROM bank_transactions WHERE id = b1) <> 'reconciled'
+     OR (SELECT sum(jl.debit - jl.credit) FROM reconciliation_lines rl JOIN journal_lines jl ON jl.company_id = rl.company_id AND jl.id = rl.journal_line_id
+          WHERE rl.company_id = a AND rl.reconciliation_id = r) <> 800 THEN
+    RAISE EXCEPTION 'FAIL T194d: a carried tick changed what the reconciliation cleared';
+  END IF;
+
+  -- e: e2 edited to 300 under its acknowledgement. The amount changed: the tick cannot be carried; it is released, on record.
+  INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e2, '{reconciled,matched}', 'T194 the slip says 300', f1);
+  UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e2;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m2, a, 91942, '2027-07-06', 'ETB', 'reversal', e2, 'replaced');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, m2, 1, w, 0, 250, -250), (a, m2, 2, sal, 250, 0, 250);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (s2, a, 91942, '2027-07-06', 'ETB', 'test', e2);
+  INSERT INTO journal_lines (id, company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (n2, a, s2, 1, w, 300, 0, 300), (gen_random_uuid(), a, s2, 2, sal, 0, 300, -300);
+  BEGIN
+    UPDATE reconciliation_lines SET journal_line_id = n2 WHERE company_id = a AND journal_line_id = l2;
+    RAISE EXCEPTION 'FAIL T194e: a tick was carried to a line for another amount';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE bank_transactions SET journal_line_id = n2 WHERE id = b2;
+    RAISE EXCEPTION 'FAIL T194e: a statement match was carried to a line for another amount';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, new_journal_line_id, reason, user_id)
+      VALUES (a, r, w, 'carried', l2, n2, 'T194 the slip says 300', f1);
+    RAISE EXCEPTION 'FAIL T194e: a changed amount was recorded as carried';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    DELETE FROM reconciliation_lines WHERE company_id = a AND journal_line_id = l2;
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION 'FAIL T194e: a tick came off a completed reconciliation and left no record';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%recorded among its changes%' THEN RAISE EXCEPTION 'FAIL T194e: refused for another reason: %', SQLERRM; END IF;
+  END;
+  SET CONSTRAINTS ALL DEFERRED;
+  DELETE FROM reconciliation_lines WHERE company_id = a AND journal_line_id = l2;
+  INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, new_journal_line_id, reason, user_id)
+    VALUES (a, r, w, 'released', l2, n2, 'T194 the slip says 300', f1);
+  SELECT * INTO ch FROM reconciliation_changes WHERE company_id = a AND old_journal_line_id = l2;
+  IF (ch.old_amount, ch.new_amount, ch.old_date, ch.new_date) IS DISTINCT FROM (250::numeric, 300::numeric, DATE '2027-07-06', DATE '2027-07-06') THEN
+    RAISE EXCEPTION 'FAIL T194e: a released tick is recorded as (%, %, %, %)', ch.old_amount, ch.new_amount, ch.old_date, ch.new_date;
+  END IF;
+  -- Its statement line goes back to review.
+  UPDATE bank_transactions SET status = 'imported', journal_line_id = NULL WHERE id = b2;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- f: e4, which nobody acknowledged, keeps its tick and its match.
+  BEGIN
+    DELETE FROM reconciliation_lines WHERE company_id = a AND journal_line_id = l4;
+    RAISE EXCEPTION 'FAIL T194f: a tick came off a completed reconciliation with no acknowledgement';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE reconciliation_lines SET journal_line_id = l2 WHERE company_id = a AND journal_line_id = l4;
+    RAISE EXCEPTION 'FAIL T194f: a tick moved on a completed reconciliation with no acknowledgement';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO reconciliation_lines (company_id, reconciliation_id, journal_line_id) VALUES (a, r, n2);
+    RAISE EXCEPTION 'FAIL T194f: a tick was added to a completed reconciliation';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE bank_transactions SET status = 'imported', journal_line_id = NULL WHERE id = b4;
+    RAISE EXCEPTION 'FAIL T194f: a reconciled statement line went back to review with no acknowledgement';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE bank_transactions SET journal_line_id = n2 WHERE id = b4;
+    RAISE EXCEPTION 'FAIL T194f: a statement match moved with no acknowledgement';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- g: e3 reversed under its acknowledgement, on its own date: the reversal posts, and the tick is released with no line in its place.
+  INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id) VALUES (a, e3, '{reconciled}', 'T194 entered twice', f1);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (v3, a, 91945, '2027-07-07', 'ETB', 'reversal', e3);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, v3, 1, w, 0, 100, -100), (a, v3, 2, sal, 100, 0, 100);
+  UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = e3;
+  DELETE FROM reconciliation_lines WHERE company_id = a AND journal_line_id = l3;
+  INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, reason, user_id)
+    VALUES (a, r, w, 'released', l3, 'T194 entered twice', f1);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  SELECT * INTO ch FROM reconciliation_changes WHERE company_id = a AND old_journal_line_id = l3;
+  IF ch.old_amount <> 100 OR ch.new_amount IS NOT NULL OR ch.new_date IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL T194g: a reversed entry''s released tick is recorded as (%, %, %)', ch.old_amount, ch.new_amount, ch.new_date;
+  END IF;
+
+  -- h: through all of it the completed reconciliation's own row is what it was, and does not change.
+  BEGIN
+    UPDATE reconciliations SET ending_balance = 850 WHERE id = r;
+    RAISE EXCEPTION 'FAIL T194h: a completed reconciliation''s ending balance changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE reconciliations SET report = '{"cleared": 2}' WHERE id = r;
+    RAISE EXCEPTION 'FAIL T194h: a completed reconciliation''s saved report changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT to_jsonb(t) FROM reconciliations t WHERE t.id = r) IS DISTINCT FROM head THEN
+    RAISE EXCEPTION 'FAIL T194h: the completed reconciliation is not as it was completed';
+  END IF;
+
+  -- i: the application role adds to both tables and reads them; it changes and removes nothing, and owns neither.
+  BEGIN
+    UPDATE edit_overrides SET reason = 'T194 rewritten' WHERE company_id = a;
+    RAISE EXCEPTION 'FAIL T194i: an acknowledgement was rewritten';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM edit_overrides WHERE company_id = a;
+    RAISE EXCEPTION 'FAIL T194i: an acknowledgement was removed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE reconciliation_changes SET new_amount = old_amount WHERE company_id = a;
+    RAISE EXCEPTION 'FAIL T194i: a change to a reconciliation was rewritten';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM reconciliation_changes WHERE company_id = a;
+    RAISE EXCEPTION 'FAIL T194i: a change to a reconciliation was removed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF NOT has_table_privilege('ledgerly_app', 'edit_overrides', 'SELECT') OR NOT has_table_privilege('ledgerly_app', 'edit_overrides', 'INSERT')
+     OR NOT has_table_privilege('ledgerly_app', 'reconciliation_changes', 'SELECT') OR NOT has_table_privilege('ledgerly_app', 'reconciliation_changes', 'INSERT') THEN
+    RAISE EXCEPTION 'FAIL T194i: the application role cannot keep the acknowledgements and the changes';
+  END IF;
+  IF has_table_privilege('ledgerly_app', 'edit_overrides', 'UPDATE') OR has_table_privilege('ledgerly_app', 'edit_overrides', 'DELETE')
+     OR has_table_privilege('ledgerly_app', 'edit_overrides', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'edit_overrides', 'TRIGGER')
+     OR has_table_privilege('ledgerly_app', 'reconciliation_changes', 'UPDATE') OR has_table_privilege('ledgerly_app', 'reconciliation_changes', 'DELETE')
+     OR has_table_privilege('ledgerly_app', 'reconciliation_changes', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'reconciliation_changes', 'TRIGGER')
+     OR has_table_privilege('ledgerly_app', 'reconciliation_lines', 'UPDATE')
+     OR has_column_privilege('ledgerly_app', 'reconciliation_lines', 'reconciliation_id', 'UPDATE')
+     OR has_column_privilege('ledgerly_app', 'reconciliation_lines', 'company_id', 'UPDATE') THEN
+    RAISE EXCEPTION 'FAIL T194i: the application role may do more than add to the two tables and move a tick''s line';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename IN ('edit_overrides', 'reconciliation_changes') AND tableowner IN ('ledgerly_app', 'ledgerly_web')) THEN
+    RAISE EXCEPTION 'FAIL T194i: the application role owns the acknowledgements or the changes';
+  END IF;
+
+  -- j: another company sees none of it and records nothing against this company's reconciliation.
+  PERFORM set_config('app.company_id', b::text, true), set_config('app.user_id', f2::text, true);
+  IF (SELECT count(*) FROM edit_overrides) <> 0 OR (SELECT count(*) FROM reconciliation_changes) <> 0 THEN
+    RAISE EXCEPTION 'FAIL T194j: another company sees this company''s acknowledgements or changes';
+  END IF;
+  BEGIN
+    INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, reason, user_id)
+      VALUES (b, r, w, 'released', l4, 'T194 planted', f2);
+    RAISE EXCEPTION 'FAIL T194j: another company recorded a change to this company''s reconciliation';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO reconciliation_changes (company_id, reconciliation_id, account_id, kind, old_journal_line_id, new_journal_line_id, reason, user_id)
+      VALUES (a, r, w, 'carried', l1, n1, 'T194 planted', f2);
+    RAISE EXCEPTION 'FAIL T194j: a change was recorded into another company';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  IF (SELECT count(*) FROM edit_overrides) <> 3 OR (SELECT count(*) FROM reconciliation_changes) <> 3 THEN
+    RAISE EXCEPTION 'FAIL T194j: the company does not read its own three acknowledgements and three changes';
+  END IF;
+
+  -- k: the one new move of a statement line is the configured one.
+  IF NOT state_transition_allowed('bank_transaction', 'reconciled', 'imported') OR state_transition_allowed('bank_transaction', 'reconciled', 'excluded') THEN
+    RAISE EXCEPTION 'FAIL T194k: bank_transaction''s transitions are not as configured';
+  END IF;
+END $$;
+
+-- An acknowledgement of an earlier transaction, for e4. The application role cannot write one (the database stamps the
+-- transaction), so the owner sets that stamp aside for one row.
+RESET ROLE;
+ALTER TABLE edit_overrides DISABLE TRIGGER edit_overrides_valid;
+INSERT INTO edit_overrides (company_id, journal_entry_id, kinds, reason, user_id, txid)
+  VALUES ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-000000194e04', '{reconciled,matched}', 'T194 confirmed yesterday',
+          '00000000-0000-0000-0000-0000000000f1', txid_current() - 1);
+ALTER TABLE edit_overrides ENABLE TRIGGER edit_overrides_valid;
+-- m: not even the owner rewrites, removes or empties either table.
+DO $$ BEGIN
+  BEGIN
+    UPDATE edit_overrides SET reason = 'T194 rewritten';
+    RAISE EXCEPTION 'FAIL T194m: the owner rewrote an acknowledgement';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM edit_overrides;
+    RAISE EXCEPTION 'FAIL T194m: the owner removed an acknowledgement';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    TRUNCATE edit_overrides;
+    RAISE EXCEPTION 'FAIL T194m: the acknowledgements were emptied';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE reconciliation_changes SET reason = 'T194 rewritten';
+    RAISE EXCEPTION 'FAIL T194m: the owner rewrote a change to a reconciliation';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM reconciliation_changes;
+    RAISE EXCEPTION 'FAIL T194m: the owner removed a change to a reconciliation';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    TRUNCATE reconciliation_changes;
+    RAISE EXCEPTION 'FAIL T194m: the changes to reconciliations were emptied';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SET ROLE ledgerly_web;
+
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  sal constant uuid := '00000000-0000-0000-0000-000000000a40';
+  w   constant uuid := '00000000-0000-0000-0000-000000194a01';
+  e4  constant uuid := '00000000-0000-0000-0000-000000194e04';
+  m4  constant uuid := '00000000-0000-0000-0000-000000194e14';
+  l4  constant uuid := '00000000-0000-0000-0000-000000194f04';
+BEGIN
+  -- l: an acknowledgement opens nothing a transaction later.
+  IF (SELECT count(*) FROM edit_overrides WHERE journal_entry_id = e4 AND txid < txid_current()) <> 1 THEN
+    RAISE EXCEPTION 'FAIL T194l: the earlier acknowledgement was not left for the test';
+  END IF;
+  BEGIN
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e4;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m4, a, 91944, '2027-07-08', 'ETB', 'reversal', e4, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES (a, m4, 1, w, 0, 50, -50), (a, m4, 2, sal, 50, 0, 50);
+    RAISE EXCEPTION 'FAIL T194l: an acknowledgement of an earlier transaction opened the reconciled period';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%reconciled through%' THEN RAISE EXCEPTION 'FAIL T194l: refused for another reason: %', SQLERRM; END IF;
+  END;
+  BEGIN
+    UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = e4;
+    DELETE FROM reconciliation_lines WHERE company_id = a AND journal_line_id = l4;
+    RAISE EXCEPTION 'FAIL T194l: an acknowledgement of an earlier transaction released a tick';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+ROLLBACK;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM accounts WHERE code = '1194') OR EXISTS (SELECT 1 FROM edit_overrides) OR EXISTS (SELECT 1 FROM reconciliation_changes) THEN
+    RAISE EXCEPTION 'FAIL T194n: the test left its wallet, acknowledgements or changes behind';
+  END IF;
+  RAISE NOTICE 'PASS T194 a reconciled or matched entry changes only under an acknowledgement of the same transaction; ticks and matches are carried or released on record; the reconciliation itself never changes';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
