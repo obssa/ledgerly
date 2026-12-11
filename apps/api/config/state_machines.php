@@ -122,6 +122,12 @@ return [
         'posted' => ['voided', 'replaced'],
     ],
 
+    // Transfer between accounts (148). Voided, or replaced by its edit (the next version under its number); both are final.
+    'transfer' => [
+        '' => ['posted'],
+        'posted' => ['voided', 'replaced'],
+    ],
+
     // Purchase requisition (084, 132): a draft its requester completes, then asked for, decided by someone else, ordered.
     'purchase_requisition' => [
         '' => ['draft', 'requested'],

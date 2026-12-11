@@ -601,7 +601,12 @@ Route::prefix('v1')->group(function () {
             Route::post('reconciliations/{reconciliation}/undo', [ReconciliationController::class, 'undo']);
             Route::delete('reconciliations/{reconciliation}', [ReconciliationController::class, 'destroy']);
 
+            Route::get('banking/transfers', [BankingController::class, 'index']);
             Route::post('banking/transfers', [BankingController::class, 'transfer']);
+            Route::get('banking/transfers/{transfer}', [BankingController::class, 'show']);
+            Route::put('banking/transfers/{transfer}', [BankingController::class, 'update']);
+            Route::post('banking/transfers/{transfer}/void', [BankingController::class, 'void']);
+            Route::get('banking/transfers/{transfer}/history', [BankingController::class, 'history']);
             Route::get('bank-deposits', [BankDepositController::class, 'index']);
             Route::get('bank-deposits/options', [BankDepositController::class, 'options']);
             Route::post('bank-deposits', [BankDepositController::class, 'store']);

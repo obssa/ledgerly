@@ -9180,6 +9180,338 @@ RESET ROLE;
 DELETE FROM published_rates;
 SET ROLE ledgerly_web;
 
+-- T192: transfers between accounts (148). A transfer is between two different active bank, wallet or cash accounts of
+-- the company, each amount in its account's currency, made by the person signed in, on its own posted entry of its
+-- date; it agrees with that entry (the account it left moved by the amount sent and the fee, the account it reached by
+-- the amount received). A posted transfer is not rewritten or removed; it is voided only once its entry is reversed
+-- and replaced only once its entry is replaced by the edit (142), and the replacement is the next version under its
+-- number, on the entry written in place of the old one. Another company sees and writes none of it. The application
+-- role cannot run the one-time fill. Company A as f1. Rolled back.
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2  constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  ba  constant uuid := '00000000-0000-0000-0000-000000192a01';   -- a bank account
+  ca  constant uuid := '00000000-0000-0000-0000-000000192a02';   -- a cash account
+  ex  constant uuid := '00000000-0000-0000-0000-000000192a03';   -- bank charges
+  inc constant uuid := '00000000-0000-0000-0000-000000192a04';   -- not a money account
+  t1  constant uuid := '00000000-0000-0000-0000-000000192d01';   -- 300.00 and a 5.00 fee, edited
+  t2  constant uuid := '00000000-0000-0000-0000-000000192d02';   -- every transfer that must be refused
+  t3  constant uuid := '00000000-0000-0000-0000-000000192d03';   -- t1 as edited: 350.00, then voided
+  e1  constant uuid := '00000000-0000-0000-0000-000000192e01';   -- t1's entry
+  m1  constant uuid := '00000000-0000-0000-0000-000000192e02';   -- its mirror
+  s1  constant uuid := '00000000-0000-0000-0000-000000192e03';   -- its successor, t3's entry
+  e2  constant uuid := '00000000-0000-0000-0000-000000192e04';   -- t2's entry: 90.00
+  e9  constant uuid := '00000000-0000-0000-0000-000000192e05';   -- a manual journal
+  r1  constant uuid := '00000000-0000-0000-0000-000000192e06';   -- the reversal of s1
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES
+      (ba, a, '19201', 'Bank T192', 'asset', 'bank'), (ca, a, '19202', 'Till T192', 'asset', 'cash'),
+      (ex, a, '19203', 'Bank charges T192', 'expense', NULL), (inc, a, '19204', 'Other income T192', 'income', NULL);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES
+      (e1, a, 91921, '2027-07-28', 'ETB', 'transfer', t1), (e2, a, 91922, '2027-07-28', 'ETB', 'transfer', t2);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e9, a, 91923, '2027-07-28', 'ETB', 'manual');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, description, debit, credit, amount_txn) VALUES
+      (a, e1, 1, ca, 'Transfer in', 300, 0, 300), (a, e1, 2, ba, 'Transfer out', 0, 300, -300),
+      (a, e1, 3, ex, 'Transfer fee', 5, 0, 5), (a, e1, 4, ba, 'Transfer fee', 0, 5, -5),
+      (a, e2, 1, ca, 'Transfer in', 90, 0, 90), (a, e2, 2, ba, 'Transfer out', 0, 90, -90),
+      (a, e9, 1, ca, NULL, 10, 0, 10), (a, e9, 2, inc, NULL, 0, 10, -10);
+
+    -- a: what a transfer is made of.
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, inc, 'ETB', 'ETB', 90, 90, e2, f1);
+      RAISE EXCEPTION 'FAIL T192a: money was transferred into an account that is not a bank, wallet or cash account';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ba, 'ETB', 'ETB', 90, 90, e2, f1);
+      RAISE EXCEPTION 'FAIL T192a: a transfer went from an account to itself';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'USD', 'ETB', 90, 90, e2, f1);
+      RAISE EXCEPTION 'FAIL T192a: an amount was kept in a currency that is not its account''s';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 90, 80, e2, f1);
+      RAISE EXCEPTION 'FAIL T192a: within one currency less arrived than was sent';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 90, 90, e2, f2);
+      RAISE EXCEPTION 'FAIL T192a: a transfer was made in the name of someone not signed in';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- b: its entry is its own, posted, of its date.
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-29', ba, ca, 'ETB', 'ETB', 90, 90, e2, f1);
+      RAISE EXCEPTION 'FAIL T192b: a transfer was dated off its entry';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 300, 300, e1, f1);
+      RAISE EXCEPTION 'FAIL T192b: a transfer took another transfer''s entry';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 10, 10, e9, f1);
+      RAISE EXCEPTION 'FAIL T192b: a transfer took a manual journal as its entry';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, out_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 90, 90, e2, e1, f1);
+      RAISE EXCEPTION 'FAIL T192b: a transfer in one currency was given two entries';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- c: it agrees with its entry.
+    INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, fee, memo, journal_entry_id, created_by)
+    VALUES (t1, a, 1, '2027-07-28', ba, ca, 'ETB', 'ETB', 300, 300, 5, 'Float', e1, f1);
+    SET CONSTRAINTS transfers_add_up IMMEDIATE;   -- t1 adds up
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 100, 100, e2, f1);
+      RAISE EXCEPTION 'FAIL T192c: a transfer says 100.00 and its entry 90.00';
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%not the amount sent%' THEN RAISE; END IF;
+    END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, fee, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 85, 85, 5, e2, f1);
+      RAISE EXCEPTION 'FAIL T192c: a transfer says 85.00 arrived and its entry 90.00';
+    EXCEPTION WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%not the amount received%' THEN RAISE; END IF;
+    END;
+    SET CONSTRAINTS transfers_add_up DEFERRED;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 1, '2027-07-28', ba, ca, 'ETB', 'ETB', 90, 90, e2, f1);
+      RAISE EXCEPTION 'FAIL T192c: two transfers took one number';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+
+    -- d: a posted transfer is not rewritten or removed, and moves only with its entry.
+    BEGIN
+      UPDATE transfers SET memo = 'Rewritten' WHERE id = t1;
+      RAISE EXCEPTION 'FAIL T192d: a posted transfer was rewritten';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE transfers SET amount = 301 WHERE id = t1;
+      RAISE EXCEPTION 'FAIL T192d: a posted transfer''s amount was changed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      DELETE FROM transfers WHERE id = t1;
+      RAISE EXCEPTION 'FAIL T192d: a transfer was removed';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE transfers SET status = 'voided', voided_at = now(), voided_by = f1, void_reason = 'Not sent' WHERE id = t1;
+      RAISE EXCEPTION 'FAIL T192d: a transfer was voided with its entry standing';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE transfers SET status = 'replaced' WHERE id = t1;
+      RAISE EXCEPTION 'FAIL T192d: a transfer was replaced with its entry standing';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+
+    -- e: the edit (142). t1's entry replaced, cancelled by m1 on its date, and s1 written in its place under its number;
+    -- t1 replaced by t3, version 2 under number 1.
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+    BEGIN
+      UPDATE transfers SET status = 'voided', voided_at = now(), voided_by = f1, void_reason = 'Not sent' WHERE id = t1;
+      RAISE EXCEPTION 'FAIL T192e: a transfer was voided though its entry was replaced by an edit, not reversed';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m1, a, 91921, '2027-07-28', 'ETB', 'reversal', e1, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, description, debit, credit, amount_txn) VALUES
+      (a, m1, 1, ca, 'Transfer in', 0, 300, -300), (a, m1, 2, ba, 'Transfer out', 300, 0, 300),
+      (a, m1, 3, ex, 'Transfer fee', 0, 5, -5), (a, m1, 4, ba, 'Transfer fee', 5, 0, 5);
+    UPDATE transfers SET status = 'replaced' WHERE id = t1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, replaces_id) VALUES (s1, a, 91921, '2027-07-29', 'ETB', 'transfer', t3, e1);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, description, debit, credit, amount_txn) VALUES
+      (a, s1, 1, ca, 'Transfer in', 350, 0, 350), (a, s1, 2, ba, 'Transfer out', 0, 350, -350);
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, version, replaces_id, edit_reason, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t3, a, 1, 3, t1, 'It was 350', '2027-07-29', ba, ca, 'ETB', 'ETB', 350, 350, s1, f1);
+      RAISE EXCEPTION 'FAIL T192e: an edit skipped a version';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, version, replaces_id, edit_reason, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t3, a, 7, 2, t1, 'It was 350', '2027-07-29', ba, ca, 'ETB', 'ETB', 350, 350, s1, f1);
+      RAISE EXCEPTION 'FAIL T192e: an edit took another number';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, version, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t3, a, 1, 2, '2027-07-29', ba, ca, 'ETB', 'ETB', 350, 350, s1, f1);
+      RAISE EXCEPTION 'FAIL T192e: a second version was kept without the version it replaces and the reason';
+    EXCEPTION WHEN check_violation OR unique_violation THEN NULL; END;
+    INSERT INTO transfers (id, company_id, number, version, replaces_id, edit_reason, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+    VALUES (t3, a, 1, 2, t1, 'It was 350', '2027-07-29', ba, ca, 'ETB', 'ETB', 350, 350, s1, f1);
+    SET CONSTRAINTS transfers_add_up IMMEDIATE;   -- t3 adds up
+    SET CONSTRAINTS transfers_add_up DEFERRED;
+    BEGIN
+      UPDATE transfers SET status = 'posted' WHERE id = t1;
+      RAISE EXCEPTION 'FAIL T192e: a replaced transfer stood again';
+    EXCEPTION WHEN check_violation OR unique_violation THEN NULL; END;
+    IF (SELECT count(*) FROM transfers WHERE company_id = a AND number = 1 AND status = 'posted') <> 1 THEN
+      RAISE EXCEPTION 'FAIL T192e: not one standing transfer under the number';
+    END IF;
+
+    -- f: the void. t3's entry reversed by r1, then t3 voided by the person signed in; a voided transfer stays voided.
+    UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = s1;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (r1, a, 91924, '2027-07-29', 'ETB', 'reversal', s1);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, description, debit, credit, amount_txn) VALUES
+      (a, r1, 1, ca, 'Transfer in', 0, 350, -350), (a, r1, 2, ba, 'Transfer out', 350, 0, 350);
+    BEGIN
+      UPDATE transfers SET status = 'voided', voided_at = now(), voided_by = f2, void_reason = 'Not sent' WHERE id = t3;
+      RAISE EXCEPTION 'FAIL T192f: a transfer was voided in the name of someone not signed in';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    BEGIN
+      UPDATE transfers SET status = 'voided' WHERE id = t3;
+      RAISE EXCEPTION 'FAIL T192f: a transfer was voided without when and why';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    UPDATE transfers SET status = 'voided', voided_at = now(), voided_by = f1, void_reason = 'Not sent' WHERE id = t3;
+    BEGIN
+      UPDATE transfers SET status = 'posted', voided_at = NULL, voided_by = NULL, void_reason = NULL WHERE id = t3;
+      RAISE EXCEPTION 'FAIL T192f: a voided transfer stood again';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    IF NOT state_transition_allowed('transfer', 'posted', 'voided') OR NOT state_transition_allowed('transfer', 'posted', 'replaced')
+       OR state_transition_allowed('transfer', 'voided', 'posted') OR state_transition_allowed('transfer', 'replaced', 'posted') THEN
+      RAISE EXCEPTION 'FAIL T192f: transfer''s transitions are not as configured';
+    END IF;
+
+    -- g: another company sees none of it and writes none of it; the application role does not run the fill.
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', f2::text, true);
+    SELECT count(*) INTO n FROM transfers WHERE id IN (t1, t3);
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T192g: another company saw a transfer'; END IF;
+    UPDATE transfers SET status = 'posted' WHERE id IN (t1, t3);
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n <> 0 THEN RAISE EXCEPTION 'FAIL T192g: another company changed a transfer'; END IF;
+    BEGIN
+      INSERT INTO transfers (id, company_id, number, transfer_date, from_account_id, to_account_id, currency, received_currency, amount, amount_received, journal_entry_id, created_by)
+      VALUES (t2, a, 2, '2027-07-28', ba, ca, 'ETB', 'ETB', 90, 90, e2, f2);
+      RAISE EXCEPTION 'FAIL T192g: another company wrote a transfer into this one';
+    EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+    BEGIN
+      PERFORM transfers_fill();
+      RAISE EXCEPTION 'FAIL T192g: the application role ran the fill';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace JOIN pg_roles r ON r.oid = c.relowner
+                WHERE s.nspname = 'public' AND c.relname = 'transfers' AND r.rolname IN ('ledgerly_app', 'ledgerly_web')) THEN
+      RAISE EXCEPTION 'FAIL T192g: the application role owns transfers';
+    END IF;
+    RAISE SQLSTATE 'P0192';
+  EXCEPTION WHEN SQLSTATE 'P0192' THEN NULL; END;
+  RAISE NOTICE 'PASS T192 transfers name their own entry, agree with it, are never rewritten, and are voided with their entry reversed or replaced with it replaced';
+END $$;
+
+-- T192 (the fill): transfers posted before 148 had no record. transfers_fill() gives each one: one for an entry with
+-- its line out and its line in, one for the two entries between two foreign currencies (the entry out, and the entry in
+-- of the same day under the next number that takes the same amount off "Money between currencies"), numbered by date
+-- and then entry number, each entry given its transfer and nothing else changed; the ledger's guard is back as it was
+-- afterwards. Half a pair stops it. Run as the owner role, as the migration does, on entries planted in company A.
+-- Rolled back.
+RESET ROLE;
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  ba  constant uuid := '00000000-0000-0000-0000-000000192b01';
+  ca  constant uuid := '00000000-0000-0000-0000-000000192b02';
+  ex  constant uuid := '00000000-0000-0000-0000-000000192b03';
+  us  constant uuid := '00000000-0000-0000-0000-000000192b04';   -- a dollar account
+  eu  constant uuid := '00000000-0000-0000-0000-000000192b05';   -- a euro account
+  tr  constant uuid := '00000000-0000-0000-0000-000000192b06';   -- money between currencies
+  fx  constant uuid := '00000000-0000-0000-0000-000000192b07';   -- exchange gain or loss
+  l1  constant uuid := '00000000-0000-0000-0000-000000192f01';   -- 200.00 and a 3.00 fee, bank to till, 20 July
+  l2  constant uuid := '00000000-0000-0000-0000-000000192f02';   -- 100.00 dollars out, 19 July
+  l3  constant uuid := '00000000-0000-0000-0000-000000192f03';   -- 90.00 euros in, 19 July
+  l4  constant uuid := '00000000-0000-0000-0000-000000192f04';   -- 10.00 dollars out with nothing in
+  first_number int;
+  pair record;
+  single record;
+  n int;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', '', true);
+    SELECT coalesce(max(number), 0) INTO first_number FROM transfers WHERE company_id = a;
+    INSERT INTO company_currencies (company_id, currency) VALUES (a, 'USD'), (a, 'EUR') ON CONFLICT DO NOTHING;
+    INSERT INTO accounts (id, company_id, code, name, type, subtype, currency, system_key) VALUES
+      (ba, a, '19211', 'Bank T192', 'asset', 'bank', NULL, NULL), (ca, a, '19212', 'Till T192', 'asset', 'cash', NULL, NULL),
+      (ex, a, '19213', 'Bank charges T192', 'expense', NULL, NULL, NULL),
+      (us, a, '19214', 'Dollars T192', 'asset', 'bank', 'USD', NULL), (eu, a, '19215', 'Euros T192', 'asset', 'bank', 'EUR', NULL),
+      (tr, a, '19216', 'Money between currencies T192', 'asset', NULL, NULL, 'currency_transit'),
+      (fx, a, '19217', 'Exchange differences T192', 'income', NULL, NULL, NULL);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, memo, source_type) VALUES
+      (l1, a, 91931, '2027-07-20', 'ETB', 1, 'Float for the till', 'transfer'),
+      (l2, a, 91932, '2027-07-19', 'USD', 150, 'Dollars to euros (USD out)', 'transfer'),
+      (l3, a, 91933, '2027-07-19', 'EUR', 170, 'Dollars to euros (EUR in)', 'transfer');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, description, debit, credit, amount_txn) VALUES
+      (a, l1, 1, ca, 'Transfer in', 200, 0, 200), (a, l1, 2, ba, 'Transfer out', 0, 200, -200),
+      (a, l1, 3, ex, 'Transfer fee', 3, 0, 3), (a, l1, 4, ba, 'Transfer fee', 0, 3, -3),
+      (a, l2, 1, us, 'Transfer out', 0, 15000, -100), (a, l2, 2, tr, 'To Euros T192 in EUR', 15000, 0, 0),
+      (a, l3, 1, eu, 'Transfer in', 15300, 0, 90), (a, l3, 2, tr, 'From Dollars T192 in USD', 0, 15000, 0),
+      (a, l3, 3, fx, 'Exchange gain on transfer', 0, 300, 0);
+
+    n := transfers_fill();
+    IF n <> 2 THEN RAISE EXCEPTION 'FAIL T192h: the fill made % transfers of one entry and one pair, not 2', n; END IF;
+    SELECT * INTO pair FROM transfers WHERE company_id = a AND journal_entry_id = l3;
+    SELECT * INTO single FROM transfers WHERE company_id = a AND journal_entry_id = l1;
+    IF pair.out_entry_id IS DISTINCT FROM l2 OR pair.number <> first_number + 1 OR pair.status <> 'posted'
+       OR pair.from_account_id <> us OR pair.to_account_id <> eu OR pair.currency <> 'USD' OR pair.received_currency <> 'EUR'
+       OR pair.amount <> 100 OR pair.amount_received <> 90 OR pair.fee <> 0 OR pair.fx_rate <> 150 OR pair.fx_rate_to <> 170
+       OR pair.memo IS DISTINCT FROM 'Dollars to euros' OR pair.transfer_date <> '2027-07-19' THEN
+      RAISE EXCEPTION 'FAIL T192h: the two entries between two currencies were not filled in as one transfer: %', to_jsonb(pair);
+    END IF;
+    IF single.out_entry_id IS NOT NULL OR single.number <> first_number + 2 OR single.status <> 'posted'
+       OR single.from_account_id <> ba OR single.to_account_id <> ca OR single.currency <> 'ETB' OR single.received_currency <> 'ETB'
+       OR single.amount <> 200 OR single.amount_received <> 200 OR single.fee <> 3 OR single.fx_rate IS NOT NULL
+       OR single.memo IS DISTINCT FROM 'Float for the till' THEN
+      RAISE EXCEPTION 'FAIL T192h: the entry was not filled in as its transfer: %', to_jsonb(single);
+    END IF;
+    IF (SELECT count(*) FROM journal_entries WHERE company_id = a AND (id, source_id) IN ((l1, single.id), (l2, pair.id), (l3, pair.id))
+           AND status = 'posted' AND source_type = 'transfer') <> 3 THEN
+      RAISE EXCEPTION 'FAIL T192h: the entries were not given their transfer, or something else on them changed';
+    END IF;
+    IF (SELECT next_value FROM company_sequences WHERE company_id = a AND key = 'transfer') <> first_number + 3 THEN
+      RAISE EXCEPTION 'FAIL T192h: the next transfer number does not follow the filled ones';
+    END IF;
+    SET CONSTRAINTS ALL IMMEDIATE;   -- every entry balances, and each transfer agrees with its entries
+    SET CONSTRAINTS ALL DEFERRED;
+    IF transfers_fill() <> 0 THEN RAISE EXCEPTION 'FAIL T192h: the fill, run again, made a transfer'; END IF;
+
+    -- The ledger's guard is back: an entry's source is not changed again, by anyone.
+    BEGIN
+      UPDATE journal_entries SET source_id = NULL WHERE company_id = a AND id = l1;
+      RAISE EXCEPTION 'FAIL T192i: an entry''s source was changed after the fill';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      UPDATE journal_entries SET source_id = pair.id WHERE company_id = a AND id = l1;
+      RAISE EXCEPTION 'FAIL T192i: an entry was moved to another transfer after the fill';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+    -- Half a pair (dollars out, nothing in): the fill stops, and nothing it did is kept.
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, memo, source_type) VALUES (l4, a, 91940, '2027-07-21', 'USD', 150, 'Dollars out', 'transfer');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, description, debit, credit, amount_txn) VALUES
+      (a, l4, 1, us, 'Transfer out', 0, 1500, -10), (a, l4, 2, tr, 'To Euros T192 in EUR', 1500, 0, 0);
+    BEGIN
+      PERFORM transfers_fill();
+      RAISE EXCEPTION 'FAIL T192j: the fill passed over an entry it could not read';
+    EXCEPTION WHEN raise_exception THEN
+      IF SQLERRM NOT LIKE '%without their transfer%' THEN RAISE; END IF;
+    END;
+    BEGIN
+      UPDATE journal_entries SET source_id = pair.id WHERE company_id = a AND id = l4;
+      RAISE EXCEPTION 'FAIL T192j: the ledger''s guard was left aside by a fill that stopped';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    RAISE SQLSTATE 'P0192';
+  EXCEPTION WHEN SQLSTATE 'P0192' THEN NULL; END;
+  RAISE NOTICE 'PASS T192 the fill gives every earlier transfer its record, pairs the two entries between two currencies, and stops at what it cannot read';
+END $$;
+SET ROLE ledgerly_web;
+
 -- T193: a posted expense is edited more than once (149). An expense is paid on the spot, so saved again it stays
 -- 'posted' (it used to turn 'paid', and a paid document is neither edited nor voided); an expense left 'paid' before
 -- 149 is edited too, on the same terms as a posted one: its current version saved, re-posted with another entry. A
