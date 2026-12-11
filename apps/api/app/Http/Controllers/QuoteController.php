@@ -269,6 +269,8 @@ final class QuoteController extends Controller
             ...$document->toArray(),
             'salesperson' => $document->salesperson_id ? DB::table('users')->where('id', $document->salesperson_id)->first(['id', 'name']) : null,
             'source' => $source?->only(['id', 'type', 'number']),
+            // 151: where its stock lines leave from or arrive in, by name; the forms that move them start from it.
+            'warehouse' => $document->warehouse_id ? \App\Domain\Inventory\Models\Warehouse::query()->find($document->warehouse_id)?->only(['id', 'name', 'is_active']) : null,
             'made' => $made?->only(['id', 'type', 'number', 'status']),
             'versions' => DocumentVersion::query()->where('document_id', $document->getKey())->count(),
             // 067: each order line's ordered, delivered and remaining quantities (by line id), and the invoices made.
@@ -277,6 +279,9 @@ final class QuoteController extends Controller
             // 071: the order's delivery notes, and its stock lines that can still leave (by line id).
             'delivery_notes' => $order ? $notes : null,
             'leaving' => $order ? (object) $leaving : null,
+            // Wanting more than its warehouse holds is said and never refused; an order counts what is still to leave.
+            'warnings' => in_array($s, ['draft', 'sent', 'accepted'], true) && (bool) $this->current->membership()?->can('inventory.view')
+                ? app(\App\Domain\Inventory\StockShortage::class)->warnings($document, $order ? $leaving : null) : [],
             'can' => [
                 'edit' => $write && in_array($s, SaveQuote::EDITABLE[$document->type], true) && ! ($order && ($invoices->isNotEmpty() || $notes->isNotEmpty())),
                 'send' => $write && $quote && $s === 'draft',

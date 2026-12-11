@@ -5,7 +5,8 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { PurchaseOrderStatus } from "@/lib/api";
-import { getBillOptions, getCompanyToday, getPurchaseOrder, getPurchaseOrders, getReportPeriod } from "@/lib/data";
+import { getBillOptions, getCompanyToday, getPurchaseOrder, getPurchaseOrders, getReportPeriod, getWarehouses } from "@/lib/data";
+import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { PurchaseOrderActions } from "./PurchaseOrderActions";
@@ -99,6 +100,8 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
 export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boolean }) {
   const [doc, today] = await Promise.all([getPurchaseOrder(id), getCompanyToday()]);
   if (!doc) notFound();
+  // 151: the goods received note names where its goods arrived, starting on the order's warehouse.
+  const warehouses = doc.can.receive ? warehouseChoices(await getWarehouses()) : [];
   const s = statusOf(doc.status);
   const shown = doc.status !== "draft";
   const receipts = doc.receipts ?? [];
@@ -127,6 +130,7 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
             <div className="text-right">
               <div><span className="text-muted">Purchase order date</span> <span className="num"><Dt v={doc.issue_date} /></span></div>
               <div><span className="text-muted">Expected date</span> <span className="num"><Dt v={doc.due_date} /></span></div>
+              {doc.warehouse && <div><span className="text-muted">Goods arrive in</span> {doc.warehouse.name}{doc.warehouse.is_active ? "" : " (archived)"}</div>}
               {Number(doc.fx_rate) !== 1 && <div className="text-muted">Exchange rate <span className="num">{doc.fx_rate}</span></div>}
             </div>
           </div>
@@ -195,7 +199,7 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
               </ul>
             </Card>
           )}
-          <PurchaseOrderActions doc={doc} today={today} />
+          <PurchaseOrderActions doc={doc} today={today} warehouses={warehouses} />
           {doc.versions > 0 && <p className="text-[13px] text-muted">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</p>}
         </aside>
       </div>

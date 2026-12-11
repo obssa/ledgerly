@@ -1,4 +1,7 @@
 "use client";
+import { pickWarehouse, warehouseReplaced } from "@/lib/warehouses";
+import { stockNeeds } from "@/lib/onHand";
+import { OnHandHint, useStockOnHand } from "@/components/StockOnHand";
 import { formDataOf } from "@/lib/formData";
 import { DateInput } from "@/components/DateInput";
 
@@ -265,6 +268,15 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const withUnits = kind !== "expense" && items.some((i) => (i.units ?? []).length > 0);   // 072: the Unit column only when an item has units
   // A bundle's stock parts leave too (073): it needs a warehouse as a stock item does.
   const stockLine = lines.some((l) => ["inventory", "bundle"].includes(items.find((i) => i.id === l.itemId)?.type ?? ""));
+  // What is on hand in the warehouse chosen, shown under each stock line while it is typed. A sale of more is said and
+  // still saved. Not said on a purchase, on a posted invoice corrected (its goods already left), nor for a line made from
+  // an order (its goods may have left on a delivery note: the saved page counts those).
+  const [warehouseId, setWarehouseId] = useState(pickWarehouse(options.warehouses ?? [], draft?.warehouse_id) ?? "");
+  const selling = ["invoice", "sales_receipt", "quote", "sales_order"].includes(kind) && !correcting;
+  const stockItems = items.filter((i) => ["inventory", "bundle"].includes(i.type));
+  const onHand = useStockOnHand(options.demo ? "" : warehouseId, lines.map((l) => l.itemId).filter((id) => stockItems.some((i) => i.id === id)));
+  const needs = stockNeeds(lines.filter((l) => !l.sourceLineId).map((l) => ({ itemId: l.itemId, quantity: plain(l.quantity),
+    factor: items.find((i) => i.id === l.itemId)?.units?.find((u) => u.id === l.unitId)?.factor })));
   type Priced = { id: string; price: string | null; units?: { id: string; factor: string }[] };
   /**
    * A product's price on this document, in a unit of it (072: its own price times the unit's size):
@@ -758,9 +770,17 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
             {stockLine && !requisition && (
               <div>
                 <label className="field-label" htmlFor="warehouse_id">{kind === "bill" || purchase ? "Goods arrive in" : "Goods leave from"}</label>
-                <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="warehouse_id" name="warehouse_id" defaultValue={draft?.warehouse_id ?? undefined}>
+                {/* 151: it starts on the draft's warehouse while that is in use, else on the main one; one archived since is said, not swapped silently. */}
+                <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="warehouse_id" name="warehouse_id" defaultValue={warehouseId || undefined}
+                  onChange={(e) => setWarehouseId(e.target.value)}
+                  aria-invalid={bad("warehouse_id") || undefined} aria-describedby="warehouse_id_hint">
                   {(options.warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
+                <p id="warehouse_id_hint" className={`mt-1.5 text-[13px] ${bad("warehouse_id") ? "text-bad" : "text-muted"}`}>
+                  {state?.fields?.warehouse_id?.[0]
+                    ?? (warehouseReplaced(options.warehouses ?? [], draft?.warehouse_id) ? "The warehouse saved here is archived: check the one chosen."
+                      : (options.warehouses ?? []).length === 0 ? "No warehouse to choose here: the main warehouse is used." : "")}
+                </p>
               </div>
             )}
             {foreign && (
@@ -873,6 +893,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                           <LineText aria-label="Description" className="w-full min-w-[160px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} />
                           {t.mode === "item" && l.itemId && <span className="mt-1 block text-[12px] text-muted">Posts to {postsTo(l)}</span>}
                           {t.mode === "sale" && !accountColumn && l.itemId && <span className="mt-1 block text-[12px] text-muted">{accountName(l.accountId)}</span>}
+                          {onHand[l.itemId] && !requisition && (
+                            <OnHandHint on={onHand[l.itemId]} unit={items.find((it) => it.id === l.itemId)?.unit} warehouse={options.warehouses?.find((w) => w.id === warehouseId)?.name ?? ""}
+                              need={selling && !l.sourceLineId ? needs[l.itemId] : undefined} />
+                          )}
                           {items.find((it) => it.id === l.itemId)?.tracking === "serial" && (
                             // 096: a serialised item lists the serial number of each unit (going out, empty takes the oldest).
                             <input aria-label="Serial numbers" className="field mt-1 text-[13px]" placeholder="Serial numbers, one per unit, by commas"

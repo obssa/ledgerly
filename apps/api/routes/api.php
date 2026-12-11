@@ -559,6 +559,7 @@ Route::prefix('v1')->group(function () {
             Route::put('bins/{bin}', [BinController::class, 'update'])->whereUuid('bin');
             Route::put('bins/{bin}/items', [BinController::class, 'setItems'])->whereUuid('bin');
             Route::get('stock', [StockController::class, 'index']);
+            Route::get('stock/on-hand', [StockController::class, 'onHand']);
             Route::post('stock/adjustments', [StockController::class, 'adjust']);
             Route::post('stock/issues', [StockController::class, 'issue']);
             Route::post('stock/counts', [StockController::class, 'count']);

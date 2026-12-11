@@ -4,10 +4,12 @@ import { DateInput } from "@/components/DateInput";
 
 import { useActionState } from "react";
 import type { PurchaseOrderDetail } from "@/lib/api";
+import { GoodsWarehouse } from "@/components/GoodsWarehouse";
+import type { WarehouseChoice } from "@/lib/warehouses";
 import { billPurchaseOrder, purchaseOrderStep, receiveGoods } from "./actions";
 
 /** What can be done with this purchase order now, for this role. The API checks again on every call. */
-export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail; today: string }) {
+export function PurchaseOrderActions({ doc, today, warehouses = [] }: { doc: PurchaseOrderDetail; today: string; warehouses?: WarehouseChoice[] }) {
   const [state, action, pending] = useActionState(purchaseOrderStep, undefined);
   const [billed, bill, billing] = useActionState(billPurchaseOrder, undefined);
   const [received, receive, receiving] = useActionState(receiveGoods, undefined);
@@ -50,6 +52,7 @@ export function PurchaseOrderActions({ doc, today }: { doc: PurchaseOrderDetail;
               <input className="field" id="received-ref" name="reference" maxLength={100} />
             </div>
           </div>
+          <GoodsWarehouse id="received-in" label="Goods arrived in" warehouses={warehouses} orders={doc.warehouse} />
           <fieldset className="mt-2">
             <legend className="sr-only">Quantities that arrived</legend>
             {arriving.map((l) => (

@@ -13,7 +13,8 @@ are simply billed.
 ## Before you start
 
 - The products must be stock products. See [Products and services](guide:inventory/products-and-services).
-- The purchase order must be **Issued**, and its **Goods arrive in** must name a warehouse. See
+- The purchase order must be **Issued**. Its **Goods arrive in** names the warehouse: the one you chose, or your main
+  warehouse when you chose none. You can choose another in **Goods arrived in** when you record the note. See
   [Requisitions and purchase orders](guide:purchases/requisitions-and-purchase-orders).
 
 ## Record goods that arrived

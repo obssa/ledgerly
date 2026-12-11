@@ -47,7 +47,11 @@ final class InvoiceController extends Controller
             'salesperson' => $invoice->salesperson_id ? DB::table('users')->where('id', $invoice->salesperson_id)->first(['id', 'name']) : null,
             // The quote or sales order it was made from (056), through the company-scoped model.
             'source' => $invoice->source_document_id ? Document::query()->find($invoice->source_document_id, ['id', 'type', 'number'])?->only(['id', 'type', 'number']) : null,
-            'warnings' => $invoice->type !== 'invoice' || in_array($invoice->status, ['void', 'paid'], true) ? [] : $this->credit->warnings($this->current->get(), $invoice),
+            'warnings' => $invoice->type !== 'invoice' || in_array($invoice->status, ['void', 'paid'], true) ? [] : [
+                ...$this->credit->warnings($this->current->get(), $invoice),
+                // Not yet posted and wanting more than its warehouse holds: said before its approval is refused.
+                ...($invoice->isEditable() && (bool) $membership?->can('inventory.view') ? app(\App\Domain\Inventory\StockShortage::class)->warnings($invoice->loadMissing('lines')) : []),
+            ],
             'can' => [
                 'edit' => (bool) $membership?->can($invoice->isPosted() ? 'transactions.edit' : 'invoices.create'),
                 // A posted document corrected in place (EditPostedInvoice): allowed for this member, and nothing in the way.

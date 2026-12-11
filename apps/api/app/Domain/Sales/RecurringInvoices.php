@@ -66,7 +66,7 @@ final class RecurringInvoices
                         'contact_id' => $t->contact_id, 'issue_date' => $next,
                         'due_date' => PaymentTerms::forContact($t->contact_id, $next, (string) $company->calendar),   // 109: by the customer's term
                         'payment_terms_id' => $termId,
-                        'currency' => $t->currency, 'prices_include_tax' => (bool) $t->prices_include_tax, 'tax_mode' => $t->out_of_scope ? 'out_of_scope' : null, 'warehouse_id' => $t->warehouse_id,
+                        'currency' => $t->currency, 'prices_include_tax' => (bool) $t->prices_include_tax, 'tax_mode' => $t->out_of_scope ? 'out_of_scope' : null, 'warehouse_id' => app(\App\Domain\Inventory\DocumentWarehouse::class)->usable($t->warehouse_id),
                         'notes' => $t->notes, 'lines' => $lines,
                         'class_id' => $t->class_id ?? null, 'location_id' => $t->location_id ?? null,   // 114
                     ], null, $userId);

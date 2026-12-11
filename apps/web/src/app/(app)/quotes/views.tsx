@@ -5,7 +5,8 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getInvoiceOptions, getQuote, getQuotes, getReportPeriod } from "@/lib/data";
+import { getInvoiceOptions, getQuote, getQuotes, getReportPeriod, getWarehouses } from "@/lib/data";
+import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { QuoteActions } from "./QuoteActions";
@@ -119,6 +120,8 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
   if (!doc) notFound();
   const w = WORDS[kind];
   const s = statusOf(kind, doc.status);
+  // 151: the delivery note names where its goods leave from, starting on the order's warehouse.
+  const warehouses = doc.can.deliver ? warehouseChoices(await getWarehouses()) : [];
 
   return (
     <>
@@ -133,6 +136,9 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
           Saved as a draft. {kind === "quote" ? "Mark it as sent below to see why it could not be sent." : "Confirm it below to see why it could not be confirmed."}
         </p>
       )}
+      {(doc.warnings ?? []).map((x) => (
+        <p key={x.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{x.message}</p>
+      ))}
       <div className="flex flex-wrap items-start gap-4">
         <QuoteBody doc={doc} />
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
@@ -172,7 +178,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
               </ul>
             </Card>
           )}
-          <QuoteActions doc={doc} />
+          <QuoteActions doc={doc} warehouses={warehouses} />
           {doc.versions > 0 && <p className="text-[13px] text-muted">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</p>}
         </aside>
       </div>
@@ -199,6 +205,7 @@ function QuoteBody({ doc }: { doc: QuoteDetail }) {
           <div><span className="text-muted">{w.one} date</span> <span className="num"><Dt v={doc.issue_date} /></span></div>
           <div><span className="text-muted">{w.until}</span> <span className="num"><Dt v={doc.due_date} /></span></div>
           {doc.salesperson && <div><span className="text-muted">Salesperson</span> {doc.salesperson.name}</div>}
+          {doc.warehouse && <div><span className="text-muted">Goods leave from</span> {doc.warehouse.name}{doc.warehouse.is_active ? "" : " (archived)"}</div>}
           {Number(doc.fx_rate) !== 1 && <div className="text-muted">Exchange rate <span className="num">{doc.fx_rate}</span></div>}
         </div>
       </div>
