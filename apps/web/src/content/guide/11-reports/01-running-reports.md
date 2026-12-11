@@ -16,7 +16,9 @@ There are three ways to open a report:
   forecast**, **Financial health**, **Changes**, **Budget vs actuals** and **Saved reports**.
 - **All reports**: on any report, click **All reports** (the bar above the report) and then **Show**. Every report is
   listed, grouped by stage of the accounting cycle: Financial statements, Ledger and trial balance, Transactions,
-  Customers and suppliers, Inventory and assets, Foreign currency, Tax, Audit, Saved and Management.
+  Banking, Customers and suppliers, Inventory and assets, Foreign currency, Tax, Audit, Saved and Management. Under
+  **Banking** are **Reconciliation reports** (see [Reconcile](guide:banking/reconcile#find-a-reconciliation-report))
+  and the **Bank register**.
 - **Search**: press <kbd>Ctrl</kbd> <kbd>K</kbd> and type part of the name, for example "ageing" or "trial".
 
 ![The All reports list opened above the profit and loss, grouped by stage of the accounting cycle](shot:reports-all-reports)

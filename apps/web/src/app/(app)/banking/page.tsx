@@ -8,6 +8,8 @@ import { MoneyPair } from "@/components/MoneyPair";
 import { parse, toString } from "@/lib/decimal";
 import { inTreeOrder } from "@/lib/accountTree";
 import { NewBankAccount, TransferMoney } from "./BankingForms";
+import { Dt } from "@/components/Dt";
+import { RECONCILIATIONS, reconcileHref, reconciliationHref } from "@/lib/reconciliations";
 
 export const metadata = { title: "Banking and cash" };
 
@@ -40,6 +42,7 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
   return (
     <>
       <PageTitle title="Banking and cash" actions={!demo ? <>
+        <Link href={RECONCILIATIONS} className="btn">Reconciliations</Link>
         <Link href="/banking/deposits" className="btn">Bank deposits</Link>
         {canDeposit && <Link href="/banking/deposits/new" className="btn btn-primary">Make a deposit</Link>}
       </> : undefined} />
@@ -48,10 +51,10 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
       <Card className="!p-2" label="Accounts">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Code</th><th scope="col">Account</th><th scope="col">Kind</th><th scope="col">Where</th><th scope="col" className="!text-right">{multi ? "Balance" : `Balance (${currencies.base_currency})`}</th>{multi && <th scope="col" className="!text-right">In {currencies.base_currency}</th>}</tr></thead>
+            <thead><tr><th scope="col">Code</th><th scope="col">Account</th><th scope="col">Kind</th><th scope="col">Where</th><th scope="col">Reconciled</th><th scope="col" className="!text-right">{multi ? "Balance" : `Balance (${currencies.base_currency})`}</th>{multi && <th scope="col" className="!text-right">In {currencies.base_currency}</th>}</tr></thead>
             <tbody>
               {data.length === 0 && (
-                <tr><td colSpan={5} className="text-muted">
+                <tr><td colSpan={6} className="text-muted">
                   {demo ? "Not available in the demo." : <>No money accounts yet.{can.manage && <> <Link href="/banking?tab=new" className="btn btn-primary ml-2">Add account</Link></>}</>}
                 </td></tr>
               )}
@@ -62,12 +65,17 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
                   <td className="font-semibold" style={a.depth ? { paddingInlineStart: `${0.75 + a.depth * 1.25}rem` } : undefined}><Link href={`/banking/${encodeURIComponent(a.id)}`} className="hover:underline">{a.name}</Link></td>
                   <td>{KIND[a.kind] ?? a.kind}</td>
                   <td className="text-[13px] text-muted">{[a.bank_details?.bank_name ?? a.bank_details?.provider, a.bank_details?.account_number ?? a.bank_details?.wallet_number].filter(Boolean).join(" · ") || "—"}</td>
+                  {/* Where its latest finished reconciliation ended, opening that report; else where the first one starts. */}
+                  <td className="whitespace-nowrap text-[13px]">{a.kind === "undeposited_funds" ? <span className="text-muted">—</span>
+                    : a.reconciled_through && a.last_reconciliation_id
+                      ? <Link href={reconciliationHref(a.id, a.last_reconciliation_id)} className="text-brand hover:underline">Reconciled through <span className="num"><Dt v={a.reconciled_through} /></span></Link>
+                      : <Link href={reconcileHref(a.id)} className="text-muted hover:underline">Not reconciled yet</Link>}</td>
                   <td className="text-right font-semibold">{/* Each in its own currency, named once the company keeps money in more than one (137). */}<MoneyPair amount={a.balance} currency={a.currency} base={currencies.base_currency} bare={!multi} /></td>
                   {multi && <td className="num text-right">{formatAmount(a.balance_base)}</td>}
                 </tr>
               ))}
             </tbody>
-            {multi && <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={5}>Cash and bank held, in {currencies.base_currency}</td><td className="num text-right">{formatAmount(held)}</td></tr></tfoot>}
+            {multi && <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={6}>Cash and bank held, in {currencies.base_currency}</td><td className="num text-right">{formatAmount(held)}</td></tr></tfoot>}
           </table>
         </div>
         <p className="px-3 pb-2 pt-3 text-[13px] text-muted">

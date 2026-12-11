@@ -35,7 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
     const [period, settings] = await Promise.all([getReportPeriod(Object.fromEntries(q.entries())), ledgerly.companySettings(ctx).catch(() => null)]);
     // The basis of the figures and of the footer alike: the one asked for, else the company's default (lib/report-exports.ts).
     const basis = exportBasis(report as ExportableReport, q.get("basis"), q.get("by"), settings?.accounting_basis);
-    const pointInTime = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "inventory-valuation", "cash-forecast", "unrealized-gains"].includes(report);
+    const pointInTime = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "inventory-valuation", "cash-forecast", "unrealized-gains", "reconciliation"].includes(report);
     const asOf = isDate(q.get("as_of")) ? (q.get("as_of") as string) : (period.picked.to ?? period.ctx.today);
     const options = { kind: word("kind"), group: word("group"), account_id: id, action: word("action"), user_id: uuid("user_id"), warehouse_id: uuid("warehouse_id"),
       rows: word("rows"), columns: word("columns"), measure: word("measure"), account_type: word("account_type"),
@@ -49,7 +49,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       open: period.picked.from && period.picked.to ? undefined : "1",
       // The cash flow method, the forecast's weeks, and a statement's customer or supplier (loaded by the API through the company).
       method: q.get("method") === "direct" ? "direct" : undefined, weeks: /^\d{1,2}$/.test(q.get("weeks") ?? "") ? (q.get("weeks") as string) : undefined,
-      contact_id: uuid("contact_id"), interval: /^\d{1,3}$/.test(q.get("interval") ?? "") ? (q.get("interval") as string) : undefined,
+      contact_id: uuid("contact_id"), reconciliation_id: uuid("reconciliation_id"), interval: /^\d{1,3}$/.test(q.get("interval") ?? "") ? (q.get("interval") as string) : undefined,
       periods: /^\d{1,2}$/.test(q.get("periods") ?? "") ? (q.get("periods") as string) : undefined,
       // Budget vs actuals (119): the budget, its periods (1 to 12), one location, class or project, by month.
       budget_id: uuid("budget_id"), dimension_id: uuid("dimension_id"), months: q.get("months") === "1" ? "1" : undefined,
@@ -61,7 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       // The comparisons as the page had them (lib/compare.ts reads them; dates as stored or typed the company's way).
       ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, /^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? (q.get(k) as string) : undefined])) };
     const cq = Object.fromEntries([...COMPARE_FIELDS, "compare", "pct", "fx"].flatMap((k) => (/^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? [[k, q.get(k) as string]] : [])));
-    const { rows, heading, period: periodText } = await exportRows(report as ExportableReport,
+    const { rows, heading, period: periodText, currency: ownCurrency } = await exportRows(report as ExportableReport,
       { from: period.from, to: period.to, as_of: asOf, ...options, cq, periodCtx: period.ctx, calendar: period.ctx.calendar, dateFormat: period.ctx.dateFormat }, ctx);
     await ledgerly.recordExport({
       report, format, ...(pointInTime ? { as_of: asOf } : { from: period.from, to: period.to }),
@@ -75,7 +75,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       title,
       period: periodText ?? (pointInTime ? asOfLabel(asOf, calendar) : rangeLabel(period.picked, calendar)),
       basis,
-      currency: settings?.base_currency ?? null,
+      currency: ownCurrency !== undefined ? ownCurrency : settings?.base_currency ?? null,
       prepared: preparedLabel(new Date(), settings?.timezone || "Africa/Addis_Ababa", calendar),
     };
     const top = headerRows(identity);

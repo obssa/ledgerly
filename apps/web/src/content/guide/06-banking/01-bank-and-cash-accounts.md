@@ -38,6 +38,7 @@ Go to **Banking › Bank and cash**. The page, **Banking and cash**, opens on th
 | **Account** | Its name. Click it to open the account. |
 | **Kind** | **Bank**, **Mobile money**, **Cash** or **Not yet banked**. |
 | **Where** | The bank and account number, or the wallet provider and number. |
+| **Reconciled** | **Reconciled through** the date of the latest finished reconciliation: click it to open that [reconciliation report](guide:banking/reconcile#find-a-reconciliation-report). **Not reconciled yet** opens the page where you start one. |
 | **Balance** | The balance in the account's own currency, with that currency once you hold more than one. |
 | **In ETB** | Shown when you hold accounts in more than one currency: each balance in birr, with **Cash and bank held, in ETB** at the foot. |
 
@@ -46,8 +47,8 @@ bank. When you bank them, click **Make a deposit**. See [Bank deposits](guide:ba
 
 ![The Banking and cash page with Abyssinia Coffee's accounts and their balances](shot:banking-accounts)
 
-The other tabs, **Transfer** and **New account**, appear when your role can use them. **Bank deposits** at the top
-opens the list of deposits. Before any account is open, the list says so with an **Add account** button.
+The other tabs, **Transfer** and **New account**, appear when your role can use them. **Reconciliations** at the top
+opens every account's reconciliations, and **Bank deposits** the list of deposits. Before any account is open, the list says so with an **Add account** button.
 
 Each of these accounts is also in the [chart of accounts](guide:accounting/chart-of-accounts), with every other
 account; the link under the list goes there, and **Banking and cash** at the top of the chart comes back.

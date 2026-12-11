@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -30,6 +31,60 @@ final class ReconciliationController extends Controller
 {
     public function __construct(private readonly CurrentCompany $current, private readonly AuditLogger $audit)
     {
+    }
+
+    /** How many reconciliations a page of the list across accounts holds. */
+    private const PER_PAGE = 50;
+
+    /**
+     * Every reconciliation of the company, across its accounts, newest statement first: the list reconciliation reports
+     * are found in. Narrowed by account (loaded through the company, so another company's id is not found), by status
+     * and by statement date. A finished one carries the totals of its saved report; one in progress has none yet.
+     */
+    public function all(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+        $q = $request->validate([
+            'bank_account_id' => ['nullable', 'uuid'],
+            'status' => ['nullable', Rule::in(['draft', 'completed', 'undone'])],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+        ]);
+        $only = isset($q['bank_account_id']) ? Account::query()->findOrFail($q['bank_account_id']) : null;
+        $page = (int) ($q['page'] ?? 1);
+
+        // The saved report's lines stay in the database: only its totals are read (JSON paths, fixed here).
+        $rows = Reconciliation::query()
+            ->when($only !== null, fn ($b) => $b->where('account_id', $only->getKey()))
+            ->when($q['status'] ?? null, fn ($b, $v) => $b->where('status', $v))
+            ->when($q['from'] ?? null, fn ($b, $v) => $b->where('statement_date', '>=', $v))
+            ->when($q['to'] ?? null, fn ($b, $v) => $b->where('statement_date', '<=', $v))
+            ->orderByDesc('statement_date')->orderByDesc('created_at')->orderByDesc('id')
+            ->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE + 1)
+            ->get(['id', 'account_id', 'status', 'statement_date', 'opening_balance', 'ending_balance', 'completed_by', 'completed_at', 'undone_at', 'undo_reason',
+                'report->cleared_in as report_cleared_in', 'report->cleared_out as report_cleared_out',
+                'report->outstanding_total as report_outstanding_total', 'report->book_balance as report_book_balance']);
+        $shown = $rows->take(self::PER_PAGE);
+        $accounts = Account::query()->whereIn('id', $shown->pluck('account_id')->unique()->values()->all())->get()->keyBy(fn (Account $a) => $a->getKey());
+        $people = DB::table('users')->whereIn('id', $shown->pluck('completed_by')->filter()->unique()->values()->all())->pluck('name', 'id');
+        $amount = fn (?string $v) => $v === null ? null : $this->decimal($v);
+
+        return response()->json([
+            'data' => $shown->map(function (Reconciliation $r) use ($accounts, $people, $amount) {
+                $a = $accounts[$r->account_id] ?? null;
+
+                return [...$this->summary($r),
+                    'account' => $a === null ? null : ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'currency' => $this->currencyOf($a)],
+                    'cleared_in' => $amount($r->report_cleared_in), 'cleared_out' => $amount($r->report_cleared_out),
+                    'outstanding_total' => $amount($r->report_outstanding_total), 'book_balance' => $amount($r->report_book_balance),
+                    'completed_by' => $r->completed_by === null ? null : ($people[$r->completed_by] ?? null),
+                ];
+            })->values(),
+            'page' => $page,
+            'more' => $rows->count() > self::PER_PAGE,
+            'can' => ['reconcile' => $this->canReconcile()],
+        ]);
     }
 
     /** The account's reconciliations, newest first, with the draft in progress and where the last completed one ended. */
@@ -222,7 +277,9 @@ final class ReconciliationController extends Controller
     {
         $head = [...$this->summary($r), 'account' => $this->accountOf($account), 'can' => ['reconcile' => $this->canReconcile()]];
         if ($r->status !== 'draft') {
-            return [...$head, ...$this->linked($r->report ?? []), 'lines' => null, 'undo_reason' => $r->undo_reason, 'undone_at' => $r->undone_at];
+            return [...$head, ...$this->linked($r->report ?? []), 'lines' => null, 'undo_reason' => $r->undo_reason, 'undone_at' => $r->undone_at,
+                // Who finished it, for the printed and exported report.
+                'completed_by' => $r->completed_by === null ? null : DB::table('users')->where('id', $r->completed_by)->value('name')];
         }
 
         $currency = $this->currencyOf($account);

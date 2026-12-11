@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Banking\Models\Reconciliation;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\EntryReference;
@@ -47,10 +48,15 @@ final class BankAccountController extends Controller
             ->when(! $archived, fn ($q) => $q->where('is_active', true))->orderBy('code')->get();
         $balances = $this->balances($accounts->pluck('id')->all());
         $used = $this->usedCodes();
+        // Where each account's latest finished reconciliation ended, and that reconciliation: the list links to its report.
+        $reconciled = Reconciliation::query()->where('status', 'completed')->whereIn('account_id', $accounts->pluck('id')->all())
+            ->orderByDesc('statement_date')->get(['id', 'account_id', 'statement_date'])->unique('account_id')->keyBy('account_id');
 
         return response()->json([
             // Each money account with the code its next sub-account takes, so the form shows it before saving.
             'data' => $accounts->map(fn (Account $a) => [...$this->present($a, $balances[$a->getKey()] ?? null),
+                'reconciled_through' => isset($reconciled[$a->getKey()]) ? (string) $reconciled[$a->getKey()]->statement_date : null,
+                'last_reconciliation_id' => isset($reconciled[$a->getKey()]) ? $reconciled[$a->getKey()]->getKey() : null,
                 ...(in_array($a->subtype, self::KINDS, true) && $a->system_key !== 'undeposited_funds' ? ['next_sub_code' => self::nextCode($a->subtype, $a, $used)] : [])]),
             // The code a new account of each kind takes at the top of the chart.
             'next_codes' => array_combine(self::KINDS, array_map(fn (string $k) => self::nextCode($k, null, $used), self::KINDS)),

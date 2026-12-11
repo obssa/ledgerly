@@ -38,6 +38,11 @@ final class ReportExportTest extends TestCase
         $this->postJson('/api/v1/reports/exports', ['report' => 'customer-statement', 'format' => 'csv', 'from' => '2026-08-28', 'to' => '2026-11-26', 'rows' => 4,
             'options' => ['contact_id' => $c['contact']]], $h)->assertCreated();
         $this->postJson('/api/v1/reports/exports', ['report' => 'cash-forecast', 'format' => 'xlsx', 'as_of' => '2026-11-26', 'rows' => 16, 'options' => ['weeks' => '13']], $h)->assertCreated();
+        // A reconciliation report (as of its statement date) and the list of them.
+        $this->postJson('/api/v1/reports/exports', ['report' => 'reconciliation', 'format' => 'pdf', 'as_of' => '2026-11-08', 'rows' => 7,
+            'options' => ['reconciliation_id' => $c['reconciliation'], 'account_id' => $c['bank']]], $h)->assertCreated();
+        $this->postJson('/api/v1/reports/exports', ['report' => 'reconciliations', 'format' => 'xlsx', 'from' => '1900-01-01', 'to' => '2999-12-31', 'rows' => 1,
+            'options' => ['status' => 'completed', 'account_id' => $c['bank']]], $h)->assertCreated();
         $this->postJson('/api/v1/reports/exports', ['report' => 'cash-flow', 'format' => 'csv', 'from' => '2026-07-08', 'to' => '2026-11-26', 'rows' => 9, 'options' => ['method' => 'direct']], $h)->assertCreated();
         // A comparison is recorded as the page had it: each period compared with, and the change columns.
         $this->postJson('/api/v1/reports/exports', ['report' => 'profit-and-loss', 'format' => 'xlsx', 'from' => '2026-07-01', 'to' => '2026-09-30', 'rows' => 20,
