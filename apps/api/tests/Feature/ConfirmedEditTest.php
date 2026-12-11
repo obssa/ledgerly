@@ -117,19 +117,20 @@ final class ConfirmedEditTest extends TestCase
         // A void in closed books: asked the same way, then dated the first open day as before. A supplier credit's
         // applications stay as they were until it is confirmed.
         $reversals = fn () => $this->owner()->table('credit_application_reversals')->where('company_id', $this->c['company'])->count();
+        $unapplied = $reversals();   // the credit note taken off its invoice above
         foreach (['invoice' => ["/api/v1/invoices/{$spare}", $spare], 'bill' => ["/api/v1/bills/{$bill}", $bill], 'vendor_credit' => ["/api/v1/bills/{$credit}", $credit]] as $type => [$url, $id]) {
             $this->getJson($url, $this->h)->assertOk()->assertJsonPath('can.void', true)->assertJsonPath('edit_warnings.0.kind', 'closed_period');
             $status = $this->owner()->table('documents')->where('id', $id)->value('status');
             $this->postJson("{$url}/void", ['reason' => 'Raised in error'], $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
                 ->assertJsonPath('warnings.0.kind', 'closed_period');
-            $this->assertSame([$status, 0], [$this->owner()->table('documents')->where('id', $id)->value('status'), $reversals()], "{$type}: asked, and nothing written");
+            $this->assertSame([$status, $unapplied], [$this->owner()->table('documents')->where('id', $id)->value('status'), $reversals()], "{$type}: asked, and nothing written");
             $this->postJson("{$url}/void", ['reason' => 'Raised in error', ...$yes], $this->h)->assertOk()->assertJsonPath('status', 'void');
             $this->assertSame(['closed_period'], $acknowledged($id, 'voided'), $type);
             $reversal = $this->owner()->table('journal_entries')->where(['company_id' => $this->c['company'], 'source_type' => 'reversal', 'status' => 'posted'])
                 ->orderByDesc('number')->first(['entry_date']);
             $this->assertSame('2026-12-01', substr((string) $reversal->entry_date, 0, 10), "{$type}: the void is dated the first open day");
         }
-        $this->assertSame(1, $reversals(), 'the supplier credit came off its bill with the void');
+        $this->assertSame($unapplied + 1, $reversals(), 'the supplier credit came off its bill with the void');
         $this->assertSame('2026-11-30', $closed());
         $this->assertSame([], $this->owner()->select('select * from ledger_verify(?)', [$this->c['company']]));
     }
