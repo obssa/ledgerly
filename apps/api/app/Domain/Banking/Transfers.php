@@ -176,12 +176,14 @@ final class Transfers
                         ...($plan['two'] ? ['journal_entry_in' => $main->number] : []),
                         'transfer' => $label, 'transfer_id' => $transferId], userId: $userId);
             } else {
-                // One record per entry replaced, each with its three entry ids; the first carries what changed.
+                // One record per entry replaced, each with its three entry ids; the first carries what changed and which
+                // version it kept.
                 foreach ($replacements as $i => $replacement) {
                     $leg = $plan['two'] ? ['leg' => $i === 0 ? 'out' : 'in'] : [];
                     $this->audit->record($company->getKey(), 'transfer_edited', 'transfer', $transferId,
                         $i === 0 ? $before : ['number' => $label, ...$leg],
-                        [...($i === 0 ? $after : ['number' => $label]), ...$leg, 'journal_entry' => $replacement->entry->number, ...$replacement->ids()],
+                        [...($i === 0 ? [...$after, 'version_saved' => $replaces->version] : ['number' => $label]), ...$leg,
+                            'journal_entry' => $replacement->entry->number, ...$replacement->ids()],
                         $reason, $userId);
                 }
             }
