@@ -94,7 +94,7 @@ final class BankAccountsTest extends TestCase
         // Buy 1,000.00 dollars for 155,000.00 birr: worth 154,500.00 at the day's rate, so 500.00 went to the bank's margin.
         $buy = $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-10', 'from_account_id' => $this->c['bank'], 'to_account_id' => $usd,
             'amount' => '155000', 'amount_received' => '1000'], $this->h)->assertCreated();
-        $this->assertSame('500.00', $fxOf($buy->json('number')));
+        $this->assertSame('500.00', $fxOf($buy->json('journal_entry.number')));
         $this->getJson("/api/v1/bank-accounts/{$usd}/register?from=2026-11-01&to=2026-11-30", $this->h)->assertOk()
             ->assertJsonPath('currency', 'USD')->assertJsonPath('lines.0.in', '1000.00')->assertJsonPath('closing', '1000.00');
         $this->getJson("/api/v1/bank-accounts/{$usd}", $this->h)->assertOk()->assertJsonPath('balance', '1000.00')->assertJsonPath('balance_base', '154500.00');
@@ -103,17 +103,17 @@ final class BankAccountsTest extends TestCase
         // dollar account, paying a 2.00 dollar fee: no exchange difference within one currency.
         $sell = $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-10', 'from_account_id' => $usd, 'to_account_id' => $this->c['bank'],
             'amount' => '200', 'amount_received' => '31200'], $this->h)->assertCreated();
-        $this->assertSame('-300.00', $fxOf($sell->json('number')));
+        $this->assertSame('-300.00', $fxOf($sell->json('journal_entry.number')));
         $move = $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-10', 'from_account_id' => $usd, 'to_account_id' => $usd2,
             'amount' => '100', 'fee' => '2'], $this->h)->assertCreated();
-        $this->assertNull($fxOf($move->json('number')));
+        $this->assertNull($fxOf($move->json('journal_entry.number')));
         $this->getJson("/api/v1/bank-accounts/{$usd}", $this->h)->assertOk()->assertJsonPath('balance', '698.00');
         $this->getJson("/api/v1/bank-accounts/{$usd2}", $this->h)->assertOk()->assertJsonPath('balance', '100.00')->assertJsonPath('balance_base', '15450.00');
 
         // A rate given on the transfer wins; with no rate for the date and none given, the person is asked for one.
         $given = $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-10', 'from_account_id' => $this->c['bank'], 'to_account_id' => $usd,
             'amount' => '1550', 'amount_received' => '10', 'fx_rate' => '155'], $this->h)->assertCreated();
-        $this->assertNull($fxOf($given->json('number')));
+        $this->assertNull($fxOf($given->json('journal_entry.number')));
         $this->postJson('/api/v1/banking/transfers', ['date' => '2026-10-01', 'from_account_id' => $this->c['bank'], 'to_account_id' => $usd,
             'amount' => '1550', 'amount_received' => '10'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('fx_rate');
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $usd, 'action' => 'money_transferred'])

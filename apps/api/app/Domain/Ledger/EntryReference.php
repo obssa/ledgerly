@@ -8,7 +8,7 @@ use Illuminate\Database\Query\Builder;
 
 /**
  * A journal entry's own reference, as a register shows it: the transaction's type (Invoice, Payment,
- * Expense, Refund …) and its number: the document's number, the payment's reference, a bank deposit's DEP- number or a manual
+ * Expense, Refund …) and its number: the document's number, the payment's reference, a bank deposit's DEP- number, a transfer's TRF- number or a manual
  * journal's own number, as EntryNumbers gives them. The entry number is internal.
  */
 final class EntryReference
@@ -31,6 +31,7 @@ final class EntryReference
             ->selectRaw("coalesce(rd.number, (SELECT rp.reference FROM payments rp
                 WHERE rp.company_id = e.company_id AND rp.journal_entry_id = e.id ORDER BY rp.id LIMIT 1),
                 (SELECT 'DEP-' || rb.number FROM bank_deposits rb WHERE rb.company_id = e.company_id AND rb.journal_entry_id = e.id),
+                (SELECT 'TRF-' || rt.number FROM transfers rt WHERE e.source_type = 'transfer' AND rt.company_id = e.company_id AND rt.id = e.source_id),
                 CASE WHEN e.source_type = 'manual' THEN e.reference END) AS ref_number");
     }
 }

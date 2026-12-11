@@ -296,6 +296,8 @@ trait CompanyFixtures
             // 131: no deposit in the shared fixture (it would move its ledger, which other tests count): the isolation test
             // makes one in each company; elsewhere each role allowed reaches the controller, then 404.
             'bankDeposit' => $ids['bank_deposit'] ?? '00000000-0000-4000-8000-000000000131',
+            // 148: likewise no transfer in the shared fixture; the isolation test makes one in each company.
+            'transfer' => $ids['transfer'] ?? '00000000-0000-4000-8000-000000000148',
             // 138: likewise no draft in the shared fixture; the isolation test saves one in each company.
             'transactionDraft' => $ids['transaction_draft'] ?? '00000000-0000-4000-8000-000000000138',
         ];

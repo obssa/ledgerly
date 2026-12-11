@@ -13,7 +13,7 @@ use InvalidArgumentException;
 /**
  * Journal drafts for money moving between the company's own accounts.
  *
- *   Transfer: Dr destination account            Cr source account          (+ Dr fees, Cr source)
+ *   Transfer: Dr destination account            Cr source account          (+ Dr fees, Cr source); the entry names its transfer (148)
  *   Deposit:  Dr bank (lines - cash back) + Dr cash back account   Cr undeposited funds (each payment) + Cr other accounts
  *
  * Receipts (cash, cheques, mobile-money settlements) first land in "Undeposited funds"; a deposit moves
@@ -30,13 +30,14 @@ final class BankingPostingBuilder
         ?Money $fee = null,
         ?string $feeAccountId = null,
         ?string $memo = null,
+        ?string $transferId = null,
     ): JournalDraft {
         if ($fromAccountId === $toAccountId) {
             throw new InvalidArgumentException('A transfer needs two different accounts.');
         }
         $this->assertPositive($amount);
 
-        $draft = new JournalDraft($companyId, $date, $amount->currency, $amount->currency, '1', $memo ?? 'Transfer', 'transfer');
+        $draft = new JournalDraft($companyId, $date, $amount->currency, $amount->currency, '1', $memo ?? 'Transfer', 'transfer', $transferId);
         $draft->add(JournalLineDraft::debit($toAccountId, $amount, description: 'Transfer in'));
         $draft->add(JournalLineDraft::credit($fromAccountId, $amount, description: 'Transfer out'));
 
@@ -73,6 +74,7 @@ final class BankingPostingBuilder
         ?Money $fee = null,
         ?string $feeAccountId = null,
         ?string $memo = null,
+        ?string $transferId = null,
     ): JournalDraft {
         if ($fromAccountId === $toAccountId) {
             throw new InvalidArgumentException('A transfer needs two different accounts.');
@@ -94,7 +96,7 @@ final class BankingPostingBuilder
         $sentBase = $toBase($sent);
         $receivedBase = $toBase($received);
 
-        $draft = new JournalDraft($companyId, $date, $baseCurrency, $currency, $rate, $memo ?? 'Transfer', 'transfer');
+        $draft = new JournalDraft($companyId, $date, $baseCurrency, $currency, $rate, $memo ?? 'Transfer', 'transfer', $transferId);
         $draft->add(JournalLineDraft::debit($toAccountId, $receivedBase, $toTxn($received), 'Transfer in'));
         $draft->add(JournalLineDraft::credit($fromAccountId, $sentBase, $toTxn($sent), 'Transfer out'));
         $difference = $sentBase->minus($receivedBase);

@@ -4,176 +4,187 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Domain\Banking\BankingPostingBuilder;
-use App\Domain\Audit\AuditLogger;
-use App\Domain\Ledger\ExchangeRates;
-use App\Domain\Ledger\Models\Account;
-use App\Domain\Ledger\JournalDraft;
-use App\Domain\Ledger\JournalLineDraft;
-use App\Domain\Ledger\Money;
-use App\Domain\Ledger\PostingService;
+use App\Domain\Audit\RecordHistory;
+use App\Domain\Banking\Models\Transfer;
+use App\Domain\Banking\Transfers;
 use App\Domain\Tenancy\Support\CurrentCompany;
-use DateTimeImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
-/** Transfers between the company's own bank, wallet and cash accounts. Deposits are BankDepositController's (131). */
+/**
+ * Transfers between the company's own bank, wallet and cash accounts (148): the list, one transfer with its versions and
+ * history, and making, editing and voiding one. Seeing them is banking.view; making one is banking.transfer; changing a
+ * posted one (an edit or a void) is transactions.edit. Deposits are BankDepositController's (131).
+ */
 final class BankingController extends Controller
 {
-    public function __construct(
-        private readonly CurrentCompany $current,
-        private readonly BankingPostingBuilder $builder,
-        private readonly PostingService $posting,
-        private readonly AuditLogger $audit,
-        private readonly ExchangeRates $rates,
-    ) {
+    public function __construct(private readonly CurrentCompany $current, private readonly Transfers $transfers)
+    {
     }
 
+    public function index(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+        $q = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'account_id' => ['nullable', 'uuid'],                 // the account it left or the account it reached
+            'status' => ['nullable', 'in:posted,voided'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+        ]);
+        $page = (int) ($q['page'] ?? 1);
+        $search = isset($q['search']) ? mb_strtolower(trim($q['search'])) : '';
+        // "TRF-12" and "12" both find transfer 12; anything else is looked for in the memo.
+        $digits = str_starts_with($search, 'trf-') ? substr($search, 4) : $search;
+        $like = '%' . addcslashes($search, '%_\\') . '%';
+        $rows = DB::table('transfers as t')->where('t.company_id', $this->current->id())
+            ->join('accounts as fa', 'fa.id', '=', 't.from_account_id')
+            ->join('accounts as ta', 'ta.id', '=', 't.to_account_id')
+            ->where('t.status', '<>', 'replaced')   // an edited transfer is listed as it stands
+            ->when(isset($q['from']), fn ($w) => $w->where('t.transfer_date', '>=', $q['from']))
+            ->when(isset($q['to']), fn ($w) => $w->where('t.transfer_date', '<=', $q['to']))
+            ->when(isset($q['account_id']), fn ($w) => $w->where(fn ($s) => $s->where('t.from_account_id', $q['account_id'])->orWhere('t.to_account_id', $q['account_id'])))
+            ->when(isset($q['status']), fn ($w) => $w->where('t.status', $q['status']))
+            ->when($search !== '', fn ($w) => $w->where(fn ($s) => $digits !== '' && ctype_digit($digits) && strlen($digits) <= 9
+                ? $s->where('t.number', (int) $digits)->orWhere('t.memo', 'ilike', $like)
+                : $s->where('t.memo', 'ilike', $like)->orWhere('fa.name', 'ilike', $like)->orWhere('ta.name', 'ilike', $like)))
+            ->orderByDesc('t.transfer_date')->orderByDesc('t.number')->offset(($page - 1) * 50)->limit(51)
+            ->get(['t.id', 't.number', 't.version', 't.transfer_date', 't.status', 't.memo', 't.amount', 't.currency', 't.amount_received',
+                't.received_currency', 't.fee', 't.from_account_id', 'fa.code as from_code', 'fa.name as from_name',
+                't.to_account_id', 'ta.code as to_code', 'ta.name as to_name']);
+
+        return response()->json([
+            'data' => $rows->take(50)->map(fn ($r) => ['id' => $r->id, 'number' => 'TRF-' . $r->number, 'version' => (int) $r->version,
+                'date' => (string) $r->transfer_date, 'status' => $r->status,
+                'memo' => $this->memo($r->memo, $r->from_name, $r->to_name),
+                'from_account' => ['id' => $r->from_account_id, 'code' => $r->from_code, 'name' => $r->from_name],
+                'to_account' => ['id' => $r->to_account_id, 'code' => $r->to_code, 'name' => $r->to_name],
+                'amount' => (string) $r->amount, 'currency' => trim((string) $r->currency),
+                'amount_received' => (string) $r->amount_received, 'received_currency' => trim((string) $r->received_currency),
+                'fee' => (string) $r->fee])->values(),
+            'page' => $page,
+            'more' => $rows->count() > 50,
+            'can' => ['create' => (bool) $this->current->membership()?->can('banking.transfer')],
+        ]);
+    }
+
+    public function show(string $transfer): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+
+        return response()->json($this->present($this->find($transfer)));
+    }
+
+    /** Who made the transfer and when, every edit with what it changed and why, and the void. */
+    public function history(string $transfer, RecordHistory $history): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+
+        return response()->json($history->transfer($this->find($transfer)));
+    }
+
+    /** Makes a transfer. The form's own endpoint, and the one a transfer saved as a draft is posted through (138). */
     public function transfer(Request $request): JsonResponse
     {
         $this->authorizeCompany('banking.transfer');
-        $data = $request->validate([
-            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
-            'from_account_id' => ['required', 'uuid', 'different:to_account_id'],
-            'to_account_id' => ['required', 'uuid'],
-            'amount' => ['required', 'decimal:0,2', 'gt:0'],                  // sent, in the source account's currency
-            'amount_received' => ['nullable', 'decimal:0,2', 'gt:0'],         // in the destination's currency, when it differs
-            'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],                 // base per unit of the foreign currency; else the day's rate
-            'fx_rate_to' => ['nullable', 'decimal:0,6', 'gt:0'],              // between two foreign currencies: the destination's rate
-            'fee' => ['nullable', 'decimal:0,2', 'min:0'],                    // in the source account's currency
-            'memo' => ['nullable', 'string', 'max:255'],
-        ]);
-        $company = $this->current->get();
-        $base = $company->base_currency;
-        $from = $this->moneyAccount($data['from_account_id'], 'from_account_id', baseOnly: false);
-        $to = $this->moneyAccount($data['to_account_id'], 'to_account_id', baseOnly: false);
-        $fromCurrency = $from->currency ?? $base;
-        $toCurrency = $to->currency ?? $base;
-        $memo = $data['memo'] ?? "Transfer from {$from->name} to {$to->name}";
-        $date = new DateTimeImmutable($data['date']);
+        $data = $request->validate($this->transfers->rules());
+        $transfer = $this->transfers->save($data, $request->user()->getKey(), $this->current->membership());
 
-        if ($fromCurrency === $base && $toCurrency === $base) {
-            $draft = $this->builder->transfer(
-                $this->current->id(), $date, $from->getKey(), $to->getKey(), Money::of($data['amount'], $base),
-                isset($data['fee']) ? Money::of($data['fee'], $base) : null, Account::system('bank_charges')->getKey(), $memo,
-            );
-            $rate = null;
-        } elseif ($fromCurrency !== $base && $toCurrency !== $base && $fromCurrency !== $toCurrency) {
-            return $this->betweenForeignCurrencies($request, $data, $from, $to, $fromCurrency, $toCurrency, $memo, $date);
-        } else {
-            $foreign = $fromCurrency !== $base ? $fromCurrency : $toCurrency;
-            if ($fromCurrency !== $toCurrency && ! isset($data['amount_received'])) {
-                throw ValidationException::withMessages(['amount_received' => ["Enter how much {$toCurrency} arrived in {$to->name}."]]);
-            }
-            $rate = $this->rates->forDocument($company, $foreign, $data['date'], $data['fx_rate'] ?? null);
-            $draft = $this->builder->currencyTransfer(
-                $this->current->id(), $date, $base, $from->getKey(), $to->getKey(),
-                Money::of($data['amount'], $fromCurrency),
-                Money::of($fromCurrency === $toCurrency ? $data['amount'] : $data['amount_received'], $toCurrency),
-                $rate, Account::system('fx_gain_loss')->getKey(),
-                isset($data['fee']) ? Money::of($data['fee'], $fromCurrency) : null, Account::system('bank_charges')->getKey(), $memo,
-            );
-        }
-        $entry = $this->posting->post($draft, $request->user()->getKey());
-        $this->audit->record($this->current->id(), 'money_transferred', 'bank_account', $from->getKey(), null,
-            ['to' => $to->name, 'amount' => $data['amount'], 'currency' => $fromCurrency,
-                'received' => $fromCurrency === $toCurrency ? $data['amount'] : ($data['amount_received'] ?? $data['amount']), 'received_currency' => $toCurrency,
-                'rate' => $rate, 'fee' => $data['fee'] ?? '0', 'journal_entry' => $entry->number], userId: $request->user()->getKey());
-
-        return response()->json($entry, 201);
+        return response()->json($this->present($transfer), 201);
     }
 
     /**
-     * Between two foreign currencies (dollars to euros): one entry in each currency, each at its own rate (given, or the
-     * day's), joined through "Money between currencies", which they leave at nothing. The first takes the amount sent
-     * (and any fee) out of the source account; the second puts what arrived into the destination, and the difference
-     * between the two values in the base currency is the exchange gain or loss.
-     *
-     * @param array<string, mixed> $data
+     * An edit: the transfer as it stood is kept, each of its entries is replaced in place under its own number, and the
+     * corrected transfer is its next version, under the same TRF number. lock_version is the version the editor read.
      */
-    private function betweenForeignCurrencies(Request $request, array $data, Account $from, Account $to, string $fromCurrency, string $toCurrency, string $memo, DateTimeImmutable $date): JsonResponse
+    public function update(Request $request, string $transfer): JsonResponse
     {
-        if (! isset($data['amount_received'])) {
-            throw ValidationException::withMessages(['amount_received' => ["Enter how much {$toCurrency} arrived in {$to->name}."]]);
-        }
-        $company = $this->current->get();
-        $base = $company->base_currency;
-        $fromRate = $this->rates->forDocument($company, $fromCurrency, $data['date'], $data['fx_rate'] ?? null);
-        $toRate = $this->rates->forDocument($company, $toCurrency, $data['date'], $data['fx_rate_to'] ?? null);
-        $transit = $this->transitAccount($company);
-        $sent = Money::of($data['amount'], $fromCurrency);
-        $received = Money::of($data['amount_received'], $toCurrency);
-        $sentBase = $sent->convertTo($base, $fromRate)->roundToCurrency();
-        $receivedBase = $received->convertTo($base, $toRate)->roundToCurrency();
-        $userId = $request->user()->getKey();
+        $this->authorizeCompany('transactions.edit');
+        $replaces = $this->find($transfer);
+        $data = $request->validate([...$this->transfers->rules(),
+            'reason' => ['required', 'string', 'min:3', 'max:500'], 'lock_version' => ['required', 'integer', 'min:1']]);
+        $edited = $this->transfers->save($data, $request->user()->getKey(), $this->current->membership(), $replaces, trim($data['reason']), (int) $data['lock_version']);
 
-        [$out, $in] = DB::transaction(function () use ($company, $base, $date, $from, $to, $fromCurrency, $toCurrency, $fromRate, $toRate, $transit, $sent, $received, $sentBase, $receivedBase, $data, $memo, $userId) {
-            $first = new JournalDraft($company->getKey(), $date, $base, $fromCurrency, $fromRate, "{$memo} ({$fromCurrency} out)", 'transfer');
-            $first->add(JournalLineDraft::credit($from->getKey(), $sentBase, $sent, 'Transfer out'));
-            $first->add(JournalLineDraft::debit($transit->getKey(), $sentBase, Money::zero($fromCurrency), "To {$to->name} in {$toCurrency}"));
-            if (isset($data['fee']) && ! Money::of($data['fee'], $fromCurrency)->isZero()) {
-                $fee = Money::of($data['fee'], $fromCurrency);
-                $feeBase = $fee->convertTo($base, $fromRate)->roundToCurrency();
-                $first->add(JournalLineDraft::debit(Account::system('bank_charges')->getKey(), $feeBase, $fee, 'Transfer fee'));
-                $first->add(JournalLineDraft::credit($from->getKey(), $feeBase, $fee, 'Transfer fee'));
-            }
-            $out = $this->posting->post($first, $userId);
-
-            $second = new JournalDraft($company->getKey(), $date, $base, $toCurrency, $toRate, "{$memo} ({$toCurrency} in)", 'transfer');
-            $second->add(JournalLineDraft::debit($to->getKey(), $receivedBase, $received, 'Transfer in'));
-            $second->add(JournalLineDraft::credit($transit->getKey(), $sentBase, Money::zero($toCurrency), "From {$from->name} in {$fromCurrency}"));
-            $difference = $sentBase->minus($receivedBase);
-            if (! $difference->isZero()) {
-                $fx = Account::system('fx_gain_loss')->getKey();
-                $second->add($difference->isNegative()
-                    ? JournalLineDraft::credit($fx, $difference->negated(), Money::zero($toCurrency), 'Exchange gain on transfer')
-                    : JournalLineDraft::debit($fx, $difference, Money::zero($toCurrency), 'Exchange loss on transfer'));
-            }
-
-            return [$out, $this->posting->post($second, $userId)];
-        });
-        $this->audit->record($company->getKey(), 'money_transferred', 'bank_account', $from->getKey(), null,
-            ['to' => $to->name, 'amount' => $data['amount'], 'currency' => $fromCurrency, 'received' => $data['amount_received'], 'received_currency' => $toCurrency,
-                'rate' => $fromRate, 'rate_to' => $toRate, 'fee' => $data['fee'] ?? '0', 'journal_entry' => $out->number, 'journal_entry_in' => $in->number], userId: $userId);
-
-        return response()->json([...$in->toArray(), 'first_entry' => ['id' => $out->getKey(), 'number' => $out->number]], 201);
+        return response()->json($this->present($edited));
     }
 
-    /**
-     * "Money between currencies", made the first time two foreign currencies are exchanged: an asset each such transfer
-     * passes through and leaves at nothing.
-     */
-    private function transitAccount(\App\Domain\Tenancy\Models\Company $company): Account
+    /** A void: the transfer's entries are reversed on its own date, where everyone sees them. */
+    public function void(Request $request, string $transfer): JsonResponse
     {
-        $existing = Account::query()->where('system_key', 'currency_transit')->first();
-        if ($existing !== null) {
-            return $existing;
-        }
-        $taken = DB::table('accounts')->where('company_id', $company->getKey())->pluck('code')->all();
-        $code = collect(['1190', ...array_map(fn ($n) => (string) $n, range(1191, 1199))])->first(fn ($c) => ! in_array($c, $taken, true)) ?? 'FXT-' . \Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(4));
-        $account = new Account();
-        $account->forceFill(['company_id' => $company->getKey(), 'code' => $code, 'name' => 'Money between currencies', 'type' => 'asset',
-            'system_key' => 'currency_transit', 'is_active' => true])->save();
+        $this->authorizeCompany('transactions.edit');
+        $found = $this->find($transfer);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 
-        return $account;
+        return response()->json($this->present($this->transfers->void($found, trim($data['reason']), $request->user()->getKey(), $this->current->membership())));
     }
 
-    /**
-     * One of the company's own active money accounts (loaded through the company-scoped model, CLAUDE.md rule 4); in the
-     * company's currency unless the caller handles foreign currencies (transfers do, at the day's rate).
-     */
-    private function moneyAccount(string $id, string $field, array $kinds = ['bank', 'mobile_money', 'cash'], bool $baseOnly = true): Account
+    /** One of the company's transfers, loaded through the company-scoped model after the permission check (CLAUDE.md rules 2 and 4). */
+    private function find(string $id): Transfer
     {
-        $account = Account::query()->where('is_active', true)->whereIn('subtype', $kinds)->find($id);
-        if ($account === null) {
-            throw ValidationException::withMessages([$field => ['Choose an active ' . implode(', ', str_replace('_', ' ', $kinds)) . ' account of this company.']]);
-        }
-        if ($baseOnly && $account->currency !== null && $account->currency !== $this->current->get()->base_currency) {
-            throw ValidationException::withMessages([$field => ["{$account->name} is kept in {$account->currency}: deposit into it with a payment in {$account->currency}, or transfer to it."]]);
-        }
+        return Str::isUuid($id) ? Transfer::query()->findOrFail($id) : abort(404);
+    }
 
-        return $account;
+    /** The memo as given; the one written for a transfer entered without a memo ("Transfer from A to B") is none. */
+    private function memo(?string $memo, ?string $from, ?string $to): ?string
+    {
+        return $memo === null || $memo === '' || $memo === "Transfer from {$from} to {$to}" ? null : $memo;
+    }
+
+    /** @return array<string, mixed> */
+    private function present(Transfer $t): array
+    {
+        $companyId = (string) $t->company_id;
+        $accounts = DB::table('accounts')->where('company_id', $companyId)->whereIn('id', [$t->from_account_id, $t->to_account_id])
+            ->get(['id', 'code', 'name', 'subtype', 'currency'])->keyBy('id');
+        $account = fn (string $id, string $currency) => ['id' => $id, 'code' => $accounts[$id]->code ?? null, 'name' => $accounts[$id]->name ?? null,
+            'kind' => $accounts[$id]->subtype ?? null, 'currency' => $currency];
+        $entries = DB::table('journal_entries')->where('company_id', $companyId)->whereIn('id', $this->transfers->entryIds($t))
+            ->get(['id', 'number', 'status'])->keyBy('id');
+        $entry = fn (?string $id) => $id === null || ! isset($entries[$id]) ? null : ['id' => $id, 'number' => (int) $entries[$id]->number];
+        $users = DB::table('users')->whereIn('id', array_values(array_filter([$t->created_by, $t->voided_by])))->pluck('name', 'id');
+        // What reversed its entries, when it was voided.
+        $reversals = $t->status !== 'voided' ? collect() : DB::table('journal_entries')->where(['company_id' => $companyId, 'source_type' => 'reversal'])
+            ->whereIn('source_id', $this->transfers->entryIds($t))->where('status', 'posted')->orderBy('number')->get(['id', 'number']);
+
+        // Every version under this number, oldest first: each edit says who made it, when and why. A number is one
+        // transfer's: its versions share it, and no other transfer takes it (148).
+        $chain = Transfer::query()->where('number', $t->number)->orderBy('version')
+            ->get(['id', 'version', 'status', 'created_at', 'created_by', 'edit_reason', 'replaces_id']);
+        $chainUsers = DB::table('users')->whereIn('id', $chain->pluck('created_by')->filter()->all())->pluck('name', 'id');
+        $replacedBy = $chain->firstWhere('replaces_id', $t->getKey());
+        $standing = $chain->last();
+        $m = $this->current->membership();
+        $blocked = $this->transfers->blockedReason($t) ?? $this->transfers->closedReason($t, $m);
+        $fromCurrency = trim((string) $t->currency);
+        $toCurrency = trim((string) $t->received_currency);
+
+        return [
+            'id' => $t->getKey(), 'number' => $t->label(), 'version' => $t->version, 'lock_version' => $t->version, 'status' => $t->status,
+            'date' => (string) $t->transfer_date,
+            'from_account' => $account((string) $t->from_account_id, $fromCurrency), 'to_account' => $account((string) $t->to_account_id, $toCurrency),
+            'amount' => (string) $t->amount, 'currency' => $fromCurrency,
+            'amount_received' => (string) $t->amount_received, 'received_currency' => $toCurrency,
+            'fx_rate' => Transfers::rate($t->fx_rate), 'fx_rate_to' => Transfers::rate($t->fx_rate_to), 'fee' => (string) $t->fee,
+            'memo' => $this->memo($t->memo, $accounts[$t->from_account_id]->name ?? null, $accounts[$t->to_account_id]->name ?? null),
+            'base_currency' => $this->current->get()->base_currency,
+            // Its entry; between two foreign currencies the entry in, and out_entry the entry out.
+            'journal_entry' => $entry((string) $t->journal_entry_id),
+            'out_entry' => $entry($t->out_entry_id === null ? null : (string) $t->out_entry_id),
+            'entries' => array_values(array_filter(array_map($entry, $this->transfers->entryIds($t)))),
+            'reversal_entries' => $reversals->map(fn ($r) => ['id' => $r->id, 'number' => (int) $r->number])->values(),
+            'created_by' => $users[$t->created_by] ?? null, 'created_at' => RecordHistory::iso($t->created_at),
+            'voided' => $t->status === 'voided' ? ['at' => RecordHistory::iso($t->voided_at), 'by' => $users[$t->voided_by] ?? null, 'reason' => $t->void_reason] : null,
+            'edit_reason' => $t->edit_reason,
+            'replaced_by' => $replacedBy === null ? null : ['id' => $replacedBy->id, 'version' => $replacedBy->version],
+            'standing' => $standing === null || $standing->id === $t->getKey() ? null : ['id' => $standing->id, 'version' => $standing->version],
+            'versions' => $chain->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'at' => RecordHistory::iso($v->created_at),
+                'by' => $chainUsers[$v->created_by] ?? null, 'reason' => $v->edit_reason])->values(),
+            // Why it cannot be edited or voided now, in words; null when it can.
+            'correct_blocked' => $blocked,
+            'can' => ['correct' => $blocked === null && (bool) $m?->can('transactions.edit'), 'void' => $blocked === null && (bool) $m?->can('transactions.edit')],
+        ];
     }
 }
