@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\EditPostedJournal;
 use App\Domain\Ledger\EntryNumbers;
+use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\Account;
@@ -38,6 +41,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class JournalController extends Controller
 {
+    use Concerns\ConfirmsEdits;
+
     public function __construct(private readonly CurrentCompany $current, private readonly PostingService $posting, private readonly AuditLogger $audit)
     {
     }
@@ -141,12 +146,19 @@ final class JournalController extends Controller
     /**
      * Edit a posted manual journal: reversed and posted again as corrected, keeping its journal number and every
      * version (EditPostedJournal). Above the approval limit the edit waits for someone else to approve it (202).
+     *
+     * 150: what the edit touches (a reconciliation, a matched statement line, closed books) is confirmed first, with
+     * `acknowledge`; unconfirmed, the answer is 409 NeedsConfirmation and nothing is written, not even a request for
+     * approval. The person who asks for an edit above the limit confirms when asking (kept in the request's audit
+     * record); the edit itself is made by the approver, who confirms what applies on the day it is approved
+     * (JournalRequestController::approve).
      */
     public function update(Request $request, JournalEntry $entry, EditPostedJournal $edit): JsonResponse
     {
         $this->authorizeCompany('journals.create');
         $data = $request->validate([...ManualJournal::rules($this->current->today()), 'reason' => ['required', 'string', 'min:3', 'max:500']],
             [...self::MESSAGES, 'reason.required' => 'Say what changed and why: it is kept with the edit.']);
+        $acknowledge = $this->acknowledged($request);
         if (($blocked = $edit->blockedReason($entry)) !== null) {
             throw ValidationException::withMessages(['entry' => [$blocked]]);
         }
@@ -159,17 +171,20 @@ final class JournalController extends Controller
             throw ValidationException::withMessages(['date' => ["Books are closed until {$closed}: only an admin can edit journal " . EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number) . '.']]);
         }
         $draft = ManualJournal::draft($company, $data['date'], $data['memo'], $data['lines'], null, 'manual', $currency, $rate, $reference);
+        // Every refusal above is behind us and nothing is written yet: what the edit touches, confirmed or asked (150).
+        $ack = $edit->confirmed($entry, $data, $data['reason'], $request->user()->getKey(), $this->current->membership(), $acknowledge);
         $limit = ManualJournal::approvalLimit($company);
         if ($limit !== null && $limit->minus($draft->totalDebit())->isNegative()) {
             $id = $this->request($request, $data['date'], $data['memo'], $data['lines'], null, $currency, $rate, $reference, $draft->totalDebit()->toDecimalString(),
                 ['replaces_entry_id' => $entry->getKey(), 'edit_reason' => trim($data['reason'])]);
             $this->audit->record($company->getKey(), 'journal_edit_requested', 'journal_entry', $entry->getKey(), null,
-                ['request' => $id, 'total' => $draft->totalDebit()->toDecimalString(), 'limit' => $limit->toDecimalString()], trim($data['reason']), userId: $request->user()->getKey());
+                ['request' => $id, 'total' => $draft->totalDebit()->toDecimalString(), 'limit' => $limit->toDecimalString(),
+                    ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])], trim($data['reason']), userId: $request->user()->getKey());
 
             return response()->json(['request' => app(JournalRequestController::class)->present($id)], 202);
         }
         $edited = $this->guarded(fn () => $edit->handle($entry, [...$data, 'currency' => $currency, 'fx_rate' => $rate, 'reference' => $reference],
-            $data['reason'], $request->user()->getKey(), $this->current->membership()));
+            $data['reason'], $request->user()->getKey(), $this->current->membership(), null, $acknowledge));
 
         return response()->json($this->present($edited));
     }
@@ -437,7 +452,15 @@ final class JournalController extends Controller
         return $reversal;
     }
 
-    /** Reverse a manual journal on a day on or after it, saying why. Entries made by documents are reversed through them. */
+    /**
+     * Reverse a manual journal on a day on or after it, saying why. Entries made by documents are reversed through them.
+     *
+     * 150: a journal ticked in a completed bank reconciliation or matched to a statement line, or a reversal dated in
+     * an account's reconciled days, is confirmed first with `acknowledge` (409 NeedsConfirmation until then, nothing
+     * written); the tick and the match are then released, on record. Closed books are not asked about here: the
+     * reversal is a new entry on the day chosen, and a day in closed books is refused as for any new entry, while a
+     * journal of a closed period is reversed on an open day by whoever writes journals, as before.
+     */
     public function reverse(Request $request, JournalEntry $entry): JsonResponse
     {
         $this->authorizeCompany('journals.create');
@@ -445,6 +468,7 @@ final class JournalController extends Controller
             'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:' . substr((string) $entry->entry_date, 0, 10), 'before_or_equal:' . $this->current->today()],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
         ], ['date.after_or_equal' => 'A reversal is dated on or after the entry (' . substr((string) $entry->entry_date, 0, 10) . ').']);
+        $acknowledge = $this->acknowledged($request);
         if ($entry->source_type !== 'manual') {
             throw ValidationException::withMessages(['date' => ["This entry was made by a {$this->sourceLabel($entry->source_type)}: correct it there (void, reverse or credit it), so the document and the books agree."]]);
         }
@@ -452,9 +476,20 @@ final class JournalController extends Controller
             throw ValidationException::withMessages(['date' => ['Journal ' . EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number)
                 . ($entry->status === Standing::REPLACED ? ' was edited since: reverse the journal as it stands now.' : ' is already reversed.')]]);
         }
-        $reversal = $this->guarded(fn () => $this->posting->reverse($entry->getKey(), new DateTimeImmutable($data['date']), $request->user()->getKey()));
+        // The refusals a reversal meets anyway, before the person is asked to confirm anything: a day in closed books, an
+        // open item of the journal that is applied (140).
+        $label = EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number);
+        $closedUntil = $this->current->get()->books_closed_until?->format('Y-m-d');
+        if ($closedUntil !== null && $data['date'] <= $closedUntil) {
+            throw PeriodLocked::until($closedUntil, $data['date']);
+        }
+        JournalItems::assertNotApplied($this->current->id(), (string) $entry->getKey(), $label);
+        $ack = app(EditGuard::class)->confirm([$entry], $this->current->membership(), $acknowledge, $request->user()->getKey(), $data['reason'],
+            ['reversed_on' => $data['date']], "reverse journal {$label}", [Acknowledged::CLOSED_PERIOD]);
+        $reversal = $this->guarded(fn () => $this->posting->reverse($entry->getKey(), new DateTimeImmutable($data['date']), $request->user()->getKey(), false, $ack));
         $this->audit->record($this->current->id(), 'journal_reversed', 'journal_entry', $entry->getKey(), ['status' => 'posted'],
-            ['status' => 'reversed', 'reversal' => $reversal->number, 'date' => $data['date']], $data['reason'], userId: $request->user()->getKey());
+            ['status' => 'reversed', 'reversal' => $reversal->number, 'date' => $data['date'], ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])],
+            $data['reason'], userId: $request->user()->getKey());
 
         return response()->json($this->present($reversal), 201);
     }
@@ -527,6 +562,9 @@ final class JournalController extends Controller
             'versions' => $versions,
             'standing' => $standing === null ? null : ['id' => $standing['id'], 'number' => $standing['number'], 'display_number' => $numbers[$standing['id']]['display_number'] ?? null],
             'edit_blocked' => $entry->source_type === 'manual' && $entry->status === 'posted' ? $blocked : null,
+            // 150: what an edit or a reversal of a manual journal asks the person to confirm first (reconciled, matched to a
+            // bank statement line; closed books for an edit). Not refusals: can.edit and can.reverse are not changed by them.
+            'edit_warnings' => $entry->source_type === 'manual' && $entry->status === 'posted' ? $this->editWarnings((string) $entry->getKey()) : [],
             'can' => [
                 'reverse' => $entry->source_type === 'manual' && $entry->status === 'posted' && (bool) $membership?->can('journals.create'),
                 'edit' => $blocked === null && (bool) $membership?->can('journals.create'),

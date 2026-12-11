@@ -24,6 +24,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class JournalRequestController extends Controller
 {
+    use Concerns\ConfirmsEdits;
+
     public function __construct(private readonly CurrentCompany $current, private readonly PostingService $posting, private readonly AuditLogger $audit)
     {
     }
@@ -49,14 +51,24 @@ final class JournalRequestController extends Controller
         return response()->json($this->present($this->load($journalRequest)->id));
     }
 
-    /** Approve: someone other than the person who asked; the journal is checked again and posted as asked. */
+    /**
+     * Approve: someone other than the person who asked; the journal is checked again and posted as asked.
+     *
+     * 150: an approved edit of a posted journal is made now, by the approver. What it touches on this day (a
+     * reconciliation, a matched statement line, closed books) is the approver's to confirm, with `acknowledge`:
+     * unconfirmed, the answer is 409 NeedsConfirmation, nothing is changed and the request still waits. The person who
+     * asked confirmed what applied when they asked; that is not carried over, because the acknowledgement on record
+     * names the person who made the change and what was true when they made it. Closed books are for an approver who
+     * is an owner or admin, as before.
+     */
     public function approve(Request $request, string $journalRequest, JournalController $journals): JsonResponse
     {
         $this->authorizeCompany('journals.approve');
         $userId = $request->user()->getKey();
         $company = $this->current->get();
+        $acknowledge = $this->acknowledged($request);
 
-        $entry = DB::transaction(function () use ($journalRequest, $userId, $company, $journals) {
+        $entry = DB::transaction(function () use ($journalRequest, $userId, $company, $journals, $acknowledge) {
             $r = $this->load($journalRequest, lock: true);
             $this->assertPending($r);
             if ($r->requested_by === $userId) {
@@ -69,7 +81,7 @@ final class JournalRequestController extends Controller
                 $old = \App\Domain\Ledger\Models\JournalEntry::query()->findOrFail($r->replaces_entry_id);
                 $entry = $journals->guarded(fn () => app(\App\Domain\Ledger\EditPostedJournal::class)->handle($old,
                     ['date' => (string) $r->entry_date, 'memo' => (string) $r->memo, 'lines' => $lines, 'currency' => $currency, 'fx_rate' => (string) $r->fx_rate, 'reference' => $r->reference],
-                    (string) $r->edit_reason, $userId, $this->current->membership(), $r->id));
+                    (string) $r->edit_reason, $userId, $this->current->membership(), $r->id, $acknowledge));
             } else {
                 $draft = ManualJournal::draft($company, (string) $r->entry_date, (string) $r->memo, $lines, $r->id, 'manual', $currency, (string) $r->fx_rate, $r->reference);
                 // Asked for without a number (a reclassification): it gets the next free one as it posts.
@@ -159,6 +171,11 @@ final class JournalRequestController extends Controller
         $base = $this->current->get()->base_currency;
         $membership = $this->current->membership();
         $userId = auth()->id();
+        // 150: what approving a waiting edit asks the approver to confirm, as things stand now (one request's page only).
+        $old = $withLines && $r->status === 'pending' && $r->replaces_entry_id !== null
+            ? \App\Domain\Ledger\Models\JournalEntry::query()->with('lines')->find($r->replaces_entry_id) : null;
+        $editWarnings = $old === null ? [] : app(\App\Domain\Ledger\EditGuard::class)->preview([$old], $membership, ['date' => substr((string) $r->entry_date, 0, 10),
+            'account_ids' => array_values(array_unique(array_map('strval', array_filter(array_column($lines, 'account_id')))))]);
 
         return [
             'id' => $r->id, 'date' => $r->entry_date, 'memo' => $r->memo, 'total' => (string) $r->total, 'status' => $r->status, 'reverse_on' => $r->reverse_on,
@@ -171,6 +188,7 @@ final class JournalRequestController extends Controller
                 'account_id' => $l['account_id'], 'code' => $accounts[$l['account_id']]->code ?? null, 'account' => $accounts[$l['account_id']]->name ?? null,
                 'debit' => $l['debit'] ?? null, 'credit' => $l['credit'] ?? null, 'description' => $l['description'] ?? null, 'contact_id' => $l['contact_id'] ?? null,
             ], $lines) : null,
+            'edit_warnings' => $editWarnings,
             'can' => [
                 'approve' => $r->status === 'pending' && $r->requested_by !== $userId && (bool) $membership?->can('journals.approve'),
                 'withdraw' => $r->status === 'pending' && $r->requested_by === $userId,

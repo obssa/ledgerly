@@ -50,9 +50,10 @@ final class VoidSupplierCredit
         return null;
     }
 
-    public function handle(Document $credit, string $reason, string $userId, Membership $membership): Document
+    /** @param  list<string>  $acknowledge  the kinds of warning the person confirmed (InvoiceWorkflow::void asks; unconfirmed, nothing here is kept) */
+    public function handle(Document $credit, string $reason, string $userId, Membership $membership, array $acknowledge = []): Document
     {
-        return DB::transaction(function () use ($credit, $reason, $userId, $membership) {
+        return DB::transaction(function () use ($credit, $reason, $userId, $membership, $acknowledge) {
             $credit = Document::query()->where('type', 'vendor_credit')->lockForUpdate()->findOrFail($credit->getKey());
             if (($blocked = $this->blockedReason($credit)) !== null) {
                 throw new LedgerException($blocked);
@@ -78,7 +79,7 @@ final class VoidSupplierCredit
                 });
             }
 
-            return $this->workflow->void($credit, $reason, $userId, $membership);
+            return $this->workflow->void($credit, $reason, $userId, $membership, $acknowledge);
         });
     }
 }
