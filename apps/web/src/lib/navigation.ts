@@ -16,7 +16,25 @@ export type NavItem = {
   soon?: boolean;
   /** Shown in the search and the sidebar, not as a tab at the top of the section. */
   tabHidden?: boolean;
+  /** 153: shown only while this company setting is on (still opened by its address, and shown while it is open). */
+  setting?: NavSetting;
 };
+
+/** 153: company settings that put a page in the menu: Delivery notes (Settings, Sales). */
+export type NavSetting = "delivery_notes";
+/** The company's choices the menu follows; one not known (yet) counts as off. */
+export type NavSettings = Partial<Record<NavSetting, boolean>>;
+
+/** Whether a page is in the menu and the search for these settings: always, unless it waits on a setting that is off. */
+export const settingAllows = (item: { setting?: NavSetting }, settings: NavSettings): boolean => !item.setting || settings[item.setting] === true;
+
+/**
+ * A section's pages as the menu shows them: a page that waits on a setting that is off is left out, unless it is the
+ * page open (`here`, from activeHref), so a delivery note opened from its sales order still has its tab.
+ */
+export function shownItems(items: NavItem[], settings: NavSettings, here: string | null = null): NavItem[] {
+  return items.filter((i) => settingAllows(i, settings) || i.href === here);
+}
 
 export type NavSection = { id: string; label: string; icon: IconName; hint: string; items: NavItem[] };
 
@@ -31,7 +49,7 @@ export const SECTIONS: NavSection[] = [
       { href: "/customers", label: "Customers", keywords: "clients debtors receivable statement" },
       { href: "/quotes", label: "Quotes", keywords: "estimates proforma" },
       { href: "/sales-orders", label: "Sales orders", keywords: "orders back orders" },
-      { href: "/delivery-notes", label: "Delivery notes", keywords: "dispatch shipped goods out" },
+      { href: "/delivery-notes", label: "Delivery notes", keywords: "dispatch shipped goods out", setting: "delivery_notes" },
       { href: "/invoices", label: "Invoices", keywords: "sales bills to customers ar" },
       { href: "/invoices/recurring", label: "Recurring invoices", keywords: "subscription repeat schedule" },
       { href: "/sales-receipts", label: "Cash sales", keywords: "sales receipts pos till" },
@@ -237,11 +255,11 @@ export function activeHref(items: NavItem[], pathname: string, search: string): 
 }
 
 /** Everything the Ctrl+K search can open: every page, and every quick-create form. */
-export type SearchEntry = { href: string; label: string; context: string; terms: string; kind: "page" | "create" };
+export type SearchEntry = { href: string; label: string; context: string; terms: string; kind: "page" | "create"; setting?: NavSetting };
 
 export const SEARCH_INDEX: SearchEntry[] = [
   ...ALL.filter(({ item }) => !item.soon).map(({ section, item }) => ({
-    href: item.href, label: item.label, context: section.label, kind: "page" as const,
+    href: item.href, label: item.label, context: section.label, kind: "page" as const, setting: item.setting,
     terms: `${item.label} ${section.label} ${item.keywords ?? ""}`.toLowerCase(),
   })),
   ...CREATE.map((c) => ({
@@ -255,13 +273,15 @@ export const SEARCH_INDEX: SearchEntry[] = [
 
 /**
  * The entries that match what was typed, best first: every word has to appear; a label that starts with the
- * query ranks above one that only mentions it.
+ * query ranks above one that only mentions it. Given the company's settings, a page they leave out of the menu is
+ * left out here too (153).
  */
-export function searchEntries(query: string, limit = 12): SearchEntry[] {
+export function searchEntries(query: string, limit = 12, settings?: NavSettings): SearchEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const words = q.split(/\s+/);
   return SEARCH_INDEX
+    .filter((e) => !settings || settingAllows(e, settings))
     .filter((e) => words.every((w) => e.terms.includes(w)))
     .map((e) => {
       const label = e.label.toLowerCase();

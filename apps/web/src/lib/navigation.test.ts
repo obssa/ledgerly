@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADMIN, CREATE, SECTIONS, activeHref, firstPage, locate, pathOf, searchEntries } from "./navigation";
+import { ADMIN, CREATE, SECTIONS, activeHref, firstPage, locate, pathOf, searchEntries, shownItems } from "./navigation";
 import { TX_REPORTS } from "./transactionColumns";
 
 const APP = join(__dirname, "..", "app", "(app)");
@@ -14,6 +14,30 @@ const pageExists = (href: string) => {
   if (existsSync(join(APP, ...parts, "page.tsx"))) return true;
   return parts.length === 2 && parts[0] === "reports" && parts[1] in TX_REPORTS && existsSync(join(APP, "reports", "[list]", "page.tsx"));
 };
+
+describe("pages that wait on a setting (153)", () => {
+  const sales = SECTIONS.find((s) => s.id === "sales")!.items;
+  const hrefs = (items: { href: string }[]) => items.map((i) => i.href);
+
+  it("leaves Delivery notes out of the Sales menu until the company switches them on", () => {
+    expect(hrefs(shownItems(sales, {}))).not.toContain("/delivery-notes");
+    expect(hrefs(shownItems(sales, { delivery_notes: false }))).not.toContain("/delivery-notes");
+    expect(hrefs(shownItems(sales, { delivery_notes: true }))).toContain("/delivery-notes");
+    // Every other Sales page stays, in its order.
+    expect(hrefs(shownItems(sales, {}))).toEqual(hrefs(sales).filter((h) => h !== "/delivery-notes"));
+  });
+
+  it("keeps it while one is open, so a note opened from its sales order still has its tab", () => {
+    expect(hrefs(shownItems(sales, {}, "/delivery-notes"))).toContain("/delivery-notes");
+    expect(locate("/delivery-notes/abc")?.item.href).toBe("/delivery-notes");
+  });
+
+  it("leaves it out of the search too, when the settings are given", () => {
+    expect(searchEntries("delivery notes", 12, {}).map((e) => e.href)).not.toContain("/delivery-notes");
+    expect(searchEntries("delivery notes", 12, { delivery_notes: true })[0].href).toBe("/delivery-notes");
+    expect(searchEntries("dispatch").map((e) => e.href)).toContain("/delivery-notes");   // no settings given: everything
+  });
+});
 
 describe("navigation", () => {
   it("links only to pages that exist", () => {

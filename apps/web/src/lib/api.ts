@@ -67,6 +67,8 @@ export interface CompanySettings {
   tax_reminders?: boolean;
   /** 127: Report an issue shown to everyone in the company (on unless turned off). */
   issue_reports?: boolean;
+  /** 153: sales orders delivered in parts on delivery notes that take the goods out of stock; off unless switched on. */
+  delivery_notes?: boolean;
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
   authenticator?: AuthenticatorPolicy;
   /** 110: the default Amounts are of new documents. */

@@ -19,7 +19,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
-import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN } from "@/lib/settings";
+import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
@@ -279,7 +279,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
   );
 }
 
-/** Sales tab: how invoices look on paper, reminders to customers, and interest on late payment (Sales). */
+/** Sales tab: how invoices look on paper, delivery notes, reminders to customers, and interest on late payment (Sales). */
 /** A way to be paid, from the company's own bank and mobile money accounts (Banking), as the invoice prints it. */
 export interface PayWay { id: string; label: string; text: string }
 
@@ -343,6 +343,26 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
           <label className="field-label" htmlFor="template-footer">Footer line</label>
           <input className="field" id="template-footer" name="invoice_template.footer" maxLength={300} defaultValue={settings.invoice_template?.footer ?? ""} placeholder="Thank you for your business" />
         </div>
+      </fieldset>
+
+      {/* 153: stock-moving delivery notes, for orders delivered in parts; off unless switched on. Printing one never needs this. */}
+      <h3 className="mb-1 mt-7 text-[15px] font-bold">Delivery notes</h3>
+      <p className="mb-3 max-w-[720px] text-[13px] text-muted">
+        Every posted invoice and cash sale prints a delivery note without prices (<strong>Print delivery note</strong>), and the invoice or cash
+        sale takes its goods out of stock. Switch this on only if the goods of one sales order leave in several loads before you invoice them.
+      </p>
+      <fieldset disabled={!editable} className="flex flex-col gap-2">
+        <legend className="sr-only">Delivery notes</legend>
+        <label className="flex items-center gap-2.5 text-sm" htmlFor="delivery-notes">
+          <input type="hidden" name={DELIVERY_NOTES_SHOWN} value="1" />
+          <input type="checkbox" id="delivery-notes" name="delivery_notes" defaultChecked={settings.delivery_notes ?? false} className="size-4" />
+          Deliver sales orders in parts with delivery notes
+        </label>
+        <p className="max-w-[720px] pl-[26px] text-[13px] text-muted">
+          On: a confirmed sales order offers <strong>Goods leaving?</strong>, and <strong>Sales › Delivery notes</strong> is in the menu. Each note takes
+          its goods out of stock on its date; the invoice then bills them without moving them again. Off: notes already recorded stay, and can still be
+          opened, printed and voided from their sales order.
+        </p>
       </fieldset>
 
       <h3 className="mb-1 mt-7 text-[15px] font-bold">Payment reminders</h3>

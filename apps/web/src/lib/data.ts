@@ -2198,7 +2198,7 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; missingContact?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; missingContact?: boolean; deliveryNotes?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered };
   try {
@@ -2206,6 +2206,7 @@ export async function getCompanyDay(): Promise<{ today: string; calendar: Compan
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content, baseCurrency: settings.base_currency, vatRegistered: settings.vat_registered,
       canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills,
+      deliveryNotes: settings.delivery_notes === true,   // 153: Sales › Delivery notes in the menu
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
   } catch (error) {
