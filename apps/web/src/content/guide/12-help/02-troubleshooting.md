@@ -43,6 +43,8 @@ wants you to know something. Two common warnings:
 | --- | --- |
 | "Books are closed until …; cannot post an entry dated …." | The date is on or before the period lock. Use a date after the lock, or ask an owner or admin to move the lock back (they must give a reason). See [Close the books](guide:accounting/close-the-books). |
 | "Only an owner or admin can reopen a closed period" | Accountants can move the lock forward, not back. Ask an owner or admin. |
+| A box says **This period is closed** with only a **Close** button | The invoice, bill, expense or journal is dated in closed books, and only an owner or admin can change it there. Ask an owner or admin. |
+| A box says **This transaction is reconciled** or **This transaction is matched to a bank statement** | The bank statement already agrees with it. Read what going ahead does, then click **Yes, edit it** to go on or **Cancel** to leave it. Payments, deposits and transfers do not ask yet: undo the reconciliation first for those. See [Reconcile](guide:banking/reconcile). |
 | "The … return for … to … is filed (…): date the entry after the period, or correct it in a later return" | A VAT or withholding return covers that date, so its tax accounts are locked. Date the correction after the period. See [VAT](guide:tax/vat). |
 | "A report ends on or after it starts." or "The period ends on or after it starts." | The **To** date is before the **From** date. Swap them. |
 | "The country, base currency, framework, calendar, fiscal year start and conversion date cannot change once anything is posted" | These are fixed after the first posting. A company that needs different ones starts new books. |

@@ -20,11 +20,11 @@ opens the next year.
 | What | Who | How it is booked |
 | --- | --- | --- |
 | Post anything new dated in it (an invoice, a payment, a journal, depreciation) | No one | Refused |
-| Edit a posted invoice, credit note, bill or expense dated in it | Owner or admin, with a reason | In the closed period: the lock is lifted for the edit and set again, both in the audit log. The closed figures change |
-| Void a posted document dated in it (an invoice, credit note, bill, expense, cash sale, goods received note or delivery note) | Owner or admin, with a reason | The reversal is dated the first open day, so the closed figures stay as they were |
+| Edit a posted invoice, credit note, bill, expense or manual journal dated in it | Owner or admin, after confirming in the box **This period is closed**, with a reason | In the closed period: the lock is lifted for the edit and set again, both in the audit log. The closed figures change |
+| Void a posted document dated in it (an invoice, credit note, bill, supplier credit, expense, cash sale, goods received note or delivery note) | Owner or admin, with a reason. An invoice, bill, supplier credit, expense or cash sale asks first, in the box **This period is closed** | The reversal is dated the first open day, so the closed figures stay as they were |
 | Reverse a payment or a manual journal dated in it | Whoever may reverse it | On a date after the lock date |
 
-Everyone else sees "Books are closed until" and the date when they try.
+Everyone else sees **Ask an owner or admin** in the box, or "Books are closed until" and the date, when they try.
 
 ## Run the month-end checklist
 
@@ -61,7 +61,7 @@ recurring journals, revaluing foreign balances (see
 ## Close the period
 
 1. Under the checklist, read the note: once the books are closed, nothing new can be posted on or before the date; an
-   owner or admin can still edit or void the invoices and bills dated then.
+   owner or admin can still edit or void the invoices, bills and expenses dated then, after confirming.
 2. Click **Close the books through** and the date.
 
 If items are still **To do**, you can close anyway: the open items are kept in the record of the close, in the audit

@@ -73,9 +73,9 @@ export default async function AccountingSettingsPage() {
             <h2 id="closed-periods" className="scroll-mt-20 text-[19px] font-bold">Closed periods</h2>
             <p className="mt-1.5 text-sm text-muted">
               Nothing new can be posted on or before the lock date. Accountants move it forward; only an owner or admin can move it
-              back, and must say why. Inside a closed period an owner or admin can still edit a posted invoice, credit note or bill,
-              and void a posted document (its reversal is dated the first open day); each asks for a reason and is kept in the
-              history. Payments and journals are corrected with a reversal dated after the lock date.
+              back, and must say why. Inside a closed period an owner or admin can still edit a posted invoice, credit note, bill,
+              expense or manual journal, and void a posted document (its reversal is dated the first open day); each asks to be
+              confirmed first, asks for a reason and is kept in the history. Payments and journals are corrected with a reversal dated after the lock date.
             </p>
             <p className="mt-3 text-sm">
               {settings.books_closed_until ? <>Books are closed up to <strong className="num"><Dt v={settings.books_closed_until} /></strong>.</> : "No period is closed."}
