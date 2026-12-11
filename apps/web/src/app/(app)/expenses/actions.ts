@@ -3,10 +3,11 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
-import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
+import { acknowledgeOf } from "@/lib/editWarnings";
 
 /*
  * Server Functions behind the expense screens. The API decides who may record, change and post a draft
@@ -23,6 +24,9 @@ async function context(): Promise<{ token: string; companyId: string }> {
 function refusal(error: unknown): FormState {
   if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
   if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot do this." };
+  // A change to confirm first (reconciled, matched, closed books) is a question for the pop-up, not "someone else changed this".
+  const ask = confirmStateFromError(error);
+  if (ask) return ask;
   if (error instanceof ApiError && error.status === 409) {
     return { error: "Someone else changed this expense after you opened it. Open it again to see their changes, then make yours." };
   }
@@ -50,7 +54,7 @@ export async function createExpense(_: FormState | undefined, form: FormData): P
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
     // An edit of a posted expense has no draft-or-post choice: it stays posted.
-    const body = correcting ? { ...invoiceBody(form), reason } : { ...invoiceBody(form), intent };
+    const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent };
     const version = Number(text(form, "lock_version"));
     id = existing
       ? (await ledgerly.updateExpense(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id
@@ -80,7 +84,7 @@ export async function postExpense(_: FormState | undefined, form: FormData): Pro
 export async function voidExpense(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    await ledgerly.voidExpense(text(form, "id") ?? "", text(form, "reason") ?? "", ctx);
+    await ledgerly.voidExpense(text(form, "id") ?? "", text(form, "reason") ?? "", ctx, acknowledgeOf(form));
   } catch (error) {
     return refusal(error);
   }

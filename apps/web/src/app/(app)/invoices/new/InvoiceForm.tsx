@@ -31,6 +31,8 @@ import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
 import { groupAmount } from "@/lib/amountFormat";
 import { AccountOptions } from "@/components/AccountOptions";
+import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
+import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
@@ -138,7 +140,11 @@ const addDays = (date: string, days: number) => {
  * the same exact-decimal rules as the API (src/lib/decimal.ts mirrors TaxCalculator); the API recalculates on save,
  * and its numbers are the ones that post.
  */
-export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { options: InvoiceOptions; kind?: keyof typeof KIND; draft?: Draft; contactId?: string }) {
+export function InvoiceForm({ options, kind = "invoice", draft, contactId, acknowledged = [] }: {
+  options: InvoiceOptions; kind?: keyof typeof KIND; draft?: Draft; contactId?: string;
+  /** What the person confirmed in the pop-up on the document's page before coming to edit it (sent with the save). */
+  acknowledged?: AckKind[];
+}) {
   const words = KIND[kind];
   const purchase = kind === "purchase_order";
   // A requisition is asked for by anyone who may ask: no "+ Add new" (they may not add suppliers, items or accounts).
@@ -380,8 +386,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
     });
   const keptFields = useFormDraft(formRef, { id: "fields", only: KEPT_FIELDS });
   const keptAt = keptState.restoredAt ?? keptFields.restoredAt;
+  // The save may be asked to be confirmed first: the same data is then sent again with what was confirmed.
+  const confirm = useConfirmResubmit(state, (data) => {
+    keptState.sending(true);
+    keptFields.sending(true);
+    startTransition(() => action(data));
+  });
   useEffect(() => {
-    if (state?.error) { keptState.sending(false); keptFields.sending(false); }
+    if (state?.error || state?.confirm) { keptState.sending(false); keptFields.sending(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
@@ -522,8 +534,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
       files.current = data.getAll("new_files").filter((f): f is File => f instanceof File && f.size > 0);
       data.delete("new_files");
       if (files.current.length > 0) data.set("attach_pending", "1");
+      confirm.sent(data);
       startTransition(() => action(data));
     }} noValidate className="flex flex-col gap-4">
+      {/* A posted document that is reconciled, matched or in closed books: asked on Save if the server still asks. */}
+      <ConfirmOnSave confirm={confirm} />
+      <AcknowledgedFields kinds={acknowledged} />
       <input type="hidden" name="lines" value={linesJson} />
       {adding?.what === "contact" && (
         <AddContact side={words.who} terms={terms} currencies={options.currencies} baseCurrency={options.baseCurrency} country={options.country} onClose={() => setAdding(null)}

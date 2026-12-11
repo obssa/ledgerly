@@ -16,6 +16,7 @@ import { LandedCostPanel } from "./LandedCostPanel";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { FixMistake } from "@/components/FixMistake";
+import { ConfirmLink } from "@/components/ConfirmEdit";
 import { ChangeNumber } from "@/components/ChangeNumber";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
@@ -57,7 +58,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           {!credit && bill.number && <span className="ml-2 align-middle text-[13px] font-normal text-muted">Ref <span className="num">{bill.number}</span></span>}</>}
         actions={bill.demo ? undefined
           : ["draft", "awaiting_approval"].includes(bill.status) && bill.can.edit ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit draft</Link>
-          : !credit && bill.can.correct ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit</Link> : undefined}
+          : !credit && bill.can.correct ? <ConfirmLink href={`/bills/${encodeURIComponent(bill.id)}/edit`} warnings={bill.edit_warnings} className="btn">Edit</ConfirmLink> : undefined}
       />
       <StampLine history={history} />
       {corrected === "1" && (

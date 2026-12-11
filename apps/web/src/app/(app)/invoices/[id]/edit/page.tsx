@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
 import { getInvoice, getInvoiceOptions } from "@/lib/data";
 import { InvoiceForm } from "../../new/InvoiceForm";
+import { parseAcknowledged } from "@/lib/editWarnings";
 import { CreditNoteForm } from "../credit-note/CreditNoteForm";
 
 export const metadata = { title: "Edit invoice" };
@@ -17,8 +18,10 @@ export const metadata = { title: "Edit invoice" };
  * applied or paid back, not registered with the tax authority…). Its customer, currency and invoice stay, and so does
  * whether the goods came back. When it cannot be edited, its own page says why and what to do first.
  */
-export default async function EditInvoicePage({ params }: PageProps<"/invoices/[id]/edit">) {
+export default async function EditInvoicePage({ params, searchParams }: PageProps<"/invoices/[id]/edit">) {
   const { id } = await params;
+  const { ack } = await searchParams;
+  const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
   const [invoice, options] = await Promise.all([getInvoice(id), getInvoiceOptions()]);
   if (!invoice || !["invoice", "credit_note"].includes(invoice.type)) notFound();
   const back = `/invoices/${encodeURIComponent(id)}`;
@@ -38,7 +41,7 @@ export default async function EditInvoicePage({ params }: PageProps<"/invoices/[
           crumbs={[<Link key="up" href={back} className="hover:underline">Credit note <span className="num">{invoice.number}</span></Link>, "Edit"]}
           title={<>Edit credit note <span className="num">{invoice.number}</span> <Pill tone="brand">Posted</Pill></>}
         />
-        <CreditNoteForm invoice={invoice} taxRates={options.taxRates} projects={options.projects ?? []}
+        <CreditNoteForm acknowledged={acknowledged} invoice={invoice} taxRates={options.taxRates} projects={options.projects ?? []}
           tracking={{ classes: options.formContent?.track_classes ?? "off", locations: options.formContent?.track_locations ?? "off" }}
           classes={options.classes ?? []} locations={options.locations ?? []} canAdd={!options.demo}
           editing={{ id: invoice.id, billId: invoice.original?.id ?? invoice.id, lockVersion: invoice.lock_version, reference: null, issueDate: invoice.issue_date,
@@ -56,7 +59,7 @@ export default async function EditInvoicePage({ params }: PageProps<"/invoices/[
         crumbs={[<Link key="up" href={back} className="hover:underline">{invoice.number ?? "Draft"}</Link>, "Edit"]}
         title={draft ? <>Edit invoice <Pill>Draft</Pill></> : <>Edit invoice <span className="num">{invoice.number}</span> <Pill tone="brand">Posted</Pill></>}
       />
-      <InvoiceForm options={options} draft={invoice} />
+      <InvoiceForm options={options} draft={invoice} acknowledged={draft ? [] : acknowledged} />
     </>
   );
 }

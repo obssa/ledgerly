@@ -1,6 +1,8 @@
 "use client";
 import { useStateDraft } from "@/components/FormDrafts";
 import { ActionForm } from "@/components/ActionForm";
+import { AcknowledgedFields, ConfirmSubmit } from "@/components/ConfirmEdit";
+import type { AckKind, EditWarning } from "@/lib/editWarnings";
 import { DateInput } from "@/components/DateInput";
 import { groupAmount } from "@/lib/amountFormat";
 import { LineText } from "@/components/LineText";
@@ -261,8 +263,10 @@ type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: Jou
  * to finish later (E2; `draft` opens one again as saved). Edit: the journal as posted, and what changed and why; saving
  * keeps its number and shows the new figures; the version before stays in its History.
  */
-export function JournalForm({ options, nextReference, entry, saved, draft }: {
+export function JournalForm({ options, nextReference, entry, saved, draft, acknowledged = [] }: {
   options: JournalOptions; nextReference?: string; entry?: JournalDetail; saved?: string; draft?: TransactionDraftDetail | null;
+  /** An edit begun after the pop-up on the journal's page: what was confirmed there, sent with the save. */
+  acknowledged?: AckKind[];
 }) {
   const editing = entry !== undefined;
   const [state, action, pending] = useActionState(editing ? editJournal : postJournal, undefined);
@@ -316,6 +320,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft }: {
         </p>
       )}
       {editing && <input type="hidden" name="id" value={entry.id} />}
+      {editing && <AcknowledgedFields kinds={acknowledged} />}
       {draft && <>
         <input type="hidden" name="draft_id" value={draft.id} />
         <input type="hidden" name="draft_version" value={draft.lock_version} />
@@ -537,11 +542,12 @@ export function PostDue({ due }: { due: number }) {
   );
 }
 
-export function ReverseJournal({ id, date }: { id: string; date: string }) {
+/** `warnings`: what the reversal touches that is confirmed first (the journal's `edit_warnings`); the pop-up opens on the button. */
+export function ReverseJournal({ id, date, warnings }: { id: string; date: string; warnings?: EditWarning[] }) {
   const [state, action, pending] = useActionState(reverseJournal, undefined);
   const today = todayIn();
   return (
-    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
+    <ActionForm action={action} state={state} pending={pending} confirmVerb="reverse" className="flex flex-wrap items-end gap-2">
       <div className="w-full"><Message state={state} /></div>
       <input type="hidden" name="id" value={id} />
       <div>
@@ -552,13 +558,16 @@ export function ReverseJournal({ id, date }: { id: string; date: string }) {
         <label className="field-label" htmlFor="reverse_reason">Why</label>
         <input className="field" id="reverse_reason" name="reason" maxLength={500} required />
       </div>
-      <button type="submit" className="btn" disabled={pending}>{pending ? "Reversing…" : "Reverse entry"}</button>
+      <ConfirmSubmit warnings={warnings} verb="reverse" disabled={pending}>{pending ? "Reversing…" : "Reverse entry"}</ConfirmSubmit>
     </ActionForm>
   );
 }
 
-/** Approve or reject (with a note) a journal someone else asked for; or withdraw your own. */
-export function DecideRequest({ id, canApprove, canWithdraw }: { id: string; canApprove: boolean; canWithdraw: boolean }) {
+/**
+ * Approve or reject (with a note) a journal someone else asked for; or withdraw your own. Approving an edit makes the
+ * edit, so what it touches (`warnings`: reconciled, matched, closed books) is confirmed by the approver first.
+ */
+export function DecideRequest({ id, canApprove, canWithdraw, warnings }: { id: string; canApprove: boolean; canWithdraw: boolean; warnings?: EditWarning[] }) {
   const [state, action, pending] = useActionState(decideJournalRequest, undefined);
   return (
     <div className="grid gap-4">
@@ -568,7 +577,7 @@ export function DecideRequest({ id, canApprove, canWithdraw }: { id: string; can
           <ActionForm action={action} state={state} pending={pending}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="step" value="approve" />
-            <button type="submit" className="btn btn-primary" disabled={pending}>Approve and post</button>
+            <ConfirmSubmit warnings={warnings} verb="edit" className="btn btn-primary" disabled={pending}>Approve and post</ConfirmSubmit>
             <span className="ml-3 text-[13px] text-muted">It is checked again and posted as asked, with you as the person who posted it.</span>
           </ActionForm>
           <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">

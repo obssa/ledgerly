@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { ConfirmSubmit } from "@/components/ConfirmEdit";
 import { useActionState } from "react";
 import type { BillDetail, InvoiceDetail } from "@/lib/api";
 import { billAction } from "../../bills/actions";
@@ -56,7 +57,7 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
         </p>
       )}
       {voidable && invoice.can.void && (
-        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
+        <ActionForm action={action} state={state} pending={pending} confirmVerb="void" className="rounded-xl border border-line p-3">
           <input type="hidden" name="id" value={invoice.id} />
           <input type="hidden" name="action" value="void" />
           <label className="field-label" htmlFor="reason">Void: reason</label>
@@ -68,7 +69,8 @@ export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetai
               ? "It comes off the bills it was applied to, so they are owed again. The entry is reversed and the number kept."
               : <>The entry is reversed and the number kept.{bill ? "" : " A registered e-invoice is corrected with a credit note instead."}</>}
           </p>
-          <button type="submit" className="btn mt-2" disabled={pending}>{supplierCredit ? "Void supplier credit" : bill ? "Void bill" : "Void invoice"}</button>
+          {/* A posted one the bank statement agrees with, or dated in closed books, asks first; a draft has nothing to ask. */}
+          <ConfirmSubmit warnings={posted ? invoice.edit_warnings : undefined} verb="void" className="btn mt-2" disabled={pending}>{supplierCredit ? "Void supplier credit" : bill ? "Void bill" : "Void invoice"}</ConfirmSubmit>
         </ActionForm>
       )}
     </div>
