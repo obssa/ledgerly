@@ -135,7 +135,8 @@ final class SourceLinksTest extends TestCase
         $this->assertSame(['refund', $refundOut], [$this->lineOf($all, $refundOut)['type'], $this->lineOf($all, $refundOut)['subject_id']]);
         $this->assertSame('deposit', $this->lineOf($all, $deposit['id'])['source']['type']);
         $invoices = $rows('invoices');
-        $this->assertLinked($invoices, 'invoice list');
+        // A draft on the list has no entry yet: it still opens its own page.
+        $this->assertLinked($invoices, 'invoice list', false);
         $invoice = collect($invoices)->firstWhere('id', $c['invoice']);
         $this->assertSame(['invoice', $c['invoice']], [$invoice['source']['type'], $invoice['source']['id']]);
         $this->assertSame($this->owner()->table('documents')->where('id', $c['invoice'])->value('journal_entry_id'), $invoice['entry_id']);
