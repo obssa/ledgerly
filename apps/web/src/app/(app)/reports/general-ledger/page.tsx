@@ -5,6 +5,7 @@ import { rangeLabel } from "@/lib/periods";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
+import { sourceHref } from "@/lib/journal";
 import { exportPeriod, OPEN_FROM, OPEN_TO } from "@/lib/periodParams";
 import { Card, PageTitle } from "@/components/ui";
 import { getChart, getDimensions, getGeneralLedger, getReportPeriod, getDateFormatter } from "@/lib/data";
@@ -14,7 +15,7 @@ import { ExportLink } from "../ReportsNav";
 import { drCr } from "@/lib/ledger";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
-import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, glRow, transactionHref, type GlColumn, type GlRow } from "@/lib/ledgerColumns";
+import { GL_COLUMNS, GL_FOREIGN, GL_SCREEN_DEFAULTS, glRow, type GlColumn, type GlRow } from "@/lib/ledgerColumns";
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
 import { AccountOptions } from "@/components/AccountOptions";
@@ -41,7 +42,7 @@ const header = (c: GlColumn, base: string) => (IN_BASE.has(c) ? `${def(c).label}
 function cell(c: GlColumn, r: GlRow, base: string) {
   const v = r[c];
   // A line with no number of its own (a manual journal, a transfer, a stock adjustment) still opens its entry.
-  if (c === "number" && (v === null || v === "")) return <Link href={transactionHref(r) ?? `/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{r.entry}</Link>;
+  if (c === "number" && (v === null || v === "")) return <Link href={sourceHref(r.source, r.entry_id) ?? `/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{r.entry}</Link>;
   if (v === null || v === "") return "";
   if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
   if (c === "balance") return <Balance value={r.balance} />;
@@ -51,7 +52,7 @@ function cell(c: GlColumn, r: GlRow, base: string) {
   if (c === "type") return typeLabel(v);
   if (c === "entry") return <Link href={`/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{v}</Link>;
   if (c === "number") {
-    const href = transactionHref(r);
+    const href = sourceHref(r.source, r.entry_id);
     return href ? <Link href={href} className="hover:underline">{v}</Link> : v;
   }
   return v;

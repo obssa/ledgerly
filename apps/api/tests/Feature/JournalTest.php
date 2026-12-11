@@ -89,7 +89,9 @@ final class JournalTest extends TestCase
     public function test_every_entry_shows_its_journal_number(): void
     {
         $typed = $this->journal(['reference' => 'JV-1809-001'])->assertCreated()
-            ->assertJsonPath('reference', 'JV-1809-001')->assertJsonPath('display_number', 'JV-1809-001')->assertJsonPath('source', null)->json('id');
+            ->assertJsonPath('reference', 'JV-1809-001')->assertJsonPath('display_number', 'JV-1809-001')
+            // No record of its own behind a manual journal: its kind, no id (the screens open the entry itself).
+            ->assertJsonPath('source.type', 'manual')->assertJsonPath('source.id', null)->json('id');
         // Left blank (an older client, an import): the next free number is given as it posts.
         $blank = $this->journal(['memo' => 'Second accrual'])->assertCreated()
             ->assertJsonPath('reference', 'JV-1809-002')->assertJsonPath('display_number', 'JV-1809-002')->json('id');

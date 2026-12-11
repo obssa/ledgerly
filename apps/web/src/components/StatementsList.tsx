@@ -10,12 +10,12 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { rangeLabel } from "@/lib/periods";
 import { periodQuery } from "@/lib/periodParams";
 import { typeLabel } from "@/lib/transactionColumns";
-import { transactionHref } from "@/lib/ledgerColumns";
+import { sourceHref } from "@/lib/journal";
 import { PrintButton } from "@/app/(app)/reports/PrintButton";
 
 /** A line's number, opening what it is: the bill or invoice, the payment, or the journal entry behind it. */
 function LineRef({ l }: { l: ContactStatementLine }) {
-  const href = transactionHref({ type: l.type, document_id: l.document_id, payment_id: l.payment_id, entry_id: l.journal_entry_id });
+  const href = sourceHref(l.source, l.entry_id ?? l.journal_entry_id);
   const text = l.reference || (l.journal_entry_id ? "Journal entry" : "—");
   return href ? <Link href={href} className="font-semibold text-brand hover:underline print:text-ink">{text}</Link> : <>{text}</>;
 }

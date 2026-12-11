@@ -3,12 +3,11 @@ import Link from "@/components/Link";
 import { Card } from "@/components/ui";
 import type { TaxDocumentRow, TaxRateRow, TaxWithholdingRegister, TaxWorksheet } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
-import { entryLabel } from "@/lib/journal";
+import { entryLabel, sourceHref } from "@/lib/journal";
 import { parse, toString } from "@/lib/decimal";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
 
-const DOC_PATH: Record<string, string> = { invoice: "invoices", credit_note: "invoices", sales_receipt: "sales-receipts", bill: "bills", vendor_credit: "bills", expense: "expenses" };
 const DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense" };
 
 function Rates({ rows, caption }: { rows: TaxRateRow[]; caption: string }) {
@@ -52,7 +51,7 @@ function Documents({ rows, caption, base }: { rows: TaxDocumentRow[]; caption: s
         {rows.map((d) => (
           <tr key={d.id}>
             <td className="num"><Dt v={d.date} /></td>
-            <td><Link href={`/${DOC_PATH[d.type] ?? "invoices"}/${encodeURIComponent(d.id)}`} className="hover:underline">{DOC_LABEL[d.type] ?? d.type} {d.number ?? ""}</Link></td>
+            <td><Link href={sourceHref({ type: d.type, id: d.id }) ?? `/invoices/${encodeURIComponent(d.id)}`} className="hover:underline">{DOC_LABEL[d.type] ?? d.type} {d.number ?? ""}</Link></td>
             {refs && <td>{d.reference ?? ""}</td>}
             <td>{d.contact}</td><td className="num">{d.tax_id ?? "—"}</td>
             {due && <td className="num"><Dt v={d.due_date} empty="" /></td>}

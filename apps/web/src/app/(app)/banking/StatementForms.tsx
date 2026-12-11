@@ -8,6 +8,7 @@ import { useActionState, useState } from "react";
 import type { Account, StatementLine } from "@/lib/api";
 import type { FormState } from "@/lib/forms";
 import Link from "@/components/Link";
+import { SourceLink } from "@/components/SourceLink";
 import { applyBankRules, importStatement, reviewStatementLine } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { AccountLine } from "@/lib/accountTree";
@@ -136,8 +137,11 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
         <Message state={state} />
         {line.entry && (
           <p className="text-[13px]">
-            {line.status === "categorised" ? "Posted as" : "Matched to"} <span className="font-semibold">{line.entry.type ? typeLabel(line.entry.type) : SOURCE[line.entry.source_type] ?? line.entry.source_type}</span>
-            {line.entry.reference && <> <span className="num font-semibold">{line.entry.reference}</span></>}
+            {/* What it was matched to or posted as opens that transaction: by its number, or by its kind when it has none. */}
+            {line.status === "categorised" ? "Posted as" : "Matched to"} <span className="font-semibold">
+              {line.entry.reference ? (line.entry.type ? typeLabel(line.entry.type) : SOURCE[line.entry.source_type] ?? line.entry.source_type)
+                : <SourceLink source={line.entry.source} entryId={line.entry.id}>{line.entry.type ? typeLabel(line.entry.type) : SOURCE[line.entry.source_type] ?? line.entry.source_type}</SourceLink>}</span>
+            {line.entry.reference && <> <span className="num font-semibold"><SourceLink source={line.entry.source} entryId={line.entry.id}>{line.entry.reference}</SourceLink></span></>}
             {" "}(<span className="num"><Dt v={line.entry.date} /></span>){line.entry.memo ? `: ${line.entry.memo}` : ""}
           </p>
         )}

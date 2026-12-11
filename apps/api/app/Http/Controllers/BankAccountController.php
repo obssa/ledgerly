@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
@@ -303,12 +304,14 @@ final class BankAccountController extends Controller
             // that come to nothing on one date, so the running balance is the same.
             ->where('e.status', '<>', Standing::REPLACED)
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')
-            ->select(['l.entry_date as date', 'e.number as entry', 'e.source_type', 'e.memo', 'l.description', 'c.name as contact',
+            ->select(['l.entry_date as date', 'e.id as entry_id', 'e.number as entry', 'e.source_type', 'e.memo', 'l.description', 'c.name as contact',
                 'l.debit', 'l.credit', 'l.amount_txn']))->get();
+        // What each line opens (`source`): the record that made its entry, looked up once for the page, within the company.
+        $numbers = EntryNumbers::for($company->getKey(), $rows->pluck('entry_id'));
 
         $balance = Money::of((string) ($foreign ? $opening->txn : $opening->base), $foreign ? $bankAccount->currency : $base);
         $balanceBase = Money::of((string) $opening->base, $base);   // the value in the company's currency, at the same date
-        $lines = $rows->map(function ($r) use (&$balance, &$balanceBase, $foreign, $bankAccount, $base) {
+        $lines = $rows->map(function ($r) use (&$balance, &$balanceBase, $foreign, $bankAccount, $base, $numbers) {
             $move = $foreign ? Money::of((string) $r->amount_txn, $bankAccount->currency) : Money::of((string) $r->debit, $base)->minus(Money::of((string) $r->credit, $base));
             $balance = $balance->plus($move);
 
@@ -318,7 +321,8 @@ final class BankAccountController extends Controller
             $balanceBase = $balanceBase->plus($inBase);
             $rate = $foreign && ! $move->isZero() ? $inBase->amount->dividedBy($move->amount->abs(), 6, \App\Domain\Ledger\Rounding::halfUp())->abs() : null;
 
-            return ['date' => $r->date, 'entry' => $r->entry, 'source_type' => $r->source_type, 'type' => $r->ref_type, 'number' => $r->ref_number,
+            return ['date' => $r->date, 'entry_id' => $r->entry_id, 'entry' => $r->entry, 'source' => EntryNumbers::sourceOf($numbers, (string) $r->entry_id),
+                'source_type' => $r->source_type, 'type' => $r->ref_type, 'number' => $r->ref_number,
                 'memo' => $r->memo, 'description' => $r->description,
                 'contact' => $r->contact, 'in' => $move->isNegative() ? '0.00' : $move->toDecimalString(),
                 'out' => $move->isNegative() ? $move->negated()->toDecimalString() : '0.00', 'balance' => $balance->toDecimalString(),

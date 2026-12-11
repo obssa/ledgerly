@@ -4,6 +4,7 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import Link from "@/components/Link";
+import { SourceLink } from "@/components/SourceLink";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, PageTitle } from "@/components/ui";
@@ -21,7 +22,6 @@ const KIND: Record<string, string> = { opening: "Opening", purchase: "Received",
   landed_cost: "Landed cost", price_adjustment: "Price adjustment",
   // An edited invoice or bill is listed once, as edited; this line is the value its edit left on the stock (143).
   edit: "Cost changed by an edit" };
-const DOC_PATH: Record<string, string> = { Invoice: "/invoices", "Credit note": "/credit-notes", Bill: "/bills", "Cash sale": "/sales-receipts" };
 const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : undefined);
 const def = (c: BinColumn) => BIN_COLUMNS.find((d) => d.key === c)!;
 
@@ -32,10 +32,7 @@ function cell(c: BinColumn, r: BinRow) {
   if (c === "kind") return KIND[v] ?? v;
   if ((c === "qty_in" || c === "qty_out") && v === "0.00") return "";
   if (def(c).kind === "money" || def(c).kind === "count") return formatAmount(v);
-  if (c === "document" && r.document_id) {
-    const path = DOC_PATH[v.replace(/ \S+$/, "")];
-    return path ? <Link href={`${path}/${encodeURIComponent(r.document_id)}`} className="hover:underline">{v}</Link> : v;
-  }
+  if (c === "document") return <SourceLink source={r.source}>{v}</SourceLink>;
   return v;
 }
 

@@ -1,3 +1,4 @@
+import { sourceHref } from "./journal";
 /**
  * A document's history in words: what each audit record was, and what it changed. Amounts stay the API's decimal
  * strings; nothing here does arithmetic on money.
@@ -42,10 +43,12 @@ export interface DocumentHistory {
   audit: HistoryAuditRow[];
 }
 
-/** Where a payment or credit applied to a record opens. */
+/**
+ * Where a payment or credit applied to a record opens. A thin wrapper over the one resolver (lib/journal sourceHref):
+ * history calls a payment received plainly `payment`.
+ */
 export function viaHref(via: NonNullable<HistoryAuditRow["via"]>): string {
-  const id = encodeURIComponent(via.id);
-  return { payment: `/payments/${id}`, payment_made: `/payments-made/${id}`, refund: `/refunds/${id}`, credit_note: `/invoices/${id}`, vendor_credit: `/bills/${id}` }[via.type];
+  return sourceHref({ type: via.type === "payment" ? "payment_received" : via.type, id: via.id }) ?? "";
 }
 
 /** "the payment", "the supplier credit"… for the link under a record that came from another. */

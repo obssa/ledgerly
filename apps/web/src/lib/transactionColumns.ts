@@ -1,5 +1,6 @@
 import { parse, toString } from "./decimal";
 import { chooseColumns, type ColumnDef } from "./columns";
+import type { EntrySource } from "./journal";
 export { moveColumn } from "./columns";
 
 /**
@@ -16,6 +17,8 @@ export type TxRow = {
   reference: string | null; applied_to_reference: string | null;
 };
 export type TxColumn = keyof TxRow;
+/** A row as the API gives it: its columns, and what its number opens (sourceHref): the record, its entry, and the record's id. */
+export type TxLine = TxRow & { source?: EntrySource | null; entry_id?: string | null; subject_id?: string | null };
 
 export const COLUMNS: ColumnDef<TxColumn>[] = [
   { key: "date", label: "Date", group: "Transaction", kind: "date" },
@@ -102,7 +105,7 @@ export function pickGroup(q: Query, fallback: TxGroup): TxGroup {
 }
 
 /** Sorted as asked: amounts as amounts, dates and words as text; blanks last. */
-export function sortRows(rows: TxRow[], sort: TxColumn, dir: "asc" | "desc"): TxRow[] {
+export function sortRows<T extends TxRow>(rows: T[], sort: TxColumn, dir: "asc" | "desc"): T[] {
   const kind = column(sort).kind;
   const value = (r: TxRow) => r[sort];
   return [...rows].sort((a, b) => {
@@ -118,11 +121,11 @@ export function sortRows(rows: TxRow[], sort: TxColumn, dir: "asc" | "desc"): Tx
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** Rows in groups, each with its subtotals of the amount columns; one group of everything when not grouped. */
-export function groupRows(rows: TxRow[], group: TxGroup): { key: string; label: string; rows: TxRow[] }[] {
+export function groupRows<T extends TxRow>(rows: T[], group: TxGroup): { key: string; label: string; rows: T[] }[] {
   if (group === "none") return [{ key: "", label: "", rows }];
   const keyOf = (r: TxRow) => group === "name" ? r.name ?? "" : group === "type" ? r.type : group === "status" ? r.status ?? "" : r.date.slice(0, 7);
   const labelOf = (k: string) => group === "type" ? typeLabel(k) : group === "status" ? statusLabel(k) : group === "month" ? `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}` : k || "No name";
-  const out = new Map<string, TxRow[]>();
+  const out = new Map<string, T[]>();
   for (const r of rows) out.set(keyOf(r), [...(out.get(keyOf(r)) ?? []), r]);
   return [...out.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, rs]) => ({ key: k, label: labelOf(k), rows: rs }));
 }

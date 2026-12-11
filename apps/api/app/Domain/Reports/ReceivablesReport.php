@@ -91,7 +91,7 @@ final class ReceivablesReport
                 'currency' => $o['currency'], 'total' => $o['original'], 'amount_due' => $o['open'], 'amount' => $amount->toDecimalString(),
                 'type' => $o['kind'], 'memo' => $o['memo'], 'base_total' => $o['base_original'], 'exchange_rate' => $o['fx_rate'],
                 'created_by' => $o['created_by'], 'posted_by' => $o['posted_by'], 'location' => $o['location'],
-                'journal_entry_id' => $o['journal_entry_id'] ?? null];
+                'journal_entry_id' => $o['journal_entry_id'] ?? null, 'entry_id' => $o['journal_entry_id'] ?? null, 'source' => self::itemSource($o)];
         }
         // Credits not applied: listed one by one, never in a period. Filtered by class, there are none (as before).
         $credits = [];
@@ -104,7 +104,7 @@ final class ReceivablesReport
                     'memo' => $c['memo'], 'date' => $c['date'], 'currency' => $c['currency'], 'total' => $c['original'], 'open' => $c['open'],
                     'amount' => $amount->toDecimalString(), 'base_total' => $c['base_original'], 'exchange_rate' => $c['fx_rate'],
                     'created_by' => $c['created_by'], 'posted_by' => $c['posted_by'], 'location' => $c['location'],
-                    'journal_entry_id' => $c['journal_entry_id'] ?? null];
+                    'journal_entry_id' => $c['journal_entry_id'] ?? null, 'entry_id' => $c['journal_entry_id'] ?? null, 'source' => self::itemSource($c)];
             }
         }
         foreach ($ledger as $contactId => $balance) {
@@ -150,6 +150,20 @@ final class ReceivablesReport
     }
 
     /**
+     * What an open item opens, as a ledger line's `source` (EntryNumbers): its invoice, bill, credit or payment; a manual
+     * journal's item has no record of its own (id null), and opens its journal entry (entry_id).
+     *
+     * @param  array<string, mixed>  $item
+     * @return array{type: string, id: ?string, number: ?string}
+     */
+    private static function itemSource(array $item): array
+    {
+        return $item['kind'] === 'journal'
+            ? EntryNumbers::sourceFor('manual', null, $item['number'] ?? null)
+            : EntryNumbers::sourceFor((string) $item['kind'], (string) $item['id'], $item['number'] ?? null);
+    }
+
+    /**
      * A customer's statement: the receivable balance before the period, every line in it (invoices, payments,
      * credit notes, reversals) with a running balance, and the balance at the end.
      *
@@ -170,7 +184,7 @@ final class ReceivablesReport
                    coalesce(d.reference, (SELECT string_agg(ad.reference, ', ' ORDER BY ad.issue_date, ad.reference) FROM payment_allocations a
                        JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                       WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL)) AS their_reference, p.id AS payment_id, l.debit::text AS debit, l.credit::text AS credit,
-                   coalesce(d.type, CASE p.direction WHEN 'in' THEN 'payment_received' WHEN 'out' THEN 'payment_made' END, e.source_type) AS type,
+                   coalesce(d.type, CASE WHEN p.kind = 'refund' THEN 'refund' WHEN p.direction = 'in' THEN 'payment_received' WHEN p.direction = 'out' THEN 'payment_made' END, e.source_type) AS type,
                    d.due_date::text AS due_date,
                    CASE WHEN d.journal_entry_id = e.id THEN round(d.amount_due * d.fx_rate, 2)::text END AS open_balance,
                    CASE WHEN e.currency <> ? THEN l.amount_txn::text END AS foreign_amount,
@@ -198,7 +212,8 @@ final class ReceivablesReport
         $numbers = EntryNumbers::for($companyId, array_map(fn ($r) => $r->entry_id, $rows));   // the journal numbers people see
         foreach ($rows as $r) {
             $balance = $balance->plus($sign(Money::of($r->debit, $currency)->minus(Money::of($r->credit, $currency))));
-            $lines[] = [...(array) $r, 'journal_no' => $numbers[(string) $r->entry_id]['display_number'] ?? null, 'balance' => $balance->toDecimalString()];
+            $lines[] = [...(array) $r, 'journal_no' => $numbers[(string) $r->entry_id]['display_number'] ?? null,
+                'source' => EntryNumbers::sourceOf($numbers, (string) $r->entry_id), 'balance' => $balance->toDecimalString()];
         }
 
         return ['from' => $from, 'to' => $to, 'opening' => $openingBalance->toDecimalString(), 'lines' => $lines, 'closing' => $balance->toDecimalString()];

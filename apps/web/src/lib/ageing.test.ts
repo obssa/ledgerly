@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, ageRows, bucketLabel, groupAgeRows, pickPeriods, sumOf } from "./ageing";
 import { chooseColumns, withoutUnusedForeign } from "./columns";
-import { GL_COLUMNS, GL_DEFAULTS, statementRow, transactionHref } from "./ledgerColumns";
+import { GL_COLUMNS, GL_DEFAULTS, statementRow } from "./ledgerColumns";
 import type { ArAgeing } from "./api";
 
 const doc = (o: Partial<NonNullable<ArAgeing["documents"]>[number]>) => ({
@@ -86,15 +86,5 @@ describe("the ledger and statement columns", () => {
       type: "bill", journal_no: "BILL-1", foreign_amount: "-10.00", currency: "USD" };
     expect(statementRow(line, 0, true)).toMatchObject({ charge: "500.00", payment: "0.00", foreign_amount: "10.00", number: "BILL-1", entry: "BILL-1" });
     expect(statementRow({ ...line, debit: "500.00", credit: "0.00", foreign_amount: "10.00", type: "invoice" }, 0, false)).toMatchObject({ charge: "500.00", foreign_amount: "10.00" });
-  });
-
-  it("open each transaction where it lives", () => {
-    expect(transactionHref({ type: "invoice", document_id: "i 1" })).toBe("/invoices/i%201");
-    expect(transactionHref({ type: "payment_made", payment_id: "p1" })).toBe("/payments-made/p1");
-    expect(transactionHref({ type: "manual", entry_id: "e1" })).toBe("/journal/e1");
-    // A supplier credit is read on the bill page, a credit note on the invoice page, an expense on its own.
-    expect(transactionHref({ type: "vendor_credit", document_id: "v1" })).toBe("/bills/v1");
-    expect(transactionHref({ type: "credit_note", document_id: "c1" })).toBe("/invoices/c1");
-    expect(transactionHref({ type: "expense", document_id: "x1" })).toBe("/expenses/x1");
   });
 });

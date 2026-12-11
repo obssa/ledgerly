@@ -201,12 +201,25 @@ export function entryLabel(e: { number: number | string; display_number?: string
   return e.display_number ? e.display_number : `JE-${e.number}`;
 }
 
-/** The record that made an entry (the API's `source`): a document, a payment, a refund or a bank deposit. */
-export type EntrySource = { type: string; id: string; number?: string | null };
+/**
+ * What a ledger line came from (the API's `source`, the same block on every report and list): the kind of record, the
+ * record a page can show (null when the kind has none of its own: a manual journal, a reversal), and its number.
+ */
+export type EntrySource = { type: string; id: string | null; number?: string | null };
 
+/**
+ * The page of each kind of record. Credit notes open with the invoices, supplier credits with the bills; a revaluation,
+ * an impairment or a disposal opens its asset; a lease payment its lease; a tax settlement its return; a year-end close
+ * its year. Every link from a number to its transaction goes through this one list (sourceHref).
+ */
 const SOURCE_PATHS: Record<string, string> = {
   invoice: "/invoices", credit_note: "/invoices", bill: "/bills", vendor_credit: "/bills", expense: "/expenses", sales_receipt: "/sales-receipts",
   payment_received: "/payments", payment_made: "/payments-made", refund: "/refunds", deposit: "/banking/deposits",
+  expense_claim: "/expense-claims", goods_receipt: "/goods-received", delivery_note: "/delivery-notes",
+  asset_disposal: "/fixed-assets", asset_revaluation: "/fixed-assets", asset_impairment: "/fixed-assets",
+  lease: "/leases", lease_payment: "/leases", tax_settlement: "/tax/returns", closing: "/close/years",
+  // TRANSFERS: when transfers have a page of their own, add  transfer: "/banking/transfers"  here. Nowhere else:
+  // until then a transfer has no id, and opens its journal entry.
 };
 
 const SOURCE_WORDS: Record<string, string> = {
@@ -215,21 +228,33 @@ const SOURCE_WORDS: Record<string, string> = {
   manual: "Manual journal", reversal: "Reversal", opening: "Opening balances", closing: "Year-end close", adjustment: "Audit adjustment",
   transfer: "Transfer", payment: "Payment", payment_allocation: "Payment applied later", stock_adjustment: "Stock adjustment",
   bank_transaction: "Bank statement line", cash_count: "Cash count", bounced_cheque: "Bounced cheque",
+  expense_claim: "Expense claim", goods_receipt: "Goods received", delivery_note: "Delivery note", depreciation: "Depreciation",
+  asset_disposal: "Asset disposal", asset_revaluation: "Asset revaluation", asset_impairment: "Asset impairment",
+  lease: "Lease", lease_payment: "Lease payment", tax_settlement: "Tax settlement", revaluation: "Currency revaluation",
 };
 
-/** Where the record that made an entry opens; null when it has no page of its own (a manual journal, a transfer). */
-export function sourceHref(s: EntrySource | null | undefined): string | null {
-  const base = s ? SOURCE_PATHS[s.type] : undefined;
-  return s && base ? `${base}/${encodeURIComponent(s.id)}` : null;
+/**
+ * Where a number opens: the page of the record it came from when that kind has a page and the record is known; else
+ * the journal entry (`entryId`), when one is given; else nowhere (null). The one resolver for every list and report.
+ */
+export function sourceHref(s: EntrySource | null | undefined, entryId?: string | null): string | null {
+  const base = s && s.id ? SOURCE_PATHS[s.type] : undefined;
+  if (s && s.id && base) return `${base}/${encodeURIComponent(s.id)}`;
+  return entryId ? `/journal/${encodeURIComponent(entryId)}` : null;
 }
 
 /** What made an entry, in words: its record's kind when it has one ("Bill"), else the kind of entry ("Manual journal"). */
-export function sourceWord(e: { source_type: string; source?: EntrySource | null }): string {
-  const t = e.source?.type ?? e.source_type;
+export function sourceWord(e: { source_type?: string | null; source?: EntrySource | null }): string {
+  const t = e.source?.type ?? e.source_type ?? "";
   return SOURCE_WORDS[t] ?? t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, " ");
+}
+
+/** A source as a link's text: its kind and its number ("Bill BILL-0001"); the kind alone when it has no number. */
+export function sourceLabel(s: EntrySource): string {
+  return s.number ? `${sourceWord({ source: s })} ${s.number}` : sourceWord({ source: s });
 }
 
 /** The entry page's title: "Journal JV-1809-001"; for an entry a record made, "Bill BILL-09-2018-0001 · journal". */
 export function entryTitle(e: { number: number | string; display_number?: string | null; source_type: string; source?: EntrySource | null }): string {
-  return e.source && e.display_number ? `${sourceWord(e)} ${e.display_number} · journal` : `Journal ${entryLabel(e)}`;
+  return e.source?.id && e.display_number ? `${sourceWord(e)} ${e.display_number} · journal` : `Journal ${entryLabel(e)}`;
 }

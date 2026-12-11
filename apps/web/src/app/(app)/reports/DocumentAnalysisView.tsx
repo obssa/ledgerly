@@ -36,7 +36,7 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
   const label = groups.find(([g]) => g === group)?.[1] ?? party;
   // The drill-down: a customer's (or supplier's) row opens their invoices (or bills) of the period.
   const href = (key: string | null) => (group === "contact" && key
-    ? `/reports/${side === "sales" ? "invoices" : "bills"}?${new URLSearchParams({ ...periodQuery(period.picked), contact_id: key, ...dims })}` : null);
+    ? `/reports/${side === "sales" ? "invoice-list" : "bill-list"}?${new URLSearchParams({ ...periodQuery(period.picked), contact_id: key, ...dims })}` : null);
 
   return (
     <>

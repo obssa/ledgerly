@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Reports;
 
 use App\Domain\Audit\RecordHistory;
+use App\Domain\Ledger\EntryNumbers;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  * Bill list, Unpaid bills, Payments received and made). Every row has the same fields, so the reader picks the columns
  * (Customize, Columns): date, transaction type, number, name, memo, due date, days past due, status, amount, open balance,
  * tax, amount before tax, foreign amount, foreign open balance, currency, exchange rate, location, account, method,
- * applied to, created by, create date, posted by. Amounts are in the company's currency; the foreign ones only for a
+ * applied to, created by, create date, posted by; and what it opens (source, entry_id, subject_id). Amounts are in the company's currency; the foreign ones only for a
  * transaction in another currency. The SQL is fixed: what the request chooses arrives as bindings or as one of these
  * keys, never as SQL (CLAUDE.md, security rule 1).
  */
@@ -112,11 +113,16 @@ final class TransactionReport
         $rows = array_slice($rows, 0, self::MAX_ROWS);
         // Last modified ("Last modified by"): the latest change to each row's record, else its making.
         $changes = RecordHistory::lastChanges($companyId, array_map(fn ($r) => (string) $r->subject_id, $rows));
+        // What each row opens (`source`, as on every ledger line): on the list of entries, the record that made the entry
+        // (EntryNumbers, one lookup for the page); on a list of documents or payments, the row itself.
+        $numbers = $def['source'] === 'ledger' ? EntryNumbers::for($companyId, array_map(fn ($r) => $r->entry_id, $rows)) : [];
         $out = [];
         foreach ($rows as $r) {
             $row = (array) $r;
             $change = $changes[(string) $row['subject_id']] ?? null;
-            unset($row['subject_id']);
+            $row['source'] = $def['source'] === 'ledger'
+                ? EntryNumbers::sourceOf($numbers, (string) $row['entry_id'])
+                : EntryNumbers::sourceFor((string) $row['type'], (string) $row['subject_id'], $row['number']);
             $row['created_at'] = RecordHistory::iso($row['created_at']);
             $row['modified_by'] = $change !== null ? ($change['by'] ?? ($change['system'] ? 'Evenbooks' : null)) : $row['created_by'];
             $row['modified_at'] = $change['at'] ?? $row['created_at'];
@@ -131,7 +137,7 @@ final class TransactionReport
 
     private const FIELDS = 'id, date, type, number, name, tin, memo, due_date, status, amount, open_balance, tax, amount_before_tax,
         foreign_amount, foreign_open_balance, currency, exchange_rate, location, account, method, applied_to, created_by, created_at, posted_by, reference, applied_to_reference,
-        subject_id';
+        subject_id, entry_id';
 
     /**
      * Every entry of the books in the period that stands, with its invoice, bill or payment when it has one. An entry an
@@ -143,7 +149,7 @@ final class TransactionReport
 
         return "SELECT " . self::FIELDS . " FROM (
             SELECT je.id::text AS id, je.entry_date::text AS date,
-                coalesce(d.type, CASE p.direction WHEN 'in' THEN 'payment_received' WHEN 'out' THEN 'payment_made' END, je.source_type) AS type,
+                coalesce(d.type, CASE WHEN p.kind = 'refund' THEN 'refund' WHEN p.direction = 'in' THEN 'payment_received' WHEN p.direction = 'out' THEN 'payment_made' END, je.source_type) AS type,
                 coalesce(d.number, p.reference, je.number::text) AS number,
                 c.name, c.tax_id AS tin, coalesce(je.memo, d.notes) AS memo, d.due_date::text AS due_date,
                 coalesce(d.status, p.status, je.status) AS status,
@@ -160,7 +166,7 @@ final class TransactionReport
                    JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL) AS applied_to_reference,
                 cu.name AS created_by, coalesce(d.created_at, p.created_at, je.posted_at)::text AS created_at, pu.name AS posted_by,
-                je.number AS sort_number, coalesce(d.id, p.id, je.id)::text AS subject_id
+                je.number AS sort_number, coalesce(d.id, p.id, je.id)::text AS subject_id, je.id::text AS entry_id
             FROM journal_entries je
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k
             JOIN LATERAL (SELECT sum(l.debit) AS base, sum(l.amount_txn) FILTER (WHERE l.amount_txn > 0) AS txn,
@@ -192,7 +198,7 @@ final class TransactionReport
                 CASE WHEN d.currency <> k.base THEN d.fx_rate::text END AS exchange_rate,
                 loc.name AS location, NULL::text AS account, NULL::text AS method, NULL::text AS applied_to,
                 d.reference AS reference, NULL::text AS applied_to_reference,
-                cu.name AS created_by, d.created_at::text AS created_at, pu.name AS posted_by, d.id::text AS subject_id
+                cu.name AS created_by, d.created_at::text AS created_at, pu.name AS posted_by, d.id::text AS subject_id, d.journal_entry_id::text AS entry_id
             FROM documents d
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k
             JOIN contacts c ON c.company_id = d.company_id AND c.id = d.contact_id
@@ -209,7 +215,8 @@ final class TransactionReport
     {
         return "SELECT " . self::FIELDS . " FROM (
             SELECT p.id::text AS id, p.payment_date::text AS date,
-                CASE p.direction WHEN 'in' THEN 'payment_received' ELSE 'payment_made' END AS type,
+                -- A refund is a payment of kind 'refund': it is listed with the money that moved the same way, and told apart.
+                CASE WHEN p.kind = 'refund' THEN 'refund' WHEN p.direction = 'in' THEN 'payment_received' ELSE 'payment_made' END AS type,
                 p.reference AS number, c.name, c.tax_id AS tin, NULL::text AS memo, NULL::text AS due_date, p.status,
                 round(p.amount * p.fx_rate, 2)::text AS amount, NULL::text AS open_balance, NULL::text AS tax, NULL::text AS amount_before_tax,
                 CASE WHEN p.currency <> k.base THEN p.amount::text END AS foreign_amount, NULL::text AS foreign_open_balance,
@@ -223,7 +230,7 @@ final class TransactionReport
                 (SELECT string_agg(ad.reference, ', ' ORDER BY ad.reference) FROM payment_allocations a
                    JOIN documents ad ON ad.company_id = a.company_id AND ad.id = a.document_id
                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND ad.reference IS NOT NULL) AS applied_to_reference,
-                pu.name AS created_by, p.created_at::text AS created_at, pu.name AS posted_by, p.id::text AS subject_id
+                pu.name AS created_by, p.created_at::text AS created_at, pu.name AS posted_by, p.id::text AS subject_id, p.journal_entry_id::text AS entry_id
             FROM payments p
             CROSS JOIN (SELECT CAST(:base AS char(3)) AS base) k
             LEFT JOIN contacts c ON c.company_id = p.company_id AND c.id = p.contact_id

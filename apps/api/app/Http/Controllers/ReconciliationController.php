@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\Models\Reconciliation;
+use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
@@ -221,12 +222,17 @@ final class ReconciliationController extends Controller
     {
         $head = [...$this->summary($r), 'account' => $this->accountOf($account), 'can' => ['reconcile' => $this->canReconcile()]];
         if ($r->status !== 'draft') {
-            return [...$head, ...($r->report ?? []), 'lines' => null, 'undo_reason' => $r->undo_reason, 'undone_at' => $r->undone_at];
+            return [...$head, ...$this->linked($r->report ?? []), 'lines' => null, 'undo_reason' => $r->undo_reason, 'undone_at' => $r->undone_at];
         }
 
         $currency = $this->currencyOf($account);
-        $lines = $this->candidates($r, $account)->map(fn ($l) => [
-            'journal_line_id' => $l->id, 'date' => $l->entry_date, 'entry' => $l->entry, 'source_type' => $l->source_type,
+        $candidates = $this->candidates($r, $account);
+        // What each line opens (`source`): the record that made its entry, looked up once for the page, within the company.
+        // A completed reconciliation saves both with each line of its report.
+        $numbers = EntryNumbers::for($this->current->id(), $candidates->pluck('entry_id'));
+        $lines = $candidates->map(fn ($l) => [
+            'journal_line_id' => $l->id, 'date' => $l->entry_date, 'entry_id' => $l->entry_id, 'entry' => $l->entry,
+            'source' => EntryNumbers::sourceOf($numbers, (string) $l->entry_id), 'source_type' => $l->source_type,
             'type' => $l->ref_type, 'number' => $l->ref_number,
             'memo' => $l->memo ?? $l->description, 'contact' => $l->contact, 'amount' => $this->amountOn($account, $l),
             'on_statement' => $l->statement_line_id !== null, 'cleared' => (bool) $l->cleared,
@@ -267,8 +273,54 @@ final class ReconciliationController extends Controller
             ->whereNotExists(fn ($q) => $q->from('reconciliation_lines as other')->whereColumn('other.company_id', 'l.company_id')
                 ->whereColumn('other.journal_line_id', 'l.id')->where('other.reconciliation_id', '<>', $r->getKey()))
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(5000)
-            ->select(['l.id', 'l.entry_date', 'l.debit', 'l.credit', 'l.amount_txn', 'l.description', 'e.number as entry', 'e.memo', 'e.source_type',
+            ->select(['l.id', 'l.entry_date', 'l.debit', 'l.credit', 'l.amount_txn', 'l.description', 'e.id as entry_id', 'e.number as entry', 'e.memo', 'e.source_type',
                 'c.name as contact', 'mine.journal_line_id as cleared', 'bt.id as statement_line_id']))->get();
+    }
+
+    /**
+     * A saved report with every line linked. A report saved since lines carry `entry_id` and `source` is given as it
+     * was saved. An earlier one has only each line's entry number: its entries are found by those numbers among this
+     * company's entries that stand (one query), and their sources looked up once (EntryNumbers). A number that finds
+     * nothing leaves the line without a link.
+     *
+     * @param  array<string, mixed>  $report
+     * @return array<string, mixed>
+     */
+    private function linked(array $report): array
+    {
+        $wanted = [];
+        foreach (['cleared', 'outstanding'] as $part) {
+            foreach ((array) ($report[$part] ?? []) as $line) {
+                if (is_array($line) && ! array_key_exists('entry_id', $line) && isset($line['entry']) && is_numeric($line['entry'])) {
+                    $wanted[(int) $line['entry']] = true;
+                }
+            }
+        }
+        if ($wanted === []) {
+            return $report;
+        }
+        $companyId = $this->current->id();
+        $ids = [];
+        foreach (array_chunk(array_keys($wanted), 2000) as $chunk) {
+            $ids += DB::table('journal_entries')->where('company_id', $companyId)->where('status', '<>', Standing::REPLACED)
+                ->whereIn('number', $chunk)->pluck('id', 'number')->map(fn ($id) => (string) $id)->all();
+        }
+        $numbers = EntryNumbers::for($companyId, array_values($ids));
+        foreach (['cleared', 'outstanding'] as $part) {
+            if (! is_array($report[$part] ?? null)) {
+                continue;
+            }
+            $report[$part] = array_map(function ($line) use ($ids, $numbers) {
+                if (! is_array($line) || array_key_exists('entry_id', $line)) {
+                    return $line;
+                }
+                $entryId = isset($line['entry']) && is_numeric($line['entry']) ? ($ids[(int) $line['entry']] ?? null) : null;
+
+                return [...$line, 'entry_id' => $entryId, 'source' => EntryNumbers::sourceOf($numbers, $entryId)];
+            }, $report[$part]);
+        }
+
+        return $report;
     }
 
     /** @param list<string> $ids */
