@@ -28,7 +28,10 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
       <PageTitle
         crumbs={<>Cash sale</>}
         title={<>Cash sale <span className="num">{receipt.number}</span> {voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}</>}
-        actions={draft && receipt.can?.edit ? <Link href={`/sales-receipts/${encodeURIComponent(receipt.id)}/edit`} className="btn">Edit draft</Link> : undefined}
+        actions={draft && receipt.can?.edit ? <Link href={`/sales-receipts/${encodeURIComponent(receipt.id)}/edit`} className="btn">Edit draft</Link>
+          // 153: a posted cash sale prints a delivery note: its goods without prices, to go with them; moves nothing.
+          : !draft && !voided ? <a href={`/sales-receipts/${encodeURIComponent(receipt.id)}/delivery-note`} target="_blank" rel="noopener" className="btn print:hidden">Print delivery note</a>
+          : undefined}
       />
       <RecordStamp kind="sales_receipt" id={id} />
       {draft && (
