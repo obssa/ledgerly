@@ -178,9 +178,10 @@ final class RateImportTest extends TestCase
     {
         $this->serve([
             // Currencies, a metal, a token, the dollar itself and a number written with an exponent.
+            // The blend answers per currency with its newest rate: the shilling's is yesterday's, and is kept with the rest.
             'frankfurter' => fn () => Http::response('[{"date":"2026-11-04","base":"USD","quote":"AAVE","rate":0.0079032},'
                 . '{"date":"2026-11-04","base":"USD","quote":"ETB","rate":161.77},{"date":"2026-11-04","base":"USD","quote":"EUR","rate":0.89373},'
-                . '{"date":"2026-11-04","base":"USD","quote":"KES","rate":129.76},{"date":"2026-11-04","base":"USD","quote":"USD","rate":1.0},'
+                . '{"date":"2026-11-03","base":"USD","quote":"KES","rate":129.76},{"date":"2026-11-04","base":"USD","quote":"USD","rate":1.0},'
                 . '{"date":"2026-11-04","base":"USD","quote":"VND","rate":2.6315e4},{"date":"2026-11-04","base":"USD","quote":"XAU","rate":2.5e-04}]'),
             // The Central Bank of Kenya has nothing for today yet: Frankfurter answers with yesterday's, dated yesterday.
             'frankfurter_cbk' => fn () => Http::response('[{"date":"2026-11-03","base":"USD","quote":"EUR","rate":0.8921},{"date":"2026-11-03","base":"USD","quote":"KES","rate":129.2}]'),

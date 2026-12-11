@@ -257,9 +257,12 @@ final class RateImport
     }
 
     /**
-     * Frankfurter's answer for a day: [{"date":"2026-12-09","base":"USD","quote":"ETB","rate":161.95},...], one date
-     * throughout (the day asked for, or the newest before it within two weeks). The rate is a JSON number: it is put in
-     * quotes before the text is decoded, so it is read as written and never becomes a float.
+     * Frankfurter's answer for a day: [{"date":"2026-12-09","base":"USD","quote":"ETB","rate":161.95},...]. One central
+     * bank answers with one date throughout (the day asked for, or its newest before it). The blend answers per
+     * currency: each with the newest rate it has up to the day asked, so a day's answer mixes that day with the days
+     * just before it. The answer is the blend's word for its newest date and is kept under that date; a rate older
+     * than two weeks is left out. The rate is a JSON number: it is put in quotes before the text is decoded, so it is
+     * read as written and never becomes a float.
      *
      * @return array{date: string, rows: list<array{0: string, 1: string, 2: string}>}|null null: not that shape
      */
@@ -274,17 +277,26 @@ final class RateImport
             return ['date' => $day, 'rows' => []];
         }
 
-        $date = is_array($json[0]) ? ($json[0]['date'] ?? null) : null;
         $earliest = (new DateTimeImmutable($day))->modify('-' . self::CARRIED_DAYS . ' days')->format('Y-m-d');
-        if (! is_string($date) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1 || $date > $day || $date < $earliest) {
+        $date = null;
+        foreach ($json as $item) {
+            $on = is_array($item) ? ($item['date'] ?? null) : null;
+            if (! is_string($on) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $on) !== 1 || $on > $day) {
+                return null;
+            }
+            $date = $date === null || $on > $date ? $on : $date;
+        }
+        if ($date === null || $date < $earliest) {
             return null;
         }
 
         $rows = [];
         foreach ($json as $item) {
-            if (! is_array($item) || ($item['date'] ?? null) !== $date || ($item['base'] ?? null) !== 'USD'
-                || ! is_string($item['quote'] ?? null) || ! is_string($item['rate'] ?? null)) {
+            if (($item['base'] ?? null) !== 'USD' || ! is_string($item['quote'] ?? null) || ! is_string($item['rate'] ?? null)) {
                 return null;
+            }
+            if ($item['date'] < $earliest) {
+                continue;
             }
             try {
                 $rate = BigDecimal::of($item['rate']);
