@@ -226,7 +226,8 @@ final class BankAccountController extends Controller
             $refuse('kind', $blocked);
         }
 
-        $before = ['kind' => null, 'sub_account_of' => $this->placeOf($account->parent_id)];
+        // A money account pays bills without the mark (152): the database takes it off with the change.
+        $before = ['kind' => null, 'sub_account_of' => $this->placeOf($account->parent_id), ...($account->pays_bills ? ['pays_bills' => true] : [])];
         try {
             DB::transaction(function () use ($account, $data, $parent) {
                 $account->subtype = $data['kind'];

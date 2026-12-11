@@ -1,6 +1,6 @@
 import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
-import { getBills, getCompanySettings, getMoneyAccounts, getSuppliers, getWithholdingAdvices } from "@/lib/data";
+import { getBills, getCompanySettings, getPayingAccounts, getSuppliers, getWithholdingAdvices } from "@/lib/data";
 import { BatchPayForm } from "./BatchPayForm";
 
 export const metadata = { title: "Pay bills in a batch" };
@@ -9,7 +9,7 @@ export const metadata = { title: "Pay bills in a batch" };
 export default async function BatchPaymentsPage() {
   const settings = await getCompanySettings();
   const currency = settings.base_currency;
-  const [bills, accounts] = await Promise.all([getBills(), getMoneyAccounts(currency)]);
+  const [bills, { accounts, above }] = await Promise.all([getBills(), getPayingAccounts(currency)]);
   const open = bills.filter((b) => ["posted", "part_paid"].includes(b.status) && b.currency === currency && Number(b.amount_due) > 0)
     .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
   // The withholding suggested for each supplier, as on a single payment (lib/payments.ts).
@@ -26,7 +26,7 @@ export default async function BatchPaymentsPage() {
           Tick the bills to pay now, all or part of each. Each supplier gets one payment from the account chosen, with the tax withheld from them:
           the country&apos;s rule is suggested from the bills ticked, and you can change it. Cheques are written one supplier at a time.
         </p>
-        <BatchPayForm bills={open} accounts={accounts} currency={currency} advice={advice} notApplied={notApplied} />
+        <BatchPayForm bills={open} accounts={accounts} above={above} currency={currency} advice={advice} notApplied={notApplied} />
       </Card>
     </>
   );

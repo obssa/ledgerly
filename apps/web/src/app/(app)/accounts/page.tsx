@@ -85,6 +85,7 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
                     <td style={{ paddingInlineStart: `${0.75 + (a.depth ?? 0) * 1.25}rem` }}>
                       <Link href={a.is_money ? `/banking/${encodeURIComponent(a.id)}` : `/accounts/${encodeURIComponent(a.id)}`} className="font-semibold hover:underline">{a.name}</Link>
                       {a.is_system && <span className="ml-2"><Pill>System</Pill></span>}
+                      {a.pays_bills && <span className="ml-2"><Pill>Can pay bills</Pill></span>}
                       {!a.is_active && <span className="ml-2"><Pill>Archived</Pill></span>}
                     </td>
                     <td className="text-[13px] text-muted">{a.kind ? (KIND_LABELS[a.kind] ?? a.kind) : "—"}</td>
@@ -104,7 +105,7 @@ export default async function ChartPage({ searchParams }: PageProps<"/accounts">
         <Card className="max-w-[1000px] scroll-mt-24" label="Add an account">
           <h2 id="new-account" className="mb-2 scroll-mt-24 text-[15px] font-bold">New account</h2>
           <AddAccount accounts={chart.data} kinds={chart.kinds} kindNotes={chart.kind_notes} refused={chart.no_sub_accounts} base={base} currencies={enabled}
-            bankNames={chart.bank_names} canBanking={Boolean(chart.can.banking)} />
+            bankNames={chart.bank_names} canBanking={Boolean(chart.can.banking)} paysBillsKinds={chart.can.pays_bills ? chart.pays_bills_kinds : undefined} />
         </Card>
       )}
     </>
