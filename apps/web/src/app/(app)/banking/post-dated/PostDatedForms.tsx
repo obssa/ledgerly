@@ -34,8 +34,8 @@ export function RecordPostDatedCheque({ customers, suppliers, banks, currencies,
       <Message state={state} />
       <fieldset className="flex flex-wrap gap-4 text-sm">
         <legend className="field-label">The cheque</legend>
-        {canReceive && <label className="flex items-center gap-2"><input type="radio" name="direction" value="in" checked={direction === "in"} onChange={() => setDirection("in")} className="accent-brand" /> Received from a customer</label>}
-        {canPay && <label className="flex items-center gap-2"><input type="radio" name="direction" value="out" checked={direction === "out"} onChange={() => setDirection("out")} className="accent-brand" /> Written to a supplier</label>}
+        {canReceive && <label className="flex items-center gap-2"><input type="radio" data-state="" name="direction" value="in" checked={direction === "in"} onChange={() => setDirection("in")} className="accent-brand" /> Received from a customer</label>}
+        {canPay && <label className="flex items-center gap-2"><input type="radio" data-state="" name="direction" value="out" checked={direction === "out"} onChange={() => setDirection("out")} className="accent-brand" /> Written to a supplier</label>}
       </fieldset>
       <div>
         <label className="field-label" htmlFor="pdc_contact">{direction === "in" ? "Customer" : "Supplier"}</label>

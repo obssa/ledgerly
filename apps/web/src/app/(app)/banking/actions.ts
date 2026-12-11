@@ -215,34 +215,36 @@ export async function startReconciliation(_: FormState | undefined, form: FormDa
   redirect(`/banking/${encodeURIComponent(accountId)}/reconcile/${encodeURIComponent(id)}`);
 }
 
+/** A reconciliation's page, with what was just done to it: the form that did it is gone, so the page says it. */
+const reconciliationPage = (r: { id: string; account: { id: string } }, done: "finished" | "undone") =>
+  `/banking/${encodeURIComponent(r.account.id)}/reconcile/${encodeURIComponent(r.id)}?done=${done}`;
+
 /** Save the ticks (and the statement's date and balance); with intent=finish, then finish at a zero difference. */
 export async function saveReconciliation(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const id = text(form, "id") ?? "";
+  let finished: string | null = null;
   try {
     await ledgerly.saveReconciliation(id, reconciliationBody(form), ctx);
-    if (text(form, "intent") === "finish") {
-      const done = await ledgerly.completeReconciliation(id, ctx);
-      refresh();
-      return { notice: `Reconciled to ${await companyDate(done.statement_date)}. The account is locked through that date.` };
-    }
+    if (text(form, "intent") === "finish") finished = reconciliationPage(await ledgerly.completeReconciliation(id, ctx), "finished");
   } catch (error) {
     refresh();
     return refusal(error);
   }
+  if (finished) redirect(finished);
   refresh();
   return { notice: "Saved." };
 }
 
 export async function undoReconciliation(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
+  let undone: string;
   try {
-    await ledgerly.undoReconciliation(text(form, "id") ?? "", text(form, "reason") ?? "", ctx);
+    undone = reconciliationPage(await ledgerly.undoReconciliation(text(form, "id") ?? "", text(form, "reason") ?? "", ctx), "undone");
   } catch (error) {
     return refusal(error);
   }
-  refresh();
-  return { notice: "Undone. Its entries can be ticked again and the period is open." };
+  redirect(undone);
 }
 
 export async function discardReconciliation(_: FormState | undefined, form: FormData): Promise<FormState> {

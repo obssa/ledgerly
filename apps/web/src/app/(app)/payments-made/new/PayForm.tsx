@@ -184,7 +184,7 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
           )}
           {owedCount > 0 && (
             <label className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" name="keep_as_credit" className="size-4" checked={keepAsCredit} onChange={(e) => { setKeepAsCredit(e.target.checked); setProblem(null); }} />
+              <input type="checkbox" data-state="" name="keep_as_credit" className="size-4" checked={keepAsCredit} onChange={(e) => { setKeepAsCredit(e.target.checked); setProblem(null); }} />
               Pay no bill now: keep it all as an advance to the supplier
             </label>
           )}

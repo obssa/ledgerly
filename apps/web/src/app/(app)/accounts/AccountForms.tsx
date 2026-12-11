@@ -160,9 +160,9 @@ export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base
         <fieldset className="col-span-full">
           <legend className="field-label">What is it?</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[14px]">
-            <label className="flex items-center gap-2"><input type="radio" className="size-4" name="asset_choice" checked={money} onChange={() => setMoney(true)} />
+            <label className="flex items-center gap-2"><input type="radio" data-state="" className="size-4" name="asset_choice" checked={money} onChange={() => setMoney(true)} />
               Bank, wallet or cash account</label>
-            <label className="flex items-center gap-2"><input type="radio" className="size-4" name="asset_choice" checked={!money} onChange={() => setMoney(false)} />
+            <label className="flex items-center gap-2"><input type="radio" data-state="" className="size-4" name="asset_choice" checked={!money} onChange={() => setMoney(false)} />
               Another asset (equipment, a prepayment, a deposit …)</label>
           </div>
         </fieldset>

@@ -69,7 +69,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
               <tbody>
                 {bills.map((b, i) => (
                   <tr key={b.id} className={bad(`bills.${i}`) ? "bg-bad-tint" : ""}>
-                    <td><input type="checkbox" className="size-4" name={`bill:${b.id}`} aria-label={`Pay ${b.number ?? b.reference ?? "bill"}`} checked={ticked[i]}
+                    <td><input type="checkbox" data-state="" className="size-4" name={`bill:${b.id}`} aria-label={`Pay ${b.number ?? b.reference ?? "bill"}`} checked={ticked[i]}
                       onChange={(e) => { setTicked((t) => t.map((v, j) => (j === i ? e.target.checked : v))); setProblem(null); }} /></td>
                     <td className="num font-semibold">{b.number ?? "—"}</td>
                     <td className="num">{b.reference ?? "—"}</td>

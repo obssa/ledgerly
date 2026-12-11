@@ -94,7 +94,7 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
               const id = l.journal_line_id ?? "";
               return (
                 <tr key={id}>
-                  <td><input type="checkbox" name="cleared" value={id} id={`c-${id}`} checked={Boolean(ticked[id])} onChange={(e) => setTicked({ ...ticked, [id]: e.target.checked })} /></td>
+                  <td><input type="checkbox" data-state="" name="cleared" value={id} id={`c-${id}`} checked={Boolean(ticked[id])} onChange={(e) => setTicked({ ...ticked, [id]: e.target.checked })} /></td>
                   <td className="num"><label htmlFor={`c-${id}`}><Dt v={l.date} /></label></td>
                   <td className="whitespace-nowrap" title={`Journal ${entryLabel({ number: l.entry, display_number: l.number })}`}>
                     {l.number ? typeLabel(l.type ?? l.source_type) : <SourceLink source={l.source} entryId={l.entry_id}>{typeLabel(l.type ?? l.source_type)}</SourceLink>}</td>

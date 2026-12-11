@@ -45,7 +45,7 @@ export default async function StatementPage({ params, searchParams }: PageProps<
       <Card className="!p-2" label="Lines">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Date</th><th scope="col">What the bank says</th><th scope="col" className="!text-right">Amount ({lines.account.currency})</th><th scope="col">Status</th><th scope="col" className="min-w-[320px]">Review</th></tr></thead>
+            <thead><tr><th scope="col">Date</th><th scope="col">What the bank says</th><th scope="col" className="!text-right">Amount ({lines.account.currency})</th><th scope="col">Status</th><th scope="col" className="w-[45%] min-w-[260px]">Review</th></tr></thead>
             <tbody>
               {lines.data.length === 0 && (
                 <tr><td colSpan={5} className="text-muted">{tab === "imported" ? (total === 0 ? "No statement imported yet." : "Every line is reviewed.") : "No lines here."}</td></tr>

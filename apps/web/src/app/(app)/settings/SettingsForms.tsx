@@ -125,7 +125,7 @@ function VatRegistration({ settings, editable, field }: { settings: Settings; ed
       <legend className="px-1 text-[14px] font-bold">VAT registration</legend>
       <label className="flex items-center gap-2.5 text-sm font-semibold">
         <input type="hidden" name={VAT_SHOWN} value="1" />
-        <input type="checkbox" name="vat_registered" checked={registered} onChange={(e) => setRegistered(e.target.checked)} className="size-4" />
+        <input type="checkbox" data-state="" name="vat_registered" checked={registered} onChange={(e) => setRegistered(e.target.checked)} className="size-4" />
         The company is registered for VAT
       </label>
       {registered && (

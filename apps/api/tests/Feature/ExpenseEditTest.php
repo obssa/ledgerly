@@ -256,7 +256,7 @@ final class ExpenseEditTest extends TestCase
         $this->postJson('/api/v1/tax-returns', ['kind' => 'vat', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'filed_on' => '2026-12-04'], $this->h)->assertCreated();
         $message = (string) $this->putJson("/api/v1/expenses/{$taxed['id']}", $this->expense(['reason' => 'The receipt says 2,100'], [...$vat, 'unit_price' => '2100']), $this->h)
             ->assertUnprocessable()->json('message');
-        $this->assertStringContainsString('VAT return for 2026-11-01 to 2026-11-30', $message);
+        $this->assertStringContainsString('VAT return for 01/11/2026 to 30/11/2026', $message);
         $this->assertSame((string) $taxed['journal_entry_id'], (string) $this->owner()->table('documents')->where('id', $taxed['id'])->value('journal_entry_id'));
         $this->assertSame('posted', $this->owner()->table('journal_entries')->where('id', $taxed['journal_entry_id'])->value('status'));
         $this->assertSame(0, $this->owner()->table('document_versions')->where('document_id', $taxed['id'])->count());

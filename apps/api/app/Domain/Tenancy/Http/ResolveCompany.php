@@ -10,7 +10,9 @@ use App\Domain\Identity\DemoAccounts;
 use App\Domain\Tenancy\Models\Membership;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Domain\Tenancy\Support\DatabaseTenantContext;
+use App\Support\DateFormat;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -89,9 +91,35 @@ final class ResolveCompany
                 }
             }
 
-            return $next($request);
+            return $this->datesForPeople($next($request), $company);
         } finally {
             $this->current->forget();
         }
+    }
+
+    /**
+     * A refusal is shown to the person as it stands, so the dates in it are written the company's way (Settings, Date
+     * format), wherever the message came from: a controller, the ledger, a validation rule or the database.
+     */
+    private function datesForPeople(Response $response, Company $company): Response
+    {
+        if (! $response instanceof JsonResponse || ! in_array($response->getStatusCode(), [409, 422], true)) {
+            return $response;
+        }
+        $body = $response->getData(true);
+        if (! is_array($body)) {
+            return $response;
+        }
+        $write = fn (mixed $v) => is_string($v) ? DateFormat::inText($v, $company) : $v;
+        if (isset($body['message'])) {
+            $body['message'] = $write($body['message']);
+        }
+        if (is_array($body['errors'] ?? null)) {
+            array_walk_recursive($body['errors'], function (mixed &$v) use ($write) {
+                $v = $write($v);
+            });
+        }
+
+        return $response->setData($body);
     }
 }

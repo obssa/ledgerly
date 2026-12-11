@@ -183,9 +183,10 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
         <ActionForm action={action} state={state} pending={pending} className="grid gap-1.5">
           {hidden("match")}
           {(line.suggestions ?? []).map((s) => (
-            <button key={s.journal_line_id} type="submit" name="journal_line_id" value={s.journal_line_id} className="btn justify-start text-left" disabled={pending}>
-              Match to {s.type ? typeLabel(s.type) : SOURCE[s.source_type] ?? s.source_type}{s.number && <> <span className="num">{s.number}</span></>} · <span className="num"><Dt v={s.date} /></span>
-              {s.contact ? ` · ${s.contact}` : ""}{s.days_apart > 0 ? ` (${s.days_apart} day${s.days_apart === 1 ? "" : "s"} apart)` : ""}
+            <button key={s.journal_line_id} type="submit" name="journal_line_id" value={s.journal_line_id} className="btn justify-start !whitespace-normal py-1.5 text-left" disabled={pending}>
+              {/* One run of words, so a long one wraps instead of widening the table. */}
+              <span>Match to {s.type ? typeLabel(s.type) : SOURCE[s.source_type] ?? s.source_type}{s.number && <> <span className="num">{s.number}</span></>} · <span className="num"><Dt v={s.date} /></span>
+              {s.contact ? ` · ${s.contact}` : ""}{s.days_apart > 0 ? ` (${s.days_apart} day${s.days_apart === 1 ? "" : "s"} apart)` : ""}</span>
             </button>
           ))}
         </ActionForm>
