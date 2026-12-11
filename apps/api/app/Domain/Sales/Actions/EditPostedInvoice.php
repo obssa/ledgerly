@@ -75,7 +75,9 @@ final class EditPostedInvoice
         if (($applied = \App\Domain\Receivables\Applications::journalBlock($invoice)) !== null) {
             return $applied;
         }
-        if ($invoice->status !== 'posted') {
+        // An expense was paid on the spot: the database calls it paid once it has been saved again (006), and nothing was
+        // ever allocated to it, so its paid state is no payment in the way.
+        if ($invoice->type !== 'expense' && $invoice->status !== 'posted') {
             // A credit note has no payment against it: its credit was used on an invoice, or paid back to the customer.
             return $invoice->type === 'credit_note'
                 ? "{$invoice->number} has credit applied to an invoice or paid back: un-apply it (or reverse the refund) first, then edit it."

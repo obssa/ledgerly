@@ -67,7 +67,7 @@ final class ExpenseEditTest extends TestCase
             'issue_date' => '2026-11-13', 'paid_from_account_id' => $this->c['bank'], 'payment_method' => 'bank_transfer', 'reference' => 'R-0092',
             'notes' => 'October and the reconnection fee', 'lock_version' => $first['lock_version'], 'reason' => 'The receipt says 2,500, paid from the bank',
         ], [...$vat, 'unit_price' => '2500']), $this->h)->assertOk()
-            ->assertJsonPath('number', $first['number'])->assertJsonPath('status', 'posted')->assertJsonPath('type', 'expense')
+            ->assertJsonPath('number', $first['number'])->assertJsonPath('status', 'paid')->assertJsonPath('type', 'expense')
             ->assertJsonPath('total', '2875.00')->assertJsonPath('amount_due', '0.00')->assertJsonPath('issue_date', '2026-11-13')
             ->assertJsonPath('reference', 'R-0092')->assertJsonPath('payment_method', 'bank_transfer')
             ->assertJsonPath('paid_from.id', $this->c['bank'])->assertJsonPath('lines.0.unit_price', '2500.00')->assertJsonPath('can.correct', true)->json();
@@ -275,7 +275,7 @@ final class ExpenseEditTest extends TestCase
         $this->actingAs($this->member('custom', ['expenses.view', 'transactions.edit']), 'sanctum');
         $this->assertStringContainsString('expenses.create', (string) $this->putJson("/api/v1/expenses/{$draft['id']}", $this->expense(['reference' => 'R-0094']), $this->h)->assertForbidden()->json('message'));
         $this->putJson("/api/v1/expenses/{$posted['id']}", $change, $this->h)->assertOk()->assertJsonPath('total', '2100.00')->assertJsonPath('can.correct', true);
-        $this->assertSame('posted', $this->owner()->table('documents')->where('id', $posted['id'])->value('status'));
+        $this->assertSame('paid', $this->owner()->table('documents')->where('id', $posted['id'])->value('status'));
 
         // A bookkeeper edits it too, and the record says who.
         $keeper = $this->member('bookkeeper');
