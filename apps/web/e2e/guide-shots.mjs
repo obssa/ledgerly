@@ -55,14 +55,23 @@ async function settle(page) {
   await page.waitForTimeout(400);
 }
 
+/**
+ * What a step points at: the first one that can be seen (or the one its "nth=" counts to). The app keeps the page before this one in the document, hidden,
+ * and its links would match first.
+ */
+const seen = (page, selector) => {
+  const [, what, n] = /^([^]*?)(?: >> nth=(\d+))?$/.exec(selector);
+  return page.locator(`${what} >> visible=true`).nth(Number(n ?? 0));
+};
+
 /** One screenshot: open the page, take the steps, then capture the window, the whole page or one element. */
 async function take(page, s) {
   await page.goto(base + s.path, { waitUntil: "domcontentloaded", timeout: 60_000 });
   await settle(page);
   for (const step of s.steps ?? []) {
-    if (step.click) await page.locator(step.click).first().click();
-    else if (step.hover) await page.locator(step.hover).first().hover();
-    else if (step.fill) await page.locator(step.fill[0]).first().fill(step.fill[1]);
+    if (step.click) await seen(page, step.click).click();
+    else if (step.hover) await seen(page, step.hover).hover();
+    else if (step.fill) await seen(page, step.fill[0]).fill(step.fill[1]);
     else if (step.press) await page.keyboard.press(step.press);
     else if (step.wait) await page.waitForTimeout(step.wait);
     await settle(page);
@@ -76,7 +85,7 @@ async function take(page, s) {
   // An error screen is never a screenshot of the guide (the API's rate limit, a page that did not load).
   if (await page.getByText(/This page didn.t load|Too many requests/i).count()) throw new Error(`${s.path} showed an error screen`);
   const png = s.clip
-    ? await page.locator(s.clip).first().screenshot({ animations: "disabled" })
+    ? await seen(page, s.clip).screenshot({ animations: "disabled" })
     : await page.screenshot({ fullPage: Boolean(s.full), animations: "disabled" });
   writeFileSync(join(out, "shots", `${s.name}.png`), await smaller(png));
 }

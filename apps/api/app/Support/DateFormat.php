@@ -40,6 +40,22 @@ final class DateFormat
         return self::write($day, self::of($company), (string) ($company->calendar ?? 'gregorian'));
     }
 
+    /**
+     * A message with its stored dates written as the company writes them: "reconciled through 2026-11-08" reads
+     * "reconciled through 08/11/2026". Only a whole date counts: one inside a number or a code ("INV-2026-11-08") and one
+     * that is no day of the calendar stay as they are.
+     */
+    public static function inText(string $text, Company $company): string
+    {
+        return self::writeInText($text, self::of($company), (string) ($company->calendar ?? 'gregorian'));
+    }
+
+    public static function writeInText(string $text, string $format, string $calendar = 'gregorian'): string
+    {
+        return (string) preg_replace_callback('~(?<![\w/-])(\d{4})-(\d{2})-(\d{2})(?![\w/-])~',
+            fn (array $m) => checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? self::write($m[0], $format, $calendar) : $m[0], $text);
+    }
+
     /** "2026-11-27" in a format and calendar: "27/11/2026". */
     public static function write(string $day, string $format, string $calendar = 'gregorian'): string
     {

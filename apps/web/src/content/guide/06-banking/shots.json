@@ -8,6 +8,7 @@
   { "name": "banking-statement-categorised", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/statement']" }, { "click": "main a[href$='?status=categorised']" }] },
   { "name": "banking-rules", "path": "/banking/rules" },
   { "name": "banking-reconcile", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/reconcile']" }] },
+  { "name": "banking-reconcile-workspace", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Mobile money') a >> nth=0" }, { "click": "main a[href$='/reconcile']" }, { "click": "main a:has-text('Carry on with it')" }] },
   { "name": "banking-reconciliation-report", "path": "/banking", "steps": [{ "click": "main table tbody tr:has-text('Bank account') a >> nth=0" }, { "click": "main a[href$='/reconcile']" }, { "click": "main section[aria-label='History'] table tbody tr a >> nth=0" }] },
   { "name": "banking-transfer", "path": "/banking?tab=transfer" },
   { "name": "banking-deposit", "path": "/banking/deposits/new" },

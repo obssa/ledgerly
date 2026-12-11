@@ -196,7 +196,7 @@ export function PaymentForm({ options, draft }: { options: ReceiveOptions & { cu
           )}
           {owedCount > 0 && (
             <label className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" name="keep_as_credit" className="size-4" checked={keepAsCredit} onChange={(e) => { setKeepAsCredit(e.target.checked); setProblem(null); }} />
+              <input type="checkbox" data-state="" name="keep_as_credit" className="size-4" checked={keepAsCredit} onChange={(e) => { setKeepAsCredit(e.target.checked); setProblem(null); }} />
               Settle nothing now: keep it all as the customer&apos;s credit
             </label>
           )}

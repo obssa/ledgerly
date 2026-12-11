@@ -72,7 +72,7 @@ final class ReconciliationTest extends TestCase
         // Locked: nothing new on the bank on or before 8 Nov, no reversal of what was reconciled, no undo of its statement match.
         $entry = fn (string $date) => $this->postJson('/api/v1/journal-entries', ['date' => $date, 'memo' => 'Late cash', 'lines' => [
             ['account_id' => $this->c['bank'], 'debit' => '5'], ['account_id' => $this->c['equity'], 'credit' => '5']]], $this->h);
-        $this->assertStringContainsString('reconciled through 2026-11-08', (string) $entry('2026-11-05')->assertUnprocessable()->json('message'));
+        $this->assertStringContainsString('reconciled through 08/11/2026', (string) $entry('2026-11-05')->assertUnprocessable()->json('message'));
         $this->assertStringContainsString('reconcil', (string) $this->postJson("/api/v1/expenses/{$this->c['expense']}/void", ['reason' => 'Entered twice'], $this->h)
             ->assertUnprocessable()->json('message'));
         $this->postJson("/api/v1/statement-lines/{$this->c['statement_fuel']}/undo", [], $this->h)->assertUnprocessable()->assertJsonValidationErrors('status');

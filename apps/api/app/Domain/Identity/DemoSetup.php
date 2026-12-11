@@ -539,7 +539,7 @@ final class DemoSetup
 
     /**
      * The checks a bookkeeper runs: a hotel's payment made twice and refunded, the bank account reconciled to an early
-     * statement, last month's VAT return filed, and a large accrual waiting for someone else to approve it (journals above
+     * statement, the wallet's statement half ticked, last month's VAT return filed, and a large accrual waiting for someone else to approve it (journals above
      * 500,000 need approval). Added once, keyed on the reconciliation.
      */
     private function addControls(ConnectionInterface $owner, string $company, callable $say): void
@@ -572,6 +572,16 @@ final class DemoSetup
             if ($work['difference'] === '0.00') {
                 $this->call('POST', "reconciliations/{$work['id']}/complete");
             }
+
+            // The mobile money wallet, half way through its statement: two entries ticked, the last not on it yet.
+            $wallet = $account('1150');
+            $move = fn (float $f, string $from, string $to, string $amount, string $memo) => $this->call('POST', 'banking/transfers',
+                ['date' => $day($f), 'from_account_id' => $from, 'to_account_id' => $to, 'amount' => $amount, 'memo' => $memo]);
+            $move(0.5, $bank, $wallet, '12000.00', 'Top up for deliveries');
+            $move(0.6, $wallet, $account('1000'), '3000.00', 'Cash drawn at an agent');
+            $move(0.86, $bank, $wallet, '5000.00', 'Top up for deliveries');
+            $work = $this->call('POST', "bank-accounts/{$wallet}/reconciliations", ['statement_date' => $day(0.9), 'ending_balance' => '9000.00']);
+            $this->call('PUT', "reconciliations/{$work['id']}", ['cleared' => collect($work['lines'])->whereIn('amount', ['12000.00', '-3000.00'])->pluck('journal_line_id')->all()]);
 
             // Journals above 500,000 wait for someone else's approval: the year's audit fee, accrued.
             $version = $this->call('GET', 'company')['version'];

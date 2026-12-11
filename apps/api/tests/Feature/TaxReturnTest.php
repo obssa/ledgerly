@@ -107,7 +107,7 @@ final class TaxReturnTest extends TestCase
         $vatPayable = $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'vat_payable'])->value('id');
         $journal = fn (string $date, string $credit) => $this->postJson('/api/v1/journal-entries', ['date' => $date, 'memo' => 'Late correction', 'lines' => [
             ['account_id' => $this->c['equity'], 'debit' => '10'], ['account_id' => $credit, 'credit' => '10']]], $this->h);
-        $this->assertStringContainsString('VAT return for 2026-11-01 to 2026-11-30', (string) $journal('2026-11-20', $vatPayable)->assertUnprocessable()->json('message'));
+        $this->assertStringContainsString('VAT return for 01/11/2026 to 30/11/2026', (string) $journal('2026-11-20', $vatPayable)->assertUnprocessable()->json('message'));
         $journal('2026-11-20', $this->c['rent'])->assertCreated();
         $journal('2026-12-02', $vatPayable)->assertCreated();
 

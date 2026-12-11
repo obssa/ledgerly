@@ -79,6 +79,10 @@ final class DemoLoginTest extends TestCase
         $year = '?from='.now()->subYear()->toDateString().'&to='.now()->toDateString();
         $this->withToken($token)->getJson("/api/v1/refunds{$year}", $h)->assertOk()->assertJsonCount(1, 'data');
         $this->withToken($token)->getJson("/api/v1/bank-accounts/{$bank}/reconciliations", $h)->assertOk()->assertJsonPath('data.0.status', 'completed');
+        $wallet = collect($this->withToken($token)->getJson('/api/v1/bank-accounts', $h)->assertOk()->json('data'))->firstWhere('code', '1150')['id'];
+        $draft = $this->withToken($token)->getJson("/api/v1/bank-accounts/{$wallet}/reconciliations", $h)->assertOk()->json('draft_id');
+        $this->withToken($token)->getJson("/api/v1/reconciliations/{$draft}", $h)->assertOk()->assertJsonPath('status', 'draft')
+            ->assertJsonPath('difference', '0.00')->assertJsonPath('outstanding_total', '5000.00')->assertJsonCount(3, 'lines');
         $this->withToken($token)->getJson("/api/v1/tax-returns{$year}", $h)->assertOk()->assertJsonCount(1, 'data');
         $this->withToken($token)->getJson('/api/v1/journal-requests', $h)->assertOk()->assertJsonCount(1, 'data');
         $statement = $this->withToken($token)->getJson("/api/v1/bank-accounts/{$bank}/statement-lines", $h)->assertOk()->assertJsonPath('counts.categorised', 1);

@@ -36,8 +36,9 @@ function Lines({ lines, empty }: { lines: ReconciliationLine[]; empty: string })
 }
 
 /** One reconciliation: the workspace while in progress, the saved report once finished (and how to undo it). */
-export default async function ReconciliationPage({ params }: PageProps<"/banking/[id]/reconcile/[rid]">) {
+export default async function ReconciliationPage({ params, searchParams }: PageProps<"/banking/[id]/reconcile/[rid]">) {
   const { id, rid } = await params;
+  const { done } = await searchParams;
   const r = await getReconciliation(rid);
   if (!r || r.account.id !== id) notFound();
   const back = `/banking/${encodeURIComponent(id)}/reconcile`;
@@ -62,6 +63,17 @@ export default async function ReconciliationPage({ params }: PageProps<"/banking
         </>
       ) : (
         <>
+          {/* Just finished or undone: the form that did it is no longer on the page, so the page says so. */}
+          {done === "finished" && r.status === "completed" && (
+            <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good print:hidden">
+              Reconciled to {fmtDate(r.statement_date)}. The account is locked through that date.
+            </p>
+          )}
+          {done === "undone" && r.status === "undone" && (
+            <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good print:hidden">
+              Undone. Its entries can be ticked again and the period is open.
+            </p>
+          )}
           <Card className="mb-4" label="Report">
             <ReportHeader title="Reconciliation report" period={`Statement to ${fmtDate(r.statement_date)}`}
               filters={[`${r.account.code} ${r.account.name} (${r.account.currency})`]} />

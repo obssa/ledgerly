@@ -29,7 +29,7 @@ export function OpeningCreditForm({ conversionDate, customers, suppliers, curren
         <legend className="field-label">Bring in</legend>
         {(["receivable", "payable"] as const).map((t) => (
           <label key={t} className="flex items-center gap-2">
-            <input type="radio" name="side" value={t} checked={side === t} onChange={() => setSide(t)} className="accent-brand" />
+            <input type="radio" data-state="" name="side" value={t} checked={side === t} onChange={() => setSide(t)} className="accent-brand" />
             {t === "receivable" ? "A customer's credit" : "An advance paid to a supplier"}
           </label>
         ))}

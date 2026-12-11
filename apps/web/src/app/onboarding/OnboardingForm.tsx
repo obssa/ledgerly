@@ -149,7 +149,7 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
             ["own", "My own chart", "Only the accounts Evenbooks needs to post invoices, bills, tax and stock. Rename and re-code them to your numbering, then add your own or import your chart."],
           ] as const).map(([value, title, note]) => (
             <label key={value} className="flex cursor-pointer flex-col gap-1 rounded-xl border border-[#d5dcd8] bg-surface p-3.5 has-[:checked]:border-2 has-[:checked]:border-brand has-[:checked]:bg-[#f0faf7] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/30">
-              <input type="radio" name="chart" value={value} checked={chart === value} onChange={() => setChart(value)} className="sr-only" />
+              <input type="radio" data-state="" name="chart" value={value} checked={chart === value} onChange={() => setChart(value)} className="sr-only" />
               <span className="text-sm font-semibold">{title}</span>
               <span className="text-[13px] text-muted">{note}</span>
             </label>
@@ -170,7 +170,7 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
       </fieldset>
 
       <label className="mt-6 flex items-center gap-2.5 text-sm font-semibold">
-        <input type="checkbox" name="vat_registered" className="size-4" checked={vat} onChange={(e) => setVat(e.target.checked)} /> The company is registered for VAT
+        <input type="checkbox" data-state="" name="vat_registered" className="size-4" checked={vat} onChange={(e) => setVat(e.target.checked)} /> The company is registered for VAT
       </label>
       {vat && (
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">

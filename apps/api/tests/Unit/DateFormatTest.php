@@ -24,4 +24,16 @@ final class DateFormatTest extends TestCase
         $this->assertSame('05/13/2018', DateFormat::write('2026-09-10', 'DD/MM/YYYY', 'ethiopian'));   // Pagume 5, 2018
         $this->assertSame('03/17/2019', DateFormat::write('2026-11-26', 'MM/DD/YYYY', 'ethiopian'));
     }
+
+    public function test_dates_in_a_message_are_written_the_companys_way(): void
+    {
+        $this->assertSame('Bank is reconciled through 08/11/2026: the next statement ends after that.',
+            DateFormat::writeInText('Bank is reconciled through 2026-11-08: the next statement ends after that.', 'DD/MM/YYYY'));
+        $this->assertSame('The VAT return for 11/01/2026 to 11/30/2026 is filed.', DateFormat::writeInText('The VAT return for 2026-11-01 to 2026-11-30 is filed.', 'MM/DD/YYYY'));
+        $this->assertSame('Closed until 17/03/2019.', DateFormat::writeInText('Closed until 2026-11-26.', 'DD/MM/YYYY', 'ethiopian'));
+        // Not a date on its own, or no day of the calendar: as it was.
+        foreach (['Invoice INV-2026-11-08 is paid.', 'Account 12026-11-08', '2026-13-45 is not a date.', 'Reference 2026-11-08/2'] as $text) {
+            $this->assertSame($text, DateFormat::writeInText($text, 'DD/MM/YYYY'));
+        }
+    }
 }

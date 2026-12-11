@@ -28,11 +28,15 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, "action"> & {
  * refreshed with the saved values, but never a select's: it keeps the one from when the page first drew it. A plain
  * reset therefore showed the choice from before the save (a saved "Nobody" came back as "Owners and admins"), and a
  * second save would have sent that old choice. What was picked is what was saved, so it stays.
+ * So does a tick or a radio button the page keeps in its own state (`checked={…}`, marked data-state): React never moves
+ * its starting value either, so a reset changed it on the screen while the page still counted it as picked (a
+ * reconciliation saved for later lost its ticks, and then could not be finished).
  */
 export function clearTyped(form: HTMLFormElement): void {
   for (const el of Array.from(form.elements)) {
     if (el instanceof HTMLTextAreaElement) el.value = el.defaultValue;
     else if (el instanceof HTMLInputElement) {
+      if ("state" in el.dataset) continue;
       if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
       else if (el.type === "file") el.value = "";
       else if (!["hidden", "submit", "button", "reset", "image"].includes(el.type)) el.value = el.defaultValue;

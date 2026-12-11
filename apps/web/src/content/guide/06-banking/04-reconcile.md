@@ -47,6 +47,12 @@ statement line is marked "on the statement" and is already ticked.
 To stop and come back later, click **Save for later**. You can also correct **Statement ends on** and the **Ending
 balance** in the workspace if you typed them wrong.
 
+![The workspace: two of a wallet's three entries ticked, the totals at the top and the difference at 0.00](shot:banking-reconcile-workspace)
+
+> [!TIP]
+> Want each step with pictures, for the bank, wallets, cash, customers, suppliers, stock and VAT?
+> [Download the reconciliation guide (PDF)](https://app.evenbooks.net/guide/evenbooks-reconciliation-guide.pdf).
+
 ### When the difference is not zero
 
 - **Check the ending balance** against the statement, digit by digit.

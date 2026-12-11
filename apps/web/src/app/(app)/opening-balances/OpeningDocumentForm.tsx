@@ -31,7 +31,7 @@ export function OpeningDocumentForm({ conversionDate, customers, suppliers, curr
         <legend className="field-label">Bring in</legend>
         {(["invoice", "bill"] as const).map((t) => (
           <label key={t} className="flex items-center gap-2">
-            <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="accent-brand" />
+            <input type="radio" data-state="" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="accent-brand" />
             {t === "invoice" ? "An invoice a customer still owed" : "A bill still owed to a supplier"}
           </label>
         ))}
