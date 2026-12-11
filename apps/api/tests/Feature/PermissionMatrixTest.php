@@ -369,6 +369,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/payments-made' => 'payments.pay',
         'GET api/v1/payments-made/withholding/{supplier}' => 'payments.pay',
         'GET api/v1/payments-made/{paymentMade}' => 'payments.view',
+        'PUT api/v1/payments-made/{paymentMade}' => 'transactions.edit',   // 147: a posted payment edited in place
         'GET api/v1/payments-made/{paymentMade}/history' => 'payments.view',
         'POST api/v1/payments-made/{paymentMade}/reverse' => 'payments.reverse',
         'POST api/v1/payments-made/{paymentMade}/allocate' => 'payments.pay',
@@ -379,12 +380,14 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/refunds/customer' => 'payments.pay',
         'POST api/v1/refunds/supplier' => 'payments.receive',
         'GET api/v1/refunds/{refund}' => 'payments.view',
+        'PUT api/v1/refunds/{refund}' => 'transactions.edit',   // 147
         'GET api/v1/refunds/{refund}/history' => 'payments.view',
         'POST api/v1/refunds/{refund}/reverse' => 'payments.reverse',
 
         'GET api/v1/payments-received' => 'payments.view',
         'POST api/v1/payments-received' => 'payments.receive',
         'GET api/v1/payments-received/{payment}' => 'payments.view',
+        'PUT api/v1/payments-received/{payment}' => 'transactions.edit',   // 147
         'GET api/v1/payments-received/{payment}/history' => 'payments.view',
         'POST api/v1/payments-received/{payment}/reverse' => 'payments.reverse',
         'POST api/v1/payments-received/{payment}/bounce' => 'payments.reverse',

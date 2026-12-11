@@ -12,6 +12,7 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Actions\AllocatePayment;
+use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReceivePayment;
 use App\Domain\Sales\Actions\ReversePayment;
 use App\Domain\Sales\Models\Payment;
@@ -26,8 +27,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Module 2, payments received: cash, bank transfer, cheque, card or mobile money from a customer, allocated to one or
- * more of their invoices, with any tax the customer withheld and any fee the bank kept. Recorded once; a bounced or
- * returned payment is reversed with a reason.
+ * more of their invoices, with any tax the customer withheld and any fee the bank kept. A mistake on a posted payment
+ * is edited in place with a reason (update; EditPostedPayment, 147); a bounced or returned payment is reversed with one.
  */
 final class PaymentReceivedController extends Controller
 {
@@ -54,14 +55,29 @@ final class PaymentReceivedController extends Controller
         $this->authorizeCompany('payments.view');
         $this->assertReceived($payment);
 
-        $payment->load(['contact:id,name', 'allocations.document:id,number,issue_date,total,amount_due,status']);
+        return $this->present($payment);
+    }
+
+    /** The payment as its page shows it: what it settles, what is left, and what this member may do with it. */
+    private function present(Payment $payment): JsonResponse
+    {
+        $payment->load(['contact:id,name', 'allocations.document:id,number,issue_date,due_date,total,amount_due,status']);
+        $membership = app(CurrentCompany::class)->membership();
+        $edit = app(EditPostedPayment::class);
+        // Why it cannot be edited in place (matched to a bank statement line, on a deposit and so on); null when it can, and for a reversed one.
+        $blocked = $payment->status === 'posted' ? $edit->blockedReason($payment) : null;
 
         return response()->json([...$payment->toArray(), 'unallocated' => $payment->unallocated(),
             // 141: what it is applied to (invoices, amounts owed by journal), each with what un-applies it.
             'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($payment),
-            'can' => ['allocate' => (bool) app(\App\Domain\Tenancy\Support\CurrentCompany::class)->membership()?->can('payments.receive'),
-                'reverse' => (bool) app(\App\Domain\Tenancy\Support\CurrentCompany::class)->membership()?->can('payments.reverse'),
-                'refund' => (bool) app(\App\Domain\Tenancy\Support\CurrentCompany::class)->membership()?->can('payments.pay')]]);
+            'correct_blocked' => $blocked,
+            // What it is as read here: sent back with an edit, so one made from a page no longer true is refused.
+            'lock_version' => $edit->lockVersion($payment),
+            'can' => ['allocate' => (bool) $membership?->can('payments.receive'),
+                'reverse' => (bool) $membership?->can('payments.reverse'),
+                'refund' => (bool) $membership?->can('payments.pay'),
+                // Edited in place with a reason (EditPostedPayment): allowed for this member, and nothing in the way.
+                'correct' => $payment->status === 'posted' && (bool) $membership?->can('transactions.edit') && $blocked === null]]);
     }
 
     /** Who received the payment and when, and everything since (applied, reversed, bounced). */
@@ -77,15 +93,42 @@ final class PaymentReceivedController extends Controller
     {
         $this->authorizeCompany('payments.receive');
 
-        $data = $request->validate([
-            'contact_id' => ['required', 'uuid'],
+        $data = $this->validated($request);
+
+        return response()->json($receive->handle($data, $request->user()->getKey()), 201);
+    }
+
+    /**
+     * A posted payment edited in place, with a reason: transactions.edit, as for a posted invoice (in a closed period, an
+     * admin). It is checked and worked out as a new payment is, its entry keeps its number, and the version before is
+     * kept in its history (EditPostedPayment). The customer and the currency stay.
+     */
+    public function update(Request $request, Payment $payment, EditPostedPayment $edit): JsonResponse
+    {
+        $this->authorizeCompany('transactions.edit');
+        $this->assertReceived($payment);
+        $data = $this->validated($request, editing: true);
+
+        return $this->present($edit->handle($payment, $data, $data['reason'], $request->user()->getKey(), app(CurrentCompany::class)->membership()));
+    }
+
+    /**
+     * A payment received as sent, checked: for a new one, and for the edit of a posted one (with its reason).
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, bool $editing = false): array
+    {
+        return $request->validate([
+            // An edit keeps the payment's own customer and currency, whatever is sent.
+            'contact_id' => [$editing ? 'nullable' : 'required', 'uuid'],
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . app(CurrentCompany::class)->today()],
             'method' => ['required', Rule::in(self::METHODS)],
             'reference' => ['nullable', 'string', 'max:100'],
             'provider_txn_id' => ['nullable', 'string', 'max:100'],
             'cheque_number' => ChequeNumbers::RULE,   // the payer's cheque, if it is one
-            'currency' => ['required', Rule::in(Currency::all())],
+            'currency' => [$editing ? 'nullable' : 'required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
             // Through an account in the company's currency: what it moved, in that currency (107).
             'account_amount' => ['nullable', 'decimal:0,2', 'gt:0'],
@@ -97,12 +140,12 @@ final class PaymentReceivedController extends Controller
             'allocations.*.invoice_id' => ['required', 'uuid', 'distinct'],
             'allocations.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
             // 141: amounts the customer owes by journal, paid like an invoice.
-            'items' => ['nullable', 'array', 'max:200'],
+            'items' => $editing ? ['prohibited'] : ['nullable', 'array', 'max:200'],
             'items.*.item_id' => ['required', 'uuid', 'distinct'],
             'items.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
-        ], ['allocations.*.invoice_id.distinct' => 'Each invoice appears once.', 'items.*.item_id.distinct' => 'Each journal item appears once.']);
-
-        return response()->json($receive->handle($data, $request->user()->getKey()), 201);
+            ...($editing ? ['reason' => ['required', 'string', 'min:3', 'max:500'], 'lock_version' => ['nullable', 'string', 'max:64']] : []),
+        ], ['allocations.*.invoice_id.distinct' => 'Each invoice appears once.', 'items.*.item_id.distinct' => 'Each journal item appears once.',
+            'items.prohibited' => 'Amounts owed by journal are applied on the payment\'s page, not in an edit.']);
     }
 
     /** Applies what the payment did not allocate (the customer's credit) to their open invoices. */

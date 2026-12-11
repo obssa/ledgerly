@@ -15,8 +15,11 @@ final class ChequeNumbers
 {
     public const RULE = ['nullable', 'string', 'regex:/^[0-9A-Za-z-]{1,20}$/'];
 
-    /** @param array<string, mixed> $data a validated payment request */
-    public static function assertWritable(array $data): void
+    /**
+     * @param array<string, mixed> $data a validated payment request
+     * @param ?string $except the payment being edited: its own number is not "already written"
+     */
+    public static function assertWritable(array $data, ?string $except = null): void
     {
         if (($data['method'] ?? null) !== 'cheque') {
             return;
@@ -25,7 +28,8 @@ final class ChequeNumbers
         if ($number === null || $number === '') {
             throw ValidationException::withMessages(['cheque_number' => ['Enter the number of the cheque from the cheque book.']]);
         }
-        $used = Payment::query()->where(['direction' => 'out', 'account_id' => $data['account_id'] ?? null, 'cheque_number' => $number])->first(['payment_date', 'status']);
+        $used = Payment::query()->where(['direction' => 'out', 'account_id' => $data['account_id'] ?? null, 'cheque_number' => $number])
+            ->when($except !== null, fn ($q) => $q->where('id', '<>', $except))->first(['payment_date', 'status']);
         if ($used !== null) {
             throw ValidationException::withMessages(['cheque_number' => ["Cheque {$number} of this account was already written on {$used->payment_date}" . ($used->status === 'reversed' ? ' and cancelled' : '') . '.']]);
         }

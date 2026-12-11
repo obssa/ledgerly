@@ -6,6 +6,7 @@ namespace App\Domain\Purchases\Actions;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\ExchangeRates;
+use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
@@ -51,81 +52,142 @@ final class PayBills
     public function handle(array $data, string $userId): Payment
     {
         $company = $this->current->get();
-        $currency = $data['currency'];
 
-        return DB::transaction(function () use ($data, $userId, $company, $currency) {
-            // Every id from the request is loaded through a company-scoped model (CLAUDE.md rule 4).
-            $supplier = Contact::query()->where('is_vendor', true)->find($data['contact_id'])
-                ?? throw ValidationException::withMessages(['contact_id' => ['Not a supplier of this company.']]);
-            $account = Account::query()->where('is_active', true)->find($data['account_id']);
-            if ($account === null || ! in_array($account->subtype, self::PAYING_SUBTYPES, true)) {
-                throw ValidationException::withMessages(['account_id' => ['Choose a bank, cash or mobile-money account of this company.']]);
-            }
-            // An account in the payment's currency, or in the company's with what it moved (107).
-            $moved = PaymentAccount::amountMoved($account, $company, $currency, $data['account_amount'] ?? null);
-            $amount = Money::of($data['amount'], $currency);
-            // Through a birr account the bank's own rate is the payment's: what it paid over the amount.
-            $rate = $moved !== null ? PaymentAccount::rate($moved, $amount) : $this->rates->forDocument($company, $currency, $data['payment_date'], $data['fx_rate'] ?? null);
-
-            $allocations = $this->allocations($data['allocations'] ?? [], $supplier, $currency);
-            // 141: what the supplier is owed by journal, paid like a bill (locked after the bills, as the database locks them).
-            $items = $this->items->itemsToPay($data['items'] ?? [], 'payable', (string) $supplier->getKey(), $currency);
-            $fee = Money::of($data['fee'] ?? '0', $currency);
-            $withholding = Money::of($data['withholding'] ?? '0', $currency);
-            if (! $withholding->isZero() && $supplier->withholding_exempt) {
-                throw ValidationException::withMessages(['withholding' => ["{$supplier->name} holds a withholding exemption certificate ({$supplier->withholding_exempt_reason})."]]);
-            }
-            $allocated = array_reduce([...$allocations, ...$items], fn (Money $s, array $a) => $s->plus($a['amount']), Money::zero($currency));
-            if ($amount->plus($withholding)->minus($allocated)->isNegative()) {
-                throw ValidationException::withMessages(['allocations' => ['More is allocated than the amount paid plus the tax withheld.']]);
-            }
+        return DB::transaction(function () use ($data, $userId, $company) {
+            $c = $this->compute($data);
+            $supplier = $c['contact'];
+            $currency = $c['currency'];
 
             $paymentId = (string) Str::uuid7();
             DB::table('payments')->insert([
                 'id' => $paymentId, 'company_id' => $company->getKey(), 'direction' => 'out', 'contact_id' => $supplier->getKey(),
-                'account_id' => $account->getKey(), 'payment_date' => $data['payment_date'], 'method' => $data['method'],
-                'reference' => $data['reference'] ?? null, 'currency' => $currency, 'fx_rate' => $rate,
-                'amount' => $amount->toDecimalString(), 'fee' => $fee->toDecimalString(), 'withholding' => $withholding->toDecimalString(),
-                'account_amount' => $moved?->toDecimalString(),
-                'withholding_certificate' => $withholding->isZero() ? null : ($data['withholding_certificate'] ?? null),
-                'cheque_number' => ($data['method'] ?? null) === 'cheque' ? ($data['cheque_number'] ?? null) : null,
+                'currency' => $currency, ...$this->row($c),
             ]);
 
-            $entry = $this->posting->post($this->builder->paid(
-                companyId: $company->getKey(), paymentId: $paymentId, date: new DateTimeImmutable($data['payment_date']),
-                baseCurrency: $company->base_currency, paymentRate: $rate, supplierId: $supplier->getKey(),
-                bankAccountId: $account->getKey(),
-                payableAccountId: Account::system('accounts_payable')->getKey(),
-                feeAccountId: Account::system('bank_charges')->getKey(),
-                withholdingAccountId: Account::system('withholding_payable')->getKey(),
-                fxAccountId: Account::system('fx_gain_loss')->getKey(),
-                amount: $amount, fee: $fee, withholding: $withholding, accountAmount: $moved,
-                allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'bill_rate' => $a['rate']], [...$allocations, ...$items]),
-                memo: 'Payment to ' . $supplier->name . (empty($data['reference']) ? '' : " ({$data['reference']})"),
-            ), $userId);
+            $entry = $this->posting->post($this->draft($c, $paymentId), $userId);
             DB::table('payments')->where('id', $paymentId)->update(['journal_entry_id' => $entry->getKey()]);
 
-            foreach ($allocations as $a) {
-                DB::table('payment_allocations')->insert([
-                    'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'payment_id' => $paymentId,
-                    'document_id' => $a['bill']->getKey(), 'amount' => $a['amount']->toDecimalString(),
-                    'applied_on' => ApplicationDates::latest($data['payment_date'], $a['bill']->issue_date?->format('Y-m-d')),   // 139
-                ]);
-            }
+            $this->writeAllocations($paymentId, $c);
 
-            $this->items->payItems($paymentId, $data['payment_date'], $items, $userId);
+            $this->items->payItems($paymentId, $c['date'], $c['items'], $userId);
 
             $this->audit->record($company->getKey(), 'payment_made', 'payment', $paymentId, null, [
-                'supplier' => $supplier->name, 'amount' => $amount->toDecimalString(), 'currency' => $currency,
-                ...($moved !== null ? ['account_amount' => $moved->toDecimalString(), 'rate' => $rate] : []),
-                'withholding' => $withholding->toDecimalString(), 'withholding_certificate' => $data['withholding_certificate'] ?? null,
-                'fee' => $fee->toDecimalString(), 'journal_entry' => $entry->number,
-                'allocations' => array_map(fn (array $a) => ['bill' => $a['bill']->number, 'amount' => $a['amount']->toDecimalString()], $allocations),
-                ...($items === [] ? [] : ['journal_items' => array_map(fn (array $a) => ['journal' => $a['item']['number'], 'amount' => $a['amount']->toDecimalString()], $items)]),
+                'supplier' => $supplier->name, 'amount' => $c['amount']->toDecimalString(), 'currency' => $currency,
+                ...($c['moved'] !== null ? ['account_amount' => $c['moved']->toDecimalString(), 'rate' => $c['rate']] : []),
+                'withholding' => $c['withholding']->toDecimalString(), 'withholding_certificate' => $data['withholding_certificate'] ?? null,
+                'fee' => $c['fee']->toDecimalString(), 'journal_entry' => $entry->number,
+                'allocations' => array_map(fn (array $a) => ['bill' => $a['bill']->number, 'amount' => $a['amount']->toDecimalString()], $c['allocations']),
+                ...($c['items'] === [] ? [] : ['journal_items' => array_map(fn (array $a) => ['journal' => $a['item']['number'], 'amount' => $a['amount']->toDecimalString()], $c['items'])]),
             ], userId: $userId);
 
             return Payment::query()->with(['allocations.document:id,number,reference,total,amount_due,status', 'contact:id,name'])->findOrFail($paymentId);
         });
+    }
+
+    /**
+     * Everything a payment made is checked for and comes to, before anything is written: the supplier, the account,
+     * what the account moved and the rate, the bills and journal items it settles (locked), the fee and the tax
+     * withheld. Recording a payment and editing a posted one (EditPostedPayment) both pass through here, so an edited
+     * payment is checked and worked out exactly as a new one. Call it inside a transaction: it takes row locks.
+     *
+     * @param array<string, mixed> $data as handle() takes it
+     * @return array{contact: Contact, account: Account, currency: string, date: string, method: string, reference: ?string, moved: ?Money,
+     *               amount: Money, rate: string, fee: Money, withholding: Money, cheque_number: ?string, withholding_certificate: ?string,
+     *               allocations: list<array{bill: Document, amount: Money, rate: string}>,
+     *               items: list<array{item: array<string, mixed>, amount: Money, rate: string}>}
+     */
+    public function compute(array $data): array
+    {
+        $company = $this->current->get();
+        $currency = $data['currency'];
+        // Every id from the request is loaded through a company-scoped model (CLAUDE.md rule 4).
+        $supplier = Contact::query()->where('is_vendor', true)->find($data['contact_id'])
+            ?? throw ValidationException::withMessages(['contact_id' => ['Not a supplier of this company.']]);
+        $account = Account::query()->where('is_active', true)->find($data['account_id']);
+        if ($account === null || ! in_array($account->subtype, self::PAYING_SUBTYPES, true)) {
+            throw ValidationException::withMessages(['account_id' => ['Choose a bank, cash or mobile-money account of this company.']]);
+        }
+        // An account in the payment's currency, or in the company's with what it moved (107).
+        $moved = PaymentAccount::amountMoved($account, $company, $currency, $data['account_amount'] ?? null);
+        $amount = Money::of($data['amount'], $currency);
+        // Through a birr account the bank's own rate is the payment's: what it paid over the amount.
+        $rate = $moved !== null ? PaymentAccount::rate($moved, $amount) : $this->rates->forDocument($company, $currency, $data['payment_date'], $data['fx_rate'] ?? null);
+
+        $allocations = $this->allocations($data['allocations'] ?? [], $supplier, $currency);
+        // 141: what the supplier is owed by journal, paid like a bill (locked after the bills, as the database locks them).
+        $items = $this->items->itemsToPay($data['items'] ?? [], 'payable', (string) $supplier->getKey(), $currency);
+        $fee = Money::of($data['fee'] ?? '0', $currency);
+        $withholding = Money::of($data['withholding'] ?? '0', $currency);
+        if (! $withholding->isZero() && $supplier->withholding_exempt) {
+            throw ValidationException::withMessages(['withholding' => ["{$supplier->name} holds a withholding exemption certificate ({$supplier->withholding_exempt_reason})."]]);
+        }
+        $allocated = array_reduce([...$allocations, ...$items], fn (Money $s, array $a) => $s->plus($a['amount']), Money::zero($currency));
+        if ($amount->plus($withholding)->minus($allocated)->isNegative()) {
+            throw ValidationException::withMessages(['allocations' => ['More is allocated than the amount paid plus the tax withheld.']]);
+        }
+
+        return [
+            'contact' => $supplier, 'account' => $account, 'currency' => $currency, 'date' => $data['payment_date'], 'method' => $data['method'],
+            'reference' => $data['reference'] ?? null, 'moved' => $moved, 'amount' => $amount, 'rate' => $rate, 'fee' => $fee, 'withholding' => $withholding,
+            'cheque_number' => ($data['method'] ?? null) === 'cheque' ? ($data['cheque_number'] ?? null) : null,
+            'withholding_certificate' => $withholding->isZero() ? null : ($data['withholding_certificate'] ?? null),
+            'allocations' => $allocations, 'items' => $items,
+        ];
+    }
+
+    /**
+     * The payment's own columns that an edit may change (schema 147), as compute() worked them out.
+     *
+     * @param array<string, mixed> $c
+     * @return array<string, mixed>
+     */
+    public function row(array $c): array
+    {
+        return [
+            'account_id' => $c['account']->getKey(), 'payment_date' => $c['date'], 'method' => $c['method'],
+            'reference' => $c['reference'], 'fx_rate' => $c['rate'],
+            'amount' => $c['amount']->toDecimalString(), 'fee' => $c['fee']->toDecimalString(), 'withholding' => $c['withholding']->toDecimalString(),
+            'account_amount' => $c['moved']?->toDecimalString(),
+            'withholding_certificate' => $c['withholding_certificate'],
+            'cheque_number' => $c['cheque_number'],
+        ];
+    }
+
+    /** The payment's journal entry, from what compute() worked out. @param array<string, mixed> $c */
+    public function draft(array $c, string $paymentId): JournalDraft
+    {
+        $company = $this->current->get();
+
+        return $this->builder->paid(
+            companyId: $company->getKey(), paymentId: $paymentId, date: new DateTimeImmutable($c['date']),
+            baseCurrency: $company->base_currency, paymentRate: $c['rate'], supplierId: $c['contact']->getKey(),
+            bankAccountId: $c['account']->getKey(),
+            payableAccountId: Account::system('accounts_payable')->getKey(),
+            feeAccountId: Account::system('bank_charges')->getKey(),
+            withholdingAccountId: Account::system('withholding_payable')->getKey(),
+            fxAccountId: Account::system('fx_gain_loss')->getKey(),
+            amount: $c['amount'], fee: $c['fee'], withholding: $c['withholding'], accountAmount: $c['moved'],
+            allocations: array_map(fn (array $a) => ['amount' => $a['amount'], 'bill_rate' => $a['rate']], [...$c['allocations'], ...$c['items']]),
+            memo: 'Payment to ' . $c['contact']->name . (empty($c['reference']) ? '' : " ({$c['reference']})"),
+        );
+    }
+
+    /**
+     * The allocations, each dated the later of the payment's date and its bill's (139). $appliedOn: for an edit, the day
+     * a bill the payment already settled was applied on, by document id; it is kept, never earlier than the payment's date.
+     *
+     * @param array<string, mixed> $c
+     * @param array<string, string> $appliedOn
+     */
+    public function writeAllocations(string $paymentId, array $c, array $appliedOn = []): void
+    {
+        foreach ($c['allocations'] as $a) {
+            DB::table('payment_allocations')->insert([
+                'id' => (string) Str::uuid7(), 'company_id' => $this->current->id(), 'payment_id' => $paymentId,
+                'document_id' => $a['bill']->getKey(), 'amount' => $a['amount']->toDecimalString(),
+                'applied_on' => ApplicationDates::latest($c['date'], $a['bill']->issue_date?->format('Y-m-d'), $appliedOn[(string) $a['bill']->getKey()] ?? null),   // 139
+            ]);
+        }
     }
 
     /**
