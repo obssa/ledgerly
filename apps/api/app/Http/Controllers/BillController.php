@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class BillController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly DuplicateBills $duplicates, private readonly CurrentCompany $current, private readonly ThreeWayMatch $match)
@@ -50,6 +51,8 @@ final class BillController extends Controller
             // Why it cannot be corrected in place (a payment, goods received…); null when it can.
             'correct_blocked' => $blocked,
             'void_blocked' => $voidBlocked,
+            // 150: what an edit or a void asks the person to confirm first (reconciled, matched, closed books). Not refusals.
+            'edit_warnings' => $bill->isPosted() ? $this->editWarnings($bill->journal_entry_id) : [],
             'warnings' => $bill->type === 'bill' ? $this->duplicates->warnings($bill) : [],
             // 069: against its purchase order and the goods received, line by line (warnings only).
             'match' => $this->match->forBill($bill),
@@ -151,7 +154,7 @@ final class BillController extends Controller
         $this->authorizeCompany('transactions.edit');
         $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
 
-        return $this->present($edit->handle($bill, $request->validated(), $reason, $request->user()->getKey(), $this->current->membership()));
+        return $this->present($edit->handle($bill, $request->validated(), $reason, $request->user()->getKey(), $this->current->membership(), $this->acknowledged($request)));
     }
 
     public function submit(Request $request, Document $bill, InvoiceWorkflow $workflow): JsonResponse
@@ -186,12 +189,13 @@ final class BillController extends Controller
     {
         $this->authorizeCompany('transactions.edit');
         $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
+        $acknowledge = $this->acknowledged($request);
         if ($bill->type === 'vendor_credit' && $bill->isPosted()) {
             // 124: applied to its bill when it was posted; the applications are reversed with it, the bills owe that again.
-            return $this->present(app(VoidSupplierCredit::class)->handle($bill, $reason, $request->user()->getKey(), $this->current->membership()));
+            return $this->present(app(VoidSupplierCredit::class)->handle($bill, $reason, $request->user()->getKey(), $this->current->membership(), $acknowledge));
         }
 
-        return $this->present($workflow->void($bill, $reason, $request->user()->getKey(), $this->current->membership()));
+        return $this->present($workflow->void($bill, $reason, $request->user()->getKey(), $this->current->membership(), $acknowledge));
     }
 
     /** Every saved version and every audit record for this bill, newest first. */

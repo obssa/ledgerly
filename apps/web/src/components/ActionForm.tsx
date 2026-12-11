@@ -3,6 +3,8 @@
 import { formDataOf } from "@/lib/formData";
 import { startTransition, useEffect, useRef, type FormHTMLAttributes, type Ref } from "react";
 import type { FormState } from "@/lib/forms";
+import type { ConfirmVerb } from "@/lib/editWarnings";
+import { ConfirmOnSave, useConfirmResubmit } from "./ConfirmEdit";
 import { DraftNotice, useFormDraft, type Draft } from "./FormDrafts";
 import { showServerProblems } from "./LiveValidation";
 
@@ -19,6 +21,8 @@ type Props = Omit<FormHTMLAttributes<HTMLFormElement>, "action"> & {
   draft?: boolean;
   /** Drafts of the form's own state (useStateDraft, such as its lines): one note, one discard, gone when saved. */
   drafts?: Draft[];
+  /** What the form does, for the pop-up when the save must be confirmed first (reconciled, matched, closed books). */
+  confirmVerb?: ConfirmVerb;
   ref?: Ref<HTMLFormElement>;
 };
 
@@ -48,8 +52,11 @@ export function clearTyped(form: HTMLFormElement): void {
  *
  * What is typed is also kept in this browser until it is saved (components/FormDrafts.tsx): a form left half filled
  * opens again as it was left, with a note and a way to discard it.
+ *
+ * A save the API wants confirmed first (FormState.confirm) is not a refusal and not a save: the pop-up opens over
+ * the form, "Yes" sends the same data again with what was confirmed, and Cancel leaves everything typed where it is.
  */
-export function ActionForm({ action, state, pending, resetOnSuccess = true, draft = true, drafts = [], onSubmit, ref, children, ...rest }: Props) {
+export function ActionForm({ action, state, pending, resetOnSuccess = true, draft = true, drafts = [], confirmVerb = "edit", onSubmit, ref, children, ...rest }: Props) {
   const form = useRef<HTMLFormElement | null>(null);
   const sent = useRef(false);
   const latest = useRef<unknown>(state);
@@ -62,6 +69,13 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, draf
     forget: () => all.forEach((d) => d.forget()),
     sending: (on: boolean) => all.forEach((d) => d.sending(on)),
   };
+
+  const send = (data: FormData) => {
+    sent.current = true;
+    kept.sending(true);
+    startTransition(() => action(data));
+  };
+  const confirm = useConfirmResubmit(state, send);
 
   useEffect(() => {
     latest.current = state;
@@ -76,6 +90,7 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, draf
     const el = form.current;
     if (!el) return;
     const s = latest.current as FormState | undefined;
+    if (s && s.confirm && s.confirm.length > 0) return; // asked to confirm: nothing was saved, and nothing typed is cleared
     if (s && (s.error || (s.fields && Object.keys(s.fields).length > 0))) {
       if (s.fields) showServerProblems(el, s.fields);
       return;
@@ -105,11 +120,11 @@ export function ActionForm({ action, state, pending, resetOnSuccess = true, draf
         if (e.defaultPrevented) return; // the page's own handler stopped it (a "Are you sure?" answered no)
         e.preventDefault();
         const data = formDataOf(e.currentTarget, (e.nativeEvent as unknown as SubmitEvent).submitter);
-        sent.current = true;
-        kept.sending(true);
-        startTransition(() => action(data));
+        confirm.sent(data);
+        send(data);
       }}
     >
+      <ConfirmOnSave confirm={confirm} verb={confirmVerb} />
       <DraftNotice at={kept.restoredAt} onDiscard={kept.discard} />
       {children}
     </form>

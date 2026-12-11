@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "@/components/Link";
 import { Card } from "@/components/ui";
+import { ConfirmLink } from "@/components/ConfirmEdit";
+import type { EditWarning } from "@/lib/editWarnings";
 import type { Application } from "@/lib/applications";
 import { creditNoteFix } from "@/lib/creditNote";
 
@@ -10,6 +12,8 @@ type Doc = {
   can: { edit: boolean; void: boolean; credit?: boolean; correct?: boolean };
   correct_blocked?: string | null;
   void_blocked?: string | null;
+  /** What an edit or a void touches that is confirmed first: reconciled, matched to a statement line, closed books. */
+  edit_warnings?: EditWarning[];
   applications?: Application[];
 };
 
@@ -79,7 +83,7 @@ function CreditNoteFixes({ doc }: { doc: Doc }) {
       <h2 className="text-[17px] font-bold">Fix a mistake</h2>
       <ul className="mt-2.5 grid gap-2">
         {fix.state === "edit" && (
-          <Option title="Edit this credit note" action={<Link href={`/invoices/${encodeURIComponent(doc.id)}/edit`} className="btn btn-primary">Edit</Link>}>
+          <Option title="Edit this credit note" action={<ConfirmLink href={`/invoices/${encodeURIComponent(doc.id)}/edit`} warnings={doc.edit_warnings} className="btn btn-primary">Edit</ConfirmLink>}>
             Change the lines, the date or the reason, say what changed and why, and save. The credit note keeps its number and shows the
             new figures; the version before stays in its History. Its customer and the invoice it corrects stay as they are.
           </Option>
@@ -106,7 +110,8 @@ function CreditNoteFixes({ doc }: { doc: Doc }) {
 
 /**
  * "Fix a mistake": the ways to put an invoice or bill right, for the state it is in, so nobody has to guess between
- * editing, correcting, a credit note and voiding. Every one of them keeps the history.
+ * editing, correcting, a credit note and voiding. Every one of them keeps the history. Edit asks first (a pop-up)
+ * when the document is reconciled, matched to a bank statement line or dated in closed books.
  */
 export function FixMistake({ kind, doc }: { kind: "invoice" | "bill" | "supplier_credit" | "credit_note"; doc: Doc }) {
   if (doc.status === "void") return null;
@@ -129,7 +134,7 @@ export function FixMistake({ kind, doc }: { kind: "invoice" | "bill" | "supplier
           </Option>
         )}
         {doc.status === "posted" && (doc.can.correct ? (
-          <Option title={`Edit this ${noun}`} action={<Link href={`${base}/edit`} className="btn btn-primary">Edit</Link>}>
+          <Option title={`Edit this ${noun}`} action={<ConfirmLink href={`${base}/edit`} warnings={doc.edit_warnings} className="btn btn-primary">Edit</ConfirmLink>}>
             Change the lines, dates or amounts, say why, and save. The {noun} keeps its number; the history shows who changed what, and the version before.
           </Option>
         ) : doc.correct_blocked ? (

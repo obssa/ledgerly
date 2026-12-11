@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 
 final class InvoiceController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly CreditCheck $credit, private readonly CurrentCompany $current)
@@ -65,6 +66,8 @@ final class InvoiceController extends Controller
             ],
             // Why it cannot be corrected in place (a payment, stock, the tax authority…); null when it can.
             'correct_blocked' => $blocked,
+            // 150: what an edit or a void asks the person to confirm first (reconciled, matched, closed books). Not refusals.
+            'edit_warnings' => $invoice->isPosted() ? $this->editWarnings($invoice->journal_entry_id) : [],
             'retentions' => $invoice->type === 'invoice' ? app(\App\Domain\Sales\Retention::class)->of($invoice->getKey()) : [],
             'reminders' => $invoice->type === 'invoice' ? app(\App\Domain\Sales\InvoiceReminders::class)->sentFor($invoice->getKey()) : [],
         ], $status);
@@ -123,6 +126,7 @@ final class InvoiceController extends Controller
 
         return $this->present($edit->handle(
             $invoice, $this->exemptByDefault($request->validated(), $invoice), $reason, $request->user()->getKey(), app(CurrentCompany::class)->membership(),
+            $this->acknowledged($request),
         ));
     }
 
@@ -282,6 +286,6 @@ final class InvoiceController extends Controller
         $this->authorizeCompany('transactions.edit');
         $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
 
-        return response()->json($workflow->void($invoice, $reason, $request->user()->getKey(), app(CurrentCompany::class)->membership()));
+        return response()->json($workflow->void($invoice, $reason, $request->user()->getKey(), app(CurrentCompany::class)->membership(), $this->acknowledged($request)));
     }
 }

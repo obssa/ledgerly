@@ -6,8 +6,11 @@ namespace App\Domain\Sales\Actions;
 
 use App\Domain\Inventory\DocumentStock;
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Models\Membership;
@@ -28,6 +31,7 @@ final class InvoiceWorkflow
         private readonly StateMachine $states,
         private readonly PostingService $posting,
         private readonly AuditLogger $audit,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -45,13 +49,21 @@ final class InvoiceWorkflow
      * Void: draft -> void (nothing was posted), or posted -> void with a reversing entry on the invoice date.
      * A part-paid or paid invoice cannot be voided (remove the payment first), nor one cleared by the tax
      * authority (issue a credit note). In a closed period only an admin can void.
+     *
+     * What the void touches that the person confirms first (150, EditGuard): the entry ticked in a completed bank
+     * reconciliation, a statement line matched to it, a reversal that lands in an account's reconciled days, closed
+     * books. Without `acknowledge` naming each kind the answer is NeedsConfirmation (409) and nothing is changed; with
+     * it the reversal posts, the tick and the match are released on record (PostingService::reverse), and the void's
+     * audit record says what was confirmed. A void in a closed period is still dated the first open day.
+     *
+     * @param  list<string>  $acknowledge  the kinds of warning the person confirmed (the request's `acknowledge`)
      */
-    public function void(Document $invoice, string $reason, string $userId, Membership $membership): Document
+    public function void(Document $invoice, string $reason, string $userId, Membership $membership, array $acknowledge = []): Document
     {
         $company = $this->current->get();
         \App\Domain\Compliance\Jobs\SubmitEInvoice::holdFor($invoice);
 
-        return DB::transaction(function () use ($invoice, $reason, $userId, $membership, $company) {
+        return DB::transaction(function () use ($invoice, $reason, $userId, $membership, $company, $acknowledge) {
             $invoice = Document::query()->lockForUpdate()->findOrFail($invoice->getKey());
             // A journal's open item applied to it (141) keeps it part paid, which the state machine refuses in general
             // terms: said here in words, with the journal to un-apply.
@@ -68,6 +80,7 @@ final class InvoiceWorkflow
             }
 
             $reversalId = null;
+            $ack = null;
             if ($invoice->status === 'posted') {
                 $closedUntil = $company->books_closed_until?->format('Y-m-d');
                 $inClosedPeriod = $closedUntil !== null && $invoice->issue_date->format('Y-m-d') <= $closedUntil;
@@ -79,7 +92,15 @@ final class InvoiceWorkflow
                 }
 
                 $date = $this->voidDate($invoice, $company);
-                $reversalId = $this->posting->reverse($invoice->journal_entry_id, $date, $userId)->getKey();
+                // Every refusal is behind us: now what the void touches, confirmed or asked (150). The reversal is the one
+                // entry written, on $date, so the reconciled days are asked of that day.
+                $entry = JournalEntry::query()->with('lines')->find($invoice->journal_entry_id);
+                $warnings = $entry === null ? [] : $this->guard->warnings([$entry], ['reversed_on' => $date->format('Y-m-d')]);
+                if ($inClosedPeriod) {
+                    $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+                }
+                $ack = $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "void {$invoice->number}");
+                $reversalId = $this->posting->reverse($invoice->journal_entry_id, $date, $userId, false, $ack)->getKey();
                 app(DocumentStock::class)->onVoid($invoice, $company, $date, $userId);   // goods back, or out again (025)
             }
 
@@ -88,7 +109,8 @@ final class InvoiceWorkflow
             $invoice->save();
 
             $this->audit->record($company->getKey(), 'voided', $invoice->type, $invoice->getKey(),
-                ['status' => $from], ['status' => 'void', 'reversal_entry_id' => $reversalId], $reason, $userId);
+                ['status' => $from], ['status' => 'void', 'reversal_entry_id' => $reversalId,
+                    ...($ack !== null && $ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])], $reason, $userId);
 
             return $invoice->refresh();
         });

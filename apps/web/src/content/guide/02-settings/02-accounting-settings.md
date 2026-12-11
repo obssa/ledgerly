@@ -111,8 +111,9 @@ opens, the framework (IFRS for SMEs) and the country.
 ## Closed periods
 
 Closing a period locks it: nothing new can be posted on or before the lock date. An owner or admin can still edit a
-posted invoice, credit note or bill dated in a closed period, and void a posted document, giving a reason each time; a
-void is booked on the first open day. Payments and journals are corrected with a reversal dated after the lock date.
+posted invoice, credit note, bill, expense or manual journal dated in a closed period, and void a posted document,
+after confirming in a box that says the period is closed and giving a reason each time; a void is booked on the first
+open day. Payments and journals are corrected with a reversal dated after the lock date.
 See [What can still change in a closed period](guide:accounting/close-the-books#what-can-still-change-in-a-closed-period).
 
 1. In **Closed periods**, enter the last day to lock in **Close the books up to**, for example 30 Nov 2026.

@@ -55,7 +55,7 @@ export default async function JournalRequestPage({ params }: PageProps<"/journal
       </Card>
       {(r.can.approve || r.can.withdraw) && (
         <Card className="max-w-[900px]" label="Decide">
-          <DecideRequest id={r.id} canApprove={r.can.approve} canWithdraw={r.can.withdraw} />
+          <DecideRequest id={r.id} canApprove={r.can.approve} canWithdraw={r.can.withdraw} warnings={r.edit_warnings} />
         </Card>
       )}
       {r.status === "pending" && !r.can.approve && !r.can.withdraw && (

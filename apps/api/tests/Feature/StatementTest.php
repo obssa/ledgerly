@@ -96,8 +96,9 @@ DATA:OFXSGML
         $this->postJson("/api/v1/statement-lines/{$this->c['statement_fuel']}/match", ['journal_line_id' => $this->c['bank_line']], $this->h)
             ->assertUnprocessable()->assertJsonValidationErrors('status');
 
-        // The matched expense cannot be voided out from under the statement; undo the match first.
-        $this->postJson("/api/v1/expenses/{$this->c['expense']}/void", ['reason' => 'Entered twice'], $this->h)->assertUnprocessable();
+        // The matched expense is not voided out from under the statement unasked (150): confirm it, or undo the match first.
+        $this->postJson("/api/v1/expenses/{$this->c['expense']}/void", ['reason' => 'Entered twice'], $this->h)->assertStatus(409)
+            ->assertJsonPath('type', 'NeedsConfirmation')->assertJsonPath('warnings.0.kind', 'matched');
         $this->postJson("/api/v1/statement-lines/{$this->c['statement_fuel']}/undo", ['reason' => 'Wrong receipt'], $this->h)->assertOk()
             ->assertJsonPath('status', 'imported')->assertJsonPath('entry', null);
         $this->postJson("/api/v1/expenses/{$this->c['expense']}/void", ['reason' => 'Entered twice'], $this->h)->assertOk();

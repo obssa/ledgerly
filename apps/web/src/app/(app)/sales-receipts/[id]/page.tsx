@@ -74,7 +74,7 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           {draft && receipt.can?.post && <PostSalesReceipt id={receipt.id} />}
-          {!voided && receipt.can?.void && submission?.status !== "cleared" && <VoidSalesReceipt id={receipt.id} draft={draft} />}
+          {!voided && receipt.can?.void && submission?.status !== "cleared" && <VoidSalesReceipt id={receipt.id} draft={draft} warnings={receipt.edit_warnings} />}
           {!voided && receipt.can?.credit && (
             <Link href={`/sales-receipts/${encodeURIComponent(receipt.id)}/credit-note`} className="btn justify-center">Issue a credit note</Link>
           )}

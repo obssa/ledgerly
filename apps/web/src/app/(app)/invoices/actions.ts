@@ -5,11 +5,12 @@ import { companyDate } from "@/lib/data";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
-import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
 import { invoiceBody } from "@/lib/invoice";
 import { creditNoteEditBody, creditNoteEditProblem } from "@/lib/creditNote";
 import { getSession } from "@/lib/session";
+import { acknowledgeOf } from "@/lib/editWarnings";
 
 /*
  * Server Functions behind the invoice screens. The API recalculates every amount and decides who may save
@@ -29,6 +30,9 @@ function refusal(error: unknown): FormState {
     return { error: (error.body as { type?: string } | null)?.type === "DemoAccount" ? "Not available in the demo: reminders are not emailed from the shared demo accounts." : "Your role cannot do this." };
   }
   // Someone else saved the draft after this form was opened: their changes are not overwritten.
+  // A change to confirm first (reconciled, matched, closed books) is a question for the pop-up, not "someone else changed this".
+  const ask = confirmStateFromError(error);
+  if (ask) return ask;
   if (error instanceof ApiError && error.status === 409) {
     return { error: "Someone else changed this draft after you opened it. Open it again to see their changes, then make yours." };
   }
@@ -57,7 +61,7 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
     id = draft
-      ? (await ledgerly.updateInvoice(draft, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(form.get("intent") === "correct" ? { reason } : {}) }, ctx)).id
+      ? (await ledgerly.updateInvoice(draft, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(form.get("intent") === "correct" ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id
       : (await ledgerly.createInvoice(body, ctx)).id;
   } catch (error) {
     return refusal(error);
@@ -114,8 +118,11 @@ export async function editCreditNote(_: FormState | undefined, form: FormData): 
   const problem = creditNoteEditProblem(form);
   if (problem) return problem;
   try {
-    await ledgerly.updateInvoice(id, creditNoteEditBody(form), ctx);
+    await ledgerly.updateInvoice(id, { ...creditNoteEditBody(form), ...acknowledgeOf(form) }, ctx);
   } catch (error) {
+    // A change to confirm first (reconciled, matched, closed books) is a question for the pop-up, not "someone else changed this".
+    const ask = confirmStateFromError(error);
+    if (ask) return ask;
     if (error instanceof ApiError && error.status === 409) {
       return { error: "Someone else changed this credit note after you opened it. Open it again to see their changes, then make yours." };
     }
@@ -279,7 +286,7 @@ export async function invoiceAction(_: FormState | undefined, form: FormData): P
   try {
     if (action === "approve") await ledgerly.approveInvoice(id, ctx);
     else if (action === "submit") await ledgerly.submitInvoice(id, ctx);
-    else if (action === "void") await ledgerly.voidInvoice(id, text(form, "reason") ?? "", ctx);
+    else if (action === "void") await ledgerly.voidInvoice(id, text(form, "reason") ?? "", ctx, acknowledgeOf(form));
     else if (action === "reject") await ledgerly.rejectInvoice(id, text(form, "reason") ?? "", ctx);
     else return { error: "Unknown action." };
   } catch (error) {

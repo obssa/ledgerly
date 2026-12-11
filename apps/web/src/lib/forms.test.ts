@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "./api";
-import { formStateFromError, text } from "./forms";
+import { confirmStateFromError, formStateFromError, text } from "./forms";
+
+describe("a save the API wants confirmed first", () => {
+  const warnings = [{ kind: "reconciled", account_code: "1010", account_name: "Bank", statement_date: "2026-05-31" }];
+  const ask = new ApiError(409, "Confirm first.", { type: "NeedsConfirmation", message: "Confirm first.", warnings });
+
+  it("is passed to the form as what to confirm, not as a refusal", () => {
+    expect(confirmStateFromError(ask)).toEqual({ confirm: warnings });
+    expect(formStateFromError(ask)).toEqual({ confirm: warnings });
+  });
+
+  it("leaves every other 409 to be a refusal", () => {
+    const stale = new ApiError(409, "Changed.", { type: "StaleVersion", message: "Someone else changed this." });
+    expect(confirmStateFromError(stale)).toBeNull();
+    expect(formStateFromError(stale)).toEqual({ error: "Someone else changed this.", fields: {} });
+    expect(confirmStateFromError(new Error("network"))).toBeNull();
+  });
+});
 
 describe("formStateFromError", () => {
   it("shows the API's first validation message and keeps the field errors", () => {

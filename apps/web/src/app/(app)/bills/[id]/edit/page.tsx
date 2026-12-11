@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
 import { getBill, getBillOptions } from "@/lib/data";
+import { parseAcknowledged } from "@/lib/editWarnings";
 import { InvoiceForm } from "../../../invoices/new/InvoiceForm";
 import { CreditNoteForm } from "../../../invoices/[id]/credit-note/CreditNoteForm";
 
@@ -12,8 +13,10 @@ export const metadata = { title: "Edit bill" };
  * the API says it can be (nothing paid, no goods received against it…): the bill keeps its number and shows the new figures, and
  * the version before stays in its History. A draft supplier credit is changed in the form it was recorded in; a posted one is voided instead.
  */
-export default async function EditBillPage({ params }: PageProps<"/bills/[id]/edit">) {
+export default async function EditBillPage({ params, searchParams }: PageProps<"/bills/[id]/edit">) {
   const { id } = await params;
+  const { ack } = await searchParams;
+  const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
   const [bill, options] = await Promise.all([getBill(id), getBillOptions()]);
   if (!bill) notFound();
   const back = `/bills/${encodeURIComponent(id)}`;
@@ -45,7 +48,7 @@ export default async function EditBillPage({ params }: PageProps<"/bills/[id]/ed
         crumbs={[<Link key="up" href={back} className="hover:underline">{bill.reference ?? bill.number ?? "Draft"}</Link>, "Edit"]}
         title={draft ? <>Edit bill <Pill>Draft</Pill></> : <>Edit bill <span className="num">{bill.reference ?? bill.number}</span> <Pill tone="brand">Posted</Pill></>}
       />
-      <InvoiceForm options={options} kind="bill" draft={bill as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} />
+      <InvoiceForm options={options} kind="bill" draft={bill as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} acknowledged={draft ? [] : acknowledged} />
     </>
   );
 }

@@ -44,8 +44,9 @@ script, and they show correctly on screen, on printed documents and in CSV and E
 Yes, while its period is open. Owners, admins, accountants and bookkeepers can edit a posted invoice, bill or expense. It keeps
 its number and shows the new figures, and the lists and reports show it once, as it stands: an edit is not a reversal.
 Every change is kept: the version before is in its **History**, and the **Changes** report shows who changed what, when
-and why. If the books are closed for that date,
-only an owner or admin can reopen the period, and must give a reason. See
+and why. If the books are closed for that date, Evenbooks asks first: an owner or admin confirms in the box **This
+period is closed** and goes on, and everyone else is told to ask an owner or admin. An invoice, bill or expense that
+is reconciled or matched to a bank statement line asks in the same way, and anyone who may edit it can confirm. See
 [Close the books](guide:accounting/close-the-books).
 
 ### Can I delete a posted transaction?

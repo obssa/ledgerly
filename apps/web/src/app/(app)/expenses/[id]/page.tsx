@@ -8,6 +8,7 @@ import { formatAmount, formatMoney } from "@/lib/format";
 import { VoidExpense } from "./VoidExpense";
 import { PostExpense } from "./PostExpense";
 import { FixExpense } from "./FixExpense";
+import { ConfirmLink } from "@/components/ConfirmEdit";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
@@ -35,7 +36,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
         crumbs={<>Expense</>}
         title={<>Expense <span className="num">{expense.number}</span> {voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}</>}
         actions={draft && expense.can?.edit ? <Link href={editHref} className="btn">Edit draft</Link>
-          : posted && expense.can?.correct ? <Link href={editHref} className="btn">Edit</Link> : undefined}
+          : posted && expense.can?.correct ? <ConfirmLink href={editHref} warnings={expense.edit_warnings} className="btn">Edit</ConfirmLink> : undefined}
       />
       <RecordStamp kind="expense" id={id} />
       {corrected === "1" && (
@@ -86,8 +87,8 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
           {draft && expense.can?.post && <PostExpense id={expense.id} />}
-          {posted && <FixExpense id={expense.id} canCorrect={Boolean(expense.can?.correct)} blocked={expense.correct_blocked} canVoid={Boolean(expense.can?.void)} />}
-          {!voided && expense.can?.void && <VoidExpense id={expense.id} draft={draft} />}
+          {posted && <FixExpense id={expense.id} canCorrect={Boolean(expense.can?.correct)} blocked={expense.correct_blocked} canVoid={Boolean(expense.can?.void)} warnings={expense.edit_warnings} />}
+          {!voided && expense.can?.void && <VoidExpense id={expense.id} draft={draft} warnings={expense.edit_warnings} />}
           <AttachmentsPanel kind="expense" documentId={expense.id} flag={typeof attachment === "string" ? attachment : undefined} />
           <TagsPanel kind="expense" id={expense.id} />
         </aside>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Ledger\Exceptions\LedgerException;
+use App\Domain\Ledger\Exceptions\NeedsConfirmation;
 use App\Domain\Ledger\Exceptions\StaleDocument;
 use App\Domain\Tenancy\Http\ResolveCompany;
 use App\Http\Middleware\EnsureNotDemo;
@@ -59,6 +60,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (StaleDocument $e, Request $request) => response()->json([
             'message' => $e->getMessage(),
             'type' => 'StaleDocument',
+        ], 409));
+        // The change touches a reconciliation, a matched statement line or closed books the person has not confirmed
+        // (150): nothing was changed; the client shows the warnings and sends the request again with `acknowledge`.
+        $exceptions->render(fn (NeedsConfirmation $e, Request $request) => response()->json([
+            'message' => $e->getMessage(),
+            'type' => 'NeedsConfirmation',
+            'warnings' => $e->warnings,
         ], 409));
         $exceptions->render(fn (IllegalTransition $e, Request $request) => response()->json([
             'message' => $e->getMessage(),

@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly, type QuoteKind } from "@/lib/api";
-import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
 import { deliveries } from "@/lib/orders";
 import { getSession } from "@/lib/session";
@@ -28,6 +28,9 @@ function refusal(error: unknown): FormState {
   if (error instanceof ApiError && error.status === 403) {
     return { error: (error.body as { type?: string } | null)?.type === "DemoAccount" ? "Not available in the demo: nothing is emailed from the shared demo accounts." : "Your role cannot do this." };
   }
+  // A change to confirm first (reconciled, matched, closed books) is a question for the pop-up, not "someone else changed this".
+  const ask = confirmStateFromError(error);
+  if (ask) return ask;
   if (error instanceof ApiError && error.status === 409) {
     return { error: "Someone else changed this after you opened it. Open it again to see their changes, then make yours." };
   }
