@@ -205,6 +205,8 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/documents/{document}/number' => 'transactions.edit',
         'GET api/v1/invoices/{invoice}/history' => 'invoices.view',
         'GET api/v1/invoices/{invoice}/pdf' => 'invoices.view',
+        'GET api/v1/invoices/{invoice}/delivery-note.pdf' => 'invoices.view',   // 153: on paper, no prices
+        'GET api/v1/sales-receipts/{salesReceipt}/delivery-note.pdf' => 'invoices.view',
 
         'POST api/v1/invoices/{invoice}/credit-notes' => 'invoices.create',
         'GET api/v1/quotes' => 'invoices.view',
@@ -328,6 +330,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/delivery-notes/uninvoiced' => 'invoices.view',
         'GET api/v1/delivery-notes/{deliveryNote}' => 'invoices.view',
         'GET api/v1/delivery-notes/{deliveryNote}/history' => 'invoices.view',
+        'GET api/v1/delivery-notes/{deliveryNote}/pdf' => 'invoices.view',   // 153
         'POST api/v1/delivery-notes/{deliveryNote}/void' => 'inventory.deliver',
         'POST api/v1/sales-receipts' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}' => 'invoices.view',
