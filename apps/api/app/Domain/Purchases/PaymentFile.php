@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Purchases;
 
+use App\Domain\Ledger\PayingAccounts;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  * account as it is on the supplier (the payout details). It moves no money: the payments are already recorded and
  * posted, and the bank carries them out. A supplier without the details is listed apart, not in the file, and one whose
  * details changed in the last 30 days is flagged, to call and confirm before uploading. Reversed payments are left out.
+ * A payment from an account that is no money account (152: an owner or a lender paid) is not the bank's to carry out.
  * Every query is the company's own under row-level security, and no text from a request becomes SQL.
  */
 final class PaymentFile
@@ -25,6 +27,7 @@ final class PaymentFile
     {
         $payments = DB::table('payments as p')->join('contacts as c', 'c.id', '=', 'p.contact_id')->join('accounts as a', 'a.id', '=', 'p.account_id')
             ->where(['p.company_id' => $companyId, 'p.direction' => 'out', 'p.kind' => 'payment', 'p.status' => 'posted', 'p.method' => $method, 'p.payment_date' => $date])
+            ->whereIn('a.subtype', PayingAccounts::MONEY)
             ->when($accountId !== null, fn ($q) => $q->where('p.account_id', $accountId))
             ->orderBy('c.name')->orderBy('p.created_at')->limit(2000)
             ->get(['p.id', 'p.reference', 'p.currency', 'p.amount', 'p.contact_id', 'c.name as supplier', 'c.payout', 'a.code as account_code', 'a.name as account']);

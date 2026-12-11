@@ -124,6 +124,8 @@ export interface Account {
   /** Set for a bank or wallet account kept in a foreign currency. */
   currency: string | null;
   is_active: boolean;
+  /** 152: an owner or admin marked it as one that can pay bills, beside the bank, wallet and cash accounts. */
+  pays_bills?: boolean;
   /** The account it sits under, if any (a savings account under its current account). */
   parent_id?: string | null;
 }
@@ -644,6 +646,8 @@ export interface ChartAccount {
   has_entries: boolean;
   is_system: boolean;
   is_money: boolean;
+  /** 152: marked as one that can pay bills, beside the bank, wallet and cash accounts. */
+  pays_bills?: boolean;
   depth?: number;
   /** An account kept in another currency: its balance in that currency (sum of its own amounts). */
   foreign_balance?: string;
@@ -658,6 +662,8 @@ export type ChartRules = {
   bank_names?: string[];
   kind_notes?: Record<string, string>;
   no_sub_accounts?: { id: string; reason: string }[];
+  /** 152: the kinds of account that can be marked as ones that can pay bills; a General one can too. */
+  pays_bills_kinds?: string[];
   /** move_to: the control account side a balance on it is moved to ("Move to Accounts payable"), for a sub-account under one. */
   needs_attention?: { id: string; code: string; name: string; problem: string; fix: string; move_to?: "receivable" | "payable" | null }[];
 };
@@ -2408,7 +2414,7 @@ export const ledgerly = {
   reverseJournal: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   chart: (archived: boolean, ctx: RequestOptions) =>
-    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean; journals?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
+    api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; pays_bills?: boolean; banking?: boolean; revalue?: boolean; journals?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
   addAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<ChartAccount>("accounts", { ...ctx, method: "POST", body }),
   industryTemplates: (ctx: RequestOptions) => api<IndustryTemplates>("chart/industries", ctx),
   standardChart: (ctx: RequestOptions) => api<StandardChart>("chart/standard", ctx),

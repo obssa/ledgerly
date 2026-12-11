@@ -163,7 +163,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const startRate = (contact: { tax_exempt?: boolean } | undefined) => (taxedSale ? exemptRateFor(contact, offeredRates) : null) ?? firstRate;
   const anyAccount = options.accounts[0]?.id ?? "";
   // What a bill, expense or purchase order is for starts blank (the first of the
-  // chart was "1400 Prepaid expenses"); the supplier's usual expense account fills it when one is chosen.
+  // chart was "1400 Prepaid expenses"); the supplier's default account fills it when one is chosen.
   const firstAccount = kind === "bill" || kind === "expense" || purchase || requisition ? "" : anyAccount;
 
   // Opened from a customer's page (New invoice there): the form starts as if that customer had been chosen (their
@@ -420,7 +420,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
       setDue(c ? dueBy(issueDate, usual, c.id, [c]) : "");
     }
     if (c?.currency && options.currencies.includes(c.currency)) changeCurrency(c.currency, c.id);
-    // A supplier's usual expense account goes on the lines that still have the first account.
+    // A supplier's default account goes on the lines that still have the first account.
     const usual = c?.default_account_id;
     if (usual && accounts.some((a) => a.id === usual)) {
       lastAccount.current = usual;

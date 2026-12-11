@@ -10,8 +10,8 @@ registered for VAT, claims the input VAT. When you pay, the bill is settled. For
 
 ## Before you start
 
-- [Add the supplier](guide:purchases/suppliers#add-a-supplier). Their **Terms** and **Usual expense account** fill in
-  parts of the bill for you.
+- [Add the supplier](guide:purchases/suppliers#add-a-supplier). Their **Terms** and **Default account for their bills**
+  fill in parts of the bill for you.
 - For stock you buy, the products must exist: [Products and services](guide:inventory/products-and-services).
 - If the bill comes from a purchase order, make it from the order instead (see
   [Requisitions and purchase orders](guide:purchases/requisitions-and-purchase-orders#the-purchase-order-s-life)), so

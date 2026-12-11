@@ -8,6 +8,7 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\ForeignAccounts;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\PayingAccounts;
 use App\Domain\Ledger\SubAccounts;
 use App\Domain\Tenancy\Support\CountryPack;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -74,7 +75,11 @@ final class ChartController extends Controller
             'chart_start' => $this->chartStart(),
             // The country's banks and wallets: a top-level General asset so named is offered to Banking (BankLikeName).
             'bank_names' => CountryPack::load($this->current->get()->country_code)->bankNames,
+            // 152: the kinds of account that can be marked as ones that can pay bills (a General one can too).
+            'pays_bills_kinds' => PayingAccounts::MARKABLE,
             'can' => ['manage' => (bool) $this->current->membership()?->can('accounting.chart'),
+                // 152: which accounts can pay bills is for an owner or admin to say.
+                'pays_bills' => $this->mayMarkPaying(),
                 'banking' => (bool) $this->current->membership()?->can('banking.manage'),
                 // Clear the birr left over on an account kept in another currency (137), as a revaluation is posted.
                 'revalue' => (bool) $this->current->membership()?->can('accounting.revalue'),
@@ -212,6 +217,7 @@ final class ChartController extends Controller
             'kind' => ['nullable', 'string'],
             'parent_id' => ['nullable', 'uuid'],
             'currency' => ['nullable', 'string', Rule::in(Currency::all())],
+            'pays_bills' => ['nullable', 'boolean'],
         ]);
         if (Account::query()->where('code', $data['code'])->exists()) {
             throw ValidationException::withMessages(['code' => ["Code {$data['code']} is already used in this chart."]]);
@@ -243,10 +249,15 @@ final class ChartController extends Controller
         }
         $currency = $this->currency($data['currency'] ?? null, $data['type'], $parent);
         $this->assertForeignKind($kind, $currency);
+        $pays = (bool) ($data['pays_bills'] ?? false);
+        if ($pays) {
+            $this->assertMayPay($data['type'], $kind, null, $data['name']);
+        }
 
         $account = $this->saving(fn () => Account::query()->create([
             'code' => $data['code'], 'name' => trim($data['name']), 'type' => $data['type'], 'subtype' => $kind,
             'parent_id' => $parent?->getKey(), 'currency' => $currency, 'bank_details' => (object) [],
+            'pays_bills' => $pays,
         ]));
         if ($parent !== null && self::isMoney($parent)) {
             // A bank, wallet or cash account, recorded as Banking records one; its bank details are added under Banking.
@@ -257,7 +268,7 @@ final class ChartController extends Controller
         } else {
             $this->audit->record($this->current->id(), 'created', 'account', $account->getKey(), null,
                 ['code' => $account->code, 'name' => $account->name, 'type' => $account->type, 'kind' => $account->subtype, 'parent' => $parent?->code,
-                    'currency' => $account->currency ?? $this->current->get()->base_currency],
+                    'currency' => $account->currency ?? $this->current->get()->base_currency, ...($pays ? ['pays_bills' => true] : [])],
                 userId: $request->user()->getKey());
         }
 
@@ -274,6 +285,7 @@ final class ChartController extends Controller
             'parent_id' => ['sometimes', 'nullable', 'uuid'],
             'currency' => ['sometimes', 'nullable', 'string', Rule::in(Currency::all())],
             'is_active' => ['sometimes', 'boolean'],
+            'pays_bills' => ['sometimes', 'boolean'],
         ]);
         if (array_key_exists('kind', $data) && $data['kind'] === $account->subtype) {
             // The kind it has, sent back with a rename (one the list does not offer: inventory from an industry chart): kept.
@@ -336,13 +348,21 @@ final class ChartController extends Controller
             throw ValidationException::withMessages(['is_active' => ["{$account->name} is a system account: it stays active."]]);
         }
 
-        $before = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'currency' => $was, 'is_active' => $account->is_active];
+        // 152: one that can pay bills. Sent back as it is, nothing is asked; it goes with the kind when that stops allowing it.
+        $pays = (bool) $account->pays_bills;
+        if (array_key_exists('pays_bills', $data) && $data['pays_bills'] !== $pays) {
+            $data['pays_bills'] ? $this->assertMayPay($account->type, $kindAfter, $account->system_key, $account->name) : $this->authorizeCompany('company.manage');
+            $pays = $data['pays_bills'];
+        }
+        $data['pays_bills'] = $pays && PayingAccounts::markable($account->type, $kindAfter, $account->system_key);
+
+        $before = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'currency' => $was, 'is_active' => $account->is_active, 'pays_bills' => (bool) $account->pays_bills];
         $account->fill(array_intersect_key([...$data, ...(array_key_exists('kind', $data) ? ['subtype' => $data['kind']] : [])],
-            array_flip(['code', 'name', 'subtype', 'parent_id', 'currency', 'is_active'])));
+            array_flip(['code', 'name', 'subtype', 'parent_id', 'currency', 'is_active', 'pays_bills'])));
         if (isset($data['name'])) {
             $account->name = trim($data['name']);
         }
-        $after = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'currency' => $account->currency ?? $base, 'is_active' => $account->is_active];
+        $after = ['code' => $account->code, 'name' => $account->name, 'kind' => $account->subtype, 'parent_id' => $account->parent_id, 'currency' => $account->currency ?? $base, 'is_active' => $account->is_active, 'pays_bills' => (bool) $account->pays_bills];
         $changes = AuditLogger::diff($before, $after);
         if ($changes !== []) {
             $this->saving(fn () => $account->save());
@@ -354,6 +374,28 @@ final class ChartController extends Controller
         $balance = (clone $rows)->selectRaw('coalesce(sum(debit - credit), 0)::numeric(20,2)::text AS balance')->value('balance');
 
         return response()->json($this->present($account->refresh(), (string) $balance, $rows->exists()));
+    }
+
+    private function mayMarkPaying(): bool
+    {
+        $membership = $this->current->membership();
+
+        return (bool) ($membership?->can('accounting.chart') && $membership->can('company.manage'));
+    }
+
+    /** 152: an owner or admin marks an account as one that can pay bills, and only a kind it makes sense for. */
+    private function assertMayPay(string $type, ?string $kind, ?string $systemKey, string $name): void
+    {
+        $this->authorizeCompany('company.manage');
+        if (PayingAccounts::markable($type, $kind, $systemKey)) {
+            return;
+        }
+        throw ValidationException::withMessages(['pays_bills' => [match (true) {
+            $systemKey === null && in_array($kind, PayingAccounts::MONEY, true) => "{$name} is a " . self::moneyWord($kind) . ' account: it can pay bills already.',
+            $systemKey !== null => "{$name} is a system account: it does not pay bills.",
+            in_array($type, ['income', 'expense'], true) => 'Only asset, liability and equity accounts can pay bills.',
+            default => "{$name} cannot pay bills: only a General, prepayment, deposit, accrual, loan, capital or drawings account can.",
+        }]]);
     }
 
     /** A bank, wallet or cash account (026): the kinds money is paid from and into. */
@@ -588,7 +630,7 @@ final class ChartController extends Controller
     {
         return [
             'id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'type' => $a->type, 'kind' => $a->subtype, 'system_key' => $a->system_key,
-            'parent_id' => $a->parent_id, 'currency' => $a->currency, 'is_active' => (bool) $a->is_active, 'balance' => $balance, 'has_entries' => $used,
+            'parent_id' => $a->parent_id, 'currency' => $a->currency, 'is_active' => (bool) $a->is_active, 'pays_bills' => (bool) $a->pays_bills, 'balance' => $balance, 'has_entries' => $used,
             'is_system' => $a->system_key !== null, 'is_money' => in_array($a->subtype, BankAccountController::KINDS, true) || $a->system_key === 'undeposited_funds',
         ];
     }

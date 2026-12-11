@@ -57,7 +57,7 @@ A payment that was recorded by a journal entry shows here as **Not applied** unt
 | **Email**, **Phone**, **Website** | How to reach them. The phone takes the dialling code of the supplier's country. |
 | **Terms** | How long you have to pay, for example Net 30. It sets the due date on their bills. |
 | **Bill currency** | Leave as **The company's currency** unless they bill you in another currency, for example USD. |
-| **Usual expense account** | The account their bills usually go to, for example 6300 Telephone and internet. New bill lines start with it. Choose **None: choose on each bill** if it varies. |
+| **Default account for their bills** | What their bills are for, for example 6300 Telephone and internet. New bill lines start with it. It lists expenses, cost of goods sold, inventory, fixed assets and prepayments. Choose **None: choose on each bill** if it varies. What you owe the supplier goes to Accounts payable on its own, so you never choose that here. |
 | **Bank**, **Account name**, **Account number** | Where to send a bank transfer. Used on the bank payment file. |
 | **Mobile money**, **Wallet number** | For example telebirr or M-PESA, and the wallet's phone number. |
 | **Exempt from withholding tax** | Tick only when the supplier has given you an exemption certificate. |

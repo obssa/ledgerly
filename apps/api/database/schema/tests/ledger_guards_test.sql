@@ -9363,6 +9363,85 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T193 a posted expense stays posted and is edited again and again; one left paid is edited too; a paid invoice or bill is not';
 END $$;
 
+-- T196: the balance sheet accounts marked as ones that can pay bills (152). Only a General, prepayment, deposit,
+-- accrual, loan, capital or drawings account takes the mark; one that becomes another kind loses it. A payment to a
+-- supplier comes out of a bank, wallet or cash account, or an active marked one, never by cheque from that, and never
+-- out of another company's account. One transaction, rolled back.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  cap  constant uuid := '00000000-0000-0000-0000-000000196a01';   -- owner's capital
+  gen  constant uuid := '00000000-0000-0000-0000-000000196a02';   -- a General asset
+  exp_ constant uuid := '00000000-0000-0000-0000-000000196a03';
+  plain constant uuid := '00000000-0000-0000-0000-000000196a04';  -- a loan without the mark
+  k    text;
+  r    record;
+BEGIN
+  -- a: off unless asked for, and only the kinds it is for.
+  INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES
+    (cap, a, '9961', 'T196 capital', 'equity', 'capital'), (gen, a, '9962', 'T196 general', 'asset', NULL),
+    (exp_, a, '9963', 'T196 expense', 'expense', 'operating'), (plain, a, '9964', 'T196 loan', 'liability', 'loan');
+  IF EXISTS (SELECT 1 FROM accounts WHERE company_id = a AND pays_bills) THEN
+    RAISE EXCEPTION 'FAIL T196a: an account pays bills without being marked';
+  END IF;
+  UPDATE accounts SET pays_bills = true WHERE id IN (cap, gen);
+  BEGIN
+    UPDATE accounts SET pays_bills = true WHERE id = exp_;
+    RAISE EXCEPTION 'FAIL T196b: an expense account was marked';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  FOR r IN SELECT id, code FROM accounts WHERE company_id = a AND (system_key IS NOT NULL OR subtype IN ('bank', 'cash', 'mobile_money', 'receivable', 'payable', 'inventory')) LOOP
+    BEGIN
+      UPDATE accounts SET pays_bills = true WHERE id = r.id;
+      RAISE EXCEPTION 'FAIL T196c: account % was marked', r.code;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['fixed_asset', 'contra_asset', 'tax_receivable'] LOOP
+    BEGIN
+      INSERT INTO accounts (company_id, code, name, type, subtype, pays_bills) VALUES (a, '9965', 'T196 ' || k, 'asset', k, true);
+      RAISE EXCEPTION 'FAIL T196d: a % account was opened with the mark', k;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+
+  -- e: a payment to a supplier out of a marked account goes through, and out of the bank as before.
+  INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount) VALUES
+    (a, 'out', c8, cap, '2027-07-02', 'other', 'ETB', 1, 10), (a, 'out', c8, bank, '2027-07-02', 'bank_transfer', 'ETB', 1, 10);
+  -- f: never by cheque from it, nor out of an account without the mark, an expense account, or another company's bank.
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount) VALUES (a, 'out', c8, cap, '2027-07-02', 'cheque', 'ETB', 1, 10);
+    RAISE EXCEPTION 'FAIL T196f: a cheque was written on a capital account';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  FOREACH r.id IN ARRAY ARRAY[plain, exp_, '00000000-0000-0000-0000-000000000b11'::uuid] LOOP
+    BEGIN
+      INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount) VALUES (a, 'out', c8, r.id, '2027-07-02', 'other', 'ETB', 1, 10);
+      RAISE EXCEPTION 'FAIL T196g: a supplier was paid from %', r.id;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+  -- h: nor out of a marked one that is archived.
+  UPDATE accounts SET is_active = false WHERE id = gen;
+  BEGIN
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount) VALUES (a, 'out', c8, gen, '2027-07-02', 'other', 'ETB', 1, 10);
+    RAISE EXCEPTION 'FAIL T196h: a supplier was paid from an archived account';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE accounts SET is_active = true WHERE id = gen;
+  -- i: one that becomes a fixed asset loses the mark; the change itself is not refused.
+  UPDATE accounts SET subtype = 'fixed_asset' WHERE id = gen;
+  IF (SELECT pays_bills FROM accounts WHERE id = gen) THEN
+    RAISE EXCEPTION 'FAIL T196i: a fixed asset account kept the mark';
+  END IF;
+END $$;
+ROLLBACK;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM accounts WHERE code IN ('9961', '9962', '9963', '9964', '9965')) THEN
+    RAISE EXCEPTION 'FAIL T196j: the test left its accounts behind';
+  END IF;
+  RAISE NOTICE 'PASS T196 only marked balance sheet accounts pay bills beside the money accounts, never by cheque, and only the company''s own';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

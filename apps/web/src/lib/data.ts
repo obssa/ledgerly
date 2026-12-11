@@ -1,6 +1,7 @@
 import "server-only";
 import { customerOption, purchaseItemOption, saleItemOption, supplierOption, type AccountOption } from "@/lib/options";
 import { ancestorsOf, ancestorsOfLists, type AccountLine } from "./accountTree";
+import { isBillAccount, isMoneyAccount, payingAccounts } from "./payingAccounts";
 import type { DocumentHistory } from "./history";
 import { cache } from "react";
 import type { DimChoice, Dims } from "./dims";
@@ -440,7 +441,7 @@ export async function getJournalOptions(): Promise<{ accounts: Account[]; dimens
 }
 
 /** The chart of accounts with balances (archived accounts too, when asked). */
-export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean; journals?: boolean }; demo: boolean } & ChartRules> {
+export async function getChart(archived = false): Promise<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; pays_bills?: boolean; banking?: boolean; revalue?: boolean; journals?: boolean }; demo: boolean } & ChartRules> {
   await connection();
   if (isDemoMode()) return { data: [], kinds: {}, can: { manage: false }, demo: true };
   return { ...(await withApi((ctx) => ledgerly.chart(archived, ctx))), demo: false };
@@ -1267,12 +1268,16 @@ export async function getDonorReport(id: string, q: { from?: string; to?: string
   }
 }
 
-/** Expense and asset accounts a supplier's bills may default to, and the main accounts above them the list leaves out. */
-export async function getCostAccounts(): Promise<{ accounts: AccountLine[]; above: AccountLine[] }> {
+/**
+ * The accounts a supplier's bills may default to (expenses, cost of goods sold, inventory, fixed assets and
+ * prepayments), and the main accounts above them the list leaves out. `keep` is the one the supplier has now: an
+ * account chosen before the list was shortened, or archived since, stays listed.
+ */
+export async function getCostAccounts(keep?: string | null): Promise<{ accounts: AccountLine[]; above: AccountLine[] }> {
   await connection();
   if (isDemoMode()) return { accounts: [], above: [] };
   const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
-  const accounts = data.filter((a) => a.is_active && (a.type === "expense" || a.type === "asset")).map(accountLine);
+  const accounts = data.filter((a) => a.id === keep || (a.is_active && isBillAccount(a))).map(accountLine);
   return { accounts, above: ancestorsOf(accounts, data) };
 }
 
@@ -1572,7 +1577,10 @@ export interface PayOptions {
   bills: Bill[];
   /** 141: the credits held with the supplier (supplier credits, advances, credits by journal) and all that is owed, journals' amounts too. */
   openItems?: PartyOpenItems | null;
-  accounts: (AccountLine & { currency: string | null })[];
+  /** The bank, wallet and cash accounts first, then (bank: false) the others an owner or admin marked as able to pay bills (152). */
+  accounts: (AccountLine & { currency: string | null; bank: boolean })[];
+  /** The main accounts above the listed ones that the list leaves out. */
+  above?: AccountLine[];
   currencies: string[];
   baseCurrency: string;
   advice: WithholdingAdvice | null;
@@ -1588,6 +1596,7 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
   return withApi(async (ctx) => {
     const [suppliers, accounts, currencies] = await Promise.all([ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.currencies(ctx)]);
     const supplier = suppliers.data.find((s) => s.id === supplierId) ?? null;
+    const paying = payingAccounts(accounts.data);
     const [bills, advice, openItems] = supplier
       ? await Promise.all([everyPage((cursor) => ledgerly.openBills(supplier.id, ctx, cursor)), ledgerly.withholdingAdvice(supplier.id, ctx), partyOpenItems("supplier", supplier.id, ctx)])
       : [[] as Bill[], null, null];
@@ -1596,9 +1605,8 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
       supplier: supplier ? { id: supplier.id, name: supplier.name, currency: supplier.currency, tax_id: supplier.tax_id } : null,
       bills,
       openItems,
-      accounts: accounts.data
-        .filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
+      accounts: paying.map((a) => ({ ...accountLine(a), currency: a.currency, bank: isMoneyAccount(a) })),
+      above: ancestorsOf(paying, accounts.data),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
@@ -1618,6 +1626,15 @@ export async function getMoneyAccounts(currency: string): Promise<(AccountLine &
   return data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "") && [currency, base].includes(a.currency ?? base))
     .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency ?? base, base, subtype: a.subtype ?? "", parent_id: a.parent_id ?? null }))
     .sort((x, y) => Number(y.currency === currency) - Number(x.currency === currency));
+}
+
+/** Where a pay run is paid from, in one currency: the money accounts, then the others marked as able to pay bills (152). */
+export async function getPayingAccounts(currency: string): Promise<{ accounts: (AccountLine & { subtype?: string; bank: boolean })[]; above: AccountLine[] }> {
+  await connection();
+  if (isDemoMode()) return { accounts: [], above: [] };
+  const [{ data }, currencies] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]));
+  const paying = payingAccounts(data).filter((a) => (a.currency ?? currencies.base_currency) === currency);
+  return { accounts: paying.map((a) => ({ ...accountLine(a), subtype: a.subtype ?? undefined, bank: isMoneyAccount(a) })), above: ancestorsOf(paying, data) };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
