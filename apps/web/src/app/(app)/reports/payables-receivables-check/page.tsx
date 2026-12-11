@@ -78,7 +78,7 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                           {a.contacts.map((c) => (
                             <tr key={c.contact_id}>
                               <td><Link href={`${s.party}/${encodeURIComponent(c.contact_id)}/statement`} className="font-semibold hover:underline">{c.name || "No name"}</Link></td>
-                              <td className="num text-right">{c.ledger === "0.00" ? "—" : <DrillAmount value={c.ledger} href={ledgerHref({ id: a.account_id, contact: c.contact_id, to: r.as_of, back })} />}</td>
+                              <td className="num text-right">{c.ledger === "0.00" ? "â€”" : <DrillAmount value={c.ledger} href={ledgerHref({ id: a.account_id, contact: c.contact_id, to: r.as_of, back })} />}</td>
                               <td className="num text-right">{money(c.open_items)}</td>
                               <td className="num text-right font-semibold">{formatAmount(c.difference)}</td>
                             </tr>
@@ -103,8 +103,8 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                               <td><Link href={`/journal/${encodeURIComponent(l.entry_id)}`} className="font-semibold hover:underline">{l.journal_no}</Link></td>
                               <td>{typeLabel(l.source_type)}</td>
                               <td>{l.memo ?? ""}</td>
-                              <td className="num text-right">{l.debit === "0.00" ? "—" : <DrillAmount value={l.debit} what="the transaction of" href={`/journal/${encodeURIComponent(l.entry_id)}`} />}</td>
-                              <td className="num text-right">{l.credit === "0.00" ? "—" : <DrillAmount value={l.credit} what="the transaction of" href={`/journal/${encodeURIComponent(l.entry_id)}`} />}</td>
+                              <td className="num text-right">{l.debit === "0.00" ? "â€”" : <DrillAmount value={l.debit} what="the transaction of" href={`/journal/${encodeURIComponent(l.entry_id)}`} />}</td>
+                              <td className="num text-right">{l.credit === "0.00" ? "â€”" : <DrillAmount value={l.credit} what="the transaction of" href={`/journal/${encodeURIComponent(l.entry_id)}`} />}</td>
                             </tr>
                           ))}
                         </tbody>

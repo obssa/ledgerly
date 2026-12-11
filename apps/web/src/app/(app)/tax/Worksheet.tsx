@@ -46,7 +46,7 @@ function Documents({ rows, caption, base, id, only }: { rows: TaxDocumentRow[]; 
   return (
     <table className="tbl" id={id}>
       <caption className="px-3 pt-2 text-left text-[14px] font-bold">{caption}
-        {only && <Link href={only.clear} className="ml-2 inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] font-semibold hover:bg-surface print:hidden" aria-label={`Rate: ${only.name}. Show every document`}>Rate: {only.name} <span aria-hidden="true">×</span></Link>}
+        {only && <Link href={only.clear} className="ml-2 inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] font-semibold hover:bg-surface print:hidden" aria-label={`Rate: ${only.name}. Show every document`}>Rate: {only.name} <span aria-hidden="true">Ã—</span></Link>}
       </caption>
       <thead><tr>
         <th scope="col">Date</th><th scope="col">Document</th>{refs && <th scope="col">Reference</th>}<th scope="col">Customer or supplier</th><th scope="col">TIN</th>

@@ -94,7 +94,7 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
             {detail && (
               <div id="documents" className="mt-4 overflow-x-auto border-t border-line pt-3 print:hidden">
                 <h2 className="px-3 text-[14px] font-bold">Documents behind {detailOf?.label ?? "the row"}
-                  <Link href={`/reports/${side}?${new URLSearchParams({ ...here, group } as Record<string, string>)}`} className="ml-2 inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[12px] font-semibold" aria-label="Close the list of documents">Close <span aria-hidden="true">×</span></Link>
+                  <Link href={`/reports/${side}?${new URLSearchParams({ ...here, group } as Record<string, string>)}`} className="ml-2 inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[12px] font-semibold" aria-label="Close the list of documents">Close <span aria-hidden="true">Ã—</span></Link>
                 </h2>
                 <table className="tbl">
                   <thead><tr><th scope="col">Date</th><th scope="col">Document</th><th scope="col">{party}</th><th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">Tax</th></tr></thead>
@@ -104,7 +104,7 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
                       <tr key={d.id}>
                         <td className="num"><Dt v={d.date} /></td>
                         <td>{typeLabel(d.type)} {d.number ?? ""}</td>
-                        <td>{d.contact ?? "—"}</td>
+                        <td>{d.contact ?? "â€”"}</td>
                         <td className="num text-right"><DrillAmount value={d.amount} href={sourceHref({ type: d.type, id: d.id })} what="the transaction of" /></td>
                         <td className="num text-right">{formatAmount(d.tax)}</td>
                       </tr>
