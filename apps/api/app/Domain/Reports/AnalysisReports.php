@@ -58,18 +58,7 @@ final class AnalysisReports
      */
     public function documents(string $companyId, string $side, string $group, string $from, string $to, array $dims = []): array
     {
-        $types = $side === 'sales' ? ['invoice' => 1, 'sales_receipt' => 1, 'credit_note' => -1] : ['bill' => 1, 'expense' => 1, 'vendor_credit' => -1];
-        $sign = 'CASE d.type ' . implode(' ', array_map(fn ($t, $s) => "WHEN '{$t}' THEN {$s}", array_keys($types), $types)) . ' END';   // fixed names, not input
-        $query = DB::table('document_lines as dl')
-            ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'dl.company_id')->on('d.id', '=', 'dl.document_id'))
-            ->where('dl.company_id', $companyId)->whereIn('d.type', array_keys($types))->whereIn('d.status', self::POSTED)
-            ->whereBetween('d.issue_date', [$from, $to]);
-        // The filter by class or location: each line's own, else its document's (fixed columns, bound ids).
-        foreach (DimensionFilter::COLUMNS as $column) {
-            if (isset($dims[$column])) {
-                $query->whereRaw("coalesce(dl.{$column}, d.{$column}) = ?::uuid", [$dims[$column]]);
-            }
-        }
+        [$query, $sign] = $this->lines($companyId, $side, $from, $to, $dims);
         [$key, $label] = match ($group) {
             'contact' => ['c.id', 'c.name'],
             'item' => ['i.id', 'i.name'],
@@ -100,6 +89,68 @@ final class AnalysisReports
         }
 
         return ['rows' => $out, 'totals' => $totals];
+    }
+
+    /**
+     * The posted lines of a side in a period, with the class or location filter, and the sign of each document's type:
+     * what every grouping of the report adds up, and what the documents behind one of its rows are read from.
+     *
+     * @param array<string, string> $dims
+     * @return array{0: \Illuminate\Database\Query\Builder, 1: string}
+     */
+    private function lines(string $companyId, string $side, string $from, string $to, array $dims): array
+    {
+        $types = $side === 'sales' ? ['invoice' => 1, 'sales_receipt' => 1, 'credit_note' => -1] : ['bill' => 1, 'expense' => 1, 'vendor_credit' => -1];
+        $sign = 'CASE d.type ' . implode(' ', array_map(fn ($t, $s) => "WHEN '{$t}' THEN {$s}", array_keys($types), $types)) . ' END';   // fixed names, not input
+        $query = DB::table('document_lines as dl')
+            ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'dl.company_id')->on('d.id', '=', 'dl.document_id'))
+            ->where('dl.company_id', $companyId)->whereIn('d.type', array_keys($types))->whereIn('d.status', self::POSTED)
+            ->whereBetween('d.issue_date', [$from, $to]);
+        // The filter by class or location: each line's own, else its document's (fixed columns, bound ids).
+        foreach (DimensionFilter::COLUMNS as $column) {
+            if (isset($dims[$column])) {
+                $query->whereRaw("coalesce(dl.{$column}, d.{$column}) = ?::uuid", [$dims[$column]]);
+            }
+        }
+
+        return [$query, $sign];
+    }
+
+    /**
+     * The documents behind one row of the report (an amount there opens them): the same lines, narrowed to the row (a
+     * customer or supplier, an item or the lines with none, a salesperson or the documents with none, a month), added
+     * up per document. Their total is the row's amount, worked out from the same lines even when the list is cut short.
+     * `$key` is checked by the caller: an id of this company, null for "none", or a month as [first day, last day].
+     *
+     * @param array<string, string> $dims
+     * @param string|array{0: string, 1: string}|null $key
+     * @return array{documents: list<array<string, mixed>>, amount: string, tax: string, count: int}
+     */
+    public function rowDocuments(string $companyId, string $side, string $group, string $from, string $to, array $dims, string|array|null $key): array
+    {
+        [$query, $sign] = $this->lines($companyId, $side, $from, $to, $dims);
+        if ($group === 'contact') {
+            $query->join('contacts as c', 'c.id', '=', 'd.contact_id')->where('d.contact_id', $key);
+        } else {
+            $query->leftJoin('contacts as c', 'c.id', '=', 'd.contact_id');
+            if ($group === 'month' && is_array($key)) {
+                $query->whereBetween('d.issue_date', $key);
+            } else {
+                $column = $group === 'item' ? 'dl.item_id' : 'd.salesperson_id';
+                $key === null ? $query->whereNull($column) : $query->where($column, $key);
+            }
+        }
+        $amount = "sum(({$sign}) * round(dl.line_subtotal * d.fx_rate, 2))";   // fixed text, as the report's own sums
+        $tax = "sum(({$sign}) * round(dl.line_tax * d.fx_rate, 2))";
+        $total = (clone $query)->selectRaw("coalesce({$amount}, 0)::numeric(20,2)::text AS amount, coalesce({$tax}, 0)::numeric(20,2)::text AS tax, count(DISTINCT d.id) AS documents")->first();
+        $documents = $query->groupBy('d.id', 'd.type', 'd.number', 'd.issue_date', 'c.name')->orderBy('d.issue_date')->orderBy('d.number')->orderBy('d.id')
+            ->select('d.id', 'd.type', 'd.number', 'd.issue_date', 'c.name as contact')
+            ->selectRaw("{$amount}::numeric(20,2)::text AS amount, {$tax}::numeric(20,2)::text AS tax")
+            ->limit(2000)->get();
+
+        return ['documents' => $documents->map(fn ($d) => ['id' => $d->id, 'type' => $d->type, 'number' => $d->number, 'date' => substr((string) $d->issue_date, 0, 10),
+            'contact' => $d->contact, 'amount' => $d->amount, 'tax' => $d->tax])->values()->all(),
+            'amount' => (string) $total->amount, 'tax' => (string) $total->tax, 'count' => (int) $total->documents];
     }
 
     /** @param list<array<string, mixed>> $rows @param list<string> $columns @return array<string, string> */

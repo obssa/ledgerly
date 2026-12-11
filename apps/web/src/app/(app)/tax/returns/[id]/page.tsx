@@ -11,8 +11,9 @@ import { Worksheet } from "../../Worksheet";
 export const metadata = { title: "Tax return" };
 
 /** Module 7: a filed return with its figures as filed, and its settlement. */
-export default async function TaxReturnPage({ params }: PageProps<"/tax/returns/[id]">) {
+export default async function TaxReturnPage({ params, searchParams }: PageProps<"/tax/returns/[id]">) {
   const { id } = await params;
+  const q = await searchParams;
   const [r, banks] = await Promise.all([getTaxReturn(id), getBankAccounts()]);
   if (!r) notFound();
   const label = returnTitle(r.kind);
@@ -37,7 +38,7 @@ export default async function TaxReturnPage({ params }: PageProps<"/tax/returns/
           <SettleReturn id={r.id} periodEnd={r.period_end} due={r.due ?? r.net} banks={banks.data.filter((b) => b.is_active && b.kind !== "undeposited_funds")} />
         </Card>
       )}
-      {r.figures && <Worksheet sheet={r.figures} />}
+      {r.figures && <Worksheet sheet={r.figures} drill={{ here: `/tax/returns/${encodeURIComponent(r.id)}`, side: typeof q.side === "string" ? q.side : undefined, rate: typeof q.rate === "string" ? q.rate : undefined }} />}
     </>
   );
 }

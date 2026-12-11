@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, ageRows, bucketLabel, groupAgeRows, pickPeriods, sumOf } from "./ageing";
+import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeOnly, pickPeriods, sumOf } from "./ageing";
 import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, statementRow } from "./ledgerColumns";
 import type { ArAgeing } from "./api";
@@ -86,5 +86,35 @@ describe("the ledger and statement columns", () => {
       type: "bill", journal_no: "BILL-1", foreign_amount: "-10.00", currency: "USD" };
     expect(statementRow(line, 0, true)).toMatchObject({ charge: "500.00", payment: "0.00", foreign_amount: "10.00", number: "BILL-1", entry: "BILL-1" });
     expect(statementRow({ ...line, debit: "500.00", credit: "0.00", foreign_amount: "10.00", type: "invoice" }, 0, false)).toMatchObject({ charge: "500.00", foreign_amount: "10.00" });
+  });
+});
+
+describe("the detail an amount of the summary opens", () => {
+  const C1 = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  it("reads the party and the column from the address, and nothing else", () => {
+    expect(pickAgeOnly({ contact_id: C1, age: "over_90" }, ageing.buckets)).toEqual({ contactId: C1, age: "over_90" });
+    expect(pickAgeOnly({ contact_id: C1, age: "not_applied" }, ageing.buckets)).toEqual({ contactId: C1, age: "not_applied" });
+    expect(pickAgeOnly({ contact_id: "c1' or 1=1", age: "days_999" }, ageing.buckets)).toEqual({});
+  });
+  it("one party's period: its open items of that period, ending in the amount on the summary", () => {
+    const a = filterAgeing(ageing, { contactId: "c1", age: "days_1_30" });
+    expect(a.documents?.map((d) => d.id)).toEqual(["d1"]);
+    expect(a.not_applied).toEqual([]);
+    expect([a.totals.days_1_30, a.totals.not_applied, a.totals.total]).toEqual(["1000.00", "0.00", ageing.rows[0].days_1_30]);
+  });
+  it("one party's total: everything of theirs, ending in their total on the summary", () => {
+    const a = filterAgeing(ageing, { contactId: "c2" });
+    expect(a.rows.map((r) => r.contact_id)).toEqual(["c2"]);
+    expect(a.documents?.map((d) => d.id)).toEqual(["d2"]);
+    expect([a.totals.over_90, a.totals.other, a.totals.total]).toEqual(["460.00", "25.00", ageing.rows[1].total]);
+  });
+  it("credits not applied are their own column", () => {
+    const a = filterAgeing(ageing, { contactId: "c1", age: "not_applied" });
+    expect(a.documents).toEqual([]);
+    expect(a.not_applied?.map((c) => c.id)).toEqual(["p1"]);
+    expect(a.totals.total).toBe("-300.00");
+  });
+  it("with nothing to narrow to it is the ageing as it was", () => {
+    expect(filterAgeing(ageing, {})).toBe(ageing);
   });
 });

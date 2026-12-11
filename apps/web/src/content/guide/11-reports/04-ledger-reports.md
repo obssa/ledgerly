@@ -13,6 +13,31 @@ credit note, expense, payment, refund or deposit. A line with no page of its own
 transfer, opens its journal entry. The same holds on customer and supplier statements, the bank register and a
 reconciliation.
 
+## An amount opens the lines behind it
+
+On a report, click an amount to see what it is made of. The page that opens covers the same period and the same
+filters, and ends in the amount you clicked. Click **‹ Back to …** at the top to return to the report as you left it.
+
+| On | An amount opens |
+| --- | --- |
+| Profit and loss, balance sheet, trial balance, changes in equity, cash flow, budget vs actuals, profit by tag, by location, class or project, the custom report, a project | The general ledger for that account (or accounts) and period. |
+| AR and AP ageing summary | The ageing detail for that customer or supplier, and for that ageing period. |
+| Sales and purchases analysis | The documents behind the row, listed under the report. |
+| VAT and turnover tax worksheet, **By rate** | The documents at that rate, each with its amount at the rate. |
+| Inventory valuation, stock ageing, stock movement (opening value) | The bin card of the item in its warehouse. |
+| Payables and receivables check | The general ledger for the account and the customer or supplier. |
+| A line of a ledger, journal, statement, list or bank register | The transaction itself. |
+
+In the general ledger, the filters that the report set are shown as chips above the list, for example
+**Without year-end closing entries** or **Name: Selam Trading**. Click the **×** on a chip to take that filter away.
+The **Change in the period** row under each account is the figure a profit and loss amount opens; the balance at the
+end is the figure a balance sheet or trial balance amount opens. The ledger shows it as a debit or a credit, so
+income, liabilities and equity appear as credits.
+
+A few figures stay plain because no one list of lines adds up to them: totals and subtotals that only add up the rows
+above, the cash basis profit and loss, percentages and budget figures, average costs, the cash forecast, and worked-out
+lines such as net profit on the cash flow statement.
+
 ## Trial balance
 
 Every account with its debit or credit balance at a date. The debits and credits must be equal.

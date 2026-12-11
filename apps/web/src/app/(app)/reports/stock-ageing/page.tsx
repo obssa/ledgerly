@@ -7,6 +7,9 @@ import { AsOfFilter } from "@/components/DateRangeFilter";
 import { getReportAsOf, getStockAgeing, getWarehouses } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { STOCK_BANDS } from "@/lib/reports";
+import { DrillAmount } from "@/components/DrillAmount";
+import { binCardHref, oneWarehouse } from "@/lib/reportDrills";
+import { asOfQuery } from "@/lib/periodParams";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 
 export const metadata = { title: "Stock ageing" };
@@ -20,6 +23,10 @@ export default async function StockAgeingPage({ searchParams }: PageProps<"/repo
   const asOf = at.asOf;
   const warehouseId = uuid(q.warehouse_id);
   const [r, warehouses] = await Promise.all([getStockAgeing({ as_of: asOf, warehouse_id: warehouseId }), getWarehouses()]);
+
+  // A value opens the item's bin card when the report is of one warehouse (the one chosen, or the only one).
+  const drillWarehouse = oneWarehouse(warehouseId, warehouses);
+  const back = `/reports/stock-ageing?${new URLSearchParams({ ...asOfQuery(at.picked), ...(warehouseId ? { warehouse_id: warehouseId } : {}) })}`;
 
   return (
     <>
@@ -57,7 +64,7 @@ export default async function StockAgeingPage({ searchParams }: PageProps<"/repo
                           <td><Link href={`/products/${encodeURIComponent(x.item.id)}`} className="font-semibold hover:underline">{x.item.name}</Link>
                             {x.item.sku && <span className="block text-[11px] text-muted">{x.item.sku}</span>}</td>
                           <td className="num text-right">{formatAmount(x.quantity)} {x.item.unit}</td>
-                          <td className="num text-right font-semibold">{formatAmount(x.value)}</td>
+                          <td className="num text-right font-semibold"><DrillAmount value={x.value} href={binCardHref(x.item.id, drillWarehouse, { to: asOf }, back)} /></td>
                           <td className="num"><Dt v={x.last_sold_on} /></td>
                           <td className="num"><Dt v={x.last_received_on} /></td>
                           <td className="num text-right">{x.days_since_sale ?? "—"}</td>

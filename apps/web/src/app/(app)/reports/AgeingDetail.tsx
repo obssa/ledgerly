@@ -11,7 +11,7 @@ import { AsOfFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import {
-  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, groupAgeRows, pickAgeGroup, pickPeriods, sumOf,
+  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeGroup, pickAgeOnly, pickPeriods, sumOf,
   type AgeColumn, type AgeRow,
 } from "@/lib/ageing";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
@@ -23,6 +23,9 @@ import { typeLabel } from "@/lib/transactionColumns";
 import { ExportLink } from "./ReportsNav";
 import { DimensionFilter } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { BackToReport, DrillAmount } from "@/components/DrillAmount";
+import { safeBack } from "@/lib/drill";
+import { ageingDetailHref } from "@/lib/reportDrills";
 
 type Query = Record<string, string | string[] | undefined>;
 const KIND = {
@@ -60,7 +63,12 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   // The Filter: the open invoices (or bills) of one class or location.
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
-  const [ageing, ...others] = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => (kind === "bill" ? getApAgeing : getArAgeing)(d, periods, dims)));
+  const [whole, ...others] = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => (kind === "bill" ? getApAgeing : getArAgeing)(d, periods, dims)));
+  // An amount of the summary opens the detail of its customer or supplier, and of its column: the detail narrowed to them.
+  const only = detail && whole ? pickAgeOnly(q, whole.buckets) : {};
+  const ageing = whole ? filterAgeing(whole, only) : whole;
+  const back = safeBack(q.back);
+  const onlyName = only.contactId ? whole?.rows.find((r) => r.contact_id === only.contactId)?.name ?? k.partyWord : null;
   // The summary compared: the total each customer (or supplier) owes at each date.
   const lines = !detail && cmp.dates.length && ageing && others.every(Boolean)
     ? measureLines([ageing, ...others] as NonNullable<typeof ageing>[], (x) => x.rows, (row) => row.contact_id, (row) => row.total, (row) => row.name,
@@ -73,9 +81,12 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   const keep: Record<string, string | undefined> = {
     as_of: at.asOf, range: at.picked.preset, view: detail ? "detail" : undefined,
     interval: periods.interval !== 30 ? String(periods.interval) : undefined, periods: periods.periods !== 4 ? String(periods.periods) : undefined,
-    ...(detail ? { group: group !== "age" ? group : undefined, cols: custom ? cols.join(",") : undefined } : compareQuery(cmp.slots, diff)),
+    ...(detail ? { group: group !== "age" ? group : undefined, cols: custom ? cols.join(",") : undefined, contact_id: only.contactId, age: only.age, back: back ?? undefined } : compareQuery(cmp.slots, diff)),
     ...dims,
   };
+  // The summary as it stands: where an amount's detail leads back to.
+  const summaryHere = `${k.path}?${new URLSearchParams(Object.entries({ as_of: at.asOf, range: "custom", interval: keep.interval, periods: keep.periods, ...compareQuery(cmp.slots, diff), ...dims }).filter(([, v]) => v) as [string, string][])}`;
+  const drill = (contactId: string, column: string, date: string = asOf) => ageingDetailHref(k.path, { asOf: date, ...periods, dims }, contactId, column, summaryHere);
   const href = (extra: Record<string, string | undefined>) =>
     `${k.path}?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
   const title = `${k.title} ${detail ? "detail" : "summary"}`;
@@ -89,8 +100,9 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
         <Card><p className="text-sm text-muted">Not available in the demo.</p></Card>
       ) : (
         <>
+          {detail && <BackToReport back={back} />}
           <Segmented label="View" items={[
-            { key: "summary", href: href({ view: undefined, cols: undefined, group: undefined }), label: "Summary", active: !detail },
+            { key: "summary", href: href({ view: undefined, cols: undefined, group: undefined, contact_id: undefined, age: undefined, back: undefined }), label: "Summary", active: !detail },
             { key: "detail", href: href({ view: "detail" }), label: "Detail", active: detail },
           ]} />
           <AsOfFilter picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS, ...DIM_FIELDS]} label="Days late counted at">
@@ -108,11 +120,21 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
                 <select className="field" id="group" name="group" defaultValue={group}>{AGE_GROUPS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
             </ColumnCustomizer>
           )}
+          {(only.contactId || only.age) && (
+            <ul className="mb-3 flex flex-wrap items-center gap-2 print:hidden" aria-label="Filters on this list">
+              {only.contactId && <li className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[13px]"><span>{k.partyWord}: {onlyName}</span>
+                <Link href={href({ contact_id: undefined })} className="font-bold text-muted hover:text-ink" aria-label={`Remove the filter: ${k.partyWord}: ${onlyName}`} title="Remove this filter">×</Link></li>}
+              {only.age && <li className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[13px]"><span>Only: {columnWord(only.age)}</span>
+                <Link href={href({ age: undefined })} className="font-bold text-muted hover:text-ink" aria-label={`Remove the filter: ${columnWord(only.age)}`} title="Remove this filter">×</Link></li>}
+            </ul>
+          )}
           <ReportHeader title={title} period={asOfLabel(at.asOf, at.ctx)}
-            filters={[periodsNote, detail ? `Grouped by ${group === "age" ? "ageing period" : k.partyWord.toLowerCase()}` : null, lines ? (kind === "bill" ? "What we owe" : "What each owes") : null, comparedWith, ...dimLabels]} />
+            filters={[only.contactId ? `${k.partyWord}: ${onlyName}` : null, only.age ? `Only: ${columnWord(only.age)}` : null, periodsNote, detail ? `Grouped by ${group === "age" ? "ageing period" : k.partyWord.toLowerCase()}` : null, lines ? (kind === "bill" ? "What we owe" : "What each owes") : null, comparedWith, ...dimLabels]} />
           {detail ? <Detail kind={kind} rows={rows} cols={cols} group={group} ageing={ageing} />
-            : lines ? <Card className="!p-2" label={`${k.short} ageing compared`}><CompareTable first={k.partyWord} lines={lines} headers={headers} diff={diff} /></Card>
-            : <Summary kind={kind} ageing={ageing} />}
+            : lines ? <Card className="!p-2" label={`${k.short} ageing compared`}><CompareTable first={k.partyWord} lines={lines} headers={headers} diff={diff}
+              // What a customer (or supplier) owed at each date: their detail at that date.
+              href={(l, i) => drill(l.key, "total", i === 0 ? asOf : cmp.dates[i - 1]?.asOf ?? asOf)} /></Card>
+            : <Summary kind={kind} ageing={ageing} drill={drill} />}
           <ReportFooter basis={null} currency={ageing.currency ?? undefined} />
           <p className="mt-3 text-[13px] text-muted">Amounts in the company&apos;s currency, {k.note}</p>
         </>
@@ -121,7 +143,12 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   );
 }
 
-function Summary({ kind, ageing }: { kind: "invoice" | "bill"; ageing: NonNullable<Awaited<ReturnType<typeof getArAgeing>>> }) {
+/** A column of the ageing, in words. */
+const columnWord = (key: string) => (key === "not_applied" ? NOT_APPLIED : key === "other" ? OTHER_MOVEMENT : bucketLabel(key));
+
+function Summary({ kind, ageing, drill }: { kind: "invoice" | "bill"; ageing: NonNullable<Awaited<ReturnType<typeof getArAgeing>>>;
+  /** Where an amount leads: the detail of that customer or supplier, narrowed to the column (the row's total: to them alone). */
+  drill: (contactId: string, column: string) => string }) {
   const k = KIND[kind];
   const buckets = ageing.buckets ?? DEFAULT_BUCKETS;
   // Other ledger movement only when some party has any.
@@ -141,7 +168,7 @@ function Summary({ kind, ageing }: { kind: "invoice" | "bill"; ageing: NonNullab
                 <td className="font-semibold"><Link href={`${k.party}/${encodeURIComponent(r.contact_id)}/statement`} className="hover:underline">{r.name}</Link></td>
                 {columns.map(([c]) => (
                   <td key={c} className={`num text-right ${c === "total" ? "font-semibold" : ""} ${c === last && r[c] !== "0.00" ? "text-bad" : ""}`}>
-                    {!r[c] || r[c] === "0.00" ? "—" : formatAmount(r[c])}
+                    {!r[c] || r[c] === "0.00" ? "—" : <DrillAmount value={r[c]} href={drill(r.contact_id, c)} />}
                   </td>
                 ))}
               </tr>
@@ -193,7 +220,9 @@ function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill";
     }
     if (c === "name") return <Link href={`${k.party}/${encodeURIComponent(r.contact_id)}/statement`} className="hover:underline">{String(v)}</Link>;
     if (c === "days_past_due") return <span className={Number(v) > 90 ? "font-semibold text-bad" : ""}>{String(v)}</span>;
-    if (MONEY.has(c)) return formatAmount(String(v));
+    // An item's amount opens the item, as its number does.
+    if (MONEY.has(c)) return <DrillAmount value={String(v)} what="the transaction of"
+      href={sourceHref({ type: r.type, id: r.type === "journal" ? null : r.id }, r.entry_id) ?? `${k.doc}/${encodeURIComponent(r.id)}`} />;
     return String(v);
   };
 

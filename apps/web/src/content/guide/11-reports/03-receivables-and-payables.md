@@ -19,6 +19,9 @@ Each customer is one row. The columns are the ageing periods: **Current** (not y
 **31–60 days**, **61–90 days** and **Over 90 days** late. **Not applied** is the credit notes and payments the
 customer has not yet applied to an invoice. **Owes** is their balance.
 
+Click an amount to open the detail for that customer and that period: the invoices listed add up to the amount you
+clicked. Click a customer's **Owes** to see everything behind their balance.
+
 A journal line on Accounts receivable for a customer counts as well: one that raises what they owe is aged by its due
 date (the journal's date when it has none) with the invoices, and one that lowers it is in **Not applied**. In the
 detail it is type **Journal**, with its journal number.

@@ -76,9 +76,48 @@ final class AnalysisReportController extends Controller
         $groups = $side === 'sales' ? AnalysisReports::GROUPS : array_values(array_diff(AnalysisReports::GROUPS, ['salesperson']));
         $group = $request->validate(['group' => ['nullable', Rule::in($groups)]])['group'] ?? 'contact';
         [$from, $to] = $this->period($request);
+        $dims = \App\Domain\Reports\DimensionFilter::from($request);
+        // The documents behind one row, when a row is asked for (its amount was clicked): checked before anything is read.
+        $detail = $request->filled('row')
+            ? ['detail' => ['row' => (string) $request->query('row'), ...$this->reports->rowDocuments($this->current->id(), $side, $group, $from, $to, $dims, $this->row($request, $group))]]
+            : [];
 
         return response()->json(['side' => $side, 'group' => $group, 'from' => $from, 'to' => $to, 'currency' => $this->current->get()->base_currency,
-            ...$this->reports->documents($this->current->id(), $side, $group, $from, $to, \App\Domain\Reports\DimensionFilter::from($request))]);
+            ...$this->reports->documents($this->current->id(), $side, $group, $from, $to, $dims), ...$detail]);
+    }
+
+    /**
+     * The row whose documents are asked for, by the key the report gave it: a customer, supplier or item of this
+     * company (loaded through the company), a salesperson of one of its documents, "none" for the lines with no item
+     * or the documents with no salesperson, or a month (YYYY-MM, turned into its first and last day here).
+     *
+     * @return string|array{0: string, 1: string}|null
+     */
+    private function row(Request $request, string $group): string|array|null
+    {
+        $row = (string) $request->validate(['row' => ['required', 'string', 'max:36', 'regex:/^(none|\d{4}-(0[1-9]|1[0-2])|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/']])['row'];
+        $refuse = fn () => throw ValidationException::withMessages(['row' => ['No such row on this report.']]);
+        if ($group === 'month') {
+            if (strlen($row) !== 7) {
+                $refuse();
+            }
+            $first = new \DateTimeImmutable($row . '-01');
+
+            return [$first->format('Y-m-d'), $first->modify('last day of this month')->format('Y-m-d')];
+        }
+        if ($row === 'none') {
+            return $group === 'contact' ? $refuse() : null;
+        }
+        if (strlen($row) !== 36) {
+            $refuse();
+        }
+        $own = match ($group) {
+            'contact' => \App\Domain\Sales\Models\Contact::query()->whereKey($row)->exists(),
+            'item' => \App\Domain\Inventory\Models\Item::query()->whereKey($row)->exists(),
+            default => DB::table('documents')->where(['company_id' => $this->current->id(), 'salesperson_id' => $row])->exists(),
+        };
+
+        return $own ? strtolower($row) : $refuse();
     }
 
     /** @return array{0: string, 1: string} the current fiscal year to today unless given; any span unless $maxDays */

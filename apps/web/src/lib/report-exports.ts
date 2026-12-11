@@ -15,7 +15,7 @@ import { trialTotals } from "./ledger";
 import { customTotalMeans } from "./reports";
 import type { PeriodContext } from "./periods";
 import { statementColumns, statementDefaults, statementRow } from "./ledgerColumns";
-import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, groupAgeRows, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
+import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeOnly, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
 import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
@@ -40,7 +40,9 @@ type Params = { cq?: Record<string, string>; periodCtx?: PeriodContext; from?: s
   /** One reconciliation report (the API loads it through the company). */
   reconciliation_id?: string;
   /** The general ledger as a drill-down narrowed it (lib/drill.ts LedgerFilters). */
-  account_code?: string; account_codes?: string; tag_id?: string; leave_out?: string; moved_cash?: string };
+  account_code?: string; account_codes?: string; tag_id?: string; leave_out?: string; moved_cash?: string;
+  /** The ageing detail narrowed to one column (with contact_id, one customer or supplier). */
+  age?: string };
 /** A report's rows; a heading or period line when the report names them itself (a statement's customer, a forecast's weeks). */
 export type Export = { title: string; rows: Cell[][]; heading?: string; period?: string;
   /** The currency of the figures when it is not the company's (a foreign bank account); null when the rows mix currencies. */
@@ -407,7 +409,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         { label: "Total", value: (x) => x.totals.total ?? "0.00" }, report === "ar-ageing" ? "Customer" : "Supplier");
       if (compared) return { title: report, rows: compared };
       const r = await owed(p.as_of);
-      if (p.view === "detail") return ageingDetail(report, r, p);
+      // The detail as an amount of the summary narrowed it: one customer or supplier, one column.
+      if (p.view === "detail") return ageingDetail(report, filterAgeing(r, pickAgeOnly({ contact_id: p.contact_id, age: p.age }, r.buckets)), p);
       return ageing(report, r);
     }
   }

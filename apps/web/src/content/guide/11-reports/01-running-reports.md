@@ -91,8 +91,11 @@ month, customer and so on (**Display columns by**) are always on the accrual bas
 
 ## Open the transactions behind a figure
 
-On the profit and loss, balance sheet and trial balance, click an amount: the general ledger opens on that account
-and period, with **‹ Back to the report** to return. On transaction reports, click a number to open the document.
+On a report, click an amount: the lines behind it open for the same period and filters, ending in the same total, with
+**‹ Back to …** at the top to return. On the financial statements this is the general ledger for the account; on an
+ageing summary, the ageing detail for the customer or supplier; on a stock report, the bin card. On transaction
+reports, click a number to open the document. See
+[An amount opens the lines behind it](guide:reports/ledger-reports).
 
 ## Export, print and save
 

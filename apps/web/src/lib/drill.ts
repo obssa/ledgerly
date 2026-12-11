@@ -15,8 +15,9 @@ export type LedgerAccountType = (typeof LEDGER_ACCOUNT_TYPES)[number];
 export const NONE = "none";
 
 export interface LedgerDrill {
-  /** One account, by its code. */
+  /** One account, by its code (or, where a report has no code, by its id). */
   code?: string;
+  id?: string;
   /** Several accounts, by their codes (a line of the cash flow statement). */
   codes?: string[];
   /** Every account of a kind (a row of the profit by location). */
@@ -42,7 +43,8 @@ export interface LedgerDrill {
  */
 export function ledgerHref(o: LedgerDrill): string {
   const q = new URLSearchParams();
-  if (o.code) q.set("account_code", o.code);
+  if (o.id) q.set("account_id", o.id);
+  else if (o.code) q.set("account_code", o.code);
   else if (o.codes?.length) q.set("account_codes", o.codes.join(","));
   if (o.accountType) q.set("account_type", o.accountType);
   q.set("range", "custom");

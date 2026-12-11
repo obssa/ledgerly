@@ -67,7 +67,8 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
               {centre.calendar.due_soon > 0 && <>{centre.calendar.due_soon} due within ten days.</>} See the filing calendar below.
             </p>
           )}
-          <Worksheet sheet={centre.sheet} />
+          <Worksheet sheet={centre.sheet} drill={{ here: `/tax?${new URLSearchParams({ ...(kind === "vat" ? {} : { kind }), ...periodQuery(period.picked) })}`,
+            side: typeof q.side === "string" ? q.side : undefined, rate: typeof q.rate === "string" ? q.rate : undefined }} />
           {(centre.sheet.filed ?? []).length > 0 ? (
             <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
               Filed: {(centre.sheet.filed ?? []).map((f) => (

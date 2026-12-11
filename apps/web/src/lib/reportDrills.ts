@@ -6,6 +6,7 @@
 
 import { ledgerHref, NONE, type LedgerAccountType, type LeaveOut } from "./drill";
 import type { Dims } from "./dims";
+import { withBack } from "./drill";
 
 type Range = { from?: string | null; to?: string | null };
 
@@ -90,4 +91,64 @@ export function budgetActualHref(code: string, periods: { start: string; end: st
 /** An account's amount on a project's page: the account's lines tagged with the project, for the page's own period. */
 export function projectAccountHref(code: string, projectId: string, range: Range, back: string): string {
   return ledgerHref({ code, ...range, dims: { project_id: projectId }, leaveOut: ["closing"], back });
+}
+
+/**
+ * An amount of the ageing summary: the detail for that customer or supplier, at the same date and with the same
+ * periods and filter; a period, Not applied or Other ledger movement narrows it to that column, the row's total to
+ * the party alone. The detail then ends in the amount that was clicked.
+ */
+export function ageingDetailHref(path: "/reports/ar-ageing" | "/reports/ap-ageing", o: { asOf: string; interval: number; periods: number; dims: Dims },
+  contactId: string, column: string, back: string): string {
+  const q = new URLSearchParams({ view: "detail", group: "name", range: "custom", as_of: o.asOf, contact_id: contactId });
+  if (column !== "total") q.set("age", column);
+  if (o.interval !== 30) q.set("interval", String(o.interval));
+  if (o.periods !== 4) q.set("periods", String(o.periods));
+  if (o.dims.class_id) q.set("class_id", o.dims.class_id);
+  if (o.dims.location_id) q.set("location_id", o.dims.location_id);
+  return withBack(`${path}?${q}`, back);
+}
+
+/**
+ * A stock value: the bin card of the item in one warehouse. A value at a date opens the card up to that date, which
+ * ends on it ("At the end of the period"); a value at the start of a period opens the card for the period, which
+ * starts from it ("Brought forward"). With no one warehouse to open (all warehouses of several), there is no link.
+ */
+export function binCardHref(itemId: string, warehouseId: string | null | undefined, range: Range, back: string): string | null {
+  if (!warehouseId || !range.to) return null;
+  const q = new URLSearchParams({ item: itemId, warehouse: warehouseId, range: "custom" });
+  if (range.from) q.set("from", range.from);
+  q.set("to", range.to);
+  return withBack(`/inventory/bin-card?${q}`, back);
+}
+
+/** The one warehouse a stock report is of: the one chosen, or the company's only one. */
+export const oneWarehouse = (chosen: string | undefined, all: { id: string }[]): string | undefined => chosen ?? (all.length === 1 ? all[0].id : undefined);
+
+/**
+ * A line of the unrealized gains: a bank or wallet opens its ledger up to the date (the balance there is the value in
+ * the books); an invoice, bill or credit opens the document, a payment not yet applied the payment.
+ */
+export function unrealizedHref(l: { kind: string; document_id: string | null; payment_id?: string | null; account_id: string }, asOf: string, back: string): string | null {
+  if (l.kind === "account") return ledgerHref({ id: l.account_id, to: asOf, back });
+  if (l.kind === "customer_credit" && l.payment_id) return `/payments/${encodeURIComponent(l.payment_id)}`;
+  if (l.kind === "supplier_advance" && l.payment_id) return `/payments-made/${encodeURIComponent(l.payment_id)}`;
+  if ((l.kind === "invoice" || l.kind === "credit_note") && l.document_id) return `/invoices/${encodeURIComponent(l.document_id)}`;
+  if ((l.kind === "bill" || l.kind === "vendor_credit") && l.document_id) return `/bills/${encodeURIComponent(l.document_id)}`;
+  return null;
+}
+
+/** A row's key on the sales or purchases analysis, as its address carries it: an id, a month (YYYY-MM), or "none". */
+export const analysisRow = (v: unknown): string | undefined =>
+  typeof v === "string" && /^(none|\d{4}-(0[1-9]|1[0-2])|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(v) ? v : undefined;
+
+/**
+ * An amount of the sales or purchases analysis: the same report, with the documents behind that row listed under it
+ * (the row's customer or supplier, item, salesperson or month; the same period and filter). The list ends in the
+ * amount that was clicked. A row of customers has no "none": every document there has a name.
+ */
+export function analysisRowHref(side: "sales" | "purchases", group: string, query: Record<string, string | undefined>, key: string | null): string | null {
+  if (key === null && (group === "contact" || group === "month")) return null;
+  const q = new URLSearchParams(Object.entries({ ...query, group, row: key ?? NONE }).filter(([, v]) => v) as [string, string][]);
+  return `/reports/${side}?${q}#documents`;
 }

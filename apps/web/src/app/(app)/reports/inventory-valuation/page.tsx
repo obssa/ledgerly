@@ -11,6 +11,9 @@ import { AsOfFilter } from "@/components/DateRangeFilter";
 import { getInventoryValuation, getReportAsOf } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { perUnit } from "@/lib/decimal";
+import { DrillAmount } from "@/components/DrillAmount";
+import { binCardHref } from "@/lib/reportDrills";
+import { asOfQuery } from "@/lib/periodParams";
 import { ExportLink } from "../ReportsNav";
 
 export const metadata = { title: "Inventory valuation" };
@@ -25,6 +28,7 @@ export default async function InventoryValuationPage({ searchParams }: PageProps
   const prefs = { calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" } as const;
   const headers = [formatDate(asOf, prefs), ...cmp.dates.map((d) => d.label)];
   const comparedWith = cmp.dates.length ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null;
+  const back = `/reports/inventory-valuation?${new URLSearchParams(asOfQuery(at.picked))}`;
   const [v, ...others] = await Promise.all([asOf, ...cmp.dates.map((d) => d.asOf)].map((d) => getInventoryValuation(d)));
   const lines = cmp.dates.length && v && others.every(Boolean)
     ? measureLines([v, ...others] as NonNullable<typeof v>[], (x) => x.rows, (row) => `${row.item_id}|${row.warehouse}`, (row) => row.value,
@@ -58,7 +62,7 @@ export default async function InventoryValuationPage({ searchParams }: PageProps
                       <td>{r.warehouse}</td>
                       <td className="num text-right">{formatAmount(r.quantity)} {r.unit}</td>
                       <td className="num text-right text-muted">{perUnit(r.value, r.quantity) === null ? "—" : formatAmount(perUnit(r.value, r.quantity)!)}</td>
-                      <td className="num text-right">{formatAmount(r.value)}</td>
+                      <td className="num text-right"><DrillAmount value={r.value} href={r.warehouse_id ? binCardHref(r.item_id, r.warehouse_id, { to: asOf }, back) : null} /></td>
                     </tr>
                   ))}
                 </tbody>

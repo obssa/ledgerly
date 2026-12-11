@@ -1,11 +1,13 @@
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
-import { exportPeriod } from "@/lib/periodParams";
+import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { rangeLabel } from "@/lib/periods";
 import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
 import { getReportPeriod, getStockMovement, getWarehouses } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { DrillAmount } from "@/components/DrillAmount";
+import { binCardHref, oneWarehouse } from "@/lib/reportDrills";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 
 export const metadata = { title: "Stock movement" };
@@ -18,6 +20,11 @@ export default async function StockMovementPage({ searchParams }: PageProps<"/re
   const period = await getReportPeriod(q);
   const warehouseId = uuid(q.warehouse_id);
   const [r, warehouses] = await Promise.all([getStockMovement({ from: period.from, to: period.to, warehouse_id: warehouseId }), getWarehouses()]);
+
+  // The value at the start opens the item's bin card for the period, which is brought forward from it: only when the
+  // report is of one warehouse (the one chosen, or the only one).
+  const drillWarehouse = oneWarehouse(warehouseId, warehouses);
+  const back = `/reports/stock-movement?${new URLSearchParams({ ...periodQuery(period.picked), ...(warehouseId ? { warehouse_id: warehouseId } : {}) })}`;
 
   return (
     <>
@@ -46,7 +53,7 @@ export default async function StockMovementPage({ searchParams }: PageProps<"/re
                     <tr key={x.item.id}>
                       <td><Link href={`/products/${encodeURIComponent(x.item.id)}`} className="font-semibold hover:underline">{x.item.name}</Link>
                         {x.item.sku && <span className="block text-[11px] text-muted">{x.item.sku}</span>}</td>
-                      <td className="num text-right">{formatAmount(x.opening_qty)}<span className="block text-[11px] text-muted">{formatAmount(x.opening_value)}</span></td>
+                      <td className="num text-right">{formatAmount(x.opening_qty)}<span className="block text-[11px] text-muted"><DrillAmount value={x.opening_value} href={binCardHref(x.item.id, drillWarehouse, { from: period.from, to: period.to }, back)} /></span></td>
                       <td className="num text-right">{formatAmount(x.in_qty)}<span className="block text-[11px] text-muted">{formatAmount(x.in_value)}</span></td>
                       <td className="num text-right">{formatAmount(x.out_qty)}<span className="block text-[11px] text-muted">{formatAmount(x.out_value)}</span></td>
                       <td className="num text-right">{formatAmount(x.sold_qty)}</td>

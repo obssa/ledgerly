@@ -80,6 +80,8 @@ account ETB 40,000.00, debits VAT receivable (input VAT) ETB 6,000.00 and credit
    - **Due to the authority**: output less input, less any credit brought forward. When input and the credit are larger,
      this reads **Credit carried forward**: the amount set against the next returns.
 4. Under **By rate**, check the **Sales** and **Purchases** tables: the taxable amount and the tax at each rate.
+   Click an amount to narrow the documents below to that rate, each with its amount at the rate and a total that
+   equals the amount you clicked. Click the **×** beside the rate to list every document again.
 5. Check **Sales documents** and **Purchase documents**: each document with its date, number, the other party's
    reference, name, TIN, taxable amount, tax and gross. A document in another currency also shows its currency and
    rate; its amounts are in birr at the document's own rate.

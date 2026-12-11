@@ -52,6 +52,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       method: q.get("method") === "direct" ? "direct" : undefined, weeks: /^\d{1,2}$/.test(q.get("weeks") ?? "") ? (q.get("weeks") as string) : undefined,
       contact_id: uuid("contact_id"), reconciliation_id: uuid("reconciliation_id"), interval: /^\d{1,3}$/.test(q.get("interval") ?? "") ? (q.get("interval") as string) : undefined,
       periods: /^\d{1,2}$/.test(q.get("periods") ?? "") ? (q.get("periods") as string) : undefined,
+      // The ageing detail narrowed to one column (lib/ageing.ts checks it against the ageing's own periods).
+      age: /^[a-z0-9_]{1,20}$/.test(q.get("age") ?? "") ? (q.get("age") as string) : undefined,
       // Budget vs actuals (119): the budget, its periods (1 to 12), one location, class or project, by month.
       budget_id: uuid("budget_id"), dimension_id: uuid("dimension_id"), months: q.get("months") === "1" ? "1" : undefined,
       // The trial balance's account codes and folded parents (lib/trialTree.ts checks each code); a ledger with sub-accounts.

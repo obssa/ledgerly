@@ -269,6 +269,15 @@ final class TaxReturns
             ->selectRaw("sum(({$sign}) * round(dl.line_subtotal * d.fx_rate, 2))::numeric(20,2)::text AS taxable")
             ->selectRaw("sum(CASE WHEN {$taxCounts} THEN ({$sign}) * round(dl.line_tax * d.fx_rate, 2) ELSE 0 END)::numeric(20,2)::text AS tax")
             ->limit(2000)->get();
+        // Each document's share of each rate (a rate's amount opens the documents behind it): the same lines, the same
+        // sums, cut by document and rate, so a rate's documents add up to the rate.
+        $byRate = [];
+        foreach ((clone $lines)->groupBy('d.id', 'r.code')->select('d.id', 'r.code')
+            ->selectRaw("sum(({$sign}) * round(dl.line_subtotal * d.fx_rate, 2))::numeric(20,2)::text AS taxable")
+            ->selectRaw("sum(CASE WHEN {$taxCounts} THEN ({$sign}) * round(dl.line_tax * d.fx_rate, 2) ELSE 0 END)::numeric(20,2)::text AS tax")
+            ->get() as $r) {
+            $byRate[$r->id][$r->code ?? 'NONE'] = ['taxable' => $r->taxable, 'tax' => $r->tax];
+        }
         $sum = fn ($rows, string $col) => $rows->reduce(fn ($t, $r) => $t->plus((string) $r->{$col}), \Brick\Math\BigDecimal::zero())->toScale(2)->__toString();
 
         return [
@@ -278,7 +287,7 @@ final class TaxReturns
             // currency and rate (the amounts are in the company's currency at the document's own rate).
             'documents' => $documents->map(fn ($d) => ['id' => $d->id, 'type' => $d->type, 'number' => $d->number, 'reference' => $d->reference, 'date' => $d->issue_date,
                 'due_date' => $d->due_date, 'currency' => $d->currency, 'exchange_rate' => (string) $d->fx_rate, 'contact' => $d->contact,
-                'tax_id' => $d->tax_id, 'taxable' => $d->taxable, 'tax' => $d->tax])->values()->all(),
+                'tax_id' => $d->tax_id, 'taxable' => $d->taxable, 'tax' => $d->tax, 'by_rate' => $byRate[$d->id] ?? []])->values()->all(),
             'taxable' => $sum($rates, 'taxable'), 'tax' => $sum($rates, 'tax'),
             'entries' => $documents->pluck('journal_entry_id')->filter()->values()->all(),
         ];

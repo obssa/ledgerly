@@ -2106,7 +2106,7 @@ export async function getSubscription(): Promise<Subscription | null> {
   if (!token || !companyId) return null;
   return subscriptionOf(token, companyId).catch(() => null);
 }
-export const getDocumentAnalysis = (side: "sales" | "purchases", q: { group: string; from: string; to: string } & Dims): Promise<DocumentAnalysis | null> =>
+export const getDocumentAnalysis = (side: "sales" | "purchases", q: { group: string; from: string; to: string; row?: string } & Dims): Promise<DocumentAnalysis | null> =>
   statement((ctx) => ledgerly.documentAnalysis(side, q, ctx));
 export const getAuditLog = (q: Record<string, string | undefined>): Promise<AuditLog | null> => statement((ctx) => ledgerly.auditLog(q, ctx));
 export const verifyAuditLog = () => statement((ctx) => ledgerly.verifyAuditLog(ctx));
