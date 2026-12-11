@@ -6,16 +6,20 @@ namespace App\Http\Controllers;
 
 use App\Domain\Sales\DeliveredGoods;
 use App\Domain\Sales\Delivering;
+use App\Domain\Sales\DeliveryNotePdf;
+use App\Domain\Sales\DeliveryNoteSetting;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Module 2: delivery notes (071). Seeing them is a sales right (invoices.view); recording or voiding one moves stock and
- * posts the cost of goods sold, so it takes inventory.deliver. A note is recorded from its sales order. Every query is
- * the company's own under row-level security; an id from another company is simply not found.
+ * posts the cost of goods sold, so it takes inventory.deliver. A note is recorded from its sales order, and only while
+ * the company uses delivery notes (153, Settings, Sales); the notes there are stay readable, printable and voidable.
+ * Every query is the company's own under row-level security; an id from another company is simply not found.
  */
 final class DeliveryNoteController extends Controller
 {
@@ -63,10 +67,13 @@ final class DeliveryNoteController extends Controller
         return response()->json($history->delivery($this->current->id(), 'delivery_notes', (string) $note['id'], (string) $note['sales_order_id']));
     }
 
-    /** 071: the goods that left (order line and quantity), on a delivery note. */
+    /** 071: the goods that left (order line and quantity), on a delivery note. Only while the company uses them (153). */
     public function deliver(Request $request, Document $document): JsonResponse
     {
         $this->authorizeCompany('inventory.deliver');
+        if (! DeliveryNoteSetting::on($this->current->get())) {
+            throw ValidationException::withMessages(['delivery_notes' => [DeliveryNoteSetting::OFF]]);
+        }
         $data = $request->validate([
             'delivered_on' => ['required', 'date_format:Y-m-d'],
             'warehouse_id' => ['nullable', 'uuid'],
@@ -90,6 +97,20 @@ final class DeliveryNoteController extends Controller
         $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's
 
         return $this->present($this->delivering->void($deliveryNote, $reason, $request->user()->getKey()));
+    }
+
+    /**
+     * 153: the note on paper, to go with the goods and come back signed: what left, no prices or cost. A void note prints
+     * too, marked VOID with its reason, so the copy kept on file matches the books. Prints whether or not the company
+     * still records new notes. Posts nothing.
+     */
+    public function pdf(string $deliveryNote, DeliveryNotePdf $pdf): \Illuminate\Http\Response
+    {
+        $this->authorizeCompany('invoices.view');
+        $note = $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's
+        $company = $this->current->get();
+
+        return $pdf->download($company, $pdf->ofNote($company, $note), (string) $note['number']);
     }
 
     /** Goods delivered not invoiced, line by line: what left and is not yet on an invoice. */

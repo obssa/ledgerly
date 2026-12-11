@@ -23,6 +23,12 @@ final class InvoicePdf
 
     public function render(Company $company, Document $invoice): string
     {
+        return self::pdf($this->html($company, $invoice));
+    }
+
+    /** A page of this layout as a PDF file (the invoice's, and the delivery note's: DeliveryNotePdf). */
+    public static function pdf(string $html): string
+    {
         $options = new Options();
         $options->setIsRemoteEnabled(false);
         $options->setIsPhpEnabled(false);
@@ -31,7 +37,7 @@ final class InvoicePdf
         $options->setDefaultFont('Helvetica');
         $options->setChroot([sys_get_temp_dir()]);   // nothing outside is ever read
         $dompdf = new Dompdf($options);
-        $dompdf->loadHtml($this->html($company, $invoice), 'UTF-8');
+        $dompdf->loadHtml($html, 'UTF-8');
         $dompdf->setPaper('A4');
         $dompdf->render();
 
@@ -51,17 +57,56 @@ final class InvoicePdf
         return \App\Domain\Tax\VatRegistration::on($company, $invoice->issue_date->format('Y-m-d')) ? 'Tax invoice' : 'Invoice';
     }
 
+    /** Every value on the page goes through this: escaped as text, never markup. */
+    public static function escape(?string $v): string
+    {
+        return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /** The accent colour of the company's invoice template (validated as #RRGGBB when saved). */
+    public static function accent(Company $company): string
+    {
+        return \App\Http\Controllers\CompanySettingsController::template($company->settings['invoice_template'] ?? [])['accent'] ?? '#111111';
+    }
+
+    /** The page's styles, in the accent colour. */
+    public static function styles(string $accent): string
+    {
+        return 'body{font-family:Helvetica,sans-serif;font-size:10.5pt;color:#111}h1{font-size:18pt;margin:0 0 4pt}.muted{color:#555}'
+            . 'table{width:100%;border-collapse:collapse;margin-top:12pt}th,td{padding:4pt 3pt;border-bottom:0.5pt solid #ccc;text-align:left}'
+            . 'th{font-size:9pt;color:#555}.n{text-align:right}.totals{width:45%;margin-left:55%}.totals td{border:none}.total td{font-weight:bold;border-top:1pt solid ' . $accent . '}'
+            . 'h1{color:' . $accent . '}thead th{border-bottom:1pt solid ' . $accent . '}.footer{margin-top:18pt;font-size:9pt;color:#555;text-align:center}';
+    }
+
+    /**
+     * Who it is from, at the top left of the page: the logo, the company's names, its TIN (and VAT registration number
+     * when $vat), its address and how to reach it.
+     */
+    public static function letterhead(Company $company, bool $vat): string
+    {
+        $e = fn (?string $v) => self::escape($v);
+        $registration = implode(' · ', array_filter([$company->tin ? 'TIN ' . $e($company->tin) : null, $vat && $company->vat_number ? 'VAT ' . $e($company->vat_number) : null]));
+        $address = implode(', ', array_filter([$company->address_line1 ?? null, $company->address_line2 ?? null, $company->city ?? null]));
+        $contactLine = implode(' · ', array_filter([$company->phone ?? null, $company->email ?? null]));
+        // 100: the logo, from the company's own row, as a data: URI (nothing is fetched); only where images can be drawn.
+        $logo = (self::$drawImages ?? extension_loaded('gd')) ? app(\App\Domain\Tenancy\CompanyLogo::class)->dataUri((string) $company->getKey()) : null;
+
+        return ($logo ? '<img src="' . $e($logo) . '" style="max-height:48pt;max-width:160pt;margin-bottom:4pt"><br>' : '')
+            . '<h1>' . $e((string) ($company->trading_name ?: $company->legal_name)) . '</h1>'
+            . ($company->trading_name ? '<div>' . $e($company->legal_name) . '</div>' : '')
+            . ($registration !== '' ? '<div>' . $registration . '</div>' : '')
+            . ($address !== '' ? '<div class="muted">' . $e($address) . '</div>' : '')
+            . ($contactLine !== '' ? '<div class="muted">' . $e($contactLine) . '</div>' : '');
+    }
+
     public function html(Company $company, Document $invoice): string
     {
         $invoice->loadMissing(['lines', 'contact:id,name,tax_id', 'einvoiceSubmissions']);
-        $e = fn (?string $v) => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $e = fn (?string $v) => self::escape($v);
         $money = fn ($v) => number_format((float) $v, 2);
         // 120: a company registered for VAT on the invoice's date issues a tax invoice, with its VAT registration number.
         $vat = \App\Domain\Tax\VatRegistration::on($company, $invoice->issue_date->format('Y-m-d'));
         $title = self::title($company, $invoice);
-        $registration = implode(' · ', array_filter([$company->tin ? 'TIN ' . $e($company->tin) : null, $vat && $company->vat_number ? 'VAT ' . $e($company->vat_number) : null]));
-        $address = implode(', ', array_filter([$company->address_line1 ?? null, $company->address_line2 ?? null, $company->city ?? null]));
-        $contactLine = implode(' · ', array_filter([$company->phone ?? null, $company->email ?? null]));
         $clearance = $invoice->einvoiceSubmissions->firstWhere('status', 'cleared')?->clearance_number;
         // 111: the custom fields set to print, each with its value.
         $printed = implode('', array_map(fn (array $f) => '<div>' . $e($f['name']) . ' ' . $e((string) $invoice->custom_fields[$f['name']]) . '</div>',
@@ -69,11 +114,8 @@ final class InvoicePdf
         // 109: the term it is on, printed beside the due date (a term turned off still reads).
         $termName = $invoice->payment_terms_id ? \App\Domain\Sales\Models\PaymentTerm::query()->whereKey($invoice->payment_terms_id)->value('name') : null;
         $original = $invoice->original_document_id ? DB::table('documents')->where(['company_id' => $company->getKey(), 'id' => $invoice->original_document_id])->value('number') : null;
-        // The company's invoice template: its accent colour (validated as #RRGGBB when saved), how to pay, a footer line.
+        // The company's invoice template: its accent colour, how to pay, a footer line.
         $template = \App\Http\Controllers\CompanySettingsController::template($company->settings['invoice_template'] ?? []);
-        $accent = $template['accent'] ?? '#111111';
-        // 100: the logo, from the company's own row, as a data: URI (nothing is fetched); only where images can be drawn.
-        $logo = (self::$drawImages ?? extension_loaded('gd')) ? app(\App\Domain\Tenancy\CompanyLogo::class)->dataUri((string) $company->getKey()) : null;
 
         $rows = '';
         foreach ($invoice->lines as $l) {
@@ -86,20 +128,8 @@ final class InvoicePdf
         // 113: the deposit taken with it, above what is still due.
         $due = (bccomp((string) $invoice->deposit_amount, '0', 2) > 0 ? '<tr><td>Deposit</td><td class="n">-' . $money($invoice->deposit_amount) . '</td></tr>' : '') . $due;
 
-        return '<!doctype html><html><head><meta charset="utf-8"><style>'
-            . 'body{font-family:Helvetica,sans-serif;font-size:10.5pt;color:#111}h1{font-size:18pt;margin:0 0 4pt}.muted{color:#555}'
-            . 'table{width:100%;border-collapse:collapse;margin-top:12pt}th,td{padding:4pt 3pt;border-bottom:0.5pt solid #ccc;text-align:left}'
-            . 'th{font-size:9pt;color:#555}.n{text-align:right}.totals{width:45%;margin-left:55%}.totals td{border:none}.total td{font-weight:bold;border-top:1pt solid ' . $accent . '}'
-            . 'h1{color:' . $accent . '}thead th{border-bottom:1pt solid ' . $accent . '}.footer{margin-top:18pt;font-size:9pt;color:#555;text-align:center}'
-            . '</style></head><body>'
-            . '<table style="margin:0"><tr><td style="border:none;vertical-align:top">'
-            . ($logo ? '<img src="' . $e($logo) . '" style="max-height:48pt;max-width:160pt;margin-bottom:4pt"><br>' : '')
-            . '<h1>' . $e((string) ($company->trading_name ?: $company->legal_name)) . '</h1>'
-            . ($company->trading_name ? '<div>' . $e($company->legal_name) . '</div>' : '')
-            . ($registration !== '' ? '<div>' . $registration . '</div>' : '')
-            . ($address !== '' ? '<div class="muted">' . $e($address) . '</div>' : '')
-            . ($contactLine !== '' ? '<div class="muted">' . $e($contactLine) . '</div>' : '')
-            . '</td><td style="border:none;vertical-align:top;text-align:right">'
+        return '<!doctype html><html><head><meta charset="utf-8"><style>' . self::styles(self::accent($company)) . '</style></head><body>'
+            . '<table style="margin:0"><tr><td style="border:none;vertical-align:top">' . self::letterhead($company, $vat) . '</td><td style="border:none;vertical-align:top;text-align:right">'
             . '<h1>' . $title . ' ' . $e($invoice->number) . '</h1>'
             . '<div>Invoice date ' . $e((string) \App\Support\DateFormat::format($invoice->issue_date, $company)) . '</div>'
             // 109: the term it is on.
