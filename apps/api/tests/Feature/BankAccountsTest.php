@@ -135,7 +135,7 @@ final class BankAccountsTest extends TestCase
         $this->assertSame(['USD', '0.00', '708.00'], [$gl[$usd]['currency'], $gl[$usd]['foreign_opening'], $gl[$usd]['foreign_closing']]);
         $this->assertSame(['1000.00', 'USD', '1000.00'], [$gl[$usd]['lines'][0]['foreign_amount'], $gl[$usd]['lines'][0]['currency'], $gl[$usd]['lines'][0]['foreign_balance']]);
         // The birr bank's side of a dollar purchase is birr: no foreign amount on it.
-        $birr = collect($gl[$this->c['bank']]['lines'])->firstWhere('entry', $buy->json('number'));
+        $birr = collect($gl[$this->c['bank']]['lines'])->firstWhere('entry', $buy->json('journal_entry.number'));
         $this->assertNull($birr['foreign_amount']);
         $this->assertNull($birr['currency']);
     }
