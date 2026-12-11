@@ -62,7 +62,8 @@ final class EditGuard
 
     /**
      * The warnings as a screen shows them before the person starts: `can_proceed` is false on closed books for
-     * anyone but an owner or admin, with `ask` saying who can.
+     * anyone but an owner or admin, with `ask` saying who can (no date in the words: `closed_until` carries it, for
+     * the screen to write the company's way).
      *
      * @param  iterable<JournalEntry>  $entries
      * @param  list<string>  $except
@@ -74,7 +75,7 @@ final class EditGuard
             $may = $warning['kind'] !== Acknowledged::CLOSED_PERIOD || (bool) $membership?->can('periods.reopen');
 
             return [...$warning, 'can_proceed' => $may,
-                ...($may ? [] : ['ask' => "The books are closed until {$warning['closed_until']}: only an owner or admin can change a transaction in a closed period. Ask an owner or admin."])];
+                ...($may ? [] : ['ask' => 'Only an owner or admin can change a transaction in a closed period. Ask an owner or admin.'])];
         }, $this->warnings($entries, $proposed, $except));
     }
 
