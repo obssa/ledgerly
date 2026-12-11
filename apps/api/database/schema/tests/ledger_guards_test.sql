@@ -9180,6 +9180,189 @@ RESET ROLE;
 DELETE FROM published_rates;
 SET ROLE ledgerly_web;
 
+-- T193: a posted expense is edited more than once (149). An expense is paid on the spot, so saved again it stays
+-- 'posted' (it used to turn 'paid', and a paid document is neither edited nor voided); an expense left 'paid' before
+-- 149 is edited too, on the same terms as a posted one: its current version saved, re-posted with another entry. A
+-- paid invoice and a paid bill are still refused, and the application role changes a posted expense no other way.
+-- One transaction, rolled back: the owner switches the state machine off for one statement to leave an expense
+-- 'paid' as before 149, which the application role can no longer do.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';   -- a customer
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  ap   constant uuid := '00000000-0000-0000-0000-000000000a22';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  ex   constant uuid := '00000000-0000-0000-0000-000000193d01';
+  iv   constant uuid := '00000000-0000-0000-0000-000000193d02';
+  bl   constant uuid := '00000000-0000-0000-0000-000000193d03';
+  e1   constant uuid := '00000000-0000-0000-0000-000000193e01';   -- the expense as first posted
+  e2   constant uuid := '00000000-0000-0000-0000-000000193e02';   -- after its first edit
+  e3   constant uuid := '00000000-0000-0000-0000-000000193e03';   -- after its second
+  ei   constant uuid := '00000000-0000-0000-0000-000000193e05';
+  eb   constant uuid := '00000000-0000-0000-0000-000000193e06';
+BEGIN
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 91931, '2027-07-02', 'ETB', 'expense'), (e2, a, 91932, '2027-07-02', 'ETB', 'expense'),
+    (e3, a, 91933, '2027-07-02', 'ETB', 'expense'),
+    (ei, a, 91935, '2027-07-02', 'ETB', 'invoice'), (eb, a, 91936, '2027-07-02', 'ETB', 'bill');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e1, 1, sal, 250, 0), (a, e1, 2, bank, 0, 250), (a, e2, 1, sal, 300, 0), (a, e2, 2, bank, 0, 300),
+    (a, e3, 1, sal, 320, 0), (a, e3, 2, bank, 0, 320),
+    (a, ei, 1, ar, 100, 0), (a, ei, 2, sal, 0, 100), (a, eb, 1, sal, 100, 0), (a, eb, 2, ap, 0, 100);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method) VALUES
+    (ex, a, 'expense', 'EXP-T193', c8, '2027-07-02', 'ETB', 250, 250, bank, 'cash');
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e1 WHERE id = ex;
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due) VALUES
+    (iv, a, 'invoice', 'INV-T193', c1, '2027-07-02', 'ETB', 100, 100), (bl, a, 'bill', 'BILL-T193', c8, '2027-07-02', 'ETB', 100, 100);
+  UPDATE documents SET status = 'posted', journal_entry_id = ei WHERE id = iv;
+  UPDATE documents SET status = 'posted', journal_entry_id = eb WHERE id = bl;
+
+  -- a, b, c: the application role changes a posted expense in no other way than the edit.
+  BEGIN
+    UPDATE documents SET notes = 'T193' WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193a: a posted expense was changed with no version saved and no new entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET total = 300, journal_entry_id = e2 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193b: a posted expense was re-posted before its version was saved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T193 first edit', app_user_id() FROM documents d WHERE d.id = ex;
+  BEGIN
+    UPDATE documents SET total = 300 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193c: a posted expense was changed and kept its entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM documents WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193c: a posted expense was deleted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- d: the first edit. Nothing is due on a total that is not nothing, and the expense is still 'posted'.
+  UPDATE documents SET total = 300, journal_entry_id = e2 WHERE id = ex;
+  IF (SELECT status FROM documents WHERE id = ex) <> 'posted' THEN
+    RAISE EXCEPTION 'FAIL T193d: an edited expense is %, not posted', (SELECT status FROM documents WHERE id = ex);
+  END IF;
+  -- e: so the second edit goes the same way, and asks for its own version (the one saved is for the entry before).
+  BEGIN
+    UPDATE documents SET total = 320, journal_entry_id = e3 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193e: a second edit went through on the first edit''s saved version';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 2, d.journal_entry_id, to_jsonb(d), 'T193 second edit', app_user_id() FROM documents d WHERE d.id = ex;
+  UPDATE documents SET total = 320, journal_entry_id = e3 WHERE id = ex;
+  IF (SELECT status || ' ' || total::text FROM documents WHERE id = ex) <> 'posted 320.00' THEN
+    RAISE EXCEPTION 'FAIL T193e: after two edits the expense is %', (SELECT status || ' ' || total::text FROM documents WHERE id = ex);
+  END IF;
+  -- f: an expense's paid states cannot be set by hand either.
+  UPDATE documents SET status = 'paid' WHERE id = ex;
+  IF (SELECT status FROM documents WHERE id = ex) <> 'posted' THEN
+    RAISE EXCEPTION 'FAIL T193f: the application role set an expense paid';
+  END IF;
+
+  -- An invoice and a bill, paid in full: the paid states follow amount_due for them as they always did.
+  UPDATE documents SET amount_due = 0 WHERE id IN (iv, bl);
+  IF (SELECT count(*) FROM documents WHERE id IN (iv, bl) AND status = 'paid') <> 2 THEN
+    RAISE EXCEPTION 'FAIL T193g: an invoice and a bill with nothing due are not paid';
+  END IF;
+END $$;
+
+-- An expense left 'paid' by an edit before 149. (The table's one deferred check is run first: a table with checks
+-- waiting cannot have a trigger switched off.)
+SET CONSTRAINTS documents_out_of_scope_lines IMMEDIATE;
+RESET ROLE;
+ALTER TABLE documents DISABLE TRIGGER documents_state_machine;
+UPDATE documents SET status = 'paid' WHERE id = '00000000-0000-0000-0000-000000193d01';
+ALTER TABLE documents ENABLE TRIGGER documents_state_machine;
+SET ROLE ledgerly_web;
+
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  ar   constant uuid := '00000000-0000-0000-0000-000000000a11';
+  ap   constant uuid := '00000000-0000-0000-0000-000000000a22';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  ex   constant uuid := '00000000-0000-0000-0000-000000193d01';
+  iv   constant uuid := '00000000-0000-0000-0000-000000193d02';
+  bl   constant uuid := '00000000-0000-0000-0000-000000193d03';
+  e4   constant uuid := '00000000-0000-0000-0000-000000193e04';   -- the paid expense after its edit
+  ei2  constant uuid := '00000000-0000-0000-0000-000000193e07';
+  eb2  constant uuid := '00000000-0000-0000-0000-000000193e08';
+BEGIN
+  IF (SELECT status FROM documents WHERE id = ex) <> 'paid' THEN
+    RAISE EXCEPTION 'FAIL T193h: the expense was not left paid for the test';
+  END IF;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e4, a, 91934, '2027-07-02', 'ETB', 'expense'), (ei2, a, 91937, '2027-07-02', 'ETB', 'invoice'), (eb2, a, 91938, '2027-07-02', 'ETB', 'bill');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e4, 1, sal, 400, 0), (a, e4, 2, bank, 0, 400),
+    (a, ei2, 1, ar, 90, 0), (a, ei2, 2, sal, 0, 90), (a, eb2, 1, sal, 90, 0), (a, eb2, 2, ap, 0, 90);
+
+  -- h: a paid expense with no version saved for the entry it has is refused, with or without a new entry.
+  BEGIN
+    UPDATE documents SET total = 400, journal_entry_id = e4 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193h: a paid expense was edited before its version was saved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET notes = 'T193' WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193h: a paid expense was changed with no version saved and no new entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 3, d.journal_entry_id, to_jsonb(d), 'T193 third edit', app_user_id() FROM documents d WHERE d.id = ex;
+  BEGIN
+    UPDATE documents SET total = 400 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193h: a paid expense was changed and kept its entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET type = 'bill', paid_from_account_id = NULL, payment_method = NULL, journal_entry_id = e4 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T193h: a paid expense was turned into a bill';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+
+  -- i: with its version saved and a new entry it is edited, and is 'posted' again.
+  UPDATE documents SET total = 400, journal_entry_id = e4 WHERE id = ex;
+  IF (SELECT status || ' ' || total::text FROM documents WHERE id = ex) <> 'posted 400.00' THEN
+    RAISE EXCEPTION 'FAIL T193i: the edited expense is %', (SELECT status || ' ' || total::text FROM documents WHERE id = ex);
+  END IF;
+  IF (SELECT count(*) FROM document_versions WHERE document_id = ex) <> 3 THEN
+    RAISE EXCEPTION 'FAIL T193i: three versions expected for three edits';
+  END IF;
+
+  -- j, k: a paid invoice and a paid bill, version saved and a new entry at hand, are still refused.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T193', app_user_id() FROM documents d WHERE d.id IN (iv, bl);
+  BEGIN
+    UPDATE documents SET total = 90, journal_entry_id = ei2 WHERE id = iv;
+    RAISE EXCEPTION 'FAIL T193j: a paid invoice was edited';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET total = 90, journal_entry_id = eb2 WHERE id = bl;
+    RAISE EXCEPTION 'FAIL T193k: a paid bill was edited';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET type = 'expense', paid_from_account_id = bank, payment_method = 'cash', total = 90, journal_entry_id = eb2 WHERE id = bl;
+    RAISE EXCEPTION 'FAIL T193k: a paid bill was edited by calling it an expense';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+
+  -- l: and the edited expense is voided as any posted document is.
+  UPDATE documents SET status = 'void' WHERE id = ex;
+  IF (SELECT status FROM documents WHERE id = ex) <> 'void' THEN
+    RAISE EXCEPTION 'FAIL T193l: an edited expense was not voided';
+  END IF;
+END $$;
+ROLLBACK;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM documents WHERE number IN ('EXP-T193', 'INV-T193', 'BILL-T193')) THEN
+    RAISE EXCEPTION 'FAIL T193m: the test left its documents behind';
+  END IF;
+  RAISE NOTICE 'PASS T193 a posted expense stays posted and is edited again and again; one left paid is edited too; a paid invoice or bill is not';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

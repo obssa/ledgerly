@@ -67,7 +67,7 @@ final class ExpenseEditTest extends TestCase
             'issue_date' => '2026-11-13', 'paid_from_account_id' => $this->c['bank'], 'payment_method' => 'bank_transfer', 'reference' => 'R-0092',
             'notes' => 'October and the reconnection fee', 'lock_version' => $first['lock_version'], 'reason' => 'The receipt says 2,500, paid from the bank',
         ], [...$vat, 'unit_price' => '2500']), $this->h)->assertOk()
-            ->assertJsonPath('number', $first['number'])->assertJsonPath('status', 'paid')->assertJsonPath('type', 'expense')
+            ->assertJsonPath('number', $first['number'])->assertJsonPath('status', 'posted')->assertJsonPath('type', 'expense')
             ->assertJsonPath('total', '2875.00')->assertJsonPath('amount_due', '0.00')->assertJsonPath('issue_date', '2026-11-13')
             ->assertJsonPath('reference', 'R-0092')->assertJsonPath('payment_method', 'bank_transfer')
             ->assertJsonPath('paid_from.id', $this->c['bank'])->assertJsonPath('lines.0.unit_price', '2500.00')->assertJsonPath('can.correct', true)->json();
@@ -127,12 +127,36 @@ final class ExpenseEditTest extends TestCase
         // Edited again: the next version, still under the one number.
         $this->putJson("/api/v1/expenses/{$id}", $this->expense(['paid_from_account_id' => $this->c['bank'], 'payment_method' => 'bank_transfer',
             'reference' => 'R-0092', 'issue_date' => '2026-11-13', 'reason' => 'The fee was refunded on the spot'], [...$vat, 'unit_price' => '2400']), $this->h)
-            ->assertOk()->assertJsonPath('number', $first['number'])->assertJsonPath('total', '2760.00')->assertJsonPath('amount_due', '0.00');
-        $again = $this->trio($new, (string) $this->owner()->table('documents')->where('id', $id)->value('journal_entry_id'));
+            ->assertOk()->assertJsonPath('number', $first['number'])->assertJsonPath('total', '2760.00')->assertJsonPath('amount_due', '0.00')
+            ->assertJsonPath('status', 'posted')->assertJsonPath('can.correct', true)->assertJsonPath('correct_blocked', null);
+        $second = (string) $this->owner()->table('documents')->where('id', $id)->value('journal_entry_id');
+        $again = $this->trio($new, $second);
         $this->assertSame($t->number, $again->number);
         $this->getJson("/api/v1/expenses/{$id}/history", $this->h)->assertOk()->assertJsonCount(2, 'versions')
             ->assertJsonPath('versions.0.version', 2)->assertJsonPath('versions.0.snapshot.total', '2875.00');
         $this->assertSame(bcadd($costBefore, '2400.00', 2), $this->net($cost));
+
+        // And a third time: an expense is paid on the spot, so it stays posted and is edited as often as it needs.
+        $this->putJson("/api/v1/expenses/{$id}", $this->expense(['paid_from_account_id' => $cash, 'payment_method' => 'cash',
+            'reference' => 'R-0092', 'issue_date' => '2026-11-13', 'reason' => 'Paid in cash after all'], [...$vat, 'unit_price' => '2400']), $this->h)
+            ->assertOk()->assertJsonPath('number', $first['number'])->assertJsonPath('total', '2760.00')->assertJsonPath('amount_due', '0.00')
+            ->assertJsonPath('status', 'posted')->assertJsonPath('paid_from.id', $cash)->assertJsonPath('can.correct', true);
+        $third = $this->trio($second, (string) $this->owner()->table('documents')->where('id', $id)->value('journal_entry_id'));
+        $this->assertSame($t->number, $third->number);
+        // History shows each version, newest first, with the reason given for the edit that replaced it.
+        $this->getJson("/api/v1/expenses/{$id}/history", $this->h)->assertOk()->assertJsonCount(3, 'versions')
+            ->assertJsonPath('versions.0.version', 3)->assertJsonPath('versions.0.reason', 'Paid in cash after all')
+            ->assertJsonPath('versions.0.snapshot.total', '2760.00')->assertJsonPath('versions.0.snapshot.paid_from_account_id', $this->c['bank'])
+            ->assertJsonPath('versions.1.version', 2)->assertJsonPath('versions.1.reason', 'The fee was refunded on the spot')
+            ->assertJsonPath('versions.1.snapshot.total', '2875.00')
+            ->assertJsonPath('versions.2.version', 1)->assertJsonPath('versions.2.reason', 'The receipt says 2,500, paid from the bank')
+            ->assertJsonPath('versions.2.snapshot.total', '2300.00');
+        $this->assertSame(3, $this->owner()->table('audit_log')->where(['company_id' => $this->c['company'], 'action' => 'edited_after_posting', 'subject_id' => $id])->count());
+        $this->assertSame('posted', $this->owner()->table('documents')->where('id', $id)->value('status'));
+        $this->assertSame(1, collect($this->getJson('/api/v1/expenses', $this->h)->assertOk()->json('data'))->where('id', $id)->count());
+        $this->assertSame(bcadd($costBefore, '2400.00', 2), $this->net($cost));
+        $this->assertSame(bcsub($cashBefore, '2760.00', 2), $this->net($cash));
+        $this->assertSame($bankBefore, $this->net($this->c['bank']));
 
         // Voided afterwards: a reversal someone asked for, of the entry that stands.
         $this->postJson("/api/v1/expenses/{$id}/void", ['reason' => 'Paid by the landlord after all'], $this->h)->assertOk()->assertJsonPath('status', 'void')
@@ -275,7 +299,7 @@ final class ExpenseEditTest extends TestCase
         $this->actingAs($this->member('custom', ['expenses.view', 'transactions.edit']), 'sanctum');
         $this->assertStringContainsString('expenses.create', (string) $this->putJson("/api/v1/expenses/{$draft['id']}", $this->expense(['reference' => 'R-0094']), $this->h)->assertForbidden()->json('message'));
         $this->putJson("/api/v1/expenses/{$posted['id']}", $change, $this->h)->assertOk()->assertJsonPath('total', '2100.00')->assertJsonPath('can.correct', true);
-        $this->assertSame('paid', $this->owner()->table('documents')->where('id', $posted['id'])->value('status'));
+        $this->assertSame('posted', $this->owner()->table('documents')->where('id', $posted['id'])->value('status'));
 
         // A bookkeeper edits it too, and the record says who.
         $keeper = $this->member('bookkeeper');
