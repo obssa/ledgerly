@@ -284,7 +284,9 @@ final class QuoteController extends Controller
                 'decline' => $write && $quote && $s === 'sent',
                 'extend' => $write && $quote && $s === 'expired',
                 'cancel' => $write && in_array($s, ['draft', 'sent', 'accepted'], true) && ! ($order && ($made !== null || $notes->contains(fn ($n) => $n->status === 'posted'))),
-                'deliver' => $order && $s === 'accepted' && $leaving !== [] && (bool) $this->current->membership()?->can('inventory.deliver'),
+                // 153: only while the company records delivery notes (Settings, Sales); else the invoice takes the goods out.
+                'deliver' => $order && $s === 'accepted' && $leaving !== [] && (bool) $this->current->membership()?->can('inventory.deliver')
+                    && \App\Domain\Sales\DeliveryNoteSetting::on($this->current->get()),
                 'convert' => $write && in_array($s, $quote ? ['draft', 'sent', 'accepted'] : ['draft', 'accepted'], true) && ($quote || $left),
                 'close' => $write && $order && $s === 'accepted' && $made !== null && ! $uninvoiced,
                 'email' => $write && ($quote ? in_array($s, ['draft', 'sent', 'accepted'], true) : $s === 'accepted'),

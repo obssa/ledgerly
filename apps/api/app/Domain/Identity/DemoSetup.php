@@ -518,6 +518,8 @@ final class DemoSetup
             $order = $this->call('POST', 'sales-orders', ['contact_id' => $customer, 'issue_date' => $day(0.95), 'currency' => 'ETB', 'warehouse_id' => $roastery,
                 'lines' => [['description' => 'Roasted coffee, Yirgacheffe 1 kg', 'quantity' => '60', 'unit_price' => '1100', 'account_id' => $account('4000'), 'item_id' => $roasted]]]);
             $this->call('POST', "sales-orders/{$order['id']}/accept");
+            // The roastery delivers orders in parts, so it records delivery notes (153: off for a new company).
+            $this->call('PUT', 'company', ['version' => $this->call('GET', 'company')['version'], 'delivery_notes' => true]);
             $this->call('POST', "sales-orders/{$order['id']}/deliver", ['delivered_on' => $day(0.97), 'reference' => 'WB-0412',
                 'lines' => [['line_id' => $order['lines'][0]['id'], 'quantity' => '20']]]);
 
