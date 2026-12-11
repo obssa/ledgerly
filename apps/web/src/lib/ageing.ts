@@ -140,3 +140,33 @@ export function groupAgeRows(ageing: ArAgeing, rows: AgeRow[], group: AgeGroup):
   }
   return out;
 }
+
+/** What an amount of the summary narrows the detail to: one customer or supplier, and one column of theirs. */
+export type AgeOnly = { contactId?: string; age?: string };
+
+/** From the URL: a party by its id, and a column of this ageing (a period, Not applied, Other ledger movement). */
+export function pickAgeOnly(q: Query, buckets: string[] = DEFAULT_BUCKETS): AgeOnly {
+  const id = typeof q.contact_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q.contact_id) ? q.contact_id : undefined;
+  const age = typeof q.age === "string" && [...buckets, "not_applied", "other"].includes(q.age) ? q.age : undefined;
+  return { ...(id ? { contactId: id } : {}), ...(age ? { age } : {}) };
+}
+
+/**
+ * The ageing narrowed to one party, one column, or both: its open items, its credits not applied, and its rows and
+ * totals worked out again from what is left, so the detail that opens from an amount of the summary ends in that amount.
+ */
+export function filterAgeing(a: ArAgeing, only: AgeOnly): ArAgeing {
+  if (!only.contactId && !only.age) return a;
+  const keys = [...(a.buckets ?? DEFAULT_BUCKETS), "not_applied", "other"];
+  const mine = (id: string) => !only.contactId || id === only.contactId;
+  const rows = a.rows.filter((r) => mine(r.contact_id)).map((r) => {
+    if (!only.age) return r;
+    const kept = r[only.age] ?? "0.00";
+    return { ...r, ...Object.fromEntries(keys.map((k) => [k, k === only.age ? kept : "0.00"])),
+      credits: only.age === "not_applied" || only.age === "other" ? kept : "0.00", total: kept };
+  }).filter((r) => !only.age || parse(r.total) !== 0n);
+  const totals = Object.fromEntries([...keys, "credits", "total"].map((k) => [k, toString(rows.reduce((s, r) => s + parse(r[k] ?? "0.00"), 0n))]));
+  return { ...a, rows, totals,
+    documents: a.documents?.filter((d) => mine(d.contact_id) && (!only.age || d.bucket === only.age)),
+    not_applied: a.not_applied?.filter((c) => mine(c.contact_id) && (!only.age || only.age === "not_applied")) };
+}

@@ -10,6 +10,7 @@ import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
 import { getCustomerStatement, getReportPeriod, getSupplierStatement, getDateFormatter } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
+import { DrillAmount } from "@/components/DrillAmount";
 import { STATEMENT_FOREIGN, statementColumns, statementDefaults, statementRow, type StatementColumn, type StatementRow } from "@/lib/ledgerColumns";
 import { exportPeriod, periodQuery, OPEN_FROM, OPEN_TO } from "@/lib/periodParams";
 import { ExportLink } from "@/app/(app)/reports/ReportsNav";
@@ -48,7 +49,9 @@ export async function StatementView({ party, id, q }: { party: "customer" | "sup
     if (v === null || v === "") return "";
     if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
     if (c === "type") return typeLabel(v);
-    if (MONEY.has(c)) return v === "0.00" && (c === "charge" || c === "payment") ? "" : formatAmount(v);
+    // A line's own amount opens its transaction, as its number does; the running balance is a plain figure.
+    if (c === "charge" || c === "payment") return v === "0.00" ? "" : <DrillAmount value={v} href={sourceHref(r.source, r.entry_id)} what="the transaction of" />;
+    if (MONEY.has(c)) return formatAmount(v);
     if (c === "number" || c === "entry") {
       const link = c === "entry" ? (r.entry_id ? `/journal/${encodeURIComponent(r.entry_id)}` : null) : sourceHref(r.source, r.entry_id);
       return link ? <Link href={link} className="hover:underline">{v}</Link> : v;

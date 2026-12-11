@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Ledger\Models\Account;
-use App\Domain\Ledger\Models\Dimension;
 use App\Domain\Ledger\Money;
+use App\Domain\Reports\LedgerFilter;
 use App\Domain\Reports\ReceivablesReport;
 use App\Domain\Reports\ReportService;
+use App\Domain\Sales\Models\Contact;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,7 +45,10 @@ final class LedgerController extends Controller
 
     /**
      * General ledger for a period (Module 6): every account's opening, lines with running balance and closing; or one
-     * account (account transactions); optionally one location, class or project. Ids are loaded through the company scope.
+     * account (account transactions), by id or code, with its sub-accounts, or a list of accounts or a kind of account;
+     * optionally one location, class or project, one customer or supplier, one tag, one kind of entry, and with what a
+     * statement leaves out left out, so an amount on a report opens exactly its lines (LedgerFilter). Ids are loaded
+     * through the company scope; every other choice is a key of a fixed list.
      */
     public function generalLedger(Request $request, ReportService $reports): JsonResponse
     {
@@ -52,29 +56,23 @@ final class LedgerController extends Controller
         $q = $request->validate([
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'account_id' => ['nullable', 'uuid'],
-            'location_id' => ['nullable', 'uuid'],
-            'class_id' => ['nullable', 'uuid'],
-            'project_id' => ['nullable', 'uuid'],
-            // With the account's sub-accounts (a parent's total on the trial balance or balance sheet).
-            'subs' => ['nullable', 'in:1'],
+            ...LedgerFilter::rules(),
         ]);
-        if (isset($q['account_id']) && ! Account::query()->whereKey($q['account_id'])->exists()) {
-            throw ValidationException::withMessages(['account_id' => ['Choose an account of this company.']]);
-        }
-        $dimensions = [];
-        foreach (Dimension::COLUMNS as $kind => $column) {
-            if (! empty($q[$column])) {
-                if (! Dimension::query()->where(['id' => $q[$column], 'kind' => $kind])->exists()) {
-                    throw ValidationException::withMessages([$column => ["Choose a {$kind} of this company."]]);
-                }
-                $dimensions[$column] = $q[$column];
-            }
-        }
         $company = $this->current->get();
+        $filter = LedgerFilter::from($q, (string) $company->getKey(), $reports);
+        // The one account asked for by name is listed even with nothing on it.
+        $named = ($q['account_id'] ?? null) ?: (isset($q['account_code']) ? $filter->accountIds[0] ?? null : null);
 
         return response()->json(['from' => $q['from'], 'to' => $q['to'], 'currency' => $company->base_currency,
-            ...$reports->generalLedger($company->getKey(), $company->base_currency, $q['from'], $q['to'], $q['account_id'] ?? null, $dimensions, isset($q['account_id'], $q['subs']))]);
+            // The names behind the ids, for the page to say what narrows the list.
+            'filters' => [
+                'contact' => $filter->contactId !== null && $filter->contactId !== LedgerFilter::NONE
+                    ? Contact::query()->whereKey($filter->contactId)->first(['id', 'name'])?->only(['id', 'name']) : null,
+                'tag' => $filter->tagId !== null
+                    ? (array) DB::table('tags')->where(['company_id' => $company->getKey(), 'id' => $filter->tagId])->first(['id', 'name']) : null,
+                'accounts' => $filter->accountIds === null ? null : count($filter->accountIds),
+            ],
+            ...$reports->generalLedger((string) $company->getKey(), $company->base_currency, $q['from'], $q['to'], $named === null ? null : (string) $named, [], false, $filter)]);
     }
 
     /**

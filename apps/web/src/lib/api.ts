@@ -905,7 +905,9 @@ export type TaxKind = "vat" | "withholding" | "tot";
 export interface TaxRateRow { code: string; name: string; rate: string | null; kind: string | null; taxable: string; tax: string }
 export interface TaxDocumentRow { id: string; type: string; number: string | null; date: string; contact: string; tax_id: string | null; taxable: string; tax: string;
   /** The supplier's (or customer's) own reference, due date, currency and rate; absent on returns filed before they were kept. */
-  reference?: string | null; due_date?: string | null; currency?: string; exchange_rate?: string }
+  reference?: string | null; due_date?: string | null; currency?: string; exchange_rate?: string;
+  /** Its taxable amount and tax at each rate (by the rate's code; NONE for lines with no rate); absent on returns filed before it was kept. */
+  by_rate?: Record<string, { taxable: string; tax: string }> }
 
 export interface TaxWorksheet {
   kind: TaxKind;
@@ -1670,6 +1672,10 @@ export interface GeneralLedger {
   to: string;
   currency: string;
   truncated: boolean;
+  /** Every account shown, added up by the database: whole even when the list is cut short. `change` is debits less credits. */
+  totals?: { opening: string; debits: string; credits: string; change: string; closing: string };
+  /** The names behind the filters a drill-down set. */
+  filters?: { contact: { id: string; name: string } | null; tag: { id: string; name: string } | null; accounts: number | null };
   accounts: { account_id: string; code: string; name: string; type: string; opening: string; debits: string; credits: string; closing: string;
     lines: LedgerLine[];
     /** An account kept in another currency: that currency and its balances in it. */
@@ -1875,6 +1881,8 @@ export interface DocumentAnalysis {
   currency: string;
   rows: { key: string | null; label: string; amount: string; tax: string; documents: number; quantity: string | null; share: string | null }[];
   totals: Record<"amount" | "tax", string>;
+  /** The documents behind one row, when `row` was asked for: their total is the row's amount (and tax); the list holds up to 2,000. */
+  detail?: { row: string; documents: { id: string; type: string; number: string | null; date: string; contact: string | null; amount: string; tax: string }[]; amount: string; tax: string; count: number };
 }
 
 /** Module 10/11: the audit log, newest first. */
@@ -2642,7 +2650,7 @@ export const ledgerly = {
   stockMovement: (q: { from?: string; to?: string; warehouse_id?: string }, ctx: RequestOptions) => api<StockMovement>("reports/stock-movement", { ...ctx, query: q }),
   stockAgeing: (q: { as_of?: string; warehouse_id?: string }, ctx: RequestOptions) => api<StockAgeing>("reports/stock-ageing", { ...ctx, query: q }),
   inventoryValuation: (asOf: string | undefined, ctx: RequestOptions) =>
-    api<{ as_of: string; rows: { item_id: string; name: string; sku: string | null; unit: string; warehouse: string; quantity: string; value: string }[]; stock_value: string; inventory_account: string; difference: string }>(
+    api<{ as_of: string; rows: { item_id: string; name: string; sku: string | null; unit: string; warehouse_id?: string; warehouse: string; quantity: string; value: string }[]; stock_value: string; inventory_account: string; difference: string }>(
       "reports/inventory-valuation", { ...ctx, query: { as_of: asOf } }),
   bankPaymentFile: (q: { date?: string; account_id?: string; method: string; download?: boolean }, ctx: RequestOptions) =>
     api<BankPaymentFile>("payments-made/bank-file", { ...ctx, query: { method: q.method, ...(q.date ? { date: q.date } : {}), ...(q.account_id ? { account_id: q.account_id } : {}),
@@ -2880,7 +2888,7 @@ export const ledgerly = {
     api<BudgetVsActuals>("reports/budget-vs-actuals", { ...ctx, query: q }),
   customReport: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<CustomReport>("reports/custom", { ...ctx, query: q }),
   subscription: (ctx: RequestOptions) => api<Subscription>("subscription", ctx),
-  documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string } & Dims, ctx: RequestOptions) =>
+  documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string; row?: string } & Dims, ctx: RequestOptions) =>
     api<DocumentAnalysis>(`reports/${side}`, { ...ctx, query: q }),
   profitAndLossColumns: (q: { from: string; to: string; by: PnlColumnsBy; starts?: string } & Dims, ctx: RequestOptions) =>
     api<ProfitAndLossColumns>("reports/profit-and-loss/columns", { ...ctx, query: q }),

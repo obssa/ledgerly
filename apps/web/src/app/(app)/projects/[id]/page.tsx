@@ -7,6 +7,9 @@ import { Card, PageTabs, PageTitle, Pill } from "@/components/ui";
 import { pickTab, type PageTab } from "@/lib/tabs";
 import { getCustomers, getExpenseAccounts, getProject, getTimeOptions, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { DrillAmount } from "@/components/DrillAmount";
+import { projectAccountHref } from "@/lib/reportDrills";
+import { periodQuery } from "@/lib/periodParams";
 import { milestoneTotal, PROJECT_BILLING, PROJECT_STATUSES } from "@/lib/projects";
 import { GrantForm } from "../GrantForm";
 import { ProjectForm } from "../ProjectForm";
@@ -50,6 +53,8 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
   ];
   const tab = pickTab(tabs, q.tab);
   const path = `/projects/${encodeURIComponent(p.id)}`;
+  // The way back from a ledger an amount opened: this page, for the period it shows.
+  const here = `${path}?${new URLSearchParams(periodQuery(range.picked))}`;
 
   return (
     <>
@@ -85,9 +90,9 @@ export default async function ProjectPage({ params, searchParams }: PageProps<"/
               {p.accounts.length === 0 && <tr><td colSpan={2} className="text-muted">Nothing tagged with this project yet.</td></tr>}
               {p.accounts.map((a) => (
                 <tr key={a.account_id}>
-                  <td><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(a.account_id)}&project_id=${encodeURIComponent(p.id)}`} className="hover:underline"><span className="num">{a.code}</span> {a.name}</Link>
+                  <td><Link href={projectAccountHref(a.code, p.id, period, here)} className="hover:underline"><span className="num">{a.code}</span> {a.name}</Link>
                     <span className="ml-2 text-[12px] text-muted">{a.type}</span></td>
-                  <td className="num text-right">{formatAmount(a.amount)}</td>
+                  <td className="num text-right"><DrillAmount value={a.amount} href={projectAccountHref(a.code, p.id, period, here)} /></td>
                 </tr>
               ))}
             </tbody>

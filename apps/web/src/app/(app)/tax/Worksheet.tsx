@@ -5,12 +5,15 @@ import type { TaxDocumentRow, TaxRateRow, TaxWithholdingRegister, TaxWorksheet }
 import { formatAmount } from "@/lib/format";
 import { entryLabel, sourceHref } from "@/lib/journal";
 import { parse, toString } from "@/lib/decimal";
+import { DrillAmount } from "@/components/DrillAmount";
+import { documentsAtRate, rateDrillable, type TaxSide } from "@/lib/taxDrill";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
 
 const DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense" };
 
-function Rates({ rows, caption }: { rows: TaxRateRow[]; caption: string }) {
+/** `href`: where a rate's amounts open (the documents at that rate, further down the page); none when they cannot be listed. */
+function Rates({ rows, caption, href }: { rows: TaxRateRow[]; caption: string; href?: (code: string) => string | null }) {
   return (
     <table className="tbl">
       <caption className="px-3 pt-2 text-left text-[14px] font-bold">{caption}</caption>
@@ -20,7 +23,7 @@ function Rates({ rows, caption }: { rows: TaxRateRow[]; caption: string }) {
         {rows.map((r) => (
           <tr key={r.code}>
             <td>{r.name}{r.rate !== null && !r.name.includes(`${(Number(r.rate) * 100).toLocaleString("en", { maximumFractionDigits: 4 })}%`) && <span className="ml-1 num text-muted">{(Number(r.rate) * 100).toLocaleString("en", { maximumFractionDigits: 4 })}%</span>}</td>
-            <td className="num text-right">{formatAmount(r.taxable)}</td><td className="num text-right">{formatAmount(r.tax)}</td>
+            <td className="num text-right"><DrillAmount value={r.taxable} href={href?.(r.code)} what="the documents behind" /></td><td className="num text-right"><DrillAmount value={r.tax} href={href?.(r.code)} what="the documents behind" /></td>
           </tr>
         ))}
       </tbody>
@@ -33,14 +36,18 @@ function Rates({ rows, caption }: { rows: TaxRateRow[]; caption: string }) {
  * invoice number input VAT is claimed on), name and TIN, due date, taxable, tax and gross; the currency and rate only
  * when a document is in another currency (amounts are in the company's currency at the document's own rate).
  */
-function Documents({ rows, caption, base }: { rows: TaxDocumentRow[]; caption: string; base: string }) {
+function Documents({ rows, caption, base, id, only }: { rows: TaxDocumentRow[]; caption: string; base: string; id?: string;
+  /** Narrowed to one rate (a rate's amount was clicked): its name, and the address that shows every document again. */
+  only?: { name: string; clear: string } }) {
   const refs = rows.some((d) => d.reference);
   const due = rows.some((d) => d.due_date);
   const foreign = rows.some((d) => d.currency && d.currency !== base);
   const span = 7 + (refs ? 1 : 0) + (due ? 1 : 0) + (foreign ? 2 : 0);
   return (
-    <table className="tbl">
-      <caption className="px-3 pt-2 text-left text-[14px] font-bold">{caption}</caption>
+    <table className="tbl" id={id}>
+      <caption className="px-3 pt-2 text-left text-[14px] font-bold">{caption}
+        {only && <Link href={only.clear} className="ml-2 inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[12px] font-semibold hover:bg-surface print:hidden" aria-label={`Rate: ${only.name}. Show every document`}>Rate: {only.name} <span aria-hidden="true">×</span></Link>}
+      </caption>
       <thead><tr>
         <th scope="col">Date</th><th scope="col">Document</th>{refs && <th scope="col">Reference</th>}<th scope="col">Customer or supplier</th><th scope="col">TIN</th>
         {due && <th scope="col">Due date</th>}{foreign && <><th scope="col">Currency</th><th scope="col" className="!text-right">Rate</th></>}
@@ -57,10 +64,16 @@ function Documents({ rows, caption, base }: { rows: TaxDocumentRow[]; caption: s
             {due && <td className="num"><Dt v={d.due_date} empty="" /></td>}
             {foreign && <><td>{d.currency !== base ? d.currency : ""}</td><td className="num text-right">{d.currency !== base ? d.exchange_rate : ""}</td></>}
             <td className="num text-right">{formatAmount(d.taxable)}</td><td className="num text-right">{formatAmount(d.tax)}</td>
-            <td className="num text-right">{formatAmount(toString(parse(d.taxable) + parse(d.tax)))}</td>
+            <td className="num text-right"><DrillAmount value={toString(parse(d.taxable) + parse(d.tax))} what="the transaction of" href={sourceHref({ type: d.type, id: d.id })} /></td>
           </tr>
         ))}
       </tbody>
+      {only && rows.length > 0 && (
+        <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={span - 3}>Total at {only.name}</td>
+          <td className="num text-right">{formatAmount(toString(rows.reduce((t, d) => t + parse(d.taxable), 0n)))}</td>
+          <td className="num text-right">{formatAmount(toString(rows.reduce((t, d) => t + parse(d.tax), 0n)))}</td>
+          <td className="num text-right">{formatAmount(toString(rows.reduce((t, d) => t + parse(d.taxable) + parse(d.tax), 0n)))}</td></tr></tfoot>
+      )}
     </table>
   );
 }
@@ -81,7 +94,7 @@ function Register({ register, caption, path, who }: { register: TaxWithholdingRe
               <tr key={p.id}>
                 <td className="num"><Dt v={p.date} /></td><td><Link href={`/${path}/${encodeURIComponent(p.id)}`} className="hover:underline">{p.contact ?? "—"}</Link></td>
                 <td className="num">{p.tax_id ?? "—"}</td><td>{p.certificate ?? "—"}</td>
-                <td className="num text-right">{formatAmount(p.gross)}</td>{base && <td className="num text-right">{formatAmount(p.base ?? p.gross)}</td>}<td className="num text-right">{formatAmount(p.withheld)}</td>
+                <td className="num text-right">{formatAmount(p.gross)}</td>{base && <td className="num text-right">{formatAmount(p.base ?? p.gross)}</td>}<td className="num text-right"><DrillAmount value={p.withheld} what="the transaction of" href={`/${path}/${encodeURIComponent(p.id)}`} /></td>
               </tr>
             ))}
           </tbody>
@@ -93,7 +106,12 @@ function Register({ register, caption, path, who }: { register: TaxWithholdingRe
   );
 }
 
-export function Worksheet({ sheet }: { sheet: TaxWorksheet }) {
+/**
+ * `drill`: the page's own address (with its period), and the rate chosen on it, if any. A rate's taxable amount or tax
+ * then opens the documents behind it: the same page, its list of documents narrowed to that rate, each with its amount
+ * at the rate, ending in the amount that was clicked.
+ */
+export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { here: string; side?: string; rate?: string } }) {
   const vat = sheet.kind === "vat";
   const tot = sheet.kind === "tot";
   const name = vat ? "VAT" : tot ? "turnover tax" : "withholding";
@@ -103,6 +121,15 @@ export function Worksheet({ sheet }: { sheet: TaxWorksheet }) {
   const brought = sheet.credit_brought_forward ?? "0.00";
   const due = sheet.due ?? (credit ? "0.00" : sheet.net);
   const carried = sheet.credit_carried_forward ?? (vat && credit ? sheet.net.slice(1) : "0.00");
+  const join = drill?.here.includes("?") ? "&" : "?";
+  const rateHref = (side: TaxSide) => (drill && rateDrillable(sheet[side]) ? (code: string) => `${drill.here}${join}${new URLSearchParams({ side, rate: code })}#${side}-documents` : undefined);
+  // The documents of a side: every one, or those at the rate chosen (when it is a rate of that side).
+  const listed = (side: TaxSide) => {
+    const s = sheet[side];
+    const rate = drill && drill.side === side && s && rateDrillable(s) ? s.rates.find((r) => r.code === drill.rate) : undefined;
+    return rate && s && drill ? { rows: documentsAtRate(s.documents, rate.code), only: { name: rate.name, clear: `${drill.here}#${side}-documents` } } : { rows: s?.documents ?? [], only: undefined };
+  };
+  const sold = listed("sales"), bought = listed("purchases");
   return (
     <>
       <Card className="mb-4" label="Figures">
@@ -136,16 +163,16 @@ export function Worksheet({ sheet }: { sheet: TaxWorksheet }) {
       {vat && sheet.sales && sheet.purchases && (
         <>
           <Card className="mb-4 !p-2" label="By rate">
-            <div className="grid gap-4 overflow-x-auto md:grid-cols-2"><Rates rows={sheet.sales.rates} caption="Sales" /><Rates rows={sheet.purchases.rates} caption="Purchases" /></div>
+            <div className="grid gap-4 overflow-x-auto md:grid-cols-2"><Rates rows={sheet.sales.rates} caption="Sales" href={rateHref("sales")} /><Rates rows={sheet.purchases.rates} caption="Purchases" href={rateHref("purchases")} /></div>
           </Card>
-          <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents base={sheet.currency} rows={sheet.sales.documents} caption="Sales documents" /></div></Card>
-          <Card className="mb-4 !p-2" label="Purchase documents"><div className="overflow-x-auto"><Documents base={sheet.currency} rows={sheet.purchases.documents} caption="Purchase documents" /></div></Card>
+          <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents id="sales-documents" base={sheet.currency} rows={sold.rows} only={sold.only} caption="Sales documents" /></div></Card>
+          <Card className="mb-4 !p-2" label="Purchase documents"><div className="overflow-x-auto"><Documents id="purchases-documents" base={sheet.currency} rows={bought.rows} only={bought.only} caption="Purchase documents" /></div></Card>
         </>
       )}
       {tot && sheet.sales && (
         <>
-          <Card className="mb-4 !p-2" label="By rate"><div className="overflow-x-auto"><Rates rows={sheet.sales.rates.filter((r) => r.kind === "tot" || r.tax !== "0.00")} caption="Sales at a turnover tax rate" /></div></Card>
-          <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents base={sheet.currency} rows={sheet.sales.documents.filter((d) => d.tax !== "0.00")} caption="Sales documents with turnover tax" /></div></Card>
+          <Card className="mb-4 !p-2" label="By rate"><div className="overflow-x-auto"><Rates rows={sheet.sales.rates.filter((r) => r.kind === "tot" || r.tax !== "0.00")} caption="Sales at a turnover tax rate" href={rateHref("sales")} /></div></Card>
+          <Card className="mb-4 !p-2" label="Sales documents"><div className="overflow-x-auto"><Documents id="sales-documents" base={sheet.currency} rows={sold.only ? sold.rows : sheet.sales.documents.filter((d) => d.tax !== "0.00")} only={sold.only} caption="Sales documents with turnover tax" /></div></Card>
         </>
       )}
       {!vat && !tot && sheet.withheld && <Register register={sheet.withheld} caption="Payments to suppliers with tax withheld" path="payments-made" who="Supplier" />}

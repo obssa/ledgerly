@@ -14,6 +14,12 @@ import { perUnit } from "@/lib/decimal";
 import { ExportLink, ReportsNav } from "./ReportsNav";
 import { DimensionFilter } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import Link from "@/components/Link";
+import { Dt } from "@/components/Dt";
+import { DrillAmount } from "@/components/DrillAmount";
+import { analysisRow, analysisRowHref } from "@/lib/reportDrills";
+import { sourceHref } from "@/lib/journal";
+import { typeLabel } from "@/lib/transactionColumns";
 
 /** Sales or purchases in a period by customer or supplier, item or month (credits taken off, base currency). */
 export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purchases"; q: Record<string, string | string[] | undefined> }) {
@@ -29,7 +35,9 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
   // The Filter: the lines of one class or location (a line's own, else its document's).
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
-  const [r, ...others] = await Promise.all([{ from: period.from, to: period.to }, ...cmp.periods].map((x) => getDocumentAnalysis(side, { group, from: x.from, to: x.to, ...dims })));
+  // An amount that was clicked: its row, whose documents the report then lists under the table (this period's only).
+  const row = analysisRow(q.row);
+  const [r, ...others] = await Promise.all([{ from: period.from, to: period.to, row }, ...cmp.periods.map((p) => ({ ...p, row: undefined }))].map((x) => getDocumentAnalysis(side, { group, from: x.from, to: x.to, row: x.row, ...dims })));
   const lines = cmp.periods.length && r && others.every(Boolean)
     ? measureLines([r, ...others] as NonNullable<typeof r>[], (x) => x.rows, (row) => row.key ?? "none", (row) => row.amount, (row) => row.label, { label: "Total", value: (x) => x.totals.amount })
     : null;
@@ -38,10 +46,15 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
   const href = (key: string | null) => (group === "contact" && key
     ? `/reports/${side === "sales" ? "invoice-list" : "bill-list"}?${new URLSearchParams({ ...periodQuery(period.picked), contact_id: key, ...dims })}` : null);
 
+  const here = { ...periodQuery(period.picked), ...dims };
+  const drill = (key: string | null) => analysisRowHref(side, group, here, key);
+  const detail = r?.detail;
+  const detailOf = detail ? r.rows.find((x) => (x.key ?? "none") === detail.row) : undefined;
+
   return (
     <>
       <PageTitle title={side === "sales" ? "Sales analysis" : "Purchases analysis"} actions={<ExportLink report={side} params={{ group, ...exportPeriod(period.picked), ...(group !== "month" ? compareQuery(cmp.slots, diff) : {}), ...dims }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["group", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+      <DateRangeFilter picked={period.picked} keep={q} fields={["group", "row", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
         <DimensionFilter choices={choices} dims={dims} />
         <div><label className="field-label" htmlFor="group">By</label>
           <select className="field" id="group" name="group" defaultValue={group}>{groups.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
@@ -67,7 +80,7 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
                         {group === "item" && <><td className="num text-right">{row.quantity ?? ""}</td>
                           <td className="num text-right text-muted">{row.quantity && perUnit(row.amount, row.quantity) !== null ? formatAmount(perUnit(row.amount, row.quantity)!) : "—"}</td></>}
                         <td className="num text-right">{row.documents}</td>
-                        <td className="num text-right font-semibold">{formatAmount(row.amount)}</td><td className="num text-right">{formatAmount(row.tax)}</td>
+                        <td className="num text-right font-semibold"><DrillAmount value={row.amount} href={drill(row.key)} what="the documents behind" /></td><td className="num text-right"><DrillAmount value={row.tax} href={drill(row.key)} what="the documents behind" /></td>
                         <td className="num text-right">{row.share === null ? "—" : `${row.share}%`}</td>
                       </tr>
                     );
@@ -78,6 +91,30 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
               </table>
             </div>)}
             <ReportFooter basis={null} currency={r.currency} />
+            {detail && (
+              <div id="documents" className="mt-4 overflow-x-auto border-t border-line pt-3 print:hidden">
+                <h2 className="px-3 text-[14px] font-bold">Documents behind {detailOf?.label ?? "the row"}
+                  <Link href={`/reports/${side}?${new URLSearchParams({ ...here, group } as Record<string, string>)}`} className="ml-2 inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[12px] font-semibold" aria-label="Close the list of documents">Close <span aria-hidden="true">×</span></Link>
+                </h2>
+                <table className="tbl">
+                  <thead><tr><th scope="col">Date</th><th scope="col">Document</th><th scope="col">{party}</th><th scope="col" className="!text-right">Amount</th><th scope="col" className="!text-right">Tax</th></tr></thead>
+                  <tbody>
+                    {detail.documents.length === 0 && <tr><td colSpan={5} className="text-muted">No documents.</td></tr>}
+                    {detail.documents.map((d) => (
+                      <tr key={d.id}>
+                        <td className="num"><Dt v={d.date} /></td>
+                        <td>{typeLabel(d.type)} {d.number ?? ""}</td>
+                        <td>{d.contact ?? "—"}</td>
+                        <td className="num text-right"><DrillAmount value={d.amount} href={sourceHref({ type: d.type, id: d.id })} what="the transaction of" /></td>
+                        <td className="num text-right">{formatAmount(d.tax)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={3}>Total{detail.count > detail.documents.length ? ` of all ${detail.count} documents (the first ${detail.documents.length} shown)` : ""}</td>
+                    <td className="num text-right">{formatAmount(detail.amount)}</td><td className="num text-right">{formatAmount(detail.tax)}</td></tr></tfoot>
+                </table>
+              </div>
+            )}
           </Card>
         )}
       </div>

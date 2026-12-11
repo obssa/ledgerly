@@ -5,6 +5,8 @@ import type { BudgetCell, BudgetVsActuals } from "@/lib/api";
 import { getBudgetVsActuals, getDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { DrillAmount } from "@/components/DrillAmount";
+import { budgetActualHref } from "@/lib/reportDrills";
 
 export const metadata = { title: "Budget vs actuals" };
 
@@ -16,10 +18,10 @@ const FIGURES = ["Actual", "Budget", "Over budget", "% of budget"] as const;
 const named = (b: { name: string; year: string }) => (b.name.includes(b.year) ? b.name : `${b.name} (${b.year})`);
 const KIND_WORDS: Record<string, [string, string]> = { location: ["Location", "locations"], class: ["Class", "classes"], project: ["Project", "projects"] };
 
-function Cells({ c, strong = false }: { c: BudgetCell; strong?: boolean }) {
+function Cells({ c, strong = false, href }: { c: BudgetCell; strong?: boolean; /** The lines behind the actual. */ href?: string | null }) {
   return (
     <>
-      <td className={`num text-right ${strong ? "font-semibold" : ""}`}>{formatAmount(c.actual)}</td>
+      <td className={`num text-right ${strong ? "font-semibold" : ""}`}><DrillAmount value={c.actual} href={href} /></td>
       <td className="num text-right text-muted">{formatAmount(c.budget)}</td>
       <td className="num text-right">{formatAmount(c.over)}</td>
       <td className="num text-right">{c.pct === null ? "—" : `${c.pct}%`}</td>
@@ -90,13 +92,13 @@ export default async function BudgetVsActualsPage({ searchParams }: PageProps<"/
           <Card className="max-w-[760px]" label="No budget">
             <p className="text-[14px]">There is no budget yet. <Link href="/budgets" className="font-semibold text-primary hover:underline">Make a budget</Link> to set it beside what happened.</p>
           </Card>
-        ) : <Report r={r} />}
+        ) : <Report r={r} back={`/reports/budget-vs-actuals?${new URLSearchParams(clean)}`} />}
       </div>
     </>
   );
 }
 
-function Report({ r }: { r: BudgetVsActuals }) {
+function Report({ r, back }: { r: BudgetVsActuals; back: string }) {
   const b = r.budget!;
   const periods = r.periods ?? [];
   const first = periods[(r.from_period ?? 1) - 1]?.label ?? "";
@@ -106,6 +108,9 @@ function Report({ r }: { r: BudgetVsActuals }) {
   const sections = [["Income", "income"], ["Cost of sales", "cost_of_sales"], ["Expenses", "expenses"]] as const;
   const totals = r.totals!;
   const all = r.sections!;
+  // An actual opens the account's lines of its period (a month's, or the whole of the report's), for the report's dimension.
+  const dimension = r.dimension && words ? { kind: b.subdivide, id: r.dimension.id } : null;
+  const actual = (code: string, first: number, last: number) => budgetActualHref(code, periods, first, last, dimension, back);
   const totalRow = (label: string, key: keyof typeof totals, strong = false) => (
     <tr className={strong ? "border-t-2 border-ink font-bold" : "font-semibold"}>
       <td className="sticky left-0 bg-surface">{label}</td>
@@ -141,8 +146,8 @@ function Report({ r }: { r: BudgetVsActuals }) {
               {all[key].map((a) => (
                 <tr key={a.account_id}>
                   <td className="sticky left-0 bg-surface"><span className="num text-muted">{a.code}</span> {a.name}</td>
-                  {a.cells.map((c, i) => <Cells key={i} c={c} />)}
-                  <Cells c={a.total} strong />
+                  {a.cells.map((c, i) => <Cells key={i} c={c} href={cols[i] ? actual(a.code, cols[i].period, cols[i].period) : null} />)}
+                  <Cells c={a.total} strong href={actual(a.code, r.from_period ?? 1, r.to_period ?? 12)} />
                 </tr>
               ))}
               {all[key].length > 0 && totalRow(`Total ${label.toLowerCase()}`, key)}

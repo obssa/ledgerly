@@ -11,6 +11,10 @@ import { formatAmount } from "@/lib/format";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { getReportPeriod } from "@/lib/data";
 import { ReportsNav } from "../ReportsNav";
+import { DrillAmount } from "@/components/DrillAmount";
+import { ledgerHref } from "@/lib/drill";
+import { compareQuery } from "@/lib/compare";
+import { periodQuery } from "@/lib/periodParams";
 
 export const metadata = { title: "Profit by tag" };
 
@@ -23,6 +27,8 @@ export default async function ProfitByTagPage({ searchParams }: PageProps<"/repo
   const own = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const headers = [own, ...cmp.periods.map((p) => p.label)];
   const comparedWith = cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null;
+  const here = `/reports/by-tag?${new URLSearchParams({ ...periodQuery(period.picked), ...compareQuery(cmp.slots, diff) })}`;
+  const ranges = [{ from: period.from, to: period.to }, ...cmp.periods];
   const [r, ...others] = await Promise.all([{ from: period.from, to: period.to }, ...cmp.periods].map((x) => getTagReport(x.from, x.to)));
   // A transaction with two tags counts under each: no total across tags.
   const lines = cmp.periods.length && r && others.every(Boolean)
@@ -42,7 +48,9 @@ export default async function ProfitByTagPage({ searchParams }: PageProps<"/repo
             <Card label="Profit by tag"><p className="text-sm text-muted">No tags yet. Add them under Tags, then put them on invoices, bills, expenses and journal entries.</p></Card>
           ) : (<>
             <ReportHeader title="Profit by tag" period={rangeLabel(period.picked, period.ctx)} filters={[lines ? "Profit" : null, comparedWith]} />
-            {lines && <Card className="mb-4 !p-2" label="Profit by tag, compared"><CompareTable first="Tag" lines={lines} headers={headers} diff={diff} /></Card>}
+            {lines && <Card className="mb-4 !p-2" label="Profit by tag, compared"><CompareTable first="Tag" lines={lines} headers={headers} diff={diff}
+              // A tag's profit: the income and expense lines of its transactions in that period.
+              href={(l, i) => ledgerHref({ accountType: "income_and_expenses", tag: l.key, ...ranges[i], back: here })} /></Card>}
             {!lines && r.data.map((t) => (
             <Card key={t.id} className="mb-4 !p-2" label={t.name}>
               <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 pt-2">
@@ -54,7 +62,7 @@ export default async function ProfitByTagPage({ searchParams }: PageProps<"/repo
                   <thead><tr><th scope="col">Account</th><th scope="col" className="!text-right">Amount</th></tr></thead>
                   <tbody>
                     {t.accounts.map((a) => (
-                      <tr key={a.account_id}><td><span className="num">{a.code}</span> {a.name}</td><td className="num text-right">{formatAmount(a.amount)}<span className="ml-1 text-[12px] text-muted">{a.type === "income" ? "in" : "out"}</span></td></tr>
+                      <tr key={a.account_id}><td><span className="num">{a.code}</span> {a.name}</td><td className="num text-right"><DrillAmount value={a.amount} href={ledgerHref({ code: a.code, tag: t.id, ...ranges[0], back: here })} /><span className="ml-1 text-[12px] text-muted">{a.type === "income" ? "in" : "out"}</span></td></tr>
                     ))}
                     <tr><td>Income</td><td className="num text-right">{formatAmount(t.income)}</td></tr>
                     <tr><td>Expenses</td><td className="num text-right">{formatAmount(t.expenses)}</td></tr>

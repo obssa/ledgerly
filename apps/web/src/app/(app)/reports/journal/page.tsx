@@ -9,6 +9,7 @@ import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
 import { getJournalReport, getReportPeriod, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { DrillAmount } from "@/components/DrillAmount";
 import { parse, toString } from "@/lib/decimal";
 import { JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, journalEntries, type JournalColumn, type JournalRow } from "@/lib/ledgerColumns";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
@@ -32,7 +33,8 @@ function cell(c: JournalColumn, r: JournalRow) {
   if (c === "number" && (v === null || v === "")) return <Link href={sourceHref(r.source, r.entry_id) ?? `/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{r.entry}</Link>;
   if (v === null || v === "") return "";
   if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
-  if (MONEY.has(c)) return v === "0.00" && (c === "debit" || c === "credit") ? "" : formatAmount(v);
+  // A line's amount opens its transaction, as its number does.
+  if (MONEY.has(c)) return v === "0.00" && (c === "debit" || c === "credit") ? "" : <DrillAmount value={v} href={sourceHref(r.source, r.entry_id)} what="the transaction of" />;
   if (c === "type") return typeLabel(v);
   if (c === "entry") return <Link href={`/journal/${encodeURIComponent(r.entry_id)}`} className="hover:underline">{v}</Link>;
   if (c === "number") {

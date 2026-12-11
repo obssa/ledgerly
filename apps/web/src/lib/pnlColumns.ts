@@ -1,4 +1,6 @@
-import { splitRange, type Calendar, type SplitUnit } from "./periods";
+import { addDays, splitRange, type Calendar, type SplitUnit } from "./periods";
+import { NONE, type LedgerDrill } from "./drill";
+import type { Dims } from "./dims";
 import type { PnlColumnsBy } from "./api";
 import { parse } from "./decimal";
 
@@ -35,4 +37,24 @@ export function percentOf(part: string, whole: string): string {
   const tenths = (parse(part) * 1000n) / w;
   const abs = tenths < 0n ? -tenths : tenths;
   return `${tenths < 0n ? "−" : ""}${abs / 10n}.${abs % 10n}%`;
+}
+
+/**
+ * What narrows the ledger to one column of the profit and loss in columns: the column's own days (a period column
+ * runs from its first day to the day before the next one starts), or its customer or supplier, location, class or
+ * project (the lines with none for the "Not specified" column), within the report's period and filter. "total" is the
+ * whole period.
+ */
+export function columnDrill(o: { by: PnlColumnsBy; keys: string[]; starts: string[]; from: string; to: string; dims: Dims }, column: number | "total"):
+  Pick<LedgerDrill, "from" | "to" | "dims" | "contact"> {
+  const whole = { from: o.from, to: o.to, dims: o.dims };
+  if (column === "total") return whole;
+  if (o.by === "period") {
+    const from = o.starts[column];
+    if (!from) return whole;
+    return { ...whole, from, to: column + 1 < o.starts.length ? addDays(o.starts[column + 1], -1) : o.to };
+  }
+  const key = o.keys[column] || NONE;
+  if (o.by === "contact") return { ...whole, contact: key };
+  return { ...whole, dims: { ...o.dims, [`${o.by}_id`]: key } };
 }

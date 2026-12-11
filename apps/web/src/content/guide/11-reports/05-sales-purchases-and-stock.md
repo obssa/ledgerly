@@ -22,6 +22,9 @@ Each row shows the number of **Documents**, the **Amount**, the **Tax** and the 
 By product or service, you also see the **Quantity** sold and the **Average price**. Compare with other periods, except
 by month (the months are already side by side).
 
+Click an **Amount** or **Tax** to list the documents behind that row under the report, with their total. Click an
+amount in that list to open the document, or **Close** to put the list away.
+
 ## Purchases analysis
 
 The same for what you bought: open **All reports** and click **Purchases analysis**. In **By**, choose **Supplier**,
@@ -63,6 +66,9 @@ Each product in each warehouse shows its **Quantity**, **Average cost** and **Va
 **Inventory account in the ledger**. If they differ, Evenbooks warns you: "The inventory account differs from the stock
 by …: a journal entry was posted to it directly. Correct it with a stock adjustment."
 
+Click a **Value** to open the item's bin card in that warehouse up to the date: its last line, **At the end of the
+period**, is the value you clicked.
+
 ## Stock movement
 
 How much of each product came in, went out and was sold in a period.
@@ -74,6 +80,9 @@ How much of each product came in, went out and was sold in a period.
 Each product shows **Opening**, **In**, **Out**, **Sold**, **Closing** and **Closing value**. With **All warehouses**,
 transfers between your own warehouses are left out.
 
+When the report is for one warehouse (or you have only one), click the value under **Opening** to open the item's bin
+card for the period, which is brought forward from that value.
+
 ## Stock ageing
 
 Which stock is selling and which is not, by the days since each item last sold.
@@ -83,7 +92,8 @@ Which stock is selling and which is not, by the days since each item last sold.
 
 Cards at the top show the value in each band: **Sold in the last 30 days**, **31 to 90 days**, **91 to 180 days**
 (slow-moving), **Over 180 days** (dead stock) and **Never sold** (dead stock). Below, each product shows **On hand**,
-**Value**, **Last sold**, **Last received**, **Days since sale** and its **Band**.
+**Value**, **Last sold**, **Last received**, **Days since sale** and its **Band**. When the report is for one warehouse
+(or you have only one), click a **Value** to open the item's bin card up to the date.
 
 ![Stock ageing with the value in each band and the products that have not sold](shot:reports-stock-ageing)
 

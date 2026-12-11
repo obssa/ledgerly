@@ -11,6 +11,7 @@ import { periodQuery, exportPeriod } from "@/lib/periodParams";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { cashFlowHref } from "@/lib/reportDrills";
 
 export const metadata = { title: "Cash flow statement" };
 
@@ -29,6 +30,8 @@ export default async function CashFlowPage({ searchParams }: PageProps<"/reports
   const diff = pickDiff(params, "none");
   const shown = compareQuery(cmp.slots, diff);
   const link = (method: string) => `/reports/cash-flow?${new URLSearchParams({ ...periodQuery(period.picked), ...shown, ...(method === "direct" ? { method } : {}) })}`;
+  // The way back from a ledger: this statement as it stands, its filter too.
+  const here = `/reports/cash-flow?${new URLSearchParams({ ...periodQuery(period.picked), ...shown, ...(direct ? { method: "direct" } : dims) })}`;
   const ranges = [{ from: period.from, to: period.to }, ...cmp.periods];
   const results = direct
     ? await Promise.all(ranges.map((r) => getDirectCashFlow({ from: r.from, to: r.to })))
@@ -64,7 +67,9 @@ export default async function CashFlowPage({ searchParams }: PageProps<"/reports
               {!direct && <FilteredNote dims={dims} />}
               {first.balanced ? <Pill tone="good">Agrees with the cash accounts</Pill> : <Pill tone="bad">Does not agree with the cash accounts</Pill>}
             </div>
-            <CompareTable lines={lines} headers={headers} diff={diff} />
+            <CompareTable lines={lines} headers={headers} diff={diff}
+              href={(l, i) => cashFlowHref(l, { direct, range: ranges[i], dims: direct ? {} : dims, back: here,
+                accounts: direct ? (results[i] as Awaited<ReturnType<typeof getDirectCashFlow>>)?.lines.find((x) => x.key === l.key)?.accounts.map((a) => a.code) : undefined })} />
             <p className="mt-3 text-[13px] text-muted">
               {direct
                 ? <>Every entry that moved a cash, bank or mobile-money account is shown by its other side: sales and receivables are received from customers, expenses,

@@ -1,3 +1,4 @@
+import { ledgerFilters } from "./drill";
 import "server-only";
 import { TX_REPORTS, column, pickColumns, pickSort, sortRows, statusLabel, totals, typeLabel, type TxColumn, type TxRow } from "./transactionColumns";
 import { ApiError, ledgerly } from "./api";
@@ -14,7 +15,7 @@ import { trialTotals } from "./ledger";
 import { customTotalMeans } from "./reports";
 import type { PeriodContext } from "./periods";
 import { statementColumns, statementDefaults, statementRow } from "./ledgerColumns";
-import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, groupAgeRows, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
+import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeOnly, pickPeriods, type AgeColumn, type AgeRow } from "./ageing";
 import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
@@ -37,7 +38,11 @@ type Params = { cq?: Record<string, string>; periodCtx?: PeriodContext; from?: s
   /** The trial balance: account codes hidden, folded parents; the general ledger: with sub-accounts. */
   codes?: string; collapse?: string; subs?: string;
   /** One reconciliation report (the API loads it through the company). */
-  reconciliation_id?: string };
+  reconciliation_id?: string;
+  /** The general ledger as a drill-down narrowed it (lib/drill.ts LedgerFilters). */
+  account_code?: string; account_codes?: string; tag_id?: string; leave_out?: string; moved_cash?: string;
+  /** The ageing detail narrowed to one column (with contact_id, one customer or supplier). */
+  age?: string };
 /** A report's rows; a heading or period line when the report names them itself (a statement's customer, a forecast's weeks). */
 export type Export = { title: string; rows: Cell[][]; heading?: string; period?: string;
   /** The currency of the figures when it is not the company's (a foreign bank account); null when the rows mix currencies. */
@@ -184,8 +189,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     case "general-ledger": {
       // The same lines as on screen: the location, class and project filters too.
       // And the columns chosen on screen (Customize), after the account each line is on.
-      const gl = await ledgerly.generalLedger({ from: p.from, to: p.to, account_id: p.account_id, location_id: p.location_id, class_id: p.class_id, project_id: p.project_id,
-        subs: p.account_id && p.subs === "1" ? "1" : undefined }, ctx);
+      // And what an amount's drill-down narrowed the list by (lib/drill ledgerFilters): the file is the list as seen.
+      const gl = await ledgerly.generalLedger({ from: p.from, to: p.to, ...ledgerFilters(p as unknown as Record<string, string | undefined>) }, ctx);
       const q = { cols: p.cols };
       const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_DEFAULTS), gl.accounts.flatMap((a) => a.lines).map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
       const value = (v: string | null, c: GlColumn): Cell => (v === "" ? null : c === "type" && v ? typeLabel(v) : v);
@@ -404,7 +409,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         { label: "Total", value: (x) => x.totals.total ?? "0.00" }, report === "ar-ageing" ? "Customer" : "Supplier");
       if (compared) return { title: report, rows: compared };
       const r = await owed(p.as_of);
-      if (p.view === "detail") return ageingDetail(report, r, p);
+      // The detail as an amount of the summary narrowed it: one customer or supplier, one column.
+      if (p.view === "detail") return ageingDetail(report, filterAgeing(r, pickAgeOnly({ contact_id: p.contact_id, age: p.age }, r.buckets)), p);
       return ageing(report, r);
     }
   }

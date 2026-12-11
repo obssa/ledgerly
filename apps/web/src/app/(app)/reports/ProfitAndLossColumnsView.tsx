@@ -1,5 +1,5 @@
 import type { ProfitAndLossColumns } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
+import { DrillAmount } from "@/components/DrillAmount";
 import { percentOf } from "@/lib/pnlColumns";
 
 type Line = { values: string[]; total: string };
@@ -9,21 +9,26 @@ type Line = { values: string[]; total: string };
  * report, a column per period or per customer, supplier or tag, and a Total; with "% of income", each total's share of
  * the income next to it.
  */
-export function ProfitAndLossColumnsView({ data, labels, pct }: { data: ProfitAndLossColumns; labels?: string[]; pct: boolean }) {
+export function ProfitAndLossColumnsView({ data, labels, pct, href }: {
+  data: ProfitAndLossColumns; labels?: string[]; pct: boolean;
+  /** Where an account's amount leads: its lines in that column (a number), or in the whole period ("total"). */
+  href?: (code: string, column: number | "total") => string | null;
+}) {
   const heads = data.columns.map((c, i) => labels?.[i] ?? c.label);
   const span = heads.length + 2 + (pct ? 1 : 0);
   const income = data.totals.income.total;
-  const cells = (l: Line, strong = false) => (
+  // An account's amounts open their lines; the totals only add up the rows above them.
+  const cells = (l: Line, strong = false, code?: string) => (
     <>
-      {l.values.map((v, i) => <td key={i} className="num text-right">{v === "0.00" && !strong ? "" : formatAmount(v)}</td>)}
-      <td className="num text-right font-semibold">{formatAmount(l.total)}</td>
+      {l.values.map((v, i) => <td key={i} className="num text-right">{v === "0.00" && !strong ? "" : <DrillAmount value={v} href={code ? href?.(code, i) : null} />}</td>)}
+      <td className="num text-right font-semibold"><DrillAmount value={l.total} href={code ? href?.(code, "total") : null} /></td>
       {pct && <td className="num text-right text-muted">{percentOf(l.total, income)}</td>}
     </>
   );
   const section = (title: string, rows: ProfitAndLossColumns["sections"]["income"], total: Line) => (
     <>
       <tr><th scope="rowgroup" colSpan={span} className="!border-0 !pt-5 !text-[13px] !text-ink">{title}</th></tr>
-      {rows.map((r) => <tr key={r.account_id}><td className="pl-7">{r.name}</td>{cells(r)}</tr>)}
+      {rows.map((r) => <tr key={r.account_id}><td className="pl-7">{r.name}</td>{cells(r, false, r.code)}</tr>)}
       <tr className="font-bold"><td>Total {title.toLowerCase()}</td>{cells(total, true)}</tr>
     </>
   );

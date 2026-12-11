@@ -5,6 +5,9 @@ import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import Link from "@/components/Link";
 import { SourceLink } from "@/components/SourceLink";
+import { BackToReport } from "@/components/DrillAmount";
+import { safeBack } from "@/lib/drill";
+import { OPEN_FROM } from "@/lib/periodParams";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, PageTitle } from "@/components/ui";
@@ -55,7 +58,10 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
   const warehouse = warehouses.find((w) => w.id === warehouseId);
   const cols = chooseColumns(q, BIN_COLUMNS, BIN_DEFAULTS);
   const custom = Boolean(q.cols) || q.customize === "1";
-  const keep = { ...periodQuery(period.picked), item: itemId, warehouse: warehouseId };
+  const back = safeBack(q.back) ?? undefined;
+  const keep = { ...periodQuery(period.picked), item: itemId, warehouse: warehouseId, back };
+  // What the card ends on: the quantity and value after its last move (a report's value for this item opens here).
+  const closing = card.moves.length ? { quantity: card.moves[card.moves.length - 1].balance_qty, value: card.moves[card.moves.length - 1].balance_value } : card.opening;
   const href = (extra: Record<string, string | undefined>) =>
     `/inventory/bin-card?${new URLSearchParams(Object.entries({ ...keep, ...extra }).filter(([, v]) => v) as [string, string][])}`;
   const align = (c: BinColumn) => (rightAligned(def(c).kind) ? "num text-right" : c === "date" ? "num" : "");
@@ -65,7 +71,8 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
     <>
       <PageTitle crumbs={[<Link key="item" href={`/products/${encodeURIComponent(item.id)}`} className="hover:underline">{item.name}</Link>, "Bin card"]}
         title={<>Bin card · {warehouse?.name ?? "Warehouse"}</>} />
-      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={["item", "warehouse"]}>
+      <BackToReport back={back} />
+      <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined, back }} fields={["item", "warehouse"]}>
         <input type="hidden" name="item" value={itemId} /><input type="hidden" name="warehouse" value={warehouseId} />
       </DateRangeFilter>
       <ColumnCustomizer defs={BIN_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
@@ -78,11 +85,16 @@ export default async function BinCardPage({ searchParams }: PageProps<"/inventor
             <thead><tr>{cols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{def(c).label}</th>)}</tr></thead>
             <tbody>
               <tr className="font-semibold">{cols.map((c, i) => (
-                <td key={c} className={align(c)}>{c === "balance_qty" ? formatAmount(card.opening.quantity) : c === "balance_value" ? formatAmount(card.opening.value) : i === 0 ? <>Brought forward at <Dt v={from} /></> : ""}</td>
+                <td key={c} className={align(c)}>{c === "balance_qty" ? formatAmount(card.opening.quantity) : c === "balance_value" ? formatAmount(card.opening.value) : i === 0 ? (from > OPEN_FROM ? <>Brought forward at <Dt v={from} /></> : "Brought forward") : ""}</td>
               ))}</tr>
               {rows.length === 0 && <tr><td colSpan={cols.length} className="py-6 text-center text-muted">No moves in this period.</td></tr>}
               {rows.map((r) => <tr key={r.id}>{cols.map((c) => <td key={c} className={align(c)}>{cell(c, r)}</td>)}</tr>)}
             </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-ink font-bold">{cols.map((c, i) => (
+                <td key={c} className={align(c)}>{c === "balance_qty" ? formatAmount(closing.quantity) : c === "balance_value" ? formatAmount(closing.value) : i === 0 ? "At the end of the period" : ""}</td>
+              ))}</tr>
+            </tfoot>
           </table>
         </div>
         <ReportFooter basis={null} />

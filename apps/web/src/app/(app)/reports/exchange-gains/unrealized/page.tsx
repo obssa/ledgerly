@@ -5,6 +5,9 @@ import { Card, PageTitle } from "@/components/ui";
 import { getReportAsOf, getUnrealizedGains } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { asOfLabel } from "@/lib/periods";
+import { DrillAmount } from "@/components/DrillAmount";
+import { unrealizedHref } from "@/lib/reportDrills";
+import { asOfQuery } from "@/lib/periodParams";
 import { ExportLink, ReportsNav } from "../../ReportsNav";
 
 export const metadata = { title: "Unrealized gains and losses" };
@@ -21,6 +24,7 @@ export default async function UnrealizedGainsPage({ searchParams }: PageProps<"/
   const q = await searchParams;
   const at = await getReportAsOf(q);
   const r = await getUnrealizedGains(at.asOf);
+  const back = `/reports/exchange-gains/unrealized?${new URLSearchParams(asOfQuery(at.picked))}`;
 
   return (
     <>
@@ -51,7 +55,7 @@ export default async function UnrealizedGainsPage({ searchParams }: PageProps<"/
                       <td>{l.name ?? "—"}</td>
                       <td>{l.currency}</td>
                       <td className="num text-right">{formatAmount(l.amount)}</td>
-                      <td className="num text-right">{formatAmount(l.booked)}</td>
+                      <td className="num text-right"><DrillAmount value={l.booked} href={unrealizedHref(l, at.asOf, back)} what={l.kind === "account" ? "the lines behind" : "the transaction of"} /></td>
                       <td className="num text-right text-muted">{l.rate ?? "no rate"}</td>
                       <td className="num text-right">{l.restated ? formatAmount(l.restated) : "—"}</td>
                       <td className={`num text-right font-semibold ${l.difference?.startsWith("-") ? "text-bad" : ""}`}>{l.difference ? formatAmount(l.difference) : "—"}</td>

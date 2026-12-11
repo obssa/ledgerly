@@ -8,6 +8,9 @@ import { getPayablesReceivablesCheck, getReportAsOf } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { typeLabel } from "@/lib/transactionColumns";
 import { moveHref } from "@/lib/moveToControl";
+import { DrillAmount } from "@/components/DrillAmount";
+import { ledgerHref, NONE } from "@/lib/drill";
+import { asOfQuery } from "@/lib/periodParams";
 import { ReportsNav } from "../ReportsNav";
 
 export const metadata = { title: "Payables and receivables check" };
@@ -29,6 +32,9 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
   const q = await searchParams;
   const at = await getReportAsOf(q);
   const r = await getPayablesReceivablesCheck(at.asOf);
+  // A ledger figure opens the account's lines up to the date (for one name, or the lines with none): the balance there
+  // is the figure, as a debit or a credit. The open items are worked out document by document: they stay plain figures.
+  const back = `/reports/payables-receivables-check?${new URLSearchParams(asOfQuery(at.picked))}`;
 
   return (
     <>
@@ -52,7 +58,7 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                     <h2 className="text-[15px] font-bold">{a.code} {a.name}</h2>
                     <table className="tbl mt-2 max-w-[520px]">
                       <tbody>
-                        <tr><td>Balance in the ledger</td><td className="num text-right">{formatAmount(a.ledger)}</td></tr>
+                        <tr><td>Balance in the ledger</td><td className="num text-right"><DrillAmount value={a.ledger} href={ledgerHref({ id: a.account_id, to: r.as_of, back })} /></td></tr>
                         <tr><td>Open items (owed less credits not applied)</td><td className="num text-right">{formatAmount(a.open_items)}</td></tr>
                         <tr className={`font-semibold ${a.difference !== "0.00" ? "text-bad" : ""}`}><td>Difference</td><td className="num text-right">{formatAmount(a.difference)}</td></tr>
                       </tbody>
@@ -72,7 +78,7 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                           {a.contacts.map((c) => (
                             <tr key={c.contact_id}>
                               <td><Link href={`${s.party}/${encodeURIComponent(c.contact_id)}/statement`} className="font-semibold hover:underline">{c.name || "No name"}</Link></td>
-                              <td className="num text-right">{money(c.ledger)}</td>
+                              <td className="num text-right">{c.ledger === "0.00" ? "—" : <DrillAmount value={c.ledger} href={ledgerHref({ id: a.account_id, contact: c.contact_id, to: r.as_of, back })} />}</td>
                               <td className="num text-right">{money(c.open_items)}</td>
                               <td className="num text-right font-semibold">{formatAmount(c.difference)}</td>
                             </tr>
@@ -85,7 +91,7 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                   {a.no_contact.count > 0 && (
                     <div className="mt-4 overflow-x-auto">
                       <h3 className="px-3 text-[13.5px] font-bold">
-                        Lines with no {s.partyWord.toLowerCase()}: {a.no_contact.count}, balance {formatAmount(a.no_contact.total)}
+                        Lines with no {s.partyWord.toLowerCase()}: {a.no_contact.count}, balance <DrillAmount value={a.no_contact.total} href={ledgerHref({ id: a.account_id, contact: NONE, to: r.as_of, back })} />
                       </h3>
                       <table className="tbl">
                         <thead><tr><th scope="col">Date</th><th scope="col">Journal no.</th><th scope="col">Type</th><th scope="col">Memo</th>
@@ -97,8 +103,8 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                               <td><Link href={`/journal/${encodeURIComponent(l.entry_id)}`} className="font-semibold hover:underline">{l.journal_no}</Link></td>
                               <td>{typeLabel(l.source_type)}</td>
                               <td>{l.memo ?? ""}</td>
-                              <td className="num text-right">{money(l.debit)}</td>
-                              <td className="num text-right">{money(l.credit)}</td>
+                              <td className="num text-right">{l.debit === "0.00" ? "—" : <DrillAmount value={l.debit} what="the transaction of" href={`/journal/${encodeURIComponent(l.entry_id)}`} />}</td>
+                              <td className="num text-right">{l.credit === "0.00" ? "—" : <DrillAmount value={l.credit} what="the transaction of" href={`/journal/${encodeURIComponent(l.entry_id)}`} />}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -121,7 +127,7 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
                           {a.sub_accounts.map((x) => (
                             <tr key={x.account_id}>
                               <td><Link href={`/reports/general-ledger?account_id=${encodeURIComponent(x.account_id)}&to=${r.as_of}`} className="hover:underline">{x.code} {x.name}</Link></td>
-                              <td className="num text-right">{formatAmount(x.balance)}</td>
+                              <td className="num text-right"><DrillAmount value={x.balance} href={ledgerHref({ id: x.account_id, to: r.as_of, back })} /></td>
                               {/* The fix: its balance onto one name's account, by a journal entry the form explains. */}
                               <td className="text-right"><Link href={moveHref(x.account_id)} className="btn">Move to {s.title}</Link></td>
                             </tr>
