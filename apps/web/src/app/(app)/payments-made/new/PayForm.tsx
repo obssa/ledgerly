@@ -12,7 +12,7 @@ import { itemLabel } from "@/lib/applications";
 import { payBills } from "../actions";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
-import { AccountOptions } from "@/components/AccountOptions";
+import { PayingAccountOptions } from "@/components/PayingAccountOptions";
 import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
 import type { TransactionDraftDetail } from "@/lib/api";
 import { formDataOf } from "@/lib/formData";
@@ -50,14 +50,19 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
   // With any opened here by "+ Add new" (Banking's form in a dialog).
   const [addedBanks, setAddedBanks] = useState<PayOptions["accounts"]>([]);
   const [addingBank, setAddingBank] = useState(false);
-  const accounts = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
+  const usable = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
+  // The banks first, so the list starts at one, then the other accounts marked as able to pay bills (152).
+  const accounts = [...usable.filter((a) => a.bank), ...usable.filter((a) => !a.bank)];
   const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
   const [moved, setMoved] = useState(groupAmount(kept("account_amount")));
   const rate = cross ? bankRate(moved, amount) : null;
   const [withholding, setWithholding] = useState(groupAmount(kept("withholding")));
-  const [method, setMethod] = useState(kept("method") ?? "bank_transfer");
+  const [chosenMethod, setMethod] = useState(kept("method") ?? "bank_transfer");
+  // Paid from an account that is not a bank, wallet or cash account: there is no cheque and no bank fee.
+  const noBank = account !== undefined && !account.bank;
+  const method = noBank && chosenMethod === "cheque" ? "other" : chosenMethod;
   // What is typed against each row is kept by its id (lib/allocations.ts): when a credit is applied above and the list
   // is drawn again with what is left, every amount stays with its own row and nothing typed in the form is lost.
   const [allocBy, setAllocBy] = useState<TypedById>(() => {
@@ -203,7 +208,7 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
             hint={advice?.applies ? withholdingHint(advice, basis) : advice?.note}
             disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
           <Field name="withholding_certificate" label="Withholding receipt number" invalid={bad("withholding_certificate")} hint="Given to the supplier" defaultValue={kept("withholding_certificate")} />
-          <Field name="fee" label="Bank fee" invalid={bad("fee")} defaultValue={groupAmount(kept("fee"))} />
+          {!noBank && <Field name="fee" label="Bank fee" invalid={bad("fee")} defaultValue={groupAmount(kept("fee"))} />}
           <div>
             <label className="field-label" htmlFor="payment_date">Date</label>
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required />
@@ -211,17 +216,18 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
           <div>
             <label className="field-label" htmlFor="method">Method</label>
             <select className="field" id="method" name="method" value={method} required onChange={(e) => setMethod(e.target.value)}>
-              {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(METHODS).filter(([k]) => !noBank || k !== "cheque").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           <div>
             <label className="field-label" htmlFor="account_id">Paid from</label>
-            <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required
+            <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required aria-describedby={noBank ? "account_id-hint" : undefined}
               onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setAccountId(e.target.value))}>
               {!account && <option value="">Choose an account</option>}
               {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
-              <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
+              <PayingAccountOptions accounts={accounts} above={options.above} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
             </select>
+            {noBank && <p id="account_id-hint" className="mt-1.5 text-[13px] text-muted">No money leaves your bank: the bill is settled and the amount goes to {account.code} {account.name}.</p>}
           </div>
           {method === "cheque" && <Field name="cheque_number" label="Cheque number" hint="From the cheque book; each number once per account" invalid={bad("cheque_number")} defaultValue={kept("cheque_number")} />}
           <Field name="reference" label={method === "cheque" ? "Reference" : "Reference (transfer number)"} defaultValue={kept("reference")} />
@@ -244,7 +250,7 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
       {addingBank && (
         <AddBankAccount currency={currency} onClose={() => setAddingBank(false)}
           onAdded={(b) => {
-            setAddedBanks((l) => withBank(l, moneyLine(b)));
+            setAddedBanks((l) => withBank(l, { ...moneyLine(b), bank: true }));
             setAccountId(b.id);
             setAddingBank(false);
           }} />

@@ -10,6 +10,7 @@ use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Receivables\ApplicationDates;
 use App\Domain\Receivables\ApplyOpenItems;
+use App\Domain\Ledger\PayingAccounts;
 use App\Domain\Ledger\PaymentAccount;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Purchases\BillPaymentPostingBuilder;
@@ -29,9 +30,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class PayBills
 {
-    /** Accounts money can be paid from. */
-    private const PAYING_SUBTYPES = ['bank', 'cash', 'mobile_money'];
-
     public function __construct(
         private readonly CurrentCompany $current,
         private readonly PostingService $posting,
@@ -58,8 +56,11 @@ final class PayBills
             $supplier = Contact::query()->where('is_vendor', true)->find($data['contact_id'])
                 ?? throw ValidationException::withMessages(['contact_id' => ['Not a supplier of this company.']]);
             $account = Account::query()->where('is_active', true)->find($data['account_id']);
-            if ($account === null || ! in_array($account->subtype, self::PAYING_SUBTYPES, true)) {
-                throw ValidationException::withMessages(['account_id' => ['Choose a bank, cash or mobile-money account of this company.']]);
+            if ($account === null || ! PayingAccounts::pays($account)) {
+                throw ValidationException::withMessages(['account_id' => ['Choose a bank, cash or mobile-money account of this company, or one marked as an account that can pay bills.']]);
+            }
+            if (! PayingAccounts::isMoney($account)) {
+                $this->assertWithoutBank($account, $data);
             }
             // An account in the payment's currency, or in the company's with what it moved (107).
             $moved = PaymentAccount::amountMoved($account, $company, $currency, $data['account_amount'] ?? null);
@@ -126,6 +127,22 @@ final class PayBills
 
             return Payment::query()->with(['allocations.document:id,number,reference,total,amount_due,status', 'contact:id,name'])->findOrFail($paymentId);
         });
+    }
+
+    /**
+     * 152: paid from an account that is not a bank, wallet or cash account, no bank takes part: there is no cheque and no
+     * bank fee.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function assertWithoutBank(Account $account, array $data): void
+    {
+        if (($data['method'] ?? null) === 'cheque') {
+            throw ValidationException::withMessages(['method' => ["{$account->name} is not a bank account: choose another method than cheque."]]);
+        }
+        if (! Money::of($data['fee'] ?? '0', $data['currency'])->isZero()) {
+            throw ValidationException::withMessages(['fee' => ["{$account->name} is not a bank account, so there is no bank fee. Record what the fee cost as an expense or a journal entry."]]);
+        }
     }
 
     /**

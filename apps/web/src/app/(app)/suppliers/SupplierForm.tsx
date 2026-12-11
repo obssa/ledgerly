@@ -61,9 +61,10 @@ export function SupplierForm({ supplier, accounts, above, readOnly = false, term
             {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <AccountSelect className="sm:col-span-2" id="default_expense_account_id" name="default_expense_account_id" label="Usual expense account"
+        <AccountSelect className="sm:col-span-2" id="default_expense_account_id" name="default_expense_account_id" label="Default account for their bills"
           accounts={accounts} above={above} defaultValue={supplier?.default_expense_account_id ?? ""} none="None: choose on each bill"
-          choices={COST_ACCOUNT_CHOICES} canAdd={canAddAccount && !readOnly} invalid={bad("default_expense_account_id")} />
+          choices={COST_ACCOUNT_CHOICES} canAdd={canAddAccount && !readOnly} invalid={bad("default_expense_account_id")}
+          hint={<p className="mt-1.5 text-[13px] text-muted">What their bills are for, such as rent or stock. New bill lines start with it. What you owe them always goes to Accounts payable on its own.</p>} />
       </fieldset>
 
       <h3 className="mb-3 mt-6 text-[15px] font-bold">Where to pay them</h3>

@@ -9,6 +9,7 @@ import type { FormState } from "@/lib/forms";
 import { addAccount, addIndustryAccounts, addStandardAccounts, changeAccount, makeMoneyAccount } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
 import { treeLabel } from "@/lib/accountTree";
+import { canBeMarked } from "@/lib/payingAccounts";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -83,6 +84,25 @@ function KindField({ id, from, current, options, value, onChange, notes, invalid
   );
 }
 
+/**
+ * "Can pay bills" (152): an owner or admin ticks it on a balance sheet account bills are sometimes paid with, such as
+ * Owner's capital or a loan, and it joins Paid from. The hidden field says the tick was shown, so unticked is sent too.
+ */
+function PaysBillsField({ value = false, invalid }: { value?: boolean; invalid?: boolean }) {
+  return (
+    <div className="col-span-full">
+      <input type="hidden" name="pays_bills_shown" value="1" />
+      <label className={`flex items-center gap-2.5 text-sm font-semibold ${invalid ? "text-bad" : ""}`}>
+        <input type="checkbox" className="size-4" name="pays_bills" defaultChecked={value} aria-describedby="pays-bills-note" /> Can pay bills
+      </label>
+      <p id="pays-bills-note" className="mt-1 text-[12px] text-muted">
+        Offered in Paid from when you pay suppliers&apos; bills, beside your bank, wallet and cash accounts. Use it when no money leaves your
+        bank: an owner pays a bill from their own pocket, or a lender pays the supplier for you.
+      </p>
+    </div>
+  );
+}
+
 /** Module 1: add the accounts of an industry template that the chart lacks. */
 export function AddIndustryAccounts({ industry, count }: { industry: string; count: number }) {
   const [state, action, pending] = useActionState(addIndustryAccounts, undefined);
@@ -129,9 +149,11 @@ function ToBanking({ name, canBanking }: { name: string; canBanking: boolean }) 
  * (and back here once it is saved); a top-level General asset whose name looks like a bank account says so as it is
  * typed, with one click to Banking carrying the name.
  */
-export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base, currencies = [], bankNames = [], canBanking = false }: {
+export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base, currencies = [], bankNames = [], canBanking = false, paysBillsKinds }: {
   accounts: ChartAccount[]; kinds: Record<string, string[]>; kindNotes?: Record<string, string>; refused?: Refused; base?: string; currencies?: string[];
   bankNames?: string[]; canBanking?: boolean;
+  /** The kinds that can be marked as able to pay bills; given only to an owner or admin, who may mark one. */
+  paysBillsKinds?: string[];
 }) {
   const [state, action, pending] = useActionState(addAccount, undefined);
   const [type, setType] = useState<AccountType>("expense");
@@ -207,6 +229,7 @@ export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base
           <ToBanking name={name} canBanking={canBanking} />
         </div>
       )}
+      {paysBillsKinds && canBeMarked(type, parent?.kind ?? kind, paysBillsKinds) && <PaysBillsField invalid={bad("pays_bills")} />}
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add account"}</button></div>
       </>}
       <p className="col-span-full text-[13px] text-muted">
@@ -224,9 +247,11 @@ export function AddAccount({ accounts, kinds, kindNotes = {}, refused = [], base
  * makes the account one of its kind. A kind the list does not offer (inventory from an industry chart) stays offered,
  * so a rename keeps it.
  */
-export function EditAccount({ account, accounts, kinds, kindNotes = {}, refused = [], base, currencies = [] }: {
+export function EditAccount({ account, accounts, kinds, kindNotes = {}, refused = [], base, currencies = [], paysBillsKinds }: {
   account: ChartAccount; accounts: ChartAccount[]; kinds: Record<string, string[]>; kindNotes?: Record<string, string>; refused?: Refused;
   base?: string; currencies?: string[];
+  /** The kinds that can be marked as able to pay bills; given only to an owner or admin, who may mark one. */
+  paysBillsKinds?: string[];
 }) {
   const [state, action, pending] = useActionState(changeAccount, undefined);
   const [archiveState, archive, archiving] = useActionState(changeAccount, undefined);
@@ -284,6 +309,9 @@ export function EditAccount({ account, accounts, kinds, kindNotes = {}, refused 
         {showCurrency && base && mine && (
           <CurrencyField id="currency" base={base} currencies={currencies} value={mine} parent={locked ? undefined : parent} locked={locked}
             invalid={bad("currency")} error={state?.fields?.currency?.[0]} />
+        )}
+        {paysBillsKinds && !account.is_system && canBeMarked(account.type, chosen?.kind ?? kind, paysBillsKinds) && (
+          <PaysBillsField key={String(account.pays_bills)} value={account.pays_bills} invalid={bad("pays_bills")} />
         )}
         <div><button type="submit" className="btn btn-primary" disabled={pending}>Save</button></div>
       </ActionForm>

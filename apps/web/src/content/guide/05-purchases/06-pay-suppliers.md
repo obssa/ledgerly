@@ -18,6 +18,8 @@ settles the bills it pays and records any withholding tax you kept back. There a
 
 - The bills must be approved (posted). Drafts cannot be paid. See [Bills](guide:purchases/bills#approve-a-bill).
 - You need a bank, cash or mobile money account to pay from: [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
+  Another account, such as Owner's capital, can pay too once it is
+  [marked for it](#when-the-money-did-not-come-from-your-bank).
 - Check the supplier's **TIN** and any withholding exemption on their [supplier record](guide:purchases/suppliers).
 
 ## The payments made list
@@ -54,7 +56,7 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 | **Bank fee** | What the bank charged for the transfer. It is added to what leaves the account. |
 | **Date** | When the money left. |
 | **Method** | **Bank transfer**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Cash**, **Card** or **Other**. |
-| **Paid from** | The bank, cash or mobile money account the money left. |
+| **Paid from** | The bank, cash or mobile money account the money left, or another account marked **Can pay bills**. |
 | **Cheque number** | For a cheque: from the cheque book. Each number is used once per account. |
 | **Reference** | The bank's transfer number, or anything that identifies the payment. |
 
@@ -87,6 +89,28 @@ ETB 26,880.00.
 > [!WARNING]
 > Cash payments above ETB 50,000.00 must go through a bank or an authorised electronic channel. Evenbooks warns you
 > when a cash payment is above the limit, but still records it.
+
+### When the money did not come from your bank
+
+Sometimes a bill is paid and no money leaves your bank, cash box or wallet. The owner pays a supplier from their own
+pocket, or a lender pays the supplier for you. The bill is still settled; you owe the owner or the lender instead.
+
+First, an owner or admin marks the account, once:
+
+1. Go to **Accounting › Chart of accounts** and open the account, for example 3050 Owner's capital or your loan account.
+2. Under **Edit account**, tick **Can pay bills** and click **Save**. See
+   [Accounts that can pay bills](guide:accounting/chart-of-accounts#accounts-that-can-pay-bills).
+
+Then pay the bill as usual. In **Paid from**, the account is listed under **Other accounts that can pay bills**. There
+is no **Bank fee** and no cheque, because no bank takes part.
+
+For example, the owner pays a bill of ETB 1,000.00 with their own money. Paid from 3050 Owner's capital, the entry is
+Accounts payable ETB 1,000.00 debit and Owner's capital ETB 1,000.00 credit. The bill is **Paid**, your bank balance is
+unchanged, and the owner's capital is ETB 1,000.00 higher.
+
+> [!NOTE]
+> These accounts are for **Pay bills** and **Pay many bills**. A scheduled payment still leaves a bank, cash or wallet
+> account, and the bank payment file lists only payments from those.
 
 ### Foreign-currency bills
 

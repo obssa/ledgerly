@@ -20,7 +20,7 @@ Go to **Accounting › Chart of accounts**. The accounts are grouped in the orde
 | Column | What it shows |
 | --- | --- |
 | **Code** | The account's number. Accounts are listed in code order, each indented under the account it sits under |
-| **Account** | The name. Click it to open the account. A **System** badge marks the accounts the books post to on their own |
+| **Account** | The name. Click it to open the account. A **System** badge marks the accounts the books post to on their own; **Can pay bills** marks those [offered when you pay suppliers](#accounts-that-can-pay-bills) |
 | **Kind** | What the account is used for within its type, such as Fixed asset, Accrual, Sales or Cost of sales |
 | **Balance** | The balance today, shown the way people read it: a loan of ETB 5,000.00 reads 5,000.00, not -5,000.00 |
 
@@ -158,6 +158,25 @@ reconciliation. The chart helps you get it right:
 
 Opening, or making, a bank, wallet or cash account needs a role that can manage Banking: owner, admin, accountant or
 bookkeeper. Others see the note and are told who can.
+
+## Accounts that can pay bills
+
+Suppliers' bills are paid from your bank, wallet and cash accounts. An owner or admin can let other accounts pay bills
+too, for when no money leaves your bank: an owner pays a supplier from their own pocket (Owner's capital), or a lender
+pays the supplier for you (the loan account).
+
+1. Open the account, or fill in **New account**.
+2. Tick **Can pay bills** and save.
+
+The account then shows a **Can pay bills** badge and is offered in **Paid from** when you
+[pay suppliers](guide:purchases/pay-suppliers#when-the-money-did-not-come-from-your-bank).
+
+- The tick is offered for General, prepayment, deposit, accrual, loan, capital and drawings accounts. Income, expense and
+  **System** accounts never pay bills, nor do fixed assets or tax and stock accounts.
+- A bank, wallet or cash account needs no tick: it can always pay bills.
+- Clear the tick to stop offering the account. Payments already recorded stay as they are.
+- If the account becomes another kind, such as a fixed asset, the tick is taken off for you.
+- Only an owner or admin can tick or clear it. Each change is recorded in the audit log.
 
 ## Sub-accounts in the lists you choose from
 
