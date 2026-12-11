@@ -32,6 +32,13 @@ use Illuminate\Support\Str;
  * All in one transaction. While the books are open, anyone who writes journals may edit one; an entry dated in closed
  * books only an admin may (periods.reopen), and the reopening and re-closing are themselves recorded. Only manual
  * journals are edited here: an entry a document or payment made is corrected through that document.
+ *
+ * What the edit touches that the person confirms first (150, EditGuard): a line ticked in a completed bank
+ * reconciliation, an old or a new line dated in its account's reconciled days, a bank statement line matched to the
+ * journal, closed books. Without `acknowledge` naming each kind the answer is NeedsConfirmation (409) and nothing is
+ * changed; with it the edit goes ahead, the acknowledgement is on record (edit_overrides, and `acknowledged` in the
+ * edit's audit record), and each tick and match follows the journal or is released (PostingService::replace).
+ * The person who confirms is the person who makes the edit: for an edit that waited for approval, the approver.
  */
 final class EditPostedJournal
 {
@@ -39,6 +46,7 @@ final class EditPostedJournal
         private readonly CurrentCompany $current,
         private readonly PostingService $posting,
         private readonly AuditLogger $audit,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -83,8 +91,11 @@ final class EditPostedJournal
      * @param array{date: string, memo: string, reference?: ?string, currency?: ?string, fx_rate?: ?string, lines: list<array<string, mixed>>} $data
      *   validated, with the currency and rate already settled (ManualJournal::rate)
      * @param ?string $sourceId the approved request the edit comes from, when it waited for approval
+     * @param list<string> $acknowledge the kinds of warning the person making the edit confirmed (the request's `acknowledge`)
+     *
+     * @throws \App\Domain\Ledger\Exceptions\NeedsConfirmation a warning applies that $acknowledge does not name: nothing is changed
      */
-    public function handle(JournalEntry $entry, array $data, string $reason, string $userId, Membership $membership, ?string $sourceId = null): JournalEntry
+    public function handle(JournalEntry $entry, array $data, string $reason, string $userId, Membership $membership, ?string $sourceId = null, array $acknowledge = []): JournalEntry
     {
         if (($blocked = $this->blockedReason($entry)) !== null && $sourceId === null) {
             throw new LedgerException($blocked);
@@ -97,8 +108,9 @@ final class EditPostedJournal
         if ($closedUntil !== null && ! $membership->can('periods.reopen')) {
             throw new PeriodLocked("Books are closed until {$closedUntil}. Only an admin can edit journal " . EntryNumbers::label($entry->reference, $entry->number) . '.');
         }
+        $ack = $this->confirmed($entry, $data, $reason, $userId, $membership, $acknowledge);
 
-        return DB::transaction(function () use ($entry, $data, $reason, $userId, $company, $closedUntil, $sourceId) {
+        return DB::transaction(function () use ($entry, $data, $reason, $userId, $company, $closedUntil, $sourceId, $ack) {
             $entry = JournalEntry::query()->with('lines')->lockForUpdate()->findOrFail($entry->getKey());
             if ($entry->status !== 'posted' || $entry->source_type !== 'manual') {
                 throw new LedgerException('Journal ' . EntryNumbers::label($entry->reference, $entry->number) . ' was changed meanwhile: open it again.');
@@ -125,7 +137,7 @@ final class EditPostedJournal
             $reference = array_key_exists('reference', $data) ? $data['reference'] : $entry->reference;
             $draft = ManualJournal::draft($company, $data['date'], $data['memo'], $data['lines'], $sourceId, 'manual',
                 $data['currency'] ?? null, isset($data['fx_rate']) ? (string) $data['fx_rate'] : null, $reference);
-            $replacement = $this->posting->replace((string) $entry->getKey(), $draft, $userId);
+            $replacement = $this->posting->replace((string) $entry->getKey(), $draft, $userId, $ack);
             $edited = $replacement->entry;
             $this->carryTags((string) $company->getKey(), (string) $entry->getKey(), (string) $edited->getKey());
 
@@ -143,7 +155,9 @@ final class EditPostedJournal
             $this->audit->record($company->getKey(), 'journal_edited', 'journal_entry', $edited->getKey(),
                 [...self::compared($before), 'entry' => $before['number']],
                 [...self::compared($after), 'entry' => $after['number'], 'version_saved' => $version, ...$replacement->ids(),
-                    ...($replacement->openItems !== [] ? ['open_items' => $replacement->openItems] : [])],
+                    ...($replacement->openItems !== [] ? ['open_items' => $replacement->openItems] : []),
+                    // 150: what the person was warned of and confirmed, when there was something.
+                    ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])],
                 trim($reason), userId: $userId);
 
             if ($closedUntil !== null) {
@@ -154,6 +168,26 @@ final class EditPostedJournal
 
             return $edited->refresh();
         });
+    }
+
+    /**
+     * What the edit touches, confirmed or asked (150): the journal as it stands, and the date and the accounts it would
+     * be saved with. Every refusal comes before this and nothing has been written. Closed books refuse anyone but an
+     * owner or admin; a warning $acknowledge does not name answers NeedsConfirmation; otherwise the acknowledgement
+     * replace() takes. The controller asks the same before it sends an edit above the approval limit for approval.
+     *
+     * @param array{date: string, lines: list<array<string, mixed>>} $data
+     * @param list<string> $acknowledge
+     */
+    public function confirmed(JournalEntry $entry, array $data, string $reason, string $userId, ?Membership $membership, array $acknowledge): Acknowledged
+    {
+        $warnings = $this->guard->warnings([$entry], ['date' => $data['date'],
+            'account_ids' => array_values(array_unique(array_map('strval', array_filter(array_column($data['lines'], 'account_id')))))]);
+        if (($closedUntil = $this->closedUntil($entry, $data['date'])) !== null) {
+            $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+        }
+
+        return $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, 'edit journal ' . EntryNumbers::label($entry->reference, $entry->number));
     }
 
     /**

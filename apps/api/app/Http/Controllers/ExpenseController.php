@@ -33,6 +33,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class ExpenseController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly CurrentCompany $current)
@@ -48,8 +49,11 @@ final class ExpenseController extends Controller
 
         return response()->json([
             ...$expense->toArray(),
-            // Why a posted expense cannot be edited in place (matched to a bank statement line, reconciled…); null when it can.
+            // Why a posted expense cannot be edited in place (it came in with the opening balances…); null when it can.
             'correct_blocked' => $blocked,
+            // 150: what an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line,
+            // closed books). These are not refusals: can.correct stays true, and the screen asks.
+            'edit_warnings' => $posted ? $this->editWarnings($expense->journal_entry_id) : [],
             'can' => [
                 'void' => $expense->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // A draft is changed and posted by whoever may record expenses (posting it is what recording did).
@@ -122,7 +126,7 @@ final class ExpenseController extends Controller
             $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
             $data = $this->validated($request);
 
-            return $this->present($edit->handle($expense, $data, $reason, $userId, $this->current->membership())
+            return $this->present($edit->handle($expense, $data, $reason, $userId, $this->current->membership(), $this->acknowledged($request))
                 ->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
         }
         if (! $expense->isEditable()) {
@@ -157,7 +161,7 @@ final class ExpenseController extends Controller
         $this->authorizeCompany('transactions.edit');
         $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
 
-        return $this->present($workflow->void($expense, $reason, $request->user()->getKey(), $this->current->membership()));
+        return $this->present($workflow->void($expense, $reason, $request->user()->getKey(), $this->current->membership(), $this->acknowledged($request)));
     }
 
     /**

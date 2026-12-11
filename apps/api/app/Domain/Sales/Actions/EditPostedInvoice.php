@@ -7,8 +7,11 @@ namespace App\Domain\Sales\Actions;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Compliance\Jobs\SubmitEInvoice;
 use App\Domain\Compliance\Models\EInvoiceSubmission;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Document;
@@ -36,8 +39,14 @@ use Illuminate\Validation\ValidationException;
  * An expense (021) was paid on the spot: its entry is the money leaving the bank, cash or wallet account. Everything on
  * it may change (supplier, date, account paid from, how it was paid, receipt number, currency and rate, lines, notes);
  * only its number stays. Nothing is ever due on it, so there is no payment to keep whole; it carries no stock items.
- * What stops the edit is the bank's statement: an entry matched to a statement line or in a completed reconciliation
- * is un-matched first (PostingService::replace refuses it, and blockedReason says so before the form is filled).
+ *
+ * What the edit touches that the person confirms first (150, EditGuard): an entry ticked in a completed bank
+ * reconciliation or dated in an account's reconciled days, a bank statement line matched to it, and closed books.
+ * None of these refuses the edit any more. Without the confirmation the answer is NeedsConfirmation (409) with the
+ * warnings and nothing is changed; with `acknowledge` naming each kind the edit goes ahead, the acknowledgement is on
+ * record (edit_overrides, and `acknowledged` in the edit's audit record), and the reconciliation's tick and the
+ * statement match follow the entry or are released (PostingService::replace). Closed books stay an owner's or
+ * admin's to open, confirmed or not.
  */
 final class EditPostedInvoice
 {
@@ -47,12 +56,14 @@ final class EditPostedInvoice
         private readonly ApproveInvoice $approver,
         private readonly PostingService $posting,
         private readonly AuditLogger $audit,
+        private readonly EditGuard $guard,
     ) {
     }
 
     /**
      * Why this posted document cannot be corrected in place, in words for the screen; null when it can. The same
-     * checks guard handle(), so what the screen offers and what the API allows never disagree.
+     * checks guard handle(), so what the screen offers and what the API allows never disagree. Only true refusals:
+     * a reconciliation, a matched statement line and closed books are warnings the person confirms (EditGuard).
      */
     public function blockedReason(Document $invoice): ?string
     {
@@ -96,17 +107,16 @@ final class EditPostedInvoice
         if (DB::table('invoice_write_offs')->where('document_id', $invoice->getKey())->whereNull('reversed_on')->exists()) {
             return "{$invoice->number} has a bad debt written off: reverse the write-off before editing the invoice.";
         }
-        // An expense's entry is money that left a bank, cash or wallet account: once the bank's statement agrees with it
-        // (a matched line, a completed reconciliation), the match or the reconciliation is undone first.
-        if ($invoice->type === 'expense' && $invoice->journal_entry_id !== null
-            && ($onStatement = $this->posting->statementBlock((string) $invoice->journal_entry_id)) !== null) {
-            return $onStatement;
-        }
 
         return null;
     }
 
-    public function handle(Document $invoice, array $data, string $reason, string $userId, Membership $membership): Document
+    /**
+     * @param  list<string>  $acknowledge  the kinds of warning the person confirmed (the request's `acknowledge`)
+     *
+     * @throws \App\Domain\Ledger\Exceptions\NeedsConfirmation a warning applies that $acknowledge does not name: nothing is changed
+     */
+    public function handle(Document $invoice, array $data, string $reason, string $userId, Membership $membership, array $acknowledge = []): Document
     {
         if (($blocked = $this->blockedReason($invoice)) !== null) {
             throw new LedgerException($blocked);
@@ -142,15 +152,27 @@ final class EditPostedInvoice
         }
         $calc['lock_version'] = $data['lock_version'] ?? null;
 
-        // Closed period: admin only.
+        // Closed period: admin only, and only once it is confirmed.
         $closedUntil = $company->books_closed_until?->format('Y-m-d');
         $earliest = min($invoice->issue_date->format('Y-m-d'), $calc['header']['issue_date']);
         $reopen = $closedUntil !== null && $earliest <= $closedUntil;
+
+        // What the edit touches that the person confirms first (150): asked here, after every refusal above and before
+        // anything is written, of the entry as it stands and the date it would be given. Closed books refuse anyone but
+        // an owner or admin; a warning not yet confirmed answers NeedsConfirmation. Asked once more inside, when the
+        // accounts of the corrected entry are known.
+        $what = "edit {$invoice->number}";
+        $standing = $invoice->journal_entry_id === null ? null : JournalEntry::query()->with('lines')->find($invoice->journal_entry_id);
+        $warnings = $standing === null ? [] : $this->guard->warnings([$standing], ['date' => $calc['header']['issue_date']]);
+        if ($reopen) {
+            $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+        }
+        $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, $what);
         if ($reopen && ! $membership->can('periods.reopen')) {
             throw new PeriodLocked("Books are closed until {$closedUntil}. Only an admin can edit {$invoice->number}.");
         }
 
-        $edited = DB::transaction(function () use ($invoice, $calc, $reason, $userId, $company, $reopen, $closedUntil) {
+        $edited = DB::transaction(function () use ($invoice, $calc, $reason, $userId, $company, $reopen, $closedUntil, $membership, $acknowledge, $warnings, $what) {
             $invoice = Document::query()->with('lines')->lockForUpdate()->findOrFail($invoice->getKey());
             $invoice->assertVersion(isset($calc['lock_version']) ? (int) $calc['lock_version'] : null);
             // Retention held is not part of what was paid: the invoice is edited once it is released (050).
@@ -207,7 +229,15 @@ final class EditPostedInvoice
             $invoice->setRelation('lines', $invoice->lines()->get());
             $draft = $this->approver->journalDraftFor($invoice);
             $stock->onPosting($invoice, $draft, $company, $userId);
-            $replacement = $this->posting->replace((string) $oldEntryId, $draft, $userId);
+            // The corrected entry is known now: the same question with its accounts (an expense moved onto a reconciled
+            // account inside its reconciled days is a warning too), decided together with what was asked before the
+            // books were opened. Not confirmed: NeedsConfirmation, and the request's transaction undoes all of the above.
+            $old = JournalEntry::query()->with('lines')->findOrFail($oldEntryId);
+            $ack = $this->guard->decide(EditGuard::together($warnings, $this->guard->warnings([$old], [
+                'date' => $draft->date->format('Y-m-d'),
+                'account_ids' => array_values(array_unique(array_map(fn ($line) => $line->accountId, $draft->lines()))),
+            ])), $membership, $acknowledge, $userId, $reason, $what);
+            $replacement = $this->posting->replace((string) $oldEntryId, $draft, $userId, $ack);
             $corrected = $replacement->entry;
 
             $invoice->forceFill($calc['totals']);
@@ -227,6 +257,8 @@ final class EditPostedInvoice
                     'reversal_entry_id' => $replacement->mirrorEntryId,
                     'corrected_entry_id' => $corrected->getKey(),
                     ...$replacement->ids(),
+                    // 150: what the person was warned of and confirmed, when there was something.
+                    ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : []),
                 ],
                 $reason, $userId);
 
