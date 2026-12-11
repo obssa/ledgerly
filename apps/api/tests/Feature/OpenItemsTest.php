@@ -165,7 +165,8 @@ final class OpenItemsTest extends TestCase
         $this->postJson("/api/v1/invoices/{$other}/approve", [], $this->h)->assertOk();
         // In a closed period the void is dated the first open day: 11 Nov.
         $this->putJson('/api/v1/company/period-lock', ['books_closed_until' => '2026-11-10'], $this->h)->assertOk();
-        $this->postJson("/api/v1/invoices/{$other}/void", ['reason' => 'Raised in error'], $this->h)->assertOk()->assertJsonPath('status', 'void');
+        $this->postJson("/api/v1/invoices/{$other}/void", ['reason' => 'Raised in error'], $this->h)->assertStatus(409)->assertJsonPath('warnings.0.kind', 'closed_period');
+        $this->postJson("/api/v1/invoices/{$other}/void", ['reason' => 'Raised in error', 'acknowledge' => ['closed_period']], $this->h)->assertOk()->assertJsonPath('status', 'void');
 
         $this->assertSame('500.00', $this->owed('2026-11-10', $other));
         $this->assertSame(['1500.00', '0.00'], [$this->row('2026-11-10')['total'], $this->row('2026-11-10')['other']]);

@@ -143,7 +143,11 @@ final class InvoiceFlowTest extends TestCase
         $this->putJson("/api/v1/invoices/{$id}", $invoice('190', 'Late correction'), $headers)->assertStatus(422)->assertJsonPath('type', 'PeriodLocked');
 
         $this->actingAs($owner, 'sanctum');
-        $this->putJson("/api/v1/invoices/{$id}", $invoice('190', 'Auditor adjustment'), $headers)->assertOk();
+        // The owner is asked to confirm the closed period first (150); confirmed, the edit is saved.
+        $this->putJson("/api/v1/invoices/{$id}", $invoice('190', 'Auditor adjustment'), $headers)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
+            ->assertJsonPath('warnings.0.kind', 'closed_period');
+        $this->assertNotContains('period_reopened', $this->owner()->table('audit_log')->where('company_id', $companyId)->pluck('action')->all());
+        $this->putJson("/api/v1/invoices/{$id}", [...$invoice('190', 'Auditor adjustment'), 'acknowledge' => ['closed_period']], $headers)->assertOk();
         $this->assertSame('2026-11-30', $this->owner()->table('companies')->where('id', $companyId)->value('books_closed_until'));
         $actions = $this->owner()->table('audit_log')->where('company_id', $companyId)->orderBy('id')->pluck('action')->all();
         $this->assertContains('period_reopened', $actions);
