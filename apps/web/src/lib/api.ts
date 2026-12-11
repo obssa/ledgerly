@@ -1564,11 +1564,20 @@ export interface PaymentReceived {
   /** A cheque's number (029); the day it bounced, for a cheque received that did. */
   cheque_number?: string | null;
   bounced_on?: string | null;
+  /** Through an account in the company's currency: what it moved there (107). The supplier's or customer's withholding certificate. */
+  account_amount?: string | null;
+  withholding_certificate?: string | null;
+  /** 147: why a posted one cannot be edited in place as it is (null when it can), and what it is as read: sent back with an edit. */
+  correct_blocked?: string | null;
+  lock_version?: string;
   /** 141: what it is applied to (invoices or bills, amounts owed by journal), each un-applied on its own. */
   applications?: Application[];
   allocations_count?: number;
   allocations?: { id: string; amount: string; document_id: string; document?: { id: string; number: string | null; reference?: string | null; issue_date?: string; total: string; amount_due: string; status: string } }[];
 }
+
+/** 147: a posted payment or refund edited in place: the payment's fields as the form sends them, with the reason and what was read. */
+export type PaymentEdit = Record<string, unknown> & { reason: string; lock_version?: string };
 
 /** GET /reports/ar-ageing: open invoices by days overdue; each total is the customer's receivable balance. */
 /** A list's period and page (lib/lists.ts), and where the pages around it start (the API's cursor pagination). */
@@ -2487,8 +2496,11 @@ export const ledgerly = {
   paymentMade: (id: string, ctx: RequestOptions) =>
     api<PaymentReceived & { withholding_certificate: string | null; unallocated: string;
       /** What the tax withheld is on: the price before VAT of what was paid, as goods and services, in the payment's currency. */
-      withholding_base?: { base: string; goods: string; services: string } | null; contact?: { id: string; name: string; tax_id?: string | null; payout?: Payout }; can: { reverse: boolean; allocate: boolean; refund: boolean } }>(
+      withholding_base?: { base: string; goods: string; services: string } | null; contact?: { id: string; name: string; tax_id?: string | null; payout?: Payout }; can: { reverse: boolean; allocate: boolean; refund: boolean; correct?: boolean } }>(
       `payments-made/${encodeURIComponent(id)}`, ctx),
+  /** 147: a posted payment to a supplier edited in place, with a reason; it keeps its entry number. */
+  updatePaymentMade: (id: string, body: PaymentEdit, ctx: RequestOptions) =>
+    api<PaymentReceived>(`payments-made/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   payBills: (body: Record<string, unknown>, ctx: RequestOptions) =>
     api<PaymentReceived & { warnings: { type: string; message: string }[] }>("payments-made", { ...ctx, method: "POST", body }),
   reversePaymentMade: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
@@ -2504,14 +2516,20 @@ export const ledgerly = {
     api<PaymentReceived>(`payments-made/${encodeURIComponent(id)}/allocate`, { ...ctx, method: "POST", body }),
   refunds: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: (PaymentReceived & { direction: "in" | "out" })[] } & ListCursor>("refunds", { ...ctx, query }),
   refund: (id: string, ctx: RequestOptions) =>
-    api<PaymentReceived & { direction: "in" | "out"; refunds_payment_id: string | null; can: { reverse: boolean } }>(`refunds/${encodeURIComponent(id)}`, ctx),
+    api<PaymentReceived & { direction: "in" | "out"; refunds_payment_id: string | null; /** 147: the most an edit may make it. */ refundable?: string; can: { reverse: boolean; correct?: boolean } }>(`refunds/${encodeURIComponent(id)}`, ctx),
+  /** 147: a posted refund edited in place, with a reason; what it gives back stays. */
+  updateRefund: (id: string, body: PaymentEdit, ctx: RequestOptions) =>
+    api<PaymentReceived>(`refunds/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   recordRefund: (side: "customer" | "supplier", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<PaymentReceived>(`refunds/${side}`, { ...ctx, method: "POST", body }),
   reverseRefund: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
     api<PaymentReceived>(`refunds/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   paymentsReceived: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: PaymentReceived[] } & ListCursor>("payments-received", { ...ctx, query }),
   paymentReceived: (id: string, ctx: RequestOptions) =>
-    api<PaymentReceived & { unallocated: string; can: { allocate: boolean; reverse: boolean; refund: boolean } }>(`payments-received/${encodeURIComponent(id)}`, ctx),
+    api<PaymentReceived & { unallocated: string; can: { allocate: boolean; reverse: boolean; refund: boolean; correct?: boolean } }>(`payments-received/${encodeURIComponent(id)}`, ctx),
+  /** 147: a posted payment from a customer edited in place, with a reason; it keeps its entry number. */
+  updatePaymentReceived: (id: string, body: PaymentEdit, ctx: RequestOptions) =>
+    api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   receivePayment: (body: Record<string, unknown>, ctx: RequestOptions) => api<PaymentReceived>("payments-received", { ...ctx, method: "POST", body }),
   cashCounts: (accountId: string, ctx: RequestOptions) => api<{ data: CashCount[]; can: { count: boolean } }>(`bank-accounts/${encodeURIComponent(accountId)}/cash-counts`, ctx),
   countCash: (accountId: string, body: Record<string, unknown>, ctx: RequestOptions) =>

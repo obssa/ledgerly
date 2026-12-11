@@ -9,6 +9,7 @@ import { RefundPanel } from "../../refunds/RefundPanel";
 import { ReversePayment } from "../../payments/[id]/ReversePayment";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 import { AppliedList } from "@/components/AppliedList";
+import { FixPayment } from "../../payments/EditingPayment";
 
 export const metadata = { title: "Payment made" };
 
@@ -78,6 +79,9 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
             {canAllocate && <AllocateLeft id={payment.id} left={payment.unallocated} documents={bills} made />}
             {canRefund && payment.contact && <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />}
+            {/* 147: edited in place with a reason, or why it cannot be as it is. */}
+            <FixPayment href={`/payments-made/${encodeURIComponent(payment.id)}/edit`} noun="payment" canCorrect={Boolean(payment.can.correct)} blocked={payment.correct_blocked}
+              changes="Change the date, the account it was paid from, the method, the reference, the amount, the tax withheld, or the bills it pays." />
             {payment.can.reverse && <ReversePayment id={payment.id} made />}
           </aside>
         )}

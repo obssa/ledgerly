@@ -41,7 +41,7 @@ script, and they show correctly on screen, on printed documents and in CSV and E
 
 ### Can I change an invoice after it is posted?
 
-Yes, while its period is open. Owners, admins, accountants and bookkeepers can edit a posted invoice, bill or expense. It keeps
+Yes, while its period is open. Owners, admins, accountants and bookkeepers can edit a posted invoice, bill, expense, payment or refund. It keeps
 its number and shows the new figures, and the lists and reports show it once, as it stands: an edit is not a reversal.
 Every change is kept: the version before is in its **History**, and the **Changes** report shows who changed what, when
 and why. If the books are closed for that date,

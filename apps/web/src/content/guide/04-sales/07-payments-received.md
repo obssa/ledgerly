@@ -166,9 +166,46 @@ The payment is reversed on the day the bank returned the cheque, its invoices ow
 booked to bank charges. The deposit and the bounce both stay on the bank statement. See also
 [Post-dated cheques](guide:banking/post-dated-cheques).
 
+### Edit a payment
+
+A recorded payment with a wrong date, account, method, reference, amount or invoice is edited in place.
+
+1. Open the payment. Under **Fix a mistake**, click **Edit**.
+2. In **Reason for the change**, say why, for example "The bank shows 5,000, received on the 13th". Required.
+3. Change the **Amount received**, **Tax withheld by the customer**, **Bank fee kept**, **Date**, **Method**,
+   **Received into**, **Cheque number** or **Reference**.
+4. In **Invoices settled**, each invoice shows what it would owe without this payment. Change the **Settle** amounts,
+   or move the payment to another of the customer's invoices. What you do not allocate stays as the customer's credit.
+5. Click **Save changes**.
+
+The payment and its entry keep their numbers and show the new figures. An edit is not a reversal: the payments list,
+the bank register, the customer's statement and the reports show the payment once, as it stands. Each invoice owes
+what it would if the payment had been entered this way from the start. The **History** keeps the version before the
+change, with who changed it, when and why. The customer and the currency never change: for those, reverse the payment
+and record it again.
+
+Sometimes a payment cannot be edited as it is. The **Fix a mistake** panel then says why instead of offering **Edit**:
+
+| Why | What to do |
+| --- | --- |
+| It is matched to a bank statement line | Undo the match on the statement ([Bank statements](guide:banking/bank-statements)), edit the payment, then match it again. |
+| It is in a completed bank reconciliation, or its account is reconciled through its date | Undo the reconciliation ([Reconcile](guide:banking/reconcile)), edit the payment, then reconcile again. |
+| It is on a bank deposit | Take it off the deposit (edit or void the deposit, see [Bank deposits](guide:banking/bank-deposits)), edit the payment, then deposit it again. |
+| It is the deposit taken with an invoice | The invoice says its amount. Reverse the payment to change it. |
+| Tax was withheld and the withholding tax return for its period is filed | Correct it in a later return. |
+| It pays an amount owed by journal | Un-apply that in the **Applied** list, edit the payment, then apply it again. |
+| It is in a foreign currency, and part of it was applied or un-applied after it was recorded, or refunded | Reverse the payment and record it again (reverse the refund first). |
+| It was reversed, or its cheque bounced | It is not edited. Record the payment again if it was right. |
+| It is dated in a closed period or fiscal year | Only an owner or admin can edit it. See [Close the books](guide:accounting/close-the-books). |
+
+An edit also keeps what other records say of the payment. A payment that was partly refunded cannot be edited below
+what was refunded: reverse the refund first. The payment a post-dated cheque became keeps the cheque's account, number,
+amount and date. An edit is refused if someone else changed the payment after you opened it: open it again and repeat
+the change.
+
 ### Reverse a payment
 
-For a transfer that came back, or a payment recorded by mistake:
+For a transfer that came back, or a payment that should never have been recorded:
 
 1. Under **Reverse this payment**, enter the **Date** and the **Reason**.
 2. Click **Reverse payment**.
@@ -177,8 +214,8 @@ The entry is reversed and the invoices owe again. A payment that was partly refu
 refund is reversed.
 
 > [!WARNING]
-> Reversing changes your books and the invoices' balances, and cannot be undone. If the payment was right and only the
-> allocation was wrong, ask your accountant before reversing.
+> Reversing changes your books and the invoices' balances, and cannot be undone. If the payment was right and only a
+> detail or the allocation was wrong, edit it instead: see [Edit a payment](#edit-a-payment).
 
 ## What happens in your books
 
@@ -198,6 +235,7 @@ A bounced cheque or reversal posts the opposite entry on its date.
 | --- | --- |
 | Owner, Admin, Accountant | Record, apply, un-apply, refund, reverse and record bounced cheques. |
 | Bookkeeper, Sales | Record payments, apply credit and un-apply it. |
+| Owner, Admin, Accountant, Bookkeeper | Edit a recorded payment. A custom role needs **Edit posted invoices and bills**. In a closed period, only an Owner or Admin. |
 | Approver, Viewer | See payments. |
 
 ## Related

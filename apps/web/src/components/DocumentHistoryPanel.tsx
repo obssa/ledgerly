@@ -113,6 +113,30 @@ function VersionSnapshot({ snapshot }: { snapshot: Record<string, unknown> }) {
       </div>
     );
   }
+  if ("payment_date" in snapshot) {
+    // A payment or refund as it was (147): its fields and what it settled.
+    const settled = Array.isArray(snapshot.allocations) ? (snapshot.allocations as Record<string, unknown>[]) : [];
+    return (
+      <div className="mt-1.5 rounded-lg border border-line-soft p-2">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+          <dt className="text-muted">Date</dt><dd className="num"><Dt v={f("payment_date")} /></dd>
+          <dt className="text-muted">Account</dt><dd>{f("account")}</dd>
+          <dt className="text-muted">Method</dt><dd>{f("method").replace(/_/g, " ")}</dd>
+          <dt className="text-muted">Reference</dt><dd className="num">{f("reference")}</dd>
+          <dt className="text-muted">Amount</dt><dd className="num font-semibold">{f("currency")} {f("amount")}</dd>
+          {snapshot.withholding && snapshot.withholding !== "0.00" ? <><dt className="text-muted">Tax withheld</dt><dd className="num">{f("withholding")}</dd></> : null}
+          {snapshot.fee && snapshot.fee !== "0.00" ? <><dt className="text-muted">Bank fee</dt><dd className="num">{f("fee")}</dd></> : null}
+        </dl>
+        {settled.length > 0 && (
+          <ul className="mt-1.5 border-t border-line-soft pt-1.5">
+            {settled.map((a, i) => (
+              <li key={i} className="flex justify-between gap-2"><span className="num">{String(a.document ?? "")}</span><span className="num">{String(a.amount ?? "")}</span></li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="mt-1.5 rounded-lg border border-line-soft p-2">
       <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">

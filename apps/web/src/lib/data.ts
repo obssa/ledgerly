@@ -1727,7 +1727,7 @@ export async function getPaymentsReceived(q: ListQuery = {}): Promise<Paged<Paym
   return paged(isDemoMode() ? { data: [] } : await withApi((ctx) => ledgerly.paymentsReceived(ctx, q)));
 }
 
-export async function getPaymentReceived(id: string): Promise<(PaymentReceived & { unallocated: string; can: { allocate: boolean; reverse: boolean; refund: boolean } }) | null> {
+export async function getPaymentReceived(id: string): Promise<(PaymentReceived & { unallocated: string; can: { allocate: boolean; reverse: boolean; refund: boolean; correct?: boolean } }) | null> {
   await connection();
   if (isDemoMode()) return null;
   try {

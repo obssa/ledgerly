@@ -168,6 +168,25 @@ In the demo company, Sheger Grand Hotel paid ETB 5,000.00 twice, and the second 
 
 ![A refund's page showing what it gives back and the panel to reverse it](shot:sales-refund-detail)
 
+### Edit a refund
+
+A recorded refund with a wrong date, account, method, reference or amount is edited in place.
+
+1. Open the refund. Under **Fix a mistake**, click **Edit**.
+2. In **Reason for the change**, say why. Required.
+3. Change the **Amount** (at most what the credit or the payment has left, counting this refund), the account, the
+   **Method**, the **Date**, the **Cheque number** or the **Reference**.
+4. Click **Save changes**.
+
+The refund and its entry keep their numbers and show the new figures, and the lists and reports show the refund once,
+as it stands. The credit note, supplier credit or payment it gives back has that much less left. The **History** keeps
+the version before the change. Who the refund is for, its currency and what it gives back never change: for those,
+reverse the refund and record it again.
+
+A refund cannot be edited while it is matched to a bank statement line or its account is reconciled through its date
+(undo the match or the reconciliation first), or once it is reversed; the **Fix a mistake** panel says why. In a closed
+period, only an owner or admin can edit it.
+
 ### Reverse a refund
 
 If a refund did not go through (the transfer came back), open it and, under **Reverse this refund**, enter the
@@ -198,7 +217,7 @@ A credit note reduces your sales and the VAT you owe in the period of its date.
 | --- | --- |
 | Owner, Admin, Accountant | Issue, approve and apply credit notes; refund customers; reverse refunds. |
 | Bookkeeper, Sales | Write credit notes as drafts and send them for approval; apply credit and un-apply it. They cannot refund. |
-| Owner, Admin, Accountant, Bookkeeper | Edit a posted credit note. A custom role needs **Edit posted invoices and bills**. |
+| Owner, Admin, Accountant, Bookkeeper | Edit a posted credit note or a recorded refund. A custom role needs **Edit posted invoices and bills**. |
 | Approver | Approve credit notes. |
 
 ## Related
