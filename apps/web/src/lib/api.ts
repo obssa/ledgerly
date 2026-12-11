@@ -5,6 +5,7 @@
 import type { Dims } from "./dims";
 import type { EntrySource, OpenItem } from "./journal";
 import type { Application, PartyOpenItems } from "./applications";
+import type { EditWarning } from "./editWarnings";
 
 export interface Company {
   id: string;
@@ -699,6 +700,8 @@ export interface JournalDetail {
   standing?: { id: string; number: number; display_number?: string | null } | null;
   /** Why a standing manual journal cannot be edited now (an edit waiting for approval), else null. */
   edit_blocked?: string | null;
+  /** What an edit or a reversal asks the person to confirm first (reconciled, matched, closed books); not refusals. */
+  edit_warnings?: EditWarning[];
   /** apply: who may use this journal's open items against invoices, bills and payments, by side (141). */
   can: { reverse: boolean; edit?: boolean; apply?: { receivable: boolean; payable: boolean } };
 }
@@ -724,6 +727,8 @@ export interface JournalRequest {
   /** An edit of a posted journal waiting for approval: the entry it replaces and why. */
   replaces?: { id: string; number: number; display_number?: string | null; reason: string | null } | null;
   lines: { account_id: string; code: string | null; account: string | null; debit: string | null; credit: string | null; description: string | null }[] | null;
+  /** A waiting edit: what approving it asks the approver to confirm first, as things stand now. */
+  edit_warnings?: EditWarning[];
   can: { approve: boolean; withdraw: boolean };
 }
 
@@ -1247,6 +1252,8 @@ export interface BillDetail extends Bill {
   correct_blocked?: string | null;
   /** 124: why a posted supplier credit cannot be voided now (the supplier refunded part of it); null when it can. */
   void_blocked?: string | null;
+  /** What an edit or a void asks the person to confirm first (reconciled, matched, closed books); not refusals. */
+  edit_warnings?: EditWarning[];
   /** 103: a payment scheduled for it and not confirmed yet. */
   scheduled_payment?: { id: string; pay_on: string; amount: string } | null;
 }
@@ -1260,14 +1267,18 @@ export interface Expense extends Bill {
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
-  /** Why a posted expense cannot be edited in place (matched to a bank statement line, reconciled…); null when it can. */
+  /** Why a posted expense cannot be edited in place (it came in with the opening balances…); null when it can. */
   correct_blocked?: string | null;
+  /** What an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books); not refusals. */
+  edit_warnings?: EditWarning[];
   /** edit and post: a draft, by whoever may record expenses (E1). correct: a posted expense edited in place, with a reason; it keeps its number. */
   can?: { void: boolean; edit?: boolean; post?: boolean; correct?: boolean };
 }
 
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
 export interface SalesReceipt extends Invoice {
+  /** What a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books). */
+  edit_warnings?: EditWarning[];
   type: "sales_receipt";
   journal_entry_id: string | null;
   reference: string | null;
@@ -1310,6 +1321,8 @@ export interface InvoiceDetail extends Invoice {
   can: { edit: boolean; approve: boolean; void: boolean; credit: boolean; apply: boolean; refund?: boolean; remind?: boolean; email?: boolean; retain?: boolean; correct?: boolean; renumber?: boolean };
   /** Why a posted invoice cannot be corrected in place (a payment, the tax authority…); null when it can. */
   correct_blocked?: string | null;
+  /** What an edit or a void asks the person to confirm first (reconciled, matched, closed books); not refusals. */
+  edit_warnings?: EditWarning[];
   /** Retention the customer holds back until the work is complete (050). */
   retentions?: InvoiceRetention[];
   /** Payment reminders sent to the customer, newest first (048). */
@@ -2375,7 +2388,7 @@ export const ledgerly = {
   reviewQueue: (q: { from?: string; to?: string; reviewed?: string }, ctx: RequestOptions) => api<ReviewQueue>("journal-entries/review", { ...ctx, query: q }),
   reviewEntry: (id: string, note: string | null, ctx: RequestOptions) =>
     api<{ id: string; number: number; flags: string[] }>(`journal-entries/${encodeURIComponent(id)}/review`, { ...ctx, method: "POST", body: note ? { note } : {} }),
-  reverseJournal: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
+  reverseJournal: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<JournalDetail>(`journal-entries/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   chart: (archived: boolean, ctx: RequestOptions) =>
     api<{ data: ChartAccount[]; kinds: Record<string, string[]>; chart_start?: "own" | "standard"; can: { manage: boolean; banking?: boolean; revalue?: boolean; journals?: boolean } } & ChartRules>("chart", { ...ctx, query: { include_archived: archived ? "1" : undefined } }),
@@ -2532,8 +2545,8 @@ export const ledgerly = {
   /** Awaiting approval, sent back to draft with the reason (bills.approve). */
   rejectBill: (id: string, reason: string, ctx: RequestOptions) =>
     api<BillDetail>(`bills/${encodeURIComponent(id)}/reject`, { ...ctx, method: "POST", body: { reason } }),
-  voidBill: (id: string, reason: string, ctx: RequestOptions) =>
-    api<BillDetail>(`bills/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
+  voidBill: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
+    api<BillDetail>(`bills/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   deliverSalesOrder: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<DeliveryNote>(`sales-orders/${encodeURIComponent(id)}/deliver`, { ...ctx, method: "POST", body }),
   deliveryNotes: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: DeliveryNoteSummary[] } & ListCursor>("delivery-notes", { ...ctx, query }),
@@ -2548,8 +2561,8 @@ export const ledgerly = {
   updateSalesReceipt: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   postSalesReceipt: (id: string, ctx: RequestOptions) => api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}/post`, { ...ctx, method: "POST" }),
-  voidSalesReceipt: (id: string, reason: string, ctx: RequestOptions) =>
-    api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
+  voidSalesReceipt: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
+    api<SalesReceipt>(`sales-receipts/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   expenses: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: Expense[] } & ListCursor>("expenses", { ...ctx, query }),
   expense: (id: string, ctx: RequestOptions) => api<Expense>(`expenses/${encodeURIComponent(id)}`, ctx),
   createExpense: (body: Record<string, unknown>, ctx: RequestOptions) => api<Expense>("expenses", { ...ctx, method: "POST", body }),
@@ -2563,8 +2576,8 @@ export const ledgerly = {
   /** Another number for a posted invoice, credit note, bill or supplier credit (117); a bill's is the supplier's number. */
   renumberDocument: (id: string, body: { number: string; reason: string }, ctx: RequestOptions) =>
     api<{ id: string; type: string; number: string; reference: string | null }>(`documents/${encodeURIComponent(id)}/number`, { ...ctx, method: "POST", body }),
-  voidExpense: (id: string, reason: string, ctx: RequestOptions) =>
-    api<Expense>(`expenses/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
+  voidExpense: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
+    api<Expense>(`expenses/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   items: (q: { search?: string; include_archived?: string; type?: string }, ctx: RequestOptions) =>
     api<{ data: Item[]; can: { edit: boolean; adjust: boolean } }>("items", { ...ctx, query: q }),
   item: (id: string, ctx: RequestOptions) => api<Item>(`items/${encodeURIComponent(id)}`, ctx),
@@ -2763,8 +2776,8 @@ export const ledgerly = {
   rejectInvoice: (id: string, reason: string, ctx: RequestOptions) =>
     api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/reject`, { ...ctx, method: "POST", body: { reason } }),
   submitInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST" }),
-  voidInvoice: (id: string, reason: string, ctx: RequestOptions) =>
-    api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
+  voidInvoice: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
+    api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   createCashSaleCreditNote: (receiptId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string }>(`sales-receipts/${encodeURIComponent(receiptId)}/credit-notes`, { ...ctx, method: "POST", body }),
   createCreditNote: (invoiceId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
