@@ -6,6 +6,7 @@ import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { entryLabel, journalBody, reclassifyBody, recurringBody } from "@/lib/journal";
 import { getSession } from "@/lib/session";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { draftStep } from "@/lib/draftStep";
 import { savedDraftHref } from "@/lib/transactionDrafts";
 
@@ -55,7 +56,7 @@ export async function editJournal(_: FormState | undefined, form: FormData): Pro
   const ctx = await context();
   let to: string;
   try {
-    const result = await ledgerly.editJournal(text(form, "id") ?? "", journalBody(form), ctx);
+    const result = await ledgerly.editJournal(text(form, "id") ?? "", { ...journalBody(form), ...acknowledgeOf(form) }, ctx);
     to = "request" in result ? `/journal/requests/${encodeURIComponent(result.request.id)}` : `/journal/${encodeURIComponent(result.id)}`;
   } catch (error) {
     return refusal(error);
@@ -80,7 +81,7 @@ export async function reverseJournal(_: FormState | undefined, form: FormData): 
   const ctx = await context();
   let id: string;
   try {
-    id = (await ledgerly.reverseJournal(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "" }, ctx)).id;
+    id = (await ledgerly.reverseJournal(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "", ...acknowledgeOf(form) }, ctx)).id;
   } catch (error) {
     return refusal(error);
   }
@@ -165,7 +166,7 @@ export async function decideJournalRequest(_: FormState | undefined, form: FormD
   const id = text(form, "id") ?? "";
   let posted: string | null = null;
   try {
-    const result = await ledgerly.decideJournalRequest(id, step, step === "reject" ? { note: text(form, "note") ?? "" } : {}, ctx);
+    const result = await ledgerly.decideJournalRequest(id, step, step === "reject" ? { note: text(form, "note") ?? "" } : step === "approve" ? acknowledgeOf(form) : {}, ctx);
     if (step === "approve" && "number" in result) posted = result.id;
   } catch (error) {
     return refusal(error);

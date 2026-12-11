@@ -3,9 +3,10 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
-import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
+import { acknowledgeOf } from "@/lib/editWarnings";
 
 /*
  * Server Functions behind the cash sale screens (070). The API decides who may record one, or change and post a draft
@@ -22,6 +23,9 @@ async function context(): Promise<{ token: string; companyId: string }> {
 function refusal(error: unknown): FormState {
   if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
   if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot do this." };
+  // A change to confirm first (reconciled, matched, closed books) is a question for the pop-up, not "someone else changed this".
+  const ask = confirmStateFromError(error);
+  if (ask) return ask;
   if (error instanceof ApiError && error.status === 409) {
     return { error: "Someone else changed this cash sale after you opened it. Open it again to see their changes, then make yours." };
   }
@@ -67,7 +71,7 @@ export async function postSalesReceipt(_: FormState | undefined, form: FormData)
 export async function voidSalesReceipt(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    await ledgerly.voidSalesReceipt(text(form, "id") ?? "", text(form, "reason") ?? "", ctx);
+    await ledgerly.voidSalesReceipt(text(form, "id") ?? "", text(form, "reason") ?? "", ctx, acknowledgeOf(form));
   } catch (error) {
     return refusal(error);
   }

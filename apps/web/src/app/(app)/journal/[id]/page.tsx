@@ -8,6 +8,7 @@ import { foreignSide } from "@/lib/ledgerColumns";
 import { formatAmount } from "@/lib/format";
 import { entryLabel, entryTitle, openItemLabel, sourceHref } from "@/lib/journal";
 import { ReverseJournal } from "../JournalForms";
+import { ConfirmLink } from "@/components/ConfirmEdit";
 import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
 import { TagsPanel } from "../../tags/TagsPanel";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
@@ -47,7 +48,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
       <PageTitle crumbs={<><Link href="/journal" className="hover:underline">Journal entries</Link> › <span className="num">{entryLabel(e)}</span></>}
         title={<>{title} {earlier || e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
           {(e.versions ?? 0) > 1 && !earlier && !e.replaced_by ? <span className="ml-2 align-middle"><Pill>Edited · version {e.versions}</Pill></span> : null}</>}
-        actions={e.can.edit && !earlier ? <Link href={`/journal/${encodeURIComponent(e.id)}/edit`} className="btn btn-primary">Edit</Link> : undefined} />
+        actions={e.can.edit && !earlier ? <ConfirmLink href={`/journal/${encodeURIComponent(e.id)}/edit`} warnings={e.edit_warnings} className="btn btn-primary">Edit</ConfirmLink> : undefined} />
       {(earlier || e.replaced_by) && (
         <p role="note" className="mb-3 rounded-lg border border-line bg-brand-tint/40 px-3 py-2 text-[14px]">
           {cancels
@@ -137,7 +138,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
         <Card className="max-w-[900px]" label="Reverse">
           <h2 className="mb-1 text-[15px] font-bold">Reverse this entry</h2>
           <p className="mb-3 text-[13px] text-muted">For a journal that should not count any more. A mirror entry is posted on the day you choose; this one is kept and marked reversed, and both show in the lists and reports. The reason goes in the audit log. To correct an amount, an account or the date, use Edit instead: the journal keeps its number and shows the new figures, with no reversal.</p>
-          <ReverseJournal id={e.id} date={e.date} />
+          <ReverseJournal id={e.id} date={e.date} warnings={e.edit_warnings} />
         </Card>
       )}
       {!e.can.reverse && e.status === "posted" && e.source_type !== "manual" && (
