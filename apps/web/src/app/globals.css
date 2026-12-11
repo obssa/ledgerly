@@ -189,6 +189,17 @@ fieldset {
   to { opacity: 1; transform: translateX(0); }
 }
 
+/* Anything that answers a click shows the hand. (The reset leaves buttons with the arrow; a utility still wins.) */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
+}
+
+/* A cover over the page comes in softly. */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* Menus and panels open with a short drop, not a jump. */
 @keyframes pop-in {
   from { opacity: 0; transform: translateY(-6px) scale(0.98); }
