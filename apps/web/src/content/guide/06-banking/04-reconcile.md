@@ -85,8 +85,10 @@ account**: nothing new can be posted to this account on or before the statement 
 reconciliation. That protects the figures you have agreed with the bank.
 
 > [!WARNING]
-> Once reconciled, nothing can be posted to that account dated on or before the statement date, not even a
-> correction. To correct an entry in that period, undo the reconciliation first.
+> Once reconciled, nothing new can be posted to that account dated on or before the statement date. An expense, a
+> cash sale, an invoice, a bill or a manual journal already there can still be edited, voided or reversed: Evenbooks
+> asks first, in a box that says **This transaction is reconciled**, and records the change against the
+> reconciliation. To correct a payment, a deposit or a transfer in that period, undo the reconciliation first.
 
 ## Undo a reconciliation
 

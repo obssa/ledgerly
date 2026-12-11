@@ -20,7 +20,7 @@ export function CloseForm({ periodEnd, warnings }: { periodEnd: string; warnings
       <input type="hidden" name="books_closed_until" value={periodEnd} />
       <p className="text-[14px]">
         Once the books are closed, nothing new can be posted on or before <span className="num font-semibold"><Dt v={periodEnd} /></span>. An owner or admin can
-        still edit or void the invoices and bills dated then, giving a reason, and can reopen the books with a reason.
+        still edit or void the invoices, bills and expenses dated then, after confirming and giving a reason, and can reopen the books with a reason.
         {warnings > 0 && <> The {warnings} open item{warnings === 1 ? "" : "s"} above will be kept in the record of the close.</>}
       </p>
       <div><button type="submit" className={`btn ${warnings === 0 ? "btn-primary" : ""}`} disabled={pending}>{pending ? "Closing…" : <>Close the books through <Dt v={periodEnd} /></>}</button></div>

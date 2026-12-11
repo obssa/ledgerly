@@ -54,7 +54,7 @@ selling equipment (investing), and from loans and owners (financing).
 [Tracking](guide:settings/tracking).
 
 **Closed period.** Dates on or before the period lock. Nothing new can be posted in them. Only an owner or admin can
-still edit or void a posted document dated in them, giving a reason, or reopen the period.
+still edit or void a posted document dated in them, after confirming and giving a reason, or reopen the period.
 
 **Conversion date.** The day your books start in Evenbooks: the date of your last bank statement before you moved in.
 Your opening balances are at this date.
