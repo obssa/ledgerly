@@ -7,21 +7,23 @@ import { InvoiceForm } from "../../../invoices/new/InvoiceForm";
 export const metadata = { title: "Edit expense" };
 
 /**
- * E1: a draft expense is changed in the form it was made in, then saved again or posted. A posted expense is not
- * changed: it is voided and recorded again, so this page sends it back to its own.
+ * E1: a draft expense is changed in the form it was made in, then saved again or posted. A posted expense is edited
+ * there too, with a reason, when the API says it can be (not matched to a bank statement line, not reconciled…): the
+ * expense keeps its number and shows the new figures, and the version before stays in its History.
  */
 export default async function EditExpensePage({ params }: PageProps<"/expenses/[id]/edit">) {
   const { id } = await params;
   const [expense, options] = await Promise.all([getExpense(id), getExpenseOptions()]);
   if (!expense) notFound();
   const back = `/expenses/${encodeURIComponent(id)}`;
-  if (expense.status !== "draft" || !expense.can?.edit) redirect(back);
+  const draft = expense.status === "draft";
+  if (draft ? !expense.can?.edit : !expense.can?.correct) redirect(back);
 
   return (
     <>
       <PageTitle
         crumbs={[<Link key="up" href={back} className="hover:underline">Expense {expense.number ?? "(draft)"}</Link>, "Edit"]}
-        title={<>Edit expense <Pill>Draft</Pill></>}
+        title={draft ? <>Edit expense <Pill>Draft</Pill></> : <>Edit expense <span className="num">{expense.number}</span> <Pill tone="brand">Posted</Pill></>}
       />
       <InvoiceForm options={options} kind="expense" draft={expense as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} />
     </>

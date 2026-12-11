@@ -8,6 +8,7 @@ use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Sales\Actions\ApproveInvoice;
+use App\Domain\Sales\Actions\EditPostedInvoice;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
 use App\Domain\Sales\Actions\SaveInvoiceDraft;
 use App\Domain\Sales\Models\Document;
@@ -21,10 +22,14 @@ use Illuminate\Validation\ValidationException;
 /**
  * Module 3, expenses paid on the spot: fuel, utilities, small purchases paid by cash, card, bank or wallet. Recorded
  * and posted in one step (Dr cost and input VAT, Cr the account paid from), with the company's own number (EXP-) and
- * the receipt's number as the reference. A mistake is voided (the entry is reversed) and entered again.
+ * the receipt's number as the reference.
  *
  * Save as draft (E1): intent=draft keeps it unposted, as a bill draft is; it is changed (update) and posted later
- * (post), or voided. A draft touches no ledger. Posted, it is not changed here: it is voided and entered again.
+ * (post), or voided. A draft touches no ledger.
+ *
+ * A mistake on a posted expense is edited in place (update, with a reason; EditPostedInvoice, 142): the expense keeps
+ * its number and its entry number and shows the new figures, and the version before stays in its history. An expense
+ * that should never have been recorded is voided (the entry is reversed).
  */
 final class ExpenseController extends Controller
 {
@@ -38,14 +43,20 @@ final class ExpenseController extends Controller
     {
         $membership = $this->current->membership();
         $draft = $expense->isEditable();
+        $posted = $expense->isPosted();
+        $blocked = $posted ? app(EditPostedInvoice::class)->blockedReason($expense) : null;
 
         return response()->json([
             ...$expense->toArray(),
+            // Why a posted expense cannot be edited in place (matched to a bank statement line, reconciled…); null when it can.
+            'correct_blocked' => $blocked,
             'can' => [
                 'void' => $expense->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // A draft is changed and posted by whoever may record expenses (posting it is what recording did).
                 'edit' => $draft && (bool) $membership?->can('expenses.create'),
                 'post' => $draft && (bool) $membership?->can('expenses.create'),
+                // A posted expense edited in place (EditPostedInvoice): allowed for this member, and nothing in the way.
+                'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null,
             ],
         ], $status);
     }
@@ -94,18 +105,31 @@ final class ExpenseController extends Controller
     }
 
     /**
-     * A draft changed (with the lock_version it was read at), and posted too with intent=post. A posted or void expense
-     * is never saved back as a draft: it is voided and entered again.
+     * A draft changed (with the lock_version it was read at), and posted too with intent=post: expenses.create.
+     *
+     * A posted expense edited in place, with a reason: transactions.edit, as for a posted invoice or bill (in a closed
+     * period, an admin). It is checked as a new expense is, keeps its number and its entry number, and the version
+     * before is kept in its history (EditPostedInvoice). It is never saved back as a draft. A void expense is not changed.
      */
-    public function update(Request $request, Document $expense, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
+    public function update(Request $request, Document $expense, SaveInvoiceDraft $save, ApproveInvoice $approve, EditPostedInvoice $edit): JsonResponse
     {
-        $this->authorizeCompany('expenses.create');
+        $this->authorizeCompany($expense->isPosted() ? 'transactions.edit' : 'expenses.create');
+        $userId = $request->user()->getKey();
+        if ($expense->isPosted()) {
+            if ($request->input('intent') === 'draft') {
+                throw new LedgerException("Expense {$expense->number} is posted: it is not saved back as a draft. Edit it with a reason, or void it.");
+            }
+            $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
+            $data = $this->validated($request);
+
+            return $this->present($edit->handle($expense, $data, $reason, $userId, $this->current->membership())
+                ->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
+        }
         if (! $expense->isEditable()) {
-            throw new LedgerException("Expense {$expense->number} is {$expense->status}: it is not changed. Void it and record it again.");
+            throw new LedgerException("Expense {$expense->number} is {$expense->status}: it is not changed. Record it again.");
         }
         $data = $this->validated($request, draft: true);
 
-        $userId = $request->user()->getKey();
         $saved = $save->handle($data, $expense, $userId);
         if (($data['intent'] ?? 'draft') === 'post') {
             $saved = $approve->handle($saved, $userId);

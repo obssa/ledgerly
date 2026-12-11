@@ -14,6 +14,8 @@ export interface HistoryAuditRow {
   after: unknown;
   reason: string | null;
   created_at: string;
+  /** What the record is about ("invoice", "bill", "expense"…): an expense's reference is its receipt number. */
+  subject_type?: string;
   /** A payment or credit applied to this record: its own record, shown in this one's history. */
   via?: { type: "payment" | "payment_made" | "refund" | "credit_note" | "vendor_credit"; id: string };
 }
@@ -153,6 +155,9 @@ const FIELDS: Record<string, string> = {
   fx_rate: "Exchange rate",
   notes: "Notes",
   salesperson_id: "Salesperson",
+  // An expense edited in place: the account it was paid from (code and name) and how it was paid.
+  paid_from: "Paid from",
+  payment_method: "Paid by",
   total: "Total",
 };
 
@@ -211,14 +216,18 @@ function lineChanges(before: unknown, after: unknown): Change[] {
 }
 
 /** The fields and lines one change touched, between two states of the document. */
-export function diffStates(before: Record<string, unknown> | null, after: Record<string, unknown> | null): Change[] {
+export function diffStates(before: Record<string, unknown> | null, after: Record<string, unknown> | null, subject?: string): Change[] {
   if (!before || !after) return [];
   const out: Change[] = [];
   const journal = "memo" in before || "memo" in after;
-  for (const [key, label] of Object.entries(journal ? JOURNAL_FIELDS : FIELDS)) {
+  // An expense's reference is the receipt's number, not a supplier's bill number.
+  const fields = journal ? JOURNAL_FIELDS : subject === "expense" ? { ...FIELDS, reference: "Receipt number" } : FIELDS;
+  // "bank_transfer" reads "bank transfer", as on the expense's page.
+  const value = (key: string, v: unknown) => (key === "payment_method" && typeof v === "string" ? v.replace(/_/g, " ") : show(v));
+  for (const [key, label] of Object.entries(fields)) {
     if (!(key in before) && !(key in after)) continue;
-    const from = show(before[key]);
-    const to = show(after[key]);
+    const from = value(key, before[key]);
+    const to = value(key, after[key]);
     if (from !== to) out.push({ kind: "field", label, from, to });
   }
   return [...out, ...lineChanges(before.lines, after.lines)];
@@ -235,8 +244,8 @@ export function changesOf(row: HistoryAuditRow): Change[] {
       before[key] = c?.old;
       next[key] = c?.new;
     }
-    return diffStates(before, next);
+    return diffStates(before, next, row.subject_type);
   }
-  if (row.action === "draft_saved" || row.action === "document_renumbered" || row.action === "journal_edited") return diffStates(parse(row.before), after);
+  if (row.action === "draft_saved" || row.action === "document_renumbered" || row.action === "journal_edited") return diffStates(parse(row.before), after, row.subject_type);
   return [];
 }

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Edits a posted invoice, credit note or bill in place, without losing anything (142):
+ * Edits a posted invoice, credit note, bill or expense in place, without losing anything (142):
  *
  *   1. the document as it stands is saved to document_versions (version 1, 2, 3 ...)
  *   2. its journal entry is kept, marked replaced, and cancelled on its own date by an entry kept with it; neither
@@ -32,6 +32,12 @@ use Illuminate\Validation\ValidationException;
  * In a closed period only a role with `periods.reopen` (admin) may, and the reopen and re-lock are
  * themselves audited. The database refuses an edit that skips step 1 (005_history.sql), an edit of a
  * document that has payments, and an edit of a document cleared by the tax authority.
+ *
+ * An expense (021) was paid on the spot: its entry is the money leaving the bank, cash or wallet account. Everything on
+ * it may change (supplier, date, account paid from, how it was paid, receipt number, currency and rate, lines, notes);
+ * only its number stays. Nothing is ever due on it, so there is no payment to keep whole; it carries no stock items.
+ * What stops the edit is the bank's statement: an entry matched to a statement line or in a completed reconciliation
+ * is un-matched first (PostingService::replace refuses it, and blockedReason says so before the form is filled).
  */
 final class EditPostedInvoice
 {
@@ -51,8 +57,8 @@ final class EditPostedInvoice
     public function blockedReason(Document $invoice): ?string
     {
         $credit = $invoice->type === 'bill' ? 'a supplier credit' : 'a credit note';
-        if (! in_array($invoice->type, ['invoice', 'credit_note', 'bill'], true) || ! $invoice->isPosted()) {
-            return "Only posted invoices, credit notes and bills are edited this way ({$invoice->number} is {$invoice->status}).";
+        if (! in_array($invoice->type, ['invoice', 'credit_note', 'bill', 'expense'], true) || ! $invoice->isPosted()) {
+            return "Only posted invoices, credit notes, bills and expenses are edited this way ({$invoice->number} is {$invoice->status}).";
         }
         if ($invoice->opening) {
             return "{$invoice->number} was brought in from the old books: void it and enter it again with the right amount.";
@@ -69,7 +75,9 @@ final class EditPostedInvoice
         if (($applied = \App\Domain\Receivables\Applications::journalBlock($invoice)) !== null) {
             return $applied;
         }
-        if ($invoice->status !== 'posted') {
+        // An expense was paid on the spot: the database calls it paid once it has been saved again (006), and nothing was
+        // ever allocated to it, so its paid state is no payment in the way.
+        if ($invoice->type !== 'expense' && $invoice->status !== 'posted') {
             // A credit note has no payment against it: its credit was used on an invoice, or paid back to the customer.
             return $invoice->type === 'credit_note'
                 ? "{$invoice->number} has credit applied to an invoice or paid back: un-apply it (or reverse the refund) first, then edit it."
@@ -87,6 +95,12 @@ final class EditPostedInvoice
         }
         if (DB::table('invoice_write_offs')->where('document_id', $invoice->getKey())->whereNull('reversed_on')->exists()) {
             return "{$invoice->number} has a bad debt written off: reverse the write-off before editing the invoice.";
+        }
+        // An expense's entry is money that left a bank, cash or wallet account: once the bank's statement agrees with it
+        // (a matched line, a completed reconciliation), the match or the reconciliation is undone first.
+        if ($invoice->type === 'expense' && $invoice->journal_entry_id !== null
+            && ($onStatement = $this->posting->statementBlock((string) $invoice->journal_entry_id)) !== null) {
+            return $onStatement;
         }
 
         return null;
@@ -147,7 +161,10 @@ final class EditPostedInvoice
             if (DB::table('invoice_write_offs')->where('document_id', $invoice->getKey())->whereNull('reversed_on')->exists()) {
                 throw new \App\Domain\Ledger\Exceptions\LedgerException("{$invoice->number} has a bad debt written off: reverse the write-off before editing the invoice.");
             }
-            $paid = Money::of($invoice->total, $invoice->currency)->minus(Money::of($invoice->amount_due, $invoice->currency));
+            // An expense was paid on the spot (021): nothing is due on it before or after, and no payment is allocated to it.
+            $onTheSpot = $invoice->type === 'expense';
+            $paid = $onTheSpot ? Money::zero($invoice->currency)
+                : Money::of($invoice->total, $invoice->currency)->minus(Money::of($invoice->amount_due, $invoice->currency));
             if (! $paid->isZero() && $calc['header']['currency'] !== $invoice->currency) {
                 throw new LedgerException("{$invoice->number} is partly paid; its currency cannot change.");
             }
@@ -194,7 +211,7 @@ final class EditPostedInvoice
             $corrected = $replacement->entry;
 
             $invoice->forceFill($calc['totals']);
-            $invoice->amount_due = $newTotal->minus($paid)->toDecimalString();
+            $invoice->amount_due = $onTheSpot ? '0.00' : $newTotal->minus($paid)->toDecimalString();
             $invoice->journal_entry_id = $corrected->getKey();
             $invoice->save();
 
@@ -284,6 +301,12 @@ final class EditPostedInvoice
             fn (array $l) => array_intersect_key($l, array_flip(['line_no', 'description', 'quantity', 'unit_price', 'discount_rate', 'tax_rate_id', 'account_id', 'line_subtotal', 'line_tax'])),
             $doc['lines'] ?? [],
         );
+        // An expense: the account it was paid from, by its code and name, and how it was paid.
+        if (($doc['type'] ?? null) === 'expense') {
+            $account = \App\Domain\Ledger\Models\Account::query()->find($doc['paid_from_account_id'] ?? null, ['id', 'code', 'name']);
+            $out['paid_from'] = $account === null ? null : trim("{$account->code} {$account->name}");
+            $out['payment_method'] = $doc['payment_method'] ?? null;
+        }
 
         return $out;
     }

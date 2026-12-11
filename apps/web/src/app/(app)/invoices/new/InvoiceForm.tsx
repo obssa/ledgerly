@@ -147,8 +147,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
   const quote = kind === "quote" || kind === "sales_order" || purchase || requisition;
   // A quote already sent, or an order already confirmed, is revised: its earlier version is kept, with what changed.
   const revision = quote && draft !== undefined && draft.status !== "draft";
-  // A posted invoice or bill corrected in place: it keeps its number and shows the new figures; the version before stays in its History.
-  const correcting = (kind === "invoice" || kind === "bill") && draft !== undefined && draft.status === "posted";
+  // A posted invoice, bill or expense corrected in place: it keeps its number and shows the new figures; the version before stays in its History.
+  const correcting = (kind === "invoice" || kind === "bill" || kind === "expense") && draft !== undefined && draft.status === "posted";
   const [state, action, pending] = useActionState(kind === "bill" ? createBill : kind === "expense" ? createExpense : kind === "sales_receipt" ? createSalesReceipt
     : requisition ? saveRequisition : purchase ? savePurchaseOrder : quote ? saveQuote : createInvoice, undefined);
   const onTheSpot = kind === "expense" || kind === "sales_receipt";   // paid at once, from or into a money account
@@ -580,7 +580,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
             <div className="mt-3 max-w-[640px]">
               <label className="field-label" htmlFor="reason">Reason for the change</label>
               <textarea className={`field min-h-[64px] ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
-                placeholder={kind === "bill" ? "The supplier corrected the price on their invoice" : "Customer returned 40 kg before delivery"} aria-invalid={bad("reason") || undefined} />
+                placeholder={kind === "bill" ? "The supplier corrected the price on their invoice" : kind === "expense" ? "The receipt says 2,500, not 2,000" : "Customer returned 40 kg before delivery"}
+                aria-invalid={bad("reason") || undefined} />
             </div>
           </Card>
         )}
@@ -1043,12 +1044,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 )}
                 <p className="mt-3 text-[13px] text-muted">
                   {kind === "bill" ? "The Bill no. is the supplier's; our reference is given when it is saved."
+                    : kind === "expense" && correcting ? "The expense keeps its number."
                     : manual ? "The number is the one you type." : `The ${words.noun} is numbered when it is saved: the next in the sequence, or your own.`}{" "}
                   {kind === "invoice"
                     ? "Where e-invoicing applies, posting also queues it for the tax authority."
                     : kind === "sales_receipt"
                       ? "Posted, it records money already in, and stock products leave at their cost. A draft posts nothing until it is posted."
-                      : `VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost.${kind === "expense" ? " A draft posts nothing until it is posted." : ""}`}
+                      : `VAT is reclaimable only when the company is VAT-registered; otherwise it is part of the cost.${kind === "expense" && !correcting ? " A draft posts nothing until it is posted." : ""}`}
                 </p>
               </div>
             </details>
@@ -1133,7 +1135,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
             <p className="text-sm text-muted">Saving is not available in the demo.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {onTheSpot ? (
+              {correcting ? (
+                <button type="submit" name="intent" value="correct" className="btn btn-primary" disabled={pending || (onTheSpot && moneyAccounts.length === 0)}>{pending ? "Saving…" : "Save changes"}</button>
+              ) : onTheSpot ? (
                 <>
                   {/* E1: kept unposted to finish later, or saved and posted at once (the money has already moved). */}
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending || moneyAccounts.length === 0}>Save draft</button>
@@ -1143,8 +1147,6 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
                 </>
               ) : revision ? (
                 <button type="submit" name="intent" value="draft" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
-              ) : correcting ? (
-                <button type="submit" name="intent" value="correct" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
               ) : requisition ? (
                 <>
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>

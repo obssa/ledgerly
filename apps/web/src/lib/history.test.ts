@@ -51,6 +51,24 @@ describe("document history", () => {
     ]);
   });
 
+  it("reads an edited expense in its own words: the receipt number, the account paid from and how it was paid", () => {
+    const changes = changesOf({ ...row("edited_after_posting", null, {
+      changes: {
+        reference: { old: "R-0091", new: "R-0092" },
+        paid_from: { old: "1000 Cash on hand", new: "1020 Bank account" },
+        payment_method: { old: "cash", new: "bank_transfer" },
+        total: { old: "2300.00", new: "2875.00" },
+      },
+      version_saved: 1,
+    }), subject_type: "expense" });
+    expect(changes).toEqual([
+      { kind: "field", label: "Receipt number", from: "R-0091", to: "R-0092" },
+      { kind: "field", label: "Paid from", from: "1000 Cash on hand", to: "1020 Bank account" },
+      { kind: "field", label: "Paid by", from: "cash", to: "bank transfer" },
+      { kind: "field", label: "Total", from: "2300.00", to: "2875.00" },
+    ]);
+  });
+
   it("shows nothing for events that change no fields, and keeps unchanged lines out", () => {
     expect(changesOf(row("posted", null, JSON.stringify({ number: "INV-1" })))).toEqual([]);
     expect(diffStates({ lines: ["A × 1 @ 5.00", "B × 2 @ 1.00"] }, { lines: ["B × 2 @ 1.00", "A × 1 @ 5.00"] })).toEqual([]);

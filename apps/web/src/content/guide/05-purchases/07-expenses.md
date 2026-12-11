@@ -111,18 +111,47 @@ A foreign-currency expense must be paid from an account in that currency or in y
 Click an expense's number in the list. It shows who was **Paid to**, the **Date**, **Receipt**, **Paid from**, **Paid
 by**, the lines and the **Total paid**, with the journal entry it posted below. Add **Attachments** and **Tags** from
 the right side. The status is **Paid** (or **Draft** or **Void**). A draft offers **Edit draft**, **Post expense** and
-**Void this expense**.
+**Void this expense**. A posted expense offers **Edit** and **Void this expense**, and its **History** at the bottom
+shows who recorded, edited or voided it, with every earlier version.
 
 ![An expense with its lines and the entry it posted](shot:purchases-expense-detail)
 
-## Void an expense entered by mistake
+## Fix a mistake
 
-A posted expense cannot be edited, and it is never turned back into a draft. If it is wrong:
+| The expense is | What to do |
+| --- | --- |
+| **Draft** | Click **Edit draft** and change anything. Nothing is in the books yet. |
+| Posted, with something wrong on it | Click **Edit**. See [Edit a posted expense](#edit-a-posted-expense). |
+| Posted, but it should never have been recorded | Void it. See [Void an expense](#void-an-expense). |
+
+### Edit a posted expense
+
+1. Open the expense and click **Edit**, at the top of the page or under **Fix a mistake**.
+2. Change what is wrong: **Paid to**, the **Receipt number**, **Paid from**, **Paid by**, the **Payment date**, the
+   **Currency**, the lines, the amounts, the tax or the **Notes**.
+3. Type the **Reason for the change**, for example "The receipt says 2,500, not 2,000".
+4. Click **Save changes**.
+
+The expense and its entry keep their numbers and show the new figures. An edit is not a reversal: the expenses list,
+the ledger, the account's register and the reports show the expense once, as it stands. The version before stays in
+its **History**, with who changed it, when and why. A posted expense is never turned back into a draft.
+
+Sometimes an expense cannot be edited as it is. The **Fix a mistake** panel then says why instead of offering **Edit**:
+
+| Why | What to do first |
+| --- | --- |
+| It is matched to a bank statement line | Undo the match on the statement ([Bank statements](guide:banking/bank-statements)), edit the expense, then match it again. |
+| It is in a completed bank reconciliation, or its account is reconciled through its date | Undo the reconciliation ([Reconcile](guide:banking/reconcile)), edit the expense, then reconcile again. |
+| The VAT return for its period is filed, and the expense has VAT on it | It stays as filed. Correct the difference in a later period. |
+| It is dated in a closed period or fiscal year | Only an owner or admin can edit it. See [Close the books](guide:accounting/close-the-books). |
+
+### Void an expense
+
+For an expense that should never have been recorded, for example one entered twice:
 
 1. Open the expense.
 2. In **Void this expense**, type the **Reason**.
 3. Click **Void expense**.
-4. Record it again correctly.
 
 > [!WARNING]
 > Voiding reverses the expense's entry and cannot be undone. The number is kept, marked **Void**, so the gap in the
@@ -133,7 +162,8 @@ A posted expense cannot be edited, and it is never turned back into a draft. If 
 | Action | Who |
 | --- | --- |
 | Record an expense, or save, change and post a draft | Owner, Admin, Accountant, Bookkeeper. |
-| Void an expense or a draft | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
+| Edit a posted expense, void an expense or a draft | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
+| Edit a posted expense dated in a closed period | Owner or Admin. |
 | See expenses | Also Approver and Viewer. |
 
 ## Related
