@@ -200,6 +200,8 @@ final class PurchaseOrderController extends Controller
             ...$document->toArray(),
             // 068: each order line's ordered, billed and remaining quantities (by line id), and the bills made from it;
             // 069: with what was received, and what can be billed now; the goods received notes; what can still arrive.
+            // 151: where its stock lines leave from or arrive in, by name; the forms that move them start from it.
+            'warehouse' => $document->warehouse_id ? \App\Domain\Inventory\Models\Warehouse::query()->find($document->warehouse_id)?->only(['id', 'name', 'is_active']) : null,
             'delivery' => $delivery,
             'bills' => $bills,
             'receipts' => $receipts,

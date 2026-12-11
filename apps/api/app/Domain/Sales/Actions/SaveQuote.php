@@ -27,6 +27,7 @@ final class SaveQuote
         private readonly CurrentCompany $company,
         private readonly SaveInvoiceDraft $drafts,
         private readonly AuditLogger $audit,
+        private readonly \App\Domain\Inventory\DocumentWarehouse $warehouses,
     ) {
     }
 
@@ -61,6 +62,8 @@ final class SaveQuote
             $data['salesperson_id'] = $type === 'purchase_order' ? null : $this->drafts->salesperson($data, $document);
             SaveInvoiceDraft::refuseBundlesBought($type, $data['lines'] ?? []);   // 073
             \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
+            // 151: a quote or an order with stock lines names its warehouse from the start, the main one when none is chosen.
+            $data['warehouse_id'] = $this->warehouses->resolve($data['lines'], $data['warehouse_id'] ?? null);
             $calc = $this->drafts->calculate($data);
             // Once it has gone to the customer (or been confirmed) its number stays; a draft takes a typed number in manual mode.
             $calc['header']['number'] = $document !== null && $document->status !== 'draft'

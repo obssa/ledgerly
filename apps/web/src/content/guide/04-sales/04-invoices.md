@@ -73,7 +73,7 @@ still saved, and its page says so. Click **Approve and post** there to see the r
 | **Due date** | Worked out from the terms; you can change it. |
 | **Currency** | ETB, or another currency your company uses. For a foreign currency, **Exchange rate** shows your rate for the date, or the official rate with its source when you entered none; type the rate you agreed if it differs. |
 | **Salesperson** | Optional: the person who made the sale, for sales reports. |
-| **Goods leave from** | The warehouse, shown when a line is a stock product. |
+| **Goods leave from** | The warehouse, shown when a line is a stock product. It starts on your main warehouse. |
 | **Amounts are** | **Exclusive of tax** (tax is added to the prices), **Inclusive of tax** (prices include it), or **Out of scope of tax** (no tax on any line and left off the VAT return). |
 | **Class**, **Location**, custom fields | Shown when your company tracks them. See [Tracking](guide:settings/tracking). |
 | **Message on invoice** | Printed on the invoice. |
