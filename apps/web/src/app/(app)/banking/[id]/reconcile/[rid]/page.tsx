@@ -6,7 +6,10 @@ import { SourceLink } from "@/components/SourceLink";
 import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { ReconciliationLine } from "@/lib/api";
-import { getReconciliation } from "@/lib/data";
+import { getDateFormatter, getReconciliation } from "@/lib/data";
+import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
+import { RECONCILIATIONS } from "@/lib/reconciliations";
+import { ExportLink } from "../../../../reports/ReportsNav";
 import { formatAmount } from "@/lib/format";
 import { DiscardReconciliation, ReconcileWorkspace, UndoReconciliation } from "../../../ReconcileForms";
 
@@ -38,6 +41,7 @@ export default async function ReconciliationPage({ params }: PageProps<"/banking
   const r = await getReconciliation(rid);
   if (!r || r.account.id !== id) notFound();
   const back = `/banking/${encodeURIComponent(id)}/reconcile`;
+  const { date: fmtDate } = await getDateFormatter();
 
   return (
     <>
@@ -45,6 +49,11 @@ export default async function ReconciliationPage({ params }: PageProps<"/banking
         crumbs={<><Link href={back} className="hover:underline">
           <span className="num">{r.account.code}</span> {r.account.name}: reconcile</Link></>}
         title={<>Statement to <span className="num"><Dt v={r.statement_date} /></span> {r.status === "completed" ? <Pill tone="good">Reconciled</Pill> : r.status === "undone" ? <Pill>Undone</Pill> : <Pill tone="warn">In progress</Pill>}</>}
+        actions={<>
+          {/* A finished reconciliation is a report: print it or download it (each recorded in the audit log). */}
+          {r.status !== "draft" && <ExportLink report="reconciliation" params={{ reconciliation_id: r.id, account_id: id, as_of: r.statement_date }} />}
+          <Link href={RECONCILIATIONS} className="btn print:hidden">All reconciliation reports</Link>
+        </>}
       />
       {r.status === "draft" ? (
         <>
@@ -54,7 +63,8 @@ export default async function ReconciliationPage({ params }: PageProps<"/banking
       ) : (
         <>
           <Card className="mb-4" label="Report">
-            <h2 className="mb-3 text-[15px] font-bold">Reconciliation report</h2>
+            <ReportHeader title="Reconciliation report" period={`Statement to ${fmtDate(r.statement_date)}`}
+              filters={[`${r.account.code} ${r.account.name} (${r.account.currency})`]} />
             <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-[14px]">
               <div><dt className="text-muted">Opening balance</dt><dd className="num font-semibold">{formatAmount(r.opening ?? r.opening_balance)}</dd></div>
               <div><dt className="text-muted">Cleared in</dt><dd className="num font-semibold">{formatAmount(r.cleared_in ?? "0.00")}</dd></div>
@@ -62,18 +72,21 @@ export default async function ReconciliationPage({ params }: PageProps<"/banking
               <div><dt className="text-muted">Statement ending balance</dt><dd className="num font-semibold">{formatAmount(r.ending ?? r.ending_balance)}</dd></div>
               <div><dt className="text-muted">Not yet on the statement</dt><dd className="num font-semibold">{formatAmount(r.outstanding_total ?? "0.00")}</dd></div>
               <div><dt className="text-muted">Balance in the books</dt><dd className="num font-semibold">{formatAmount(r.book_balance ?? "0.00")}</dd></div>
+              <div><dt className="text-muted">Completed by</dt><dd className="font-semibold">{r.completed_by ?? "—"}</dd></div>
+              <div><dt className="text-muted">Completed on</dt><dd className="num font-semibold"><Dt v={r.completed_at} time /></dd></div>
             </dl>
             {r.status === "undone" && <p className="mt-3 text-[13px] text-muted">Undone{r.undone_at ? <> on <Dt v={r.undone_at} /></> : ""}: {r.undo_reason}</p>}
           </Card>
           <Card className="mb-4 !p-2" label="Cleared"><h2 className="px-3 pt-2 text-[15px] font-bold">Cleared ({r.cleared?.length ?? 0})</h2><Lines lines={r.cleared ?? []} empty="Nothing cleared." /></Card>
           <Card className="mb-4 !p-2" label="Outstanding"><h2 className="px-3 pt-2 text-[15px] font-bold">In the books, not yet on the statement ({r.outstanding?.length ?? 0})</h2><Lines lines={r.outstanding ?? []} empty="Nothing outstanding." /></Card>
           {r.status === "completed" && r.can.reconcile && (
-            <Card className="max-w-[900px]" label="Undo">
+            <Card className="max-w-[900px] print:hidden" label="Undo">
               <h2 className="mb-1 text-[15px] font-bold">Undo this reconciliation</h2>
               <p className="mb-3 text-[13px] text-muted">Only the latest reconciliation can be undone. Its entries can then be ticked again and the period opens; the reason is kept in the audit log.</p>
               <UndoReconciliation id={r.id} />
             </Card>
           )}
+          <ReportFooter basis={null} currency={r.account.currency} />
         </>
       )}
     </>

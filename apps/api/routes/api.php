@@ -594,6 +594,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('bank-rules/{bankRule}', [BankRuleController::class, 'destroy'])->whereUuid('bankRule');
             Route::get('bank-accounts/{bankAccount}/reconciliations', [ReconciliationController::class, 'index']);
             Route::post('bank-accounts/{bankAccount}/reconciliations', [ReconciliationController::class, 'store']);
+            Route::get('reconciliations', [ReconciliationController::class, 'all']);   // every account's, to find a report
             Route::get('reconciliations/{reconciliation}', [ReconciliationController::class, 'show']);
             Route::put('reconciliations/{reconciliation}', [ReconciliationController::class, 'update']);
             Route::post('reconciliations/{reconciliation}/complete', [ReconciliationController::class, 'complete']);

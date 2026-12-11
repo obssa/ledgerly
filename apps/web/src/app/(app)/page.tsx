@@ -270,7 +270,7 @@ function Attention({ k, forecast, overdueCount, prefs, missingContact, setup, dr
   }
   if (setup.banks) items.push({ tone: "warn", title: "Add your bank accounts", note: "Bank, mobile money and cash, then their opening balances", href: "/banking" });
   if (setup.team) items.push({ tone: "warn", title: "Invite your team", note: "Your accountant and staff, each with their own role", href: "/settings/team" });
-  items.push({ tone: "warn", title: "Reconcile the bank", note: "Match statement lines to the books", href: "/banking" });
+  items.push({ tone: "warn", title: "Reconcile the bank", note: "Match statement lines to the books", href: "/banking/reconciliations" });
   items.push({ tone: "warn", title: "Close the month", note: "Work through the period-end checklist", href: "/close" });
   const dot = { bad: "bg-bad", warn: "bg-[#d97706]", good: "bg-good" } as const;
   return (
@@ -359,7 +359,7 @@ function Shortcuts() {
     ["/reports/balance-sheet", "Balance sheet", "Financial position"],
     ["/tax", "Tax centre", "VAT and withholding"],
     ["/journal/new", "Journal entry", "Adjust the books"],
-    ["/banking", "Reconcile", "Bank and wallets"],
+    ["/banking/reconciliations", "Reconcile", "Bank and wallets"],
     ["/close", "Close the month", "Checklist and lock"],
   ];
   return (

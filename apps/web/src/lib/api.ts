@@ -332,6 +332,9 @@ export interface BankAccount {
   parent_id?: string | null;
   /** The code a new sub-account under it takes (1100: 11001), in the list. */
   next_sub_code?: string | null;
+  /** In the list: where the latest finished reconciliation ended, and that reconciliation (its report). */
+  reconciled_through?: string | null;
+  last_reconciliation_id?: string | null;
   can?: { manage: boolean; transfer: boolean; deposit: boolean; revalue?: boolean };
 }
 
@@ -563,6 +566,25 @@ export interface Reconciliation extends ReconciliationSummary {
   ending?: string;
   cleared?: ReconciliationLine[];
   outstanding?: ReconciliationLine[];
+  /** Who finished it (a finished one only). */
+  completed_by?: string | null;
+}
+
+/** A reconciliation in the list across accounts: its account, and the totals of its saved report once finished. */
+export interface ReconciliationRow extends ReconciliationSummary {
+  account: { id: string; code: string; name: string; currency: string } | null;
+  cleared_in: string | null;
+  cleared_out: string | null;
+  outstanding_total: string | null;
+  book_balance: string | null;
+  completed_by: string | null;
+}
+
+export interface ReconciliationList {
+  data: ReconciliationRow[];
+  page: number;
+  more: boolean;
+  can: { reconcile: boolean };
 }
 
 export interface Reconciliations {
@@ -2636,6 +2658,8 @@ export const ledgerly = {
   reconciliations: (accountId: string, ctx: RequestOptions) => api<Reconciliations>(`bank-accounts/${encodeURIComponent(accountId)}/reconciliations`, ctx),
   startReconciliation: (accountId: string, body: { statement_date: string; ending_balance: string }, ctx: RequestOptions) =>
     api<Reconciliation>(`bank-accounts/${encodeURIComponent(accountId)}/reconciliations`, { ...ctx, method: "POST", body }),
+  allReconciliations: (query: { bank_account_id?: string; status?: string; from?: string; to?: string; page?: string }, ctx: RequestOptions) =>
+    api<ReconciliationList>("reconciliations", { ...ctx, query }),
   reconciliation: (id: string, ctx: RequestOptions) => api<Reconciliation>(`reconciliations/${encodeURIComponent(id)}`, ctx),
   saveReconciliation: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<Reconciliation>(`reconciliations/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),

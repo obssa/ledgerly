@@ -8,7 +8,7 @@ import { getSession } from "@/lib/session";
 
 /* Module 10: records a report printed or saved as PDF in the audit log (who, when, which report and period, how many rows). */
 
-const POINT_IN_TIME = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "unrealized-gains"];
+const POINT_IN_TIME = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "unrealized-gains", "reconciliation"];
 
 export async function recordPrint(report: string, params: Record<string, string | undefined>, rows: number): Promise<void> {
   if (!(EXPORTABLE as readonly string[]).includes(report)) return;
@@ -18,6 +18,8 @@ export async function recordPrint(report: string, params: Record<string, string 
   const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/.test(v) ? v : undefined);
   const options = Object.fromEntries(Object.entries({ kind: word(params.kind), group: word(params.group), account_id: uuid(params.account_id),
     action: word(params.action), user_id: uuid(params.user_id), warehouse_id: uuid(params.warehouse_id),
+    // A reconciliation report, and the list of them as filtered.
+    reconciliation_id: uuid(params.reconciliation_id), status: word(params.status),
     // What the page showed: its basis, method, columns and comparisons (each checked against its own list by the API).
     by: word(params.by), pct: params.pct === "1" ? "1" : undefined, basis: word(params.basis), method: word(params.method),
     rows: word(params.rows), codes: params.codes === "hide" ? "hide" : undefined, subs: params.subs === "1" ? "1" : undefined,

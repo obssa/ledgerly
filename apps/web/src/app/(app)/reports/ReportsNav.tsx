@@ -11,6 +11,11 @@ const CYCLE: { stage: string; reports: [string, string][] }[] = [
     ["Payables and receivables check", "/reports/payables-receivables-check"], ["Audit adjustments", "/close"]] },
   { stage: "Transactions", reports: [["Transaction list by date", "/reports/transaction-list"], ["Invoice list", "/reports/invoice-list"], ["Open invoices", "/reports/open-invoices"],
     ["Payments received", "/reports/payments-received"], ["Bill list", "/reports/bill-list"], ["Unpaid bills", "/reports/unpaid-bills"], ["Payments made", "/reports/payments-made"]] },
+  // Banking: one row per report; add further banking lists (transfers) to this group's `reports`.
+  { stage: "Banking", reports: [
+    ["Reconciliation reports", "/banking/reconciliations"],
+    ["Bank register", "/banking"],
+  ] },
   { stage: "Customers and suppliers", reports: [["Sales analysis", "/reports/sales"], ["AR ageing summary", "/reports/ar-ageing"], ["AR ageing detail", "/reports/ar-ageing?view=detail"], ["Customer statements", "/customers"],
     ["Purchases analysis", "/reports/purchases"], ["AP ageing summary", "/reports/ap-ageing"], ["AP ageing detail", "/reports/ap-ageing?view=detail"], ["Supplier statements", "/suppliers"]] },
   { stage: "Inventory and assets", reports: [["Inventory valuation", "/reports/inventory-valuation"], ["Stock movement", "/reports/stock-movement"],
