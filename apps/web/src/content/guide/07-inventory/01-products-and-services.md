@@ -55,11 +55,21 @@ To find a product, type part of its name, or its exact SKU or barcode, in **Sear
 1. Go to **Inventory › Products and services** and click **+ New product or service**.
 2. Type the **Name** as it should appear on documents.
 3. Fill in the other fields (see the table below). Only **Name** and **Type** are required.
-4. Click **Add product or service**.
+4. For a stock product you already have some of, fill in **On hand now**: the **Quantity on hand**, the **Cost of
+   one**, the **Warehouse** it is in and the date it is **As of**. Leave the quantity empty if you have none yet.
+5. Click **Add product or service**.
 
-The product's page opens. A stock product has no stock yet: record its opening stock on the **Stock** tab (see
-[Record opening stock](guide:inventory/stock-adjustments-and-counts#record-opening-stock)) or receive it on a bill or
-goods received note.
+The product's page opens. What you typed under **On hand now** is already in stock, and its value is in the ledger as
+opening stock (**Inventory** up, against **Opening balance equity**). If you left it empty the product starts at zero:
+its stock goes up when you record a bill or a goods received note, or on the **Stock** tab (see
+[Record opening stock](guide:inventory/stock-adjustments-and-counts#record-opening-stock)).
+
+> [!NOTE]
+> **On hand now** shows only for a role that may adjust stock: owner, admin or accountant. If the **Cost of one** is
+> empty, the **Purchase price** is used.
+
+You can also add a stock product from a quote, order, invoice or cash sale, with **+ Add new** in the product list. It
+asks for the same quantity and cost, so the goods can be sold and delivered straight away.
 
 ![The New product or service form](shot:inventory-product-new)
 

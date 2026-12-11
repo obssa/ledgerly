@@ -12,6 +12,8 @@ import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import type { AccountOption, ContactOption, ItemOption } from "@/lib/options";
 import type { NamedAccount } from "@/lib/accountTree";
+import type { OpeningStockChoices } from "@/lib/openingStock";
+import { OpeningStock } from "@/components/OpeningStock";
 import { AccountOptions } from "@/components/AccountOptions";
 
 /** The value of the "+ Add new" choice at the top of a customer, supplier, product/service or account list. */
@@ -140,10 +142,12 @@ export function AddContact({ side, terms, currencies, baseCurrency, country: hom
 const ITEM_TYPES: [string, string][] = [["service", "Service"], ["non_inventory", "Non-stock product"], ["inventory", "Stock product"]];
 
 /** A new product or service: what it is, its price (or cost) and where it posts; units and stock on its own page. */
-export function AddItem({ side, accounts, above, account, onAdded, onAccountAdded, onClose }: {
+export function AddItem({ side, accounts, above, account, stock, warehouseId, onAdded, onAccountAdded, onClose }: {
   side: "sale" | "purchase"; accounts: AccountOption[]; account: string;
   /** The main accounts above the listed ones that the list leaves out, shown as headings. */
   above?: NamedAccount[];
+  /** A sales form, for a person who may record stock: a stock product's quantity on hand, in the form's warehouse at first. */
+  stock?: OpeningStockChoices; warehouseId?: string;
   onAdded: (item: ItemOption) => void; onAccountAdded?: (account: AccountOption) => void; onClose: () => void;
 }) {
   const [state, setState] = useState<Added<ItemOption>>();
@@ -170,8 +174,12 @@ export function AddItem({ side, accounts, above, account, onAdded, onAccountAdde
       <AccountSelect id={`${id}-account`} name="account_id" label={side === "sale" ? "Income account" : "Expense account"} accounts={accounts} above={above}
         defaultValue={account} choices={side === "sale" ? SALE_ACCOUNT_CHOICES : COST_ACCOUNT_CHOICES} invalid={Boolean(state?.fields?.account_id)}
         onAdded={onAccountAdded} />
-      {type === "inventory" && (
-        <p className="col-span-full text-[13px] text-muted">Its stock starts at zero. Add opening stock, units and reorder levels on its page under Products and services.</p>
+      {side === "sale" && stock && stock.warehouses.length > 0 ? (
+        <OpeningStock id={`${id}-opening`} stock={stock} hidden={type !== "inventory"} warehouseId={warehouseId} fields={state?.fields} messages />
+      ) : type === "inventory" && (
+        <p className="col-span-full text-[13px] text-muted">{side === "sale"
+          ? "Its stock starts at zero: it goes up when a bill or goods received note is recorded, or an accountant records its opening stock."
+          : "Its stock starts at zero and goes up when its bill or goods received note is recorded."}</p>
       )}
     </QuickDialog>
   );

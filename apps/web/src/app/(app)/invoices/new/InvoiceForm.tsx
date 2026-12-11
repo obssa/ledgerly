@@ -547,6 +547,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
       )}
       {adding?.what === "item" && (
         <AddItem side={purchase_ ? "purchase" : "sale"} accounts={accounts} above={options.accountsAbove} onClose={() => setAdding(null)}
+          stock={options.openingStock} warehouseId={warehouseId}
           account={lines.find((l) => l.key === adding.line)?.accountId || firstAccount}
           onAccountAdded={(a) => setAccounts((as) => withAccount(as, a))}
           onAdded={(item) => {
