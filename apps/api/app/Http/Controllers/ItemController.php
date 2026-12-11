@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Inventory\Actions\AdjustStock;
+use App\Domain\Inventory\DocumentWarehouse;
 use App\Domain\Inventory\Models\Item;
 use App\Domain\Inventory\Models\StockBalance;
 use App\Domain\Inventory\Reservations;
@@ -78,14 +80,79 @@ final class ItemController extends Controller
         return response()->json($this->present($item));
     }
 
-    public function store(Request $request): JsonResponse
+    /** A new product or service. A stock product may start with what is on hand (opening): both are saved, or neither. */
+    public function store(Request $request, AdjustStock $adjust, DocumentWarehouse $warehouses): JsonResponse
     {
         $this->authorizeCompany('inventory.items');
+        if ($request->filled('opening')) {
+            $this->authorizeCompany('inventory.adjust');   // it posts to the ledger, as on the Stock tab
+        }
         $data = $this->validated($request, null);
-        $item = Item::query()->create($data);
-        $this->audit->record($this->current->id(), 'created', 'item', $item->getKey(), null, $data, userId: $request->user()->getKey());
+        $opening = $this->opening($request, $data, $warehouses);
+
+        $item = DB::transaction(function () use ($data, $opening, $adjust, $request) {
+            $item = Item::query()->create($data);
+            $this->audit->record($this->current->id(), 'created', 'item', $item->getKey(), null, $data, userId: $request->user()->getKey());
+            if ($opening !== null) {
+                $this->recordOpening($adjust, $item, $opening, (string) $request->user()->getKey());
+            }
+
+            return $item;
+        });
 
         return response()->json($this->present($item->refresh()), 201);
+    }
+
+    /**
+     * What a new stock product has on hand: how many, what one cost (its purchase price when not given), in which
+     * warehouse (the main one when none is named) and as of when. Null when nothing was given: it starts at zero.
+     *
+     * @param array<string, mixed> $item as validated
+     * @return array<string, mixed>|null
+     */
+    private function opening(Request $request, array $item, DocumentWarehouse $warehouses): ?array
+    {
+        $data = $request->validate([
+            'opening' => ['sometimes', 'nullable', 'array:quantity,unit_cost,warehouse_id,date,batch,expires_on'],
+            'opening.quantity' => ['required_with:opening', 'decimal:0,2', 'gt:0'],
+            'opening.unit_cost' => ['nullable', 'decimal:0,6', 'min:0'],
+            'opening.warehouse_id' => ['nullable', 'uuid'],
+            'opening.date' => ['required_with:opening', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
+            'opening.batch' => ['nullable', 'string', 'max:2000'],
+            'opening.expires_on' => ['nullable', 'date_format:Y-m-d'],
+        ], [
+            'opening.quantity.required_with' => 'Type how many are on hand, or leave the cost empty too.',
+            'opening.quantity.gt' => 'The quantity on hand is more than zero. Leave it empty when there is none.',
+            'opening.date.required_with' => 'Choose the date this is on hand as of.',
+            'opening.date.before_or_equal' => 'The stock on hand is as of today or earlier.',
+        ])['opening'] ?? null;
+        if (! $data) {
+            return null;
+        }
+        if ($item['type'] !== 'inventory') {
+            throw ValidationException::withMessages(['opening.quantity' => ['Only a stock product has a quantity on hand.']]);
+        }
+        $cost = $data['unit_cost'] ?? $item['purchase_price'] ?? null;
+        if ($cost === null) {
+            throw ValidationException::withMessages(['opening.unit_cost' => ['Type what one cost you: it is the value the stock is kept at.']]);
+        }
+        $warehouse = $data['warehouse_id'] ?? $warehouses->main()?->getKey()
+            ?? throw ValidationException::withMessages(['opening.warehouse_id' => ['The company has no warehouse in use: add or restore one under Stock on hand, Warehouses.']]);
+
+        return [...$data, 'unit_cost' => $cost, 'warehouse_id' => (string) $warehouse, 'reason' => 'On hand when added'];
+    }
+
+    /** @param array<string, mixed> $opening */
+    private function recordOpening(AdjustStock $adjust, Item $item, array $opening, string $userId): void
+    {
+        try {
+            $adjust->handle($this->current->get(), ['item_id' => (string) $item->getKey(), ...$opening], true, $userId);
+        } catch (ValidationException $e) {
+            // The stock ledger names its fields plainly; on this form they are the opening stock's.
+            throw ValidationException::withMessages(array_combine(
+                array_map(fn (string $f) => in_array($f, ['quantity', 'unit_cost', 'warehouse_id', 'date', 'batch', 'expires_on'], true) ? "opening.{$f}" : $f, array_keys($e->errors())),
+                array_values($e->errors())));
+        }
     }
 
     public function update(Request $request, Item $item): JsonResponse
@@ -141,6 +208,7 @@ final class ItemController extends Controller
             'max_level' => ['sometimes', 'nullable', 'decimal:0,2', 'min:0'],
             'preferred_supplier_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('contacts', 'id')->where('is_vendor', true)],
             'is_active' => [$item === null ? 'prohibited' : 'sometimes', 'boolean'],
+            ...($item === null ? [] : ['opening' => ['prohibited']]),   // stock of a product that exists is recorded on its Stock tab
             // Weighted average by default; FIFO, for a stock item, before its first move (064).
             'costing' => ['sometimes', Rule::in(['average', 'fifo'])],
             // Tracked by batch (074), for a stock item, before its first move.

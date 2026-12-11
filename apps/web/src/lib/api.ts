@@ -2,6 +2,7 @@
  * Typed client for the Evenbooks API (apps/api/routes/api.php). Amounts are decimal strings, never numbers.
  * Without LEDGERLY_API_URL the app runs in demo mode on sample data (src/lib/demo.ts).
  */
+import type { OnHand } from "./onHand";
 import type { Dims } from "./dims";
 import type { EntrySource, OpenItem } from "./journal";
 import type { Application, PartyOpenItems } from "./applications";
@@ -81,7 +82,7 @@ export interface CompanySettings {
   invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
-  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; test_books?: boolean };
+  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean };
 }
 
@@ -1049,7 +1050,8 @@ export interface Item {
   can?: { edit: boolean; adjust: boolean; components?: boolean; variants?: boolean };
 }
 
-export interface Warehouse { id: string; name: string; is_active: boolean }
+/** `is_default` marks the company's main warehouse (151): the one a document with stock lines takes when none is named. */
+export interface Warehouse { id: string; name: string; is_active: boolean; is_default?: boolean }
 
 /** Module 4/10: per stock item, on hand at the start, in, out and on hand at the end of a period. */
 export interface StockMovement {
@@ -1293,6 +1295,8 @@ export interface Expense extends Bill {
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
 export interface SalesReceipt extends Invoice {
   type: "sales_receipt";
+  /** A draft wanting more than its warehouse holds. */
+  warnings?: { type: string; message: string }[];
   journal_entry_id: string | null;
   reference: string | null;
   payment_method: string;
@@ -1437,6 +1441,10 @@ export interface QuoteDetail extends Omit<InvoiceDetail, "type" | "status" | "ca
   /** The invoices made from a sales order, the earliest first. */
   invoices?: { id: string; number: string | null; issue_date: string; status: string; total: string }[] | null;
   /** 071: the order's delivery notes, and its stock lines that can still leave (by line id). */
+  /** Wanting more than its warehouse holds: said, never refused. */
+  warnings?: { type: string; message: string }[];
+  /** 151: where its stock lines leave from, by name (none without stock lines). */
+  warehouse?: { id: string; name: string; is_active: boolean } | null;
   delivery_notes?: { id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void"; warehouse: string }[] | null;
   leaving?: Record<string, string> | null;
   can: { edit: boolean; send: boolean; accept: boolean; decline: boolean; extend: boolean; cancel: boolean; convert: boolean; email: boolean; close?: boolean; deliver?: boolean };
@@ -1493,6 +1501,8 @@ export interface PurchaseOrderSummary extends Omit<Invoice, "status"> {
 export interface PurchaseOrderDetail extends Omit<InvoiceDetail, "type" | "status" | "can" | "warnings" | "original" | "original_document_id" | "retentions" | "reminders"> {
   type: "purchase_order";
   status: PurchaseOrderStatus;
+  /** 151: where its stock lines arrive, by name (none without stock lines). */
+  warehouse?: { id: string; name: string; is_active: boolean } | null;
   /** Each order line (by line id): ordered, billed by its live bills, still to come; received on goods received notes and what can be billed now (069). */
   delivery: Record<string, { ordered: string; delivered: string; remaining: string; received: string; billable: string }>;
   bills: { id: string; number: string | null; reference: string | null; issue_date: string; status: string; total: string }[];
@@ -2626,9 +2636,12 @@ export const ledgerly = {
       : api<Member>(`members/${encodeURIComponent(id)}/${action}`, { ...ctx, method: "POST", body: {} }),
   createWarehouse: (name: string, ctx: RequestOptions) => api<Warehouse>("warehouses", { ...ctx, method: "POST", body: { name } }),
   /** Renames a warehouse, or archives or restores it. */
-  updateWarehouse: (id: string, body: { name?: string; is_active?: boolean }, ctx: RequestOptions) =>
+  updateWarehouse: (id: string, body: { name?: string; is_active?: boolean; is_default?: true }, ctx: RequestOptions) =>
     api<Warehouse>(`warehouses/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   stock: (ctx: RequestOptions) => api<StockOnHand>("stock", ctx),
+  /** What a form shows beside its lines: each product's quantity on hand in the warehouse, in the others, and reserved. */
+  stockOnHand: (warehouseId: string, itemIds: string[], ctx: RequestOptions) =>
+    api<{ warehouse: { id: string; name: string } | null; data: Record<string, OnHand> }>(`stock/on-hand?${new URLSearchParams([["warehouse_id", warehouseId], ...itemIds.map((id) => ["item_ids[]", id])])}`, ctx),
   importRows: (kind: string, csv: string, check: boolean, ctx: RequestOptions) =>
     api<ImportResult>(`imports/${encodeURIComponent(kind)}`, { ...ctx, method: "POST", body: { csv, check } }),
   countStock: (body: Record<string, unknown>, ctx: RequestOptions) =>

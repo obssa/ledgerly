@@ -3,6 +3,8 @@ import { customerOption, purchaseItemOption, saleItemOption, supplierOption, typ
 import { ancestorsOf, ancestorsOfLists, type AccountLine } from "./accountTree";
 import type { DocumentHistory } from "./history";
 import { cache } from "react";
+import { warehouseChoices } from "./warehouses";
+import type { OpeningStockChoices } from "./openingStock";
 import type { DimChoice, Dims } from "./dims";
 import { parse, toBase, toString } from "./decimal";
 import { redirect } from "next/navigation";
@@ -589,7 +591,9 @@ export interface InvoiceOptions {
   moneyAccounts?: (AccountLine & { currency: string | null })[];
   /** Items to pick on a line, and the warehouses stock lines use. */
   items?: { id: string; name: string; type: string; unit: string; price: string | null; account_id: string | null; sku?: string | null; units?: { id: string; name: string; factor: string; barcode?: string | null }[]; tracking?: string; barcode?: string | null }[];
-  warehouses?: { id: string; name: string }[];
+  warehouses?: { id: string; name: string; main?: boolean }[];
+  /** On a sales form: what a stock product added on a line asks for what is on hand with, for a person who may record stock. */
+  openingStock?: OpeningStockChoices;
   /** Active projects a line can be tagged with (job costing). */
   projects?: { id: string; code: string; name: string }[];
   /** The company's active members, for the salesperson on an invoice. */
@@ -628,7 +632,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       demo: true,
     };
   }
-  const { today, calendar, amountsAre, formContent, vatRegistered, canApproveInvoices } = await getCompanyDay();
+  const { today, calendar, amountsAre, formContent, vatRegistered, canApproveInvoices, canAdjustStock } = await getCompanyDay();
   return withApi(async (ctx) => {
     const [customers, accounts, rates, currencies, numbering, items, warehouses, people, terms] = await Promise.all([
       ledgerly.customers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
@@ -658,13 +662,14 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
       vatRegistered,
       canApprove: canApproveInvoices,
+      openingStock: canAdjustStock ? { today, warehouses: warehouseChoices(warehouses.data) } : undefined,
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
       manualNumbers: numbering.data.find((n) => n.doc_type === numberedAs)?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(saleItemOption),
-      warehouses: warehouses.data.filter((w) => w.is_active).map((w) => ({ id: w.id, name: w.name })),
+      warehouses: warehouseChoices(warehouses.data),
       ...(await activeDimensions(ctx)),
       demo: false,
     };
@@ -706,7 +711,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       manualNumbers: numbering.data.find((n) => n.doc_type === "bill")?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(purchaseItemOption),
-      warehouses: warehouses.data.filter((w) => w.is_active).map((w) => ({ id: w.id, name: w.name })),
+      warehouses: warehouseChoices(warehouses.data),
       ...(await activeDimensions(ctx)),
       demo: false,
     };
@@ -1007,6 +1012,12 @@ export async function getItem(id: string): Promise<Item | null> {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
+}
+
+/** What a new stock product asks for what is on hand with; undefined for a person who may not record stock. */
+export async function getOpeningStockChoices(): Promise<OpeningStockChoices | undefined> {
+  const { today, canAdjustStock } = await getCompanyDay();
+  return canAdjustStock ? { today, warehouses: warehouseChoices(await getWarehouses()) } : undefined;
 }
 
 export async function getWarehouses(): Promise<Warehouse[]> {
@@ -2198,14 +2209,14 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; missingContact?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered };
   try {
     // As part of the frame: this runs on every page, the security page included, so it must never send there.
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content, baseCurrency: settings.base_currency, vatRegistered: settings.vat_registered,
-      canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills,
+      canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills, canAdjustStock: settings.can?.adjust_stock,
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
   } catch (error) {

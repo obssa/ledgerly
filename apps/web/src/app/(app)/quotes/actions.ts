@@ -108,9 +108,10 @@ export async function deliverGoods(_: FormState | undefined, form: FormData): Pr
   try {
     const reference = text(form, "reference");
     const note = text(form, "note");
+    const warehouse = text(form, "warehouse_id");   // 151: the note names where its goods leave from
     made = await ledgerly.deliverSalesOrder(text(form, "id") ?? "", {
       delivered_on: text(form, "delivered_on") ?? "", lines: deliveries(form, "receive") ?? [],
-      ...(reference ? { reference } : {}), ...(note ? { note } : {}),
+      ...(reference ? { reference } : {}), ...(note ? { note } : {}), ...(warehouse ? { warehouse_id: warehouse } : {}),
     }, ctx);
   } catch (error) {
     return refusal(error);

@@ -344,6 +344,8 @@ final class CompanySettingsController extends Controller
                 // Approve (post) invoices and bills: their forms offer "Save and approve" only then, else "Send for approval".
                 'approve_invoices' => (bool) $membership?->can('invoices.approve'),
                 'approve_bills' => (bool) $membership?->can('bills.approve'),
+                // Record opening stock and adjustments: a new stock product asks for what is on hand only then.
+                'adjust_stock' => (bool) $membership?->can('inventory.adjust'),
                 // Start fresh / Fill with sample data: an active owner of a test company (DemoBooksController).
                 'test_books' => $testCompany && $membership?->role === 'owner' && $membership->status === 'active',
             ],

@@ -5,6 +5,8 @@ import { DateInput } from "@/components/DateInput";
 import { useActionState, useState } from "react";
 import { AccountSelect } from "@/components/QuickAdd";
 import { AccountOptions } from "@/components/AccountOptions";
+import { OpeningStock } from "@/components/OpeningStock";
+import type { OpeningStockChoices } from "@/lib/openingStock";
 import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import type { AccountOption } from "@/lib/options";
 import type { Item } from "@/lib/api";
@@ -24,14 +26,18 @@ const TYPES: Record<string, string> = {
 };
 
 /** New item, or the details of one. Type is fixed once the item has stock moves (the API says so). */
-export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
+export function ItemForm({ item, readOnly = false, suppliers = [], accounts, stock }: {
   item?: Item; readOnly?: boolean; suppliers?: { id: string; name: string }[];
   /** Its income and expense accounts to choose from, and whether "+ Add new" may add one (not in the demo). */
   accounts?: { income: AccountOption[]; cost: AccountOption[]; canAdd: boolean;
     /** The main accounts above the listed ones that the lists leave out (another kind, archived): headings. */
     above?: { id: string; code: string; name: string; parent_id: string | null }[] };
+  /** New: where what is on hand now may be, for a person who may record stock. */
+  stock?: OpeningStockChoices;
 }) {
   const [state, action, pending] = useActionState(item ? saveItem : createItem, undefined);
+  const [type, setType] = useState<string>(item?.type ?? "inventory");
+  const [tracking, setTracking] = useState<string>(item?.tracking ?? "none");
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
     <ActionForm action={action} state={state} pending={pending}>
@@ -44,7 +50,7 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
         <Field name="barcode" label="Barcode" defaultValue={item?.barcode ?? ""} invalid={bad("barcode")} />
         <div>
           <label className="field-label" htmlFor="type">Type</label>
-          <select className={`field ${bad("type") ? "!border-bad" : ""}`} id="type" name="type" defaultValue={item?.type ?? "inventory"} required>
+          <select className={`field ${bad("type") ? "!border-bad" : ""}`} id="type" name="type" defaultValue={item?.type ?? "inventory"} required onChange={(e) => setType(e.target.value)}>
             {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <p className="mt-1 text-[12px] text-muted">A stock product is counted, with a bin card. A bundle is sold as one, made of other products and services.</p>
@@ -84,13 +90,14 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts }: {
         </div>
         <div>
           <label className="field-label" htmlFor="tracking">Batches or serial numbers (stock products)</label>
-          <select className={`field ${bad("tracking") ? "!border-bad" : ""}`} id="tracking" name="tracking" defaultValue={item?.tracking ?? "none"}>
+          <select className={`field ${bad("tracking") ? "!border-bad" : ""}`} id="tracking" name="tracking" defaultValue={item?.tracking ?? "none"} onChange={(e) => setTracking(e.target.value)}>
             <option value="none">Not tracked</option>
             <option value="batch">By batch, with expiry</option>
             <option value="serial">By serial number</option>
           </select>
           <p className="mt-1 text-[12px] text-muted">Batches: food, medicine, chemicals. Serial numbers: phones, machines, anything with a warranty. Chosen before the first stock move, and kept.</p>
         </div>
+        {!item && stock && stock.warehouses.length > 0 && <OpeningStock id="opening" stock={stock} tracking={tracking} hidden={type !== "inventory"} fields={state?.fields} />}
       </fieldset>
       {!readOnly && <button type="submit" className="btn btn-primary mt-6" disabled={pending}>{pending ? "Saving…" : item ? "Save" : "Add product or service"}</button>}
     </ActionForm>
@@ -171,15 +178,18 @@ export function NewWarehouse() {
  * A warehouse in the Warehouses tab: renamed, or archived and restored, by whoever may change items. One still holding
  * stock is not archived (the API refuses too): its stock is moved out first.
  */
-export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { id: string; name: string; is_active: boolean }; holdsStock: boolean; manage: boolean }) {
+export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { id: string; name: string; is_active: boolean; is_default?: boolean }; holdsStock: boolean; manage: boolean }) {
   const [renamed, rename, renaming] = useActionState(changeWarehouse, undefined);
   const [toggled, toggle, toggling] = useActionState(changeWarehouse, undefined);
-  const blocked = warehouse.is_active && holdsStock;
+  const [marked, mark, marking] = useActionState(changeWarehouse, undefined);
+  const main = Boolean(warehouse.is_default);   // 151: the one a document with stock goods takes when none is chosen
+  const blocked = warehouse.is_active && (holdsStock || main);
   return (
     <li className="border-t border-line py-1.5">
-      <Message state={renamed ?? toggled} />
+      <Message state={renamed ?? toggled ?? marked} />
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span>{warehouse.name}</span>
+        {main && <span className="rounded-full bg-good-tint px-2 py-0.5 text-[12px] font-semibold text-good">Main</span>}
         {!warehouse.is_active && <span className="text-muted">archived</span>}
       </div>
       {manage && (
@@ -196,9 +206,18 @@ export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { i
               <input type="hidden" name="is_active" value={warehouse.is_active ? "false" : "true"} />
               <button type="submit" className="btn" disabled={toggling || blocked}>{warehouse.is_active ? "Archive" : "Restore"}</button>
               <span className="text-[12px] text-muted">
-                {blocked ? "It still holds stock: move it to another warehouse first." : warehouse.is_active ? "An archived warehouse takes no new stock. Its history is kept." : ""}
+                {main ? "The main warehouse is not archived: make another the main one first."
+                  : blocked ? "It still holds stock: move it to another warehouse first." : warehouse.is_active ? "An archived warehouse takes no new stock. Its history is kept." : ""}
               </span>
             </ActionForm>
+            {warehouse.is_active && !main && (
+              <ActionForm action={mark} state={marked} pending={marking} className="flex flex-wrap items-center gap-2" draft={false}>
+                <input type="hidden" name="id" value={warehouse.id} />
+                <input type="hidden" name="is_default" value="true" />
+                <button type="submit" className="btn" disabled={marking}>{marking ? "Saving…" : "Make main"}</button>
+                <span className="text-[12px] text-muted">The main warehouse is the one chosen first on quotes, orders, invoices and bills.</span>
+              </ActionForm>
+            )}
           </div>
         </details>
       )}
