@@ -1,19 +1,69 @@
 ---
 title: Sales orders and delivery notes
-summary: Record what a customer ordered, deliver it in one go or in parts with delivery notes, and invoice what went out.
+summary: Record what a customer ordered, print a delivery note for the goods, deliver in parts if you need to, and invoice what went out.
 ---
 
-A sales order records what a customer has agreed to buy before you deliver it. It posts nothing. A delivery note records
-the goods that actually left your warehouse, and takes them out of stock at their cost. You then invoice what was
-delivered, and whatever is left stays on the order as a back-order. Use orders when goods leave in several loads, or
-when you need to know what you still owe customers.
+A sales order records what a customer has agreed to buy before you deliver it. It posts nothing. When the goods go out,
+most businesses print a **delivery note** from the invoice or cash sale: the goods without prices, to go with them and
+come back signed. If the goods of one order leave in several loads before you invoice them, you can also switch on
+delivery notes that take the goods out of stock as they leave; you then invoice what was delivered, and whatever is
+left stays on the order as a back-order.
 
 ## Before you start
 
 - [Add the customer](guide:sales/customers).
-- Delivery notes move stock, so the goods must be stock products: see
+- Goods taken out of stock must be stock products: see
   [Products and services](guide:inventory/products-and-services) and
   [Warehouses and stock on hand](guide:inventory/warehouses-and-stock-on-hand).
+
+## Two kinds of delivery note
+
+| | A printed delivery note | A delivery note that takes goods out of stock |
+| --- | --- | --- |
+| **What it is** | A posted invoice or cash sale on paper without prices, to go with the goods and come back signed. | A record that goods of a confirmed sales order left your warehouse, before you invoice them. |
+| **Where** | **Print delivery note** on the invoice or the cash sale. | **Goods leaving?** on the sales order, and **Sales › Delivery notes**. |
+| **What it changes** | Nothing. The invoice or cash sale already took the goods out of stock. | The goods leave stock at their cost and the cost of goods sold is recorded that day. |
+| **Needs** | Nothing: every company has it. | **Deliver sales orders in parts with delivery notes**, switched on in **Settings › Sales**. |
+
+If you invoice goods when they leave, the printed delivery note is all you need. Switch on the second kind only when
+goods leave in parts before you invoice them, and you want stock to show what really left.
+
+## Print a delivery note
+
+1. Open a posted invoice (**Sales › Invoices**) or cash sale (**Sales › Cash sales**).
+2. Click **Print delivery note**. The delivery note opens as a PDF in a new tab.
+3. Print it, or save it to send.
+
+The delivery note carries your logo and company details as your invoices do, the title **Delivery note**, the invoice or
+cash sale number and date (and the sales order it was made from), **Deliver to** (the customer, the shipping address or
+else the billing address on the invoice, and the customer's phone), and how it ships (**Ship via**, **Shipping date**,
+**Tracking no.**) when the invoice has them. It lists each product with its **Description**, **Qty** and **Unit**,
+then the invoice's notes, and at the foot two boxes to sign: **Delivered by** and **Received by** (with "Received in
+good condition"), each with **Name**, **Signature** and **Date**.
+
+It shows no price, amount, tax or total. Stock and non-stock products are listed, and so are lines without a product;
+service products are left out, because nothing is handed over. An invoice with only services still prints one, listing
+them and saying so.
+
+Printing posts nothing and moves no stock. A draft or void invoice or cash sale prints none, and a credit note has none.
+
+## Switch on delivery notes for orders delivered in parts
+
+1. Go to **Settings › Sales**.
+2. Under **Delivery notes**, tick **Deliver sales orders in parts with delivery notes**.
+3. Click **Save sales settings**.
+
+Only an owner or admin can change it, and the change is kept in the [audit log](guide:settings/audit-log). It is off for
+a new company. A company that had already recorded a delivery note when this choice arrived has it on, so nothing it
+used went away; the demo company has it on too.
+
+While it is off:
+
+- **Delivery notes** is not in the **Sales** menu or the search, and a sales order has no **Goods leaving?** panel.
+- Invoice the order as usual (see [Invoice the order](guide:sales/sales-orders-and-delivery-notes#invoice-the-order)): the invoice takes the goods out of stock when
+  it is approved.
+- Delivery notes already recorded stay. Open them from their sales order, where they are listed; print and void them as
+  before.
 
 ## The life of a sales order
 
@@ -51,7 +101,7 @@ earlier version with what changed, and the number stays.
 
 ## Record a delivery note
 
-When goods leave for the customer, record them on a delivery note from the order.
+With delivery notes switched on (see above), record goods on a delivery note from the order when they leave.
 
 1. Open the confirmed order. The panel **Goods leaving?** lists each stock line with what is still to deliver.
 2. Set **Delivered on** (today or earlier) and, if you have one, the **Waybill or their order** number.
@@ -75,6 +125,11 @@ Go to **Sales › Delivery notes** to see every note with its **Date**, **No.**,
 **Waybill no.**, **Warehouse** and **Status** (**Delivered** or **Void**). Click a number to open it. The note shows the
 order lines and quantities that left, and the line **Out of stock at their cost, as cost of goods sold** with the
 amount. Click **See its journal entry** to see what it posted.
+
+To print it, click **Print** at the top of the note. It is laid out like the printed delivery note above, with the
+note's number, **Delivered on**, the **Sales order**, the **Waybill or their order** number and the warehouse it left
+**From**, and the quantities that left on this note. It shows no price or cost. A void note still prints, with **VOID**
+across the page and the reason it was voided, so a copy kept on file is never taken for a live one.
 
 ![The delivery note list with each note's customer, sales order, waybill number and warehouse](shot:sales-delivery-notes-list)
 
@@ -109,8 +164,11 @@ out. When nothing is left, the order becomes **Invoiced**. The invoice shows **M
 ![The back-orders page with the order lines still to deliver and the stock available for them](shot:sales-back-orders)
 
 - **Delivered, not invoiced** (the button on the delivery note list) shows goods that left on delivery notes and are not
-  invoiced yet. Their cost is already in your books, so invoice them before the month closes to keep the sale in the
-  same month.
+  invoiced yet.
+
+> [!IMPORTANT]
+> A delivery note records the cost of goods sold on its own date, and the sale is recorded only when you invoice. Invoice
+> what was delivered before the month closes, so the sale and its cost land in the same month.
 
 ![Goods delivered on delivery notes and not yet invoiced, by order line](shot:sales-delivered-not-invoiced)
 
@@ -127,6 +185,7 @@ out. When nothing is left, the order becomes **Invoiced**. The invoice shows **M
 | Step | What it posts |
 | --- | --- |
 | Save or confirm a sales order | Nothing. |
+| Print a delivery note (from an invoice, a cash sale or a note) | Nothing. |
 | Record a delivery note | Debit Cost of goods sold, credit Inventory, at the goods' cost. |
 | Void a delivery note | The reverse: the goods come back into stock. |
 | Approve the invoice | Debit Accounts receivable; credit Sales (or the line's income account) and VAT payable. Goods already delivered on a note are not taken out of stock again. |
@@ -135,9 +194,13 @@ out. When nothing is left, the order becomes **Invoiced**. The invoice shows **M
 
 - Creating, confirming, invoicing, closing and cancelling orders: Owner, Admin, Accountant, Bookkeeper and Sales.
 - Recording and voiding delivery notes: Owner, Admin, Accountant, Bookkeeper and Sales (the right to deliver goods).
+- Printing a delivery note: anyone who can see invoices.
+- Switching delivery notes on or off: Owner and Admin.
 
 ## Related
 
 - [Quotes](guide:sales/quotes)
 - [Create and send invoices](guide:sales/invoices)
+- [Cash sales](guide:sales/cash-sales)
+- [Sales settings](guide:settings/sales-settings)
 - [Bin card and stock reports](guide:inventory/bin-card-and-stock-reports)

@@ -20,6 +20,8 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
       <PageTitle
         crumbs={<><Link href="/delivery-notes" className="hover:underline">Delivery notes</Link> › {n.number}</>}
         title={<>Delivery note <span className="num">{n.number}</span> {n.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Delivered</Pill>}</>}
+        // 153: on paper, to go with the goods and come back signed: no prices or cost; a void note prints marked VOID.
+        actions={<a href={`/delivery-notes/${encodeURIComponent(n.id)}/pdf`} target="_blank" rel="noopener" className="btn print:hidden">Print</a>}
       />
       <RecordStamp kind="delivery_note" id={id} />
       <div className="flex flex-wrap items-start gap-4">

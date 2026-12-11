@@ -136,6 +136,8 @@ final class CompanySettingsController extends Controller
             // Reminders of tax returns due (054): on unless turned off.
             'tax_reminders' => ['sometimes', 'boolean'],
             'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
+            // 153: sales orders delivered in parts on delivery notes that take the goods out of stock (071); off by default.
+            'delivery_notes' => ['sometimes', 'boolean'],
             // Who must use an authenticator app to work here (SECURITY.md S2): owners and admins, everyone, or nobody.
             'authenticator' => ['sometimes', 'required', Rule::in(\App\Domain\Identity\AuthenticatorPolicy::POLICIES)],
             // How dates are written everywhere (Date format); day first unless chosen otherwise.
@@ -232,6 +234,10 @@ final class CompanySettingsController extends Controller
         if (array_key_exists('issue_reports', $data)) {
             $company->settings = [...($company->settings ?? []), 'issue_reports' => (bool) $data['issue_reports']];
             unset($data['issue_reports']);
+        }
+        if (array_key_exists('delivery_notes', $data)) {
+            $company->settings = [...($company->settings ?? []), 'delivery_notes' => (bool) $data['delivery_notes']];
+            unset($data['delivery_notes']);
         }
         $company->fill($data);
         $changes = AuditLogger::diff($before, $this->editable($company));
@@ -379,6 +385,7 @@ final class CompanySettingsController extends Controller
         $fields['reminders'] = \App\Domain\Sales\InvoiceReminders::settingsOf($company);
         $fields['tax_reminders'] = (bool) ($company->settings['tax_reminders'] ?? true);
         $fields['issue_reports'] = (bool) ($company->settings['issue_reports'] ?? true);
+        $fields['delivery_notes'] = \App\Domain\Sales\DeliveryNoteSetting::on($company);   // 153
         $fields['authenticator'] = \App\Domain\Identity\AuthenticatorPolicy::forCompany($company);
         $fields['date_format'] = \App\Support\DateFormat::of($company);
         $fields['amounts_are'] = (string) ($company->settings['amounts_are'] ?? 'exclusive');

@@ -81,6 +81,23 @@ final class SalesReceiptController extends Controller
         return response()->json($history->document($salesReceipt));
     }
 
+    /**
+     * 153: a delivery note for a posted cash sale, on paper (DeliveryNotePdf): its goods, no prices, two signatures. It
+     * moves and posts nothing: the cash sale already took its stock out.
+     */
+    public function deliveryNote(Document $salesReceipt, \App\Domain\Sales\DeliveryNotePdf $pdf): \Illuminate\Http\Response
+    {
+        $this->authorizeCompany('invoices.view');
+        abort_unless($salesReceipt->type === 'sales_receipt', 404);
+        if (! $salesReceipt->isPosted()) {
+            throw ValidationException::withMessages(['sales_receipt' => [$salesReceipt->status === 'void'
+                ? 'A void cash sale has no delivery note.' : 'Only a posted cash sale prints a delivery note: post it first.']]);
+        }
+        $company = $this->current->get();
+
+        return $pdf->download($company, $pdf->ofDocument($company, $salesReceipt), 'Delivery note ' . $salesReceipt->number);
+    }
+
     /** Saves and posts at once (the money has already been received), or saves a draft with intent=draft. */
     public function store(Request $request, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
     {

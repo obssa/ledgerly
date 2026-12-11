@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SEARCH_INDEX, SECTIONS, searchEntries, type SearchEntry } from "@/lib/navigation";
 import { Icon } from "./Icon";
+import { useNavSettings } from "./NavSettings";
 
 /** Searches that open a list already filtered, for what is typed (each list page reads ?q= or ?search=). */
 const FINDERS: { label: string; href: (q: string) => string }[] = [
@@ -27,6 +28,7 @@ export function CommandPalette() {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const nav = useNavSettings();   // 153: pages whose setting is off are not offered
 
   const rows: Row[] = useMemo(() => {
     const q = query.trim();
@@ -34,10 +36,10 @@ export function CommandPalette() {
       const all = searchEntriesForHrefs(SUGGESTED);
       return all.map((e) => ({ key: e.href, href: e.href, label: e.label, context: e.context, kind: e.kind }));
     }
-    const found = searchEntries(q, 10).map((e) => ({ key: `${e.kind}:${e.href}`, href: e.href, label: e.label, context: e.context, kind: e.kind }));
+    const found = searchEntries(q, 10, nav).map((e) => ({ key: `${e.kind}:${e.href}`, href: e.href, label: e.label, context: e.context, kind: e.kind }));
     const finders = FINDERS.map((f) => ({ key: f.label, href: f.href(q), label: `${f.label} matching “${q}”`, context: "Search", kind: "find" as const }));
     return [...found, ...finders];
-  }, [query]);
+  }, [query, nav]);
 
   const open = () => {
     setQuery("");

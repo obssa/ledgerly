@@ -1,11 +1,12 @@
 ---
 title: Sales settings
-summary: How your invoices look, how customers pay you, automatic payment reminders, interest on late payment and payment terms.
+summary: How your invoices look, how customers pay you, delivery notes for orders delivered in parts, automatic payment reminders, interest on late payment and payment terms.
 ---
 
 **Settings › Sales** decides what customers see on an invoice and what happens when they pay late: the invoice's accent
-colour, the payment details printed on it, a footer line, automatic reminders and interest on late payment. It also
-holds the **Terms** list (Net 30, Due end of month), which sets the due dates of both invoices and bills.
+colour, the payment details printed on it, a footer line, whether sales orders are delivered in parts with delivery
+notes, automatic reminders and interest on late payment. It also holds the **Terms** list (Net 30, Due end of month),
+which sets the due dates of both invoices and bills.
 
 ## Before you start
 
@@ -37,6 +38,20 @@ Ethiopia, Bole branch, account 1000123456789, Abyssinia Coffee Export. Quote the
 Your [logo](guide:settings/company-profile#add-or-change-the-logo) and company details come from **Settings ›
 Company**. A VAT-registered company's invoices print as **Tax invoice** with its VAT registration number, whether you
 download the PDF or print the invoice from its page.
+
+## Delivery notes
+
+Every posted invoice and cash sale prints a delivery note without prices (**Print delivery note**), whatever you choose
+here, and the invoice or cash sale takes its goods out of stock.
+
+Under **Delivery notes**, tick **Deliver sales orders in parts with delivery notes** only if the goods of one sales
+order leave in several loads before you invoice them, then click **Save sales settings**. A confirmed sales order then
+offers **Goods leaving?**, and **Sales › Delivery notes** appears in the menu. Each delivery note takes its goods out of
+stock on its date; the invoice then bills them without moving them again.
+
+It is off for a new company. Untick it to stop recording new delivery notes: those already recorded stay, and can still
+be opened from their sales order, printed and voided. See
+[Two kinds of delivery note](guide:sales/sales-orders-and-delivery-notes#two-kinds-of-delivery-note).
 
 ## Send payment reminders automatically
 
@@ -107,6 +122,7 @@ after.
 ## Related
 
 - [Invoices](guide:sales/invoices)
+- [Sales orders and delivery notes](guide:sales/sales-orders-and-delivery-notes)
 - [Statements and reminders](guide:sales/statements-and-reminders)
 - [Customers](guide:sales/customers)
 - [Forms and numbering](guide:settings/forms-and-numbering)

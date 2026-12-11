@@ -267,6 +267,23 @@ final class InvoiceController extends Controller
         ]);
     }
 
+    /**
+     * 153: a delivery note for a posted invoice, on paper (DeliveryNotePdf): its goods, no prices, two signatures. It
+     * moves and posts nothing: the invoice already took its stock out. A credit note has none.
+     */
+    public function deliveryNote(Document $invoice, \App\Domain\Sales\DeliveryNotePdf $pdf): \Illuminate\Http\Response
+    {
+        $this->authorizeCompany('invoices.view');
+        abort_unless($invoice->type === 'invoice', 404);
+        if (! $invoice->isPosted()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => [$invoice->status === 'void'
+                ? 'A void invoice has no delivery note.' : 'Only a posted invoice prints a delivery note: post it first.']]);
+        }
+        $company = $this->current->get();
+
+        return $pdf->download($company, $pdf->ofDocument($company, $invoice), 'Delivery note ' . $invoice->number);
+    }
+
     /** Module 2: a payment reminder by email to the customer, sent by hand (048). */
     public function remind(Request $request, Document $invoice, \App\Domain\Sales\InvoiceReminders $reminders): JsonResponse
     {

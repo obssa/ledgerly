@@ -3,7 +3,8 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "@/components/Link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CREATE, activeHref, locate } from "@/lib/navigation";
+import { CREATE, activeHref, locate, shownItems } from "@/lib/navigation";
+import { useNavSettings } from "./NavSettings";
 import { Icon } from "./Icon";
 
 /**
@@ -22,7 +23,9 @@ function CurrentTabs() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const here = locate(pathname);
-  const tabs = here?.section.items.filter((i) => !i.soon && !i.tabHidden) ?? [];
+  const nav = useNavSettings();
+  // 153: a page whose setting is off is not a tab, unless it is the one open.
+  const tabs = here ? shownItems(here.section.items, nav, here.item.href).filter((i) => !i.soon && !i.tabHidden) : [];
   const open = activeHref(tabs, pathname, search);
   const scroller = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLAnchorElement>(null);

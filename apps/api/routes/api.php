@@ -392,6 +392,9 @@ Route::prefix('v1')->group(function () {
             // Another number for a posted invoice, credit note, bill or supplier credit, kept in its history (117).
             Route::post('documents/{document}/number', [RenumberController::class, 'update'])->whereUuid('document');
             Route::get('invoices/{invoice}/pdf', [InvoiceController::class, 'pdf']);
+            // 153: a delivery note on paper for a posted invoice or cash sale: its goods, no prices; moves nothing.
+            Route::get('invoices/{invoice}/delivery-note.pdf', [InvoiceController::class, 'deliveryNote'])->whereUuid('invoice');
+            Route::get('sales-receipts/{salesReceipt}/delivery-note.pdf', [SalesReceiptController::class, 'deliveryNote'])->whereUuid('salesReceipt');
 
             // Quotes and sales orders (056): the same controller, each route finding only its own kind.
             Route::get('sales-orders/back-orders', [QuoteController::class, 'backOrders']);   // 067, before {salesOrder}
@@ -412,6 +415,7 @@ Route::prefix('v1')->group(function () {
             Route::get('delivery-notes/uninvoiced', [DeliveryNoteController::class, 'uninvoiced']);   // before {deliveryNote}
             Route::get('delivery-notes/{deliveryNote}', [DeliveryNoteController::class, 'show'])->whereUuid('deliveryNote');
             Route::get('delivery-notes/{deliveryNote}/history', [DeliveryNoteController::class, 'history'])->whereUuid('deliveryNote');
+            Route::get('delivery-notes/{deliveryNote}/pdf', [DeliveryNoteController::class, 'pdf'])->whereUuid('deliveryNote');   // 153: on paper
             Route::post('delivery-notes/{deliveryNote}/void', [DeliveryNoteController::class, 'void'])->whereUuid('deliveryNote');
             foreach (['invoices' => ['invoice', 'invoice'], 'bills' => ['bill', 'bill'], 'expenses' => ['expense', 'expense'], 'expense-claims' => ['expenseClaim', 'expense_claim']] as $path => [$param, $kind]) {
                 Route::get("{$path}/{{$param}}/attachments", [AttachmentController::class, 'index'])->defaults('kind', $kind);
