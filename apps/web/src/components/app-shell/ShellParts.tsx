@@ -1,14 +1,24 @@
 import Link from "@/components/Link";
 import { signOut } from "@/app/(auth)/actions";
-import { getShellContext } from "@/lib/data";
+import { getCompanyDay, getShellContext } from "@/lib/data";
 import { companyInitials } from "@/lib/companySwitch";
 import { Icon } from "./Icon";
 import { SwitchCompanyRow, SwitchedNotice } from "./SwitchCompany";
 import { InstallMenuItem } from "@/components/InstallApp";
+import { NavSettingsFeed } from "./NavSettings";
 
 /** Server parts of the app shell; the layout renders each inside <Suspense>. */
 
 /** The company being worked in, and the switcher: other companies, and adding one to the same organisation. */
+/**
+ * 153: the company's settings the menu follows (Delivery notes in Sales while the company records them), read with the
+ * frame's settings (no extra request) and handed to the menu drawn in the browser.
+ */
+export async function MenuSettings() {
+  const { deliveryNotes } = await getCompanyDay();
+  return <NavSettingsFeed settings={{ delivery_notes: deliveryNotes === true }} />;
+}
+
 /** On paper only: whose books a printed report is from. */
 export async function PrintedCompany() {
   const { companyName } = await getShellContext();

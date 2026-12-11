@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiredUnder, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN } from "./settings";
+import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN } from "./settings";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -93,6 +93,14 @@ describe("tax return reminders", () => {
     expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("tax_reminders");
     expect(settingsBody(form([["version", "v1"], [ISSUE_REPORTS_SHOWN, "1"]])).issue_reports).toBe(false);
     expect(settingsBody(form([["version", "v1"], [ISSUE_REPORTS_SHOWN, "1"], ["issue_reports", "on"]])).issue_reports).toBe(true);
+  });
+});
+
+describe("delivery notes (153)", () => {
+  it("sends the switch only when the sales form showed it, unticked as off", () => {
+    expect(settingsBody(form([["version", "v1"], [DELIVERY_NOTES_SHOWN, "1"]])).delivery_notes).toBe(false);
+    expect(settingsBody(form([["version", "v1"], [DELIVERY_NOTES_SHOWN, "1"], ["delivery_notes", "on"]])).delivery_notes).toBe(true);
+    expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("delivery_notes");
   });
 });
 

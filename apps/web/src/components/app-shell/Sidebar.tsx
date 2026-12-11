@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "@/components/Link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ADMIN, SECTIONS, activeHref, firstPage, locate, type NavItem, type NavSection } from "@/lib/navigation";
+import { ADMIN, SECTIONS, activeHref, firstPage, locate, shownItems, type NavItem, type NavSection } from "@/lib/navigation";
+import { useNavSettings } from "./NavSettings";
 import { Icon } from "./Icon";
 import { cardPlace } from "@/lib/menuCard";
 
@@ -78,6 +79,7 @@ function CurrentSections({ onNavigate }: { onNavigate: () => void }) {
 
 function Sections({ pathname, search = "", onNavigate }: { pathname: string | null; search?: string; onNavigate: () => void }) {
   const here = pathname === null ? null : locate(pathname);
+  const nav = useNavSettings();
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const isOpen = (s: NavSection) => toggled[s.id] ?? here?.section.id === s.id;
   const flip = (s: NavSection) => setToggled((t) => ({ ...t, [s.id]: !isOpen(s) }));
@@ -134,7 +136,7 @@ function Sections({ pathname, search = "", onNavigate }: { pathname: string | nu
         </div>
         <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!open}>
           <ul id={`menu-${s.id}`} className="ml-[21px] min-h-0 overflow-hidden border-l border-[#23493f] pl-2.5">
-            {s.items.map((item, i) => {
+            {shownItems(s.items, nav, here?.item.href).map((item, i) => {
               const active = pathname !== null && here?.section.id === s.id && activeHref(s.items, pathname, search) === item.href;
               return (
                 <li key={item.href} style={{ transitionDelay: open ? `${Math.min(i, 8) * 25}ms` : "0ms" }}
@@ -393,8 +395,9 @@ const RAIL_GROUPS: NavSection[][] = (() => {
 /** A section's pages in the flyout: the everyday ones first, then the rest under "More". */
 function FlyoutPages({ section, pathname, search, current, onPick }: { section: NavSection; pathname: string | null; search: string; current: boolean; onPick: () => void }) {
   const active = current && pathname !== null ? activeHref(section.items, pathname, search) : null;
-  const main = section.items.filter((i) => !i.tabHidden);
-  const more = section.items.filter((i) => i.tabHidden);
+  const items = shownItems(section.items, useNavSettings(), active);   // 153: a page whose setting is off is left out
+  const main = items.filter((i) => !i.tabHidden);
+  const more = items.filter((i) => i.tabHidden);
   const row = (item: NavItem) => {
     const on = active === item.href;
     return (

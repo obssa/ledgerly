@@ -6,7 +6,7 @@ import { SalesSettingsForm, TermsPanel, type PayWay } from "../SettingsForms";
 export const metadata = { title: "Sales settings" };
 
 /**
- * Settings, Sales tab (Sales): how invoices look on paper and as PDF files, payment reminders, interest
+ * Settings, Sales tab (Sales): how invoices look on paper and as PDF files, delivery notes (153), payment reminders, interest
  * on late payment, and the Terms list (used by bills too).
  */
 export default async function SalesSettingsPage() {
@@ -38,7 +38,7 @@ export default async function SalesSettingsPage() {
         <Card label="Invoices and reminders">
           <h2 className="text-[19px] font-bold">Invoices and reminders</h2>
           <p className="mb-5 mt-1.5 max-w-[640px] text-sm text-muted">
-            What customers see on an invoice, and what happens when one is paid late.
+            What customers see on an invoice, how goods go out, and what happens when one is paid late.
           </p>
           <SalesSettingsForm settings={settings} ways={ways} />
         </Card>
