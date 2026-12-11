@@ -179,6 +179,20 @@ final class EditPostedPayment
                 $data['credit_id'] = $settled->first()?->document_id;
                 $data['payment_id'] = $data['credit_id'] === null ? $payment->refunds_payment_id : null;
                 $data['allocations'] = [];
+                // The refund form shows neither a fee nor a rate: one the request leaves out stays as recorded, never
+                // cleared. (A rate is kept only where one is entered: another currency, through an account in it.)
+                if (! array_key_exists('fee', $data)) {
+                    $data['fee'] = (string) $payment->fee;
+                }
+                if (! array_key_exists('fx_rate', $data) && ! isset($data['account_amount']) && $payment->account_amount === null
+                    && $currency !== $this->current->get()->base_currency) {
+                    $data['fx_rate'] = (string) $payment->fx_rate;
+                }
+            }
+            // The provider's id is kept once per method (003): a method that already has this id is refused in words.
+            if ($payment->provider_txn_id !== null && ($data['method'] ?? $payment->method) !== $payment->method
+                && Payment::query()->where(['method' => $data['method'], 'provider_txn_id' => $payment->provider_txn_id])->where('id', '<>', $id)->exists()) {
+                throw ValidationException::withMessages(['method' => ["Another payment by this method already has the provider's number {$payment->provider_txn_id}: keep the method, or reverse the payment and record it again."]]);
             }
 
             if ($reopen) {

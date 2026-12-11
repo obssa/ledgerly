@@ -181,6 +181,10 @@ final class PaymentMadeController extends Controller
     public function update(Request $request, Payment $paymentMade, EditPostedPayment $edit): JsonResponse
     {
         $this->authorizeCompany('transactions.edit');
+        // A payment made only: a payment received or a refund has its own route and its own form.
+        if ($paymentMade->direction !== 'out' || $paymentMade->kind !== 'payment') {
+            throw new NotFoundHttpException();
+        }
         $data = $this->validated($request, editing: true);
 
         return $this->present($edit->handle($paymentMade, $data, $data['reason'], $request->user()->getKey(), $this->current->membership()));

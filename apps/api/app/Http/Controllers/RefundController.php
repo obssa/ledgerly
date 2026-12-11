@@ -87,6 +87,10 @@ final class RefundController extends Controller
     public function update(Request $request, Payment $refund, EditPostedPayment $edit): JsonResponse
     {
         $this->authorizeCompany('transactions.edit');
+        // A refund only: a payment has its own route and its own form.
+        if ($refund->kind !== 'refund') {
+            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+        }
         $data = $this->validated($request, editing: true);
 
         return $this->present($edit->handle($refund, $data, $data['reason'], $request->user()->getKey(), $this->current->membership()));

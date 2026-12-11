@@ -205,6 +205,11 @@ final class PaymentEditTest extends TestCase
         $put([...$reason, 'payment_date' => '2099-01-01'])->assertUnprocessable()->assertJsonValidationErrors('payment_date');
         $put([...$reason, 'fee' => '301'])->assertUnprocessable()->assertJsonValidationErrors('fee');
         $put([...$reason, 'items' => [['item_id' => (string) Str::uuid(), 'amount' => '1']]])->assertUnprocessable()->assertJsonValidationErrors('items');
+        // Each kind is edited through its own route: a payment received is not a payment made, nor a refund.
+        $this->putJson("/api/v1/payments-made/{$id}", $this->paid($reason), $this->h)->assertNotFound();
+        $this->putJson("/api/v1/refunds/{$id}", $this->received($reason), $this->h)->assertNotFound();
+        $this->putJson("/api/v1/payments-received/{$this->c['refund']}", $this->received($reason), $this->h)->assertNotFound();
+        $this->putJson("/api/v1/payments-received/{$this->c['payment_made']}", $this->received($reason), $this->h)->assertNotFound();
         // Read before someone else changed it.
         $put([...$reason, 'lock_version' => 'not-what-stands'])->assertStatus(409);
 
@@ -269,6 +274,24 @@ final class PaymentEditTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('payment_date');
         $this->putJson("/api/v1/payments-received/{$presented}", $this->received([...$asCheque, 'reference' => 'Slip 88', 'reason' => 'The slip number']), $this->h)
             ->assertOk()->assertJsonPath('reference', 'Slip 88')->assertJsonPath('amount', '500.00');
+
+        // A scheduled payment confirmed: the payment it became keeps the plan's account and day; its reference may change.
+        $this->actingAs(User::query()->findOrFail($this->c['user']), 'sanctum');
+        $this->travelTo(Carbon::parse('2026-11-10 09:00', 'UTC'));
+        $plan = $this->postJson('/api/v1/scheduled-payments', ['contact_id' => $this->c['supplier'], 'account_id' => $this->c['bank'], 'currency' => 'ETB', 'pay_on' => '2026-11-20',
+            'method' => 'bank_transfer', 'reference' => 'November rent', 'bills' => [['bill_id' => $this->c['posted_bill'], 'amount' => '200']]], $this->h)->assertCreated()->json('id');
+        $this->travelTo(Carbon::parse('2026-11-21 09:00', 'UTC'));
+        $confirmed = $this->postJson("/api/v1/scheduled-payments/{$plan}/confirm", ['reference' => 'TRF-1'], $this->h)->assertOk()->json('payment_id');
+        $this->travelBack();
+        $asPlanned = ['payment_date' => '2026-11-21', 'amount' => '200', 'reference' => 'TRF-1', 'allocations' => [['bill_id' => $this->c['posted_bill'], 'amount' => '200']]];
+        $this->getJson("/api/v1/payments-made/{$confirmed}", $this->h)->assertOk()->assertJsonPath('can.correct', true)->assertJsonPath('payment_date', '2026-11-21');
+        $this->putJson("/api/v1/payments-made/{$confirmed}", $this->paid([...$asPlanned, 'payment_date' => '2026-11-22', 'reason' => 'A day later']), $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('payment_date');
+        $this->putJson("/api/v1/payments-made/{$confirmed}", $this->paid([...$asPlanned, 'account_id' => $this->account('1000'), 'method' => 'cash', 'reason' => 'Paid in cash']), $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('payment_date');
+        $this->assertSame(0, $this->owner()->table('payment_versions')->where('payment_id', $confirmed)->count());
+        $this->putJson("/api/v1/payments-made/{$confirmed}", $this->paid([...$asPlanned, 'reference' => 'TRF-2', 'reason' => 'The transfer number']), $this->h)
+            ->assertOk()->assertJsonPath('reference', 'TRF-2')->assertJsonPath('payment_date', '2026-11-21')->assertJsonPath('amount', '200.00');
 
         // Tax withheld inside a filed withholding return: the return is corrected, not the payment.
         $withheld = $this->postJson('/api/v1/payments-made', $this->paid(['amount' => '98', 'withholding' => '2', 'withholding_certificate' => 'WHT-0001',
@@ -339,6 +362,36 @@ final class PaymentEditTest extends TestCase
         $this->getJson("/api/v1/refunds/{$refund}/history", $this->h)->assertOk()->assertJsonCount(1, 'versions')->assertJsonPath('versions.0.snapshot.amount', '10.00');
         $this->assertSame($checkBefore['difference'], $this->check('payable')['difference']);
         $this->assertCount(1, collect($this->getJson('/api/v1/refunds', $this->h)->assertOk()->json('data'))->where('id', $refund));
+    }
+
+    public function test_a_refund_keeps_its_fee_and_a_method_does_not_take_a_provider_number_twice(): void
+    {
+        // A refund of the fixture's advance (100.00, 10.00 already given back), with the bank's fee of 3.00.
+        $bank = $this->c['bank'];
+        $base = ['contact_id' => $this->c['supplier'], 'account_id' => $bank, 'payment_date' => '2026-11-09', 'method' => 'bank_transfer', 'currency' => 'ETB'];
+        $refund = $this->postJson('/api/v1/refunds/supplier', [...$base, 'amount' => '20', 'fee' => '3', 'payment_id' => $this->c['payment_made']], $this->h)
+            ->assertCreated()->assertJsonPath('fee', '3.00')->json();
+        $charges = $this->systemAccount('bank_charges');
+        $feeBefore = $this->net($charges);
+        // Edited as the refund form sends it, with no fee: the fee stays, on the row and in the entry.
+        $edited = $this->putJson("/api/v1/refunds/{$refund['id']}", ['account_id' => $bank, 'payment_date' => '2026-11-09', 'method' => 'bank_transfer', 'amount' => '25',
+            'reference' => 'RF-7', 'reason' => 'The supplier sent 25'], $this->h)->assertOk()->assertJsonPath('amount', '25.00')->assertJsonPath('fee', '3.00')->assertJsonPath('reference', 'RF-7')->json();
+        $this->trio((string) $refund['journal_entry_id'], (string) $edited['journal_entry_id']);
+        $this->assertSame($feeBefore, $this->net($charges), 'the fee is in the books once, as before');
+        $this->assertSame('3.00', (string) $this->owner()->table('payments')->where('id', $refund['id'])->value('fee'));
+        // Sent, it changes; sent as nothing, it is cleared.
+        $this->putJson("/api/v1/refunds/{$refund['id']}", ['account_id' => $bank, 'payment_date' => '2026-11-09', 'method' => 'bank_transfer', 'amount' => '25', 'fee' => '0',
+            'reason' => 'The bank kept nothing'], $this->h)->assertOk()->assertJsonPath('fee', '0.00');
+
+        // Two payments with the provider's number TX-1, by different methods: neither takes the other's method.
+        $one = $this->postJson('/api/v1/payments-received', $this->received(['method' => 'mobile_money', 'provider_txn_id' => 'TX-1']), $this->h)->assertCreated()->json('id');
+        $this->postJson('/api/v1/payments-received', $this->received(['method' => 'card', 'provider_txn_id' => 'TX-1', 'reference' => 'RC-2']), $this->h)->assertCreated();
+        $this->putJson("/api/v1/payments-received/{$one}", $this->received(['method' => 'card', 'reason' => 'It was a card']), $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('method');
+        $this->assertSame(0, $this->owner()->table('payment_versions')->where('payment_id', $one)->count());
+        $this->putJson("/api/v1/payments-received/{$one}", $this->received(['method' => 'bank_transfer', 'reason' => 'It was a transfer']), $this->h)
+            ->assertOk()->assertJsonPath('method', 'bank_transfer');
+        $this->assertSame('TX-1', (string) $this->owner()->table('payments')->where('id', $one)->value('provider_txn_id'));
     }
 
     public function test_closed_books_stop_the_edit_for_all_but_an_admin(): void

@@ -107,6 +107,9 @@ final class PaymentReceivedController extends Controller
     {
         $this->authorizeCompany('transactions.edit');
         $this->assertReceived($payment);
+        if ($payment->kind !== 'payment') {
+            throw new NotFoundHttpException();   // a supplier's refund is edited as a refund
+        }
         $data = $this->validated($request, editing: true);
 
         return $this->present($edit->handle($payment, $data, $data['reason'], $request->user()->getKey(), app(CurrentCompany::class)->membership()));
