@@ -338,6 +338,53 @@ export interface BankAccount {
   can?: { manage: boolean; transfer: boolean; deposit: boolean; revalue?: boolean };
 }
 
+/** An account named on a transfer, with the currency it is kept in. */
+export type TransferAccount = { id: string; code: string | null; name: string | null; kind?: string | null; currency?: string };
+
+/** A transfer between accounts in the list (148): as it stands; an edited one shows its latest version. number: "TRF-12". */
+export interface TransferRow {
+  id: string;
+  number: string;
+  version: number;
+  date: string;
+  status: "posted" | "voided";
+  memo: string | null;
+  from_account: TransferAccount;
+  to_account: TransferAccount;
+  amount: string;
+  currency: string;
+  amount_received: string;
+  received_currency: string;
+  fee: string;
+}
+
+/**
+ * One transfer (148), a version of it: the two accounts, what was sent and what arrived, each in its account's
+ * currency, the rates, the fee, its entry (two between two different foreign currencies: out_entry, then journal_entry)
+ * and every version under its number. correct_blocked: why it cannot be edited or voided now, in words.
+ */
+export interface TransferDetail extends Omit<TransferRow, "status"> {
+  lock_version: number;
+  status: "posted" | "voided" | "replaced";
+  fx_rate: string | null;
+  fx_rate_to: string | null;
+  base_currency: string;
+  journal_entry: { id: string; number: number } | null;
+  out_entry: { id: string; number: number } | null;
+  entries: { id: string; number: number }[];
+  reversal_entries: { id: string; number: number }[];
+  created_by: string | null;
+  created_at: string | null;
+  voided: { at: string | null; by: string | null; reason: string | null } | null;
+  edit_reason: string | null;
+  replaced_by: { id: string; version: number } | null;
+  /** The version that stands today, when this is an earlier one. */
+  standing: { id: string; version: number } | null;
+  versions: { id: string; version: number; status: string; at: string | null; by: string | null; reason: string | null }[];
+  correct_blocked: string | null;
+  can: { correct: boolean; void: boolean };
+}
+
 /** A bank deposit in the list (131): as it stands; an edited one shows its latest version. */
 export interface BankDepositRow {
   id: string;
@@ -2660,7 +2707,15 @@ export const ledgerly = {
   createBankAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>("bank-accounts", { ...ctx, method: "POST", body }),
   updateBankAccount: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>(`bank-accounts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   bankRegister: (id: string, q: { from?: string; to?: string }, ctx: RequestOptions) => api<BankRegister>(`bank-accounts/${encodeURIComponent(id)}/register`, { ...ctx, query: q }),
-  transferMoney: (body: Record<string, unknown>, ctx: RequestOptions) => api<{ number: number }>("banking/transfers", { ...ctx, method: "POST", body }),
+  transferMoney: (body: Record<string, unknown>, ctx: RequestOptions) => api<TransferDetail>("banking/transfers", { ...ctx, method: "POST", body }),
+  /** 148: transfers as records: the list (50 a page), one with its versions, an edit in place and a void. */
+  transfers: (query: { from?: string; to?: string; account_id?: string; status?: string; search?: string; page?: string }, ctx: RequestOptions) =>
+    api<{ data: TransferRow[]; page: number; more: boolean; can: { create: boolean } }>("banking/transfers", { ...ctx, query }),
+  transfer: (id: string, ctx: RequestOptions) => api<TransferDetail>(`banking/transfers/${encodeURIComponent(id)}`, ctx),
+  updateTransfer: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<TransferDetail>(`banking/transfers/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
+  voidTransfer: (id: string, reason: string, ctx: RequestOptions) =>
+    api<TransferDetail>(`banking/transfers/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
   statementLines: (id: string, status: string, ctx: RequestOptions) =>
     api<StatementLines>(`bank-accounts/${encodeURIComponent(id)}/statement-lines`, { ...ctx, query: { status } }),
   reconciliations: (accountId: string, ctx: RequestOptions) => api<Reconciliations>(`bank-accounts/${encodeURIComponent(accountId)}/reconciliations`, ctx),

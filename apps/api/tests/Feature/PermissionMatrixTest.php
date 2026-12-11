@@ -442,7 +442,13 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/reconciliations/{reconciliation}/complete' => 'banking.reconcile',
         'POST api/v1/reconciliations/{reconciliation}/undo' => 'banking.reconcile',
         'DELETE api/v1/reconciliations/{reconciliation}' => 'banking.reconcile',
+        'GET api/v1/banking/transfers' => 'banking.view',
         'POST api/v1/banking/transfers' => 'banking.transfer',
+        // 148: a transfer is a record of its own; changing a posted one (an edit, a void) is transactions.edit.
+        'GET api/v1/banking/transfers/{transfer}' => 'banking.view',
+        'PUT api/v1/banking/transfers/{transfer}' => 'transactions.edit',
+        'POST api/v1/banking/transfers/{transfer}/void' => 'transactions.edit',
+        'GET api/v1/banking/transfers/{transfer}/history' => 'banking.view',
         'GET api/v1/bank-deposits' => 'banking.view',
         'GET api/v1/bank-deposits/options' => 'banking.view',
         'POST api/v1/bank-deposits' => 'banking.deposit',

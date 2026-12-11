@@ -44,17 +44,17 @@ final class ForeignTransferTest extends TestCase
         $net = fn (string $account) => (string) $this->owner()->table('journal_lines')->where(['company_id' => $c['company'], 'account_id' => $account])
             ->selectRaw('coalesce(sum(debit) - sum(credit), 0)::numeric(20,2)::text AS n')->value('n');
         $this->assertSame('0.00', $net($transit), 'money between currencies is left at nothing');
-        $this->assertSame('750.00', (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $in['id'], 'account_id' => $fx])->value('debit'));
+        $this->assertSame('750.00', (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $in['journal_entry']['id'], 'account_id' => $fx])->value('debit'));
         $this->assertSame(['USD', 'EUR'], [
-            $this->owner()->table('journal_entries')->where('id', $in['first_entry']['id'])->value('currency'),
-            $this->owner()->table('journal_entries')->where('id', $in['id'])->value('currency'),
+            $this->owner()->table('journal_entries')->where('id', $in['out_entry']['id'])->value('currency'),
+            $this->owner()->table('journal_entries')->where('id', $in['journal_entry']['id'])->value('currency'),
         ]);
         $this->getJson("/api/v1/bank-accounts/{$usd}", $h)->assertOk()->assertJsonPath('balance', '495.00');   // 1,000 - 500 - 5
         $this->getJson("/api/v1/bank-accounts/{$eur}", $h)->assertOk()->assertJsonPath('balance', '450.00')->assertJsonPath('balance_base', '76500.00');
 
         // Rates given on the transfer win: 100.00 dollars at 150.00 (15,000.00) became 90.00 euros at 168.00 (15,120.00), a 120.00 gain.
         $given = $transfer(['amount' => '100', 'amount_received' => '90', 'fee' => null, 'fx_rate' => '150', 'fx_rate_to' => '168'])->assertCreated()->json();
-        $this->assertSame('120.00', (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $given['id'], 'account_id' => $fx])->value('credit'));
+        $this->assertSame('120.00', (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $given['journal_entry']['id'], 'account_id' => $fx])->value('credit'));
         $this->assertSame('0.00', $net($transit));
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'action' => 'money_transferred'])
             ->where('after->rate_to', '168')->count());

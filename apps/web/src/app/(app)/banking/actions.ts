@@ -14,6 +14,7 @@ import { spreadsheetFrom } from "@/lib/xlsxRead";
 import { statementFrom } from "@/lib/statements";
 import { draftStep } from "@/lib/draftStep";
 import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
+import { transferBody } from "@/lib/transfers";
 
 /* Server Functions behind banking. The API checks who may open accounts (banking.manage), transfer and deposit. */
 
@@ -72,29 +73,43 @@ export async function saveBankAccount(_: FormState | undefined, form: FormData):
 }
 
 /**
- * A transfer posted; or kept as a draft (Save draft, E2), the same body as its payload; or a reopened draft posted, which
- * then opens the entry it made.
+ * A transfer posted, which then opens the transfer it made (148); or kept as a draft (Save draft, E2), the same body as
+ * its payload; or a reopened draft posted. With `transfer_id`, an edit of a posted transfer: it keeps its number, and
+ * the page of the version that now stands opens, saying so.
  */
 export async function transferMoney(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  const body = { from_account_id: text(form, "from_account_id") ?? "", to_account_id: text(form, "to_account_id") ?? "",
-    date: text(form, "date") ?? "", amount: amount(text(form, "amount")), ...(amount(text(form, "fee")) ? { fee: amount(text(form, "fee")) } : {}),
-    ...(amount(text(form, "amount_received")) ? { amount_received: amount(text(form, "amount_received")) } : {}),
-    ...(amount(text(form, "fx_rate")) ? { fx_rate: amount(text(form, "fx_rate")) } : {}),
-    ...(amount(text(form, "fx_rate_to")) ? { fx_rate_to: amount(text(form, "fx_rate_to")) } : {}),
-    ...(text(form, "memo") ? { memo: text(form, "memo") } : {}) };
-  let to: string | null = null;
+  const body = transferBody((name) => text(form, name));
+  const editing = text(form, "transfer_id");
+  let to: string;
   try {
-    const step = await draftStep("transfer", form, body, ctx);
-    if (step && "saved" in step) to = savedDraftHref("transfer");
-    else if (step) to = postedHref(step.posted);
-    else await ledgerly.transferMoney(body, ctx);
+    if (editing) {
+      const version = Number(text(form, "lock_version"));
+      const edited = await ledgerly.updateTransfer(editing, { ...body, reason: text(form, "reason") ?? "",
+        ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx);
+      to = `/banking/transfers/${encodeURIComponent(edited.id)}?corrected=1`;
+    } else {
+      const step = await draftStep("transfer", form, body, ctx);
+      if (step && "saved" in step) to = savedDraftHref("transfer");
+      else if (step) to = postedHref(step.posted);
+      else to = `/banking/transfers/${encodeURIComponent((await ledgerly.transferMoney(body, ctx)).id)}?made=1`;
+    }
   } catch (error) {
     return refusal(error);
   }
-  if (to) redirect(to);
+  redirect(to);
+}
+
+/** Voids a posted transfer, with the reason: its entries are reversed on its own date. */
+export async function voidTransfer(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    await ledgerly.voidTransfer(text(form, "id") ?? "", text(form, "reason") ?? "", ctx);
+  } catch (error) {
+    return refusal(error);
+  }
   refresh();
-  return { notice: "Transferred and posted." };
+  return { notice: "Voided. Its entry is reversed." };
 }
 
 const fileName = (form: FormData) => {

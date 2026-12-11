@@ -9,9 +9,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * The journal number people see for an entry; the entry's own number (journal_entries.number) is internal and never
  * shown. A manual journal shows the number it was given (JV-1809-001); an entry made by a document shows the
- * document's number (BILL-09-2018-0001, INV-0042); a bank deposit's shows DEP- and the deposit's number; a payment's
- * shows the payment's reference. Anything else (a transfer, a reversal, a year-end close, an old manual journal
- * without a number) has none here (null): the screens then show JE- and the entry's number (label()).
+ * document's number (BILL-09-2018-0001, INV-0042); a bank deposit's shows DEP- and the deposit's number; a transfer's
+ * shows TRF- and the transfer's number (148); a payment's shows the payment's reference. Anything else (a reversal, a
+ * year-end close, an old manual journal without a number) has none here (null): the screens then show JE- and the
+ * entry's number (label()).
  *
  * Every lookup is the query builder with bound values, always within the company.
  */
@@ -22,10 +23,10 @@ final class EntryNumbers
      * screen links a ledger line with: ['type' => …, 'id' => …, 'number' => …].
      *
      * type: the record that made the entry: a document's type (invoice, credit_note, bill, vendor_credit, expense,
-     * sales_receipt), payment_received, payment_made, refund (either direction), deposit; else the entry's own kind
-     * (transfer, goods_receipt, delivery_note, depreciation, asset_disposal, asset_revaluation, asset_impairment, lease,
+     * sales_receipt), payment_received, payment_made, refund (either direction), deposit, transfer; else the entry's own
+     * kind (goods_receipt, delivery_note, depreciation, asset_disposal, asset_revaluation, asset_impairment, lease,
      * lease_payment, tax_settlement, closing, manual, reversal, opening …).
-     * id: the record a page can show: the document, payment, refund or deposit; the asset; the lease; the tax return;
+     * id: the record a page can show: the document, payment, refund, deposit or transfer; the asset; the lease; the tax return;
      * the fiscal year; the goods received or delivery note. Null when the kind has no record of its own: the screens then
      * open the journal entry.
      * number: the record's number when it has one.
@@ -131,7 +132,9 @@ final class EntryNumbers
             if ($number === null && $e->source_type === 'manual' && $e->reference !== null && $e->reference !== '') {
                 $number = (string) $e->reference;
             }
-            $out[(string) $e->id] = ['display_number' => $number, 'source' => $record ?? self::other($e, $related, $number)];
+            $source = $record ?? self::other($e, $related, $number);
+            // A transfer's entries show the transfer's own number (148), as a deposit's shows the deposit's.
+            $out[(string) $e->id] = ['display_number' => $number ?? ($source['type'] === 'transfer' ? $source['number'] : null), 'source' => $source];
         }
 
         return $out;
@@ -144,6 +147,7 @@ final class EntryNumbers
         'lease_payment' => ['lease_payments', 'lease_id'],
         'goods_receipt' => ['goods_receipts', 'number'],
         'delivery_note' => ['delivery_notes', 'number'],
+        'transfer' => ['transfers', 'number'],
     ];
 
     /**
@@ -184,9 +188,9 @@ final class EntryNumbers
         $found = $sourceId === null ? null : ($related[$type][$sourceId] ?? null);
 
         return match ($type) {
-            // TRANSFERS: a transfer entry has no source id today, so id is null and the screens open its journal entry.
-            // When transfers get a record of their own and their entries a source_id, this line is the one place to change.
-            'transfer' => ['type' => $type, 'id' => $sourceId, 'number' => null],
+            // TRANSFERS: a transfer has a record of its own (148) and its entries name it: the screens open the transfer,
+            // the version this entry belongs to, under its TRF number. Not found (within the company): the journal entry.
+            'transfer' => ['type' => $type, 'id' => $found === null ? null : $sourceId, 'number' => $found === null ? null : 'TRF-' . $found],
             // The record is the entry's own source: the asset disposed of, the lease, the tax return, the fiscal year.
             'asset_disposal', 'lease', 'tax_settlement', 'closing' => ['type' => $type, 'id' => $sourceId, 'number' => null],
             'asset_revaluation', 'asset_impairment', 'lease_payment' => ['type' => $type, 'id' => $found, 'number' => null],

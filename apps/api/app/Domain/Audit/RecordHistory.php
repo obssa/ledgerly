@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Audit;
 
+use App\Domain\Banking\Models\Transfer;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\DocumentVersion;
@@ -149,6 +150,39 @@ final class RecordHistory
         $at = $request->created_at ?? $first->posted_at;
 
         return $this->shape($company, (string) ($by ?? ''), $at, $own, collect(), $versions);
+    }
+
+    /**
+     * A transfer between accounts (148): one transfer through all its versions. Made by whoever made the first; each
+     * edit's record is written on the version it made, the void's on the version voided, and the making on the account
+     * the money left, naming the transfer. A version is the transfer as it stood before an edit (the edit's own record
+     * keeps it), with who edited it, when and why.
+     *
+     * @return array<string, mixed>
+     */
+    public function transfer(Transfer $transfer): array
+    {
+        $company = (string) $transfer->company_id;
+        $chain = DB::table('transfers')->where(['company_id' => $company, 'number' => $transfer->number])->orderBy('version')
+            ->get(['id', 'version', 'replaces_id', 'edit_reason', 'from_account_id', 'created_by', 'created_at']);
+        $first = $chain->first();
+        $own = $this->rows($company, ['transfer'], $chain->pluck('id')->map(fn ($v) => (string) $v)->all());
+        if ($first !== null) {
+            $made = DB::table('audit_log')->where(['company_id' => $company, 'subject_type' => 'bank_account', 'subject_id' => $first->from_account_id,
+                'action' => 'money_transferred'])->where('after->transfer_id', (string) $first->id)
+                ->get(['id', 'action', 'subject_type', 'subject_id', 'user_id', 'actor_type', 'before', 'after', 'reason', 'ip', 'created_at']);
+            $own = $own->merge($made)->sortByDesc('id')->values();
+        }
+        // The first record of each edit holds the transfer as it stood before it.
+        $before = $own->filter(fn ($row) => $row->action === 'transfer_edited' && isset($this->decode($row->before)['date']))
+            ->mapWithKeys(fn ($row) => [(string) $row->subject_id => $this->decode($row->before)]);
+        $byId = $chain->keyBy('id');
+        $versions = $chain->filter(fn ($v) => $v->replaces_id !== null && isset($byId[$v->replaces_id]))->sortByDesc('version')
+            ->map(fn ($v) => (object) ['id' => (string) $v->replaces_id, 'version' => (int) $byId[$v->replaces_id]->version, 'transfer_id' => (string) $v->replaces_id,
+                'replaced_by' => (string) $v->id, 'snapshot' => $before[(string) $v->id] ?? [], 'reason' => $v->edit_reason,
+                'edited_by' => $v->created_by, 'created_at' => $v->created_at])->values();
+
+        return $this->shape($company, (string) ($first->created_by ?? $transfer->created_by ?? ''), $first->created_at ?? $transfer->created_at, $own, collect(), $versions);
     }
 
     /**

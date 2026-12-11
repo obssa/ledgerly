@@ -14,13 +14,15 @@ This page also covers counting a cash box, so the books hold exactly what is in 
 
 ## Move money between accounts
 
-1. Go to **Banking › Bank and cash** and click the **Transfer** tab.
+1. Go to **Banking › Bank and cash** and click the **Transfer** tab, or choose **New › Transfer**.
 2. Choose **From**: the account the money leaves.
 3. Choose **To**: the account it goes into.
 4. Type the **Amount sent**, in the currency of the **From** account.
 5. Type any **Fee** the bank or wallet charged, in the same currency.
 6. Set the **Date** and add a **Memo**, for example "Float for the Hawassa shop".
-7. Click **Transfer**. Evenbooks says "Transferred and posted."
+7. Click **Transfer**. Evenbooks opens the new transfer's page and says "Transferred and posted."
+
+Every transfer gets its own number, such as TRF-12, which the bank registers, the journal and the reports show.
 
 ![The Transfer tab, to move money between two accounts](shot:banking-transfer)
 
@@ -73,6 +75,51 @@ Across currencies, the **To** account is debited with the amount received at the
 > [!TIP]
 > Record a transfer once, from either side. When both bank statements are imported, match each statement line to the
 > same transfer: the money out on one account, the money in on the other.
+
+## Find a transfer
+
+Go to **Banking › Transfers**. Every transfer is listed, newest first, with its number, date, the two accounts, the
+amount and the memo. Narrow the list by date, by account (either side), by status, or by searching for a number or
+a memo. Click a number to open the transfer.
+
+A transfer's page shows both accounts, what was sent and what arrived, the rate and the fee, the **Transaction
+journal** (what it put in the books), and its **History**. Anywhere else a transfer shows, such as a bank register or
+the journal, its number opens the same page.
+
+## Edit a transfer
+
+When a transfer has the wrong date, account, amount, rate, fee or memo, edit it. It keeps its number.
+
+1. Open the transfer and click **Edit**.
+2. Change what is wrong.
+3. Type the **Reason for the change**.
+4. Click **Save changes**.
+
+The transfer shows the new figures, and the registers and reports show it once, as it stands. The version before
+stays in its **History**, with who changed it, when and why.
+
+| What | Can it change? |
+| --- | --- |
+| Date, **From**, **To**, amounts, rate, fee, memo | Yes. |
+| The transfer's number | No. It is kept. |
+| A transfer between two different foreign currencies | It stays between two foreign currencies. A transfer of any other kind cannot become one. Void it and make a new transfer instead. |
+
+> [!NOTE]
+> A transfer cannot be edited or voided while one of its sides is matched to a bank statement line or is in a completed
+> reconciliation. The page says which. Undo the match or the reconciliation first, then edit.
+
+If the books are closed for the transfer's date, only an owner or admin can edit it.
+
+## Void a transfer
+
+When the money never moved, void the transfer.
+
+1. Open the transfer.
+2. Under **Void this transfer**, type the **Reason**.
+3. Click **Void transfer**.
+
+Its entry is reversed, so both accounts are back as they were. The transfer stays in the list, marked **Voided**, and
+its number is not used again.
 
 ## Bank the cash and cheques you received
 
@@ -141,12 +188,14 @@ The entry is dated on the day of the count. A count that agrees with the books p
 | Action | Who |
 | --- | --- |
 | Transfer between accounts, top up petty cash | Owner, Admin, Accountant, Bookkeeper. |
+| See the list of transfers and open one | Anyone who can see Banking. |
+| Edit or void a posted transfer | Owner, Admin, Accountant, Bookkeeper. |
 | Bank deposits | Owner, Admin, Accountant, Bookkeeper. |
 | Set the float | Owner, Admin, Accountant, Bookkeeper. |
 | Count a cash box | Owner, Admin, Accountant, Bookkeeper. |
 
 A custom role can be given these one by one: "Banking: transfer between accounts", "Banking: deposit cash and cheques"
-and "Banking: count cash boxes".
+and "Banking: count cash boxes". Editing or voiding a posted transfer needs "Edit posted invoices and bills".
 
 ## Related
 

@@ -193,7 +193,7 @@ export const blankLine = (l: JournalLineInput) => !l.account_id && !l.debit && !
 /*
  * An entry's own number (journal_entries.number) is internal and never shown. People see its journal number: a manual
  * journal's own (JV-1809-001), the document's number for an entry a document made (BILL-09-2018-0001), DEP- and the
- * number for a bank deposit, a payment's reference; anything else JE- and the entry's number.
+ * number for a bank deposit, TRF- and the number for a transfer, a payment's reference; anything else JE- and the entry's number.
  */
 
 /** What an entry is called on screen and in downloads: its journal number, else JE- and its own number. */
@@ -218,8 +218,8 @@ const SOURCE_PATHS: Record<string, string> = {
   expense_claim: "/expense-claims", goods_receipt: "/goods-received", delivery_note: "/delivery-notes",
   asset_disposal: "/fixed-assets", asset_revaluation: "/fixed-assets", asset_impairment: "/fixed-assets",
   lease: "/leases", lease_payment: "/leases", tax_settlement: "/tax/returns", closing: "/close/years",
-  // TRANSFERS: when transfers have a page of their own, add  transfer: "/banking/transfers"  here. Nowhere else:
-  // until then a transfer has no id, and opens its journal entry.
+  // TRANSFERS: a transfer has a page of its own (148); its entries name it, so its number opens it everywhere.
+  transfer: "/banking/transfers",
 };
 
 const SOURCE_WORDS: Record<string, string> = {

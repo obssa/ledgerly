@@ -47,9 +47,9 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
         <ol className="relative mt-3 border-l border-line pl-4">
           {history.audit.map((row) => {
             const changes = changesOf(row);
-            const edited = row.action === "edited_after_posting" || row.action === "journal_edited";
+            const edited = row.action === "edited_after_posting" || row.action === "journal_edited" || row.action === "transfer_edited";
             const version = edited ? versionFor(row.after) : undefined;
-            const tone = row.action === "voided" ? "bg-bad" : edited ? "bg-[#d97706]" : row.action === "posted" ? "bg-brand" : "bg-[#9fb0a9]";
+            const tone = row.action === "voided" || row.action === "transfer_voided" ? "bg-bad" : edited ? "bg-[#d97706]" : row.action === "posted" ? "bg-brand" : "bg-[#9fb0a9]";
             return (
               <li key={row.id} className="relative pb-4 last:pb-0">
                 <span aria-hidden="true" className={`absolute -left-[21px] top-1.5 size-2.5 rounded-full ring-2 ring-surface ${tone}`} />
@@ -89,6 +89,24 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
 function VersionSnapshot({ snapshot }: { snapshot: Record<string, unknown> }) {
   const lines = Array.isArray(snapshot.lines) ? (snapshot.lines as Record<string, unknown>[]) : [];
   const f = (k: string) => (snapshot[k] === null || snapshot[k] === undefined || snapshot[k] === "" ? "—" : String(snapshot[k]));
+  if ("from_account" in snapshot) {
+    // A transfer as it was (148): the two accounts, what was sent and what arrived, the fee and the memo.
+    const across = snapshot.currency !== snapshot.received_currency;
+    return (
+      <div className="mt-1.5 rounded-lg border border-line-soft p-2">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+          <dt className="text-muted">Date</dt><dd className="num"><Dt v={f("date")} /></dd>
+          <dt className="text-muted">From</dt><dd>{f("from_account")}</dd>
+          <dt className="text-muted">To</dt><dd>{f("to_account")}</dd>
+          <dt className="text-muted">Amount sent</dt><dd className="num font-semibold">{f("currency")} {f("amount")}</dd>
+          {across && <><dt className="text-muted">Amount received</dt><dd className="num font-semibold">{f("received_currency")} {f("amount_received")}</dd></>}
+          {snapshot.fx_rate ? <><dt className="text-muted">Exchange rate</dt><dd className="num">{f("fx_rate")}{snapshot.fx_rate_to ? ` and ${f("fx_rate_to")}` : ""}</dd></> : null}
+          <dt className="text-muted">Fee</dt><dd className="num">{f("fee")}</dd>
+          <dt className="text-muted">Memo</dt><dd className="whitespace-pre-line">{f("memo")}</dd>
+        </dl>
+      </div>
+    );
+  }
   if ("memo" in snapshot && !("issue_date" in snapshot)) {
     // A journal as it was: its number, date, currency, memo and every line with its side.
     const side = (l: Record<string, unknown>) => (l.debit && l.debit !== "0.00" ? ["Dr", String(l.debit)] : ["Cr", String(l.credit ?? "")]);

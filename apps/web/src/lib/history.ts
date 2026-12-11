@@ -102,6 +102,9 @@ const ACTIONS: Record<string, string> = {
   journal_rejected: "Sent back from approval",
   journal_withdrawn: "Request withdrawn",
   journal_edited: "Edited",
+  money_transferred: "Transfer made",
+  transfer_edited: "Edited",
+  transfer_voided: "Voided",
   journal_edit_requested: "Edit sent for approval",
   goods_delivered: "Delivered",
   delivery_note_voided: "Delivery voided",
@@ -170,6 +173,21 @@ const JOURNAL_FIELDS: Record<string, string> = {
   fx_rate: "Exchange rate",
 };
 
+/** A transfer's fields (148): the two accounts by code and name, each amount beside its currency. */
+const TRANSFER_FIELDS: Record<string, string> = {
+  date: "Date",
+  from_account: "From",
+  to_account: "To",
+  amount: "Amount sent",
+  currency: "Currency sent",
+  amount_received: "Amount received",
+  received_currency: "Currency received",
+  fx_rate: "Exchange rate",
+  fx_rate_to: "Exchange rate of the currency received",
+  fee: "Fee",
+  memo: "Memo",
+};
+
 /** The API stores before/after as JSON text; older rows may already be objects. */
 function parse(value: unknown): Record<string, unknown> | null {
   if (value === null || value === undefined || value === "") return null;
@@ -221,7 +239,7 @@ export function diffStates(before: Record<string, unknown> | null, after: Record
   const out: Change[] = [];
   const journal = "memo" in before || "memo" in after;
   // An expense's reference is the receipt's number, not a supplier's bill number.
-  const fields = journal ? JOURNAL_FIELDS : subject === "expense" ? { ...FIELDS, reference: "Receipt number" } : FIELDS;
+  const fields = subject === "transfer" ? TRANSFER_FIELDS : journal ? JOURNAL_FIELDS : subject === "expense" ? { ...FIELDS, reference: "Receipt number" } : FIELDS;
   // "bank_transfer" reads "bank transfer", as on the expense's page.
   const value = (key: string, v: unknown) => (key === "payment_method" && typeof v === "string" ? v.replace(/_/g, " ") : show(v));
   for (const [key, label] of Object.entries(fields)) {
@@ -246,6 +264,7 @@ export function changesOf(row: HistoryAuditRow): Change[] {
     }
     return diffStates(before, next, row.subject_type);
   }
+  if (row.action === "transfer_edited") return diffStates(parse(row.before), after, "transfer");
   if (row.action === "draft_saved" || row.action === "document_renumbered" || row.action === "journal_edited") return diffStates(parse(row.before), after, row.subject_type);
   return [];
 }

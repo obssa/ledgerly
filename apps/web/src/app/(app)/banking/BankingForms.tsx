@@ -3,7 +3,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
-import type { BankAccount, TransactionDraftDetail } from "@/lib/api";
+import type { BankAccount, TransactionDraftDetail, TransferDetail } from "@/lib/api";
+import { transferFields } from "@/lib/transfers";
 import { field } from "@/lib/transactionDrafts";
 import type { FormState } from "@/lib/forms";
 import { createBankAccount, saveBankAccount, transferMoney } from "./actions";
@@ -135,13 +136,15 @@ export function ArchiveBankAccount({ account }: { account: BankAccount }) {
 
 /**
  * A transfer between two of the company's money accounts. Across currencies: what arrived, at the day's rate unless given.
- * Save draft keeps it to finish later (E2); a draft opens here again (`draft`) with what was saved.
+ * Save draft keeps it to finish later (E2); a draft opens here again (`draft`) with what was saved. With `editing`, a
+ * posted transfer is edited (148): the form opens as the transfer stands, asks why, and saves it under its number.
  */
-export function TransferMoney({ accounts, base, draft }: { accounts: BankAccount[]; base: string; draft?: TransactionDraftDetail | null }) {
+export function TransferMoney({ accounts, base, draft, editing }: { accounts: BankAccount[]; base: string; draft?: TransactionDraftDetail | null; editing?: TransferDetail | null }) {
   const [state, action, pending] = useActionState(transferMoney, undefined);
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
-  const saved = (n: string) => field(draft?.payload, n);
+  const stands = editing ? transferFields(editing) : null;
+  const saved = (n: string) => (stands ? stands[n] : field(draft?.payload, n));
   const has = (id: string | undefined) => (id && accounts.some((a) => a.id === id) ? id : undefined);
   const [fromId, setFromId] = useState(has(saved("from_account_id")) ?? accounts[0]?.id ?? "");
   const [toId, setToId] = useState(has(saved("to_account_id")) ?? accounts[1]?.id ?? "");
@@ -154,8 +157,12 @@ export function TransferMoney({ accounts, base, draft }: { accounts: BankAccount
   const label = (a: BankAccount & { depth?: number }) => `${treeLabel(a)}${a.currency !== base ? ` (${a.currency})` : ""}`;
   return (
     // A reopened draft shows what was saved, not what this browser kept of an unfinished transfer.
-    <ActionForm action={action} state={state} pending={pending} draft={!draft} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
+    <ActionForm action={action} state={state} pending={pending} draft={!draft && !editing} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">
       <div className="col-span-full"><Message state={state} /></div>
+      {editing && <>
+        <input type="hidden" name="transfer_id" value={editing.id} />
+        <input type="hidden" name="lock_version" value={editing.lock_version} />
+      </>}
       {draft && <>
         <input type="hidden" name="draft_id" value={draft.id} />
         <input type="hidden" name="draft_version" value={draft.lock_version} />
@@ -180,10 +187,19 @@ export function TransferMoney({ accounts, base, draft }: { accounts: BankAccount
       <Field name="date" label="Date" type="date" defaultValue={saved("date") ?? today} required invalid={bad("date")} />
       <Field name="memo" label="Memo" defaultValue={saved("memo")} />
       {across && <p className="col-span-full text-[13px] text-muted">Both sides are valued at the rate of the day; what the bank kept in its rate is booked as an exchange gain or loss.</p>}
+      {editing && (
+        <div className="col-span-full">
+          <label className="field-label" htmlFor="reason">Reason for the change</label>
+          <input className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500} aria-describedby="reason-hint" />
+          <p id="reason-hint" className="mt-1.5 text-[13px] text-muted">Kept in the history of transfer {editing.number} with the version before.</p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        {/* E2: kept to finish later; it moves no money until it is posted. */}
-        <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
-        <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
+        {editing ? <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button> : <>
+          {/* E2: kept to finish later; it moves no money until it is posted. */}
+          <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+          <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
+        </>}
       </div>
     </ActionForm>
   );
