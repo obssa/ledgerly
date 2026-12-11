@@ -240,10 +240,14 @@ final class DeliveryNotePrintTest extends TestCase
             'fiscal_year_start_month' => 7])->assertCreated()->json('id');
         $this->getJson('/api/v1/company', ['X-Company-Id' => $fresh])->assertOk()->assertJsonPath('delivery_notes', false);
 
-        // Company B chose: off. Its choice is kept.
+        // Company B chose: on, then off. Its choice is stored and kept. (Saving off on its own changes nothing,
+        // because off is already what an unset company reads, so nothing would be stored.)
         $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
         $hb = ['X-Company-Id' => $b['company']];
-        $this->putJson('/api/v1/company', ['version' => $this->getJson('/api/v1/company', $hb)->json('version'), 'delivery_notes' => false], $hb)->assertOk();
+        foreach ([true, false] as $on) {
+            $this->putJson('/api/v1/company', ['version' => $this->getJson('/api/v1/company', $hb)->json('version'), 'delivery_notes' => $on], $hb)
+                ->assertOk()->assertJsonPath('delivery_notes', $on);
+        }
 
         $this->owner()->unprepared(SchemaSql::load('153_delivery_notes_optional.sql'));
         $setting = fn (string $company) => json_decode((string) $this->owner()->table('companies')->where('id', $company)->value('settings'), true)['delivery_notes'] ?? null;
