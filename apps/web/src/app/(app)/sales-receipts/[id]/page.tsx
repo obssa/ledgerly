@@ -36,6 +36,9 @@ export default async function SalesReceiptPage({ params }: PageProps<"/sales-rec
           A draft: nothing is in the books yet and no stock has left. Post it when it is ready, or edit it first.
         </p>
       )}
+      {(receipt.warnings ?? []).map((w) => (
+        <p key={w.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{w.message}</p>
+      ))}
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_560px]" label="Cash sale">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">

@@ -54,6 +54,25 @@ final class StockController extends Controller
     }
 
     /**
+     * What a form shows beside its lines while a sale is typed: each product's quantity on hand in the warehouse chosen,
+     * in the others, and reserved by open sales orders. Products that are not the company's are left out, and a warehouse
+     * that is not answers nothing.
+     */
+    public function onHand(Request $request, \App\Domain\Inventory\StockShortage $stock): JsonResponse
+    {
+        $this->authorizeCompany('inventory.view');
+        $q = $request->validate([
+            'warehouse_id' => ['required', 'uuid'],
+            'item_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'item_ids.*' => ['uuid', 'distinct'],
+        ]);
+        $warehouse = \App\Domain\Inventory\Models\Warehouse::query()->find($q['warehouse_id']);
+
+        return response()->json(['warehouse' => $warehouse?->only(['id', 'name']),
+            'data' => (object) ($warehouse === null ? [] : $stock->onHand((string) $warehouse->getKey(), array_values($q['item_ids'])))]);
+    }
+
+    /**
      * Moves stock from one warehouse to another: out at the source's weighted average, in at exactly that value. Inventory
      * is one account for every warehouse, so nothing posts to the ledger.
      */
