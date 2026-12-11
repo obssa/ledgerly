@@ -37,7 +37,9 @@ final class StockReports
             ->select('m.item_id')->selectRaw('sum(m.quantity)::numeric(18,2)::text AS qty, sum(m.amount)::numeric(20,2)::text AS value')
             ->get()->keyBy('item_id');
         // A move an edit took back is left out; the move that took it back (o is the move it names) counts for no
-        // quantity and for the value the two do not cancel. Fixed text: nothing here comes from the request.
+        // quantity and for the value the two do not cancel. A move of value alone (a landed cost, a price adjustment: no
+        // quantity) counts by the sign of its value, in or out, so the closing value is every amount up to the end of the
+        // period. Fixed text: nothing here comes from the request.
         $qty = '(CASE WHEN m.undoes_id IS NULL THEN m.quantity ELSE 0 END)';
         $value = '(m.amount + coalesce(o.amount, 0))';
         $period = $moves()->whereBetween('m.moved_on', [$from, $to])
@@ -46,9 +48,9 @@ final class StockReports
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('stock_moves as r')->whereColumn('r.company_id', 'm.company_id')->whereColumn('r.undoes_id', 'm.id'))
             ->groupBy('m.item_id')->select('m.item_id')
             ->selectRaw("sum(CASE WHEN {$qty} > 0 THEN {$qty} ELSE 0 END)::numeric(18,2)::text AS in_qty")
-            ->selectRaw("sum(CASE WHEN {$qty} > 0 OR (m.undoes_id IS NOT NULL AND {$value} > 0) THEN {$value} ELSE 0 END)::numeric(20,2)::text AS in_value")
+            ->selectRaw("sum(CASE WHEN {$qty} > 0 OR ({$qty} = 0 AND {$value} > 0) THEN {$value} ELSE 0 END)::numeric(20,2)::text AS in_value")
             ->selectRaw("sum(CASE WHEN {$qty} < 0 THEN -{$qty} ELSE 0 END)::numeric(18,2)::text AS out_qty")
-            ->selectRaw("sum(CASE WHEN {$qty} < 0 OR (m.undoes_id IS NOT NULL AND {$value} < 0) THEN -{$value} ELSE 0 END)::numeric(20,2)::text AS out_value")
+            ->selectRaw("sum(CASE WHEN {$qty} < 0 OR ({$qty} = 0 AND {$value} < 0) THEN -{$value} ELSE 0 END)::numeric(20,2)::text AS out_value")
             ->selectRaw("sum(CASE WHEN m.kind IN ('sale', 'sale_return') THEN -{$qty} ELSE 0 END)::numeric(18,2)::text AS sold_qty")
             ->get()->keyBy('item_id');
         $items = DB::table('items')->where('company_id', $companyId)->whereIn('id', $opening->keys()->merge($period->keys())->unique()->values())
