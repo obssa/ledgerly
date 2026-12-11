@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domain\Ledger;
 
+use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Receivables\JournalItems;
+use Brick\Math\BigDecimal;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -23,15 +26,29 @@ use Illuminate\Support\Str;
  * The company row itself is never locked, so users of one company do not queue behind each other for
  * anything except the number, and companies never wait for one another.
  * The database keeps account_balances in step in the same transaction (002_ledger.sql).
+ *
+ * An entry the bank's statement agrees with (ticked in a completed reconciliation, matched to a statement line, or on
+ * an account reconciled through its date) is replaced or reversed only with an Acknowledged: the person was shown what
+ * the change touches and went ahead (schema 150). Without one, replace() and reverse() refuse exactly as they always
+ * did. With one, the acknowledgement is written first (edit_overrides: the database opens its own rules only for that
+ * row, in that transaction), the entries are posted, and each tick and statement match of the old entry is carried to
+ * the line written in its place or released, on record. Closed books are not this class's to open: the callers reopen
+ * and close them again for an owner or admin, as before.
  */
 final class PostingService
 {
     public function post(JournalDraft $draft, ?string $userId = null): JournalEntry
     {
+        return $this->posted($draft, $userId);
+    }
+
+    /** post(), and the reversal reverse() writes: $reconciledAcknowledged as write() takes it, for that reversal only. */
+    private function posted(JournalDraft $draft, ?string $userId, bool $reconciledAcknowledged = false): JournalEntry
+    {
         $draft->assertBalanced();
 
-        return DB::transaction(function () use ($draft, $userId) {
-            $written = $this->write($draft, $userId);
+        return DB::transaction(function () use ($draft, $userId, $reconciledAcknowledged) {
+            $written = $this->write($draft, $userId, reconciledAcknowledged: $reconciledAcknowledged);
 
             DB::table('outbox_events')->insert([
                 'company_id' => $draft->companyId,
@@ -71,9 +88,13 @@ final class PostingService
      * number of the entry it replaces. $status and $replacesId are what an edit writes (schema 142): the entry that
      * cancels the old one is written 'replaced', the one in its place names the old one.
      *
+     * $reconciledAcknowledged: the entry cancels or replaces one whose change was acknowledged as touching a
+     * reconciliation (150), so "the account is reconciled through this date" is not said here. The database still asks
+     * for that acknowledgement, of this transaction and for that entry, before it takes a line.
+     *
      * @return array{id: string, number: int, date: string, open_items: list<array<string, mixed>>}
      */
-    private function write(JournalDraft $draft, ?string $userId, ?int $number = null, string $status = 'posted', ?string $replacesId = null): array
+    private function write(JournalDraft $draft, ?string $userId, ?int $number = null, string $status = 'posted', ?string $replacesId = null, bool $reconciledAcknowledged = false): array
     {
         $draft->assertBalanced();
         DB::select('select pg_advisory_xact_lock_shared(ledger_period_lock_key(?::uuid))', [$draft->companyId]);
@@ -91,7 +112,7 @@ final class PostingService
         $this->assertForeignAmounts($draft);
         // A reconciled period is locked per account (028): the database refuses it too; this says it plainly.
         $accountIds = array_values(array_unique(array_map(fn (JournalLineDraft $l) => $l->accountId, $draft->lines())));
-        $reconciled = $this->reconciledThrough($draft->companyId, $accountIds, $date);
+        $reconciled = $reconciledAcknowledged ? null : $this->reconciledThrough($draft->companyId, $accountIds, $date);
         if ($reconciled !== null) {
             throw new LedgerException("{$reconciled->code} {$reconciled->name} is reconciled through {$reconciled->statement_date}: date the entry after that, or undo the reconciliation.");
         }
@@ -159,10 +180,15 @@ final class PostingService
      * $laterEvent: the reversal is something that happened afterwards (a cheque that bounced), not a correction saying
      * the entry never happened. Dated after the entry, it leaves the entry's statement match and reconciliation standing:
      * the bank showed the deposit, then the bounce. Posting into a reconciled period is still refused.
+     *
+     * $ack (150): without one, an entry in a completed reconciliation or matched to a statement line is refused, and so
+     * is a reversal dated inside a reconciled period, as always. With one that names what applies ('reconciled',
+     * 'matched'), the acknowledgement is recorded, the reversal posts, and the entry's ticks and statement matches are
+     * released, each on record: the money did not move, so nothing is carried. What it does not name is still refused.
      */
-    public function reverse(string $entryId, \DateTimeImmutable $date, ?string $userId = null, bool $laterEvent = false): JournalEntry
+    public function reverse(string $entryId, \DateTimeImmutable $date, ?string $userId = null, bool $laterEvent = false, ?Acknowledged $ack = null): JournalEntry
     {
-        return DB::transaction(function () use ($entryId, $date, $userId, $laterEvent) {
+        return DB::transaction(function () use ($entryId, $date, $userId, $laterEvent, $ack) {
             $entry = JournalEntry::query()->with('lines')->lockForUpdate()->findOrFail($entryId);
             // The journal number people see (a manual journal's, the document's); the entry's own number is internal.
             $label = EntryNumbers::labelOf((string) $entry->company_id, (string) $entry->getKey(), $entry->number);
@@ -174,16 +200,21 @@ final class PostingService
             }
             $afterwards = $laterEvent && $date->format('Y-m-d') > substr((string) $entry->entry_date, 0, 10);
             if (! $afterwards) {
-                $this->assertNotOnStatement($entry, $label);
+                $this->assertNotOnStatement($entry, $label, $ack);
             }
 
             // An open item of this journal that is applied would be left settling something with nothing behind it (140).
             JournalItems::assertNotApplied((string) $entry->company_id, (string) $entry->getKey(), $label);
 
-            $posted = $this->post($this->mirrorOf($entry, $date, $label), $userId);
+            $this->recordAcknowledgement($entry, $ack);
+            $posted = $this->posted($this->mirrorOf($entry, $date, $label), $userId, (bool) $ack?->covers(Acknowledged::RECONCILED));
             DB::table('journal_entries')->where(['company_id' => $entry->company_id, 'id' => $entry->id])->update(['status' => 'reversed']);
             // The mirrored lines make no open items: the journal's own close on the reversal's date (140).
             JournalItems::close((string) $entry->company_id, (string) $entry->getKey(), $date->format('Y-m-d'));
+            // A later event leaves the statement as it was (above); anything else under an acknowledgement releases it.
+            if ($ack !== null && ! $afterwards) {
+                $this->carryOrRelease($entry, null, $ack);
+            }
 
             return $posted;
         });
@@ -204,12 +235,19 @@ final class PostingService
      * audit rows are written here. One outbox event, journal_entry.replaced, for the successor.
      *
      * Reverse, void, a bounced cheque, the year-end and revaluation keep using reverse(): those are meant to be seen.
+     *
+     * $ack (150): without one, everything above holds as written. With one that names what applies, the edit goes
+     * ahead on record: 'reconciled' for an entry ticked in a completed reconciliation, or an old or a new line dated
+     * inside its account's reconciled period; 'matched' for an entry a statement line is explained by. Then each tick
+     * and each match of the old entry is carried to the line written in its place when the bank's side is what it was
+     * (same account, same amount, still on or before the statement date), and released otherwise (carryOrRelease).
+     * What the acknowledgement does not name is refused as without one.
      */
-    public function replace(string $oldEntryId, JournalDraft $draft, ?string $userId = null): Replacement
+    public function replace(string $oldEntryId, JournalDraft $draft, ?string $userId = null, ?Acknowledged $ack = null): Replacement
     {
         $draft->assertBalanced();
 
-        return DB::transaction(function () use ($oldEntryId, $draft, $userId) {
+        return DB::transaction(function () use ($oldEntryId, $draft, $userId, $ack) {
             $entry = JournalEntry::query()->with('lines')->lockForUpdate()->findOrFail($oldEntryId);
             $label = EntryNumbers::labelOf((string) $entry->company_id, (string) $entry->getKey(), $entry->number);
 
@@ -222,18 +260,24 @@ final class PostingService
             if ($entry->source_type === 'reversal' || $entry->source_type !== $draft->sourceType) {
                 throw new LedgerException("Journal {$label} is edited as what it is: a reversal is not edited, and an entry keeps its kind.");
             }
-            $this->assertNotOnStatement($entry, $label);
+            $this->assertNotOnStatement($entry, $label, $ack);
             // An open item of this journal that is applied would be left settling something with nothing behind it (140).
             JournalItems::assertNotApplied((string) $entry->company_id, (string) $entry->getKey(), $label);
 
             $on = new \DateTimeImmutable(substr((string) $entry->entry_date, 0, 10));
             $number = (int) $entry->number;
+            $reconciledAcknowledged = (bool) $ack?->covers(Acknowledged::RECONCILED);
+            // The acknowledgement before anything it allows, while the entry still stands (150).
+            $this->recordAcknowledgement($entry, $ack);
             // The old entry first: the database takes its mirror and its successor only once it is replaced.
             DB::table('journal_entries')->where(['company_id' => $entry->company_id, 'id' => $entry->id])->update(['status' => 'replaced']);
-            $mirror = $this->write($this->mirrorOf($entry, $on, $label), $userId, $number, 'replaced');
+            $mirror = $this->write($this->mirrorOf($entry, $on, $label), $userId, $number, 'replaced', reconciledAcknowledged: $reconciledAcknowledged);
             // The mirrored lines make no open items: the old entry's own close on its date, so they are open on no day (140).
             JournalItems::close((string) $entry->company_id, (string) $entry->getKey(), $on->format('Y-m-d'));
-            $written = $this->write($draft, $userId, $number, 'posted', (string) $entry->getKey());
+            $written = $this->write($draft, $userId, $number, 'posted', (string) $entry->getKey(), $reconciledAcknowledged);
+            if ($ack !== null) {
+                $this->carryOrRelease($entry, $written['id'], $ack);
+            }
 
             DB::table('outbox_events')->insert([
                 'company_id' => $draft->companyId,
@@ -282,6 +326,230 @@ final class PostingService
     }
 
     /**
+     * What an edit, a void or a reversal of this entry touches that the person is told first (150): one row per fact,
+     * for the screen's warning and for EditGuard. Nothing here refuses: replace() and reverse() do, for whatever the
+     * acknowledgement they are given does not name.
+     *
+     *   reconciled      a line of the entry is ticked in a completed reconciliation; or an account of the entry (or of
+     *                   the entry as it would be saved, $proposed) is reconciled through the entry's date (or the date
+     *                   it would be given), so the entries that cancel and replace it land in a reconciled period.
+     *                   One row per account: account_code, account_name, reconciliation_id, statement_date.
+     *   matched         a bank statement line is explained by a line of the entry. One row per statement line, with
+     *                   the same keys: statement_date is the day the bank gave the line, reconciliation_id the completed
+     *                   reconciliation the line is ticked in, when there is one.
+     *   closed_period   the entry's date, or the date it would be given, is on or before books_closed_until: closed_until.
+     *
+     * An entry that no longer stands has none: the change is refused for that instead.
+     *
+     * @param  array{date?: ?string, account_ids?: list<string>}|null  $proposed  the date (Y-m-d) and the accounts of the entry as it would be saved
+     * @return list<array<string, mixed>>
+     */
+    public function editWarnings(JournalEntry $entry, ?array $proposed = null): array
+    {
+        if ($entry->status !== 'posted') {
+            return [];
+        }
+        $entry->loadMissing('lines');
+        $companyId = (string) $entry->company_id;
+        $date = substr((string) $entry->entry_date, 0, 10);
+        $lineIds = $entry->lines->pluck('id')->all();
+        $warnings = [];
+
+        // The same two questions assertNotOnStatement asks, answered with what the person needs to see.
+        $ticks = DB::table('reconciliation_lines as rl')
+            ->join('reconciliations as r', fn ($j) => $j->on('r.company_id', '=', 'rl.company_id')->on('r.id', '=', 'rl.reconciliation_id'))
+            ->join('accounts as a', 'a.id', '=', 'r.account_id')
+            ->where(['rl.company_id' => $companyId, 'r.status' => 'completed'])->whereIn('rl.journal_line_id', $lineIds)
+            ->orderBy('r.statement_date')->get(['rl.journal_line_id', 'r.id', 'r.account_id', 'r.statement_date', 'a.code', 'a.name']);
+        $said = [];   // the accounts already named as reconciled
+        foreach ($ticks as $t) {
+            if (! isset($said[(string) $t->account_id])) {
+                $said[(string) $t->account_id] = true;
+                $warnings[] = ['kind' => Acknowledged::RECONCILED, 'account_code' => $t->code, 'account_name' => $t->name,
+                    'reconciliation_id' => (string) $t->id, 'statement_date' => substr((string) $t->statement_date, 0, 10)];
+            }
+        }
+        $tickOf = $ticks->pluck('id', 'journal_line_id');
+        $matches = DB::table('bank_transactions as bt')->join('accounts as a', 'a.id', '=', 'bt.account_id')
+            ->where('bt.company_id', $companyId)->whereIn('bt.journal_line_id', $lineIds)
+            ->orderBy('bt.posted_on')->get(['bt.journal_line_id', 'bt.posted_on', 'a.code', 'a.name']);
+        foreach ($matches as $m) {
+            $warnings[] = ['kind' => Acknowledged::MATCHED, 'account_code' => $m->code, 'account_name' => $m->name,
+                'reconciliation_id' => isset($tickOf[$m->journal_line_id]) ? (string) $tickOf[$m->journal_line_id] : null,
+                'statement_date' => substr((string) $m->posted_on, 0, 10)];
+        }
+
+        // The question write() asks of the entries that cancel and replace this one: is the account reconciled through the date?
+        $accounts = $entry->lines->pluck('account_id')->map(fn ($id) => (string) $id)->unique()->values()->all();
+        $asked = [[$accounts, $date]];
+        if ($proposed !== null) {
+            $asked[] = [array_values(array_unique(array_map('strval', $proposed['account_ids'] ?? $accounts))), (string) ($proposed['date'] ?? $date)];
+        }
+        foreach ($asked as [$ids, $on]) {
+            foreach ($this->reconciledAccounts($companyId, $ids, $on) as $r) {
+                if (! isset($said[(string) $r->account_id])) {
+                    $said[(string) $r->account_id] = true;
+                    $warnings[] = ['kind' => Acknowledged::RECONCILED, 'account_code' => $r->code, 'account_name' => $r->name,
+                        'reconciliation_id' => (string) $r->id, 'statement_date' => substr((string) $r->statement_date, 0, 10)];
+                }
+            }
+        }
+
+        $closedUntil = DB::table('companies')->where('id', $companyId)->value('books_closed_until');
+        $closedUntil = $closedUntil === null ? null : substr((string) $closedUntil, 0, 10);
+        if ($closedUntil !== null && min($date, (string) ($proposed['date'] ?? $date)) <= $closedUntil) {
+            $warnings[] = ['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil];
+        }
+
+        return $warnings;
+    }
+
+    /** The acknowledgement on record (150), before anything it allows: the database opens its rules only for this row. */
+    private function recordAcknowledgement(JournalEntry $entry, ?Acknowledged $ack): void
+    {
+        if ($ack === null || $ack->kinds === []) {
+            return;
+        }
+        DB::table('edit_overrides')->insert([
+            'id' => (string) Str::uuid7(),
+            'company_id' => $entry->company_id,
+            'journal_entry_id' => $entry->getKey(),
+            'kinds' => $ack->kindsLiteral(),
+            'reason' => $ack->reason,
+            'user_id' => $ack->userId,
+        ]);
+    }
+
+    /**
+     * After an acknowledged edit ($successorId: the entry written in the old one's place) or reversal (null): what
+     * becomes of each tick the old entry has in a completed reconciliation, and of each statement line matched to it.
+     *
+     * Carried, when the bank's side is what it was: the successor has a line on the same account for the same amount
+     * (in the account's currency) and, for a tick, still dated on or before the statement date. The tick and the match
+     * move to that line; the reconciliation clears what it cleared and the statement line stays explained. A carried
+     * tick leaves a reconciliation_changes row of kind 'carried', with equal amounts: the saved report names the old
+     * line, so the trail says where its tick went. It is not a difference, is not shown as one, and has no audit record
+     * of its own (the edit's own record is the caller's).
+     *
+     * Released, otherwise, and always for a reversal: the tick comes off with a 'released' row (the old amount and
+     * date, and the line now on that account when there is one) and a reconciliation_changed audit record; the
+     * statement line goes back to review with a statement_line_reopened record, as when a match is undone. A line with
+     * both a tick and a match keeps both or loses both. Carries are settled first, so a released line never takes
+     * the line another could have been carried to.
+     *
+     * The database checks every one of these moves (150) and refuses a tick moved or removed without its record.
+     */
+    private function carryOrRelease(JournalEntry $old, ?string $successorId, Acknowledged $ack): void
+    {
+        $companyId = (string) $old->company_id;
+        $lineIds = $old->lines->pluck('id')->all();
+        $ticks = DB::table('reconciliation_lines as rl')
+            ->join('reconciliations as r', fn ($j) => $j->on('r.company_id', '=', 'rl.company_id')->on('r.id', '=', 'rl.reconciliation_id'))
+            ->where(['rl.company_id' => $companyId, 'r.status' => 'completed'])->whereIn('rl.journal_line_id', $lineIds)
+            ->get(['rl.journal_line_id', 'rl.reconciliation_id', 'r.statement_date'])->keyBy('journal_line_id');
+        $matches = DB::table('bank_transactions')->where('company_id', $companyId)->whereIn('journal_line_id', $lineIds)
+            ->get(['id', 'journal_line_id', 'status', 'note'])->keyBy('journal_line_id');
+        if ($ticks->isEmpty() && $matches->isEmpty()) {
+            return;
+        }
+
+        $new = $successorId === null ? new Collection() : DB::table('journal_lines')
+            ->where(['company_id' => $companyId, 'journal_entry_id' => $successorId])->orderBy('line_no')
+            ->get(['id', 'account_id', 'debit', 'credit', 'amount_txn', 'entry_date']);
+        // An amount as 027 and 028 compare it: in the account's own currency, + in, - out.
+        $base = (string) DB::table('companies')->where('id', $companyId)->value('base_currency');
+        $currencies = DB::table('accounts')->where('company_id', $companyId)
+            ->whereIn('id', $old->lines->pluck('account_id')->unique()->values()->all())->pluck('currency', 'id')->all();
+        $amountOn = function (object $line) use ($currencies, $base): string {
+            $currency = $currencies[(string) $line->account_id] ?? null;
+
+            return $currency !== null && $currency !== $base
+                ? (string) BigDecimal::of((string) $line->amount_txn)->toScale(2)
+                : (string) BigDecimal::of((string) $line->debit)->minus((string) $line->credit)->toScale(2);
+        };
+        $day = fn (object $line): string => substr((string) $line->entry_date, 0, 10);
+
+        $touched = $old->lines->filter(fn ($l) => isset($ticks[$l->id]) || isset($matches[$l->id]))->values();
+        $taken = [];
+        $carriedTo = [];
+        foreach ($touched as $line) {
+            $tick = $ticks[$line->id] ?? null;
+            $to = $new->first(fn ($n) => ! isset($taken[$n->id]) && (string) $n->account_id === (string) $line->account_id
+                && $amountOn($n) === $amountOn($line) && ($tick === null || $day($n) <= substr((string) $tick->statement_date, 0, 10)));
+            if ($to !== null) {
+                $taken[$to->id] = true;
+                $carriedTo[$line->id] = $to;
+            }
+        }
+
+        $audit = app(AuditLogger::class);
+        foreach ($touched as $line) {
+            $tick = $ticks[$line->id] ?? null;
+            $match = $matches[$line->id] ?? null;
+            $to = $carriedTo[$line->id] ?? null;
+            $change = fn (string $kind, ?object $now) => [
+                'id' => (string) Str::uuid7(), 'company_id' => $companyId, 'reconciliation_id' => $tick->reconciliation_id,
+                'account_id' => $line->account_id, 'kind' => $kind, 'old_journal_line_id' => $line->id, 'new_journal_line_id' => $now?->id,
+                'old_amount' => $amountOn($line), 'new_amount' => $now === null ? null : $amountOn($now),
+                'old_date' => $day($line), 'new_date' => $now === null ? null : $day($now),
+                'reason' => $ack->reason, 'user_id' => $ack->userId,
+            ];
+
+            if ($to !== null) {
+                if ($tick !== null) {
+                    DB::table('reconciliation_lines')->where(['company_id' => $companyId, 'journal_line_id' => $line->id])->update(['journal_line_id' => $to->id]);
+                    DB::table('reconciliation_changes')->insert($change('carried', $to));
+                }
+                if ($match !== null) {
+                    DB::table('bank_transactions')->where(['company_id' => $companyId, 'id' => $match->id])->update(['journal_line_id' => $to->id]);
+                }
+
+                continue;
+            }
+
+            // The line now on that account, when the edit left one: what the old amount and date became.
+            $now = $new->first(fn ($n) => ! isset($taken[$n->id]) && (string) $n->account_id === (string) $line->account_id);
+            if ($now !== null) {
+                $taken[$now->id] = true;
+            }
+            if ($tick !== null) {
+                DB::table('reconciliation_lines')->where(['company_id' => $companyId, 'journal_line_id' => $line->id])->delete();
+                $row = $change('released', $now);
+                DB::table('reconciliation_changes')->insert($row);
+                $audit->record($companyId, 'reconciliation_changed', 'bank_account', (string) $line->account_id,
+                    ['reconciliation' => (string) $tick->reconciliation_id, 'statement_date' => substr((string) $tick->statement_date, 0, 10),
+                        'journal_line_id' => (string) $line->id, 'amount' => $row['old_amount'], 'date' => $row['old_date']],
+                    ['change' => 'released', 'by' => $successorId === null ? 'reversal' : 'edit', 'entry_id' => (string) $old->getKey(),
+                        'journal_line_id' => $row['new_journal_line_id'], 'amount' => $row['new_amount'], 'date' => $row['new_date']],
+                    $ack->reason, userId: $ack->userId);
+            }
+            if ($match !== null) {
+                DB::table('bank_transactions')->where(['company_id' => $companyId, 'id' => $match->id])
+                    ->update(['status' => 'imported', 'journal_line_id' => null, 'note' => null]);
+                $audit->record($companyId, 'statement_line_reopened', 'bank_transaction', (string) $match->id,
+                    ['status' => $match->status, 'note' => $match->note],
+                    ['status' => 'imported', 'by' => $successorId === null ? 'reversal' : 'edit', 'entry_id' => (string) $old->getKey()],
+                    $ack->reason, userId: $ack->userId);
+            }
+        }
+    }
+
+    /**
+     * For each of these accounts reconciled through $date or later (028): its latest completed reconciliation, with
+     * the account's code and name. reconciledThrough() below is the first of them.
+     *
+     * @param  list<string>  $accountIds
+     * @return Collection<int, object>
+     */
+    private function reconciledAccounts(string $companyId, array $accountIds, string $date): Collection
+    {
+        return DB::table('reconciliations as r')->join('accounts as a', 'a.id', '=', 'r.account_id')
+            ->where(['r.company_id' => $companyId, 'r.status' => 'completed'])->whereIn('r.account_id', $accountIds)
+            ->where('r.statement_date', '>=', $date)->orderByDesc('r.statement_date')
+            ->get(['r.id', 'r.account_id', 'r.statement_date', 'a.code', 'a.name'])->unique('account_id')->values();
+    }
+
+    /**
      * The latest completed reconciliation of any of these accounts that reaches $date (028): the account's code and name
      * and the statement date; null when none does.
      *
@@ -296,19 +564,19 @@ final class PostingService
 
     /**
      * What stops an entry being cancelled as if it never happened: it is part of a completed reconciliation (028), or a
-     * bank statement line is explained by it (027).
+     * bank statement line is explained by it (027). An acknowledgement lifts the one it names (150), and only that one.
      */
-    private function assertNotOnStatement(JournalEntry $entry, string $label): void
+    private function assertNotOnStatement(JournalEntry $entry, string $label, ?Acknowledged $ack = null): void
     {
         $lineIds = $entry->lines->pluck('id')->all();
         // A reconciled entry is part of a statement the books agreed with (028): undo the reconciliation first.
-        if (DB::table('reconciliation_lines as rl')
+        if (! $ack?->covers(Acknowledged::RECONCILED) && DB::table('reconciliation_lines as rl')
             ->join('reconciliations as r', fn ($j) => $j->on('r.company_id', '=', 'rl.company_id')->on('r.id', '=', 'rl.reconciliation_id'))
             ->where(['rl.company_id' => $entry->company_id, 'r.status' => 'completed'])->whereIn('rl.journal_line_id', $lineIds)->exists()) {
             throw new LedgerException("Journal {$label} is in a completed bank reconciliation: undo the reconciliation first.");
         }
         // A bank statement line explained by this entry would be left pointing at money that never moved (027).
-        if (DB::table('bank_transactions')->where('company_id', $entry->company_id)->whereIn('journal_line_id', $lineIds)->exists()) {
+        if (! $ack?->covers(Acknowledged::MATCHED) && DB::table('bank_transactions')->where('company_id', $entry->company_id)->whereIn('journal_line_id', $lineIds)->exists()) {
             throw new LedgerException("Journal {$label} is matched to a bank statement line: undo the match on the statement first.");
         }
     }
