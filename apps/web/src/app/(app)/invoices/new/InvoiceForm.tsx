@@ -1,4 +1,5 @@
 "use client";
+import { pickWarehouse, warehouseReplaced } from "@/lib/warehouses";
 import { formDataOf } from "@/lib/formData";
 import { DateInput } from "@/components/DateInput";
 
@@ -758,9 +759,16 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId }: { o
             {stockLine && !requisition && (
               <div>
                 <label className="field-label" htmlFor="warehouse_id">{kind === "bill" || purchase ? "Goods arrive in" : "Goods leave from"}</label>
-                <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="warehouse_id" name="warehouse_id" defaultValue={draft?.warehouse_id ?? undefined}>
+                {/* 151: it starts on the draft's warehouse while that is in use, else on the main one; one archived since is said, not swapped silently. */}
+                <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="warehouse_id" name="warehouse_id" defaultValue={pickWarehouse(options.warehouses ?? [], draft?.warehouse_id)}
+                  aria-invalid={bad("warehouse_id") || undefined} aria-describedby="warehouse_id_hint">
                   {(options.warehouses ?? []).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </select>
+                <p id="warehouse_id_hint" className={`mt-1.5 text-[13px] ${bad("warehouse_id") ? "text-bad" : "text-muted"}`}>
+                  {state?.fields?.warehouse_id?.[0]
+                    ?? (warehouseReplaced(options.warehouses ?? [], draft?.warehouse_id) ? "The warehouse saved here is archived: check the one chosen."
+                      : (options.warehouses ?? []).length === 0 ? "No warehouse to choose here: the main warehouse is used." : "")}
+                </p>
               </div>
             )}
             {foreign && (

@@ -116,7 +116,10 @@ final class StockDocumentsTest extends TestCase
         $this->getJson("/api/v1/invoices/{$short}", $this->h)->assertJsonPath('status', 'draft');
         $this->assertSame(['20.00', '1000.00'], $this->onHand(), 'nothing moved: the approval was refused as a whole');
 
+        // 151: an invoice saved with no warehouse takes the company's main one. One left with none from before is still refused.
         $nowhere = $this->invoice('1', null);
+        $this->assertNotNull($this->getJson("/api/v1/invoices/{$nowhere}", $this->h)->assertOk()->json('warehouse_id'));
+        $this->owner()->table('documents')->where('id', $nowhere)->update(['warehouse_id' => null]);
         $this->postJson("/api/v1/invoices/{$nowhere}/approve", [], $this->h)->assertUnprocessable()->assertJsonValidationErrors('warehouse_id');
 
         // A service on an invoice moves no stock.

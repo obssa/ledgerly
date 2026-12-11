@@ -1047,7 +1047,8 @@ export interface Item {
   can?: { edit: boolean; adjust: boolean; components?: boolean; variants?: boolean };
 }
 
-export interface Warehouse { id: string; name: string; is_active: boolean }
+/** `is_default` marks the company's main warehouse (151): the one a document with stock lines takes when none is named. */
+export interface Warehouse { id: string; name: string; is_active: boolean; is_default?: boolean }
 
 /** Module 4/10: per stock item, on hand at the start, in, out and on hand at the end of a period. */
 export interface StockMovement {
@@ -1435,6 +1436,8 @@ export interface QuoteDetail extends Omit<InvoiceDetail, "type" | "status" | "ca
   /** The invoices made from a sales order, the earliest first. */
   invoices?: { id: string; number: string | null; issue_date: string; status: string; total: string }[] | null;
   /** 071: the order's delivery notes, and its stock lines that can still leave (by line id). */
+  /** 151: where its stock lines leave from, by name (none without stock lines). */
+  warehouse?: { id: string; name: string; is_active: boolean } | null;
   delivery_notes?: { id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void"; warehouse: string }[] | null;
   leaving?: Record<string, string> | null;
   can: { edit: boolean; send: boolean; accept: boolean; decline: boolean; extend: boolean; cancel: boolean; convert: boolean; email: boolean; close?: boolean; deliver?: boolean };
@@ -1491,6 +1494,8 @@ export interface PurchaseOrderSummary extends Omit<Invoice, "status"> {
 export interface PurchaseOrderDetail extends Omit<InvoiceDetail, "type" | "status" | "can" | "warnings" | "original" | "original_document_id" | "retentions" | "reminders"> {
   type: "purchase_order";
   status: PurchaseOrderStatus;
+  /** 151: where its stock lines arrive, by name (none without stock lines). */
+  warehouse?: { id: string; name: string; is_active: boolean } | null;
   /** Each order line (by line id): ordered, billed by its live bills, still to come; received on goods received notes and what can be billed now (069). */
   delivery: Record<string, { ordered: string; delivered: string; remaining: string; received: string; billable: string }>;
   bills: { id: string; number: string | null; reference: string | null; issue_date: string; status: string; total: string }[];
@@ -2618,7 +2623,7 @@ export const ledgerly = {
       : api<Member>(`members/${encodeURIComponent(id)}/${action}`, { ...ctx, method: "POST", body: {} }),
   createWarehouse: (name: string, ctx: RequestOptions) => api<Warehouse>("warehouses", { ...ctx, method: "POST", body: { name } }),
   /** Renames a warehouse, or archives or restores it. */
-  updateWarehouse: (id: string, body: { name?: string; is_active?: boolean }, ctx: RequestOptions) =>
+  updateWarehouse: (id: string, body: { name?: string; is_active?: boolean; is_default?: true }, ctx: RequestOptions) =>
     api<Warehouse>(`warehouses/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   stock: (ctx: RequestOptions) => api<StockOnHand>("stock", ctx),
   importRows: (kind: string, csv: string, check: boolean, ctx: RequestOptions) =>

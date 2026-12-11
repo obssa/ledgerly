@@ -9363,6 +9363,59 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T193 a posted expense stays posted and is edited again and again; one left paid is edited too; a paid invoice or bill is not';
 END $$;
 
+-- T195: a company has at most one main warehouse, and it is an active one (151). The application role marks its own
+-- company's warehouse, never another company's, and still cannot delete one. One transaction, rolled back.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  w1 constant uuid := '00000000-0000-0000-0000-000000195a01';
+  w2 constant uuid := '00000000-0000-0000-0000-000000195a02';
+  bw constant uuid := '00000000-0000-0000-0000-0000000000b9';   -- company B's store (T52)
+  n  int;
+BEGIN
+  UPDATE warehouses SET is_default = false WHERE is_default;
+  INSERT INTO warehouses (id, company_id, name, is_default) VALUES (w1, app_company_id(), 'T195 main', true), (w2, app_company_id(), 'T195 shop', false);
+  BEGIN
+    UPDATE warehouses SET is_default = true WHERE id = w2;
+    RAISE EXCEPTION 'FAIL T195a: a company has two main warehouses';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    UPDATE warehouses SET is_active = false WHERE id = w1;
+    RAISE EXCEPTION 'FAIL T195b: the main warehouse was archived';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- The mark moves: off the one, then on the other.
+  UPDATE warehouses SET is_default = false WHERE id = w1;
+  UPDATE warehouses SET is_default = true WHERE id = w2;
+  UPDATE warehouses SET is_active = false WHERE id = w1;
+  BEGIN
+    UPDATE warehouses SET is_default = true, is_active = false WHERE id = w1;
+    RAISE EXCEPTION 'FAIL T195c: an archived warehouse was made the main one';
+  EXCEPTION WHEN check_violation OR unique_violation THEN NULL; END;
+  -- Another company's warehouse is not seen, so not marked.
+  UPDATE warehouses SET is_default = true WHERE id = bw;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T195d: the application role marked another company''s warehouse';
+  END IF;
+  BEGIN
+    INSERT INTO warehouses (company_id, name, is_default) VALUES ('00000000-0000-0000-0000-00000000000b', 'T195 theirs', true);
+    RAISE EXCEPTION 'FAIL T195e: the application role added a warehouse to another company';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM warehouses WHERE id = w1;
+    RAISE EXCEPTION 'FAIL T195f: the application role deleted a warehouse';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;
+DO $$ BEGIN
+  IF (SELECT count(*) FROM pg_indexes WHERE indexname = 'warehouses_one_default') <> 1 THEN
+    RAISE EXCEPTION 'FAIL T195g: the one-main-warehouse index is missing';
+  END IF;
+  RAISE NOTICE 'PASS T195 a company has at most one main warehouse, an active one of its own';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

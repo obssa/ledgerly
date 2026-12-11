@@ -7,7 +7,8 @@ A warehouse is any place you keep stock: a store room, a shop, a van. Evenbooks 
 stock product in every warehouse, and **Inventory › Stock on hand** shows them all, with their total value. That total
 is always the balance of your Inventory account.
 
-The demo company keeps its stock in two warehouses, **Bole roastery** and **Hawassa shop**.
+Every company starts with one, **Main warehouse**, so there is always somewhere for stock to go. Rename it, or add
+your own. The demo company keeps its stock in two warehouses, **Bole roastery** and **Hawassa shop**.
 
 ## Before you start
 
@@ -26,6 +27,16 @@ The demo company keeps its stock in two warehouses, **Bole roastery** and **Hawa
 Each warehouse's name is unique in the company. The new warehouse is then offered on bills, invoices, orders, counts
 and adjustments.
 
+## The main warehouse
+
+One warehouse is marked **Main**. It is the one chosen first in **Goods leave from** and **Goods arrive in** on quotes,
+orders, invoices and bills, and the one a document with stock products takes when you choose none. So a quote or an
+order with stock products always names a warehouse, and its delivery note or goods received note always has somewhere
+to take the goods from or put them.
+
+To make another warehouse the main one, click **Change** under it, then **Make main**. The main warehouse cannot be
+archived: make another the main one first.
+
 ![The Warehouses tab with Bole roastery and Hawassa shop](shot:inventory-warehouses)
 
 ## Rename or archive a warehouse
@@ -37,6 +48,8 @@ and adjustments.
 
 An archived warehouse shows *archived* beside its name. It is no longer offered on new documents, counts, adjustments
 or moves into it. To use it again, click **Change** and **Restore**.
+
+The main warehouse, and the only warehouse still in use, cannot be archived.
 
 A warehouse that still holds stock cannot be archived: move its stock to another warehouse first (see
 [Move stock between warehouses](#move-stock-between-warehouses)), or sell or adjust it to zero. Evenbooks says how many

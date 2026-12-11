@@ -7,9 +7,11 @@ import type { QuoteDetail } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { convertQuote, deliverGoods, emailQuote, quoteStep } from "./actions";
 import { ShareWhatsApp } from "@/components/ShareWhatsApp";
+import { GoodsWarehouse } from "@/components/GoodsWarehouse";
+import type { WarehouseChoice } from "@/lib/warehouses";
 
 /** What can be done with this quote or sales order now, for this role. The API checks again on every call. */
-export function QuoteActions({ doc }: { doc: QuoteDetail }) {
+export function QuoteActions({ doc, warehouses = [] }: { doc: QuoteDetail; warehouses?: WarehouseChoice[] }) {
   const [state, action, pending] = useActionState(quoteStep, undefined);
   const [mailed, mail, mailing] = useActionState(emailQuote, undefined);
   const [converted, convert, converting] = useActionState(convertQuote, undefined);
@@ -58,6 +60,7 @@ export function QuoteActions({ doc }: { doc: QuoteDetail }) {
               <input className="field" id="delivered-ref" name="reference" maxLength={100} />
             </div>
           </div>
+          <GoodsWarehouse id="delivered-from" label="Goods leave from" warehouses={warehouses} orders={doc.warehouse} />
           <fieldset className="mt-2">
             <legend className="sr-only">Quantities leaving</legend>
             {leaving.map((l) => (
