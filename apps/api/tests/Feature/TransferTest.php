@@ -128,6 +128,7 @@ final class TransferTest extends TestCase
         $this->assertSame(['transfer', $edited['id'], 'It went to the petty cash box, 350'], [$record->subject_type, (string) $record->subject_id, $record->reason]);
         [$before, $after] = [json_decode((string) $record->before, true), json_decode((string) $record->after, true)];
         $this->assertSame([$t->old, $t->mirror, $t->new], [$after['replaced_entry_id'], $after['mirror_entry_id'], $after['entry_id']]);
+        $this->assertSame(1, $after['version_saved']);
         $this->assertSame(['300.00', '350.00', '2026-11-12', '2026-11-13', 'TRF-1', 'TRF-1'], [$before['amount'], $after['amount'], $before['date'], $after['date'], $before['number'], $after['number']]);
 
         // Its history: made, then edited; the version before as it stood. An earlier version is opened and changes nothing.

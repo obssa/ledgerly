@@ -235,7 +235,7 @@ describe("an entry's journal number", () => {
       ["refund", "/refunds/x1"], ["deposit", "/banking/deposits/x1"], ["expense_claim", "/expense-claims/x1"], ["goods_receipt", "/goods-received/x1"],
       ["delivery_note", "/delivery-notes/x1"], ["asset_disposal", "/fixed-assets/x1"], ["asset_revaluation", "/fixed-assets/x1"],
       ["asset_impairment", "/fixed-assets/x1"], ["lease", "/leases/x1"], ["lease_payment", "/leases/x1"], ["tax_settlement", "/tax/returns/x1"],
-      ["closing", "/close/years/x1"],
+      ["closing", "/close/years/x1"], ["transfer", "/banking/transfers/x1"],
     ];
     for (const [type, href] of pages) {
       expect(sourceHref({ type, id: "x1" }), type).toBe(href);
@@ -245,7 +245,7 @@ describe("an entry's journal number", () => {
       expect(sourceHref({ type, id: null }), type).toBeNull();
     }
     // Kinds with no page of their own open their journal entry, with or without an id; nothing when there is no entry.
-    for (const type of ["manual", "reversal", "opening", "transfer", "depreciation", "stock_adjustment", "cash_count", "payment_allocation", "bank_transaction", "revaluation", "anything_new"]) {
+    for (const type of ["manual", "reversal", "opening", "depreciation", "stock_adjustment", "cash_count", "payment_allocation", "bank_transaction", "revaluation", "anything_new"]) {
       expect(sourceHref({ type, id: null }, "e 1"), type).toBe("/journal/e%201");
       expect(sourceHref({ type, id: "x1" }, "e1"), type).toBe("/journal/e1");
       expect(sourceHref({ type, id: "x1" }), type).toBeNull();

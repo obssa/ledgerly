@@ -863,6 +863,25 @@ export async function getBankDepositOptions(depositId?: string) {
   return withApi((ctx) => ledgerly.bankDepositOptions(depositId, ctx));
 }
 
+/** Transfers between accounts (148), newest first, 50 a page; null in the demo. */
+export async function getTransfers(q: { from?: string; to?: string; account_id?: string; status?: string; search?: string; page?: string }) {
+  await connection();
+  if (isDemoMode()) return null;
+  return withApi((ctx) => ledgerly.transfers(q, ctx));
+}
+
+/** One transfer (a version of it), or null when it is not one of this company's. */
+export async function getTransfer(id: string) {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    return await withApi((ctx) => ledgerly.transfer(id, ctx));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 export async function getBankDeposit(id: string) {
   await connection();
   if (isDemoMode()) return null;
@@ -1459,7 +1478,7 @@ export const HISTORY_PATHS = {
   invoice: "invoices", bill: "bills", quote: "quotes", sales_order: "sales-orders", purchase_order: "purchase-orders",
   sales_receipt: "sales-receipts", expense: "expenses", expense_claim: "expense-claims", payment: "payments-received",
   payment_made: "payments-made", refund: "refunds", journal_entry: "journal-entries", delivery_note: "delivery-notes",
-  goods_receipt: "goods-receipts",
+  goods_receipt: "goods-receipts", transfer: "banking/transfers",
 } as const;
 export type HistoryKind = keyof typeof HISTORY_PATHS;
 

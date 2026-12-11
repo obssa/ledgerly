@@ -76,6 +76,28 @@ describe("document history", () => {
   });
 });
 
+describe("a transfer's history (148)", () => {
+  it("shows what an edit changed with the transfer's own names, and nothing for the record of its second entry", () => {
+    const before = { number: "TRF-7", version: 1, date: "2026-11-12", from_account: "1100 CBE current", to_account: "1000 Cash on hand", amount: "300.00", currency: "ETB",
+      amount_received: "300.00", received_currency: "ETB", fx_rate: null, fx_rate_to: null, fee: "5.00", memo: "Float for the till" };
+    const after = { ...before, version: 2, date: "2026-11-13", to_account: "1010 Petty cash", amount: "350.00", amount_received: "350.00", fee: "0.00", memo: null,
+      version_saved: 1, journal_entry: 41, replaced_entry_id: "e1", mirror_entry_id: "e2", entry_id: "e3" };
+    expect([actionLabel("money_transferred"), actionLabel("transfer_edited"), actionLabel("transfer_voided")]).toEqual(["Transfer made", "Edited", "Voided"]);
+    expect(changesOf(row("transfer_edited", JSON.stringify(before), JSON.stringify(after)))).toEqual([
+      { kind: "field", label: "Date", from: "2026-11-12", to: "2026-11-13" },
+      { kind: "field", label: "To", from: "1000 Cash on hand", to: "1010 Petty cash" },
+      { kind: "field", label: "Amount sent", from: "300.00", to: "350.00" },
+      { kind: "field", label: "Amount received", from: "300.00", to: "350.00" },
+      { kind: "field", label: "Fee", from: "5.00", to: "0.00" },
+      { kind: "field", label: "Memo", from: "Float for the till", to: "—" },
+    ]);
+    // Between two foreign currencies the second entry has a record of its own: the entries it names, and no fields.
+    expect(changesOf(row("transfer_edited", JSON.stringify({ number: "TRF-7", leg: "in" }),
+      JSON.stringify({ number: "TRF-7", leg: "in", journal_entry: 42, replaced_entry_id: "e4", mirror_entry_id: "e5", entry_id: "e6" })))).toEqual([]);
+    expect(changesOf(row("money_transferred", null, JSON.stringify({ to: "Cash on hand", amount: "300", transfer: "TRF-7" })))).toEqual([]);
+  });
+});
+
 describe("a journal's history (130)", () => {
   it("shows an edit's fields and lines, before and after, with the journal's own names", () => {
     const before = { reference: "JE-7", date: "2026-11-10", memo: "Accrued rent", currency: "ETB", fx_rate: "1.000000", entry: 41,
