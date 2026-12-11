@@ -87,8 +87,8 @@ final class PaymentEditTest extends TestCase
         $this->assertNotSame($shown['lock_version'], $edited['lock_version']);
 
         // The invoices are as if the payment had been entered this way.
-        $this->assertSame([bcsub($dueA, '100.00', 2), 'part_paid'], [$this->due($a), $this->status($a)]);
-        $this->assertSame(['0.00', 'paid'], [$this->due($b), $this->status($b)]);
+        $this->assertSame([bcsub($dueA, '100.00', 2), 'part_paid'], [$this->due($a), $this->statusOf($a)]);
+        $this->assertSame(['0.00', 'paid'], [$this->due($b), $this->statusOf($b)]);
 
         // The entry that stands: 500.00 into the bank on the new date, off the customer's account.
         $this->assertSame('500.00', (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $new, 'account_id' => $bank])->value('debit'));
@@ -148,8 +148,8 @@ final class PaymentEditTest extends TestCase
             'payment_date' => '2026-11-13', 'account_id' => $bank, 'method' => 'bank_transfer', 'reference' => 'RC-2', 'amount' => '500',
             'allocations' => [['invoice_id' => $a, 'amount' => '500']], 'lock_version' => $edited['lock_version'], 'reason' => 'It was all for the first invoice',
         ]), $this->h)->assertOk()->assertJsonPath('unallocated', '0.00')->assertJsonCount(1, 'allocations')->json();
-        $this->assertSame([bcsub($dueA, '500.00', 2), 'part_paid'], [$this->due($a), $this->status($a)]);
-        $this->assertSame(['400.00', 'posted'], [$this->due($b), $this->status($b)]);
+        $this->assertSame([bcsub($dueA, '500.00', 2), 'part_paid'], [$this->due($a), $this->statusOf($a)]);
+        $this->assertSame(['400.00', 'posted'], [$this->due($b), $this->statusOf($b)]);
         $again = $this->trio($new, (string) $moved['journal_entry_id']);
         $this->assertSame($t->number, $again->number);
         $this->assertSame($checkBefore['difference'], $this->check('receivable')['difference']);
@@ -326,7 +326,7 @@ final class PaymentEditTest extends TestCase
             'allocations' => [['bill_id' => $b, 'amount' => '300']], 'lock_version' => $shown['lock_version'], 'reason' => 'It paid the other bill']), $this->h)
             ->assertOk()->assertJsonPath('amount', '350.00')->assertJsonPath('unallocated', '50.00')->assertJsonPath('reference', 'TT-2')->assertJsonCount(1, 'allocations')->json();
         $t = $this->trio((string) $first['journal_entry_id'], (string) $edited['journal_entry_id']);
-        $this->assertSame([$dueA, '0.00', 'paid'], [$this->due($a), $this->due($b), $this->status($b)]);
+        $this->assertSame([$dueA, '0.00', 'paid'], [$this->due($a), $this->due($b), $this->statusOf($b)]);
         $this->assertSame(bcsub($bankBefore, '350.00', 2), $this->net($bank));
         $this->assertSame(bcadd($payableBefore, '350.00', 2), $this->net($payable));
         $this->assertSame($checkBefore['difference'], $this->check('payable')['difference']);
@@ -563,7 +563,7 @@ final class PaymentEditTest extends TestCase
         return (string) $this->owner()->table('documents')->where('id', $documentId)->value('amount_due');
     }
 
-    private function status(string $documentId): string
+    private function statusOf(string $documentId): string
     {
         return (string) $this->owner()->table('documents')->where('id', $documentId)->value('status');
     }
