@@ -269,6 +269,8 @@ final class QuoteController extends Controller
             ...$document->toArray(),
             'salesperson' => $document->salesperson_id ? DB::table('users')->where('id', $document->salesperson_id)->first(['id', 'name']) : null,
             'source' => $source?->only(['id', 'type', 'number']),
+            // 151: where its stock lines leave from or arrive in, by name; the forms that move them start from it.
+            'warehouse' => $document->warehouse_id ? \App\Domain\Inventory\Models\Warehouse::query()->find($document->warehouse_id)?->only(['id', 'name', 'is_active']) : null,
             'made' => $made?->only(['id', 'type', 'number', 'status']),
             'versions' => DocumentVersion::query()->where('document_id', $document->getKey())->count(),
             // 067: each order line's ordered, delivered and remaining quantities (by line id), and the invoices made.

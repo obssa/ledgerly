@@ -3,6 +3,7 @@ import { customerOption, purchaseItemOption, saleItemOption, supplierOption, typ
 import { ancestorsOf, ancestorsOfLists, type AccountLine } from "./accountTree";
 import type { DocumentHistory } from "./history";
 import { cache } from "react";
+import { warehouseChoices } from "./warehouses";
 import type { DimChoice, Dims } from "./dims";
 import { parse, toBase, toString } from "./decimal";
 import { redirect } from "next/navigation";
@@ -589,7 +590,7 @@ export interface InvoiceOptions {
   moneyAccounts?: (AccountLine & { currency: string | null })[];
   /** Items to pick on a line, and the warehouses stock lines use. */
   items?: { id: string; name: string; type: string; unit: string; price: string | null; account_id: string | null; sku?: string | null; units?: { id: string; name: string; factor: string; barcode?: string | null }[]; tracking?: string; barcode?: string | null }[];
-  warehouses?: { id: string; name: string }[];
+  warehouses?: { id: string; name: string; main?: boolean }[];
   /** Active projects a line can be tagged with (job costing). */
   projects?: { id: string; code: string; name: string }[];
   /** The company's active members, for the salesperson on an invoice. */
@@ -664,7 +665,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       manualNumbers: numbering.data.find((n) => n.doc_type === numberedAs)?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(saleItemOption),
-      warehouses: warehouses.data.filter((w) => w.is_active).map((w) => ({ id: w.id, name: w.name })),
+      warehouses: warehouseChoices(warehouses.data),
       ...(await activeDimensions(ctx)),
       demo: false,
     };
@@ -706,7 +707,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       manualNumbers: numbering.data.find((n) => n.doc_type === "bill")?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(purchaseItemOption),
-      warehouses: warehouses.data.filter((w) => w.is_active).map((w) => ({ id: w.id, name: w.name })),
+      warehouses: warehouseChoices(warehouses.data),
       ...(await activeDimensions(ctx)),
       demo: false,
     };

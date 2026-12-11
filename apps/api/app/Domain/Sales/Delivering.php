@@ -7,7 +7,6 @@ namespace App\Domain\Sales;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Inventory\DocumentStock;
 use App\Domain\Inventory\Models\Item;
-use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
@@ -40,6 +39,7 @@ final class Delivering
         private readonly PostingService $posting,
         private readonly AuditLogger $audit,
         private readonly DeliveredGoods $delivered,
+        private readonly \App\Domain\Inventory\DocumentWarehouse $warehouses,
     ) {
     }
 
@@ -62,7 +62,7 @@ final class Delivering
             if ($date < $order->issue_date->format('Y-m-d') || $date > $this->current->today()) {
                 throw ValidationException::withMessages(['delivered_on' => ["Dated from the order's date ({$order->issue_date->format('Y-m-d')}) to today."]]);
             }
-            $warehouse = Warehouse::query()->where('is_active', true)->find($warehouseId ?? $order->warehouse_id);
+            $warehouse = $this->warehouses->forMove($warehouseId, $order->warehouse_id);   // 151: the note's, the order's, the main one
             if ($warehouse === null) {
                 throw ValidationException::withMessages(['warehouse_id' => ['Choose the warehouse the goods leave from.']]);
             }

@@ -16,12 +16,12 @@ class Warehouse extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['name', 'is_active'];
+    protected $fillable = ['name', 'is_active', 'is_default'];
 
     protected $hidden = ['company_id'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'is_default' => 'boolean'];
     }
 }

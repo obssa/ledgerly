@@ -171,15 +171,18 @@ export function NewWarehouse() {
  * A warehouse in the Warehouses tab: renamed, or archived and restored, by whoever may change items. One still holding
  * stock is not archived (the API refuses too): its stock is moved out first.
  */
-export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { id: string; name: string; is_active: boolean }; holdsStock: boolean; manage: boolean }) {
+export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { id: string; name: string; is_active: boolean; is_default?: boolean }; holdsStock: boolean; manage: boolean }) {
   const [renamed, rename, renaming] = useActionState(changeWarehouse, undefined);
   const [toggled, toggle, toggling] = useActionState(changeWarehouse, undefined);
-  const blocked = warehouse.is_active && holdsStock;
+  const [marked, mark, marking] = useActionState(changeWarehouse, undefined);
+  const main = Boolean(warehouse.is_default);   // 151: the one a document with stock goods takes when none is chosen
+  const blocked = warehouse.is_active && (holdsStock || main);
   return (
     <li className="border-t border-line py-1.5">
-      <Message state={renamed ?? toggled} />
+      <Message state={renamed ?? toggled ?? marked} />
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span>{warehouse.name}</span>
+        {main && <span className="rounded-full bg-good-tint px-2 py-0.5 text-[12px] font-semibold text-good">Main</span>}
         {!warehouse.is_active && <span className="text-muted">archived</span>}
       </div>
       {manage && (
@@ -196,9 +199,18 @@ export function WarehouseRow({ warehouse, holdsStock, manage }: { warehouse: { i
               <input type="hidden" name="is_active" value={warehouse.is_active ? "false" : "true"} />
               <button type="submit" className="btn" disabled={toggling || blocked}>{warehouse.is_active ? "Archive" : "Restore"}</button>
               <span className="text-[12px] text-muted">
-                {blocked ? "It still holds stock: move it to another warehouse first." : warehouse.is_active ? "An archived warehouse takes no new stock. Its history is kept." : ""}
+                {main ? "The main warehouse is not archived: make another the main one first."
+                  : blocked ? "It still holds stock: move it to another warehouse first." : warehouse.is_active ? "An archived warehouse takes no new stock. Its history is kept." : ""}
               </span>
             </ActionForm>
+            {warehouse.is_active && !main && (
+              <ActionForm action={mark} state={marked} pending={marking} className="flex flex-wrap items-center gap-2" draft={false}>
+                <input type="hidden" name="id" value={warehouse.id} />
+                <input type="hidden" name="is_default" value="true" />
+                <button type="submit" className="btn" disabled={marking}>{marking ? "Saving…" : "Make main"}</button>
+                <span className="text-[12px] text-muted">The main warehouse is the one chosen first on quotes, orders, invoices and bills.</span>
+              </ActionForm>
+            )}
           </div>
         </details>
       )}
