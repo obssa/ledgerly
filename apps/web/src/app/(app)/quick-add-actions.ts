@@ -8,6 +8,7 @@ import { NEW_ACCOUNT_CHOICES, nextAccountCode, type NewAccountChoice } from "@/l
 import { dimensionCode, type DimensionKind, type DimensionOption } from "@/lib/dimensions";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { customerOption, purchaseItemOption, saleItemOption, supplierOption, type AccountOption, type ContactOption, type ItemOption } from "@/lib/options";
+import { openingStock } from "@/lib/openingStock";
 import { getSession } from "@/lib/session";
 import { supplierBody } from "@/lib/suppliers";
 
@@ -68,6 +69,8 @@ export async function quickAddItem(side: "sale" | "purchase", form: FormData): P
     body.purchase_price = price || null;
     if (account) body.expense_account_id = account;
   }
+  const opening = side === "sale" ? openingStock(type, undefined, (name) => text(form, name)) : undefined;
+  if (opening) body.opening = opening;
   try {
     const item = await ledgerly.createItem(body, ctx);
     return { added: side === "sale" ? saleItemOption(item) : purchaseItemOption(item) };
