@@ -7,7 +7,7 @@ import { inflateRawSync } from "node:zlib";
  * central directory, the first worksheet, the shared strings and the cell styles are opened; every part is size-capped
  * before and after inflating (no zip bomb), XML entities are the five named ones and numeric references only (no
  * external entities exist in this reader), and formulas are never run: a formula cell gives the value Excel saved.
- * Date cells (by their number format) come out as YYYY-MM-DD; other numbers as Excel saved them.
+ * Date cells (by their number format) come out as YYYY-MM-DD; other numbers as Excel shows them (cellNumber).
  */
 
 const MAX_FILE = 5 * 1024 * 1024;
@@ -97,6 +97,19 @@ export function serialDate(serial: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/**
+ * A number cell as Excel shows it. Excel keeps 15 digits but saves the binary number behind them with 17, so an amount
+ * of 516531693.48 is stored as 516531693.48000002, which no importer takes for an amount with 2 decimals; large and
+ * small numbers are stored with an exponent. A whole number written out in full is left exactly as it is.
+ */
+export function cellNumber(stored: string): string {
+  if (!/^-?\d+(\.\d+)?(E[+-]?\d+)?$/i.test(stored) || /^-?\d+$/.test(stored)) return stored;
+  const n = Number(Number(stored).toPrecision(15));
+  const plain = String(n);
+  if (!plain.includes("e")) return plain;
+  return Math.abs(n) >= 1 ? BigInt(n).toString() : n.toFixed(20).replace(/0+$/, "");
+}
+
 const columnIndex = (ref: string) => [...(/^[A-Z]+/.exec(ref)?.[0] ?? "A")].reduce((n, c) => n * 26 + (c.charCodeAt(0) - 64), 0) - 1;
 
 /** The first worksheet as rows of text (empty cells as ""), at most 5,000 rows of 50 columns. */
@@ -128,7 +141,7 @@ export function readXlsx(data: Uint8Array): string[][] {
       if (type === "s") value = shared[Number(v)] ?? "";
       else if (type === "inlineStr") value = texts(body);
       else if (type === "b") value = v === "1" ? "TRUE" : "FALSE";
-      else if (v !== undefined) value = type === "n" && dates.has(style) && /^-?\d+(\.\d+)?$/.test(v) ? serialDate(Number(v)) : decode(v);
+      else if (v !== undefined) value = type === "n" && dates.has(style) && /^-?\d+(\.\d+)?$/.test(v) ? serialDate(Number(v)) : type === "n" ? cellNumber(v) : decode(v);
       while (row.length < at) row.push("");
       row[at] = value;
     }

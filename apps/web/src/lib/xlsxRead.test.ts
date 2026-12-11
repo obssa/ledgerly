@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const { toXlsx } = await import("./xlsx");
-const { readXlsx, rowsToCsv, serialDate, spreadsheetFrom, XlsxError } = await import("./xlsxRead");
+const { cellNumber, readXlsx, rowsToCsv, serialDate, spreadsheetFrom, XlsxError } = await import("./xlsxRead");
 
 describe("reading a workbook", () => {
   it("reads back the first sheet a workbook was written with, text and numbers", () => {
@@ -17,6 +17,18 @@ describe("reading a workbook", () => {
   it("gives an Excel date serial as a date", () => {
     expect(serialDate(46338)).toBe("2026-11-12");
     expect(serialDate(1)).toBe("1899-12-31");
+  });
+
+  it("gives an amount as Excel shows it, not the binary number it saves", () => {
+    // As Excel saved them in a trial balance exported from another system: refused before as amounts with over 2 decimals.
+    expect(["516531693.48000002", "442508759.50999999", "96913846.079999998", "12629579.189999999", "1596208707.2300003"].map(cellNumber))
+      .toEqual(["516531693.48", "442508759.51", "96913846.08", "12629579.19", "1596208707.23"]);
+    expect(["763808.91", "-41527.5", "0.1", "-0.30000000000000004", "134.523333"].map(cellNumber)).toEqual(["763808.91", "-41527.5", "0.1", "-0.3", "134.523333"]);
+  });
+
+  it("writes out an exponent, and leaves whole numbers and text alone", () => {
+    expect(["1.0001234567890001E+15", "1E+21", "1.0000000000000001E-2", "1E-7"].map(cellNumber)).toEqual(["1000123456789000", "1000000000000000000000", "0.01", "0.0000001"]);
+    expect(["1100", "0", "-5000", "1000123456789012", "0012345678", "#N/A", ""].map(cellNumber)).toEqual(["1100", "0", "-5000", "1000123456789012", "0012345678", "#N/A", ""]);
   });
 
   it("refuses what is not a workbook, or too large to read", () => {

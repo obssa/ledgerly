@@ -19,7 +19,8 @@ Reconcile every bank account, mobile money wallet and cash account, usually once
 
 ## Start a reconciliation
 
-1. Go to **Banking › Bank and cash** and open the account.
+1. Go to **Banking › Bank and cash** and open the account. Or go to **Banking › Reconciliations**, click **Start a
+   reconciliation** and choose the account: that opens the same page.
 2. Click the **Reconcile** tab. It says whether the account is **Reconciled through** a date or **Not reconciled yet**.
 3. Under **Reconcile a statement**, set **Statement ends on**: the statement's last date.
 4. Type the **Ending balance on the statement**, exactly as printed.
@@ -61,7 +62,8 @@ discard it** and click **Discard**. Nothing in your books changes.
 ## The reconciliation report
 
 When you finish, the report is saved with the reconciliation and Evenbooks says "Reconciled to" the date, "The account
-is locked through that date." Open any reconciliation from the **History** on the **Reconcile** tab to see its report:
+is locked through that date." Open any reconciliation to see its report (see
+[Find a reconciliation report](#find-a-reconciliation-report)):
 
 | Figure | What it is |
 | --- | --- |
@@ -71,12 +73,53 @@ is locked through that date." Open any reconciliation from the **History** on th
 | **Not yet on the statement** | Entries in your books not yet at the bank. |
 | **Balance in the books** | The account's balance in Evenbooks on the statement date. |
 
-Below it are the lists **Cleared** and **In the books, not yet on the statement**. Keep the report for your auditor.
+The report also says who completed the reconciliation and when. Below it are the lists **Cleared** and **In the
+books, not yet on the statement**. Keep the report for your auditor.
 
 ![A completed reconciliation report with what cleared and what is outstanding](shot:banking-reconciliation-report)
 
 The **History** shows each reconciliation's **Statement ends** date, **Status** (**In progress**, **Reconciled** or
 **Undone**), **Opening** and **Ending** balance, and the reason for any undo.
+
+### Open the transaction behind a line
+
+In the report and in the workspace, click a line's number in the **No.** column to open the transaction it came from:
+the payment, the expense, the deposit, the invoice. A line with no number of its own opens its journal entry from the
+**Type** column. Use your browser's back button to return to the report.
+
+## Find a reconciliation report
+
+Every reconciliation of every account is in one list:
+
+1. Go to **Banking › Reconciliations**.
+2. To narrow the list, choose an **Account**, a **Status**, or a period in **Statement ends**, and click **Show**.
+3. Click the date in **Statement ends** to open that reconciliation's report. One that is **In progress** opens its
+   workspace instead. Click the account's name to open that account's **Reconcile** tab.
+
+The list shows the **Account**, the **Statement ends** date, the **Status**, the **Opening** and **Ending** balance,
+what was **Not yet on the statement**, and who completed it and when. The newest statement is first.
+
+You can reach the same list from other places:
+
+- **Search**: press <kbd>Ctrl</kbd> <kbd>K</kbd> and type "reconciliation".
+- **Reports**: on any report click **All reports**, then **Show**, and under **Banking** click **Reconciliation
+  reports**.
+- **Banking › Bank and cash**: click **Reconciliations** at the top. In the **Reconciled** column, **Reconciled
+  through** opens that account's latest report.
+- An account's **Reconcile** tab: click **All reconciliation reports**.
+- **Overview**: the **Reconcile** shortcut.
+
+## Print or download a report
+
+Open the report, then at the top:
+
+- **Print or save as PDF** opens your browser's print window. The page prints with your company's name, the account
+  and the statement date at the top, and without the menu or the undo form.
+- **Download CSV** or **Download Excel** gives a file with the summary, then the **Cleared** lines and the lines **In
+  the books, not yet on the statement**, each with its total.
+
+The list at **Banking › Reconciliations** has the same three buttons: the file holds the reconciliations you
+filtered to, one per row. Each print and download is recorded in the audit log.
 
 ## What happens in your books
 
@@ -92,7 +135,7 @@ reconciliation. That protects the figures you have agreed with the bank.
 
 ## Undo a reconciliation
 
-1. Open the latest completed reconciliation from the **History**.
+1. Open the latest completed reconciliation from the **History**, or from **Banking › Reconciliations**.
 2. Under **Undo this reconciliation**, type **Why undo it**, for example "The bank sent a corrected statement".
 3. Click **Undo reconciliation**.
 

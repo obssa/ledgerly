@@ -6,6 +6,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getReconciliations, getCompanyToday } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { StartReconciliation } from "../../ReconcileForms";
+import { RECONCILIATIONS } from "@/lib/reconciliations";
 
 export const metadata = { title: "Reconcile" };
 
@@ -26,6 +27,7 @@ export default async function ReconcilePage({ params }: PageProps<"/banking/[id]
         crumbs={[<Link key="up" href={`/banking/${encodeURIComponent(id)}`} className="hover:underline">
           <span className="num">{account.code}</span> {account.name}</Link>, "Reconcile"]}
         title="Reconcile"
+        actions={<Link href={RECONCILIATIONS} className="btn">All reconciliation reports</Link>}
       />
       <AccountTabs id={id} current="reconcile" kind={account.kind} />
       <p className="mb-4 text-[14px] text-muted">

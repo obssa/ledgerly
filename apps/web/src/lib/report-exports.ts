@@ -1,6 +1,6 @@
 import "server-only";
 import { TX_REPORTS, column, pickColumns, pickSort, sortRows, statusLabel, totals, typeLabel, type TxColumn, type TxRow } from "./transactionColumns";
-import { ledgerly } from "./api";
+import { ApiError, ledgerly } from "./api";
 import { entryLabel } from "./journal";
 import { DISPLAY_BY, columnsRequest, percentOf, pickBasis, pickDisplayBy } from "./pnlColumns";
 import type { Calendar } from "./periods";
@@ -19,6 +19,7 @@ import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
 import { sheetForeign, trialForeign } from "./moneyPair";
+import { isReconciliationStatus, reconciliationListRows, reconciliationReportRows } from "./reconciliations";
 
 /** The Filter as the page had it: a class and a location (the export route checks each is an id). */
 const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.class_id ? { class_id: p.class_id } : {}), ...(p.location_id ? { location_id: p.location_id } : {}) });
@@ -34,14 +35,19 @@ type Params = { cq?: Record<string, string>; periodCtx?: PeriodContext; from?: s
   cols?: string; sort?: string; dir?: string; status?: string; view?: string; interval?: string; periods?: string; source?: string; by?: string; pct?: string; calendar?: Calendar; dateFormat?: string; compare?: string; basis?: string; open?: string; method?: string; weeks?: string; contact_id?: string;
   budget_id?: string; dimension_id?: string; from_period?: string; to_period?: string; months?: string;
   /** The trial balance: account codes hidden, folded parents; the general ledger: with sub-accounts. */
-  codes?: string; collapse?: string; subs?: string };
+  codes?: string; collapse?: string; subs?: string;
+  /** One reconciliation report (the API loads it through the company). */
+  reconciliation_id?: string };
 /** A report's rows; a heading or period line when the report names them itself (a statement's customer, a forecast's weeks). */
-export type Export = { title: string; rows: Cell[][]; heading?: string; period?: string };
+export type Export = { title: string; rows: Cell[][]; heading?: string; period?: string;
+  /** The currency of the figures when it is not the company's (a foreign bank account); null when the rows mix currencies. */
+  currency?: string | null };
 
 export const EXPORTABLE = ["profit-and-loss", "balance-sheet", "trial-balance", "general-ledger", "cash-flow", "changes-in-equity",
   "profit-by-dimension", "sales", "purchases", "ar-ageing", "ap-ageing", "audit-log", "stock-movement", "stock-ageing", "custom",
   "transaction-list", "invoice-list", "open-invoices", "bill-list", "unpaid-bills", "payments-received", "payments-made", "journal",
-  "cash-forecast", "inventory-valuation", "customer-statement", "supplier-statement", "realized-gains", "unrealized-gains", "budget-vs-actuals"] as const;
+  "cash-forecast", "inventory-valuation", "customer-statement", "supplier-statement", "realized-gains", "unrealized-gains", "budget-vs-actuals",
+  "reconciliation", "reconciliations"] as const;
 export type ExportableReport = (typeof EXPORTABLE)[number];
 
 type Ageing = Awaited<ReturnType<typeof ledgerly.arAgeing>>;
@@ -275,6 +281,25 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       return { title: `${report}-by-${r.group}`, rows: [[heading, "Quantity", "Documents", "Amount", "Tax", "Share %"],
         ...r.rows.map((x) => [x.label, x.quantity, x.documents, x.amount, x.tax, x.share]), ["Total", null, null, r.totals.amount, r.totals.tax, null]] };
     }
+    case "reconciliation": {
+      // One finished reconciliation: its summary, what cleared, and what is not yet on the statement.
+      if (!p.reconciliation_id) throw new ApiError(404, "A reconciliation report needs its reconciliation.");
+      const r = await ledgerly.reconciliation(p.reconciliation_id, ctx);
+      if (r.status === "draft") throw new ApiError(422, "This reconciliation is still in progress: it has no report yet.");
+      return { title: "reconciliation", rows: reconciliationReportRows(r), heading: `Reconciliation report: ${r.account.code} ${r.account.name}`,
+        period: `Statement to ${day(p, r.statement_date)}`, currency: r.account.currency };
+    }
+    case "reconciliations": {
+      // Every reconciliation the page's filters give (up to 10,000), page by page as the API gives them.
+      const all: Awaited<ReturnType<typeof ledgerly.allReconciliations>>["data"] = [];
+      for (let page = 1; page <= 200; page++) {
+        const list = await ledgerly.allReconciliations({ bank_account_id: p.account_id, status: isReconciliationStatus(p.status) ? p.status : undefined,
+          from: p.from, to: p.to, page: String(page) }, ctx);
+        all.push(...list.data);
+        if (!list.more) break;
+      }
+      return { title: "reconciliations", rows: reconciliationListRows(all), currency: null };   // each account in its own currency, named per row
+    }
     case "audit-log": {
       // Every row of the period (up to 50,000), page by page as the API gives them.
       const rows: Cell[][] = [["Id", "When", "Who", "Action", "Record", "Record id", "Before", "After", "Reason", "IP"]];
@@ -416,6 +441,8 @@ export function reportTitle(report: ExportableReport, o: { group?: string; kind?
     case "customer-statement": return "Customer statement";
     case "supplier-statement": return "Supplier statement";
     case "custom": return "Custom report";
+    case "reconciliation": return "Reconciliation report";
+    case "reconciliations": return "Reconciliation reports";
     case "transaction-list": case "invoice-list": case "open-invoices": case "bill-list": case "unpaid-bills": case "payments-received": case "payments-made":
       return TX_REPORTS[report].title;
   }

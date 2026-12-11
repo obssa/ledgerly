@@ -119,6 +119,100 @@ final class ReconciliationTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('statement_date');
     }
 
+    /** Tick every entry the fixtures' reconciliation offers and finish it at the balance in the books. */
+    private function finish(string $reconciliation, array $h, string $bank): string
+    {
+        $balance = $this->getJson("/api/v1/bank-accounts/{$bank}/register?from=2026-01-01&to=2026-11-08", $h)->assertOk()->json('closing');
+        $lines = collect($this->getJson("/api/v1/reconciliations/{$reconciliation}", $h)->assertOk()->json('lines'));
+        $this->putJson("/api/v1/reconciliations/{$reconciliation}", ['ending_balance' => $balance, 'cleared' => $lines->pluck('journal_line_id')->all()], $h)
+            ->assertOk()->assertJsonPath('difference', '0.00');
+        $this->postJson("/api/v1/reconciliations/{$reconciliation}/complete", [], $h)->assertOk()->assertJsonPath('status', 'completed');
+
+        return $balance;
+    }
+
+    public function test_every_accounts_reconciliations_are_listed_newest_first_and_filtered(): void
+    {
+        $r = $this->c['reconciliation'];
+        // In progress: listed with its account, no report totals yet, nobody has completed it.
+        $this->getJson('/api/v1/reconciliations', $this->h)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $r)->assertJsonPath('data.0.status', 'draft')->assertJsonPath('data.0.statement_date', '2026-11-08')
+            ->assertJsonPath('data.0.account.id', $this->c['bank'])->assertJsonPath('data.0.opening_balance', '0.00')->assertJsonPath('data.0.ending_balance', '1.00')
+            ->assertJsonPath('data.0.cleared_in', null)->assertJsonPath('data.0.outstanding_total', null)->assertJsonPath('data.0.completed_by', null)
+            ->assertJsonPath('page', 1)->assertJsonPath('more', false)->assertJsonPath('can.reconcile', true);
+        $bankRow = fn () => collect($this->getJson('/api/v1/bank-accounts', $this->h)->assertOk()->json('data'))->firstWhere('id', $this->c['bank']);
+        $this->assertNull($bankRow()['reconciled_through']);
+        $this->assertNull($bankRow()['last_reconciliation_id']);
+
+        // Finished: the totals of its saved report, as text with two decimals, and who completed it.
+        $balance = $this->finish($r, $this->h, $this->c['bank']);
+        $row = $this->getJson('/api/v1/reconciliations', $this->h)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status', 'completed')->assertJsonPath('data.0.ending_balance', $balance)->assertJsonPath('data.0.book_balance', $balance)
+            ->assertJsonPath('data.0.outstanding_total', '0.00')->assertJsonPath('data.0.completed_by', 'Abyssinia Coffee')
+            ->assertJsonPath('data.0.account.currency', 'ETB')->json('data.0');
+        $this->assertMatchesRegularExpression('/^\d+\.\d{2}$/', $row['cleared_in']);
+        $this->assertMatchesRegularExpression('/^\d+\.\d{2}$/', $row['cleared_out']);
+        $this->assertNotNull($row['completed_at']);
+        $this->assertArrayNotHasKey('report', $row);
+        $this->assertArrayNotHasKey('company_id', $row);
+        $this->assertSame('2026-11-08', $bankRow()['reconciled_through']);
+        $this->assertSame($r, $bankRow()['last_reconciliation_id']);
+
+        // Filters: status (a fixed list), account (the company's own), statement date.
+        $count = fn (string $query, int $n) => $this->getJson("/api/v1/reconciliations?{$query}", $this->h)->assertOk()->assertJsonCount($n, 'data');
+        $count('status=completed', 1);
+        $count('status=draft', 0);
+        $count('status=undone', 0);
+        $count("bank_account_id={$this->c['bank']}", 1);
+        $count("bank_account_id={$this->c['rent']}", 0);   // an account of the company that is never reconciled
+        $count('from=2026-11-08&to=2026-11-08', 1);
+        $count('from=2026-11-09', 0);
+        $count('to=2026-11-07', 0);
+        $this->getJson('/api/v1/reconciliations?page=2', $this->h)->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('page', 2)->assertJsonPath('more', false);
+        foreach (['status=anything', 'bank_account_id=1', "status=completed'--", 'from=08/11/2026', 'page=0'] as $bad) {
+            $this->getJson("/api/v1/reconciliations?{$bad}", $this->h)->assertUnprocessable();
+        }
+
+        // Undone: still listed, with the reason.
+        $this->postJson("/api/v1/reconciliations/{$r}/undo", ['reason' => 'Wrong statement'], $this->h)->assertOk();
+        $this->getJson('/api/v1/reconciliations?status=undone', $this->h)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.undo_reason', 'Wrong statement');
+        $this->assertNull($bankRow()['reconciled_through']);
+    }
+
+    public function test_the_list_is_one_companys_and_asks_for_banking_view(): void
+    {
+        $owner = $this->lastUser;
+        $this->finish($this->c['reconciliation'], $this->h, $this->c['bank']);
+        $other = $this->companyWithRecords('other@example.test', 'Other Trading');
+        $otherH = ['X-Company-Id' => $other['company']];
+        $this->finish($other['reconciliation'], $otherH, $other['bank']);
+
+        // Each company lists its own, and only its own.
+        $this->getJson('/api/v1/reconciliations', $otherH)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $other['reconciliation'])
+            ->assertJsonPath('data.0.account.id', $other['bank']);
+        $this->actingAs($owner, 'sanctum');
+        $mine = $this->getJson('/api/v1/reconciliations', $this->h)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $this->c['reconciliation']);
+        $this->assertStringNotContainsString($other['reconciliation'], (string) $mine->getContent());
+        $this->assertStringNotContainsString($other['bank'], (string) $mine->getContent());
+        // Another company's account as the filter is not found: no rows, not theirs and not everyone's.
+        $this->getJson("/api/v1/reconciliations?bank_account_id={$other['bank']}", $this->h)->assertNotFound();
+        // Another company's header is refused.
+        $this->getJson('/api/v1/reconciliations', $otherH)->assertForbidden();
+        $banks = $this->getJson('/api/v1/bank-accounts', $this->h)->assertOk();
+        $this->assertStringNotContainsString($other['reconciliation'], (string) $banks->getContent());
+
+        // A member whose role lacks banking.view is refused; a viewer reads the list and cannot reconcile.
+        $member = function (string $role, string $email) {
+            $user = $this->createUser(ucfirst($role), $email);
+            $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $user->getKey(), 'role' => $role]);
+            $this->actingAs($user, 'sanctum');
+        };
+        $member('sales', 'nobank@example.test');
+        $this->getJson('/api/v1/reconciliations', $this->h)->assertForbidden();
+        $member('viewer', 'viewer@example.test');
+        $this->getJson('/api/v1/reconciliations', $this->h)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('can.reconcile', false);
+    }
+
     public function test_viewers_read_reconciliations_and_cannot_reconcile(): void
     {
         $user = $this->createUser('Viewer', 'viewer@example.test');

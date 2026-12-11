@@ -1,7 +1,9 @@
 import Link from "@/components/Link";
-import { signOut, switchCompany } from "@/app/(auth)/actions";
+import { signOut } from "@/app/(auth)/actions";
 import { getShellContext } from "@/lib/data";
+import { companyInitials } from "@/lib/companySwitch";
 import { Icon } from "./Icon";
+import { SwitchCompanyRow, SwitchedNotice } from "./SwitchCompany";
 import { InstallMenuItem } from "@/components/InstallApp";
 
 /** Server parts of the app shell; the layout renders each inside <Suspense>. */
@@ -11,6 +13,12 @@ import { InstallMenuItem } from "@/components/InstallApp";
 export async function PrintedCompany() {
   const { companyName } = await getShellContext();
   return <p className="printed-company hidden text-[13px] font-bold print:block">{companyName}</p>;
+}
+
+/** After a switch: "Now working in …", once. In the layout, not the switcher, which is on the page twice. */
+export async function SwitchedCompany() {
+  const { companyId, companyName } = await getShellContext();
+  return <SwitchedNotice companyId={companyId ?? ""} companyName={companyName} />;
 }
 
 /**
@@ -23,6 +31,7 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
   const archived = companies.filter((c) => c.id !== companyId && c.archived);
   const bar = variant === "bar";
   const row = bar ? "hover:bg-canvas" : "hover:bg-side";
+  const label = `px-2 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.08em] ${bar ? "text-faint" : "text-side-label"}`;
   const quiet = bar ? "text-muted" : "text-[#a9bdb7]";
   const rule = bar ? "border-line-soft" : "border-[#23493f]";
 
@@ -34,7 +43,7 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
           : "flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden"}
       >
         <span className="flex min-w-0 items-center gap-2.5">
-          <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-lg text-[12px] font-extrabold text-mint ${bar ? "bg-side" : "bg-[#1d4a40]"}`}>{initials(companyName)}</span>
+          <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded-lg text-[12px] font-extrabold text-mint ${bar ? "bg-side" : "bg-[#1d4a40]"}`}>{companyInitials(companyName)}</span>
           <span className="min-w-0">
             <span className="block truncate text-[13.5px] font-bold">{companyName}</span>
             <span className={`mt-0.5 block truncate text-[11.5px] ${quiet}`}>{companyNote}</span>
@@ -49,25 +58,23 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
         ? "absolute left-0 top-[calc(100%+6px)] z-40 w-72 rounded-2xl border border-line bg-surface p-2 shadow-[0_16px_48px_rgba(12,36,32,0.18)] motion-safe:animate-[pop-in_140ms_ease-out]"
         : "border-t border-[#23493f] px-1.5 py-1.5"}
       >
-        {bar && <p className="px-2 pb-1 pt-1 text-[11px] font-bold uppercase tracking-[0.08em] text-faint">{others.length > 0 ? "Switch to" : "Companies"}</p>}
-        {others.map((c) => (
-          <form key={c.id} action={switchCompany}>
-            <input type="hidden" name="company_id" value={c.id} />
-            <button type="submit" className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${row}`}>{c.name}</button>
-          </form>
-        ))}
+        {/* The company on the page, ticked: the list reads as "here, and where else", and a switch is seen to land. */}
+        <p className={label}>Working in</p>
+        <div aria-current="true" className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm ${bar ? "bg-canvas" : "bg-[#17382f]"}`}>
+          <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-md text-[11px] font-extrabold text-mint ${bar ? "bg-side" : "bg-[#1d4a40]"}`}>{companyInitials(companyName)}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold">{companyName}</span>
+          <svg aria-hidden="true" viewBox="0 0 16 16" className={`size-4 shrink-0 ${bar ? "text-brand" : "text-mint"}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+          <span className="sr-only">Current company</span>
+        </div>
+        {others.length > 0 && <p className={`mt-1 ${label}`}>Switch to</p>}
+        {others.map((c) => <SwitchCompanyRow key={c.id} id={c.id} name={c.name} tone={variant} />)}
         {bar && others.length === 0 && <p className="px-2 py-1.5 text-sm text-muted">This is your only company.</p>}
         {archived.length > 0 && (
           <details className={`mt-1 border-t ${rule} pt-1`}>
             <summary className={`cursor-pointer list-none rounded-md px-2 py-1.5 text-xs font-semibold ${quiet} ${row} [&::-webkit-details-marker]:hidden`}>
               Archived ({archived.length})
             </summary>
-            {archived.map((c) => (
-              <form key={c.id} action={switchCompany}>
-                <input type="hidden" name="company_id" value={c.id} />
-                <button type="submit" className={`block w-full rounded-md px-2 py-1.5 text-left text-sm ${quiet} ${row}`}>{c.name} <span className="text-[11px]">· read-only</span></button>
-              </form>
-            ))}
+            {archived.map((c) => <SwitchCompanyRow key={c.id} id={c.id} name={c.name} tone={variant} readOnly />)}
           </details>
         )}
         {/* A shared demo account adds no company (the API refuses it): said, rather than offered and then refused. */}
@@ -89,10 +96,6 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
   );
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
-}
 
 export async function UserMenu() {
   const { userName, companyName, demo } = await getShellContext();
@@ -100,7 +103,7 @@ export async function UserMenu() {
     <details data-menu="" className="group relative">
       <summary aria-label={userName ? `Signed in as ${userName}` : "Signed in"}
         className="flex cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-2.5 shadow-[0_1px_2px_rgba(14,26,23,0.04)] hover:border-[#c5cec9] [&::-webkit-details-marker]:hidden">
-        <span className="grid size-8 place-items-center rounded-full bg-brand text-[13px] font-bold text-white">{initials(userName)}</span>
+        <span className="grid size-8 place-items-center rounded-full bg-brand text-[13px] font-bold text-white">{companyInitials(userName)}</span>
         <span className="hidden max-w-[140px] truncate text-[13px] font-semibold xl:inline">{userName || "Signed in"}</span>
         <Icon name="chevron" className="size-3.5 rotate-90 text-muted" />
       </summary>
