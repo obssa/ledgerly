@@ -44,7 +44,11 @@ final class StockLedger
                 ->value('quantity') ?? '0');   // the trigger locks the balance; this read only explains a refusal early
             $allowNegative = (bool) (json_decode((string) DB::table('companies')->where('id', $companyId)->value('settings'), true)['inventory']['allow_negative'] ?? false);
             if (! $allowNegative && Money::of($onHand, $baseCurrency)->plus(Money::of($quantity, $baseCurrency))->isNegative()) {
-                throw ValidationException::withMessages(['quantity' => ["Not enough stock: {$onHand} on hand."]]);
+                // Which product, where, and how many: the document may have many lines.
+                $what = (string) DB::table('items')->where(['company_id' => $companyId, 'id' => $itemId])->value('name');
+                $where = (string) DB::table('warehouses')->where(['company_id' => $companyId, 'id' => $warehouseId])->value('name');
+                $going = ltrim($quantity, '-');
+                throw ValidationException::withMessages(['quantity' => ["Not enough stock of {$what} in {$where}: {$onHand} on hand, {$going} going out. Record the bill or the opening stock that brings it in, or choose another warehouse."]]);
             }
         }
 

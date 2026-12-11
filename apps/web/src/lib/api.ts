@@ -2,6 +2,7 @@
  * Typed client for the Evenbooks API (apps/api/routes/api.php). Amounts are decimal strings, never numbers.
  * Without LEDGERLY_API_URL the app runs in demo mode on sample data (src/lib/demo.ts).
  */
+import type { OnHand } from "./onHand";
 import type { Dims } from "./dims";
 import type { EntrySource, OpenItem } from "./journal";
 import type { Application, PartyOpenItems } from "./applications";
@@ -1292,6 +1293,8 @@ export interface Expense extends Bill {
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
 export interface SalesReceipt extends Invoice {
   type: "sales_receipt";
+  /** A draft wanting more than its warehouse holds. */
+  warnings?: { type: string; message: string }[];
   journal_entry_id: string | null;
   reference: string | null;
   payment_method: string;
@@ -1436,6 +1439,8 @@ export interface QuoteDetail extends Omit<InvoiceDetail, "type" | "status" | "ca
   /** The invoices made from a sales order, the earliest first. */
   invoices?: { id: string; number: string | null; issue_date: string; status: string; total: string }[] | null;
   /** 071: the order's delivery notes, and its stock lines that can still leave (by line id). */
+  /** Wanting more than its warehouse holds: said, never refused. */
+  warnings?: { type: string; message: string }[];
   /** 151: where its stock lines leave from, by name (none without stock lines). */
   warehouse?: { id: string; name: string; is_active: boolean } | null;
   delivery_notes?: { id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void"; warehouse: string }[] | null;
@@ -2626,6 +2631,9 @@ export const ledgerly = {
   updateWarehouse: (id: string, body: { name?: string; is_active?: boolean; is_default?: true }, ctx: RequestOptions) =>
     api<Warehouse>(`warehouses/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   stock: (ctx: RequestOptions) => api<StockOnHand>("stock", ctx),
+  /** What a form shows beside its lines: each product's quantity on hand in the warehouse, in the others, and reserved. */
+  stockOnHand: (warehouseId: string, itemIds: string[], ctx: RequestOptions) =>
+    api<{ warehouse: { id: string; name: string } | null; data: Record<string, OnHand> }>(`stock/on-hand?${new URLSearchParams([["warehouse_id", warehouseId], ...itemIds.map((id) => ["item_ids[]", id])])}`, ctx),
   importRows: (kind: string, csv: string, check: boolean, ctx: RequestOptions) =>
     api<ImportResult>(`imports/${encodeURIComponent(kind)}`, { ...ctx, method: "POST", body: { csv, check } }),
   countStock: (body: Record<string, unknown>, ctx: RequestOptions) =>

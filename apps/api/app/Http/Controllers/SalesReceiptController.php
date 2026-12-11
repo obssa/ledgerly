@@ -43,6 +43,9 @@ final class SalesReceiptController extends Controller
 
         return response()->json([
             ...$receipt->toArray(),
+            // A draft wanting more than its warehouse holds: said before posting it is refused.
+            'warnings' => $receipt->status === 'draft' && (bool) $membership?->can('inventory.view')
+                ? app(\App\Domain\Inventory\StockShortage::class)->warnings($receipt->loadMissing('lines')) : [],
             'can' => ['void' => $receipt->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // 082: a registered cash sale is corrected with a credit note.
                 'credit' => in_array($receipt->status, ['posted', 'paid'], true) && (bool) $membership?->can('invoices.create'),

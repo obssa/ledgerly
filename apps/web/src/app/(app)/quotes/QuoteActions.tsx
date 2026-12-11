@@ -2,13 +2,15 @@
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { QuoteDetail } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { convertQuote, deliverGoods, emailQuote, quoteStep } from "./actions";
 import { ShareWhatsApp } from "@/components/ShareWhatsApp";
 import { GoodsWarehouse } from "@/components/GoodsWarehouse";
-import type { WarehouseChoice } from "@/lib/warehouses";
+import { stockNeeds } from "@/lib/onHand";
+import { pickWarehouse, type WarehouseChoice } from "@/lib/warehouses";
+import { OnHandHint, useStockOnHand } from "@/components/StockOnHand";
 
 /** What can be done with this quote or sales order now, for this role. The API checks again on every call. */
 export function QuoteActions({ doc, warehouses = [] }: { doc: QuoteDetail; warehouses?: WarehouseChoice[] }) {
@@ -23,6 +25,11 @@ export function QuoteActions({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
   const open = !quote && doc.status === "accepted" && doc.delivery
     ? doc.lines.filter((l) => l.id && Number(toInvoice(l.id)) > 0) : [];
   const leaving = doc.lines.filter((l) => l.id && doc.leaving?.[l.id]);
+  // What is on hand where the goods leave from, and what is typed to leave: said before the note is refused.
+  const [from, setFrom] = useState(pickWarehouse(warehouses, doc.warehouse?.id) ?? "");
+  const [going, setGoing] = useState<Record<string, string>>({});
+  const onHand = useStockOnHand(doc.can.deliver ? from : "", leaving.map((l) => l.item_id ?? "").filter(Boolean));
+  const needs = stockNeeds(leaving.map((l) => ({ itemId: l.item_id ?? "", quantity: (going[l.id ?? ""] ?? doc.leaving?.[l.id ?? ""] ?? "0").replace(/[,\s]/g, ""), factor: l.unit_factor ?? undefined })));
   const hidden = (step?: string) => (
     <>
       <input type="hidden" name="id" value={doc.id} />
@@ -60,13 +67,15 @@ export function QuoteActions({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
               <input className="field" id="delivered-ref" name="reference" maxLength={100} />
             </div>
           </div>
-          <GoodsWarehouse id="delivered-from" label="Goods leave from" warehouses={warehouses} orders={doc.warehouse} />
+          <GoodsWarehouse id="delivered-from" label="Goods leave from" warehouses={warehouses} orders={doc.warehouse} onChoose={setFrom} />
           <fieldset className="mt-2">
             <legend className="sr-only">Quantities leaving</legend>
             {leaving.map((l) => (
               <div key={l.id} className="flex items-center justify-between gap-2 border-t border-line py-1.5 text-[13px]">
-                <label htmlFor={`leave-${l.id}`} className="min-w-0 flex-1">{l.description} <span className="text-muted">({doc.leaving?.[l.id ?? ""]} to deliver)</span></label>
+                <label htmlFor={`leave-${l.id}`} className="min-w-0 flex-1">{l.description} <span className="text-muted">({doc.leaving?.[l.id ?? ""]} to deliver)</span>
+                  {l.item_id && onHand[l.item_id] && <OnHandHint on={onHand[l.item_id]} warehouse={warehouses.find((w) => w.id === from)?.name ?? ""} need={needs[l.item_id]} refuses />}</label>
                 <input className="field num !w-[96px] text-right" id={`leave-${l.id}`} name={`receive_${l.id}`} defaultValue={doc.leaving?.[l.id ?? ""]}
+                  onChange={(e) => setGoing((g) => ({ ...g, [l.id ?? ""]: e.target.value }))}
                   inputMode="decimal" data-places="0" pattern="[\d,]+(\.\d{1,2})?" aria-describedby="leave-help" />
               </div>
             ))}
