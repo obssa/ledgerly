@@ -394,6 +394,36 @@ final class PaymentEditTest extends TestCase
         $this->assertSame('TX-1', (string) $this->owner()->table('payments')->where('id', $one)->value('provider_txn_id'));
     }
 
+    public function test_a_payment_in_an_account_made_inactive_says_so_and_no_edit_moves_it_to_an_inactive_account(): void
+    {
+        // A till that took 300.00 and paid 300.00 out again, then was made inactive (an account with a balance is not).
+        $till = (string) Str::uuid();
+        $spare = (string) Str::uuid();
+        $this->owner()->table('accounts')->insert([
+            ['id' => $till, 'company_id' => $this->c['company'], 'code' => '1091', 'name' => 'Old till', 'type' => 'asset', 'subtype' => 'cash', 'bank_details' => '{}'],
+            ['id' => $spare, 'company_id' => $this->c['company'], 'code' => '1092', 'name' => 'Spare till', 'type' => 'asset', 'subtype' => 'cash', 'bank_details' => '{}'],
+        ]);
+        $first = $this->postJson('/api/v1/payments-received', $this->received(['account_id' => $till]), $this->h)->assertCreated()->json();
+        $id = $first['id'];
+        $this->postJson('/api/v1/payments-made', $this->paid(['account_id' => $till, 'method' => 'cash', 'amount' => '300']), $this->h)->assertCreated();
+        $this->owner()->table('accounts')->whereIn('id', [$till, $spare])->update(['is_active' => false]);
+
+        // Even the reference alone is not edited: the page says why before the form opens, and the save says the same.
+        $shown = (string) $this->getJson("/api/v1/payments-received/{$id}", $this->h)->assertOk()->assertJsonPath('can.correct', false)->json('correct_blocked');
+        $this->assertStringContainsString('1091 Old till, which is now inactive', $shown);
+        $change = $this->received(['account_id' => $till, 'reference' => 'RC-7', 'reason' => 'The receipt number']);
+        $this->assertSame($shown, $this->putJson("/api/v1/payments-received/{$id}", $change, $this->h)->assertUnprocessable()->assertJsonPath('type', 'LedgerException')->json('message'));
+        $this->assertSame((string) $first['journal_entry_id'], (string) $this->owner()->table('payments')->where('id', $id)->value('journal_entry_id'));
+        $this->assertSame(0, $this->owner()->table('payment_versions')->where('payment_id', $id)->count());
+
+        // Active again, it is edited in its own account; moved to another inactive account, it is refused as a new payment is.
+        $this->owner()->table('accounts')->where('id', $till)->update(['is_active' => true]);
+        $this->getJson("/api/v1/payments-received/{$id}", $this->h)->assertOk()->assertJsonPath('can.correct', true)->assertJsonPath('correct_blocked', null);
+        $this->putJson("/api/v1/payments-received/{$id}", $this->received(['account_id' => $spare, 'reason' => 'It was the spare till']), $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('account_id');
+        $this->putJson("/api/v1/payments-received/{$id}", $change, $this->h)->assertOk()->assertJsonPath('reference', 'RC-7')->assertJsonPath('account_id', $till);
+    }
+
     public function test_closed_books_stop_the_edit_for_all_but_an_admin(): void
     {
         $first = $this->postJson('/api/v1/payments-received', $this->received(), $this->h)->assertCreated()->json();

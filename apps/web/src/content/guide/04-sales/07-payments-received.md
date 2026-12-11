@@ -195,6 +195,7 @@ Sometimes a payment cannot be edited as it is. The **Fix a mistake** panel then 
 | Tax was withheld and the withholding tax return for its period is filed | Correct it in a later return. |
 | It pays an amount owed by journal | Un-apply that in the **Applied** list, edit the payment, then apply it again. |
 | It is in a foreign currency, and part of it was applied or un-applied after it was recorded, or refunded | Reverse the payment and record it again (reverse the refund first). |
+| Its account was made inactive since | Make the account active again in the chart of accounts, edit the payment, then make it inactive again. |
 | It was reversed, or its cheque bounced | It is not edited. Record the payment again if it was right. |
 | It is dated in a closed period or fiscal year | Only an owner or admin can edit it. See [Close the books](guide:accounting/close-the-books). |
 

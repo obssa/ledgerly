@@ -184,7 +184,8 @@ the version before the change. Who the refund is for, its currency and what it g
 reverse the refund and record it again.
 
 A refund cannot be edited while it is matched to a bank statement line or its account is reconciled through its date
-(undo the match or the reconciliation first), or once it is reversed; the **Fix a mistake** panel says why. In a closed
+(undo the match or the reconciliation first), while its account is inactive (make it active again first), or once it
+is reversed; the **Fix a mistake** panel says why. In a closed
 period, only an owner or admin can edit it.
 
 ### Reverse a refund

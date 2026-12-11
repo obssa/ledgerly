@@ -43,7 +43,8 @@ use Illuminate\Validation\ValidationException;
  * Not edited (blockedReason says why, before the form opens): a reversed or bounced payment; one the bank's statement
  * agrees with; one on a bank deposit; the deposit taken with an invoice; one inside a filed withholding return; one
  * that pays an amount owed by journal (un-apply it first); a foreign-currency payment applied or un-applied after it was
- * recorded, or partly refunded (those carry exchange entries of their own, which an edit would count twice).
+ * recorded, or partly refunded (those carry exchange entries of their own, which an edit would count twice); one whose
+ * account was made inactive since (no entry is written on an inactive account).
  *
  * While the books are open anyone with `transactions.edit` may edit; in a closed period only a role with
  * `periods.reopen`, and the reopening and closing again are audited. Every id is loaded within the company (rule 4).
@@ -110,6 +111,13 @@ final class EditPostedPayment
             if (bccomp((string) $payment->withholding, '0', 2) > 0 && ($filed = $this->filedWithholding($companyId, $payment->payment_date->format('Y-m-d'))) !== null) {
                 return $filed . ' This payment has tax withheld in it: correct it in a later return.';
             }
+        }
+
+        // Its account was made inactive since: an edit cancels the entry and writes it again on that account, and no
+        // entry is written on an inactive account (002, for every entry). Said here, before the form opens.
+        $account = DB::table('accounts')->where(['company_id' => $companyId, 'id' => $payment->account_id])->first(['code', 'name', 'is_active']);
+        if ($account !== null && ! $account->is_active) {
+            return "This {$what} is in {$account->code} {$account->name}, which is now inactive: make the account active again (Chart of accounts), edit the {$what}, then make it inactive again.";
         }
 
         // Once the bank's statement agrees with it (a matched line, a completed reconciliation), that is undone first.
