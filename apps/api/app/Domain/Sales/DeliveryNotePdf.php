@@ -58,13 +58,14 @@ final class DeliveryNotePdf
     {
         $document->loadMissing(['lines', 'contact:id,name,phone']);
         $items = Item::query()->whereIn('id', $document->lines->pluck('item_id')->filter()->unique()->values())->get(['id', 'name', 'type', 'unit'])->keyBy('id');
+        $item = fn ($l) => $l->item_id !== null ? $items->get((string) $l->item_id) : null;
         $line = fn ($l) => [
-            'item' => $items[$l->item_id]->name ?? null,
+            'item' => $item($l)?->name,
             'description' => (string) $l->description,
             'quantity' => (string) $l->quantity,
-            'unit' => $l->unit_name ?? ($items[$l->item_id]->unit ?? null),   // 072: the unit the line is in
+            'unit' => $l->unit_name ?? $item($l)?->unit,   // 072: the unit the line is in
         ];
-        $goods = $document->lines->filter(fn ($l) => $l->item_id === null || in_array($items[$l->item_id]->type ?? null, self::GOODS, true));
+        $goods = $document->lines->filter(fn ($l) => $l->item_id === null || in_array($item($l)?->type, self::GOODS, true));
         $cashSale = $document->type === 'sales_receipt';
         // The sales order it was made from, if any (056), through the company-scoped model.
         $order = $document->source_document_id ? Document::query()->where('type', 'sales_order')->whereKey($document->source_document_id)->value('number') : null;
