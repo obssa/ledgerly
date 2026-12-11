@@ -252,7 +252,7 @@ BEGIN
         -- Its entries have gone the same way first: replaced by the edit, or reversed by the void.
         IF (SELECT count(*) FROM journal_entries WHERE company_id = NEW.company_id AND id IN (NEW.journal_entry_id, NEW.out_entry_id)
                AND status = CASE WHEN NEW.status = 'replaced' THEN 'replaced' ELSE 'reversed' END)
-           <> CASE WHEN NEW.out_entry_id IS NULL THEN 1 ELSE 2 END THEN
+           <> (CASE WHEN NEW.out_entry_id IS NULL THEN 1 ELSE 2 END) THEN
             RAISE EXCEPTION 'Transfer % is voided only once its entries are reversed, and replaced only once they are replaced', NEW.number
                 USING ERRCODE = 'check_violation';
         END IF;
@@ -290,7 +290,7 @@ BEGIN
     END IF;
     IF (SELECT count(*) FROM journal_entries WHERE company_id = NEW.company_id AND id IN (NEW.journal_entry_id, NEW.out_entry_id)
            AND source_type = 'transfer' AND source_id = NEW.id AND status = 'posted' AND entry_date = NEW.transfer_date)
-       <> CASE WHEN two THEN 2 ELSE 1 END THEN
+       <> (CASE WHEN two THEN 2 ELSE 1 END) THEN
         RAISE EXCEPTION 'A transfer names its own posted entries, of its date' USING ERRCODE = 'check_violation';
     END IF;
 
