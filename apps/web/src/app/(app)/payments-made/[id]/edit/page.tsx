@@ -1,9 +1,9 @@
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
-import { getBill, getPaymentMade, getPayOptions } from "@/lib/data";
+import { getBill, getPaymentAccount, getPaymentMade, getPayOptions } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
-import { editingOf, owedWithout } from "@/lib/paymentEdit";
+import { editingOf, owedWithout, withCurrentAccount } from "@/lib/paymentEdit";
 import type { Bill } from "@/lib/api";
 import { PayForm } from "../../new/PayForm";
 
@@ -21,7 +21,7 @@ export default async function EditPaymentMadePage({ params }: PageProps<"/paymen
   const back = `/payments-made/${encodeURIComponent(id)}`;
   if (payment.status !== "posted" || !payment.can.correct) redirect(back);
   const settled = payment.allocations ?? [];
-  const options = await getPayOptions(payment.contact_id);
+  const [options, current] = await Promise.all([getPayOptions(payment.contact_id), getPaymentAccount(payment.account_id)]);
   if (!options.supplier) redirect(back);
   const open = options.bills.filter((b) => b.currency === payment.currency);
   // Bills this payment paid in full are no longer in the open list: read on their own.
@@ -34,7 +34,7 @@ export default async function EditPaymentMadePage({ params }: PageProps<"/paymen
         crumbs={[<Link key="up" href={back} className="hover:underline">Payment</Link>, "Edit"]}
         title={<>Edit payment: {formatMoney(payment.amount, payment.currency)} to {options.supplier.name} <Pill tone="good">Recorded</Pill></>}
       />
-      <PayForm key={`${id}-${payment.lock_version ?? ""}`} options={{ ...options, supplier: options.supplier, bills, openItems: null }} editing={editingOf(payment, "bill_id")} />
+      <PayForm key={`${id}-${payment.lock_version ?? ""}`} options={{ ...options, supplier: options.supplier, bills, openItems: null, accounts: withCurrentAccount(options.accounts, current) }} editing={editingOf(payment, "bill_id")} />
     </>
   );
 }

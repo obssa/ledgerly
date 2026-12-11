@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editingOf, owedWithout } from "./paymentEdit";
+import { editingOf, owedWithout, withCurrentAccount } from "./paymentEdit";
 import type { PaymentReceived } from "./api";
 
 const payment: PaymentReceived = {
@@ -32,5 +32,22 @@ describe("owedWithout", () => {
     const paid = [{ id: "i2", amount_due: "0.00" }, { id: "i1", amount_due: "694.00" }, { id: "i9", amount_due: "0.00" }];
     const settled = [{ document_id: "i1", amount: "306.00" }, { document_id: "i2", amount: "400.10" }];
     expect(owedWithout(open, paid, settled)).toEqual([{ id: "i2", amount_due: "400.10" }, { id: "i1", amount_due: "1000.00" }, { id: "i3", amount_due: "50.00" }]);
+  });
+});
+
+describe("withCurrentAccount", () => {
+  const offered = [{ id: "a1", code: "1010", name: "Bank" }, { id: "a2", code: "1000", name: "Cash" }];
+
+  it("adds the payment's own account when the list leaves it out, first, so the form selects it", () => {
+    const list = withCurrentAccount(offered, { id: "a9", code: "1015", name: "Old bank", is_active: false });
+    expect(list).toEqual([{ id: "a9", code: "1015", name: "Old bank (inactive)" }, ...offered]);
+    // What the form shows selected: the payment's account, never the first one offered.
+    expect(list.find((a) => a.id === "a9")?.id).toBe("a9");
+    expect(withCurrentAccount(offered, { id: "a8", code: "1090", name: "Undeposited funds", is_active: true })[0]).toEqual({ id: "a8", code: "1090", name: "Undeposited funds" });
+  });
+
+  it("leaves the list as it is when the account is already in it, or is not known", () => {
+    expect(withCurrentAccount(offered, { id: "a2", code: "1000", name: "Cash", is_active: true })).toEqual(offered);
+    expect(withCurrentAccount(offered, null)).toEqual(offered);
   });
 });

@@ -1727,6 +1727,14 @@ export async function getPaymentsReceived(q: ListQuery = {}): Promise<Paged<Paym
   return paged(isDemoMode() ? { data: [] } : await withApi((ctx) => ledgerly.paymentsReceived(ctx, q)));
 }
 
+/** 147: the account a payment is in, active or not, for its edit form (which always offers it). */
+export async function getPaymentAccount(id: string): Promise<{ id: string; code: string; name: string; currency: string | null; parent_id: null; is_active: boolean } | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  const a = (await withApi((ctx) => ledgerly.accounts(ctx))).data.find((x) => x.id === id);
+  return a ? { id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: null, is_active: a.is_active } : null;
+}
+
 export async function getPaymentReceived(id: string): Promise<(PaymentReceived & { unallocated: string; can: { allocate: boolean; reverse: boolean; refund: boolean; correct?: boolean } }) | null> {
   await connection();
   if (isDemoMode()) return null;

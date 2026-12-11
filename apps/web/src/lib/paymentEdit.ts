@@ -46,3 +46,14 @@ export function owedWithout<T extends { id: string; amount_due: string }>(open: 
   const listed = new Set(open.map((d) => d.id));
   return [...paid.filter((d) => by.has(d.id) && !listed.has(d.id)).map(add), ...open.map(add)];
 }
+
+/**
+ * The accounts an edit form offers, always with the account the payment is in now: when the list leaves it out (it was
+ * made inactive, or is of a kind the form does not offer for new payments) it is put first, marked "(inactive)" where
+ * it is. The form selects it, so saving never moves the payment to another account unless someone chose one.
+ */
+export function withCurrentAccount<T extends { id: string; name: string }>(accounts: readonly T[], current: (T & { is_active?: boolean }) | null): T[] {
+  if (!current || accounts.some((a) => a.id === current.id)) return [...accounts];
+  const { is_active: active, ...own } = current;
+  return [{ ...(own as unknown as T), name: active === false ? `${current.name} (inactive)` : current.name }, ...accounts];
+}

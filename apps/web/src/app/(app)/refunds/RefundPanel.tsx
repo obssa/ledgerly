@@ -37,12 +37,16 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
   const [addingBank, setAddingBank] = useState(false);
   const accounts = added.reduce(withBank, given);
   const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
-  const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  // An edit never falls back to the first account: the refund's own is in the list (the page puts it there), or one is chosen.
+  const account = accounts.find((a) => a.id === accountId) ?? (editing ? undefined : accounts[0]);
   // A birr account for a dollar refund: what it moved, in birr; each side at its own rate.
   const cross = Boolean(account?.currency && account.currency !== currency);
   const today = todayIn();
   const out = side === "customer";
   return (
+    <>
+    {/* A posted refund being edited: the reason stands in a card of its own, above the refund's, and is sent with its form. */}
+    {editing && <EditingPosted noun="refund" form="refund-edit" invalid={Boolean(state?.fields?.reason)} placeholder="The customer was sent 250, not 200" />}
     <Card label="Refund">
       <h2 className="text-[17px] font-bold">{editing ? "The refund" : out ? "Pay the credit back" : "Record the supplier's refund"}{draft && !editing && <span className="ml-2 text-[13px] font-semibold text-muted">(draft)</span>}</h2>
       <p className="mt-1.5 text-[13px] text-muted">{out ? "Money goes back to the customer" : "The supplier pays the money back"}: at most <span className="num">{formatAmount(left)}</span>.</p>
@@ -53,12 +57,11 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setAddingBank(true)}>Add one</button>
         </p>
       ) : (
-        <ActionForm action={action} state={state} pending={pending} draft={!draft} className="mt-3 flex flex-col gap-3">
+        <ActionForm id={editing ? "refund-edit" : undefined} action={action} state={state} pending={pending} draft={!draft} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="side" value={side} />
           {editing && <>
             <input type="hidden" name="id" value={editing.id} />
             <input type="hidden" name="lock_version" value={editing.lockVersion} />
-            <EditingPosted noun="refund" invalid={Boolean(state?.fields?.reason)} placeholder="The customer was sent 250, not 200" />
           </>}
           {draft && !editing && <>
             <input type="hidden" name="draft_id" value={draft.id} />
@@ -76,6 +79,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
             <select className="field" id="refund_account" name="account_id" value={account?.id ?? ""} required
               onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setAccountId(e.target.value))}>
+              {!account && <option value="">Choose an account</option>}
               <option value={ADD_NEW}>+ Add new</option>
               <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${a.currency && a.currency !== currency ? ` (${a.currency})` : ""}`} />
             </select>
@@ -121,5 +125,6 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           }} />
       )}
     </Card>
+    </>
   );
 }

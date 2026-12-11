@@ -58,7 +58,8 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
   const [addingBank, setAddingBank] = useState(false);
   const accounts = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
   const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
-  const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  // An edit never falls back to the first account: the payment's own is in the list (the page puts it there), or one is chosen.
+  const account = accounts.find((a) => a.id === accountId) ?? (editing ? undefined : accounts[0]);
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
   const [moved, setMoved] = useState(groupAmount(kept("account_amount")));
   const rate = cross ? bankRate(moved, amount) : null;
