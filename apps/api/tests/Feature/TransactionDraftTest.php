@@ -102,7 +102,9 @@ final class TransactionDraftTest extends TestCase
         // Posted from the reopened form: saved as it stands now and posted, in one step.
         $entry = $this->postJson("/api/v1/transaction-drafts/{$draft['id']}/post", ['payload' => [...$payload, 'amount' => '60', 'memo' => 'Float topped up'],
             'lock_version' => $saved['lock_version']], $this->h)->assertCreated()->json('document');
-        $this->assertSame('Float topped up', $this->owner()->table('journal_entries')->where('id', $entry['id'])->value('memo'));
+        // What it made is the transfer (148), which names its entry.
+        $this->assertSame('Float topped up', $this->owner()->table('journal_entries')->where('id', $entry['journal_entry']['id'])->value('memo'));
+        $this->assertSame('Float topped up', $entry['memo']);
         $this->assertSame(0, $this->owner()->table('transaction_drafts')->where('id', $draft['id'])->count());
     }
 
