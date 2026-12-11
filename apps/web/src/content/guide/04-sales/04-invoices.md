@@ -157,6 +157,13 @@ At the top of the page, **Download PDF** saves the invoice as a file, and **Prin
 print dialog. Both carry the same title: **Tax invoice** for a VAT-registered company, otherwise **Invoice**. Only a
 posted invoice has a PDF.
 
+### Delivery note
+
+**Print delivery note**, at the top of a posted invoice, opens a delivery note for its goods as a PDF in a new tab: the
+products with their quantities and units, where they go, and boxes for **Delivered by** and **Received by** to sign. It
+shows no price, amount, tax or total, and it posts nothing: the invoice already took the goods out of stock. See
+[Print a delivery note](guide:sales/sales-orders-and-delivery-notes#print-a-delivery-note).
+
 ## Fix a mistake
 
 The **Fix a mistake** card on every invoice shows the ways to put it right for the state it is in.
@@ -212,7 +219,7 @@ a closed period, only an owner or admin can change it; see [Close the books](gui
 | Write off a bad debt | Bad debts | Accounts receivable |
 | Hold retention | Retention receivable | Accounts receivable |
 
-Saving a draft, sending and printing post nothing. Where e-invoicing applies, posting also sends the invoice to the tax
+Saving a draft, sending and printing (the invoice or its delivery note) post nothing. Where e-invoicing applies, posting also sends the invoice to the tax
 authority; see [E-invoicing](guide:tax/e-invoicing).
 
 ## Who can do what
