@@ -47,6 +47,13 @@ final class StockShortageTest extends TestCase
         $deliver = fn (string $q) => $this->postJson("/api/v1/sales-orders/{$order['id']}/deliver", ['delivered_on' => '2026-11-12', 'lines' => [['line_id' => $order['lines'][0]['id'], 'quantity' => $q]]], $h);
         $refused = (string) $deliver('25')->assertUnprocessable()->assertJsonValidationErrors('quantity')->json('errors.quantity.0');
         $this->assertStringContainsString('Not enough stock of Roasted coffee 1 kg in Main store: 20.00 on hand, 25.00 going out.', $refused);
+        // A product never in stock says it in the same shape.
+        $new = $this->postJson('/api/v1/items', ['name' => 'Laptop', 'type' => 'inventory'], $h)->assertCreated()->json('id');
+        $none = $body('1');
+        $none['lines'][0]['item_id'] = $new;
+        $unsold = $this->postJson('/api/v1/invoices', $none, $h)->assertCreated()->json('id');
+        $this->assertStringContainsString('Not enough stock of Laptop in Main store: 0.00 on hand, 1.00 going out.',
+            (string) $this->postJson("/api/v1/invoices/{$unsold}/approve", [], $h)->assertUnprocessable()->json('errors.quantity.0'));
         // What there is can go. What is left of the order is then counted, not all of it: 5 to go, 0 on hand.
         $deliver('20')->assertCreated();
         $this->assertStringContainsString('5.00 needed and 0.00 on hand', (string) $this->getJson("/api/v1/sales-orders/{$order['id']}", $h)->assertOk()->json('warnings.0.message'));

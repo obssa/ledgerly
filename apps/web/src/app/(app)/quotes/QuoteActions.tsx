@@ -26,7 +26,9 @@ export function QuoteActions({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
     ? doc.lines.filter((l) => l.id && Number(toInvoice(l.id)) > 0) : [];
   const leaving = doc.lines.filter((l) => l.id && doc.leaving?.[l.id]);
   // What is on hand where the goods leave from, and what is typed to leave: said before the note is refused.
-  const [from, setFrom] = useState(pickWarehouse(warehouses, doc.warehouse?.id) ?? "");
+  // Until one is chosen here it follows the order: the form appears on this same page when the order is confirmed.
+  const [chosen, setFrom] = useState("");
+  const from = warehouses.some((w) => w.id === chosen) ? chosen : pickWarehouse(warehouses, doc.warehouse?.id) ?? "";
   const [going, setGoing] = useState<Record<string, string>>({});
   const onHand = useStockOnHand(doc.can.deliver ? from : "", leaving.map((l) => l.item_id ?? "").filter(Boolean));
   const needs = stockNeeds(leaving.map((l) => ({ itemId: l.item_id ?? "", quantity: (going[l.id ?? ""] ?? doc.leaving?.[l.id ?? ""] ?? "0").replace(/[,\s]/g, ""), factor: l.unit_factor ?? undefined })));

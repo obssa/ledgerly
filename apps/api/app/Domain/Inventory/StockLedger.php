@@ -41,7 +41,7 @@ final class StockLedger
         // The database refuses stock going below zero (024); saying so here gives the person a clear answer.
         if ($out) {
             $onHand = (string) (DB::table('stock_balances')->where(['company_id' => $companyId, 'item_id' => $itemId, 'warehouse_id' => $warehouseId])
-                ->value('quantity') ?? '0');   // the trigger locks the balance; this read only explains a refusal early
+                ->value('quantity') ?? '0.00');   // the trigger locks the balance; this read only explains a refusal early
             $allowNegative = (bool) (json_decode((string) DB::table('companies')->where('id', $companyId)->value('settings'), true)['inventory']['allow_negative'] ?? false);
             if (! $allowNegative && Money::of($onHand, $baseCurrency)->plus(Money::of($quantity, $baseCurrency))->isNegative()) {
                 // Which product, where, and how many: the document may have many lines.
