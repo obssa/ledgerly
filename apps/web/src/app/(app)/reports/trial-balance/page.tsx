@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { ledgerHref } from "@/lib/drill";
+import { DrillAmount } from "@/components/DrillAmount";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -18,7 +19,7 @@ import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { trialTotals } from "@/lib/ledger";
 import { TB_ROWS, collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "@/lib/trialTree";
 import { foldUnion, isHidden } from "@/lib/fold";
-import { FoldAll, FoldInput, FoldLink, FoldRow, FoldToggle } from "@/components/Fold";
+import { FoldAll, FoldInput, FoldRow, FoldToggle } from "@/components/Fold";
 
 export const metadata = { title: "Trial balance" };
 
@@ -122,8 +123,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
                       </td>
                       {fx && <td className="text-right">{f && base ? <MoneyPair amount={f.amount} currency={f.currency} base={base} /> : ""}</td>}
                       {l.values.map((v, i) => (
-                        <td key={i} className={`num text-right ${total ? "border-t border-line" : ""}`}>{money(v) && <FoldLink where="back" className="hover:underline" title={own ? "See the transactions" : "See the transactions, its sub-accounts' too"}
-                          href={ledgerHref({ code: l.code, to: dates[Math.floor(i / 2)], dims, back, subs: !own })}>{money(v)}</FoldLink>}</td>
+                        <td key={i} className={`num text-right ${total ? "border-t border-line" : ""}`}>{v !== null && money(v) && <DrillAmount value={v} fold href={ledgerHref({ code: l.code, to: dates[Math.floor(i / 2)], dims, back, subs: !own })} />}</td>
                       ))}
                     </FoldRow>
                   );

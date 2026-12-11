@@ -10,6 +10,9 @@ import { formatAmount } from "@/lib/format";
 import { rangeLabel } from "@/lib/periods";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { DrillAmount } from "@/components/DrillAmount";
+import { equityHref } from "@/lib/reportDrills";
+import { periodQuery } from "@/lib/periodParams";
 
 export const metadata = { title: "Changes in equity" };
 
@@ -22,6 +25,8 @@ export default async function ChangesInEquityPage({ searchParams }: PageProps<"/
   const own = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const headers = [own, ...cmp.periods.map((p) => p.label)];
   const comparedWith = cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null;
+  const here = `/reports/changes-in-equity?${new URLSearchParams({ ...periodQuery(period.picked), ...compareQuery(cmp.slots, diff) })}`;
+  const ranges = [{ from: period.from, to: period.to }, ...cmp.periods];
   const [soce, ...others] = await Promise.all([period, ...cmp.periods].map((x) => getChangesInEquity({ from: x.from, to: x.to })));
   const lines = cmp.periods.length && soce && others.every(Boolean)
     ? measureLines([soce, ...others] as NonNullable<typeof soce>[], (x) => x.lines, (l) => l.code ?? l.name, (l) => l.closing,
@@ -39,15 +44,19 @@ export default async function ChangesInEquityPage({ searchParams }: PageProps<"/
         {!soce ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label="Statement of changes in equity">
             <ReportHeader title="Statement of changes in equity" period={rangeLabel(period.picked, period.ctx)} filters={[`Profit for the period ${formatAmount(soce.net_profit, soce.currency)}`, lines ? "Equity at the end of each period" : null, comparedWith]} />
-            {lines ? <CompareTable first="Equity" lines={lines} headers={headers} diff={diff} /> : (<div className="overflow-x-auto">
+            {lines ? <CompareTable first="Equity" lines={lines} headers={headers} diff={diff}
+              // Equity at the end of each period: the account's lines up to that day. The line of retained earnings and
+              // profit is many accounts together, and stays a plain figure.
+              href={(l, i) => (soce.lines.some((x) => x.code === l.key) || others.some((o) => o?.lines.some((x) => x.code === l.key)) ? equityHref("closing", l.key, ranges[i], here) : null)} /> : (<div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">Equity</th><th scope="col" className="!text-right">At the start</th><th scope="col" className="!text-right">Movement</th><th scope="col" className="!text-right">At the end</th></tr></thead>
                 <tbody>
                   {soce.lines.map((l) => (
                     <tr key={l.name}>
                       <td>{l.code && <span className="num text-muted">{l.code} </span>}{l.name}</td>
-                      <td className="num text-right">{formatAmount(l.opening, soce.currency)}</td><td className="num text-right">{formatAmount(l.movement, soce.currency)}</td>
-                      <td className="num text-right">{formatAmount(l.closing, soce.currency)}</td>
+                      <td className="num text-right">{formatAmount(l.opening, soce.currency)}</td>
+                      <td className="num text-right"><DrillAmount value={l.movement} href={l.code ? equityHref("movement", l.code, ranges[0], here) : null} /></td>
+                      <td className="num text-right"><DrillAmount value={l.closing} href={l.code ? equityHref("closing", l.code, ranges[0], here) : null} /></td>
                     </tr>
                   ))}
                 </tbody>

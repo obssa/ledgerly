@@ -9,6 +9,8 @@ import { notFound } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getBankAccounts, getBankRegister, getCashCounts, getReportPeriod } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
+import { sourceHref } from "@/lib/journal";
+import { DrillAmount } from "@/components/DrillAmount";
 import { ArchiveBankAccount, EditBankAccount } from "../BankingForms";
 import { CashCountForm, FloatForm, TopUpForm } from "../PettyCashForms";
 import { ancestorsOf } from "@/lib/accountTree";
@@ -61,8 +63,8 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
                   <td className="num whitespace-nowrap"><SourceLink source={l.source} entryId={l.entry_id}>{l.number ?? ""}</SourceLink></td>
                   <td>{l.source_type === "revaluation" ? "Currency revaluation" : l.memo ?? l.description ?? l.source_type}</td>
                   <td>{l.contact ?? "—"}</td>
-                  <td className="num text-right">{l.in === "0.00" ? "" : formatAmount(l.in)}</td>
-                  <td className="num text-right">{l.out === "0.00" ? "" : formatAmount(l.out)}</td>
+                  <td className="num text-right">{l.in === "0.00" ? "" : <DrillAmount value={l.in} href={sourceHref(l.source, l.entry_id)} what="the transaction of" />}</td>
+                  <td className="num text-right">{l.out === "0.00" ? "" : <DrillAmount value={l.out} href={sourceHref(l.source, l.entry_id)} what="the transaction of" />}</td>
                   <td className="num text-right">{formatAmount(l.balance)}</td>
                   {fx && <><td className="num text-right text-muted">{l.rate ?? "—"}</td><td className="num text-right">{formatAmount(l.amount_base ?? "0.00")}</td></>}
                 </tr>

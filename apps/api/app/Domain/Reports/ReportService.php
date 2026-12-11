@@ -573,20 +573,17 @@ final class ReportService
      * currency, debit minus credit; accounts without a balance or a line are left out unless asked for by name.
      *
      * @param array{location_id?: string, class_id?: string, project_id?: string} $dimensions
-     * @return array{accounts: list<array<string, mixed>>, truncated: bool}
+     * `totals` adds up every account shown: brought forward, debits, credits, the change in the period (debits less
+     * credits) and the balance at the end.
+     *
+     * @return array{accounts: list<array<string, mixed>>, truncated: bool, totals: array<string, string>}
      */
-    public function generalLedger(string $companyId, string $base, string $from, string $to, ?string $accountId = null, array $dimensions = [], bool $withSubs = false): array
+    public function generalLedger(string $companyId, string $base, string $from, string $to, ?string $accountId = null, array $dimensions = [], bool $withSubs = false, ?LedgerFilter $filter = null): array
     {
-        // One account, or (from a parent's total on a report) the account with its sub-accounts, each under its own heading.
-        $only = $accountId === null ? null : ($withSubs ? $this->withSubAccounts($companyId, $accountId) : [$accountId]);
-        $scoped = function ($q) use ($companyId, $only, $dimensions) {
-            $q->where('l.company_id', $companyId)->when($only, fn ($b, $ids) => $b->whereIn('l.account_id', $ids));
-            foreach ($dimensions as $column => $id) {
-                $q->where("l.{$column}", $id);   // column names come from a fixed list (Dimension::COLUMNS), never the request
-            }
-
-            return $q;
-        };
+        // One account, or (from a parent's total on a report) the account with its sub-accounts, each under its own heading;
+        // or whatever a report's amount asked for (LedgerFilter): its accounts, name, tag, kind of entry, and so on.
+        $filter ??= new LedgerFilter($accountId === null ? null : ($withSubs ? $this->withSubAccounts($companyId, $accountId) : [$accountId]), dimensions: $dimensions);
+        $scoped = fn ($q) => $filter->apply($q, $companyId);
         $opening = $scoped(DB::table('journal_lines as l'))->where('l.entry_date', '<', $from)->groupBy('l.account_id')
             ->select('l.account_id')->selectRaw('sum(l.debit - l.credit)::numeric(20,2)::text AS balance')->pluck('balance', 'account_id');
         // An account kept in another currency also runs in that currency, from its own amounts (amount_txn).
@@ -601,6 +598,15 @@ final class ReportService
         $changes = RecordHistory::lastChanges($companyId, $lines->map(fn ($l) => (string) ($l->document_id ?? $l->payment_id ?? $l->entry_id))->all());
         $numbers = EntryNumbers::for($companyId, $lines->pluck('entry_id'));
         $lines = $lines->groupBy('account_id');
+        // The totals of everything the filter matches, added up by the database: whole even when the list is cut short,
+        // and what a report's amount is checked against (the change in the period, or the balance at its end).
+        $sums = $scoped(DB::table('journal_lines as l'))
+            ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
+            ->where('e.status', '<>', Standing::REPLACED)->whereBetween('l.entry_date', [$from, $to])
+            ->selectRaw('coalesce(sum(l.debit), 0)::numeric(20,2)::text AS debits, coalesce(sum(l.credit), 0)::numeric(20,2)::text AS credits')->first();
+        $allDebits = Money::of((string) $sums->debits, $base);
+        $allCredits = Money::of((string) $sums->credits, $base);
+        $allOpening = $opening->reduce(fn (Money $t, $v) => $t->plus(Money::of((string) $v, $base)), Money::zero($base));
 
         $ids = collect([...$opening->keys(), ...$lines->keys(), ...($accountId ? [$accountId] : [])])->unique()->values();
         $accounts = DB::table('accounts')->where('company_id', $companyId)->whereIn('id', $ids->all())->orderBy('code')->get(['id', 'code', 'name', 'type', 'currency']);
@@ -632,6 +638,8 @@ final class ReportService
                     ...($foreign ? ['currency' => $a->currency, 'foreign_opening' => $fxStart->toDecimalString(), 'foreign_closing' => $fx->toDecimalString()] : [])];
             })->values()->all(),
             'truncated' => $truncated,
+            'totals' => ['opening' => $allOpening->toDecimalString(), 'debits' => $allDebits->toDecimalString(), 'credits' => $allCredits->toDecimalString(),
+                'change' => $allDebits->minus($allCredits)->toDecimalString(), 'closing' => $allOpening->plus($allDebits)->minus($allCredits)->toDecimalString()],
         ];
     }
 

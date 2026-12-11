@@ -12,6 +12,8 @@ import { Card, PageTitle } from "@/components/ui";
 import { getProfitByDimension, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { DrillAmount } from "@/components/DrillAmount";
+import { dimensionHref } from "@/lib/reportDrills";
 
 export const metadata = { title: "Profit by location, class or project" };
 
@@ -27,6 +29,8 @@ export default async function ProfitByDimensionPage({ searchParams }: PageProps<
   const own = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const headers = [own, ...cmp.periods.map((p) => p.label)];
   const comparedWith = cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null;
+  const here = `/reports/profit-by-dimension?${new URLSearchParams({ kind, ...periodQuery(period.picked), ...compareQuery(cmp.slots, diff) })}`;
+  const ranges = [{ from: period.from, to: period.to }, ...cmp.periods];
   const [r, ...others] = await Promise.all([{ from: period.from, to: period.to }, ...cmp.periods].map((x) => getProfitByDimension({ kind, from: x.from, to: x.to })));
   const lines = cmp.periods.length && r && others.every(Boolean)
     ? measureLines([r, ...others] as NonNullable<typeof r>[], (x) => x.rows, (row) => row.id ?? "none", (row) => row.profit,
@@ -47,7 +51,8 @@ export default async function ProfitByDimensionPage({ searchParams }: PageProps<
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Profit by dimension">
             <div className="px-3 pt-3"><ReportHeader title={`Profit by ${label.toLowerCase()}`} period={rangeLabel(period.picked, period.ctx)} filters={[lines ? "Profit" : null, comparedWith]} /></div>
-            {lines ? <CompareTable first={label} lines={lines} headers={headers} diff={diff} /> : (<div className="overflow-x-auto">
+            {lines ? <CompareTable first={label} lines={lines} headers={headers} diff={diff}
+              href={(l, i) => dimensionHref(kind, l.key === "none" ? null : l.key, "profit", ranges[i], here)} /> : (<div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">{label}</th><th scope="col" className="!text-right">Income</th><th scope="col" className="!text-right">Cost of sales</th>
                   <th scope="col" className="!text-right">Expenses</th><th scope="col" className="!text-right">Profit</th><th scope="col" className="!text-right">Margin</th></tr></thead>
@@ -58,9 +63,10 @@ export default async function ProfitByDimensionPage({ searchParams }: PageProps<
                       <td className={row.id ? "" : "text-muted"}>{row.id && (kind === "class" || kind === "location")
                         ? <Link href={`/reports?${new URLSearchParams({ ...periodQuery(period.picked), [`${kind}_id`]: row.id })}`} className="hover:underline" title={`Profit and loss of this ${kind}`}>{row.code && <span className="num text-muted">{row.code} </span>}{row.name}</Link>
                         : <>{row.code && <span className="num text-muted">{row.code} </span>}{row.name}</>}</td>
-                      <td className="num text-right">{formatAmount(row.income)}</td><td className="num text-right">{formatAmount(row.cost_of_sales)}</td>
-                      <td className="num text-right">{formatAmount(row.expenses)}</td>
-                      <td className={`num text-right font-semibold ${row.profit.startsWith("-") ? "text-bad" : ""}`}>{formatAmount(row.profit)}</td>
+                      {(["income", "cost_of_sales", "expenses"] as const).map((f) => (
+                        <td key={f} className="num text-right"><DrillAmount value={row[f]} href={dimensionHref(kind, row.id, f, ranges[0], here)} /></td>
+                      ))}
+                      <td className={`num text-right font-semibold ${row.profit.startsWith("-") ? "text-bad" : ""}`}><DrillAmount value={row.profit} href={dimensionHref(kind, row.id, "profit", ranges[0], here)} /></td>
                       <td className="num text-right">{row.margin === null ? "—" : `${row.margin}%`}</td>
                     </tr>
                   ))}

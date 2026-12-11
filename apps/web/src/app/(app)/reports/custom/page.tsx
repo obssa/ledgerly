@@ -11,6 +11,9 @@ import { getCustomReport, getDimensions, getReportPeriod } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { CUSTOM_COLUMNS, CUSTOM_MEASURES, CUSTOM_ROWS, CUSTOM_TYPES, columnLabel, customOptions, customTotalMeans } from "@/lib/reports";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { DrillAmount } from "@/components/DrillAmount";
+import { customHref } from "@/lib/reportDrills";
+import { periodQuery } from "@/lib/periodParams";
 
 export const metadata = { title: "Custom report" };
 
@@ -28,6 +31,8 @@ export default async function CustomReportPage({ searchParams }: PageProps<"/rep
   const own = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const headers = [own, ...cmp.periods.map((p) => p.label)];
   const comparedWith = cmp.periods.length ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null;
+  const here = `/reports/custom?${new URLSearchParams(Object.entries({ ...o, ...periodQuery(period.picked), ...compareQuery(cmp.slots, diff) }).filter(([, v]) => v) as [string, string][])}`;
+  const ranges = [{ from: period.from, to: period.to }, ...cmp.periods];
   const [r, dims, ...others] = await Promise.all([getCustomReport({ ...o, from: period.from, to: period.to }), getDimensions(),
     ...cmp.periods.map((x) => getCustomReport({ ...o, from: x.from, to: x.to }))]);
   const lines = cmp.periods.length && r && others.every(Boolean)
@@ -62,7 +67,8 @@ export default async function CustomReportPage({ searchParams }: PageProps<"/rep
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Custom report">
             <div className="px-3 pt-3"><ReportHeader title="Custom report" period={rangeLabel(period.picked, period.ctx)} filters={[CUSTOM_MEASURES.find(([v]) => v === o.measure)?.[1], lines ? "Each row's total" : null, comparedWith]} /></div>
-            {lines ? <CompareTable first={rowLabel} lines={lines} headers={headers} diff={diff} /> : (<div className="overflow-x-auto">
+            {lines ? <CompareTable first={rowLabel} lines={lines} headers={headers} diff={diff}
+              href={(l, i) => customHref(o, { key: l.key === "none" ? null : l.key, code: l.code ?? r.rows.find((x) => x.key === l.key)?.code ?? null }, ranges[i], here)} /> : (<div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">{rowLabel}</th>
                   {r.columns.length > 1 && r.columns.map((c) => <th key={c} scope="col" className="!text-right">{columnLabel(c)}</th>)}
@@ -73,7 +79,7 @@ export default async function CustomReportPage({ searchParams }: PageProps<"/rep
                     <tr key={row.key ?? "none"}>
                       <td className={row.key ? "" : "text-muted"}>{row.code && <span className="num text-muted">{row.code} </span>}{row.label}</td>
                       {r.columns.length > 1 && row.values.map((v, i) => <td key={i} className="num text-right">{formatAmount(v)}</td>)}
-                      <td className="num text-right font-semibold">{formatAmount(row.total)}</td>
+                      <td className="num text-right font-semibold"><DrillAmount value={row.total} href={customHref(o, row, ranges[0], here)} /></td>
                     </tr>
                   ))}
                 </tbody>

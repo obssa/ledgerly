@@ -12,6 +12,7 @@ import { DimensionFilter } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { getReportPeriod, getTransactionReport, getReportDimensions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
+import { DrillAmount } from "@/components/DrillAmount";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { rangeLabel, type RangePreset } from "@/lib/periods";
 import {
@@ -140,7 +141,9 @@ function GroupRows({ label, rows, cols, report, subtotal }: { label: string; row
             const link = c === "number" ? href(report, r) : null;
             return (
               <td key={c} className={isMoney(c) || c === "days_past_due" || c === "exchange_rate" ? "num text-right" : c === "date" || c === "due_date" ? "num" : ""}>
-                {link && text ? <Link href={link} className="hover:underline">{text}</Link> : text}
+                {link && text ? <Link href={link} className="hover:underline">{text}</Link>
+                  // A row's amount opens its transaction, as its number does.
+                  : isMoney(c) && text ? <DrillAmount value={String(r[c])} href={href(report, r)} what="the transaction of" /> : text}
               </td>
             );
           })}

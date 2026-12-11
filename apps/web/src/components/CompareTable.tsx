@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { amountChange, pctChange, shows, type Diff, type Line } from "@/lib/compare";
-import Link from "@/components/Link";
-import { FoldLink, FoldRow, FoldToggle } from "@/components/Fold";
+import { DrillAmount } from "@/components/DrillAmount";
+import { FoldRow, FoldToggle } from "@/components/Fold";
 import { isHidden, type FoldedLine } from "@/lib/fold";
 import type { Collapse } from "@/lib/trialTree";
 import { formatAmount } from "@/lib/format";
@@ -62,9 +62,7 @@ export function CompareTable({ lines, headers, diff, extra, codes = false, first
               <td className={l.depth === undefined && l.kind === "row" ? "pl-7" : ""} style={indent(l)}>{toggle(l, <>{codes && l.code && l.kind === "row" ? <><span className="num text-muted">{l.code}</span> </> : null}{l.label}</>)}</td>
               {l.values.map((x, i) => {
                 const to = x !== null && (l.kind === "row" || l.drill) ? href?.(l, i) ?? null : null;
-                return <td key={i} className="num text-right">{to ? (folding
-                  ? <FoldLink where="back" href={to} className="hover:underline" title="See the transactions">{v(x)}</FoldLink>
-                  : <Link href={to} className="hover:underline" title="See the transactions">{v(x)}</Link>) : v(x)}</td>;
+                return <td key={i} className="num text-right">{x !== null && to ? <DrillAmount value={x} href={to} fold={Boolean(folding)} /> : v(x)}</td>;
               })}
               {extra && <td className="num text-right text-muted">{extra.value(l)}</td>}
               {amount && <td className="num text-right">{v(amountChange(l.values))}</td>}

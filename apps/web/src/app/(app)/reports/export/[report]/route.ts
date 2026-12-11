@@ -1,3 +1,4 @@
+import { ledgerFilters } from "@/lib/drill";
 import { COMPARE_FIELDS } from "@/lib/compare";
 import { formatDate, formatDateTime, pickDateFormat } from "@/lib/dates";
 import { ApiError, ledgerly } from "@/lib/api";
@@ -58,6 +59,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       subs: q.get("subs") === "1" ? "1" : undefined,
       from_period: /^(?:[1-9]|1[0-2])$/.test(q.get("from_period") ?? "") ? (q.get("from_period") as string) : undefined,
       to_period: /^(?:[1-9]|1[0-2])$/.test(q.get("to_period") ?? "") ? (q.get("to_period") as string) : undefined,
+      // The general ledger as an amount's drill-down narrowed it (lib/drill.ts checks each field): the file is the list as seen.
+      ...(report === "general-ledger" ? ledgerFilters(Object.fromEntries(q.entries())) : {}),
       // The comparisons as the page had them (lib/compare.ts reads them; dates as stored or typed the company's way).
       ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, /^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? (q.get(k) as string) : undefined])) };
     const cq = Object.fromEntries([...COMPARE_FIELDS, "compare", "pct", "fx"].flatMap((k) => (/^[A-Za-z0-9_./-]{1,40}$/.test(q.get(k) ?? "") ? [[k, q.get(k) as string]] : [])));

@@ -3,7 +3,7 @@ import { ledgerHref } from "@/lib/drill";
 import { Card, PageTitle, Segmented } from "@/components/ui";
 import { parse } from "@/lib/decimal";
 import { getCompanySettings, getProfitAndLoss, getProfitAndLossColumns, getReportPeriod, getReportDimensions } from "@/lib/data";
-import { DISPLAY_BY, columnsRequest, percentOf, pickBasis, pickDisplayBy } from "@/lib/pnlColumns";
+import { DISPLAY_BY, columnDrill, columnsRequest, percentOf, pickBasis, pickDisplayBy } from "@/lib/pnlColumns";
 import { ProfitAndLossColumnsView } from "./ProfitAndLossColumnsView";
 import { rangeLabel } from "@/lib/periods";
 import { periodQuery, exportPeriod } from "@/lib/periodParams";
@@ -88,12 +88,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         <Card className="min-w-0 flex-[4_1_560px]" label="Profit and loss statement">
           <ReportHeader title={by !== "total" ? `Profit and loss by ${DISPLAY_BY.find(([k]) => k === by)![1].toLowerCase()}` : cash ? "Profit and loss (cash basis)" : "Profit and loss"}
             period={rangeLabel(period.picked, period.ctx)} filters={[compared.length ? `Compared with ${compared.map((c) => c.label).join(", ")}` : null, ...dimLabels]} />
-          {by !== "total" && (columns ? <ProfitAndLossColumnsView data={columns} labels={split?.labels} pct={pct} />
+          {by !== "total" && (columns ? <ProfitAndLossColumnsView data={columns} labels={split?.labels} pct={pct}
+            href={(code, column) => ledgerHref({ ...columnDrill({ by: columns.by, keys: columns.columns.map((c) => c.key), starts: split?.starts?.split(",") ?? [], from: period.from, to: period.to, dims }, column), code, leaveOut: ["closing"], back: link({}) })} />
             : <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">More than 60 columns: choose a shorter period or longer columns.</p>)}
           {by === "total" && <>
             {cash && <p className="mb-3 text-center text-[12px] text-muted">Income and expenses when the money moved: invoices and bills as they are paid, cash sales and expenses on their day.</p>}
             <CompareTable lines={lines} headers={headers} diff={diff}
-              href={cash ? undefined : (l, i) => l.code ? ledgerHref({ code: l.code, ...(i === 0 ? { from: period.picked.from, to: period.picked.to } : compared[i - 1] ?? {}), dims, back: link({}) }) : null}
+              // Accrual: an amount is its account's lines of the period, year-end closing left out as the statement leaves
+              // it. Cash basis: a figure is a share of each invoice or bill as it was paid, which no list of ledger lines
+              // adds up to, so it stays a plain figure.
+              href={cash ? undefined : (l, i) => l.code ? ledgerHref({ code: l.code, ...(i === 0 ? { from: period.picked.from, to: period.picked.to } : compared[i - 1] ?? {}), dims, leaveOut: ["closing"], back: link({}) }) : null}
               extra={pct ? { header: "% of income", value: (l) => (l.values[0] === null ? "—" : percentOf(l.values[0], t.income.current)) } : undefined} />
           </>}
           <p className="mt-3 text-[13px] text-muted">Read from the ledger. A closed year still shows the profit it made: closing entries are left out.{by !== "total" ? " Columns are on the accrual basis." : ""}</p>

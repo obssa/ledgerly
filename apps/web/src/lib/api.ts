@@ -1670,6 +1670,10 @@ export interface GeneralLedger {
   to: string;
   currency: string;
   truncated: boolean;
+  /** Every account shown, added up by the database: whole even when the list is cut short. `change` is debits less credits. */
+  totals?: { opening: string; debits: string; credits: string; change: string; closing: string };
+  /** The names behind the filters a drill-down set. */
+  filters?: { contact: { id: string; name: string } | null; tag: { id: string; name: string } | null; accounts: number | null };
   accounts: { account_id: string; code: string; name: string; type: string; opening: string; debits: string; credits: string; closing: string;
     lines: LedgerLine[];
     /** An account kept in another currency: that currency and its balances in it. */
