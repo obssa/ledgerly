@@ -44,6 +44,7 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
       <PageTitle title="Banking and cash" actions={!demo ? <>
         <Link href={RECONCILIATIONS} className="btn">Reconciliations</Link>
         <Link href="/banking/deposits" className="btn">Bank deposits</Link>
+        <Link href="/banking/transfers" className="btn">Transfers</Link>
         {canDeposit && <Link href="/banking/deposits/new" className="btn btn-primary">Make a deposit</Link>}
       </> : undefined} />
       <PageTabs label="Banking" path="/banking" query={q} tabs={tabs} open={tab} />
@@ -90,7 +91,7 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
           <h2 className="mb-2 text-[15px] font-bold">{draft?.kind === "transfer" ? "Finish the transfer draft" : "Move money between accounts"}</h2>
           <TransferMoney key={draft?.id ?? "new"} accounts={money.filter((a) => a.is_active)} base={currencies.base_currency} draft={draft?.kind === "transfer" ? draft : null} />
         </Card>
-        {/* E2: transfers have no list of their own, so their drafts are kept here, under the form. */}
+        {/* E2: transfer drafts are kept here, under the form; posted transfers have their own list (/banking/transfers). */}
         <h2 className="mb-2 text-[15px] font-bold">Transfer drafts</h2>
         <TransactionDrafts drafts={drafts} saved={q.saved === "draft"} empty="No transfer drafts. Save draft on the form keeps one to finish later." />
       </>)}

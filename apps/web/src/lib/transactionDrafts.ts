@@ -17,7 +17,7 @@ export const DRAFT_KIND_LABEL: Record<DraftKind, string> = {
   transfer: "Transfer",
 };
 
-/** The Drafts tab of each kind's list (a transfer has no list: its drafts are under its form, in Banking's Transfer tab). */
+/** The Drafts tab of each kind's list (a transfer's drafts are under its form, in Banking's Transfer tab). */
 export function draftsHref(kind: DraftKind): string {
   return {
     journal: "/journal?tab=drafts",
@@ -94,6 +94,6 @@ export function postedHref(posted: PostedDraft): string {
       return `/payments-made/${id}${warnings.some((w) => w?.type === "cash_limit") ? "?cash=over" : ""}`;
     }
     case "refund": return `/refunds/${id}`;
-    case "transfer": return `/journal/${id}`;
+    case "transfer": return `/banking/transfers/${id}`;
   }
 }

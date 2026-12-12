@@ -56,6 +56,6 @@ describe("transaction drafts", () => {
     expect(postedHref({ kind: "pay_bills", document: { id: "p2", warnings: [] } })).toBe("/payments-made/p2");
     expect(postedHref({ kind: "pay_bills", document: { id: "p2", warnings: [{ type: "cash_limit", message: "Over" }] } })).toBe("/payments-made/p2?cash=over");
     expect(postedHref({ kind: "refund", document: { id: "f1" } })).toBe("/refunds/f1");
-    expect(postedHref({ kind: "transfer", document: { id: "t1" } })).toBe("/journal/t1");
+    expect(postedHref({ kind: "transfer", document: { id: "t1" } })).toBe("/banking/transfers/t1");
   });
 });
