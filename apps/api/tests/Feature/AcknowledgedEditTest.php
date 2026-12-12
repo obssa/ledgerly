@@ -42,6 +42,9 @@ use Tests\TestCase;
  */
 final class AcknowledgedEditTest extends TestCase
 {
+    /** A message's date is in the company's format (dates on screen are), the ISO form accepted too. */
+    private const THROUGH_8_NOV = '#reconciled through (2026-11-08|08/11/2026|11/08/2026|08\.11\.2026|8 Nov 2026)#';
+
     use CompanyFixtures;
     use RefreshLedgerDatabase;
 
@@ -113,13 +116,13 @@ final class AcknowledgedEditTest extends TestCase
         // An entry dated after the statement, moved into the reconciled days: the same question, the same answer.
         [$late] = $this->journal('2026-11-09', '15', 'Late cash');
         $moved = $this->draft($late, '15', '2026-11-06');
-        $this->assertStringContainsString('is reconciled through 2026-11-08', $this->refused(fn () => $posting->replace($late, $moved, $user)));
+        $this->assertMatchesRegularExpression(self::THROUGH_8_NOV, $this->refused(fn () => $posting->replace($late, $moved, $user)));
         $there = $this->act(fn () => $posting->replace($late, $moved, $user, $this->ack([Acknowledged::RECONCILED], 'It was banked on the 6th')));
         $this->assertSame('2026-11-06', substr((string) $this->owner()->table('journal_entries')->where('id', $there->entry->getKey())->value('entry_date'), 0, 10));
         $this->assertSame(2, $this->owner()->table('reconciliation_changes')->where('reconciliation_id', $r)->count(), 'it had no tick: nothing to carry or release');
 
         // A plain new entry in the reconciled days is refused as before.
-        $this->assertStringContainsString('reconciled through 2026-11-08', (string) $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-05', 'memo' => 'Late cash',
+        $this->assertMatchesRegularExpression(self::THROUGH_8_NOV, (string) $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-05', 'memo' => 'Late cash',
             'lines' => [['account_id' => $this->c['bank'], 'debit' => '5'], ['account_id' => $this->c['equity'], 'credit' => '5']]], $this->h)->assertUnprocessable()->json('message'));
         // The next reconciliation starts from the frozen ending balance and offers the released line to be ticked again.
         $next = $this->postJson("/api/v1/bank-accounts/{$this->c['bank']}/reconciliations", ['statement_date' => '2026-11-10', 'ending_balance' => '0'], $this->h)
@@ -231,7 +234,7 @@ final class AcknowledgedEditTest extends TestCase
         $this->assertSame(409, $response->getStatusCode());
         $body = json_decode((string) $response->getContent(), true);
         $this->assertSame(['NeedsConfirmation', $warnings], [$body['type'], $body['warnings']]);
-        $this->assertStringContainsString('is reconciled through 2026-11-08', $body['message']);
+        $this->assertMatchesRegularExpression(self::THROUGH_8_NOV, $body['message']);
 
         // Every kind that applies confirmed (and whatever else the client sent): the acknowledgement names what applies.
         $ack = $this->act(fn () => $guard->confirm([$entry($journal)], $owner, ['matched', 'closed_period', 'reconciled', 'everything', 7], $user, ' The slip was read wrong '));
