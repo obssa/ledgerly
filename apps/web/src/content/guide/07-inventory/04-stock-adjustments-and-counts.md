@@ -20,6 +20,9 @@ your books in the same step, so the Inventory account always agrees with what is
 
 When you start using Evenbooks, record what you already hold, product by product and warehouse by warehouse.
 
+For a product you have not added yet, type it under **On hand now** as you
+[add the product](guide:inventory/products-and-services#add-a-product-or-service). For one that is already in the list:
+
 1. Go to **Inventory › Products and services** and open the product.
 2. Open the **Stock** tab.
 3. Under **Adjust stock**, choose the **Warehouse**.

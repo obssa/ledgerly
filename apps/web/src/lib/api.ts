@@ -82,7 +82,7 @@ export interface CompanySettings {
   invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
-  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; test_books?: boolean };
+  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean };
 }
 

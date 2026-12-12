@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { openingStock } from "@/lib/openingStock";
 import { getSession } from "@/lib/session";
 import { countedLines } from "@/lib/stock";
 
@@ -39,7 +40,8 @@ export async function createItem(_: FormState | undefined, form: FormData): Prom
   const ctx = await context();
   let id: string;
   try {
-    id = (await ledgerly.createItem(itemBody(form), ctx)).id;
+    const opening = openingStock(text(form, "type"), text(form, "tracking"), (name) => text(form, name));
+    id = (await ledgerly.createItem({ ...itemBody(form), ...(opening ? { opening } : {}) }, ctx)).id;
   } catch (error) {
     return refusal(error);
   }
