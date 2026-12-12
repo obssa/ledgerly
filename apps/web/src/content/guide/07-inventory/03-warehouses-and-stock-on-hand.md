@@ -39,6 +39,13 @@ archived: make another the main one first.
 
 ![The Warehouses tab with Bole roastery and Hawassa shop](shot:inventory-warehouses)
 
+## See what is on hand while you sell
+
+When you choose a stock product on a quote, order, invoice or cash sale, the line shows how many are **on hand in** the
+warehouse chosen, how many are in your other warehouses, and how many are already **reserved on sales orders**. Type more
+than there are and it says **Not enough**. A quote or an order is still saved, as goods are often sold before they arrive;
+an invoice, cash sale or delivery note is refused until the stock is there.
+
 ## Rename or archive a warehouse
 
 1. Go to **Inventory › Stock on hand** and open the **Warehouses** tab.

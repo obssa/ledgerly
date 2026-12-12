@@ -136,6 +136,9 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
           Saved as a draft. {kind === "quote" ? "Mark it as sent below to see why it could not be sent." : "Confirm it below to see why it could not be confirmed."}
         </p>
       )}
+      {(doc.warnings ?? []).map((x) => (
+        <p key={x.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{x.message}</p>
+      ))}
       <div className="flex flex-wrap items-start gap-4">
         <QuoteBody doc={doc} />
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">

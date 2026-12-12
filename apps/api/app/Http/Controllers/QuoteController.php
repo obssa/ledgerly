@@ -279,6 +279,9 @@ final class QuoteController extends Controller
             // 071: the order's delivery notes, and its stock lines that can still leave (by line id).
             'delivery_notes' => $order ? $notes : null,
             'leaving' => $order ? (object) $leaving : null,
+            // Wanting more than its warehouse holds is said and never refused; an order counts what is still to leave.
+            'warnings' => in_array($s, ['draft', 'sent', 'accepted'], true) && (bool) $this->current->membership()?->can('inventory.view')
+                ? app(\App\Domain\Inventory\StockShortage::class)->warnings($document, $order ? $leaving : null) : [],
             'can' => [
                 'edit' => $write && in_array($s, SaveQuote::EDITABLE[$document->type], true) && ! ($order && ($invoices->isNotEmpty() || $notes->isNotEmpty())),
                 'send' => $write && $quote && $s === 'draft',
