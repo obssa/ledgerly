@@ -77,6 +77,28 @@ final class PayingAccountTest extends TestCase
         $this->pay(['account_id' => $capital])->assertUnprocessable()->assertJsonValidationErrors('account_id');
     }
 
+    public function test_an_edited_payment_is_held_to_the_same_accounts_as_a_new_one(): void
+    {
+        // 147 + 152: editing a posted payment checks its account exactly as recording one does.
+        $capital = $this->account('3050');
+        $paid = $this->pay(['account_id' => $this->c['bank']])->assertCreated()->json('id');
+        $edit = fn (array $over) => $this->putJson("/api/v1/payments-made/{$paid}", ['contact_id' => $this->supplier, 'account_id' => $capital,
+            'payment_date' => '2026-11-12', 'method' => 'other', 'currency' => 'ETB', 'amount' => '1000',
+            'allocations' => [['bill_id' => $this->bill, 'amount' => '1000']], 'reason' => 'The owner paid it', ...$over], $this->h);
+
+        $edit([])->assertUnprocessable()->assertJsonValidationErrors('account_id');
+        $this->putJson("/api/v1/accounts/{$capital}", ['pays_bills' => true], $this->h)->assertOk();
+        $edit(['method' => 'cheque', 'cheque_number' => '000123'])->assertUnprocessable()->assertJsonValidationErrors('method');
+        $edit(['fee' => '10'])->assertUnprocessable()->assertJsonValidationErrors('fee');
+        $this->assertSame(0, $this->owner()->table('payment_versions')->where('payment_id', $paid)->count(), 'refused edits write nothing');
+
+        $edit([])->assertOk();
+        $this->assertSame($capital, (string) $this->owner()->table('payments')->where('id', $paid)->value('account_id'));
+        $entry = $this->owner()->table('payments')->where('id', $paid)->value('journal_entry_id');
+        $this->assertSame('1000.00', $this->owner()->table('journal_lines')->where(['journal_entry_id' => $entry, 'account_id' => $capital])->value('credit'));
+        $this->assertSame(1, $this->owner()->table('payment_versions')->where('payment_id', $paid)->count());
+    }
+
     public function test_several_bills_are_paid_from_a_marked_loan_in_one_run(): void
     {
         $loan = $this->postJson('/api/v1/accounts', ['code' => '2511', 'name' => 'Loan from Awash', 'type' => 'liability', 'kind' => 'loan', 'pays_bills' => true], $this->h)
