@@ -1,0 +1,40 @@
+import Link from "@/components/Link";
+import { notFound, redirect } from "next/navigation";
+import { PageTitle, Pill } from "@/components/ui";
+import { getMoneyAccounts, getPaymentAccount, getRefund } from "@/lib/data";
+import { formatMoney } from "@/lib/format";
+import { editingOf, withCurrentAccount } from "@/lib/paymentEdit";
+import { RefundPanel } from "../../RefundPanel";
+
+export const metadata = { title: "Edit refund" };
+
+/**
+ * 147: a posted refund is edited in the form it was recorded in, with a reason, when the API says it can be. Who it is
+ * for, its currency and what it gives back (the credit, or the unused part of a payment) stay; it may be at most what
+ * that has left, counting the refund's own amount.
+ */
+export default async function EditRefundPage({ params }: PageProps<"/refunds/[id]/edit">) {
+  const { id } = await params;
+  const refund = await getRefund(id);
+  if (!refund) notFound();
+  const back = `/refunds/${encodeURIComponent(id)}`;
+  if (refund.status !== "posted" || !refund.can.correct) redirect(back);
+  const out = refund.direction === "out";
+  const [offered, current] = await Promise.all([getMoneyAccounts(refund.currency), getPaymentAccount(refund.account_id)]);
+  // Always with the account the refund is in now, so saving never moves it to another one unless someone chose one.
+  const base = offered[0]?.base ?? refund.currency;
+  const accounts = withCurrentAccount(offered, current ? { ...current, currency: current.currency ?? base, base, subtype: "" } : null);
+
+  return (
+    <>
+      <PageTitle
+        crumbs={[<Link key="up" href={back} className="hover:underline">Refund</Link>, "Edit"]}
+        title={<>Edit refund: {formatMoney(refund.amount, refund.currency)} {out ? "to" : "from"} {refund.contact?.name} <Pill tone="good">Recorded</Pill></>}
+      />
+      <div className="flex max-w-[560px] flex-col gap-4">
+        <RefundPanel key={`${id}-${refund.lock_version ?? ""}`} side={out ? "customer" : "supplier"} contactId={refund.contact_id} currency={refund.currency}
+          left={refund.refundable ?? refund.amount} accounts={accounts} editing={editingOf(refund)} />
+      </div>
+    </>
+  );
+}

@@ -6,6 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Domain\Banking\ChequeNumbers;
 use App\Domain\Ledger\Currency;
+use App\Domain\Ledger\Money;
+use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\RecordRefund;
 use App\Domain\Sales\Actions\ReversePayment;
 use App\Domain\Sales\Models\Payment;
@@ -43,10 +45,55 @@ final class RefundController extends Controller
     {
         $this->authorizeCompany('payments.view');
 
+        return $this->present($refund);
+    }
+
+    /** The refund as its page shows it, and what this member may do with it. */
+    private function present(Payment $refund): JsonResponse
+    {
+        $membership = $this->current->membership();
+        $edit = app(EditPostedPayment::class);
+        // Why it cannot be edited in place (matched to a bank statement line, reconciled and so on); null when it can, and for a reversed one.
+        $blocked = $refund->status === 'posted' ? $edit->blockedReason($refund) : null;
+
         return response()->json([
             ...$refund->load(['contact:id,name', 'allocations.document:id,number,type,total,amount_due,status'])->toArray(),
-            'can' => ['reverse' => (bool) $this->current->membership()?->can('payments.reverse')],
+            'correct_blocked' => $blocked,
+            // The most an edit may make it: what is left of the credit or the payment it gives back, with its own amount.
+            'refundable' => $this->refundable($refund),
+            // What it is as read here: sent back with an edit, so one made from a page no longer true is refused.
+            'lock_version' => $edit->lockVersion($refund),
+            'can' => ['reverse' => (bool) $membership?->can('payments.reverse'),
+                // Edited in place with a reason (EditPostedPayment): allowed for this member, and nothing in the way.
+                'correct' => $refund->status === 'posted' && (bool) $membership?->can('transactions.edit') && $blocked === null],
         ]);
+    }
+
+    private function refundable(Payment $refund): string
+    {
+        $left = $refund->refunds_payment_id !== null
+            ? (string) Payment::query()->find($refund->refunds_payment_id)?->unallocated()
+            : (string) $refund->allocations->first()?->document?->amount_due;
+
+        return Money::of($left === '' ? '0' : $left, $refund->currency)->plus(Money::of((string) $refund->amount, $refund->currency))->toDecimalString();
+    }
+
+    /**
+     * A posted refund edited in place, with a reason: transactions.edit (in a closed period, an admin). The date, the
+     * account, how it was paid, the reference, the amount and the fee may change; who it is for, its currency and what
+     * it gives back (the credit, or the payment) stay. Its entry keeps its number, and the version before is kept in its
+     * history (EditPostedPayment).
+     */
+    public function update(Request $request, Payment $refund, EditPostedPayment $edit): JsonResponse
+    {
+        $this->authorizeCompany('transactions.edit');
+        // A refund only: a payment has its own route and its own form.
+        if ($refund->kind !== 'refund') {
+            throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
+        }
+        $data = $this->validated($request, editing: true);
+
+        return $this->present($edit->handle($refund, $data, $data['reason'], $request->user()->getKey(), $this->current->membership()));
     }
 
     /** Who recorded the refund and when, and everything since. */
@@ -88,23 +135,25 @@ final class RefundController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function validated(Request $request): array
+    private function validated(Request $request, bool $editing = false): array
     {
         return $request->validate([
-            'contact_id' => ['required', 'uuid'],
+            // An edit keeps the refund's own contact, currency and what it gives back, whatever is sent.
+            'contact_id' => [$editing ? 'nullable' : 'required', 'uuid'],
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
             'reference' => ['nullable', 'string', 'max:100'],
             'cheque_number' => ChequeNumbers::RULE,
-            'currency' => ['required', Rule::in(Currency::all())],
+            'currency' => [$editing ? 'nullable' : 'required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
             // Through an account in the company's currency: what it moved, in that currency (107).
             'account_amount' => ['nullable', 'decimal:0,2', 'gt:0'],
             'amount' => ['required', 'decimal:0,2', 'gt:0', 'max:999999999999999999'],
             'fee' => ['nullable', 'decimal:0,2', 'min:0'],
-            'credit_id' => ['nullable', 'uuid', 'required_without:payment_id', 'prohibits:payment_id'],
-            'payment_id' => ['nullable', 'uuid', 'required_without:credit_id'],
+            'credit_id' => $editing ? ['nullable', 'uuid'] : ['nullable', 'uuid', 'required_without:payment_id', 'prohibits:payment_id'],
+            'payment_id' => $editing ? ['nullable', 'uuid'] : ['nullable', 'uuid', 'required_without:credit_id'],
+            ...($editing ? ['reason' => ['required', 'string', 'min:3', 'max:500'], 'lock_version' => ['nullable', 'string', 'max:64']] : []),
         ], [
             'credit_id.required_without' => 'Say what is refunded: a credit, or the unused part of a payment.',
             'credit_id.prohibits' => 'Refund a credit or a payment, not both at once.',

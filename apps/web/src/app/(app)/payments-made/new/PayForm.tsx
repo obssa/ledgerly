@@ -9,7 +9,9 @@ import type { PayOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { itemLabel } from "@/lib/applications";
-import { payBills } from "../actions";
+import { editPaymentMade, payBills } from "../actions";
+import { EditingPosted } from "../../payments/EditingPayment";
+import type { PaymentEditing } from "@/lib/paymentEdit";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
@@ -30,14 +32,18 @@ const METHODS: Record<string, string> = {
  * price before VAT. Anything not allocated is an advance to the supplier. An amount owed to the supplier by journal is
  * paid like a bill (141). Save draft keeps it to finish later (E2);
  * `draft` opens one again with what was saved, and recording it posts the draft.
+ * `editing` opens a posted payment to be edited in place (147): the same form, filled in with the payment as it stands,
+ * its supplier and currency fixed, each bill owing what it would without this payment, a reason required; amounts owed by
+ * journal are applied on the payment's page, not here.
  */
-export function PayForm({ options, draft }: { options: PayOptions & { supplier: NonNullable<PayOptions["supplier"]> }; draft?: TransactionDraftDetail | null }) {
-  const [state, action, pending] = useActionState(payBills, undefined);
+export function PayForm({ options, draft, editing }: { options: PayOptions & { supplier: NonNullable<PayOptions["supplier"]> }; draft?: TransactionDraftDetail | null; editing?: PaymentEditing | null }) {
+  const [state, action, pending] = useActionState(editing ? editPaymentMade : payBills, undefined);
   const today = todayIn();
-  const kept = (n: string) => field(draft?.payload, n);
+  const saved = editing?.payload ?? draft?.payload;
+  const kept = (n: string) => field(saved, n);
   // The supplier's currency, or that of their open bills (a supplier with no currency of their own may still owe in dollars).
-  const owedByJournal = (options.openItems?.owed ?? []).filter((o) => o.kind === "journal");
-  const choices = paymentCurrencies(options.supplier.currency, [...options.bills, ...owedByJournal], options.baseCurrency, options.currencies);
+  const owedByJournal = editing ? [] : (options.openItems?.owed ?? []).filter((o) => o.kind === "journal");
+  const choices = editing ? [kept("currency") ?? options.baseCurrency] : paymentCurrencies(options.supplier.currency, [...options.bills, ...owedByJournal], options.baseCurrency, options.currencies);
   const [currency, setCurrency] = useState(choices.find((c) => c === kept("currency")) ?? choices[0] ?? options.baseCurrency);
   const bills = options.bills.filter((b) => b.currency === currency);
   // 141: what is owed to the supplier by journal in this currency, listed after the bills and paid like one.
@@ -52,7 +58,8 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
   const [addingBank, setAddingBank] = useState(false);
   const accounts = paymentAccounts(addedBanks.reduce(withBank, options.accounts), currency, options.baseCurrency);
   const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
-  const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  // An edit never falls back to the first account: the payment's own is in the list (the page puts it there), or one is chosen.
+  const account = accounts.find((a) => a.id === accountId) ?? (editing ? undefined : accounts[0]);
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
   const [moved, setMoved] = useState(groupAmount(kept("account_amount")));
   const rate = cross ? bankRate(moved, amount) : null;
@@ -62,12 +69,12 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
   // is drawn again with what is left, every amount stays with its own row and nothing typed in the form is lost.
   const [allocBy, setAllocBy] = useState<TypedById>(() => {
     // A draft's allocations, by bill; a bill since paid or no longer open is left out.
-    const saved = new Map(rows(draft?.payload, "allocations").map((a) => [String(a.bill_id ?? ""), String(a.amount ?? "")]));
-    return Object.fromEntries(bills.map((b) => [b.id, groupAmount(saved.get(b.id))]));
+    const was = new Map(rows(saved, "allocations").map((a) => [String(a.bill_id ?? ""), String(a.amount ?? "")]));
+    return Object.fromEntries(bills.map((b) => [b.id, groupAmount(was.get(b.id))]));
   });
   const [itemBy, setItemBy] = useState<TypedById>(() => {
-    const saved = new Map(rows(draft?.payload, "items").map((a) => [String(a.item_id ?? ""), String(a.amount ?? "")]));
-    return Object.fromEntries(journals.map((j) => [j.id, groupAmount(saved.get(j.id))]));
+    const was = new Map(rows(saved, "items").map((a) => [String(a.item_id ?? ""), String(a.amount ?? "")]));
+    return Object.fromEntries(journals.map((j) => [j.id, groupAmount(was.get(j.id))]));
   });
   const alloc = typedList(allocBy, bills.map((b) => b.id));
   const itemAlloc = typedList(itemBy, journals.map((j) => j.id));
@@ -124,7 +131,11 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
       {(problem ?? state?.error) && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem ?? state?.error}</p>}
       <input type="hidden" name="contact_id" value={options.supplier.id} />
       <input type="hidden" name="currency" value={currency} />
-      {draft && <>
+      {editing && <>
+        <input type="hidden" name="id" value={editing.id} />
+        <input type="hidden" name="lock_version" value={editing.lockVersion} />
+      </>}
+      {draft && !editing && <>
         <input type="hidden" name="draft_id" value={draft.id} />
         <input type="hidden" name="draft_version" value={draft.lock_version} />
       </>}
@@ -137,6 +148,7 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
         </div>
       )}
 
+      {editing && <EditingPosted noun="payment" invalid={bad("reason")} placeholder="The transfer was 5,000, on the 13th">Each bill below shows what it would owe without this payment.</EditingPosted>}
       <Card className="!p-2" label="Bills to pay">
         {owedCount === 0 ? (
           <p className="p-3 text-sm text-muted">No open bills in {currency}. A payment now is an advance to the supplier.</p>
@@ -235,9 +247,9 @@ export function PayForm({ options, draft }: { options: PayOptions & { supplier: 
 
       {!options.demo && (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" name="intent" value="post" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{pending ? "Recording…" : "Record payment"}</button>
-          {/* E2: kept to finish later; nothing is in the books until it is recorded. */}
-          <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+          <button type="submit" name="intent" value="post" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : "Record payment"}</button>
+          {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted payment being edited is saved or left as it is. */}
+          {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
         </div>
       )}
       {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency} or {options.baseCurrency}.</p>}

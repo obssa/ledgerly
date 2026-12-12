@@ -117,7 +117,11 @@ final class RecordHistory
             $by = DB::table('journal_entries')->where('company_id', $company)->where('id', $payment->journal_entry_id)->value('posted_by');
         }
 
-        return $this->shape($company, (string) ($by ?? ''), $payment->created_at, $own, collect(), collect());
+        // 147: the payment as it stood before each edit, newest first.
+        $versions = DB::table('payment_versions')->where(['company_id' => $company, 'payment_id' => $payment->getKey()])
+            ->orderByDesc('version')->get(['id', 'version', 'journal_entry_id', 'snapshot', 'reason', 'edited_by', 'created_at']);
+
+        return $this->shape($company, (string) ($by ?? ''), $payment->created_at, $own, collect(), $versions);
     }
 
     /**

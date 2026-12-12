@@ -194,10 +194,47 @@ button (see [Undo an application](guide:purchases/pay-suppliers#undo-an-applicat
   and what was paid. Print it, sign and stamp it.
 - **Not allocated**: if part of the payment is an advance, choose a **Bill** and **Amount** and click **Apply to the
   bill**. Or take the money back with **Record the supplier's refund**.
+- **Fix a mistake**: click **Edit** to change a recorded payment in place. See [Edit a payment](#edit-a-payment).
 - **Reverse this payment**: for a cheque that bounced or a transfer that came back. Give the **Date** and **Reason**
   and click **Reverse payment**. The entry is reversed and its bills are open again.
 
 ![A payment made with the bills it settled](shot:purchases-payment-made-detail)
+
+### Edit a payment
+
+A recorded payment with a wrong date, account, method, reference, amount, withholding or bill is edited in place.
+
+1. Open the payment. Under **Fix a mistake**, click **Edit**.
+2. In **Reason for the change**, say why, for example "The transfer was 5,000, on the 13th". Required.
+3. In **Bills to pay**, each bill shows what it would owe without this payment. Change the **Pay** amounts, or move
+   the payment to another of the supplier's bills. What you do not allocate is an advance to the supplier.
+4. Change the amount, the tax withheld and its receipt number, the bank fee, the date, the method, the account, the
+   cheque number or the reference.
+5. Click **Save changes**.
+
+The payment and its entry keep their numbers and show the new figures. An edit is not a reversal: the payments list,
+the bank register, the supplier's statement and the reports show the payment once, as it stands. Each bill owes what
+it would if the payment had been entered this way from the start. The **History** keeps the version before the change,
+with who changed it, when and why. The supplier and the currency never change: for those, reverse the payment and
+record it again.
+
+Sometimes a payment cannot be edited as it is. The **Fix a mistake** panel then says why instead of offering **Edit**:
+
+| Why | What to do |
+| --- | --- |
+| It is matched to a bank statement line | Undo the match on the statement ([Bank statements](guide:banking/bank-statements)), edit the payment, then match it again. |
+| It is in a completed bank reconciliation, or its account is reconciled through its date | Undo the reconciliation ([Reconcile](guide:banking/reconcile)), edit the payment, then reconcile again. |
+| Tax was withheld and the withholding tax return for its period is filed | Correct it in a later return. |
+| It pays an amount owed by journal | Un-apply that in the **Applied** list, edit the payment, then apply it again. |
+| It is in a foreign currency, and part of it was applied or un-applied after it was recorded, or refunded | Reverse the payment and record it again (reverse the refund first). |
+| Its account was made inactive since | Make the account active again in the chart of accounts, edit the payment, then make it inactive again. |
+| It was reversed, or its cheque bounced | It is not edited. Record the payment again if it was right. |
+| It is dated in a closed period or fiscal year | Only an owner or admin can edit it. See [Close the books](guide:accounting/close-the-books). |
+
+An edit also keeps what other records say of the payment. A payment that was partly refunded cannot be edited below
+what was refunded: reverse the refund first. The payment a post-dated cheque became keeps the cheque's account, number,
+amount and date, and a confirmed scheduled payment keeps its account and date. An edit is refused if someone else changed the payment after you opened it: open it again and repeat
+the change.
 
 ## Pay many bills at once
 
@@ -280,6 +317,7 @@ back. Reversed payments are left out.
 | --- | --- |
 | Pay bills, pay many bills, confirm or change scheduled payments, make the bank file | Owner, Admin, Accountant. |
 | Reverse a payment | Owner, Admin, Accountant. |
+| Edit a recorded payment | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". In a closed period, only an Owner or Admin. |
 | Apply a credit, un-apply a settlement | Owner, Admin, Accountant (whoever can pay suppliers). A journal's credit against an amount owed by journal also needs a role that writes journals. |
 | See payments and scheduled payments | Also Bookkeeper, Sales, Approver and Viewer. |
 

@@ -8,6 +8,7 @@ import { RefundPanel } from "../../refunds/RefundPanel";
 import { AllocateLeft } from "./AllocateLeft";
 import { BounceCheque } from "./BounceCheque";
 import { ReversePayment } from "./ReversePayment";
+import { FixPayment } from "../EditingPayment";
 import { AppliedList } from "@/components/AppliedList";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
@@ -67,6 +68,9 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
             {canAllocate && <AllocateLeft id={payment.id} left={payment.unallocated} documents={invoices} />}
             {canRefund && payment.contact && <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />}
+            {/* 147: edited in place with a reason, or why it cannot be as it is. */}
+            <FixPayment href={`/payments/${encodeURIComponent(payment.id)}/edit`} noun="payment" canCorrect={Boolean(payment.can.correct)} blocked={payment.correct_blocked}
+              changes="Change the date, the account it was received into, the method, the reference, the amount, or the invoices it settles." />
             {payment.can.reverse && payment.method === "cheque" && <BounceCheque id={payment.id} received={payment.payment_date} />}
             {payment.can.reverse && <ReversePayment id={payment.id} />}
           </aside>

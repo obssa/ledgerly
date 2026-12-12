@@ -51,6 +51,24 @@ describe("document history", () => {
     ]);
   });
 
+  it("reads an edited payment in its own words: its fields, and what it settles as lines", () => {
+    const changes = changesOf({ ...row("edited_after_posting", null, null), subject_type: "payment", after: JSON.stringify({
+      version_saved: 1,
+      changes: {
+        amount: { old: "300.00", new: "500.00" }, method: { old: "cash", new: "bank_transfer" }, account: { old: "1000 Cash", new: "1010 Bank" }, account_id: { old: "a", new: "b" },
+        allocations: { old: [{ document_id: "i1", document: "INV-0001", amount: "300.00" }], new: [{ document_id: "i1", document: "INV-0001", amount: "100.00" }, { document_id: "i2", document: "INV-0002", amount: "400.00" }] },
+      },
+    }) });
+    expect(changes).toEqual([
+      { kind: "field", label: "Account", from: "1000 Cash", to: "1010 Bank" },
+      { kind: "field", label: "Method", from: "cash", to: "bank transfer" },
+      { kind: "field", label: "Amount", from: "300.00", to: "500.00" },
+      { kind: "line", change: "removed", text: "INV-0001 · 300.00" },
+      { kind: "line", change: "added", text: "INV-0001 · 100.00" },
+      { kind: "line", change: "added", text: "INV-0002 · 400.00" },
+    ]);
+  });
+
   it("reads an edited expense in its own words: the receipt number, the account paid from and how it was paid", () => {
     const changes = changesOf({ ...row("edited_after_posting", null, {
       changes: {

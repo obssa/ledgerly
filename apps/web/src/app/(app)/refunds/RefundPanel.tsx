@@ -5,7 +5,9 @@ import { DateInput } from "@/components/DateInput";
 import { useActionState, useState } from "react";
 import { Card } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
-import { recordRefund } from "./actions";
+import { editRefund, recordRefund } from "./actions";
+import { EditingPosted } from "../payments/EditingPayment";
+import type { PaymentEditing } from "@/lib/paymentEdit";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
@@ -21,26 +23,32 @@ const METHODS: Record<string, string> = {
  * Credit given back: to a customer (side "customer", money out) or from a supplier (side "supplier", money in), out of a
  * credit (creditId) or the unused part of a payment (paymentId). The API never refunds more than is left. Save draft
  * keeps it to finish later (E2); `draft` opens one again with what was saved, and recording it posts the draft.
+ * `editing` opens a posted refund to be edited in place (147): the same fields, filled in with the refund as it stands,
+ * a reason required; who it is for, its currency and what it gives back stay. `left` is then the most it may be.
  */
-export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft }: {
+export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft, editing }: {
   side: "customer" | "supplier"; contactId: string; currency: string; left: string; creditId?: string; paymentId?: string;
-  accounts: { id: string; code: string; name: string; currency?: string; base?: string }[]; draft?: TransactionDraftDetail | null;
+  accounts: { id: string; code: string; name: string; currency?: string; base?: string }[]; draft?: TransactionDraftDetail | null; editing?: PaymentEditing | null;
 }) {
-  const kept = (n: string) => field(draft?.payload, n);
-  const [state, action, pending] = useActionState(recordRefund, undefined);
+  const kept = (n: string) => field(editing?.payload ?? draft?.payload, n);
+  const [state, action, pending] = useActionState(editing ? editRefund : recordRefund, undefined);
   // With any opened here by "+ Add new" (Banking's form in a dialog).
   const [added, setAdded] = useState<typeof given>([]);
   const [addingBank, setAddingBank] = useState(false);
   const accounts = added.reduce(withBank, given);
   const [accountId, setAccountId] = useState(kept("account_id") ?? accounts[0]?.id ?? "");
-  const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  // An edit never falls back to the first account: the refund's own is in the list (the page puts it there), or one is chosen.
+  const account = accounts.find((a) => a.id === accountId) ?? (editing ? undefined : accounts[0]);
   // A birr account for a dollar refund: what it moved, in birr; each side at its own rate.
   const cross = Boolean(account?.currency && account.currency !== currency);
   const today = todayIn();
   const out = side === "customer";
   return (
+    <>
+    {/* A posted refund being edited: the reason stands in a card of its own, above the refund's, and is sent with its form. */}
+    {editing && <EditingPosted noun="refund" form="refund-edit" invalid={Boolean(state?.fields?.reason)} placeholder="The customer was sent 250, not 200" />}
     <Card label="Refund">
-      <h2 className="text-[17px] font-bold">{out ? "Pay the credit back" : "Record the supplier's refund"}{draft && <span className="ml-2 text-[13px] font-semibold text-muted">(draft)</span>}</h2>
+      <h2 className="text-[17px] font-bold">{editing ? "The refund" : out ? "Pay the credit back" : "Record the supplier's refund"}{draft && !editing && <span className="ml-2 text-[13px] font-semibold text-muted">(draft)</span>}</h2>
       <p className="mt-1.5 text-[13px] text-muted">{out ? "Money goes back to the customer" : "The supplier pays the money back"}: at most <span className="num">{formatAmount(left)}</span>.</p>
       {state?.error && <p role="alert" className="mt-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {accounts.length === 0 ? (
@@ -49,9 +57,13 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setAddingBank(true)}>Add one</button>
         </p>
       ) : (
-        <ActionForm action={action} state={state} pending={pending} draft={!draft} className="mt-3 flex flex-col gap-3">
+        <ActionForm id={editing ? "refund-edit" : undefined} action={action} state={state} pending={pending} draft={!draft} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="side" value={side} />
-          {draft && <>
+          {editing && <>
+            <input type="hidden" name="id" value={editing.id} />
+            <input type="hidden" name="lock_version" value={editing.lockVersion} />
+          </>}
+          {draft && !editing && <>
             <input type="hidden" name="draft_id" value={draft.id} />
             <input type="hidden" name="draft_version" value={draft.lock_version} />
           </>}
@@ -67,6 +79,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
             <select className="field" id="refund_account" name="account_id" value={account?.id ?? ""} required
               onChange={(e) => (e.target.value === ADD_NEW ? setAddingBank(true) : setAccountId(e.target.value))}>
+              {!account && <option value="">Choose an account</option>}
               <option value={ADD_NEW}>+ Add new</option>
               <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${a.currency && a.currency !== currency ? ` (${a.currency})` : ""}`} />
             </select>
@@ -97,9 +110,9 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             <input className="field" id="refund_reference" name="reference" maxLength={100} defaultValue={kept("reference")} />
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" name="intent" value="post" className="btn" disabled={pending}>{pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
-            {/* E2: kept to finish later; nothing is in the books until it is recorded. */}
-            <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+            {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted refund being edited is saved or left as it is. */}
+            {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
           </div>
         </ActionForm>
       )}
@@ -112,5 +125,6 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           }} />
       )}
     </Card>
+    </>
   );
 }

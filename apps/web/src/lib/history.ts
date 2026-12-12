@@ -161,6 +161,21 @@ const FIELDS: Record<string, string> = {
   total: "Total",
 };
 
+/** A payment or refund edited in place (147): its own fields; what it settles is compared as its lines. */
+const PAYMENT_FIELDS: Record<string, string> = {
+  payment_date: "Date",
+  account: "Account",
+  method: "Method",
+  reference: "Reference",
+  cheque_number: "Cheque number",
+  amount: "Amount",
+  fee: "Bank fee",
+  withholding: "Tax withheld",
+  withholding_certificate: "Certificate number",
+  fx_rate: "Exchange rate",
+  account_amount: "Amount the account moved",
+};
+
 /** A journal's fields (130): its number is the journal number, and its memo is compared too. */
 const JOURNAL_FIELDS: Record<string, string> = {
   reference: "Journal no.",
@@ -190,6 +205,8 @@ function lineText(line: unknown): string {
   if (typeof line === "string") return line.replace(/(\d+)\.0+(?= @)/, "$1");
   if (!line || typeof line !== "object") return "";
   const l = line as Record<string, unknown>;
+  // What a payment settles: "INV-0007 · 300.00".
+  if ("document" in l && "amount" in l && !("description" in l)) return `${show(l.document)} · ${show(l.amount)}`;
   // A journal line: "6100 Rent · Dr 450.00 · November · Abebe Traders".
   if ("account" in l && ("debit" in l || "credit" in l)) {
     const side = l.debit && l.debit !== "0.00" ? `Dr ${show(l.debit)}` : `Cr ${show(l.credit)}`;
@@ -221,16 +238,17 @@ export function diffStates(before: Record<string, unknown> | null, after: Record
   const out: Change[] = [];
   const journal = "memo" in before || "memo" in after;
   // An expense's reference is the receipt's number, not a supplier's bill number.
-  const fields = journal ? JOURNAL_FIELDS : subject === "expense" ? { ...FIELDS, reference: "Receipt number" } : FIELDS;
+  const payment = !journal && ("payment_date" in before || "payment_date" in after || "allocations" in before || "allocations" in after || subject === "payment");
+  const fields = journal ? JOURNAL_FIELDS : payment ? PAYMENT_FIELDS : subject === "expense" ? { ...FIELDS, reference: "Receipt number" } : FIELDS;
   // "bank_transfer" reads "bank transfer", as on the expense's page.
-  const value = (key: string, v: unknown) => (key === "payment_method" && typeof v === "string" ? v.replace(/_/g, " ") : show(v));
+  const value = (key: string, v: unknown) => ((key === "payment_method" || key === "method") && typeof v === "string" ? v.replace(/_/g, " ") : show(v));
   for (const [key, label] of Object.entries(fields)) {
     if (!(key in before) && !(key in after)) continue;
     const from = value(key, before[key]);
     const to = value(key, after[key]);
     if (from !== to) out.push({ kind: "field", label, from, to });
   }
-  return [...out, ...lineChanges(before.lines, after.lines)];
+  return [...out, ...lineChanges(before.lines ?? before.allocations, after.lines ?? after.allocations)];
 }
 
 /** What an audit record changed: a correction carries its own field-by-field list; a draft save, before and after. */

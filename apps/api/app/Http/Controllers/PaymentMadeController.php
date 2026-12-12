@@ -14,6 +14,7 @@ use App\Domain\Ledger\Money;
 use App\Domain\Purchases\Actions\PayBills;
 use App\Domain\Purchases\WithholdingAdvice;
 use App\Domain\Sales\Actions\AllocatePayment;
+use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReversePayment;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Payment;
@@ -27,7 +28,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * Module 3, payments made: paying one or more of a supplier's bills from a bank, cash or mobile-money account, with any
  * tax withheld (on a certificate given to the supplier) and any fee the bank took. Money leaves the company, so only
- * accountants, owners and admins pay (payments.pay). Recorded once; a payment that did not go through is reversed.
+ * accountants, owners and admins pay (payments.pay). A mistake on a posted payment is edited in place with a reason
+ * (update; EditPostedPayment, 147); a payment that did not go through is reversed.
  */
 final class PaymentMadeController extends Controller
 {
@@ -55,15 +57,31 @@ final class PaymentMadeController extends Controller
     {
         $this->authorizeCompany('payments.view');
 
+        return $this->present($paymentMade);
+    }
+
+    /** The payment as its page shows it: what it settles, what is left, and what this member may do with it. */
+    private function present(Payment $paymentMade): JsonResponse
+    {
+        $membership = $this->current->membership();
+        $edit = app(EditPostedPayment::class);
+        // Why it cannot be edited in place (matched to a bank statement line, in a filed return and so on); null when it can, and for a reversed one.
+        $blocked = $paymentMade->status === 'posted' ? $edit->blockedReason($paymentMade) : null;
+
         return response()->json([
-            ...$paymentMade->load(['contact:id,name,tax_id,payout', 'allocations.document:id,number,reference,issue_date,total,amount_due,status'])->toArray(),
+            ...$paymentMade->load(['contact:id,name,tax_id,payout', 'allocations.document:id,number,reference,issue_date,due_date,total,amount_due,status'])->toArray(),
             'unallocated' => $paymentMade->unallocated(),
             // 141: what it is applied to (bills, amounts owed by journal), each with what un-applies it.
             'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($paymentMade),
             // What the tax withheld is on: the price before VAT of what was paid, as goods and services (the certificate's base).
             'withholding_base' => app(\App\Domain\Purchases\WithholdingBase::class)->ofPayments($this->current->id(), [$paymentMade->getKey()])[$paymentMade->getKey()] ?? null,
-            'can' => ['reverse' => (bool) $this->current->membership()?->can('payments.reverse'), 'allocate' => (bool) $this->current->membership()?->can('payments.pay'),
-                'refund' => (bool) $this->current->membership()?->can('payments.receive')],
+            'correct_blocked' => $blocked,
+            // What it is as read here: sent back with an edit, so one made from a page no longer true is refused.
+            'lock_version' => $edit->lockVersion($paymentMade),
+            'can' => ['reverse' => (bool) $membership?->can('payments.reverse'), 'allocate' => (bool) $membership?->can('payments.pay'),
+                'refund' => (bool) $membership?->can('payments.receive'),
+                // Edited in place with a reason (EditPostedPayment): allowed for this member, and nothing in the way.
+                'correct' => $paymentMade->status === 'posted' && (bool) $membership?->can('transactions.edit') && $blocked === null],
         ]);
     }
 
@@ -147,13 +165,46 @@ final class PaymentMadeController extends Controller
     {
         $this->authorizeCompany('payments.pay');
 
-        $data = $request->validate([
-            'contact_id' => ['required', 'uuid'],
+        $data = $this->validated($request);
+
+        ChequeNumbers::assertWritable($data);
+        $payment = $pay->handle($data, $request->user()->getKey());
+
+        return response()->json([...$payment->toArray(), 'warnings' => $this->warnings($payment)], 201);
+    }
+
+    /**
+     * A posted payment edited in place, with a reason: transactions.edit, as for a posted bill (in a closed period, an
+     * admin). It is checked and worked out as a new payment is, its entry keeps its number, and the version before is
+     * kept in its history (EditPostedPayment). The supplier and the currency stay.
+     */
+    public function update(Request $request, Payment $paymentMade, EditPostedPayment $edit): JsonResponse
+    {
+        $this->authorizeCompany('transactions.edit');
+        // A payment made only: a payment received or a refund has its own route and its own form.
+        if ($paymentMade->direction !== 'out' || $paymentMade->kind !== 'payment') {
+            throw new NotFoundHttpException();
+        }
+        $data = $this->validated($request, editing: true);
+
+        return $this->present($edit->handle($paymentMade, $data, $data['reason'], $request->user()->getKey(), $this->current->membership()));
+    }
+
+    /**
+     * A payment made as sent, checked: for a new one, and for the edit of a posted one (with its reason).
+     *
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, bool $editing = false): array
+    {
+        return $request->validate([
+            // An edit keeps the payment's own supplier and currency, whatever is sent.
+            'contact_id' => [$editing ? 'nullable' : 'required', 'uuid'],
             'account_id' => ['required', 'uuid'],
             'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . app(CurrentCompany::class)->today()],
             'method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
             'reference' => ['nullable', 'string', 'max:100'],
-            'currency' => ['required', Rule::in(Currency::all())],
+            'currency' => [$editing ? 'nullable' : 'required', Rule::in(Currency::all())],
             'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
             // Through an account in the company's currency: what it moved, in that currency (107).
             'account_amount' => ['nullable', 'decimal:0,2', 'gt:0'],
@@ -166,19 +217,16 @@ final class PaymentMadeController extends Controller
             'allocations.*.bill_id' => ['required', 'uuid', 'distinct'],
             'allocations.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
             // 141: amounts owed to the supplier by journal, paid like a bill.
-            'items' => ['nullable', 'array', 'max:200'],
+            'items' => $editing ? ['prohibited'] : ['nullable', 'array', 'max:200'],
             'items.*.item_id' => ['required', 'uuid', 'distinct'],
             'items.*.amount' => ['required', 'decimal:0,2', 'gt:0'],
+            ...($editing ? ['reason' => ['required', 'string', 'min:3', 'max:500'], 'lock_version' => ['nullable', 'string', 'max:64']] : []),
         ], [
             'allocations.*.bill_id.distinct' => 'Each bill appears once.',
             'items.*.item_id.distinct' => 'Each journal item appears once.',
+            'items.prohibited' => 'Amounts owed by journal are applied on the payment\'s page, not in an edit.',
             'withholding_certificate.required_unless' => 'Give the number of the withholding receipt handed to the supplier.',
         ]);
-
-        ChequeNumbers::assertWritable($data);
-        $payment = $pay->handle($data, $request->user()->getKey());
-
-        return response()->json([...$payment->toArray(), 'warnings' => $this->warnings($payment)], 201);
     }
 
     /** Applies what the payment did not allocate (an advance) to the supplier's open bills. */

@@ -50,6 +50,26 @@ export async function recordRefund(_: FormState | undefined, form: FormData): Pr
   redirect(to);
 }
 
+/** 147: a posted refund edited in place, with a reason. Who it is for, its currency and what it gives back stay. */
+export async function editRefund(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const id = text(form, "id") ?? "";
+  const body: Record<string, unknown> = {
+    account_id: text(form, "account_id") ?? "", payment_date: text(form, "payment_date") ?? "", method: text(form, "method") ?? "",
+    amount: (text(form, "amount") ?? "").replace(/[,\s]/g, ""),
+  };
+  if (text(form, "reference")) body.reference = text(form, "reference");
+  if (text(form, "account_amount")) body.account_amount = (text(form, "account_amount") ?? "").replace(/[,\s]/g, "");
+  if (text(form, "method") === "cheque" && text(form, "cheque_number")) body.cheque_number = text(form, "cheque_number");
+  try {
+    await ledgerly.updateRefund(id, { ...body, reason: text(form, "reason") ?? "", ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot edit a recorded refund. Ask your admin." };
+    return refusal(error);
+  }
+  redirect(`/refunds/${encodeURIComponent(id)}`);
+}
+
 export async function reverseRefund(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {

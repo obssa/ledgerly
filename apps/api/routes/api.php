@@ -507,6 +507,7 @@ Route::prefix('v1')->group(function () {
             Route::post('expense-claims/{expenseClaim}/submit', [ExpenseClaimController::class, 'submit'])->whereUuid('expenseClaim');
             Route::get('payments-made/withholding/{supplier}', [PaymentMadeController::class, 'withholding']);
             Route::get('payments-made/{paymentMade}', [PaymentMadeController::class, 'show']);
+            Route::put('payments-made/{paymentMade}', [PaymentMadeController::class, 'update']);   // 147: a posted payment edited in place, with a reason
             Route::get('payments-made/{paymentMade}/history', [PaymentMadeController::class, 'history']);
             Route::post('payments-made/{paymentMade}/reverse', [PaymentMadeController::class, 'reverse']);
             Route::post('payments-made/{paymentMade}/allocate', [PaymentMadeController::class, 'allocate']);
@@ -522,12 +523,14 @@ Route::prefix('v1')->group(function () {
             Route::post('refunds/customer', [RefundController::class, 'storeCustomer']);
             Route::post('refunds/supplier', [RefundController::class, 'storeSupplier']);
             Route::get('refunds/{refund}', [RefundController::class, 'show']);
+            Route::put('refunds/{refund}', [RefundController::class, 'update']);   // 147
             Route::get('refunds/{refund}/history', [RefundController::class, 'history']);
             Route::post('refunds/{refund}/reverse', [RefundController::class, 'reverse']);
 
             Route::get('payments-received', [PaymentReceivedController::class, 'index']);
             Route::post('payments-received', [PaymentReceivedController::class, 'store']);
             Route::get('payments-received/{payment}', [PaymentReceivedController::class, 'show']);
+            Route::put('payments-received/{payment}', [PaymentReceivedController::class, 'update']);   // 147
             Route::get('payments-received/{payment}/history', [PaymentReceivedController::class, 'history']);
             Route::post('payments-received/{payment}/reverse', [PaymentReceivedController::class, 'reverse']);
             Route::post('payments-received/{payment}/bounce', [PaymentReceivedController::class, 'bounce']);

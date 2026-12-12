@@ -47,6 +47,27 @@ export async function receivePayment(_: FormState | undefined, form: FormData): 
   redirect(to);
 }
 
+/**
+ * 147: a posted payment edited in place, with a reason. The API checks who may (transactions.edit), works it out as a
+ * new payment is, and refuses with its own words what cannot be edited (matched to the bank's statement, on a deposit…).
+ */
+export async function editPayment(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const id = text(form, "id") ?? "";
+  const settled = settledIn(form);
+  const missing = settleProblem(settled, settled.length, form.get("keep_as_credit") === "on", "invoice");
+  if (missing) return { error: missing };
+  try {
+    const body = paymentBody(form);
+    delete body.items;   // amounts owed by journal are applied on the payment's page
+    await ledgerly.updatePaymentReceived(id, { ...body, reason: text(form, "reason") ?? "", ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot edit a recorded payment. Ask your admin." };
+    return refusal(error);
+  }
+  redirect(`/payments/${encodeURIComponent(id)}`);
+}
+
 export async function reversePayment(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {

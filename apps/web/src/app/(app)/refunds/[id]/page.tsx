@@ -5,6 +5,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getRefund } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
 import { ReverseRefund } from "../ReverseRefund";
+import { FixPayment } from "../../payments/EditingPayment";
 import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
 
 export const metadata = { title: "Refund" };
@@ -42,7 +43,14 @@ export default async function RefundPage({ params }: PageProps<"/refunds/[id]">)
             </div>
           </dl>
         </Card>
-        {refund.status === "posted" && refund.can.reverse && <aside className="min-w-0 flex-[1_1_300px]"><ReverseRefund id={refund.id} /></aside>}
+        {refund.status === "posted" && (
+          <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
+            {/* 147: edited in place with a reason, or why it cannot be as it is. */}
+            <FixPayment href={`/refunds/${encodeURIComponent(refund.id)}/edit`} noun="refund" canCorrect={Boolean(refund.can.correct)} blocked={refund.correct_blocked}
+              changes="Change the date, the account, the method, the reference or the amount." />
+            {refund.can.reverse && <ReverseRefund id={refund.id} />}
+          </aside>
+        )}
       </div>
       <RecordHistory kind="refund" id={id} />
     </>
