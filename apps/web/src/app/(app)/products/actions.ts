@@ -221,12 +221,13 @@ export async function createWarehouse(_: FormState | undefined, form: FormData):
   return { notice: "Warehouse added." };
 }
 
-/** Rename a warehouse (name), or archive or restore it (is_active "true" or "false"). */
+/** Rename a warehouse (name), archive or restore it (is_active "true" or "false"), or make it the main one (is_default, 151). */
 export async function changeWarehouse(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  const body: { name?: string; is_active?: boolean } = {};
+  const body: { name?: string; is_active?: boolean; is_default?: true } = {};
   if (form.has("name")) body.name = text(form, "name") ?? "";
   if (form.has("is_active")) body.is_active = form.get("is_active") === "true";
+  if (form.get("is_default") === "true") body.is_default = true;
   let saved: { name: string; is_active: boolean };
   try {
     saved = await ledgerly.updateWarehouse(text(form, "id") ?? "", body, ctx);
@@ -234,6 +235,7 @@ export async function changeWarehouse(_: FormState | undefined, form: FormData):
     return refusal(error);
   }
   refresh();
+  if (body.is_default) return { notice: `${saved.name} is now the main warehouse.` };
   return { notice: body.is_active === undefined ? `Renamed ${saved.name}.` : saved.is_active ? `${saved.name} restored.` : `${saved.name} archived.` };
 }
 

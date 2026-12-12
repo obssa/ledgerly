@@ -55,9 +55,13 @@ When goods leave for the customer, record them on a delivery note from the order
 
 1. Open the confirmed order. The panel **Goods leaving?** lists each stock line with what is still to deliver.
 2. Set **Delivered on** (today or earlier) and, if you have one, the **Waybill or their order** number.
-3. For each line, type the quantity that leaves now. Type `0` for a line that does not go now.
-4. Add a **Note** if needed.
-5. Click **Record the delivery note**. The delivery note opens.
+3. Check **Goods leave from**. It starts on the order's warehouse; choose another if the goods leave from elsewhere.
+4. For each line, type the quantity that leaves now. Type `0` for a line that does not go now.
+5. Add a **Note** if needed.
+6. Click **Record the delivery note**. The delivery note opens.
+
+An order always has a warehouse for its stock products: the one you chose in **Goods leave from**, or your main
+warehouse when you chose none. See [Warehouses and stock on hand](guide:inventory/warehouses-and-stock-on-hand).
 
 ![A confirmed sales order with what was delivered and what is left on each line, and the delivery and invoice panels](shot:sales-order-detail)
 

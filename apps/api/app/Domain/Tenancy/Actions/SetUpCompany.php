@@ -137,6 +137,9 @@ final class SetUpCompany
                 'id' => (string) Str::uuid7(), 'company_id' => $companyId, ...$t, 'created_at' => $now, 'updated_at' => $now,
             ], PaymentTerms::DEFAULTS));
 
+            // 151: somewhere to keep stock from the start. A document with stock lines takes it when none is named.
+            DB::table('warehouses')->insert(['id' => (string) Str::uuid7(), 'company_id' => $companyId, 'name' => 'Main warehouse', 'is_default' => true]);
+
             DB::table('audit_log')->insert([
                 'company_id' => $companyId,
                 'user_id' => $owner->getKey(),

@@ -33,6 +33,7 @@ final class QuoteWorkflow
         private readonly AuditLogger $audit,
         private readonly ReceivedGoods $received,
         private readonly DeliveredGoods $delivered,
+        private readonly \App\Domain\Inventory\DocumentWarehouse $warehouses,
     ) {
     }
 
@@ -243,7 +244,7 @@ final class QuoteWorkflow
                 'prices_include_tax' => (bool) $source->prices_include_tax,
                 'tax_mode' => $source->tax_mode,   // 110
                 'notes' => $source->notes,
-                'warehouse_id' => $source->warehouse_id,
+                'warehouse_id' => $this->warehouses->usable($source->warehouse_id),   // 151: archived since, the main one is taken
                 'salesperson_id' => $source->salesperson_id,
                 'class_id' => $source->class_id,   // 111
                 'location_id' => $source->location_id,
@@ -306,6 +307,9 @@ final class QuoteWorkflow
                 $document->number = $this->numbers->take($this->current->get(), $type, new DateTimeImmutable($document->issue_date->format('Y-m-d')));
             }
             $document->forceFill($set);
+            if (in_array($to, ['sent', 'accepted'], true)) {
+                $this->warehouses->fill($document);   // 151: one saved before with stock lines and no warehouse
+            }
             $document->status = $to;
             $document->save();
             $this->audit->record($this->current->id(), $action, $type, $document->getKey(), $before,

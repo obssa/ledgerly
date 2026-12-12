@@ -301,7 +301,9 @@ final class DemoSetup
         try {
             $opening = (string) ($owner->table('companies')->where('id', $company)->value('conversion_date') ?? now()->format('Y-m-d'));
             $accounts = collect($this->call('GET', 'accounts')['data']);
-            $roastery = $this->call('POST', 'warehouses', ['name' => 'Bole roastery'])['id'];
+            // 151: a company starts with "Main warehouse"; in the sample it is the roastery, so the sample keeps its two warehouses.
+            $main = collect($this->call('GET', 'warehouses')['data'])->first(fn ($w) => $w['is_default'] && $w['name'] === 'Main warehouse');
+            $roastery = ($main !== null ? $this->call('PUT', "warehouses/{$main['id']}", ['name' => 'Bole roastery']) : $this->call('POST', 'warehouses', ['name' => 'Bole roastery']))['id'];
             $shop = $this->call('POST', 'warehouses', ['name' => 'Hawassa shop'])['id'];
             $item = fn (array $i) => $this->call('POST', 'items', $i)['id'];
             $roasted = $item(['name' => 'Roasted coffee, Yirgacheffe 1 kg', 'sku' => 'RC-YRG-1K', 'type' => 'inventory', 'unit' => 'bag', 'sale_price' => '1150', 'reorder_point' => '40',

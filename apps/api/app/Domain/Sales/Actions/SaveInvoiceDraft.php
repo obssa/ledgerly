@@ -31,6 +31,7 @@ final class SaveInvoiceDraft
         private readonly TaxCalculator $tax,
         private readonly ExchangeRates $rates,
         private readonly DocumentNumbers $numbers,
+        private readonly \App\Domain\Inventory\DocumentWarehouse $warehouses,
     ) {
     }
 
@@ -60,6 +61,11 @@ final class SaveInvoiceDraft
                 $data['warehouse_id'] = $original->warehouse_id;   // returned goods come back where they left from (058)
             }
             $data['salesperson_id'] = in_array($type, ['invoice', 'credit_note', 'sales_receipt'], true) ? $this->salesperson($data, $document, $original) : null;
+
+            // 151: stock lines always have a warehouse in use, the main one when none is named. A credit keeps its original's.
+            if ($original === null && in_array($type, ['invoice', 'sales_receipt', 'bill'], true)) {
+                $data['warehouse_id'] = $this->warehouses->resolve($data['lines'] ?? [], $data['warehouse_id'] ?? null);
+            }
 
             self::refuseBundlesBought($type, $data['lines'] ?? []);
             // 113: a discount on sales documents, a deposit on an invoice only.

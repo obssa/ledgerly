@@ -87,11 +87,11 @@ final class ImportBanksStockAssetsTest extends TestCase
         $good = "Item,Warehouse,Quantity,Unit cost\nGB-60,Bole roastery,40,\"9,800.00\"\nGreen beans,Hawassa shop,10,9800\n";
         $this->postJson('/api/v1/imports/stock-on-hand', ['csv' => $good, 'check' => true], $this->h)->assertOk()->assertJsonPath('errors', []);
         $warehouses = fn (string $company) => $this->owner()->table('warehouses')->where('company_id', $company)->pluck('name')->sort()->values()->all();
-        $this->assertSame([], $warehouses($this->company));   // a check adds no warehouse either
+        $this->assertSame(['Main warehouse'], $warehouses($this->company));   // a check adds no warehouse either (its main one is there from the start, 151)
         $this->postJson('/api/v1/imports/stock-on-hand', ['csv' => $good], $this->h)->assertCreated()->assertJsonPath('added', 2);
 
-        $this->assertSame(['Bole roastery', 'Hawassa shop'], $warehouses($this->company));   // its own, not company B's
-        $this->assertSame(['Bole roastery'], $warehouses($this->other));
+        $this->assertSame(['Bole roastery', 'Hawassa shop', 'Main warehouse'], $warehouses($this->company));   // its own, not company B's
+        $this->assertSame(['Bole roastery', 'Main warehouse'], $warehouses($this->other));
         $this->assertSame(2, $this->audits('opening_stock'));
         $inventory = (string) $this->owner()->table('accounts')->where(['company_id' => $this->company, 'system_key' => 'inventory'])->value('id');
         $value = $this->owner()->table('journal_lines')->where(['company_id' => $this->company, 'account_id' => $inventory])->sum('debit');
