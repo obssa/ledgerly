@@ -98,7 +98,7 @@ return [
         'matched' => ['imported', 'reconciled'],
         'categorised' => ['imported', 'reconciled'],
         'excluded' => ['imported'],
-        'reconciled' => ['matched', 'categorised'],
+        'reconciled' => ['matched', 'categorised', 'imported'],   // imported: its entry was edited or reversed after a warning (150)
     ],
 
     // Project (102). A finished project is reopened to active before anything else.
