@@ -10,7 +10,8 @@ import { todayIn } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBatch } from "../actions";
-import { AccountOptions } from "@/components/AccountOptions";
+import { PayingAccountOptions } from "@/components/PayingAccountOptions";
+import type { NamedAccount } from "@/lib/accountTree";
 
 const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other" };
 
@@ -18,8 +19,10 @@ const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile
  * The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number.
  * The withholding is suggested per supplier as on a single payment (lib/payments.ts) until something else is typed.
  */
-export function BatchPayForm({ bills, accounts, currency, advice = {}, notApplied = {} }: {
-  bills: Bill[]; accounts: { id: string; code: string; name: string; subtype?: string }[]; currency: string;
+export function BatchPayForm({ bills, accounts, above, currency, advice = {}, notApplied = {} }: {
+  bills: Bill[]; accounts: (NamedAccount & { subtype?: string; bank: boolean })[]; currency: string;
+  /** The main accounts above the listed ones that the list leaves out. */
+  above?: NamedAccount[];
   /** The country's withholding rule for each supplier, by id. */
   advice?: Record<string, WithholdingAdvice | null>;
   /** What each supplier has that is not applied yet, by id: the run pays in full, so the row points at Pay bills. */
@@ -57,7 +60,7 @@ export function BatchPayForm({ bills, accounts, currency, advice = {}, notApplie
           <label className="field-label" htmlFor="account_id">Pay from</label>
           {/* A bank account first, as the method starts at bank transfer (it started at cash on hand). */}
           <select className="field" id="account_id" name="account_id" required defaultValue={(accounts.find((a) => a.subtype === "bank") ?? accounts[0])?.id}>
-            <AccountOptions accounts={accounts} />
+            <PayingAccountOptions accounts={accounts} above={above} />
           </select>
         </div>
         <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} required /></div>

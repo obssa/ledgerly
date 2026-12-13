@@ -35,7 +35,7 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
   return (
     <>
       <PageTitle crumbs={<>{TYPE_LABELS[account.type]}</>}
-        title={<><span className="num">{account.code}</span> {account.name} {account.is_system && <Pill>System</Pill>} {!account.is_active && <Pill>Archived</Pill>}</>} />
+        title={<><span className="num">{account.code}</span> {account.name} {account.is_system && <Pill>System</Pill>} {account.pays_bills && <Pill>Can pay bills</Pill>} {!account.is_active && <Pill>Archived</Pill>}</>} />
       <Card className="mb-4 max-w-[1000px]" label="Account">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Type</dt><dd>{TYPE_LABELS[account.type]}</dd></div>
@@ -86,7 +86,7 @@ export default async function AccountPage({ params }: PageProps<"/accounts/[id]"
         <Card className="max-w-[1000px]" label="Change">
           <h2 className="mb-2 text-[15px] font-bold">Edit account</h2>
           <EditAccount account={account} accounts={chart.data} kinds={chart.kinds} kindNotes={chart.kind_notes} refused={chart.no_sub_accounts}
-            base={base} currencies={enabled} />
+            base={base} currencies={enabled} paysBillsKinds={chart.can.pays_bills ? chart.pays_bills_kinds : undefined} />
         </Card>
       )}
     </>

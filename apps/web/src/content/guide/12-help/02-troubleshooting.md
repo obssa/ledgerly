@@ -65,6 +65,7 @@ wants you to know something. Two common warnings:
 
 | Message | What it means and what to do |
 | --- | --- |
+| "Choose a bank, cash or mobile-money account of this company, or one marked as an account that can pay bills." | The account chosen in **Paid from** cannot pay a supplier. Choose another, or ask an owner or admin to tick **Can pay bills** on it. See [Accounts that can pay bills](guide:accounting/chart-of-accounts#accounts-that-can-pay-bills). |
 | "Choose a bank, cash or mobile-money account of this company." | Money goes in or out of a bank, cash or wallet account. Choose one in **Paid from** or **Received into**. |
 | "More is allocated than the amount paid plus the tax withheld." | The amounts against the bills add up to more than the payment. Lower them, or raise the amount. |
 | "… holds a withholding exemption certificate (…)." | This supplier is exempt. Clear **Tax withheld**. See [Withholding tax](guide:tax/withholding). |

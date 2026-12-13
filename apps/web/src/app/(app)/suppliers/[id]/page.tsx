@@ -13,8 +13,9 @@ export const metadata = { title: "Supplier" };
 /** One supplier: what the company owes them, their recent posted bills, and their details. */
 export default async function SupplierPage({ params }: PageProps<"/suppliers/[id]">) {
   const { id } = await params;
-  const [supplier, accounts, terms, country, base] = await Promise.all([getSupplier(id), getCostAccounts(), getPaymentTerms(true), getCompanyCountry(), getBaseCurrency()]);
+  const [supplier, terms, country, base] = await Promise.all([getSupplier(id), getPaymentTerms(true), getCompanyCountry(), getBaseCurrency()]);
   if (!supplier) notFound();
+  const accounts = await getCostAccounts(supplier.default_expense_account_id);   // the one it has now stays listed
   const editable = Boolean(supplier.can?.edit) && !supplier.demo;
   const balance = balanceParts(supplier);
 

@@ -13,6 +13,7 @@ use App\Domain\Reports\ReceivablesReport;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Controllers\Concerns\ContactRules;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,9 @@ final class SupplierController extends Controller
 
     private const FIELDS = ['name', 'tax_id', 'email', 'phone', 'website', 'currency', 'payment_terms_days', 'payment_terms_id', 'address', 'payout',
         'default_expense_account_id', 'withholding_exempt', 'withholding_exempt_reason', 'notes', 'is_active'];
+
+    /** Beside the expense and cost of goods sold accounts, the kinds of asset a supplier's bills are usually for. */
+    private const BILL_ASSETS = ['inventory', 'fixed_asset', 'prepayment'];
 
     private const PAYOUT = ['bank_name', 'account_name', 'account_number', 'mobile_money_provider', 'mobile_money_number'];
 
@@ -111,7 +115,7 @@ final class SupplierController extends Controller
     {
         $this->authorizeCompany('contacts.edit');
         $this->assertSupplier($supplier);
-        $data = $this->validated($request, $current, creating: false);
+        $data = $this->validated($request, $current, creating: false, supplier: $supplier);
 
         $before = $supplier->only(self::FIELDS);
         $supplier->fill($data);
@@ -131,7 +135,7 @@ final class SupplierController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function validated(Request $request, CurrentCompany $current, bool $creating): array
+    private function validated(Request $request, CurrentCompany $current, bool $creating, ?Contact $supplier = null): array
     {
         $req = $creating ? 'required' : 'sometimes';
         $data = $request->validate([
@@ -144,7 +148,10 @@ final class SupplierController extends Controller
             'payment_terms_days' => ['sometimes', 'integer', 'between:0,365'],
             ...self::termsRules(),
             // Loaded through the company's own rows (row-level security); the database checks it again (019).
-            'default_expense_account_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('accounts', 'id')->whereIn('type', ['expense', 'asset'])],
+            // What a bill is for: an expense, cost of goods sold, stock, a fixed asset or a prepayment. One saved before stays.
+            'default_expense_account_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q
+                ->where('type', 'expense')->orWhere(fn (Builder $q) => $q->where('type', 'asset')->whereIn('subtype', self::BILL_ASSETS))
+                ->when($supplier?->default_expense_account_id, fn (Builder $q, string $id) => $q->orWhere('id', $id)))],
             'withholding_exempt' => ['sometimes', 'boolean'],
             'withholding_exempt_reason' => ['sometimes', 'nullable', 'string', 'max:300'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -156,7 +163,7 @@ final class SupplierController extends Controller
             'payout.mobile_money_provider' => ['nullable', 'string', 'max:40'],
             'payout.mobile_money_number' => ['nullable', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],
             ...self::addressRules('address'),
-        ]);
+        ], ['default_expense_account_id.exists' => 'Choose an expense, cost of goods sold, inventory, fixed asset or prepayment account.']);
 
         return self::withTerms(self::tidyContact($data, $current, ['address', 'payout']), $creating);
     }
