@@ -225,6 +225,17 @@ trait CompanyFixtures
         return $ids;
     }
 
+    /**
+     * 153: switch on stock-moving delivery notes (Settings, Sales), off for a new company, as its owner does: through the
+     * API, by whoever is signed in (an owner or admin of $company).
+     */
+    protected function useDeliveryNotes(string $company): void
+    {
+        $h = ['X-Company-Id' => $company];
+        $this->putJson('/api/v1/company', ['version' => $this->getJson('/api/v1/company', $h)->assertOk()->json('version'), 'delivery_notes' => true], $h)
+            ->assertOk()->assertJsonPath('delivery_notes', true);
+    }
+
     /** @return list<Route> every route that works inside a company */
     protected function companyRoutes(): array
     {

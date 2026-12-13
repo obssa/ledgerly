@@ -66,6 +66,7 @@ final class DocumentWarehouseTest extends TestCase
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');   // 20 bags in the main store
+        $this->useDeliveryNotes($c['company']);   // 153: off for a new company
         $h = ['X-Company-Id' => $c['company']];
         $this->putJson("/api/v1/warehouses/{$c['store']}", ['is_default' => true], $h)->assertOk();
         $lines = [['description' => 'Coffee bags', 'quantity' => '4', 'unit_price' => '120', 'account_id' => $c['sales'], 'item_id' => $c['stock_item']]];
@@ -95,6 +96,7 @@ final class DocumentWarehouseTest extends TestCase
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
         $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $this->useDeliveryNotes($c['company']);   // 153: off for a new company
         $h = ['X-Company-Id' => $c['company']];
         $this->putJson("/api/v1/warehouses/{$c['store']}", ['is_default' => true], $h)->assertOk();
         $order = fn () => $this->postJson('/api/v1/sales-orders', ['contact_id' => $c['contact'], 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'warehouse_id' => $c['store'],

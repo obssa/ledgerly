@@ -23,6 +23,7 @@ final class StockShortageTest extends TestCase
     {
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');   // 20 bags in the main store
+        $this->useDeliveryNotes($c['company']);   // 153: off for a new company
         $h = ['X-Company-Id' => $c['company']];
         $body = fn (string $quantity, array $over = []) => ['contact_id' => $c['contact'], 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'warehouse_id' => $c['store'],
             'lines' => [['description' => 'Coffee bags', 'quantity' => $quantity, 'unit_price' => '120', 'account_id' => $c['sales'], 'item_id' => $c['stock_item']]], ...$over];

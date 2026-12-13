@@ -25,6 +25,7 @@ final class BundleDeliveryTest extends TestCase
         config(['einvoicing.force_sandbox' => false, 'einvoicing.countries' => [], 'queue.default' => 'sync']);
         $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
         $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');   // 20 bags at 50.00 in the main store
+        $this->useDeliveryNotes($c['company']);   // 153: off for a new company
         $h = ['X-Company-Id' => $c['company']];
         $account = fn (string $key) => (string) $this->owner()->table('accounts')->where(['company_id' => $c['company'], 'system_key' => $key])->value('id');
         $balance = fn (string $key) => (string) $this->owner()->table('journal_lines')->where(['company_id' => $c['company'], 'account_id' => $account($key)])
