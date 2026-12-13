@@ -13,6 +13,7 @@ const CYCLE: { stage: string; reports: [string, string][] }[] = [
     ["Payments received", "/reports/payments-received"], ["Bill list", "/reports/bill-list"], ["Unpaid bills", "/reports/unpaid-bills"], ["Payments made", "/reports/payments-made"]] },
   { stage: "Banking", reports: [
     ["Reconciliation reports", "/banking/reconciliations"],
+    ["Changes to reconciled transactions", "/banking/reconciliations/changes"],
     ["Transfers", "/banking/transfers"],
     ["Bank register", "/banking"],
   ] },

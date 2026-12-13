@@ -581,6 +581,41 @@ export interface ReconciliationSummary {
   completed_at: string | null;
   undone_at: string | null;
   undo_reason: string | null;
+  /** 150: changed after it was completed (confirmed edits, voids, reversals); null when it was not. */
+  changed?: ReconciliationChangedMark | null;
+}
+
+/** How many changes, how many took a tick off, and the net difference (new less old) in the account's currency. */
+export interface ReconciliationChangedMark { count: number; released: number; difference: string }
+
+/**
+ * 150: one confirmed change to a transaction a completed reconciliation had ticked. 'carried': edited with its bank
+ * side as it was, the tick moved to the corrected line. 'released': the bank side changed, or it was voided or
+ * reversed, and the tick came off. The transaction is linked as it stands now.
+ */
+export interface ReconciliationChange {
+  id: string;
+  kind: "carried" | "released";
+  reconciliation: { id: string; statement_date: string; status: ReconciliationSummary["status"] };
+  account: { id: string; code: string; name: string; currency: string };
+  entry_id: string;
+  number: string | null;
+  source: EntrySource | null;
+  memo: string | null;
+  old: { journal_line_id: string; date: string; amount: string };
+  new: { journal_line_id: string; date: string; amount: string } | null;
+  difference: string;
+  reason: string;
+  by: string | null;
+  at: string;
+}
+
+export interface ReconciliationChangeList {
+  data: ReconciliationChange[];
+  /** The net difference of every change the filters give, not only this page; null when their accounts are in different currencies. */
+  difference: string | null;
+  page: number;
+  more: boolean;
 }
 
 export interface ReconciliationLine {
@@ -599,6 +634,8 @@ export interface ReconciliationLine {
   amount: string;
   on_statement: boolean;
   cleared?: boolean;
+  /** 150 (a draft's line): it came off an earlier reconciliation after a confirmed change; tick it if the statement shows it. */
+  came_off?: boolean;
 }
 
 export interface Reconciliation extends ReconciliationSummary {
@@ -619,6 +656,10 @@ export interface Reconciliation extends ReconciliationSummary {
   outstanding?: ReconciliationLine[];
   /** Who finished it (a finished one only). */
   completed_by?: string | null;
+  /** 150, a finished one: what confirmed changes did to it since, oldest first. The saved figures above stay as they were. */
+  changes?: ReconciliationChange[];
+  /** 150, a draft: changes that took lines off earlier reconciliations of the account, not ticked again since. */
+  came_off?: ReconciliationChange[];
 }
 
 /** A reconciliation in the list across accounts: its account, and the totals of its saved report once finished. */
@@ -643,6 +684,8 @@ export interface Reconciliations {
   data: ReconciliationSummary[];
   draft_id: string | null;
   reconciled_through: string | null;
+  /** 150: changes that took lines off its completed reconciliations, not ticked again since. */
+  came_off?: ReconciliationChange[];
   next_opening: string;
   can: { reconcile: boolean };
 }
@@ -2774,6 +2817,8 @@ export const ledgerly = {
   allReconciliations: (query: { bank_account_id?: string; status?: string; from?: string; to?: string; page?: string }, ctx: RequestOptions) =>
     api<ReconciliationList>("reconciliations", { ...ctx, query }),
   reconciliation: (id: string, ctx: RequestOptions) => api<Reconciliation>(`reconciliations/${encodeURIComponent(id)}`, ctx),
+  reconciliationChanges: (query: { bank_account_id?: string; kind?: string; from?: string; to?: string; page?: string }, ctx: RequestOptions) =>
+    api<ReconciliationChangeList>("reconciliation-changes", { ...ctx, query }),
   saveReconciliation: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<Reconciliation>(`reconciliations/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   completeReconciliation: (id: string, ctx: RequestOptions) => api<Reconciliation>(`reconciliations/${encodeURIComponent(id)}/complete`, { ...ctx, method: "POST" }),

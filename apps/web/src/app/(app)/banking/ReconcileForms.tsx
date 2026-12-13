@@ -77,6 +77,16 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
           <div><dt className="text-muted">Difference</dt><dd className={`num text-[15px] font-bold ${balanced ? "text-good" : "text-bad"}`}>{grouped(totals.difference)}</dd></div>
         </dl>
       </div>
+      {/* 150: lines that came off an earlier reconciliation after a confirmed change: tick them if this statement shows them. */}
+      {r.came_off && r.came_off.length > 0 && (
+        <div role="note" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] text-warn">
+          <p className="font-semibold">
+            {r.came_off.length === 1 ? "A transaction was" : `${r.came_off.length} transactions were`} changed after an earlier reconciliation and came off it.
+            This one starts from that statement&apos;s ending balance, so tick each one below if this statement shows it.
+          </p>
+          <p className="mt-1">Marked <strong>came off a reconciliation</strong> in the list. If the difference will not come to zero, undo the last reconciliation and reconcile that statement again.</p>
+        </div>
+      )}
       <div className="overflow-x-auto">
         <table className="tbl">
           <thead>
@@ -99,7 +109,8 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
                   <td className="whitespace-nowrap" title={`Journal ${entryLabel({ number: l.entry, display_number: l.number })}`}>
                     {l.number ? typeLabel(l.type ?? l.source_type) : <SourceLink source={l.source} entryId={l.entry_id}>{typeLabel(l.type ?? l.source_type)}</SourceLink>}</td>
                   <td className="num whitespace-nowrap"><SourceLink source={l.source} entryId={l.entry_id}>{l.number ?? ""}</SourceLink></td>
-                  <td>{l.memo ?? l.source_type}{l.on_statement && <span className="ml-2 text-[12px] font-semibold text-brand">on the statement</span>}</td>
+                  <td>{l.memo ?? l.source_type}{l.on_statement && <span className="ml-2 text-[12px] font-semibold text-brand">on the statement</span>}
+                    {l.came_off && <span className="ml-2 text-[12px] font-semibold text-warn">came off a reconciliation</span>}</td>
                   <td>{l.contact ?? "—"}</td>
                   <td className={`num text-right ${l.amount.startsWith("-") ? "" : "text-good"}`}>{grouped(l.amount)}</td>
                 </tr>

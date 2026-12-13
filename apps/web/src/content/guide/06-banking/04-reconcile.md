@@ -139,6 +139,35 @@ reconciliation. That protects the figures you have agreed with the bank.
 > asks first, in a box that says **This transaction is reconciled**, and records the change against the
 > reconciliation. To correct a payment, a deposit or a transfer in that period, undo the reconciliation first.
 
+## Changes after a reconciliation
+
+When a reconciled transaction is edited, voided or reversed after you confirm it, the reconciliation keeps a record:
+
+- **Its report** shows **Changed after it was completed** at the top, and a list **Changes after it was completed**
+  below the other lists. Each row has the transaction (click it to open it as it stands now), when it was changed,
+  what it was reconciled with (**Was**), what it is now (**Now**), the **Difference**, who changed it and why. The
+  figures in the summary stay as they were when the reconciliation was completed. Print, CSV and Excel include the list.
+- **Still reconciled** means the bank side did not change (same account, same amount, still on or before the
+  statement date). The reconciliation agrees as before.
+- **Came off** means the amount, the account or the date on the bank side changed, or the transaction was voided or
+  reversed. It is no longer ticked in that reconciliation.
+- **Banking › Reconciliations** and the account's **History** show **Changed** under the status, with the net
+  difference.
+
+### The next reconciliation
+
+The next reconciliation starts from the last statement's ending balance. If a transaction came off, the account's
+**Reconcile** tab lists it under **Changed after a reconciliation**, and the workspace says so above the list. Each
+line that came off is marked **came off a reconciliation**. Tick it if the new statement shows it. If the difference
+will not come to zero, undo the last reconciliation and reconcile that statement again.
+
+### Changes to reconciled transactions
+
+To see every change across your accounts, go to **Reports**, and under **Banking** click **Changes to reconciled
+transactions** (or click it on an account's **Reconcile** tab). Narrow it by **Account**, **Effect** (**Still
+reconciled** or **Came off**) and the period the change was made in, then print it or download it as CSV or Excel.
+Choose one account to see its net difference.
+
 ## Undo a reconciliation
 
 1. Open the latest completed reconciliation from the **History**, or from **Banking › Reconciliations**.
