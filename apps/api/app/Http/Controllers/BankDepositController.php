@@ -22,6 +22,8 @@ use Illuminate\Support\Str;
  */
 final class BankDepositController extends Controller
 {
+    use Concerns\ConfirmsEdits;
+
     public function __construct(private readonly CurrentCompany $current, private readonly BankDeposits $deposits)
     {
     }
@@ -127,7 +129,7 @@ final class BankDepositController extends Controller
         $this->authorizeCompany('banking.deposit');
         $replaces = $this->find($bankDeposit);
         $data = $request->validate([...$this->rules(), 'reason' => ['required', 'string', 'min:3', 'max:500']]);
-        $deposit = $this->deposits->save($data, $request->user()->getKey(), $this->current->membership(), $replaces, trim($data['reason']));
+        $deposit = $this->deposits->save($data, $request->user()->getKey(), $this->current->membership(), $replaces, trim($data['reason']), $this->acknowledged($request));
 
         return response()->json($this->present($deposit));
     }
@@ -138,7 +140,8 @@ final class BankDepositController extends Controller
         $deposit = $this->find($bankDeposit);
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 
-        return response()->json($this->present($this->deposits->void($deposit, trim($data['reason']), $request->user()->getKey(), $this->current->membership())));
+        return response()->json($this->present($this->deposits->void($deposit, trim($data['reason']), $request->user()->getKey(), $this->current->membership(),
+            $this->acknowledged($request))));
     }
 
     /** One of the company's deposits, loaded through the company-scoped model after the permission check (CLAUDE.md rules 2 and 4). */
@@ -236,6 +239,9 @@ final class BankDepositController extends Controller
             'versions' => $chain->map(fn ($v) => ['id' => $v->id, 'version' => $v->version, 'status' => $v->status, 'at' => $this->iso($v->created_at),
                 'by' => $chainUsers[$v->created_by] ?? null, 'reason' => $v->edit_reason])->values(),
             'blocked' => $blocked,
+            // 150: what an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line,
+            // closed books). These are not refusals: the screen asks.
+            'edit_warnings' => $this->deposits->editWarnings($d, $m),
             'can' => ['edit' => $blocked === null && (bool) $m?->can('banking.deposit'), 'void' => $blocked === null && (bool) $m?->can('banking.deposit')],
         ];
     }

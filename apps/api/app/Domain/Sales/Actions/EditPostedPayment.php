@@ -6,9 +6,11 @@ namespace App\Domain\Sales\Actions;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\ChequeNumbers;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\Exceptions\LedgerException;
-use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\Exceptions\StaleDocument;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Purchases\Actions\PayBills;
@@ -40,14 +42,19 @@ use Illuminate\Validation\ValidationException;
  * bills it settles with how much of each. What never changes: the customer or supplier, the direction, the currency,
  * and what a refund gives back (its credit, or its payment).
  *
- * Not edited (blockedReason says why, before the form opens): a reversed or bounced payment; one the bank's statement
- * agrees with; one on a bank deposit; the deposit taken with an invoice; one inside a filed withholding return; one
+ * Not edited (blockedReason says why, before the form opens): a reversed or bounced payment; one on a bank deposit; the deposit taken with an invoice; one inside a filed withholding return; one
  * that pays an amount owed by journal (un-apply it first); a foreign-currency payment applied or un-applied after it was
  * recorded, or partly refunded (those carry exchange entries of their own, which an edit would count twice); one whose
  * account was made inactive since (no entry is written on an inactive account).
  *
  * While the books are open anyone with `transactions.edit` may edit; in a closed period only a role with
  * `periods.reopen`, and the reopening and closing again are audited. Every id is loaded within the company (rule 4).
+ *
+ * What the edit touches that the person confirms first (150, EditGuard): the entry ticked in a completed bank
+ * reconciliation, a statement line matched to it, an old or a new line dated inside its account's reconciled days, closed
+ * books. Without `acknowledge` naming each kind the answer is NeedsConfirmation (409) and nothing is changed; with it the
+ * edit goes ahead, the acknowledgement is on record (edit_overrides, and `acknowledged` in the edit's audit record), and
+ * each tick and match is carried to the corrected entry when the bank's side is what it was, or released on record.
  */
 final class EditPostedPayment
 {
@@ -58,6 +65,7 @@ final class EditPostedPayment
         private readonly PayBills $pay,
         private readonly RecordRefund $refund,
         private readonly AuditLogger $audit,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -120,8 +128,9 @@ final class EditPostedPayment
             return "This {$what} is in {$account->code} {$account->name}, which is now inactive: make the account active again (Chart of accounts), edit the {$what}, then make it inactive again.";
         }
 
-        // Once the bank's statement agrees with it (a matched line, a completed reconciliation), that is undone first.
-        return $this->posting->statementBlock((string) $payment->journal_entry_id);
+        // One the bank's statement agrees with (a matched line, a completed reconciliation) is edited after a warning
+        // the person confirms (150): not a refusal, so not said here.
+        return null;
     }
 
     /**
@@ -142,8 +151,11 @@ final class EditPostedPayment
      * @param array<string, mixed> $data as the form that records one sends it (payment_date, account_id, method, reference,
      *                                    cheque_number, amount, fee, withholding, withholding_certificate, fx_rate,
      *                                    account_amount, allocations), with lock_version as it was read
+     * @param list<string> $acknowledge the kinds of warning the person confirmed (the request's `acknowledge`)
+     *
+     * @throws \App\Domain\Ledger\Exceptions\NeedsConfirmation a warning applies that $acknowledge does not name: nothing is changed
      */
-    public function handle(Payment $payment, array $data, string $reason, string $userId, ?Membership $membership): Payment
+    public function handle(Payment $payment, array $data, string $reason, string $userId, ?Membership $membership, array $acknowledge = []): Payment
     {
         $refund = $payment->kind === 'refund';
         $what = $refund ? 'refund' : 'payment';
@@ -158,15 +170,24 @@ final class EditPostedPayment
         $companyId = (string) $company->getKey();
         $id = (string) $payment->getKey();
 
-        // Closed period: admin only. The old entry is cancelled on the old date, the new one stands on the new date.
+        // Closed period: admin only, once confirmed. The old entry is cancelled on the old date, the new one stands on the new date.
         $closedUntil = $company->books_closed_until?->format('Y-m-d');
         $earliest = min($payment->payment_date->format('Y-m-d'), (string) $data['payment_date']);
         $reopen = $closedUntil !== null && $earliest <= $closedUntil;
-        if ($reopen && ! $membership?->can('periods.reopen')) {
-            throw new PeriodLocked("Books are closed until {$closedUntil}. Only an admin can edit this {$what}.");
-        }
 
-        DB::transaction(function () use ($id, $data, $reason, $userId, $companyId, $refund, $what, $reopen, $closedUntil) {
+        // What the edit touches that the person confirms first (150): asked here, after every refusal above and before
+        // anything is written, of the entry as it stands and the date it would be given. Closed books refuse anyone but
+        // an owner or admin; a warning not yet confirmed answers NeedsConfirmation. Asked once more inside, when the
+        // accounts of the corrected entry are known.
+        $label = "edit this {$what}";
+        $standing = JournalEntry::query()->with('lines')->find($payment->journal_entry_id);
+        $warnings = $standing === null ? [] : $this->guard->warnings([$standing], ['date' => (string) $data['payment_date']]);
+        if ($reopen) {
+            $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+        }
+        $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, $label);
+
+        DB::transaction(function () use ($id, $data, $reason, $userId, $companyId, $refund, $what, $reopen, $closedUntil, $warnings, $membership, $acknowledge, $label) {
             $payment = Payment::query()->lockForUpdate()->findOrFail($id);
             if (($blocked = $this->blockedReason($payment)) !== null) {
                 throw new LedgerException($blocked);
@@ -241,8 +262,17 @@ final class EditPostedPayment
                 ChequeNumbers::assertWritable($data, $id);
             }
 
-            // 4. The corrected entry in the place of the old one, under its number.
-            $replacement = $this->posting->replace((string) $payment->journal_entry_id, $recorder->draft($c, $id), $userId);
+            // 4. The corrected entry in the place of the old one, under its number. Its accounts are known now: the same
+            // question with them (a payment moved onto a reconciled account inside its reconciled days is a warning
+            // too), decided together with what was asked before. Not confirmed: NeedsConfirmation, and the transaction
+            // undoes all of the above.
+            $draft = $recorder->draft($c, $id);
+            $old = JournalEntry::query()->with('lines')->findOrFail($payment->journal_entry_id);
+            $ack = $this->guard->decide(EditGuard::together($warnings, $this->guard->warnings([$old], [
+                'date' => $draft->date->format('Y-m-d'),
+                'account_ids' => array_values(array_unique(array_map(fn ($line) => $line->accountId, $draft->lines()))),
+            ])), $membership, $acknowledge, $userId, $reason, $label);
+            $replacement = $this->posting->replace((string) $payment->journal_entry_id, $draft, $userId, $ack);
 
             // 5. The payment itself, then what it settles. A document it settled before keeps the day it was applied on.
             DB::table('payments')->where(['company_id' => $companyId, 'id' => $id])
@@ -257,7 +287,8 @@ final class EditPostedPayment
             $changes = AuditLogger::diff($before, $this->snapshot(Payment::query()->findOrFail($id)));
             $this->audit->record($companyId, 'edited_after_posting', 'payment', $id,
                 array_map(fn (array $change) => $change['old'], $changes),
-                ['changes' => $changes, 'version_saved' => $version, ...$replacement->ids()],
+                ['changes' => $changes, 'version_saved' => $version, ...$replacement->ids(),
+                    ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])],
                 $reason, $userId);
 
             if ($reopen) {

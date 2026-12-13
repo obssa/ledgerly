@@ -32,6 +32,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PaymentReceivedController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public const METHODS = ['cash', 'bank_transfer', 'cheque', 'card', 'mobile_money', 'other'];
@@ -64,13 +65,16 @@ final class PaymentReceivedController extends Controller
         $payment->load(['contact:id,name', 'allocations.document:id,number,issue_date,due_date,total,amount_due,status']);
         $membership = app(CurrentCompany::class)->membership();
         $edit = app(EditPostedPayment::class);
-        // Why it cannot be edited in place (matched to a bank statement line, on a deposit and so on); null when it can, and for a reversed one.
+        // Why it cannot be edited in place (on a deposit, in a filed return and so on); null when it can, and for a reversed one.
         $blocked = $payment->status === 'posted' ? $edit->blockedReason($payment) : null;
 
         return response()->json([...$payment->toArray(), 'unallocated' => $payment->unallocated(),
             // 141: what it is applied to (invoices, amounts owed by journal), each with what un-applies it.
             'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($payment),
             'correct_blocked' => $blocked,
+            // 150: what an edit or a reversal asks the person to confirm first (reconciled, matched to a bank statement
+            // line, closed books). These are not refusals: can.correct stays true, and the screen asks.
+            'edit_warnings' => $payment->status === 'posted' ? $this->editWarnings($payment->journal_entry_id) : [],
             // What it is as read here: sent back with an edit, so one made from a page no longer true is refused.
             'lock_version' => $edit->lockVersion($payment),
             'can' => ['allocate' => (bool) $membership?->can('payments.receive'),
@@ -112,7 +116,8 @@ final class PaymentReceivedController extends Controller
         }
         $data = $this->validated($request, editing: true);
 
-        return $this->present($edit->handle($payment, $data, $data['reason'], $request->user()->getKey(), app(CurrentCompany::class)->membership()));
+        return $this->present($edit->handle($payment, $data, $data['reason'], $request->user()->getKey(), app(CurrentCompany::class)->membership(),
+            $this->acknowledged($request)));
     }
 
     /**
@@ -175,7 +180,8 @@ final class PaymentReceivedController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:500'],
         ]);
 
-        return response()->json($reverse->handle($payment, $data['date'], $data['reason'], $request->user()->getKey()));
+        return response()->json($reverse->handle($payment, $data['date'], $data['reason'], $request->user()->getKey(), false,
+            app(CurrentCompany::class)->membership(), $this->acknowledged($request)));
     }
 
     /**
@@ -207,9 +213,10 @@ final class PaymentReceivedController extends Controller
         }
 
         $userId = $request->user()->getKey();
+        $acknowledge = $this->acknowledged($request);
         $reason = $data['reason'] ?? 'Cheque ' . ($payment->cheque_number ?? '') . ' bounced';
-        $result = DB::transaction(function () use ($payment, $data, $reason, $userId, $reverse, $posting, $fee, $account, $company) {
-            $result = $reverse->handle($payment, $data['date'], $reason, $userId, bounced: true);
+        $result = DB::transaction(function () use ($payment, $data, $reason, $userId, $reverse, $posting, $fee, $account, $company, $current, $acknowledge) {
+            $result = $reverse->handle($payment, $data['date'], $reason, $userId, true, $current->membership(), $acknowledge);
             if (! $fee->isZero()) {
                 $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($data['date']), $company->base_currency, $company->base_currency,
                     '1', 'Bank charge for bounced cheque ' . ($payment->cheque_number ?? ''), 'bounced_cheque', $payment->getKey());

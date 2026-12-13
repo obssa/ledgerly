@@ -16,8 +16,9 @@ use Tests\TestCase;
  * A posted payment received, payment made or refund is edited in place (142, 147): its entry keeps its number and shows
  * the new figures, the invoices or bills it settles end as if it had been entered that way, the version before stays
  * in its history, and one audit record tells of the edit. The customer or supplier and the currency never change. What
- * the bank's statement agrees with, a bank deposit, a filed withholding return, what others say of the payment (a
- * presented cheque, a refund out of it) and closed books stop the edit or part of it; a reversed payment is not changed.
+ * a bank deposit, a filed withholding return, what others say of the payment (a presented cheque, a refund out of it)
+ * and closed books stop the edit or part of it; a reversed payment is not changed. What the bank's statement agrees with
+ * is edited once the person confirms the warning (150).
  */
 final class PaymentEditTest extends TestCase
 {
@@ -241,12 +242,18 @@ final class PaymentEditTest extends TestCase
         $line = (string) $this->owner()->table('bank_transactions')->where(['company_id' => $this->c['company'], 'account_id' => $this->c['bank'], 'amount' => '50'])->value('id');
         $bankLine = (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $entry, 'account_id' => $this->c['bank']])->value('id');
         $this->postJson("/api/v1/statement-lines/{$line}/match", ['journal_line_id' => $bankLine], $this->h)->assertOk();
-        $shown = (string) $this->getJson("/api/v1/payments-received/{$id}", $this->h)->assertOk()->assertJsonPath('can.correct', false)->json('correct_blocked');
-        $this->assertStringContainsString('matched to a bank statement line', $shown);
-        $refused = $this->putJson("/api/v1/payments-received/{$id}", $body, $this->h)->assertUnprocessable()->assertJsonPath('type', 'LedgerException')->json('message');
-        $this->assertSame($shown, $refused, 'the screen and the save say the same');
+        // 150: not a refusal. The page says it before anything is typed, the save asks first and changes nothing.
+        $this->getJson("/api/v1/payments-received/{$id}", $this->h)->assertOk()->assertJsonPath('can.correct', true)->assertJsonPath('correct_blocked', null)
+            ->assertJsonPath('edit_warnings.0.kind', 'matched')->assertJsonPath('edit_warnings.0.statement_date', '2026-11-03');
+        $this->putJson("/api/v1/payments-received/{$id}", $body, $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
+            ->assertJsonPath('warnings.0.kind', 'matched');
         $this->assertSame($entry, (string) $this->owner()->table('payments')->where('id', $id)->value('journal_entry_id'));
         $this->assertSame(0, $this->owner()->table('payment_versions')->where('payment_id', $id)->count());
+        // Confirmed: saved. 60 is not what the bank showed, so the statement line is let go and waits to be matched again.
+        $this->putJson("/api/v1/payments-received/{$id}", [...$body, 'acknowledge' => ['matched']], $this->h)->assertOk()->assertJsonPath('amount', '60.00');
+        $this->assertNull($this->owner()->table('bank_transactions')->where('id', $line)->value('journal_line_id'));
+        $this->assertSame('{matched}', $this->owner()->table('edit_overrides')->where('journal_entry_id', $entry)->value('kinds'));
+        $this->assertSame(['matched'], json_decode((string) $this->owner()->table('audit_log')->where(['subject_id' => $id, 'action' => 'edited_after_posting'])->value('after'), true)['acknowledged']);
 
         // A payment banked on a deposit: the deposit lets it go first.
         $undeposited = $this->systemAccount('undeposited_funds');
@@ -437,7 +444,11 @@ final class PaymentEditTest extends TestCase
         $this->putJson("/api/v1/payments-received/{$id}", $change, $this->h)->assertUnprocessable()->assertJsonPath('type', 'PeriodLocked');
         $this->assertSame('300.00', (string) $this->owner()->table('payments')->where('id', $id)->value('amount'));
         $this->actingAs(User::query()->findOrFail($this->c['user']), 'sanctum');
-        $this->putJson("/api/v1/payments-received/{$id}", $change, $this->h)->assertOk()->assertJsonPath('amount', '310.00');
+        // An owner is asked first (150): nothing changes, and the books are not touched, until it is confirmed.
+        $this->putJson("/api/v1/payments-received/{$id}", $change, $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
+            ->assertJsonPath('warnings.0.kind', 'closed_period')->assertJsonPath('warnings.0.closed_until', '2026-11-30');
+        $this->assertSame([$reopened, $relocked], [$moves('period_reopened'), $moves('period_relocked')]);
+        $this->putJson("/api/v1/payments-received/{$id}", [...$change, 'acknowledge' => ['closed_period']], $this->h)->assertOk()->assertJsonPath('amount', '310.00');
         $this->assertSame('2026-11-30', substr((string) $this->owner()->table('companies')->where('id', $this->c['company'])->value('books_closed_until'), 0, 10));
         $this->assertSame([$reopened + 1, $relocked + 1], [$moves('period_reopened'), $moves('period_relocked')], 'the reopening and the closing again are both on record');
     }
