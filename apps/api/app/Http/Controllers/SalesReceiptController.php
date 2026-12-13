@@ -29,6 +29,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class SalesReceiptController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly CurrentCompany $current)
@@ -46,6 +47,8 @@ final class SalesReceiptController extends Controller
             // A draft wanting more than its warehouse holds: said before posting it is refused.
             'warnings' => $receipt->status === 'draft' && (bool) $membership?->can('inventory.view')
                 ? app(\App\Domain\Inventory\StockShortage::class)->warnings($receipt->loadMissing('lines')) : [],
+            // 150: what a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books).
+            'edit_warnings' => $receipt->isPosted() ? $this->editWarnings($receipt->journal_entry_id) : [],
             'can' => ['void' => $receipt->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // 082: a registered cash sale is corrected with a credit note.
                 'credit' => in_array($receipt->status, ['posted', 'paid'], true) && (bool) $membership?->can('invoices.create'),
@@ -140,7 +143,7 @@ final class SalesReceiptController extends Controller
         $this->authorizeCompany('transactions.edit');
         $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
 
-        return $this->present($workflow->void($salesReceipt, $reason, $request->user()->getKey(), $this->current->membership()));
+        return $this->present($workflow->void($salesReceipt, $reason, $request->user()->getKey(), $this->current->membership(), $this->acknowledged($request)));
     }
 
     /**

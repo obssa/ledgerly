@@ -1,5 +1,7 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { AcknowledgedFields } from "@/components/ConfirmEdit";
+import type { AckKind } from "@/lib/editWarnings";
 import { DateInput } from "@/components/DateInput";
 import { useStateDraft } from "@/components/FormDrafts";
 
@@ -31,7 +33,9 @@ const isDecimal = (v: string) => /^\d+(\.\d+)?$/.test(v.replace(/,/g, ""));
  * and why, and shows what an edit never changes: its customer, its currency, the invoice it corrects, and whether the
  * goods came back into stock.
  */
-export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing }: {
+export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, classes: classList = [], locations: locationList = [], canAdd = false, editing, acknowledged = [] }: {
+  /** A posted credit note edited after the pop-up on its page: what was confirmed there, sent with the save. */
+  acknowledged?: AckKind[];
   /** The invoice or bill credited; when a supplier credit's draft or a posted credit note is changed, that document itself (its lines are the start). */
   invoice: InvoiceDetail | BillDetail | (SalesReceipt & { lines: InvoiceLine[] });
   taxRates: { id: string; name: string; rate: string }[];
@@ -90,6 +94,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       <input type="hidden" name="invoice_id" value={editing ? editing.billId : invoice.id} />
       {editing && <input type="hidden" name="credit_id" value={editing.id} />}
+      <AcknowledgedFields kinds={acknowledged} />
       {editing?.lockVersion && <input type="hidden" name="lock_version" value={editing.lockVersion} />}
       {invoice.type === "sales_receipt" && <input type="hidden" name="from" value="sales_receipt" />}
       <input type="hidden" name="lines" value={json} />

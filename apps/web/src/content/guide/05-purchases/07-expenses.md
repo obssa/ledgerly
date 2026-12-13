@@ -136,14 +136,27 @@ The expense and its entry keep their numbers and show the new figures. An edit i
 the ledger, the account's register and the reports show the expense once, as it stands. The version before stays in
 its **History**, with who changed it, when and why. A posted expense is never turned back into a draft.
 
-Sometimes an expense cannot be edited as it is. The **Fix a mistake** panel then says why instead of offering **Edit**:
+### When Evenbooks asks before an edit or a void
 
-| Why | What to do first |
+Some expenses are already agreed with the bank or sit in closed books. Evenbooks then asks first: when you click
+**Edit** or **Void expense**, a box opens that says what the change touches and what happens if you go ahead. Click
+**Cancel** to leave everything as it is, or **Yes, edit it** (**Yes, void it**) to go on.
+
+| The expense is | What the box says | If you go ahead |
+| --- | --- | --- |
+| In a completed bank reconciliation, or its account is reconciled through its date | **This transaction is reconciled**, with the account and the date it is reconciled through | The reconciliation stays. It is marked as changed only if the edit changes the amount, the account or the date on the bank side; a void always marks it. See [Reconcile](guide:banking/reconcile). |
+| Matched to a bank statement line | **This transaction is matched to a bank statement** | The line stays matched if the bank side is unchanged. Otherwise, and after a void, it goes back to **To review** on [Bank statements](guide:banking/bank-statements). |
+| Dated in a closed period | **This period is closed**, with the date the books are closed through | Only an owner or admin can go ahead. Everyone else sees **Ask an owner or admin** and a **Close** button. See [Close the books](guide:accounting/close-the-books). |
+
+If something changes between opening the expense and saving it (a colleague finishes a reconciliation, say), the same
+box opens when you click **Save changes**. **Cancel** keeps everything you typed.
+
+Two things still stop an edit. The **Fix a mistake** panel or the message says why:
+
+| Why | What to do |
 | --- | --- |
-| It is matched to a bank statement line | Undo the match on the statement ([Bank statements](guide:banking/bank-statements)), edit the expense, then match it again. |
-| It is in a completed bank reconciliation, or its account is reconciled through its date | Undo the reconciliation ([Reconcile](guide:banking/reconcile)), edit the expense, then reconcile again. |
 | The VAT return for its period is filed, and the expense has VAT on it | It stays as filed. Correct the difference in a later period. |
-| It is dated in a closed period or fiscal year | Only an owner or admin can edit it. See [Close the books](guide:accounting/close-the-books). |
+| Its fiscal year is closed and the audit is signed off | Correct it in the next year. |
 
 ### Void an expense
 
@@ -163,7 +176,7 @@ For an expense that should never have been recorded, for example one entered twi
 | --- | --- |
 | Record an expense, or save, change and post a draft | Owner, Admin, Accountant, Bookkeeper. |
 | Edit a posted expense, void an expense or a draft | Owner, Admin, Accountant, Bookkeeper, or a custom role with "Edit posted invoices and bills". |
-| Edit a posted expense dated in a closed period | Owner or Admin. |
+| Edit or void a posted expense dated in a closed period | Owner or Admin, after confirming. |
 | See expenses | Also Approver and Viewer. |
 
 ## Related

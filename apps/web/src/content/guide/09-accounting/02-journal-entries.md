@@ -304,9 +304,24 @@ Some journals cannot be edited:
 - one already reversed;
 - one whose edit is waiting for approval.
 
-A journal dated in closed books can be edited by an admin only. The books are reopened for the edit and closed again,
-and both steps are recorded. An edit whose new total is above your approval limit waits for approval like a new journal.
-The person who approves it makes the edit.
+An edit whose new total is above your approval limit waits for approval like a new journal. The person who approves
+it makes the edit.
+
+### When Evenbooks asks before an edit or a reversal
+
+Some journals touch what is already agreed with the bank or sit in closed books. Clicking **Edit** then opens a box
+that says what the change touches and what happens if you go ahead. Click **Cancel** to leave everything as it is, or
+**Yes, edit it** to go on.
+
+| The journal | What the box says | If you go ahead |
+| --- | --- | --- |
+| Has a line in a completed bank reconciliation, or on a bank account reconciled through its date | **This transaction is reconciled**, with the account and the date | The reconciliation stays. It is marked as changed only if the amount, the account or the date on the bank side changes. See [Reconcile](guide:banking/reconcile). |
+| Is matched to a bank statement line | **This transaction is matched to a bank statement** | The line stays matched if the bank side is unchanged. Otherwise it goes back to be reviewed. |
+| Is dated in closed books | **This period is closed**, with the date | Only an owner or admin can go ahead; everyone else sees **Ask an owner or admin**. The books are opened for the edit and closed again, and both steps are recorded. |
+
+If something changed since you opened the journal, the same box opens when you click **Save changes**, and **Cancel**
+keeps what you typed. When the edit waits for approval, you confirm before the request is made, and the person who
+approves it confirms again on **Approve and post**.
 
 ## Reverse an entry
 
@@ -317,7 +332,9 @@ instead: it keeps the journal's number and shows no reversal.
 1. Open the entry.
 2. Under **Reverse this entry**, choose **Reverse on**: the entry's own date or later, up to today.
 3. In **Why**, give the reason. It goes in the audit log.
-4. Click **Reverse entry**.
+4. Click **Reverse entry**. If the journal is reconciled or matched to a bank statement line, a box asks first: click
+   **Yes, reverse it** to go on, or **Cancel**. The reconciliation is then marked as changed, and the statement line
+   goes back to be reviewed.
 
 The original is kept and marked **Reversed**; each entry links to the other, and both show in the lists and reports. An entry made by an invoice, bill or
 payment cannot be reversed here: correct it on that document (void, reverse or credit it), so the document and the

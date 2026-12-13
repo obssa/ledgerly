@@ -173,8 +173,14 @@ The **Fix a mistake** card on every invoice shows the ways to put it right for t
   invoice awaiting approval is rejected back to draft first.
 
 An invoice cannot be edited or voided in place when it has a payment, is matched to a delivery note, holds retention,
-has a bad debt written off, or is registered with the tax authority. The card then says why and what to do instead. In
-a closed period, only an owner or admin can change it; see [Close the books](guide:accounting/close-the-books).
+has a bad debt written off, or is registered with the tax authority. The card then says why and what to do instead.
+
+When the invoice is dated in a closed period, or its entry is reconciled or matched to a bank statement line, Evenbooks
+asks first. Clicking **Edit** or **Void invoice** opens a box that says what the change touches (**This period is
+closed**, **This transaction is reconciled**) and what happens if you go ahead. Click **Cancel** to leave everything as
+it is, or **Yes, edit it** (**Yes, void it**) to go on. In a closed period only an owner or admin can go ahead; everyone
+else sees **Ask an owner or admin**. See [Close the books](guide:accounting/close-the-books). If something changed
+since you opened the invoice, the same box opens when you save, and **Cancel** keeps what you typed.
 
 > [!WARNING]
 > Voiding reverses the invoice's entry on its own date and cannot be undone. The number stays used, so enter a new

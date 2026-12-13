@@ -3,10 +3,11 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly, type BillReferenceCheck } from "@/lib/api";
-import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { afterSave } from "@/lib/afterSave";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
+import { acknowledgeOf } from "@/lib/editWarnings";
 
 /*
  * Server Functions behind the bill screens. The API recalculates every amount and decides who may save (bills.create),
@@ -23,6 +24,9 @@ async function context(): Promise<{ token: string; companyId: string }> {
 function refusal(error: unknown): FormState {
   if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
   if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot do this." };
+  // A change to confirm first (reconciled, matched, closed books) is a question for the pop-up, not "someone else changed this".
+  const ask = confirmStateFromError(error);
+  if (ask) return ask;
   if (error instanceof ApiError && error.status === 409) {
     return { error: "Someone else changed this bill after you opened it. Open it again to see their changes, then make yours." };
   }
@@ -66,7 +70,7 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
       return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
     }
     id = existing
-      ? (await ledgerly.updateBill(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(correcting ? { reason } : {}) }, ctx)).id
+      ? (await ledgerly.updateBill(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}), ...(correcting ? { reason, ...acknowledgeOf(form) } : {}) }, ctx)).id
       : (await ledgerly.createBill(body, ctx)).id;
   } catch (error) {
     return refusal(error);
@@ -102,7 +106,7 @@ export async function billAction(_: FormState | undefined, form: FormData): Prom
   try {
     if (action === "approve") await ledgerly.approveBill(id, ctx);
     else if (action === "submit") await ledgerly.submitBill(id, ctx);
-    else if (action === "void") await ledgerly.voidBill(id, text(form, "reason") ?? "", ctx);
+    else if (action === "void") await ledgerly.voidBill(id, text(form, "reason") ?? "", ctx, acknowledgeOf(form));
     else if (action === "reject") await ledgerly.rejectBill(id, text(form, "reason") ?? "", ctx);
     else return { error: "Unknown action." };
   } catch (error) {

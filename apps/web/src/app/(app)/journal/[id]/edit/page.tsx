@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle } from "@/components/ui";
 import { getJournalEntry, getJournalOptions, getNextJournalReference } from "@/lib/data";
+import { parseAcknowledged } from "@/lib/editWarnings";
 import { entryLabel } from "@/lib/journal";
 import { JournalForm } from "../../JournalForms";
 
@@ -11,8 +12,10 @@ export const metadata = { title: "Edit journal entry" };
  * Module 6: edit a posted manual journal. Saving keeps its number and shows the new figures; the version before stays
  * in its history with the reason, and no reversal shows anywhere; above the approval limit the edit waits for approval.
  */
-export default async function EditJournalPage({ params }: PageProps<"/journal/[id]/edit">) {
+export default async function EditJournalPage({ params, searchParams }: PageProps<"/journal/[id]/edit">) {
   const { id } = await params;
+  const { ack } = await searchParams;
+  const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
   const [entry, options] = await Promise.all([getJournalEntry(id), getJournalOptions()]);
   if (!entry) notFound();
   // An earlier version is never edited: the edit is of the journal as it stands.
@@ -33,7 +36,7 @@ export default async function EditJournalPage({ params }: PageProps<"/journal/[i
         </Card>
       ) : (
         <Card label="Entry">
-          <JournalForm options={options} entry={entry} nextReference={next} />
+          <JournalForm options={options} entry={entry} nextReference={next} acknowledged={acknowledged} />
         </Card>
       )}
     </>

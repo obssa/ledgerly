@@ -341,7 +341,11 @@ final class PostingService
      *
      * An entry that no longer stands has none: the change is refused for that instead.
      *
-     * @param  array{date?: ?string, account_ids?: list<string>}|null  $proposed  the date (Y-m-d) and the accounts of the entry as it would be saved
+     * A void or a reversal ($proposed['reversed_on']) writes one entry, the reversal, on that day: the account's
+     * reconciled period is asked of that day only (reverse() asks nothing of the entry's own day), while the entry's
+     * ticks, its matches and the books closed over its own date are asked as for an edit.
+     *
+     * @param  array{date?: ?string, account_ids?: list<string>, reversed_on?: ?string}|null  $proposed  the date (Y-m-d) and the accounts of the entry as it would be saved; or the day its reversal is dated
      * @return list<array<string, mixed>>
      */
     public function editWarnings(JournalEntry $entry, ?array $proposed = null): array
@@ -381,8 +385,9 @@ final class PostingService
 
         // The question write() asks of the entries that cancel and replace this one: is the account reconciled through the date?
         $accounts = $entry->lines->pluck('account_id')->map(fn ($id) => (string) $id)->unique()->values()->all();
-        $asked = [[$accounts, $date]];
-        if ($proposed !== null) {
+        $reversedOn = $proposed['reversed_on'] ?? null;
+        $asked = [[$accounts, $reversedOn === null ? $date : (string) $reversedOn]];
+        if ($proposed !== null && $reversedOn === null) {
             $asked[] = [array_values(array_unique(array_map('strval', $proposed['account_ids'] ?? $accounts))), (string) ($proposed['date'] ?? $date)];
         }
         foreach ($asked as [$ids, $on]) {

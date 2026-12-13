@@ -164,8 +164,12 @@ The journal entry the bill posted is shown under it.
 > [!WARNING]
 > Voiding reverses the bill's entry in your books. It cannot be undone; enter the bill again if you void it by mistake.
 
-A posted bill can be edited while its period is open. Inside a closed period or fiscal year, only an owner or admin can
-change it. See [Close the books](guide:accounting/close-the-books).
+A posted bill can be edited while its period is open. When it is dated in a closed period, or its entry is reconciled
+or matched to a bank statement line, Evenbooks asks first: clicking **Edit** or **Void bill** opens a box that says what
+the change touches and what happens if you go ahead. Click **Cancel** to leave everything as it is, or **Yes, edit it**
+(**Yes, void it**) to go on. In a closed period only an owner or admin can go ahead; everyone else sees **Ask an owner
+or admin**. See [Close the books](guide:accounting/close-the-books). Voiding a
+[supplier credit](guide:purchases/supplier-credits) asks in the same way.
 
 ## Who can do this
 

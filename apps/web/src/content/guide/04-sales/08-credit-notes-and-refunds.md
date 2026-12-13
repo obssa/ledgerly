@@ -119,8 +119,11 @@ Some things an edit never changes:
 - The credit notes of one invoice still cannot add up to more than the invoice.
 
 A credit note cannot be edited while its credit is applied or has been paid back (un-apply it, or reverse the refund,
-first), or once it is registered with the tax authority. The card then says why. In a closed period, only an owner or
-admin can change it; see [Close the books](guide:accounting/close-the-books).
+first), or once it is registered with the tax authority. The card then says why.
+
+When the credit note is dated in a closed period, clicking **Edit** opens a box, **This period is closed**, before
+anything changes. An owner or admin clicks **Yes, edit it** to go on or **Cancel** to leave it; everyone else sees
+**Ask an owner or admin**. See [Close the books](guide:accounting/close-the-books).
 
 ## Refund a customer
 
