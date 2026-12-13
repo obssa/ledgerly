@@ -105,10 +105,11 @@ stays in its **History**, with who changed it, when and why.
 | A transfer between two different foreign currencies | It stays between two foreign currencies. A transfer of any other kind cannot become one. Void it and make a new transfer instead. |
 
 > [!NOTE]
-> A transfer cannot be edited or voided while one of its sides is matched to a bank statement line or is in a completed
-> reconciliation. The page says which. Undo the match or the reconciliation first, then edit.
+> A transfer the bank already agrees with (one of its sides matched to a bank statement line or in a completed
+> reconciliation), or dated in closed books, is edited or voided after Evenbooks asks first: **Edit** and **Void
+> transfer** open a box that says what the change touches. Click **Cancel** to leave it, or the **Yes** button to go on.
 
-If the books are closed for the transfer's date, only an owner or admin can edit it.
+If the books are closed for the transfer's date, only an owner or admin can edit or void it.
 
 ## Void a transfer
 

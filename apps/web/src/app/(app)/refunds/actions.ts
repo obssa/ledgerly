@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { getSession } from "@/lib/session";
 import { draftStep } from "@/lib/draftStep";
 import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
@@ -62,7 +63,7 @@ export async function editRefund(_: FormState | undefined, form: FormData): Prom
   if (text(form, "account_amount")) body.account_amount = (text(form, "account_amount") ?? "").replace(/[,\s]/g, "");
   if (text(form, "method") === "cheque" && text(form, "cheque_number")) body.cheque_number = text(form, "cheque_number");
   try {
-    await ledgerly.updateRefund(id, { ...body, reason: text(form, "reason") ?? "", ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
+    await ledgerly.updateRefund(id, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot edit a recorded refund. Ask your admin." };
     return refusal(error);
@@ -73,7 +74,7 @@ export async function editRefund(_: FormState | undefined, form: FormData): Prom
 export async function reverseRefund(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    await ledgerly.reverseRefund(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "" }, ctx);
+    await ledgerly.reverseRefund(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "", ...acknowledgeOf(form) }, ctx);
   } catch (error) {
     return refusal(error);
   }

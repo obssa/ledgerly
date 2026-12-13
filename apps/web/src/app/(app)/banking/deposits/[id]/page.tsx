@@ -8,6 +8,7 @@ import { methodLabel } from "@/lib/docStatus";
 import { parse, toString } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
 import { PrintDeposit, VoidDeposit } from "../DepositActions";
+import { ConfirmLink } from "@/components/ConfirmEdit";
 
 export const metadata = { title: "Bank deposit" };
 
@@ -32,8 +33,8 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
           {d.status === "replaced" && <Pill tone="warn">Replaced by an edit</Pill>}
           {d.status === "posted" && <Pill tone="good">Posted</Pill>}
           <PrintDeposit />
-          {d.can.edit && <Link href={`/banking/deposits/${encodeURIComponent(d.id)}/edit`} className="btn print:hidden">Edit</Link>}
-          {d.can.void && <VoidDeposit id={d.id} number={d.number} />}
+          {d.can.edit && <ConfirmLink href={`/banking/deposits/${encodeURIComponent(d.id)}/edit`} warnings={d.edit_warnings} className="btn print:hidden">Edit</ConfirmLink>}
+          {d.can.void && <VoidDeposit id={d.id} number={d.number} warnings={d.edit_warnings} />}
         </div>} />
 
       {d.replaced_by && (

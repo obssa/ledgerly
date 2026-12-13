@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { getSession } from "@/lib/session";
 import { countTotal, denominationsFrom } from "@/lib/cash";
 import { reconciliationBody } from "@/lib/reconcile";
@@ -85,7 +86,7 @@ export async function transferMoney(_: FormState | undefined, form: FormData): P
   try {
     if (editing) {
       const version = Number(text(form, "lock_version"));
-      const edited = await ledgerly.updateTransfer(editing, { ...body, reason: text(form, "reason") ?? "",
+      const edited = await ledgerly.updateTransfer(editing, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form),
         ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx);
       to = `/banking/transfers/${encodeURIComponent(edited.id)}?corrected=1`;
     } else {
@@ -104,7 +105,7 @@ export async function transferMoney(_: FormState | undefined, form: FormData): P
 export async function voidTransfer(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    await ledgerly.voidTransfer(text(form, "id") ?? "", text(form, "reason") ?? "", ctx);
+    await ledgerly.voidTransfer(text(form, "id") ?? "", text(form, "reason") ?? "", ctx, acknowledgeOf(form));
   } catch (error) {
     return refusal(error);
   }

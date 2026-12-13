@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -62,6 +63,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {editing && <>
             <input type="hidden" name="id" value={editing.id} />
             <input type="hidden" name="lock_version" value={editing.lockVersion} />
+            <AcknowledgedFields kinds={editing.acknowledged ?? []} />
           </>}
           {draft && !editing && <>
             <input type="hidden" name="draft_id" value={draft.id} />
