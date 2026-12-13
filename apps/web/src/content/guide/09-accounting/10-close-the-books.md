@@ -116,6 +116,16 @@ is signed off.
 The adjustment is dated the year's last day. The year stays closed: its closing entry is posted again with the
 adjustment in it, so retained earnings stay right.
 
+### A transaction changed in a closed year
+
+An owner or admin can still edit, void or reverse a transaction dated in a closed year, after confirming it in the
+pop-up (see [What can still change in a closed period](#what-can-still-change-in-a-closed-period)). If the change
+moves income or expenses, the year is closed again for its new profit: its closing entry is reversed and a new one
+posted, so retained earnings stay right. The audit log records it as **Year end restated**, with the profit before and
+after. A change that leaves income and expenses as they were, such as a new memo, leaves the closing entry as it is.
+
+Once the audit is signed off, nothing dated in that year can change.
+
 When the auditor has signed off, tick the box under **Sign the audit off** and click **Sign the audit off**. The year
 then takes no more adjustments and can no longer be reopened; anything found later is corrected in the next year. The
 year shows **Audit signed off**.

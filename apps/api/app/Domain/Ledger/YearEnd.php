@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Ledger;
 
+use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Tenancy\Models\Company;
 use App\Domain\Tenancy\Models\Membership;
@@ -157,6 +159,67 @@ final class YearEnd
             return ['adjustment' => ['id' => $adjustment->getKey(), 'number' => (int) $adjustment->number],
                 'closing' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'net_profit' => $preview['net_profit']];
         });
+    }
+
+    /**
+     * After a confirmed edit, void or reversal written into a closed fiscal year (schema 150: an owner or admin, the
+     * books opened for it and closed again): the year's closing entry no longer closes what is there, so retained
+     * earnings would be wrong. Each such year is closed again the way an audit adjustment closes it: its standing
+     * closing entry is reversed and a new one posted for the year's profit as it now stands. A change that leaves the
+     * year's income and expenses closing to nothing (a balance-sheet edit, a reversal dated in a later year) changes
+     * nothing here. PostingService calls this after replace() and reverse(); a signed-off year never gets this far (037).
+     *
+     * @param  list<string>  $dates  the days the change wrote on
+     */
+    public function restate(string $companyId, array $dates, ?string $userId): void
+    {
+        $dates = array_values(array_unique(array_map(fn ($d) => substr((string) $d, 0, 10), array_filter($dates))));
+        if ($dates === []) {
+            return;
+        }
+        $years = DB::table('fiscal_years')->where(['company_id' => $companyId, 'status' => 'closed'])
+            ->where(function ($w) use ($dates) {
+                foreach ($dates as $d) {
+                    $w->orWhere(fn ($y) => $y->where('starts_on', '<=', $d)->where('ends_on', '>=', $d));
+                }
+            })->orderBy('starts_on')->lockForUpdate()->get();
+        if ($years->isEmpty()) {
+            return;
+        }
+        $company = Company::query()->findOrFail($companyId);
+        foreach ($years as $year) {
+            // What is left in income and expenses after the standing closing entry: nothing, when the change did not touch them.
+            if ($this->preview($company, $year)['lines'] === []) {
+                continue;
+            }
+            $closing = DB::table('journal_entries')->where(['company_id' => $companyId, 'source_type' => 'closing', 'source_id' => $year->id, 'status' => 'posted'])
+                ->first(['id', 'number']);
+            if ($closing === null) {
+                continue;
+            }
+            $before = $this->closedProfit($company, (string) $closing->id);
+            $this->posting->reverse((string) $closing->id, new DateTimeImmutable($year->ends_on), $userId);
+            $preview = $this->preview($company, $year);
+            if ($preview['lines'] === []) {
+                throw new LedgerException("After this change nothing is left in income or expenses for the year to {$year->ends_on}, "
+                    . 'so it would have nothing to close: reopen the year to make this change.');
+            }
+            $entry = $this->posting->post($this->closingDraft($company, $year, $preview), $userId);
+            app(AuditLogger::class)->record($companyId, 'year_end_restated', 'fiscal_year', (string) $year->id,
+                ['closing_entry' => (int) $closing->number, 'net_profit' => $before],
+                ['closing_entry' => (int) $entry->number, 'net_profit' => $preview['net_profit']],
+                'A transaction in the closed year was changed', userId: $userId);
+        }
+    }
+
+    /** The profit a closing entry moved to retained earnings: what it credited there less what it debited. */
+    private function closedProfit(Company $company, string $closingId): string
+    {
+        $retained = Account::system('retained_earnings')->getKey();
+        $lines = DB::table('journal_lines')->where(['company_id' => $company->getKey(), 'journal_entry_id' => $closingId, 'account_id' => $retained])->get(['debit', 'credit']);
+
+        return $lines->reduce(fn (Money $t, $l) => $t->plus(Money::of((string) $l->credit, $company->base_currency))->minus(Money::of((string) $l->debit, $company->base_currency)),
+            Money::zero($company->base_currency))->toDecimalString();
     }
 
     /** Sign the audit of the latest closed year off: no more adjustments, and the year stays closed as it is. */
