@@ -60,7 +60,7 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
           {n.status === "void" && <p className="mt-2 text-[13px] text-muted">Voided{n.void_reason ? `: ${n.void_reason}` : ""}. Its goods came back into stock.</p>}
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {n.can.void && <VoidDeliveryNote id={n.id} />}
+          {n.can.void && <VoidDeliveryNote id={n.id} warnings={n.edit_warnings} />}
           {n.journal_entry_id && <Link href={`/journal/${encodeURIComponent(n.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
         </aside>
       </div>

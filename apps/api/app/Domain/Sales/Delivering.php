@@ -8,11 +8,14 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Inventory\DocumentStock;
 use App\Domain\Inventory\Models\Item;
 use App\Domain\Inventory\StockLedger;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Document;
@@ -40,6 +43,7 @@ final class Delivering
         private readonly AuditLogger $audit,
         private readonly DeliveredGoods $delivered,
         private readonly \App\Domain\Inventory\DocumentWarehouse $warehouses,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -152,12 +156,19 @@ final class Delivering
     }
 
     /** Voids a note: its goods come back at the cost they left with, its entry is reversed. Refused while they are invoiced. */
-    public function void(string $noteId, ?string $reason, string $userId): array
+    /**
+     * What a void touches that the person confirms first (150, EditGuard): closed books (the void is then dated the first
+     * open day, owner or admin only) and, if its entry is on a reconciled account, the reconciliation. Without
+     * `acknowledge` naming each kind the answer is NeedsConfirmation (409) and nothing is changed.
+     *
+     * @param  list<string>  $acknowledge  the kinds of warning the person confirmed (150)
+     */
+    public function void(string $noteId, ?string $reason, string $userId, array $acknowledge = []): array
     {
         $company = $this->current->get();
         $base = $company->base_currency;
 
-        return DB::transaction(function () use ($noteId, $reason, $userId, $company, $base) {
+        return DB::transaction(function () use ($noteId, $reason, $userId, $company, $base, $acknowledge) {
             $note = DB::table('delivery_notes')->where('id', $noteId)->lockForUpdate()->first();
             if ($note === null) {
                 abort(404);
@@ -181,7 +192,15 @@ final class Delivering
             }
             $date = $inClosedPeriod ? (new DateTimeImmutable($closedUntil))->modify('+1 day') : new DateTimeImmutable($note->delivered_on);
 
-            $reversalId = $note->journal_entry_id ? $this->posting->reverse($note->journal_entry_id, $date, $userId)->getKey() : null;
+            // Every refusal is behind us: what the void touches, confirmed or asked (150). The reversal is the one entry
+            // written, on $date, so the reconciled days are asked of that day.
+            $entry = $note->journal_entry_id ? JournalEntry::query()->with('lines')->find($note->journal_entry_id) : null;
+            $warnings = $entry === null ? [] : $this->guard->warnings([$entry], ['reversed_on' => $date->format('Y-m-d')]);
+            if ($inClosedPeriod) {
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+            }
+            $ack = $this->guard->decide($warnings, $this->current->membership(), $acknowledge, $userId, $reason, "void {$note->number}");
+            $reversalId = $note->journal_entry_id ? $this->posting->reverse($note->journal_entry_id, $date, $userId, false, $ack)->getKey() : null;
             // Back in at the cost they left with: the reversal puts back exactly that.
             $moves = DB::table('stock_moves')->where(['company_id' => $company->getKey(), 'delivery_note_id' => $noteId, 'kind' => 'sale'])->orderBy('seq')->get();
             foreach ($moves as $m) {
@@ -191,7 +210,8 @@ final class Delivering
 
             DB::table('delivery_notes')->where('id', $noteId)->update(['status' => 'void', 'void_reason' => $reason, 'voided_by' => $userId, 'voided_at' => now()]);
             $this->audit->record($company->getKey(), 'delivery_note_voided', 'sales_order', (string) $note->sales_order_id,
-                ['delivery_note_id' => $noteId, 'number' => $note->number, 'status' => 'posted'], ['status' => 'void', 'reversal_entry_id' => $reversalId], $reason, $userId);
+                ['delivery_note_id' => $noteId, 'number' => $note->number, 'status' => 'posted'], ['status' => 'void', 'reversal_entry_id' => $reversalId,
+                    ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])], $reason, $userId);
 
             return $this->find($noteId);
         });

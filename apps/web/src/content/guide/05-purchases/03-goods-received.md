@@ -99,6 +99,9 @@ difference is booked as an inventory adjustment. The note is kept, marked **Void
 > [!WARNING]
 > A note whose goods are already billed cannot be voided. Void the bill first, then the note.
 
+A note dated in a closed period can be voided by an owner or admin. A pop-up asks you to confirm first, and the
+reversal is dated the first open day, so the closed period's figures stay as reported.
+
 ## Who can do this
 
 Owners, admins, accountants, bookkeepers and purchasing staff record and void goods received notes. Anyone who can

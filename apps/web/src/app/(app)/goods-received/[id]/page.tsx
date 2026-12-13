@@ -60,7 +60,7 @@ export default async function GoodsReceiptPage({ params }: PageProps<"/goods-rec
           {r.status === "void" && <p className="mt-2 text-[13px] text-muted">Voided{r.void_reason ? `: ${r.void_reason}` : ""}. Its goods went out of stock again.</p>}
         </Card>
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {r.can.void && <VoidGoodsReceipt id={r.id} />}
+          {r.can.void && <VoidGoodsReceipt id={r.id} warnings={r.edit_warnings} />}
           {r.journal_entry_id && <Link href={`/journal/${encodeURIComponent(r.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
         </aside>
       </div>

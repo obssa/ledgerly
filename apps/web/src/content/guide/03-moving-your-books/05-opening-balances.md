@@ -89,6 +89,11 @@ left on it usually means a figure was missed, entered twice, or differs from the
 > shows the new figures. No reversal is shown, and nothing is deleted: the version before stays in the entry's History
 > and the audit log.
 
+If the conversion date is in a closed period, or a bank account's opening balance is in a completed reconciliation, a
+pop-up asks you to confirm before the balances are replaced. Click **Yes, edit it** to go ahead or **Cancel** to keep
+what you typed without saving. Only an owner or admin can replace them in a closed period: the books are opened for
+the change and closed again, and both steps are recorded.
+
 ## Bring in one open invoice or bill
 
 The card **Open invoices and bills from the old books** takes them one at a time. For many at once, use the links in

@@ -132,13 +132,15 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
   const hidden = (step: string) => <><input type="hidden" name="line_id" value={line.id} /><input type="hidden" name="step" value={step} /></>;
 
   if (line.status !== "imported") {
+    // The entry this line made when it was categorised: undoing the line reverses it.
+    const ownEntry = line.entry?.source_type === "bank_transaction";
     return (
       <div className="grid gap-1.5">
         <Message state={state} />
         {line.entry && (
           <p className="text-[13px]">
             {/* What it was matched to or posted as opens that transaction: by its number, or by its kind when it has none. */}
-            {line.status === "categorised" ? "Posted as" : "Matched to"} <span className="font-semibold">
+            {line.status === "categorised" || ownEntry ? "Posted as" : "Matched to"} <span className="font-semibold">
               {line.entry.reference ? (line.entry.type ? typeLabel(line.entry.type) : SOURCE[line.entry.source_type] ?? line.entry.source_type)
                 : <SourceLink source={line.entry.source} entryId={line.entry.id}>{line.entry.type ? typeLabel(line.entry.type) : SOURCE[line.entry.source_type] ?? line.entry.source_type}</SourceLink>}</span>
             {line.entry.reference && <> <span className="num font-semibold"><SourceLink source={line.entry.source} entryId={line.entry.id}>{line.entry.reference}</SourceLink></span></>}
@@ -146,12 +148,15 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
           </p>
         )}
         {line.note && <p className="text-[13px] text-muted">{line.status === "excluded" ? "Excluded: " : ""}{line.note}</p>}
-        {canReview && line.status !== "reconciled" && (
-          <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-end gap-2">
+        {canReview && (line.status !== "reconciled" || ownEntry) && (
+          // 150: a categorised line that is reconciled can be undone too; the server asks to confirm first (409), and the
+          // pop-up says what the reconciliation keeps. A reconciled line matched to a transaction entered elsewhere is
+          // changed through that transaction.
+          <ActionForm action={action} state={state} pending={pending} confirmVerb="undo" className="flex flex-wrap items-end gap-2">
             {hidden("undo")}
             <div className="min-w-[200px] flex-1">
               <label className="sr-only" htmlFor={`undo-${line.id}`}>Why undo</label>
-              <input className="field" id={`undo-${line.id}`} name="reason" placeholder={line.status === "categorised" ? "Why (the entry is reversed)" : "Why"} maxLength={300} />
+              <input className="field" id={`undo-${line.id}`} name="reason" placeholder={line.status === "matched" || line.status === "excluded" ? "Why" : "Why (the entry is reversed)"} maxLength={300} />
             </div>
             <button type="submit" className="btn" disabled={pending}>Undo</button>
           </ActionForm>

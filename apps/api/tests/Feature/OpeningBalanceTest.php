@@ -126,6 +126,32 @@ final class OpeningBalanceTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_entered_again_inside_closed_books_they_are_confirmed_first_and_the_books_close_again(): void
+    {
+        $this->setConversionDate('2026-07-07');
+        $bank = $this->account('bank');
+        $equity = $this->account('retained_earnings');
+        $this->enter([['account_id' => $bank, 'debit' => '10'], ['account_id' => $equity, 'credit' => '10']])->assertOk();
+        $this->putJson('/api/v1/company/period-lock', ['books_closed_until' => '2026-07-31'], $this->h)->assertOk();
+
+        // 150: replacing the opening entry inside closed books asks first, and nothing changes until it is confirmed.
+        $again = [['account_id' => $bank, 'debit' => '20'], ['account_id' => $equity, 'credit' => '20']];
+        $this->enter($again)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
+            ->assertJsonPath('warnings.0.kind', 'closed_period')->assertJsonPath('warnings.0.closed_until', '2026-07-31');
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertOk()->assertJsonPath('lines.0.debit', '10.00');
+        $this->putJson('/api/v1/opening-balances', ['lines' => $again, 'acknowledge' => ['closd_period']], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('acknowledge.0');
+
+        // Confirmed: the books open for the change and close again, both on record, and the confirmation with the change.
+        $this->putJson('/api/v1/opening-balances', ['lines' => $again, 'acknowledge' => ['closed_period']], $this->h)->assertOk()
+            ->assertJsonPath('lines.0.debit', '20.00');
+        $this->assertSame('2026-07-31', substr((string) $this->owner()->table('companies')->where('id', $this->company)->value('books_closed_until'), 0, 10));
+        $actions = $this->owner()->table('audit_log')->where('company_id', $this->company)->whereIn('action', ['period_reopened', 'period_relocked'])->pluck('action')->all();
+        $this->assertEqualsCanonicalizing(['period_reopened', 'period_relocked'], $actions);
+        $replaced = $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'opening_balances_replaced'])->sole();
+        $this->assertSame(['closed_period'], json_decode((string) $replaced->after, true)['acknowledged']);
+    }
+
     public function test_an_account_in_another_currency_is_entered_with_its_foreign_balance_at_the_rate(): void
     {
         $this->setConversionDate('2026-07-07');

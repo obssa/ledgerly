@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class GoodsReceiptController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly GoodsReceiving $receiving, private readonly CurrentCompany $current)
@@ -72,7 +73,7 @@ final class GoodsReceiptController extends Controller
         $reason = $request->validate(['reason' => ['nullable', 'string', 'max:500']])['reason'] ?? null;
         $this->receiving->find($goodsReceipt);   // 404 for an id that is not the company's
 
-        return $this->present($this->receiving->void($goodsReceipt, $reason, $request->user()->getKey()));
+        return $this->present($this->receiving->void($goodsReceipt, $reason, $request->user()->getKey(), $this->acknowledged($request)));
     }
 
     /** Goods received not invoiced, line by line: what arrived and is not yet billed, at the order's cost. */
@@ -89,6 +90,8 @@ final class GoodsReceiptController extends Controller
     {
         return response()->json([
             ...$receipt,
+            // 150: what a void asks the person to confirm first (closed books, a reconciled account). Not refusals.
+            'edit_warnings' => $receipt['status'] === 'posted' ? $this->editWarnings($receipt['journal_entry_id'] ?? null) : [],
             'can' => ['void' => $receipt['status'] === 'posted' && (bool) $this->current->membership()?->can('inventory.receive')],
         ], $status);
     }

@@ -118,5 +118,11 @@ describe("the wording", () => {
     expect(proceedLabel("edit")).toBe("Yes, edit it");
     expect(proceedLabel("void")).toBe("Yes, void it");
     expect(proceedLabel("reverse")).toBe("Yes, reverse it");
+    // Closed books: a void is dated the first open day, unless the books are reopened for it (deposits, transfers).
+    expect(confirmEffects([closed], "void")[0]).toContain("dated the first open day");
+    expect(confirmEffects([{ ...closed, reopens: true }], "void")[0]).toContain("opened for this change and closed again");
+    expect(confirmEffects([closed], "undo")[0]).toContain("opened for this change and closed again");
+    expect(confirmEffects([reconciled], "undo")[0]).toContain("when you undo it");
+    expect(proceedLabel("undo")).toBe("Yes, undo it");
   });
 });

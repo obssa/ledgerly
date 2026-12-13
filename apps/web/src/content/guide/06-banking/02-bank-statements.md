@@ -118,7 +118,18 @@ For a line that should stay out of your books, such as a duplicate or a line tha
 ### Undo
 
 On a matched, categorised or excluded line, type why and click **Undo**. Undoing a categorised line reverses the entry
-it made. A line cannot be undone once it is part of a completed reconciliation.
+it made, on the line's own date.
+
+Some lines ask you to confirm first. A pop-up says what the undo touches. Click **Yes, undo it** to go ahead or
+**Cancel** to leave the line as it is:
+
+- **A categorised line in a completed reconciliation.** The entry is reversed and the line comes off the
+  reconciliation. The reconciliation is kept and lists the line under its changes.
+- **A categorised line dated in a closed period.** Only an owner or admin can undo it. The books are opened for the
+  undo and closed again, and both steps are recorded in the audit log.
+
+A line that was matched to a payment, an expense or a transfer and is now in a completed reconciliation stays as it
+is. To correct it, edit or void that transaction (you are asked to confirm), or undo the reconciliation.
 
 ![Statement lines already categorised, with the entries they posted](shot:banking-statement-categorised)
 
