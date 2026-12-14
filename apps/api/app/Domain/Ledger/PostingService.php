@@ -37,6 +37,9 @@ use Illuminate\Support\Str;
  */
 final class PostingService
 {
+    /** The accounts a filed tax return locks (039), by system key; a key that starts vat_ is VAT's, the rest withholding's. */
+    private const TAX_KEYS = ['vat_payable', 'vat_receivable', 'withholding_payable', 'withholding_receivable'];
+
     public function post(JournalDraft $draft, ?string $userId = null): JournalEntry
     {
         return $this->posted($draft, $userId);
@@ -94,7 +97,7 @@ final class PostingService
      *
      * @return array{id: string, number: int, date: string, open_items: list<array<string, mixed>>}
      */
-    private function write(JournalDraft $draft, ?string $userId, ?int $number = null, string $status = 'posted', ?string $replacesId = null, bool $reconciledAcknowledged = false): array
+    private function write(JournalDraft $draft, ?string $userId, ?int $number = null, string $status = 'posted', ?string $replacesId = null, bool $reconciledAcknowledged = false, bool $filedTaxKept = false): array
     {
         $draft->assertBalanced();
         DB::select('select pg_advisory_xact_lock_shared(ledger_period_lock_key(?::uuid))', [$draft->companyId]);
@@ -116,9 +119,10 @@ final class PostingService
         if ($reconciled !== null) {
             throw new LedgerException("{$reconciled->code} {$reconciled->name} is reconciled through {$reconciled->statement_date}: date the entry after that, or undo the reconciliation.");
         }
-        // A filed tax return locks its period for that tax's accounts (039): the database refuses it too.
-        $kinds = DB::table('accounts')->whereIn('id', $accountIds)
-            ->whereIn('system_key', ['vat_payable', 'vat_receivable', 'withholding_payable', 'withholding_receivable'])->pluck('system_key')
+        // A filed tax return locks its period for that tax's accounts (039): the database refuses it too. An edit's two
+        // entries are checked together instead, before they are written (assertFiledTaxKept, 154).
+        $kinds = $filedTaxKept ? [] : DB::table('accounts')->whereIn('id', $accountIds)
+            ->whereIn('system_key', self::TAX_KEYS)->pluck('system_key')
             ->map(fn (string $key) => str_starts_with($key, 'vat_') ? 'vat' : 'withholding')->unique()->values()->all();
         $filed = $kinds === [] ? null : DB::table('tax_returns')->where('company_id', $draft->companyId)->whereIn('kind', $kinds)
             ->where('period_start', '<=', $date)->where('period_end', '>=', $date)->first(['kind', 'period_start', 'period_end', 'filed_on']);
@@ -263,6 +267,8 @@ final class PostingService
             $this->assertNotOnStatement($entry, $label, $ack);
             // An open item of this journal that is applied would be left settling something with nothing behind it (140).
             JournalItems::assertNotApplied((string) $entry->company_id, (string) $entry->getKey(), $label);
+            // Inside a filed tax return's period only with the return's tax as it was (154).
+            $this->assertFiledTaxKept($entry, $draft);
 
             $on = new \DateTimeImmutable(substr((string) $entry->entry_date, 0, 10));
             $number = (int) $entry->number;
@@ -271,10 +277,10 @@ final class PostingService
             $this->recordAcknowledgement($entry, $ack);
             // The old entry first: the database takes its mirror and its successor only once it is replaced.
             DB::table('journal_entries')->where(['company_id' => $entry->company_id, 'id' => $entry->id])->update(['status' => 'replaced']);
-            $mirror = $this->write($this->mirrorOf($entry, $on, $label), $userId, $number, 'replaced', reconciledAcknowledged: $reconciledAcknowledged);
+            $mirror = $this->write($this->mirrorOf($entry, $on, $label), $userId, $number, 'replaced', reconciledAcknowledged: $reconciledAcknowledged, filedTaxKept: true);
             // The mirrored lines make no open items: the old entry's own close on its date, so they are open on no day (140).
             JournalItems::close((string) $entry->company_id, (string) $entry->getKey(), $on->format('Y-m-d'));
-            $written = $this->write($draft, $userId, $number, 'posted', (string) $entry->getKey(), $reconciledAcknowledged);
+            $written = $this->write($draft, $userId, $number, 'posted', (string) $entry->getKey(), $reconciledAcknowledged, true);
             if ($ack !== null) {
                 $this->carryOrRelease($entry, $written['id'], $ack);
             }
@@ -587,6 +593,54 @@ final class PostingService
     }
 
     /** The entry that cancels $entry on $date: every line with its side swapped (amount_txn flips sign with it), same name and dimensions. */
+    /**
+     * An edit dated in, or of an entry dated in, a filed tax return's period (039) is taken when it leaves the return's
+     * tax as it was (154): for each tax account and each filed return of its tax, what the entry put into the return's
+     * period is what the entry in its place puts there. A memo, a customer, an income account or a day inside the same
+     * period may change; the tax may not. The database checks the same when the transaction commits.
+     */
+    private function assertFiledTaxKept(JournalEntry $entry, JournalDraft $draft): void
+    {
+        $company = (string) $entry->company_id;
+        $base = (string) DB::table('companies')->where('id', $company)->value('base_currency');
+        $was = substr((string) $entry->entry_date, 0, 10);
+        $now = $draft->date->format('Y-m-d');
+        $ids = array_values(array_unique([
+            ...$entry->lines->map(fn ($l) => (string) $l->account_id)->all(),
+            ...array_map(fn (JournalLineDraft $l) => $l->accountId, $draft->lines()),
+        ]));
+        $taxed = DB::table('accounts')->where('company_id', $company)->whereIn('id', $ids)->whereIn('system_key', self::TAX_KEYS)->pluck('system_key', 'id');
+        foreach ($taxed as $accountId => $key) {
+            $kind = str_starts_with((string) $key, 'vat_') ? 'vat' : 'withholding';
+            $returns = DB::table('tax_returns')->where(['company_id' => $company, 'kind' => $kind])
+                ->where(fn ($q) => $q->where(fn ($q) => $q->where('period_start', '<=', $was)->where('period_end', '>=', $was))
+                    ->orWhere(fn ($q) => $q->where('period_start', '<=', $now)->where('period_end', '>=', $now)))
+                ->orderBy('period_start')->get(['period_start', 'period_end', 'filed_on']);
+            foreach ($returns as $filed) {
+                $in = fn (string $day) => $day >= (string) $filed->period_start && $day <= (string) $filed->period_end;
+                $moved = Money::zero($base);
+                if ($in($was)) {
+                    foreach ($entry->lines as $l) {
+                        if ((string) $l->account_id === (string) $accountId) {
+                            $moved = $moved->minus(Money::of((string) $l->debit, $base))->plus(Money::of((string) $l->credit, $base));
+                        }
+                    }
+                }
+                if ($in($now)) {
+                    foreach ($draft->lines() as $l) {
+                        if ($l->accountId === (string) $accountId) {
+                            $moved = $moved->plus($l->debit)->minus($l->credit);
+                        }
+                    }
+                }
+                if (! $moved->isZero()) {
+                    $what = $kind === 'vat' ? 'VAT' : 'withholding tax';
+                    throw new LedgerException("The {$what} return for {$filed->period_start} to {$filed->period_end} was filed on {$filed->filed_on}: this edit changes the tax in it. Leave the tax as it was, or correct it in a later return.");
+                }
+            }
+        }
+    }
+
     private function mirrorOf(JournalEntry $entry, \DateTimeImmutable $date, string $label): JournalDraft
     {
         $baseCurrency = DB::table('companies')->where('id', $entry->company_id)->value('base_currency');

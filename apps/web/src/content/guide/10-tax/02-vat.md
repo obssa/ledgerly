@@ -113,6 +113,10 @@ VAT return already covers part of the period.
 > payable or VAT receivable can be posted with a date inside the period: Evenbooks refuses it with "The vat return
 > for … is filed …: date the entry after the period, or correct it in a later return". A filed return cannot be
 > changed or removed. Put any correction in a later return.
+>
+> Editing a posted invoice, bill or expense dated in the period is still possible when its VAT stays exactly as filed:
+> a description, an address, an income or expense account, or another day in the same period. An edit that changes the
+> VAT, or moves the document out of the period, is refused with "… was filed on …: this edit changes the tax in it".
 
 ## Settle a VAT return
 

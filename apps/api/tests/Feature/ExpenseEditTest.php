@@ -17,7 +17,8 @@ use Tests\TestCase;
  * and shows the new figures; the version before stays in its history, with one audit record of the edit. Everything on
  * it may change but its number. What the bank's statement agrees with (a matched line, a completed reconciliation) and
  * closed books are confirmed first (150): asked with 409 NeedsConfirmation, and saved once `acknowledge` names them. A
- * filed VAT return stops the edit, as it stops any other; a void expense is not changed.
+ * filed VAT return stops an edit that changes its VAT, as it stops any other posting; one that leaves the VAT as it was
+ * (a receipt number, a description, an account) goes ahead (154). A void expense is not changed.
  */
 final class ExpenseEditTest extends TestCase
 {
@@ -298,9 +299,24 @@ final class ExpenseEditTest extends TestCase
         $message = (string) $this->putJson("/api/v1/expenses/{$taxed['id']}", $this->expense(['reason' => 'The receipt says 2,100'], [...$vat, 'unit_price' => '2100']), $this->h)
             ->assertUnprocessable()->json('message');
         $this->assertStringContainsString('VAT return for 01/11/2026 to 30/11/2026', $message);
+        $this->assertStringContainsString('this edit changes the tax in it', $message);
         $this->assertSame((string) $taxed['journal_entry_id'], (string) $this->owner()->table('documents')->where('id', $taxed['id'])->value('journal_entry_id'));
         $this->assertSame('posted', $this->owner()->table('journal_entries')->where('id', $taxed['journal_entry_id'])->value('status'));
         $this->assertSame(0, $this->owner()->table('document_versions')->where('document_id', $taxed['id'])->count());
+        // Moved to December, out of the filed return, its VAT would leave it: refused the same way.
+        $this->putJson("/api/v1/expenses/{$taxed['id']}", $this->expense(['issue_date' => '2026-12-02', 'reason' => 'Paid in December'], $vat), $this->h)
+            ->assertUnprocessable()->assertJsonFragment(['type' => 'LedgerException']);
+        // Its VAT as it was (another receipt number, description and day in November): edited; the return's VAT is the same.
+        $vatAccount = (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'vat_receivable'])->value('id');
+        $lines = fn () => $this->owner()->table('journal_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+            ->where('l.account_id', $vatAccount)->whereBetween('e.entry_date', ['2026-11-01', '2026-11-30']);
+        $november = fn () => [(string) $lines()->sum('l.debit'), (string) $lines()->sum('l.credit')];
+        $before = $november();
+        $this->putJson("/api/v1/expenses/{$taxed['id']}", $this->expense(['reference' => 'R-0094', 'issue_date' => '2026-11-20', 'reason' => 'The receipt number was wrong'],
+            [...$vat, 'description' => 'Electricity, October (corrected)']), $this->h)
+            ->assertOk()->assertJsonPath('number', $taxed['number'])->assertJsonPath('reference', 'R-0094')->assertJsonPath('total', $taxed['total']);
+        $this->assertSame($before, $november());
+        $this->assertSame(1, $this->owner()->table('document_versions')->where('document_id', $taxed['id'])->count());
         $this->putJson("/api/v1/expenses/{$plain['id']}", $this->expense(['reference' => 'R-0093', 'reason' => 'The receipt says 2,100'], ['unit_price' => '2100']), $this->h)
             ->assertOk()->assertJsonPath('total', '2100.00');
 
