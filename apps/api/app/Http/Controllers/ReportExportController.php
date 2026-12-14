@@ -20,7 +20,8 @@ final class ReportExportController extends Controller
         'profit-by-dimension', 'sales', 'purchases', 'ar-ageing', 'ap-ageing', 'audit-log', 'stock-movement', 'stock-ageing', 'custom',
         'transaction-list', 'invoice-list', 'open-invoices', 'bill-list', 'unpaid-bills', 'payments-received', 'payments-made',
         'journal', 'cash-forecast', 'inventory-valuation', 'customer-statement', 'supplier-statement', 'realized-gains', 'unrealized-gains', 'budget-vs-actuals',
-        'reconciliation', 'reconciliations'];   // one reconciliation report, and the list of them (Banking)
+        'reconciliation', 'reconciliations',   // one reconciliation report, and the list of them (Banking)
+        'reconciliation-changes'];   // 150: changes to reconciled transactions (Banking)
 
     public function __construct(private readonly CurrentCompany $current, private readonly AuditLogger $audit)
     {

@@ -7,6 +7,9 @@
 //   B. Payables as open items. A journal line on Accounts payable goes on one supplier's account, not applied; it shows
 //      as such on the journal, the ageing and the supplier, is applied to a bill from Pay bills and un-applied again;
 //      and the Payables and receivables check opens.
+//   C. A change asked first. An expense on a reconciled bank account, and an invoice dated in closed books, edited by
+//      the owner: the pop-up comes first, Cancel leaves everything as it was, "Yes, edit it" saves; the reconciliation
+//      keeps its figures and lists the change, and the books are closed again after the edit.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -252,6 +255,45 @@ async function statementOf(kind) {
   await page.waitForURL(at(`/${party}/${UUID}/statement`));
   await landed();
   return cellsOf('section[aria-label="Statement"] tbody tr');
+}
+
+/**
+ * The posted document on screen, edited through the pop-up that comes first when its bank side is reconciled or its
+ * date is in closed books (components/ConfirmEdit.tsx): Edit, then Cancel, which must leave the page and its total as
+ * they were; Edit again, "Yes, edit it", one field changed, the reason given, saved. Gives what the pop-up said.
+ */
+async function editAfterPopUp({ kind, title, field, value, reason, total }) {
+  const here = pathOf();
+  const before = await figure(total);
+  const edit = page.getByRole("link", { name: "Edit", exact: true });
+  check(await edit.count(), `the posted ${kind} offers no Edit`);
+  const dialog = page.getByRole("dialog");
+
+  await edit.first().click();
+  await dialog.waitFor();
+  const heading = await textOf(dialog.locator("h2"));
+  const told = await textOf(dialog);
+  check(title.test(heading), `the pop-up's title is "${heading}", not ${title}`);
+  check(await dialog.getByRole("button", { name: "Yes, edit it" }).count(), `the pop-up offers no "Yes, edit it": "${told}"`);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await dialog.waitFor({ state: "detached" });
+  await page.waitForTimeout(800);
+  check(pathOf() === here, `Cancel left the ${kind}'s page for ${pathOf()}`);
+  check((await figure(total)) === before, `after Cancel the ${kind}'s ${total} is ${await figure(total)}, not ${before} as it was`);
+
+  await edit.first().click();
+  await dialog.waitFor();
+  await dialog.getByRole("button", { name: "Yes, edit it" }).click();
+  await page.waitForURL(at(`/${kind}s/${UUID}/edit`));
+  await landed();
+  check(new URL(page.url()).searchParams.has("ack"), `"Yes, edit it" opened the edit page without what was confirmed: ${page.url()}`);
+  await $(field).first().fill(value);
+  await $("#reason").fill(reason);
+  await send(page.getByRole("button", { name: "Save changes" }), at(`/${kind}s/${UUID}`));
+  check(/Changes saved/.test(await mainText()), `the ${kind} page does not say "Changes saved" after the confirmed edit`);
+  const history = await textOf($('section[aria-label="History"]').first());
+  check(/Edited/.test(history) && history.includes(reason), `the ${kind}'s History does not show "Edited" with the reason "${reason}": ${history.slice(0, 200)}`);
+  return told;
 }
 
 // ---------- the steps ----------
@@ -605,6 +647,114 @@ try {
     }
     if (!/Agree/.test(says)) note(`B4: the check does not agree in the sample books after this run: "${says}"`);
     return says;
+  });
+
+  // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
+  // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
+
+  await step("C1", "a reconciled expense, edited: the pop-up first, Cancel changes nothing, Yes saves, the reconciliation lists the change", async () => {
+    await open("/expenses/new");
+    await discardKept("The expense form");
+    await choose("#contact_id", BILL_SUPPLIER);
+    await $("#reference").fill(`E2E-${stamp}-C1`);
+    await choose("#paid_from_account_id", BANK);
+    await choose($('select[aria-label="Category"]').first(), FUEL);
+    await $('[aria-label="Description"]').first().fill("E2E: fuel, reconciled and then corrected");
+    await $('input[aria-label="Amount"]').first().fill("777");
+    await send(page.getByRole("button", { name: "Save and post" }), at(`/expenses/${UUID}`));
+    const expense = pathOf();
+    const number = await textOf($("h1 span.num").first());
+    const before = cents(await figure("Total paid"));
+
+    // The bank account reconciled through today, every entry ticked: the statement agrees with the books.
+    await open("/banking");
+    const bank = await $('section[aria-label="Accounts"] tbody tr').evaluateAll((trs) =>
+      trs.find((tr) => tr.cells[0]?.innerText.trim() === "1100")?.querySelector("a")?.getAttribute("href") ?? null);
+    check(bank, "the banking page lists no 1100 account");
+    await open(`${bank}/reconcile`);
+    check(!(await page.getByRole("link", { name: "Carry on with it" }).count()), "a reconciliation of the bank account is already in progress");
+    await $("#ending_balance").fill("0");
+    await send(page.getByRole("button", { name: "Start reconciling" }), at(`${bank}/reconcile/${UUID}`));
+    const reconciliation = pathOf();
+    const every = $('input[aria-label="Tick every entry"]');
+    if (!(await every.isChecked())) await every.check();
+    const ticked = (await figure("Ticked balance")).replace(/−/g, "-").replace(/[^\d.-]/g, "");
+    await $("#ending_balance").fill(ticked);
+    check((await figure("Difference")) === "0.00", `the reconciliation's difference is ${await figure("Difference")} with every entry ticked and the ending balance ${ticked}`);
+    await send(page.getByRole("button", { name: "Finish reconciliation" }), (u) => u.searchParams.get("done") === "finished");
+    check(/Reconciled to/.test(await mainText()), "the finished reconciliation does not say it is reconciled");
+
+    await open(expense);
+    const told = await editAfterPopUp({ kind: "expense", title: /reconciled/, field: 'input[aria-label="Amount"]', value: "877",
+      reason: `E2E C1 ${stamp}: the receipt says 877`, total: "Total paid" });
+    check(/1100/.test(told) && /reconciled through/.test(told), `the pop-up does not say the bank account 1100 is reconciled through a date: "${told}"`);
+    const after = cents(await figure("Total paid"));
+    check(after > before, `the edited expense's total is ${money(after)}, not more than ${money(before)}`);
+
+    // The completed reconciliation keeps its figures and lists the change: the bank side moved, so it came off.
+    await open(reconciliation);
+    check(await $('main [role=note]').filter({ hasText: "Changed after it was completed" }).count(), "the reconciliation does not say it was changed after it was completed");
+    const section = 'section[aria-label="Changes after reconciliation"]';
+    check(await $(section).count(), "the reconciliation has no Changes after reconciliation list");
+    // [changed on, transaction, effect, was, now, difference, by, why]
+    const mine = (await cellsOf(`${section} tbody tr`)).filter((r) => r[1]?.includes(number));
+    check(mine.length === 1, `the reconciliation lists ${mine.length} changes for expense ${number}, not one: ${JSON.stringify(mine)}`);
+    check(mine[0][2] === "Came off", `the change to expense ${number} is "${mine[0][2]}", not Came off`);
+    check(Math.abs(cents(mine[0][5])) === after - before, `the change's difference is ${mine[0][5]}, not ${money(after - before)}`);
+
+    await open(`${bank}/reconcile`);
+    const cameOff = $('section[aria-label="Came off a reconciliation"]');
+    check(await cameOff.count() && (await textOf(cameOff.first())).includes(number), `the account's Reconcile page does not list expense ${number} as come off`);
+    await open("/banking/reconciliations/changes");
+    const listed = (await cellsOf('section[aria-label="Changes"] tbody tr')).filter((r) => r.some((c) => c.includes(number)));
+    check(listed.length === 1 && listed[0].includes("Came off"), `Changes to reconciled transactions does not list expense ${number} once as Came off: ${JSON.stringify(listed)}`);
+    return `expense ${number}, ${money(before)} to ${money(after)}`;
+  });
+
+  await step("C2", "an invoice in closed books, edited by the owner: the pop-up first, Cancel changes nothing, Yes saves, the books stay closed", async () => {
+    let today = "";
+    await postDocument("invoice", async () => {
+      await choose("#contact_id", CUSTOMER);
+      await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+      const price = $('input[aria-label="Unit price"]').first();
+      if ((await price.inputValue()).trim() === "") await price.fill("6500");
+      await $('input[aria-label="Quantity"]').first().fill("1");
+      today = await page.locator('input[name="issue_date"]').first().inputValue();
+    });
+    check(/^\d{4}-\d{2}-\d{2}$/.test(today), `the invoice form's date is "${today}", not a date`);
+    const invoice = pathOf();
+    const number = await textOf($("h1 span.num").first());
+    if (!(await page.getByRole("link", { name: "Edit", exact: true }).count())
+      && /Registered with the tax authority/.test(await mainText())) throw new Skip("the invoice was registered with the tax authority as it was posted (EINVOICE_FORCE_SANDBOX is on): it is corrected with a credit note");
+    const before = cents(await figure("Total"));
+
+    await open(`/close?period_end=${today}`);
+    const lock = async () => /The books are closed through [^.]*|No period is closed yet/.exec(await mainText())?.[0] ?? "";
+    const lockBefore = await lock();
+    await page.getByRole("button", { name: /^Close the books through/ }).click();
+    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+      // Closed, the page comes back without its Close form (and the form's notice with it): it says so above.
+      if (await page.getByText("Books are closed up to").locator("visible=true").count()) break;
+      const lockNow = await lock();
+      if (lockNow !== lockBefore && lockNow.startsWith("The books are closed through")) break;
+      const refused = await refusals();
+      check(!refused, `closing the books was refused: ${refused}`);
+      check(Date.now() < until, "closing the books led nowhere");
+    }
+    await open(`/close?period_end=${today}`);
+    check(/The books are closed through/.test(await mainText()), `the books are not closed after "Close the books through": ${(await mainText()).slice(0, 200)}`);
+
+    await open(invoice);
+    const told = await editAfterPopUp({ kind: "invoice", title: /period is closed/, field: 'input[aria-label="Quantity"]', value: "2",
+      reason: `E2E C2 ${stamp}: two events, not one`, total: "Total" });
+    check(/The books are closed through/.test(told) && /opened for this change and closed again/.test(told), `the pop-up does not say the books are closed and are opened for the edit only: "${told}"`);
+    check((await textOf($("h1 span.num").first())) === number, `after the edit the invoice is ${await textOf($("h1 span.num").first())}, not ${number}`);
+    const after = cents(await figure("Total"));
+    check(after === before * 2, `the edited invoice's total is ${money(after)}, not twice ${money(before)}`);
+
+    await open(`/close?period_end=${today}`);
+    check(/The books are closed through/.test(await mainText()), "after the confirmed edit the books are no longer closed");
+    return `invoice ${number}, ${money(before)} to ${money(after)}, books closed through ${today}`;
   });
 } catch (error) {
   problems.push(`stopped on ${pathOf()}: ${String(error).split("\n")[0]}`);

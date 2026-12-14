@@ -8,6 +8,7 @@ import { formatAmount } from "@/lib/format";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { RECONCILIATIONS, RECONCILIATION_STATUS, isReconciliationStatus, reconcileHref, reconciliationHref, reconciliationsHref } from "@/lib/reconciliations";
 import { ExportLink, ReportsNav } from "../../reports/ReportsNav";
+import { ChangedMark } from "@/components/ReconciliationChanges";
 
 export const metadata = { title: "Reconciliations" };
 
@@ -75,7 +76,8 @@ export default async function ReconciliationsPage({ searchParams }: PageProps<"/
                         : "—"}</td>
                       <td className="num font-semibold"><Link href={reconciliationHref(r.account_id, r.id)} className="text-brand hover:underline"><Dt v={r.statement_date} /></Link></td>
                       <td><Pill tone={TONE[r.status]}>{RECONCILIATION_STATUS[r.status]}</Pill>
-                        {r.status === "undone" && r.undo_reason && <div className="mt-0.5 max-w-[260px] text-[12px] text-muted [overflow-wrap:anywhere]">{r.undo_reason}</div>}</td>
+                        {r.status === "undone" && r.undo_reason && <div className="mt-0.5 max-w-[260px] text-[12px] text-muted [overflow-wrap:anywhere]">{r.undo_reason}</div>}
+                        <ChangedMark changed={r.changed} /></td>
                       <td className="num text-right">{formatAmount(r.opening_balance)}</td>
                       <td className="num text-right font-semibold">{formatAmount(r.ending_balance)}</td>
                       <td className="num text-right">{r.outstanding_total === null ? "—" : formatAmount(r.outstanding_total)}</td>

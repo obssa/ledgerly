@@ -444,6 +444,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/bank-accounts/{bankAccount}/reconciliations' => 'banking.view',
         'POST api/v1/bank-accounts/{bankAccount}/reconciliations' => 'banking.reconcile',
         'GET api/v1/reconciliations' => 'banking.view',
+        'GET api/v1/reconciliation-changes' => 'banking.view',
         'GET api/v1/reconciliations/{reconciliation}' => 'banking.view',
         'PUT api/v1/reconciliations/{reconciliation}' => 'banking.reconcile',
         'POST api/v1/reconciliations/{reconciliation}/complete' => 'banking.reconcile',

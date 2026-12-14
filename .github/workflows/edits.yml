@@ -3,7 +3,8 @@ name: edits
 # Two promises of the books, clicked through in a real browser against the real API and the production web build
 # (apps/web/e2e/edits-and-open-items.mjs), in the demo company's books: an edited journal, invoice or bill keeps its
 # number and shows once, with no reversal; a journal line on Accounts payable is an open item, applied to a bill and
-# un-applied again. Unlike the walkthrough it writes, so it has books of its own.
+# un-applied again; a reconciled expense and an invoice in closed books are edited only after the pop-up, and the
+# reconciliation lists the change. Unlike the walkthrough it writes, so it has books of its own.
 # A workflow of its own, so it never holds up "ci" and the deploy that follows it: it runs on pull requests and pushes
 # to main that change the API, the web app or itself, and on demand for any branch:
 #   gh workflow run edits.yml --ref <branch>

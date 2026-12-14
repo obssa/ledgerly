@@ -20,7 +20,7 @@ import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS, JOURNAL_FOREIGN, glRow, journalEntries, type GlColumn } from "./ledgerColumns";
 import type { Cell } from "./csv";
 import { sheetForeign, trialForeign } from "./moneyPair";
-import { isReconciliationStatus, reconciliationListRows, reconciliationReportRows } from "./reconciliations";
+import { isChangeKind, isReconciliationStatus, reconciliationChangeRows, reconciliationListRows, reconciliationReportRows } from "./reconciliations";
 
 /** The Filter as the page had it: a class and a location (the export route checks each is an id). */
 const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.class_id ? { class_id: p.class_id } : {}), ...(p.location_id ? { location_id: p.location_id } : {}) });
@@ -52,7 +52,7 @@ export const EXPORTABLE = ["profit-and-loss", "balance-sheet", "trial-balance", 
   "profit-by-dimension", "sales", "purchases", "ar-ageing", "ap-ageing", "audit-log", "stock-movement", "stock-ageing", "custom",
   "transaction-list", "invoice-list", "open-invoices", "bill-list", "unpaid-bills", "payments-received", "payments-made", "journal",
   "cash-forecast", "inventory-valuation", "customer-statement", "supplier-statement", "realized-gains", "unrealized-gains", "budget-vs-actuals",
-  "reconciliation", "reconciliations"] as const;
+  "reconciliation", "reconciliations", "reconciliation-changes"] as const;
 export type ExportableReport = (typeof EXPORTABLE)[number];
 
 type Ageing = Awaited<ReturnType<typeof ledgerly.arAgeing>>;
@@ -305,6 +305,21 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       }
       return { title: "reconciliations", rows: reconciliationListRows(all), currency: null };   // each account in its own currency, named per row
     }
+    case "reconciliation-changes": {
+      // 150: every change the page's filters give (up to 20,000), page by page as the API gives them, newest first.
+      const all: Awaited<ReturnType<typeof ledgerly.reconciliationChanges>>["data"] = [];
+      let difference: string | null = null;
+      for (let page = 1; page <= 200; page++) {
+        const list = await ledgerly.reconciliationChanges({ bank_account_id: p.account_id, kind: isChangeKind(p.kind) ? p.kind : undefined,
+          from: p.from, to: p.to, page: String(page) }, ctx);
+        all.push(...list.data);
+        difference = list.difference;
+        if (!list.more) break;
+      }
+      const rows = reconciliationChangeRows(all, true);
+      if (difference !== null && all.length > 0) rows.push(["Net difference", ...Array<null>(12).fill(null), difference]);
+      return { title: "reconciliation-changes", rows, currency: null };   // each account in its own currency, named per row
+    }
     case "audit-log": {
       // Every row of the period (up to 50,000), page by page as the API gives them.
       const rows: Cell[][] = [["Id", "When", "Who", "Action", "Record", "Record id", "Before", "After", "Reason", "IP"]];
@@ -449,6 +464,7 @@ export function reportTitle(report: ExportableReport, o: { group?: string; kind?
     case "custom": return "Custom report";
     case "reconciliation": return "Reconciliation report";
     case "reconciliations": return "Reconciliation reports";
+    case "reconciliation-changes": return "Changes to reconciled transactions";
     case "transaction-list": case "invoice-list": case "open-invoices": case "bill-list": case "unpaid-bills": case "payments-received": case "payments-made":
       return TX_REPORTS[report].title;
   }

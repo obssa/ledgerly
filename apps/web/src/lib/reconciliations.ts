@@ -1,5 +1,5 @@
 import type { Cell } from "./csv";
-import type { Reconciliation, ReconciliationLine, ReconciliationRow } from "./api";
+import type { Reconciliation, ReconciliationChange, ReconciliationChangedMark, ReconciliationLine, ReconciliationRow } from "./api";
 import { parse, toString } from "./decimal";
 import { entryLabel } from "./journal";
 import { typeLabel } from "./transactionColumns";
@@ -11,6 +11,31 @@ import { typeLabel } from "./transactionColumns";
  */
 
 export const RECONCILIATIONS = "/banking/reconciliations";
+
+/** 150: the report of changes to reconciled transactions, across accounts. */
+export const RECONCILIATION_CHANGES = "/banking/reconciliations/changes";
+
+/**
+ * What a change did to the reconciliation. Carried: the transaction was edited and its bank side stayed as it was, so
+ * the tick moved with it and the reconciliation agrees as before. Released: the bank side changed, or the transaction
+ * was voided or reversed, and it came off.
+ */
+export const CHANGE_KIND = { carried: "Still reconciled", released: "Came off" } as const;
+export type ChangeKind = keyof typeof CHANGE_KIND;
+export const isChangeKind = (v: unknown): v is ChangeKind => typeof v === "string" && Object.hasOwn(CHANGE_KIND, v);
+
+/** The report of changes, narrowed: only the fields that are set ride in the address. */
+export function reconciliationChangesHref(q: Record<string, string | undefined> = {}): string {
+  const query = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
+  return query ? `${RECONCILIATION_CHANGES}?${query}` : RECONCILIATION_CHANGES;
+}
+
+/** "Changed after it was completed: 3 changes, 2 came off, net −35.00" as a short line for a list or a banner. */
+export function changedSummary(c: ReconciliationChangedMark, amount: (v: string) => string = (v) => v): string {
+  const changes = `${c.count} change${c.count === 1 ? "" : "s"}`;
+  const off = c.released === 0 ? "none came off" : `${c.released} came off`;
+  return `${changes}, ${off}, net difference ${amount(c.difference)}`;
+}
 
 export const RECONCILIATION_STATUS = { draft: "In progress", completed: "Reconciled", undone: "Undone" } as const;
 export type ReconciliationStatus = keyof typeof RECONCILIATION_STATUS;
@@ -74,15 +99,35 @@ export function reconciliationReportRows(r: Reconciliation): Cell[][] {
     LINE_HEAD,
     ...outstanding.map(lineRow),
     ["Total not yet on the statement", null, null, null, null, r.outstanding_total ?? sum(outstanding)],
+    // 150: what confirmed changes did to it since it was completed; the figures above are as it was completed.
+    ...(r.changes?.length ? [[], [`Changes after it was completed (${r.changes.length})`], ...reconciliationChangeRows(r.changes, false),
+      ["Net difference", null, null, null, null, null, null, null, null, r.changed?.difference ?? sumChanges(r.changes)]] : []),
   ];
+}
+
+const sumChanges = (changes: readonly ReconciliationChange[]) => toString(changes.reduce((t, c) => t + parse(c.difference), 0n));
+
+/**
+ * Changes as rows, oldest or newest first as given: when, the transaction, what it did to the reconciliation, the
+ * date and amount it was reconciled with, what they are now, the difference, who and why. Across accounts the account
+ * and the reconciliation's statement date lead each row.
+ */
+export function reconciliationChangeRows(changes: readonly ReconciliationChange[], acrossAccounts: boolean): Cell[][] {
+  const head: Cell[] = ["Changed on", "Type", "No.", "What", "Effect", "Was dated", "Was", "Now dated", "Now", "Difference", "By", "Why"];
+  const row = (c: ReconciliationChange): Cell[] => [isoMoment(c.at), typeLabel(c.source?.type ?? "manual"), c.number, c.memo, CHANGE_KIND[c.kind],
+    c.old.date, c.old.amount, c.new?.date ?? null, c.new?.amount ?? null, c.difference, c.by, c.reason];
+  if (!acrossAccounts) return [head, ...changes.map(row)];
+  return [["Account code", "Account", "Currency", "Statement ends", ...head],
+    ...changes.map((c): Cell[] => [c.account.code, c.account.name, c.account.currency, c.reconciliation.statement_date, ...row(c)])];
 }
 
 /** The list of reconciliations as rows, one per statement, as the page shows them. */
 export function reconciliationListRows(rows: readonly ReconciliationRow[]): Cell[][] {
   return [
     ["Account code", "Account", "Currency", "Statement ends", "Status", "Opening balance", "Cleared in", "Cleared out", "Statement ending balance",
-      "Not yet on the statement", "Balance in the books", "Completed by", "Completed on", "Note"],
+      "Not yet on the statement", "Balance in the books", "Completed by", "Completed on", "Note", "Changes after completion", "Net difference of the changes"],
     ...rows.map((r): Cell[] => [r.account?.code ?? null, r.account?.name ?? null, r.account?.currency ?? null, r.statement_date, RECONCILIATION_STATUS[r.status],
-      r.opening_balance, r.cleared_in, r.cleared_out, r.ending_balance, r.outstanding_total, r.book_balance, r.completed_by, isoMoment(r.completed_at), r.undo_reason]),
+      r.opening_balance, r.cleared_in, r.cleared_out, r.ending_balance, r.outstanding_total, r.book_balance, r.completed_by, isoMoment(r.completed_at), r.undo_reason,
+      r.changed?.count ?? null, r.changed?.difference ?? null]),
   ];
 }

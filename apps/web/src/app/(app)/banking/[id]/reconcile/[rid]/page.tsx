@@ -8,7 +8,8 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import type { ReconciliationLine } from "@/lib/api";
 import { getDateFormatter, getReconciliation } from "@/lib/data";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
-import { RECONCILIATIONS } from "@/lib/reconciliations";
+import { RECONCILIATIONS, RECONCILIATION_CHANGES, changedSummary } from "@/lib/reconciliations";
+import { ChangesTable } from "@/components/ReconciliationChanges";
 import { ExportLink } from "../../../../reports/ReportsNav";
 import { formatAmount } from "@/lib/format";
 import { DiscardReconciliation, ReconcileWorkspace, UndoReconciliation } from "../../../ReconcileForms";
@@ -74,6 +75,12 @@ export default async function ReconciliationPage({ params, searchParams }: PageP
               Undone. Its entries can be ticked again and the period is open.
             </p>
           )}
+          {/* 150: changed after it was completed. The saved figures stay as they were; the changes are listed with them. */}
+          {r.changed && (
+            <p role="note" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
+              Changed after it was completed: {changedSummary(r.changed, formatAmount)}. The figures below are as it was completed; the changes are listed under them.
+            </p>
+          )}
           <Card className="mb-4" label="Report">
             <ReportHeader title="Reconciliation report" period={`Statement to ${fmtDate(r.statement_date)}`}
               filters={[`${r.account.code} ${r.account.name} (${r.account.currency})`]} />
@@ -91,6 +98,19 @@ export default async function ReconciliationPage({ params, searchParams }: PageP
           </Card>
           <Card className="mb-4 !p-2" label="Cleared"><h2 className="px-3 pt-2 text-[15px] font-bold">Cleared ({r.cleared?.length ?? 0})</h2><Lines lines={r.cleared ?? []} empty="Nothing cleared." /></Card>
           <Card className="mb-4 !p-2" label="Outstanding"><h2 className="px-3 pt-2 text-[15px] font-bold">In the books, not yet on the statement ({r.outstanding?.length ?? 0})</h2><Lines lines={r.outstanding ?? []} empty="Nothing outstanding." /></Card>
+          {r.changes && r.changes.length > 0 && (
+            <Card className="mb-4 !p-2" label="Changes after reconciliation">
+              <h2 className="px-3 pt-2 text-[15px] font-bold">Changes after it was completed ({r.changes.length})</h2>
+              <p className="px-3 pb-1 text-[13px] text-muted">
+                Transactions edited, voided or reversed after this reconciliation was completed, each confirmed by the person who changed it.
+                <strong className="font-semibold"> Still reconciled</strong>: the bank side is unchanged and the reconciliation agrees as before.
+                <strong className="font-semibold"> Came off</strong>: it is no longer ticked here; tick it in the next reconciliation if the statement shows it.
+                {" "}<Link href={RECONCILIATION_CHANGES} className="font-semibold text-brand hover:underline print:hidden">All changes to reconciled transactions</Link>
+              </p>
+              <ChangesTable changes={r.changes} />
+              <p className="px-3 py-2 text-right text-[13px]">Net difference <span className="num font-semibold">{formatAmount(r.changed?.difference ?? "0.00")}</span></p>
+            </Card>
+          )}
           {r.status === "completed" && r.can.reconcile && (
             <Card className="max-w-[900px] print:hidden" label="Undo">
               <h2 className="mb-1 text-[15px] font-bold">Undo this reconciliation</h2>

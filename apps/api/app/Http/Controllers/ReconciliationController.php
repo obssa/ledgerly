@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Banking\ReconciliationChanges;
 use App\Domain\Banking\Models\Reconciliation;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\EntryReference;
@@ -29,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class ReconciliationController extends Controller
 {
-    public function __construct(private readonly CurrentCompany $current, private readonly AuditLogger $audit)
+    public function __construct(private readonly CurrentCompany $current, private readonly AuditLogger $audit, private readonly ReconciliationChanges $changes)
     {
     }
 
@@ -69,9 +70,10 @@ final class ReconciliationController extends Controller
         $accounts = Account::query()->whereIn('id', $shown->pluck('account_id')->unique()->values()->all())->get()->keyBy(fn (Account $a) => $a->getKey());
         $people = DB::table('users')->whereIn('id', $shown->pluck('completed_by')->filter()->unique()->values()->all())->pluck('name', 'id');
         $amount = fn (?string $v) => $v === null ? null : $this->decimal($v);
+        $changed = $this->changes->summaries($shown->map(fn (Reconciliation $r) => (string) $r->getKey())->values()->all());
 
         return response()->json([
-            'data' => $shown->map(function (Reconciliation $r) use ($accounts, $people, $amount) {
+            'data' => $shown->map(function (Reconciliation $r) use ($accounts, $people, $amount, $changed) {
                 $a = $accounts[$r->account_id] ?? null;
 
                 return [...$this->summary($r),
@@ -79,6 +81,8 @@ final class ReconciliationController extends Controller
                     'cleared_in' => $amount($r->report_cleared_in), 'cleared_out' => $amount($r->report_cleared_out),
                     'outstanding_total' => $amount($r->report_outstanding_total), 'book_balance' => $amount($r->report_book_balance),
                     'completed_by' => $r->completed_by === null ? null : ($people[$r->completed_by] ?? null),
+                    // 150: changed after it was completed (confirmed edits, voids and reversals): how many, and the net difference.
+                    'changed' => $changed[(string) $r->getKey()] ?? null,
                 ];
             })->values(),
             'page' => $page,
@@ -93,15 +97,41 @@ final class ReconciliationController extends Controller
         $this->authorizeCompany('banking.view');
         $all = Reconciliation::query()->where('account_id', $bankAccount->getKey())->orderByDesc('statement_date')->orderByDesc('created_at')->limit(200)->get();
         $last = $all->firstWhere('status', 'completed');
+        $changed = $this->changes->summaries($all->map(fn (Reconciliation $r) => (string) $r->getKey())->values()->all());
 
         return response()->json([
             'account' => $this->accountOf($bankAccount),
-            'data' => $all->map(fn (Reconciliation $r) => $this->summary($r))->values(),
+            'data' => $all->map(fn (Reconciliation $r) => [...$this->summary($r), 'changed' => $changed[(string) $r->getKey()] ?? null])->values(),
             'draft_id' => $all->firstWhere('status', 'draft')?->getKey(),
             'reconciled_through' => $last?->statement_date,
             'next_opening' => $last ? $this->decimal($last->ending_balance) : '0.00',
+            // 150: lines that came off a completed reconciliation and are not ticked again: the next one starts from the
+            // last statement's ending balance, so these are what it should look at.
+            'came_off' => $this->changes->open($bankAccount->getKey()),
             'can' => ['reconcile' => $this->canReconcile()],
         ]);
+    }
+
+    /**
+     * Changes to reconciled transactions (150), across the company's accounts, newest first: each confirmed edit, void or
+     * reversal of a transaction a completed reconciliation had ticked, with the old and the new amount, who, when and
+     * why. Narrowed by account (loaded through the company), by kind and by the day the change was made.
+     */
+    public function changes(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('banking.view');
+        $q = $request->validate([
+            'bank_account_id' => ['nullable', 'uuid'],
+            'kind' => ['nullable', Rule::in(['carried', 'released'])],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+        ]);
+        $only = isset($q['bank_account_id']) ? Account::query()->findOrFail($q['bank_account_id']) : null;
+        $page = (int) ($q['page'] ?? 1);
+        $report = $this->changes->report(['bank_account_id' => $only?->getKey(), 'kind' => $q['kind'] ?? null, 'from' => $q['from'] ?? null, 'to' => $q['to'] ?? null], $page);
+
+        return response()->json(['data' => $report['rows'], 'difference' => $report['difference'], 'page' => $page, 'more' => $report['more']]);
     }
 
     /** Start reconciling a statement. Entries the statement's lines are already matched to are ticked for you. */
@@ -277,13 +307,26 @@ final class ReconciliationController extends Controller
     {
         $head = [...$this->summary($r), 'account' => $this->accountOf($account), 'can' => ['reconcile' => $this->canReconcile()]];
         if ($r->status !== 'draft') {
+            $changes = $this->changes->of([(string) $r->getKey()])[(string) $r->getKey()] ?? [];
+
             return [...$head, ...$this->linked($r->report ?? []), 'lines' => null, 'undo_reason' => $r->undo_reason, 'undone_at' => $r->undone_at,
+                // 150: what confirmed changes did to it since it was completed. The saved report above stays as it was.
+                'changes' => $changes, 'changed' => $this->changes->summaries([(string) $r->getKey()])[(string) $r->getKey()] ?? null,
                 // Who finished it, for the printed and exported report.
                 'completed_by' => $r->completed_by === null ? null : DB::table('users')->where('id', $r->completed_by)->value('name')];
         }
 
         $currency = $this->currencyOf($account);
         $candidates = $this->candidates($r, $account);
+        // 150: lines that came off an earlier reconciliation, to be ticked again if this statement shows them.
+        $cameOff = $this->changes->open($account->getKey());
+        $offLines = [];
+        foreach ($cameOff as $c) {
+            $offLines[$c['old']['journal_line_id']] = true;
+            if ($c['new'] !== null) {
+                $offLines[$c['new']['journal_line_id']] = true;
+            }
+        }
         // What each line opens (`source`): the record that made its entry, looked up once for the page, within the company.
         // A completed reconciliation saves both with each line of its report.
         $numbers = EntryNumbers::for($this->current->id(), $candidates->pluck('entry_id'));
@@ -292,7 +335,7 @@ final class ReconciliationController extends Controller
             'source' => EntryNumbers::sourceOf($numbers, (string) $l->entry_id), 'source_type' => $l->source_type,
             'type' => $l->ref_type, 'number' => $l->ref_number,
             'memo' => $l->memo ?? $l->description, 'contact' => $l->contact, 'amount' => $this->amountOn($account, $l),
-            'on_statement' => $l->statement_line_id !== null, 'cleared' => (bool) $l->cleared,
+            'on_statement' => $l->statement_line_id !== null, 'cleared' => (bool) $l->cleared, 'came_off' => isset($offLines[(string) $l->id]),
         ])->values();
         $sum = fn (Collection $c) => $c->reduce(fn (Money $t, array $l) => $t->plus(Money::of($l['amount'], $currency)), Money::zero($currency));
         $cleared = $lines->where('cleared', true);
@@ -304,7 +347,7 @@ final class ReconciliationController extends Controller
         $outstanding = $sum($lines->where('cleared', false));
 
         return [...$head,
-            'lines' => $lines->all(),
+            'lines' => $lines->all(), 'came_off' => $cameOff,
             'cleared_in' => $in->toDecimalString(), 'cleared_out' => $out->negated()->toDecimalString(),
             'cleared_balance' => $clearedBalance->toDecimalString(), 'difference' => $ending->minus($clearedBalance)->toDecimalString(),
             'outstanding_total' => $outstanding->toDecimalString(), 'book_balance' => $ending->plus($outstanding)->toDecimalString(),

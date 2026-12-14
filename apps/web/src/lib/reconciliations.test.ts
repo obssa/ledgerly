@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Reconciliation, ReconciliationRow } from "./api";
+import type { Reconciliation, ReconciliationChange, ReconciliationRow } from "./api";
 import { SEARCH_INDEX, SECTIONS, locate, searchEntries } from "./navigation";
-import { RECONCILIATIONS, isReconciliationStatus, isoMoment, reconcileHref, reconciliationHref, reconciliationListRows, reconciliationReportRows,
-  reconciliationsHref } from "./reconciliations";
+import { CHANGE_KIND, RECONCILIATIONS, RECONCILIATION_CHANGES, changedSummary, isChangeKind, isReconciliationStatus, isoMoment, reconcileHref,
+  reconciliationChangeRows, reconciliationChangesHref, reconciliationHref, reconciliationListRows, reconciliationReportRows, reconciliationsHref } from "./reconciliations";
 
 const report: Reconciliation = {
   id: "r1", account_id: "a1", status: "completed", statement_date: "2026-11-08", opening_balance: "0.00", ending_balance: "1225.00",
@@ -76,9 +76,9 @@ describe("reconciliation list rows", () => {
     const rows = reconciliationListRows([row, { ...row, id: "r2", status: "draft", cleared_in: null, cleared_out: null, outstanding_total: null, book_balance: null,
       completed_by: null, completed_at: null, account: null }]);
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveLength(14);
+    expect(rows[0]).toHaveLength(16);
     expect(rows[1]).toEqual(["1010", "Main bank", "ETB", "2026-11-08", "Reconciled", "0.00", "1350.00", "125.00", "1225.00", "-40.10", "1184.90", "Hana",
-      "2026-11-09T07:15:09+00:00", null]);
+      "2026-11-09T07:15:09+00:00", null, null, null]);
     expect(rows[2].slice(0, 5)).toEqual([null, null, null, "2026-11-08", "In progress"]);
     expect(rows[2][9]).toBeNull();
   });
@@ -121,5 +121,42 @@ describe("finding reconciliation reports", () => {
       expect(searchEntries(words, 50).map((e) => e.href), words).toContain(RECONCILIATIONS);
     }
     expect(searchEntries("reconciliation")[0].href).toBe(RECONCILIATIONS);
+  });
+});
+
+describe("changes after a reconciliation (150)", () => {
+  const change = (over: Partial<ReconciliationChange> = {}): ReconciliationChange => ({
+    id: "c1", kind: "released", reconciliation: { id: "r1", statement_date: "2026-11-08", status: "completed" },
+    account: { id: "a1", code: "1010", name: "Main bank", currency: "ETB" }, entry_id: "e2", number: "JV-7", source: { type: "manual", id: null, number: "JV-7" },
+    memo: "Cash banked", old: { journal_line_id: "l1", date: "2026-11-05", amount: "60.00" }, new: { journal_line_id: "l2", date: "2026-11-05", amount: "65.00" },
+    difference: "5.00", reason: "The slip says 65", by: "Hana", at: "2026-11-20 09:00:00+00", ...over,
+  });
+
+  it("adds a section to the report only when it changed, with the net difference", () => {
+    expect(reconciliationReportRows(report).some((r) => String(r[0]).startsWith("Changes after"))).toBe(false);
+    const rows = reconciliationReportRows({ ...report, changes: [change(), change({ id: "c2", kind: "carried", new: { journal_line_id: "l3", date: "2026-11-06", amount: "40.00" },
+      old: { journal_line_id: "l4", date: "2026-11-06", amount: "40.00" }, difference: "0.00" })], changed: { count: 2, released: 1, difference: "5.00" } });
+    const at = rows.findIndex((r) => r[0] === "Changes after it was completed (2)");
+    expect(at).toBeGreaterThan(0);
+    expect(rows[at + 1]).toEqual(["Changed on", "Type", "No.", "What", "Effect", "Was dated", "Was", "Now dated", "Now", "Difference", "By", "Why"]);
+    expect(rows[at + 2]).toEqual(["2026-11-20T09:00:00+00:00", "Journal entry", "JV-7", "Cash banked", "Came off", "2026-11-05", "60.00", "2026-11-05", "65.00", "5.00", "Hana", "The slip says 65"]);
+    expect(rows[at + 3][4]).toBe("Still reconciled");
+    expect(rows.at(-1)).toEqual(["Net difference", null, null, null, null, null, null, null, null, "5.00"]);
+  });
+
+  it("says a voided transaction has nothing in its place, and leads with the account across accounts", () => {
+    const [head, row] = reconciliationChangeRows([change({ new: null, difference: "-60.00" })], true);
+    expect(head.slice(0, 5)).toEqual(["Account code", "Account", "Currency", "Statement ends", "Changed on"]);
+    expect(row.slice(0, 4)).toEqual(["1010", "Main bank", "ETB", "2026-11-08"]);
+    expect(row.slice(11, 14)).toEqual([null, null, "-60.00"]);
+  });
+
+  it("names the effect, sums it up and builds the report's address", () => {
+    expect(CHANGE_KIND.carried).toBe("Still reconciled");
+    expect([isChangeKind("released"), isChangeKind("moved"), isChangeKind(undefined)]).toEqual([true, false, false]);
+    expect(changedSummary({ count: 3, released: 2, difference: "-35.00" })).toBe("3 changes, 2 came off, net difference -35.00");
+    expect(changedSummary({ count: 1, released: 0, difference: "0.00" }, (v) => `ETB ${v}`)).toBe("1 change, none came off, net difference ETB 0.00");
+    expect(reconciliationChangesHref()).toBe(RECONCILIATION_CHANGES);
+    expect(reconciliationChangesHref({ kind: "released", account_id: undefined })).toBe("/banking/reconciliations/changes?kind=released");
   });
 });

@@ -971,6 +971,18 @@ export async function getReconciliations(accountId: string): Promise<Reconciliat
 }
 
 /** Every account's reconciliations, newest first (the list reports are found in); null in the demo or when refused. */
+/** 150: changes to reconciled transactions, across accounts (null when the role cannot see banking or a filter is not this company's). */
+export async function getReconciliationChanges(q: { bank_account_id?: string; kind?: string; from?: string; to?: string; page?: string }) {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    return await withApi((ctx) => ledgerly.reconciliationChanges(q, ctx));
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404 || error.status === 422)) return null;
+    throw error;
+  }
+}
+
 export async function getAllReconciliations(q: { bank_account_id?: string; status?: string; from?: string; to?: string; page?: string }) {
   await connection();
   if (isDemoMode()) return null;
