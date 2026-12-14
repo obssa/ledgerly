@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
 import { getMoneyAccounts, getPaymentAccount, getRefund } from "@/lib/data";
+import { parseAcknowledged } from "@/lib/editWarnings";
 import { formatMoney } from "@/lib/format";
 import { editingOf, withCurrentAccount } from "@/lib/paymentEdit";
 import { RefundPanel } from "../../RefundPanel";
@@ -13,8 +14,10 @@ export const metadata = { title: "Edit refund" };
  * for, its currency and what it gives back (the credit, or the unused part of a payment) stay; it may be at most what
  * that has left, counting the refund's own amount.
  */
-export default async function EditRefundPage({ params }: PageProps<"/refunds/[id]/edit">) {
+export default async function EditRefundPage({ params, searchParams }: PageProps<"/refunds/[id]/edit">) {
   const { id } = await params;
+  const { ack } = await searchParams;
+  const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
   const refund = await getRefund(id);
   if (!refund) notFound();
   const back = `/refunds/${encodeURIComponent(id)}`;
@@ -33,7 +36,7 @@ export default async function EditRefundPage({ params }: PageProps<"/refunds/[id
       />
       <div className="flex max-w-[560px] flex-col gap-4">
         <RefundPanel key={`${id}-${refund.lock_version ?? ""}`} side={out ? "customer" : "supplier"} contactId={refund.contact_id} currency={refund.currency}
-          left={refund.refundable ?? refund.amount} accounts={accounts} editing={editingOf(refund)} />
+          left={refund.refundable ?? refund.amount} accounts={accounts} editing={{ ...editingOf(refund), acknowledged }} />
       </div>
     </>
   );

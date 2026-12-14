@@ -1,5 +1,6 @@
 import { parse, toString } from "./decimal";
 import type { PaymentReceived } from "./api";
+import type { AckKind } from "./editWarnings";
 
 /**
  * A posted payment or refund opened in its form to be edited in place (147): what the form starts from (the payment as
@@ -10,6 +11,8 @@ export interface PaymentEditing {
   id: string;
   lockVersion: string;
   payload: Record<string, unknown>;
+  /** What the person confirmed in the pop-up on the payment's page before coming to edit it (reconciled, matched, closed books): sent with the save. */
+  acknowledged?: AckKind[];
 }
 
 const set = (v: string | null | undefined): v is string => typeof v === "string" && v !== "" && !/^0*(\.0*)?$/.test(v);

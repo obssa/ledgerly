@@ -254,7 +254,7 @@ final class TransferTest extends TestCase
         $this->assertSame(2, $this->owner()->table('transfers')->where(['company_id' => $this->c['company'], 'number' => 1])->count());
     }
 
-    public function test_a_transfer_the_bank_statement_agrees_with_is_neither_edited_nor_voided(): void
+    public function test_a_transfer_the_bank_statement_agrees_with_is_changed_once_the_warning_is_confirmed(): void
     {
         $cash = $this->account('1000');
         // 40.00 from the bank to the cash on hand on 7 Nov, and the bank's statement line for it.
@@ -265,41 +265,58 @@ final class TransferTest extends TestCase
         $statementLine = (string) $this->owner()->table('bank_transactions')->where(['company_id' => $this->c['company'], 'account_id' => $this->c['bank'], 'amount' => '-40.00'])->value('id');
         $change = $this->body(['date' => '2026-11-07', 'amount' => '45', 'fee' => null, 'reason' => 'It was 45', 'lock_version' => 1]);
 
-        // Matched to a statement line: the match is undone first.
+        // Matched to a statement line (150): not a refusal. The page says it; the edit and the void ask first.
         $this->postJson("/api/v1/statement-lines/{$statementLine}/match", ['journal_line_id' => $line], $this->h)->assertOk();
-        $shown = $this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()->assertJsonPath('can.correct', false)->assertJsonPath('can.void', false)->json('correct_blocked');
-        $this->assertStringContainsString('matched to a bank statement line', (string) $shown);
-        $refused = $this->putJson("/api/v1/banking/transfers/{$made['id']}", $change, $this->h)->assertUnprocessable()->assertJsonPath('type', 'LedgerException')->json('message');
-        $this->assertSame($shown, $refused, 'the screen and the save say the same');
-        $this->assertSame($shown, $this->postJson("/api/v1/banking/transfers/{$made['id']}/void", ['reason' => 'Not needed'], $this->h)->assertUnprocessable()->json('message'));
+        $this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()->assertJsonPath('can.correct', true)->assertJsonPath('can.void', true)
+            ->assertJsonPath('correct_blocked', null)->assertJsonPath('edit_warnings.0.kind', 'matched')->assertJsonPath('edit_warnings.0.account_code', (string) $this->owner()->table('accounts')->where('id', $this->c['bank'])->value('code'));
+        $this->putJson("/api/v1/banking/transfers/{$made['id']}", $change, $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')->assertJsonPath('warnings.0.kind', 'matched');
+        $this->postJson("/api/v1/banking/transfers/{$made['id']}/void", ['reason' => 'Not needed'], $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation');
 
-        // In a completed reconciliation: the reconciliation is undone first.
+        // In a completed reconciliation too: both are asked about, together.
         $r = $this->c['reconciliation'];
         $lines = collect($this->getJson("/api/v1/reconciliations/{$r}", $this->h)->assertOk()->json('lines'));
         $balance = (string) $this->getJson("/api/v1/bank-accounts/{$this->c['bank']}/register?from=2026-01-01&to=2026-11-08", $this->h)->assertOk()->json('closing');
         $this->putJson("/api/v1/reconciliations/{$r}", ['ending_balance' => $balance, 'cleared' => $lines->pluck('journal_line_id')->all()], $this->h)->assertOk()
             ->assertJsonPath('difference', '0.00');
         $this->postJson("/api/v1/reconciliations/{$r}/complete", [], $this->h)->assertOk()->assertJsonPath('status', 'completed');
-        $shown = (string) $this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()->assertJsonPath('can.correct', false)->json('correct_blocked');
-        $this->assertStringContainsString('reconcil', $shown);
-        $this->putJson("/api/v1/banking/transfers/{$made['id']}", $change, $this->h)->assertUnprocessable();
-        $this->postJson("/api/v1/banking/transfers/{$made['id']}/void", ['reason' => 'Not needed'], $this->h)->assertUnprocessable();
+        $kinds = collect($this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()->assertJsonPath('can.correct', true)->json('edit_warnings'))->pluck('kind')->unique()->sort()->values()->all();
+        $this->assertSame(['matched', 'reconciled'], $kinds);
+        $this->putJson("/api/v1/banking/transfers/{$made['id']}", [...$change, 'acknowledge' => ['matched']], $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation');
 
-        // Refused each time, it is as it was: the same entry, the same amount, no other version.
+        // Not confirmed, each time it is as it was: the same entry, the same amount, no other version, nothing on record.
         $this->assertSame('posted', $this->owner()->table('journal_entries')->where('id', $entry)->value('status'));
         $kept = $this->owner()->table('transfers')->where('id', $made['id'])->sole();
         $this->assertSame(['posted', '40.00', $entry], [$kept->status, (string) $kept->amount, (string) $kept->journal_entry_id]);
         $this->assertSame(1, $this->owner()->table('transfers')->where(['company_id' => $this->c['company'], 'number' => 1])->count());
+        $this->assertSame(0, $this->owner()->table('edit_overrides')->where('company_id', $this->c['company'])->count());
 
-        // A transfer between other accounts is not moved onto the reconciled account inside its reconciled days, nor is
-        // a new one made there; it is still edited where it is.
+        // A transfer between other accounts moved onto the reconciled account inside its reconciled days is asked about
+        // too, and saved once confirmed; a new one is not made there.
         $till = $this->postJson('/api/v1/bank-accounts', ['name' => 'Shop till', 'kind' => 'cash'], $this->h)->assertCreated()->json('id');
         $other = $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-06', 'from_account_id' => $cash, 'to_account_id' => $till, 'amount' => '10'], $this->h)->assertCreated()->json();
         $moved = ['date' => '2026-11-06', 'from_account_id' => $this->c['bank'], 'to_account_id' => $till, 'amount' => '10', 'reason' => 'It came from the bank', 'lock_version' => 1];
-        $this->assertStringContainsString('is reconciled through', (string) $this->putJson("/api/v1/banking/transfers/{$other['id']}", $moved, $this->h)->assertUnprocessable()->json('message'));
+        $this->putJson("/api/v1/banking/transfers/{$other['id']}", $moved, $this->h)->assertStatus(409)->assertJsonPath('warnings.0.kind', 'reconciled');
         $this->assertStringContainsString('is reconciled through', (string) $this->postJson('/api/v1/banking/transfers', $this->body(['date' => '2026-11-06']), $this->h)->assertUnprocessable()->json('message'));
-        $this->putJson("/api/v1/banking/transfers/{$other['id']}", [...$moved, 'from_account_id' => $cash, 'amount' => '12', 'reason' => 'It was 12'], $this->h)
-            ->assertOk()->assertJsonPath('amount', '12.00')->assertJsonPath('number', $other['number']);
+        $this->putJson("/api/v1/banking/transfers/{$other['id']}", [...$moved, 'acknowledge' => ['reconciled']], $this->h)
+            ->assertOk()->assertJsonPath('from_account.id', $this->c['bank'])->assertJsonPath('number', $other['number']);
+
+        // Confirmed, with the bank's side as it was (only the memo changes): the tick and the match move to the line
+        // written in its place, so the reconciliation still balances and the statement line stays explained.
+        $kept = $this->putJson("/api/v1/banking/transfers/{$made['id']}", [...$this->body(['date' => '2026-11-07', 'amount' => '40', 'fee' => null, 'memo' => 'Float for the shop till',
+            'reason' => 'The memo', 'lock_version' => 1]), 'acknowledge' => ['reconciled', 'matched']], $this->h)->assertOk()->assertJsonPath('amount', '40.00')->json();
+        $carried = (string) $this->owner()->table('journal_lines')->where(['journal_entry_id' => $kept['journal_entry']['id'], 'account_id' => $this->c['bank']])->value('id');
+        $this->assertSame($carried, (string) $this->owner()->table('bank_transactions')->where('id', $statementLine)->value('journal_line_id'));
+        $this->assertSame([1, 0], [$this->owner()->table('reconciliation_lines')->where(['reconciliation_id' => $r, 'journal_line_id' => $carried])->count(),
+            $this->owner()->table('reconciliation_lines')->where(['reconciliation_id' => $r, 'journal_line_id' => $line])->count()]);
+        $this->assertSame(['reconciled', 'matched'], json_decode((string) $this->owner()->table('audit_log')
+            ->where(['subject_id' => $kept['id'], 'action' => 'transfer_edited'])->value('after'), true)['acknowledged']);
+
+        // Voided, confirmed: the money did not move, so the tick and the match are let go, on record.
+        $this->postJson("/api/v1/banking/transfers/{$kept['id']}/void", ['reason' => 'Not needed', 'acknowledge' => ['reconciled', 'matched']], $this->h)
+            ->assertOk()->assertJsonPath('status', 'voided');
+        $this->assertNull($this->owner()->table('bank_transactions')->where('id', $statementLine)->value('journal_line_id'));
+        $released = $this->owner()->table('reconciliation_changes')->where(['reconciliation_id' => $r, 'old_journal_line_id' => $carried])->sole();
+        $this->assertSame(['released', '-40.00'], [$released->kind, (string) $released->old_amount]);
     }
 
     public function test_closed_books_stop_an_edit_and_a_void_for_all_but_an_admin(): void
@@ -311,17 +328,24 @@ final class TransferTest extends TestCase
         $change = $this->body(['amount' => '310', 'reason' => 'It was 310', 'lock_version' => 1]);
 
         $this->actingAs($this->member('bookkeeper'), 'sanctum');
-        $this->assertStringContainsString('Books are closed until 2026-11-30', (string) $this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()
-            ->assertJsonPath('can.correct', false)->json('correct_blocked'));
+        // 150: the page says it in its warning, with who can go ahead; the edit and the void are refused.
+        $this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()->assertJsonPath('correct_blocked', null)
+            ->assertJsonPath('edit_warnings.0.kind', 'closed_period')->assertJsonPath('edit_warnings.0.can_proceed', false);
         $this->putJson("/api/v1/banking/transfers/{$made['id']}", $change, $this->h)->assertUnprocessable()->assertJsonPath('type', 'PeriodLocked');
         $this->postJson("/api/v1/banking/transfers/{$made['id']}/void", ['reason' => 'Not needed'], $this->h)->assertUnprocessable()->assertJsonPath('type', 'PeriodLocked');
 
-        // An owner edits it, and the books close again; both steps are on record. The same for the void.
+        // An owner is asked first, then edits it, and the books close again; both steps are on record. The same for the void.
         $this->actingAs(User::query()->findOrFail($this->c['user']), 'sanctum');
-        $edited = $this->putJson("/api/v1/banking/transfers/{$made['id']}", $change, $this->h)->assertOk()->assertJsonPath('amount', '310.00')->assertJsonPath('number', $made['number'])->json();
+        $yes = ['acknowledge' => ['closed_period']];
+        $this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()->assertJsonPath('edit_warnings.0.can_proceed', true);
+        $this->putJson("/api/v1/banking/transfers/{$made['id']}", $change, $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
+            ->assertJsonPath('warnings.0.closed_until', '2026-11-30');
+        $this->assertSame([$reopened, $relocked], [$moves('period_reopened'), $moves('period_relocked')]);
+        $edited = $this->putJson("/api/v1/banking/transfers/{$made['id']}", [...$change, ...$yes], $this->h)->assertOk()->assertJsonPath('amount', '310.00')->assertJsonPath('number', $made['number'])->json();
         $this->assertSame('2026-11-30', substr((string) $this->owner()->table('companies')->where('id', $this->c['company'])->value('books_closed_until'), 0, 10));
         $this->assertSame([$reopened + 1, $relocked + 1], [$moves('period_reopened'), $moves('period_relocked')], 'the reopening and the closing again are both on record');
-        $this->postJson("/api/v1/banking/transfers/{$edited['id']}/void", ['reason' => 'It never happened'], $this->h)->assertOk()->assertJsonPath('status', 'voided');
+        $this->postJson("/api/v1/banking/transfers/{$edited['id']}/void", ['reason' => 'It never happened'], $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation');
+        $this->postJson("/api/v1/banking/transfers/{$edited['id']}/void", ['reason' => 'It never happened', ...$yes], $this->h)->assertOk()->assertJsonPath('status', 'voided');
         $this->assertSame('2026-11-30', substr((string) $this->owner()->table('companies')->where('id', $this->c['company'])->value('books_closed_until'), 0, 10));
         $this->assertSame([$reopened + 2, $relocked + 2], [$moves('period_reopened'), $moves('period_relocked')]);
     }

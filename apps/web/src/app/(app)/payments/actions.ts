@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { settleProblem, settledIn } from "@/lib/payments";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { paymentBody } from "@/lib/payments";
 import { getSession } from "@/lib/session";
 import { draftStep } from "@/lib/draftStep";
@@ -60,7 +61,7 @@ export async function editPayment(_: FormState | undefined, form: FormData): Pro
   try {
     const body = paymentBody(form);
     delete body.items;   // amounts owed by journal are applied on the payment's page
-    await ledgerly.updatePaymentReceived(id, { ...body, reason: text(form, "reason") ?? "", ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
+    await ledgerly.updatePaymentReceived(id, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot edit a recorded payment. Ask your admin." };
     return refusal(error);
@@ -71,7 +72,7 @@ export async function editPayment(_: FormState | undefined, form: FormData): Pro
 export async function reversePayment(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    await ledgerly.reversePayment(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "" }, ctx);
+    await ledgerly.reversePayment(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "", ...acknowledgeOf(form) }, ctx);
   } catch (error) {
     return refusal(error);
   }
@@ -84,7 +85,7 @@ export async function bounceCheque(_: FormState | undefined, form: FormData): Pr
   const ctx = await context();
   const fee = (text(form, "fee") ?? "").replace(/[,\s]/g, "");
   try {
-    await ledgerly.bounceCheque(text(form, "id") ?? "", { date: text(form, "date") ?? "", ...(fee ? { fee } : {}), ...(text(form, "reason") ? { reason: text(form, "reason") } : {}) }, ctx);
+    await ledgerly.bounceCheque(text(form, "id") ?? "", { date: text(form, "date") ?? "", ...(fee ? { fee } : {}), ...(text(form, "reason") ? { reason: text(form, "reason") } : {}), ...acknowledgeOf(form) }, ctx);
   } catch (error) {
     return refusal(error);
   }

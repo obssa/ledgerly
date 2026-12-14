@@ -104,7 +104,10 @@ and both steps are recorded.
 Click **Void**, give the reason and click **Void deposit**. Its entry is reversed on its own date and its payments are
 waiting to be deposited again. A voided deposit stays in the list, marked **Voided**.
 
-A deposit that is part of a completed bank reconciliation cannot be edited or voided: undo the reconciliation first.
+A deposit that is part of a completed bank reconciliation, or matched to a bank statement line, is edited or voided
+after Evenbooks asks first: **Edit** and **Void deposit** open a box that says what the change touches. If the same
+amount still goes into the same account by the statement date, the reconciliation keeps it; otherwise the
+reconciliation is marked as changed.
 
 ## A payment on a deposit
 

@@ -24,6 +24,8 @@ export const REMINDERS_SHOWN = "reminders_shown";
 export const TAX_REMINDERS_SHOWN = "tax_reminders_shown";
 /** 127: Report an issue for everyone in the company (Company settings, Testing). */
 export const ISSUE_REPORTS_SHOWN = "issue_reports_shown";
+/** 153: Deliver sales orders in parts with delivery notes (Sales settings). */
+export const DELIVERY_NOTES_SHOWN = "delivery_notes_shown";
 /** Who must use an authenticator app (SECURITY.md S2), as the API names the choices. */
 export const AUTHENTICATOR_CHOICES = ["owners_admins", "everyone", "optional"] as const;
 export const INTEREST_SHOWN = "late_interest_shown";
@@ -59,6 +61,7 @@ export function settingsBody(form: FormData): Record<string, unknown> {
 
   if (form.has(TAX_REMINDERS_SHOWN)) body.tax_reminders = form.get("tax_reminders") === "on";
   if (form.has(ISSUE_REPORTS_SHOWN)) body.issue_reports = form.get("issue_reports") === "on";
+  if (form.has(DELIVERY_NOTES_SHOWN)) body.delivery_notes = form.get("delivery_notes") === "on";
   if ((AUTHENTICATOR_CHOICES as readonly string[]).includes(value("authenticator"))) body.authenticator = value("authenticator");
   if (form.has(INTEREST_SHOWN)) {
     const rate = value("late_interest.rate").replace(/[%,\s]/g, "");

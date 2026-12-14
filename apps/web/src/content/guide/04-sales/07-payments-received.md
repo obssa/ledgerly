@@ -184,12 +184,17 @@ what it would if the payment had been entered this way from the start. The **His
 change, with who changed it, when and why. The customer and the currency never change: for those, reverse the payment
 and record it again.
 
+A payment the bank already agrees with (reconciled, or matched to a bank statement line), or dated in closed
+books, is changed too. Evenbooks asks first: when you click **Edit**, **Reverse payment** or **Record bounced cheque**, a box says what the change touches and what
+happens if you go ahead. Click **Cancel** to leave everything as it is, or the **Yes** button to go on. The
+reconciliation stays; it is marked as changed only if the bank side (the amount, the account or the date) changes,
+and a statement line stays matched unless it does. In closed books only an owner or admin can go ahead. See
+[Reconcile](guide:banking/reconcile).
+
 Sometimes a payment cannot be edited as it is. The **Fix a mistake** panel then says why instead of offering **Edit**:
 
 | Why | What to do |
 | --- | --- |
-| It is matched to a bank statement line | Undo the match on the statement ([Bank statements](guide:banking/bank-statements)), edit the payment, then match it again. |
-| It is in a completed bank reconciliation, or its account is reconciled through its date | Undo the reconciliation ([Reconcile](guide:banking/reconcile)), edit the payment, then reconcile again. |
 | It is on a bank deposit | Take it off the deposit (edit or void the deposit, see [Bank deposits](guide:banking/bank-deposits)), edit the payment, then deposit it again. |
 | It is the deposit taken with an invoice | The invoice says its amount. Reverse the payment to change it. |
 | Tax was withheld and the withholding tax return for its period is filed | Correct it in a later return. |

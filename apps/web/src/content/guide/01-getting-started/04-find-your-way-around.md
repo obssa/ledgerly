@@ -15,7 +15,7 @@ name under it:
 | Section | What is in it |
 | --- | --- |
 | **Overview** | Where the business stands today. See [The overview](guide:getting-started/the-overview). |
-| **Sales** | Customers, quotes, sales orders, delivery notes, invoices, cash sales, payments received, credit notes, refunds and statements. |
+| **Sales** | Customers, quotes, sales orders, invoices, cash sales, payments received, credit notes, refunds and statements; delivery notes too, once switched on in **Settings › Sales**. |
 | **Purchases** | Suppliers, requisitions, purchase orders, goods received, bills, supplier credits, payments made, expenses and expense claims. |
 | **Banking** | Bank, cash and mobile money accounts, bank rules and post-dated cheques. |
 | **Inventory** | Products and services, price lists, stock on hand, bins, stock counts, batches and the bin card. |

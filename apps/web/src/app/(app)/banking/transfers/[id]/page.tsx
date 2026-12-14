@@ -7,6 +7,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getDocumentJournal, getTransfer } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { FixTransfer, VoidTransfer } from "./TransferCards";
+import { ConfirmLink } from "@/components/ConfirmEdit";
 
 export const metadata = { title: "Transfer" };
 
@@ -34,7 +35,7 @@ export default async function TransferPage({ params, searchParams }: PageProps<"
         crumbs={[<Link key="l" href="/banking/transfers" className="hover:underline">Transfers</Link>]}
         title={<>Transfer <span className="num">{t.number}</span>{t.version > 1 && <span className="ml-2 align-middle text-[15px] font-semibold text-muted">version {t.version}</span>}{" "}
           {t.status === "voided" ? <Pill tone="bad">Voided</Pill> : t.status === "replaced" ? <Pill tone="warn">Replaced by an edit</Pill> : <Pill tone="good">Posted</Pill>}</>}
-        actions={posted && t.can.correct ? <Link href={`/banking/transfers/${encodeURIComponent(t.id)}/edit`} className="btn">Edit</Link> : undefined} />
+        actions={posted && t.can.correct ? <ConfirmLink href={`/banking/transfers/${encodeURIComponent(t.id)}/edit`} warnings={t.edit_warnings} className="btn">Edit</ConfirmLink> : undefined} />
       <RecordStamp kind="transfer" id={id} />
       {corrected === "1" && posted && (
         <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
@@ -80,8 +81,8 @@ export default async function TransferPage({ params, searchParams }: PageProps<"
         </Card>
         {posted && (
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-            <FixTransfer id={t.id} canCorrect={t.can.correct} blocked={t.correct_blocked} canVoid={t.can.void} />
-            {t.can.void && <VoidTransfer id={t.id} />}
+            <FixTransfer id={t.id} canCorrect={t.can.correct} blocked={t.correct_blocked} canVoid={t.can.void} warnings={t.edit_warnings} />
+            {t.can.void && <VoidTransfer id={t.id} warnings={t.edit_warnings} />}
           </aside>
         )}
       </div>

@@ -80,6 +80,13 @@ and **Void this cash sale** instead, and has no journal yet.
 
 ![A cash sale with its lines, the total received and the account it went into](shot:sales-cash-sale-detail)
 
+### Print a delivery note
+
+When the goods go with someone, click **Print delivery note** at the top of a posted cash sale. The delivery note for its
+goods opens as a PDF in a new tab, without prices, with boxes for **Delivered by** and **Received by** to sign. It posts
+nothing: the cash sale already took the goods out of stock. See
+[Print a delivery note](guide:sales/sales-orders-and-delivery-notes#print-a-delivery-note).
+
 ## Correct a cash sale
 
 A posted cash sale cannot be edited, and it is never turned back into a draft (a draft is changed with **Edit
@@ -117,6 +124,7 @@ note with a refund, or apply it to one of their invoices.
 | Save a draft | Nothing until it is posted | |
 | Stock product sold | Cost of goods sold | Inventory (at cost) |
 | Void | The entry is reversed; goods come back into stock | |
+| Print a delivery note | Nothing | |
 
 Nothing goes through Accounts receivable: the money is already in. Where e-invoicing applies, a cash sale is registered
 with the tax authority like an invoice.
