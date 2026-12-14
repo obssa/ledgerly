@@ -310,7 +310,8 @@ final class ExpenseEditTest extends TestCase
         $vatAccount = (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'vat_receivable'])->value('id');
         $lines = fn () => $this->owner()->table('journal_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
             ->where('l.account_id', $vatAccount)->whereBetween('e.entry_date', ['2026-11-01', '2026-11-30']);
-        $november = fn () => [(string) $lines()->sum('l.debit'), (string) $lines()->sum('l.credit')];
+        // The edit adds the old entry's mirror and the new entry, so debits and credits both grow; the net stays.
+        $november = fn () => bcsub((string) $lines()->sum('l.debit'), (string) $lines()->sum('l.credit'), 2);
         $before = $november();
         $this->putJson("/api/v1/expenses/{$taxed['id']}", $this->expense(['reference' => 'R-0094', 'issue_date' => '2026-11-20', 'reason' => 'The receipt number was wrong'],
             [...$vat, 'description' => 'Electricity, October (corrected)']), $this->h)
