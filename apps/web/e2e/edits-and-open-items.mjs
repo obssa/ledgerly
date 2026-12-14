@@ -729,10 +729,14 @@ try {
     const before = cents(await figure("Total"));
 
     await open(`/close?period_end=${today}`);
+    const lock = async () => /The books are closed through [^.]*|No period is closed yet/.exec(await mainText())?.[0] ?? "";
+    const lockBefore = await lock();
     await page.getByRole("button", { name: /^Close the books through/ }).click();
     for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
       // Closed, the page comes back without its Close form (and the form's notice with it): it says so above.
-      if (await page.getByText("Books are closed up to").locator("visible=true").count() || /The books are closed through/.test(await mainText())) break;
+      if (await page.getByText("Books are closed up to").locator("visible=true").count()) break;
+      const lockNow = await lock();
+      if (lockNow !== lockBefore && lockNow.startsWith("The books are closed through")) break;
       const refused = await refusals();
       check(!refused, `closing the books was refused: ${refused}`);
       check(Date.now() < until, "closing the books led nowhere");
