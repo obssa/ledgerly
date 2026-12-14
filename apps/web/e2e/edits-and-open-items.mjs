@@ -731,7 +731,8 @@ try {
     await open(`/close?period_end=${today}`);
     await page.getByRole("button", { name: /^Close the books through/ }).click();
     for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
-      if (await page.getByText("Books are closed up to").locator("visible=true").count()) break;
+      // Closed, the page comes back without its Close form (and the form's notice with it): it says so above.
+      if (await page.getByText("Books are closed up to").locator("visible=true").count() || /The books are closed through/.test(await mainText())) break;
       const refused = await refusals();
       check(!refused, `closing the books was refused: ${refused}`);
       check(Date.now() < until, "closing the books led nowhere");
