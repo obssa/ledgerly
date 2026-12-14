@@ -23,10 +23,15 @@ export interface EditWarning {
   can_proceed?: boolean;
   /** What to tell them then. */
   ask?: string | null;
+  /**
+   * closed_period only: the books are opened for this change and closed again, and it keeps its own date (an edit,
+   * a deposit or transfer void, a statement line undone). Without it a void or reversal is dated the first open day.
+   */
+  reopens?: boolean;
 }
 
 /** What the person is about to do, for the words on the button and in the text. */
-export type ConfirmVerb = "edit" | "void" | "reverse";
+export type ConfirmVerb = "edit" | "void" | "reverse" | "undo";
 
 /** The name of the field and of the query parameter that carry the confirmed kinds. */
 export const ACK_FIELD = "acknowledge";
@@ -140,14 +145,15 @@ export function confirmEffects(warnings: readonly EditWarning[], verb: ConfirmVe
       : "The statement line goes back to be reviewed.");
   }
   if (kinds.includes("closed_period")) {
-    lines.push(verb === "edit"
+    const reopens = verb === "edit" || verb === "undo" || warnings.some((w) => w.kind === "closed_period" && w.reopens);
+    lines.push(reopens
       ? "The books are opened for this change and closed again, and that is recorded."
       : "The closed period's figures stay as reported: the reversal is dated the first open day, and that is recorded.");
   }
   return lines;
 }
 
-/** "Yes, edit it", "Yes, void it", "Yes, reverse it". */
+/** "Yes, edit it", "Yes, void it", "Yes, reverse it", "Yes, undo it". */
 export function proceedLabel(verb: ConfirmVerb): string {
   return `Yes, ${verb} it`;
 }

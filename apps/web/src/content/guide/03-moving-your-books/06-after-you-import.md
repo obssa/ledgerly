@@ -77,7 +77,8 @@ See [Close the books](guide:accounting/close-the-books) for the checklist and wh
 
 > [!WARNING]
 > Once the period is closed, the opening balances, open invoices and bills and opening stock, all dated on or before
-> it, cannot be changed. Only an owner or admin can reopen the period, and must give a reason.
+> it, are protected. Only an owner or admin can change them, after a pop-up asks them to confirm, and the change is
+> recorded in the audit log.
 
 ## Tidy up and start
 

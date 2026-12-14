@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\JournalLineDraft;
@@ -51,6 +53,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class OpeningBalanceController extends Controller
 {
+    use Concerns\ConfirmsEdits;
+
     /** Control accounts whose balance must come from their detail records. */
     public const FROM_DETAIL = ['accounts_receivable', 'accounts_payable', 'inventory'];
 
@@ -67,10 +71,11 @@ final class OpeningBalanceController extends Controller
         return response()->json($this->present($current->get()->conversion_date?->format('Y-m-d'), $current->get()->base_currency));
     }
 
-    public function update(Request $request, CurrentCompany $current, PostingService $posting, ExchangeRates $rates): JsonResponse
+    public function update(Request $request, CurrentCompany $current, PostingService $posting, ExchangeRates $rates, EditGuard $guard): JsonResponse
     {
         $this->authorizeCompany('accounting.opening');
         $company = $current->get();
+        $acknowledge = $this->acknowledged($request);
 
         $data = $request->validate([
             'lines' => ['required', 'array', 'min:1', 'max:2000'],
@@ -126,8 +131,30 @@ final class OpeningBalanceController extends Controller
         }
 
         $userId = $request->user()->getKey();
-        DB::transaction(function () use ($company, $date, $lines, $base, $posting, $userId) {
+        // Entered again (150): what replacing the opening entry touches is confirmed first. Its bank lines may be
+        // reconciled or matched to a statement, and the conversion date may be inside closed books (owner or admin;
+        // the books are opened for the change and closed again). The accounts are those of both entries.
+        $previous = $this->openingEntry();
+        $closedUntil = $company->books_closed_until?->format('Y-m-d');
+        $reopen = $previous !== null && $closedUntil !== null && min(substr((string) $previous->entry_date, 0, 10), $date) <= $closedUntil;
+        $ack = null;
+        if ($previous !== null) {
+            $previous->loadMissing('lines');
+            $warnings = $guard->warnings([$previous], ['date' => $date, 'account_ids' => [
+                ...array_map(fn (JournalLineDraft $l) => $l->accountId, $lines), Account::system('opening_balance_equity')->getKey()]]);
+            if ($reopen) {
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+            }
+            $ack = $guard->decide($warnings, $current->membership(), $acknowledge, $userId, 'Opening balances entered again', 'enter the opening balances again');
+        }
+
+        DB::transaction(function () use ($company, $date, $lines, $base, $posting, $userId, $ack, $reopen, $closedUntil) {
             $previous = $this->openingEntry();
+            if ($reopen) {
+                $this->audit->record($company->getKey(), 'period_reopened', 'company', $company->getKey(), ['books_closed_until' => $closedUntil],
+                    ['books_closed_until' => null], 'To enter the opening balances again', $userId);
+                DB::table('companies')->where('id', $company->getKey())->update(['books_closed_until' => null]);
+            }
 
             $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1', 'Opening balances', 'opening');
             foreach ($lines as $line) {
@@ -142,12 +169,18 @@ final class OpeningBalanceController extends Controller
             }
             // Entered again: the opening entry before is cancelled on its own date (not the conversion date as it is now,
             // should that have moved), and this one stands in its place.
-            $replacement = $previous === null ? null : $posting->replace((string) $previous->getKey(), $draft, $userId);
+            $replacement = $previous === null ? null : $posting->replace((string) $previous->getKey(), $draft, $userId, $ack);
             $entry = $replacement?->entry ?? $posting->post($draft, $userId);
+            if ($reopen) {
+                DB::table('companies')->where('id', $company->getKey())->update(['books_closed_until' => $closedUntil]);
+                $this->audit->record($company->getKey(), 'period_relocked', 'company', $company->getKey(), ['books_closed_until' => null],
+                    ['books_closed_until' => $closedUntil], 'After entering the opening balances again', $userId);
+            }
 
             $this->audit->record($company->getKey(), $previous === null ? 'opening_balances_entered' : 'opening_balances_replaced', 'journal_entry', $entry->getKey(),
                 $previous === null ? null : ['journal_entry' => $previous->number],
-                ['journal_entry' => $entry->number, 'as_at' => $date, 'lines' => count($lines), 'difference' => $difference->toDecimalString(), ...($replacement?->ids() ?? [])],
+                ['journal_entry' => $entry->number, 'as_at' => $date, 'lines' => count($lines), 'difference' => $difference->toDecimalString(), ...($replacement?->ids() ?? []),
+                    ...($ack !== null && $ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])],
                 userId: $userId);
         });
 

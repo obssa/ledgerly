@@ -127,6 +127,22 @@ final class EditGuard
     }
 
     /**
+     * The closed-period warnings of a change made by opening the books for it and closing them again, dated in them
+     * (a transfer's or a deposit's void is reversed on its own day, not on the first open day): marked `reopens`, so
+     * the pop-up says the books are opened for it rather than that the reversal is dated after them.
+     *
+     * @param  list<array<string, mixed>>  $warnings
+     * @return list<array<string, mixed>>
+     */
+    public static function reopening(array $warnings): array
+    {
+        return self::together(array_map(
+            fn (array $w) => $w['kind'] === Acknowledged::CLOSED_PERIOD ? [...$w, 'reopens' => true] : $w,
+            $warnings,
+        ));
+    }
+
+    /**
      * Two readings of the warnings as one list, each fact once, in the order they were found.
      *
      * @param  list<array<string, mixed>>  ...$lists

@@ -330,7 +330,8 @@ final class TransferTest extends TestCase
         $this->actingAs($this->member('bookkeeper'), 'sanctum');
         // 150: the page says it in its warning, with who can go ahead; the edit and the void are refused.
         $this->getJson("/api/v1/banking/transfers/{$made['id']}", $this->h)->assertOk()->assertJsonPath('correct_blocked', null)
-            ->assertJsonPath('edit_warnings.0.kind', 'closed_period')->assertJsonPath('edit_warnings.0.can_proceed', false);
+            ->assertJsonPath('edit_warnings.0.kind', 'closed_period')->assertJsonPath('edit_warnings.0.can_proceed', false)
+            ->assertJsonPath('edit_warnings.0.reopens', true);
         $this->putJson("/api/v1/banking/transfers/{$made['id']}", $change, $this->h)->assertUnprocessable()->assertJsonPath('type', 'PeriodLocked');
         $this->postJson("/api/v1/banking/transfers/{$made['id']}/void", ['reason' => 'Not needed'], $this->h)->assertUnprocessable()->assertJsonPath('type', 'PeriodLocked');
 

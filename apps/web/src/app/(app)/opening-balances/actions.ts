@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { openingLines } from "@/lib/opening";
 import { getSession } from "@/lib/session";
@@ -15,7 +16,7 @@ export async function saveOpeningBalances(_: FormState | undefined, form: FormDa
 
   let difference = "0.00";
   try {
-    difference = (await ledgerly.saveOpeningBalances(openingLines(form), { token, companyId })).difference;
+    difference = (await ledgerly.saveOpeningBalances(openingLines(form), { token, companyId }, acknowledgeOf(form).acknowledge)).difference;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
     if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot enter opening balances. Ask an accountant, owner or admin." };

@@ -104,7 +104,7 @@ final class BankDeposits
     {
         $entry = $deposit->status !== 'posted' ? null : JournalEntry::query()->with('lines')->find($deposit->journal_entry_id);
 
-        return $entry === null ? [] : $this->guard->preview([$entry], $membership);
+        return $entry === null ? [] : EditGuard::reopening($this->guard->preview([$entry], $membership));
     }
 
     /**
@@ -255,7 +255,7 @@ final class BankDeposits
             $entry = JournalEntry::query()->with('lines')->find($deposit->journal_entry_id);
             $warnings = $entry === null ? [] : $this->guard->warnings([$entry], ['reversed_on' => (string) $deposit->deposit_date]);
             if ($reopen) {
-                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+                $warnings = EditGuard::reopening(EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]));
             }
             $ack = $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "void deposit {$deposit->number}");
             $this->reopen($reopen, $closedUntil, "To void deposit {$deposit->number}: {$reason}", $userId);

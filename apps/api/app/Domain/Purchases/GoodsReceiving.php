@@ -8,11 +8,14 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Inventory\DocumentStock;
 use App\Domain\Inventory\Models\Item;
 use App\Domain\Inventory\StockLedger;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Document;
@@ -41,6 +44,7 @@ final class GoodsReceiving
         private readonly DocumentStock $documents,
         private readonly ReceivedGoods $received,
         private readonly \App\Domain\Inventory\DocumentWarehouse $warehouses,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -151,12 +155,19 @@ final class GoodsReceiving
     }
 
     /** Voids a note: its goods go out again, its entry is reversed. Refused while its goods are billed. */
-    public function void(string $receiptId, ?string $reason, string $userId): array
+    /**
+     * What a void touches that the person confirms first (150, EditGuard): closed books (the void is then dated the first
+     * open day, owner or admin only) and, if its entry is on a reconciled account, the reconciliation. Without
+     * `acknowledge` naming each kind the answer is NeedsConfirmation (409) and nothing is changed.
+     *
+     * @param  list<string>  $acknowledge  the kinds of warning the person confirmed (150)
+     */
+    public function void(string $receiptId, ?string $reason, string $userId, array $acknowledge = []): array
     {
         $company = $this->current->get();
         $base = $company->base_currency;
 
-        return DB::transaction(function () use ($receiptId, $reason, $userId, $company, $base) {
+        return DB::transaction(function () use ($receiptId, $reason, $userId, $company, $base, $acknowledge) {
             $receipt = DB::table('goods_receipts')->where('id', $receiptId)->lockForUpdate()->first();
             if ($receipt === null) {
                 abort(404);
@@ -180,7 +191,15 @@ final class GoodsReceiving
             }
             $date = $inClosedPeriod ? (new DateTimeImmutable($closedUntil))->modify('+1 day') : new DateTimeImmutable($receipt->received_on);
 
-            $reversalId = $receipt->journal_entry_id ? $this->posting->reverse($receipt->journal_entry_id, $date, $userId)->getKey() : null;
+            // Every refusal is behind us: what the void touches, confirmed or asked (150). The reversal is the one entry
+            // written, on $date, so the reconciled days are asked of that day.
+            $entry = $receipt->journal_entry_id ? JournalEntry::query()->with('lines')->find($receipt->journal_entry_id) : null;
+            $warnings = $entry === null ? [] : $this->guard->warnings([$entry], ['reversed_on' => $date->format('Y-m-d')]);
+            if ($inClosedPeriod) {
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+            }
+            $ack = $this->guard->decide($warnings, $this->current->membership(), $acknowledge, $userId, $reason, "void {$receipt->number}");
+            $reversalId = $receipt->journal_entry_id ? $this->posting->reverse($receipt->journal_entry_id, $date, $userId, false, $ack)->getKey() : null;
             // The reversal takes the received value off the inventory account; the goods go out at today's cost.
             $difference = Money::zero($base);
             // Out again as they came in, in the item's own unit (072): the note's own moves.
@@ -208,7 +227,8 @@ final class GoodsReceiving
 
             DB::table('goods_receipts')->where('id', $receiptId)->update(['status' => 'void', 'void_reason' => $reason, 'voided_by' => $userId, 'voided_at' => now()]);
             $this->audit->record($company->getKey(), 'goods_receipt_voided', 'purchase_order', (string) $receipt->purchase_order_id,
-                ['goods_receipt_id' => $receiptId, 'number' => $receipt->number, 'status' => 'posted'], ['status' => 'void', 'reversal_entry_id' => $reversalId], $reason, $userId);
+                ['goods_receipt_id' => $receiptId, 'number' => $receipt->number, 'status' => 'posted'], ['status' => 'void', 'reversal_entry_id' => $reversalId,
+                    ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])], $reason, $userId);
 
             return $this->find($receiptId);
         });

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { ApiError, ledgerly, type QuoteKind } from "@/lib/api";
 import { confirmStateFromError, formStateFromError, text, type FormState } from "@/lib/forms";
 import { invoiceBody } from "@/lib/invoice";
@@ -127,7 +128,7 @@ export async function voidDeliveryNote(_: FormState | undefined, form: FormData)
   const ctx = await context();
   try {
     const reason = text(form, "reason");
-    await ledgerly.voidDeliveryNote(text(form, "id") ?? "", reason ? { reason } : {}, ctx);
+    await ledgerly.voidDeliveryNote(text(form, "id") ?? "", { ...(reason ? { reason } : {}), ...acknowledgeOf(form) }, ctx);
   } catch (error) {
     return refusal(error);
   }

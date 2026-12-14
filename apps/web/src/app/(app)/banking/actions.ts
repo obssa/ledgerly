@@ -161,7 +161,7 @@ export async function reviewStatementLine(_: FormState | undefined, form: FormDa
     body.parts = parts;
   }
   try {
-    await ledgerly.reviewStatementLine(text(form, "line_id") ?? "", step, body, ctx);
+    await ledgerly.reviewStatementLine(text(form, "line_id") ?? "", step, step === "undo" ? { ...body, ...acknowledgeOf(form) } : body, ctx);
   } catch (error) {
     return refusal(error);
   }

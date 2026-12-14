@@ -23,6 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class DeliveryNoteController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly Delivering $delivering, private readonly CurrentCompany $current)
@@ -96,7 +97,7 @@ final class DeliveryNoteController extends Controller
         $reason = $request->validate(['reason' => ['nullable', 'string', 'max:500']])['reason'] ?? null;
         $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's
 
-        return $this->present($this->delivering->void($deliveryNote, $reason, $request->user()->getKey()));
+        return $this->present($this->delivering->void($deliveryNote, $reason, $request->user()->getKey(), $this->acknowledged($request)));
     }
 
     /**
@@ -126,6 +127,8 @@ final class DeliveryNoteController extends Controller
     {
         return response()->json([
             ...$note,
+            // 150: what a void asks the person to confirm first (closed books, a reconciled account). Not refusals.
+            'edit_warnings' => $note['status'] === 'posted' ? $this->editWarnings($note['journal_entry_id'] ?? null) : [],
             'can' => ['void' => $note['status'] === 'posted' && (bool) $this->current->membership()?->can('inventory.deliver')],
         ], $status);
     }

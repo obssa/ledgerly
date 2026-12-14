@@ -99,7 +99,7 @@ final class Transfers
      */
     public function editWarnings(Transfer $transfer, ?Membership $membership): array
     {
-        return $transfer->status !== 'posted' ? [] : $this->guard->preview($this->entries($transfer), $membership);
+        return $transfer->status !== 'posted' ? [] : EditGuard::reopening($this->guard->preview($this->entries($transfer), $membership));
     }
 
     /**
@@ -239,7 +239,7 @@ final class Transfers
             // transfer's own day, so the reconciled days are asked of that day.
             $warnings = $this->guard->warnings($this->entries($transfer), ['reversed_on' => (string) $transfer->transfer_date]);
             if ($reopen) {
-                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+                $warnings = EditGuard::reopening(EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]));
             }
             $ack = $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "void transfer {$transfer->label()}");
             $this->reopen($reopen, $closedUntil, "To void transfer {$transfer->label()}: {$reason}", $userId);

@@ -6,7 +6,7 @@ import type { OnHand } from "./onHand";
 import type { Dims } from "./dims";
 import type { EntrySource, OpenItem } from "./journal";
 import type { Application, PartyOpenItems } from "./applications";
-import type { EditWarning } from "./editWarnings";
+import type { AckKind, EditWarning } from "./editWarnings";
 
 export interface Company {
   id: string;
@@ -1528,7 +1528,8 @@ export interface DeliveryNote {
   journal_entry_id: string | null; void_reason: string | null; voided_at: string | null; created_at: string;
   sales_order_id: string; order_number: string | null; contact_id: string; customer: string; warehouse_id: string; warehouse: string; cost: string;
   lines: { id: string; order_line_id: string; line_no: number; description: string; item_id: string; item_name: string; unit: string | null; quantity: string }[];
-  can: { void: boolean };
+  can: { void: boolean };  /** 150: what voiding would ask to confirm first (closed books, a reconciled account). */
+  edit_warnings?: EditWarning[];
 }
 export interface DeliveryNoteSummary {
   id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void";
@@ -1594,7 +1595,8 @@ export interface GoodsReceipt {
   journal_entry_id: string | null; void_reason: string | null; voided_at: string | null; created_at: string;
   purchase_order_id: string; order_number: string | null; contact_id: string; supplier: string; warehouse_id: string; warehouse: string;
   lines: GoodsReceiptLine[];
-  can: { void: boolean };
+  can: { void: boolean };  /** 150: what voiding would ask to confirm first (closed books, a reconciled account). */
+  edit_warnings?: EditWarning[];
 }
 export interface GoodsReceiptSummary {
   id: string; number: string; received_on: string; reference: string | null; status: "posted" | "void";
@@ -2525,8 +2527,9 @@ export const ledgerly = {
     api<{ moved: Moved }>(`accounts/${encodeURIComponent(id)}/move-to-control`, { ...ctx, method: "POST", body }),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),
-  saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string }[], ctx: RequestOptions) =>
-    api<OpeningBalances>("opening-balances", { ...ctx, method: "PUT", body: { lines } }),
+  /** Entered again, the opening entry is replaced: what that touches (a reconciled bank line, closed books) is confirmed first (150: 409). */
+  saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string }[], ctx: RequestOptions, acknowledge?: AckKind[]) =>
+    api<OpeningBalances>("opening-balances", { ...ctx, method: "PUT", body: { lines, ...(acknowledge?.length ? { acknowledge } : {}) } }),
   dimensions: (ctx: RequestOptions) => api<{ data: Dimension[] }>("dimensions", ctx),
   addDimension: (body: { kind: string; code: string; name: string }, ctx: RequestOptions) =>
     api<Dimension>("dimensions", { ...ctx, method: "POST", body }),

@@ -8,12 +8,15 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\BankRules;
 use App\Domain\Banking\Models\BankTransaction;
 use App\Domain\Banking\StatementFormats;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Contact;
@@ -30,11 +33,13 @@ use Illuminate\Validation\ValidationException;
 /**
  * Module 5, statements: import a bank, wallet or cash statement and review each line. A line is matched to the entry
  * already in the books (a payment, a transfer, an expense), categorised (a new entry against the account it belongs to,
- * such as bank charges or interest), or excluded with a reason. Every step can be undone until the line is reconciled;
- * undoing a categorised line reverses the entry it made. The statement file itself is never stored.
+ * such as bank charges or interest), or excluded with a reason. Every step can be undone; undoing a categorised line reverses
+ * the entry it made, and a reconciled one asks to confirm first. The statement file itself is never stored.
  */
 final class StatementController extends Controller
 {
+    use Concerns\ConfirmsEdits;
+
     /** Days either side of the bank's date an entry can be and still be suggested as the match. */
     public const MATCH_WINDOW_DAYS = 7;
 
@@ -48,6 +53,7 @@ final class StatementController extends Controller
         private readonly StatementFormats $formats,
         private readonly ExchangeRates $rates,
         private readonly BankRules $rules,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -328,28 +334,77 @@ final class StatementController extends Controller
         return $this->show($statementLine);
     }
 
-    /** Back to review. A categorised line's entry is reversed on its own date; a reconciled line stays as it is. */
+    /**
+     * Back to review. A matched or excluded line just goes back; a categorised line's entry is reversed on its own date.
+     * A reconciled line goes back too when the entry is its own (it was categorised from this line): that entry is
+     * reversed and the reconciliation keeps a record of the change (150). A reconciled line matched to a transaction
+     * entered elsewhere stays: that transaction is the thing to change (its edit or void asks to confirm), or the
+     * reconciliation is undone.
+     *
+     * What the reversal touches is confirmed first (EditGuard): the reconciliation, closed books (owner or admin;
+     * reopened for the undo and closed again). Without `acknowledge` naming each kind the answer is 409 and nothing changes.
+     */
     public function undo(Request $request, BankTransaction $statementLine): JsonResponse
     {
         $this->authorizeCompany('banking.review');
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:300']]);
-        if (! in_array($statementLine->status, ['matched', 'categorised', 'excluded'], true)) {
-            throw ValidationException::withMessages(['status' => [$statementLine->status === 'reconciled'
-                ? 'This line is reconciled: reopen the reconciliation first.' : 'This line is still to review.']]);
+        $acknowledge = $this->acknowledged($request);
+        if (! in_array($statementLine->status, ['matched', 'categorised', 'excluded', 'reconciled'], true)) {
+            throw ValidationException::withMessages(['status' => ['This line is still to review.']]);
         }
-        $before = ['status' => $statementLine->status, 'note' => $statementLine->note];
-        $entryId = $statementLine->status === 'categorised'
-            ? DB::table('journal_lines')->where(['company_id' => $this->current->id(), 'id' => $statementLine->journal_line_id])->value('journal_entry_id') : null;
+        $companyId = $this->current->id();
+        $entryId = $statementLine->journal_line_id === null ? null
+            : DB::table('journal_lines')->where(['company_id' => $companyId, 'id' => $statementLine->journal_line_id])->value('journal_entry_id');
+        $entry = $entryId === null ? null : JournalEntry::query()->with('lines')->find($entryId);
+        // The entry this line made, when it was categorised (or categorised, then reconciled).
+        $own = $entry !== null && $entry->status === 'posted' && $entry->source_type === 'bank_transaction'
+            && (string) $entry->source_id === (string) $statementLine->getKey();
+        if ($statementLine->status === 'reconciled' && ! $own) {
+            throw ValidationException::withMessages(['status' => ['This line is reconciled and matched to a transaction entered elsewhere: '
+                . 'edit or void that transaction (you are asked to confirm), or undo the reconciliation.']]);
+        }
+        $reverse = $statementLine->status === 'reconciled' || ($statementLine->status === 'categorised' && $entry?->status === 'posted');
 
         $userId = $request->user()->getKey();
-        DB::transaction(function () use ($statementLine, $entryId, $userId, $before, $data) {
-            $statementLine->status = 'imported';
-            $statementLine->journal_line_id = null;
-            $statementLine->note = null;
-            $statementLine->save();
-            $reversal = $entryId ? $this->posting->reverse($entryId, new DateTimeImmutable($statementLine->posted_on), $userId) : null;
-            $this->audit->record($this->current->id(), 'statement_line_reopened', 'bank_transaction', $statementLine->getKey(), $before,
-                ['status' => 'imported', 'reversal' => $reversal?->number], $data['reason'] ?? null, userId: $userId);
+        $before = ['status' => $statementLine->status, 'note' => $statementLine->note];
+        $postedOn = new DateTimeImmutable($statementLine->posted_on);
+        $ack = null;
+        $closedUntil = null;
+        if ($reverse) {
+            // A categorised line's own match is what the undo takes back, so it is not asked about; a reconciled line's is.
+            $warnings = $this->guard->warnings([$entry], ['reversed_on' => $postedOn->format('Y-m-d')],
+                $statementLine->status === 'categorised' ? [Acknowledged::MATCHED] : []);
+            $closed = $this->current->get()->books_closed_until?->format('Y-m-d');
+            if ($closed !== null && $postedOn->format('Y-m-d') <= $closed) {
+                $closedUntil = $closed;
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closed]]);
+            }
+            $ack = $this->guard->decide($warnings, $this->current->membership(), $acknowledge, $userId, $data['reason'] ?? null,
+                'undo this statement line');
+        }
+
+        DB::transaction(function () use ($statementLine, $entryId, $userId, $before, $data, $reverse, $ack, $postedOn, $closedUntil, $companyId) {
+            if ($closedUntil !== null) {
+                $this->audit->record($companyId, 'period_reopened', 'company', $companyId, ['books_closed_until' => $closedUntil],
+                    ['books_closed_until' => null], 'To undo a statement line: ' . ($data['reason'] ?? 'no reason given'), $userId);
+                DB::table('companies')->where('id', $companyId)->update(['books_closed_until' => null]);
+            }
+            if ($statementLine->status !== 'reconciled') {
+                $statementLine->status = 'imported';
+                $statementLine->journal_line_id = null;
+                $statementLine->note = null;
+                $statementLine->save();
+            }
+            // A reconciled line is released by the reversal itself, under the acknowledgement (150 allows nothing else).
+            $reversal = $reverse ? $this->posting->reverse($entryId, $postedOn, $userId, false, $ack) : null;
+            if ($closedUntil !== null) {
+                DB::table('companies')->where('id', $companyId)->update(['books_closed_until' => $closedUntil]);
+                $this->audit->record($companyId, 'period_relocked', 'company', $companyId, ['books_closed_until' => null],
+                    ['books_closed_until' => $closedUntil], 'After undoing a statement line', $userId);
+            }
+            $this->audit->record($companyId, 'statement_line_reopened', 'bank_transaction', $statementLine->getKey(), $before,
+                ['status' => 'imported', 'reversal' => $reversal?->number, ...($ack !== null && $ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])],
+                $data['reason'] ?? null, userId: $userId);
         });
 
         return $this->show($statementLine);

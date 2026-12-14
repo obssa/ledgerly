@@ -152,6 +152,9 @@ across the page and the reason it was voided, so a copy kept on file is never ta
 The goods come back into stock at the cost they left with, and the entry is reversed. A note whose goods are already
 invoiced cannot be voided: void or credit the invoice first.
 
+A note dated in a closed period can be voided by an owner or admin. A pop-up asks you to confirm first, and the
+reversal is dated the first open day, so the closed period's figures stay as reported.
+
 ## Invoice the order
 
 1. Open the confirmed order. The panel **Delivered?** lists each line with what is left to invoice. A line that left on

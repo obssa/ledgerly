@@ -146,7 +146,7 @@ final class BankDepositTest extends TestCase
         $keeper = $this->createUser('Book Keeper', 'keeper@example.test');
         $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $keeper->getKey(), 'role' => 'bookkeeper']);
         $this->as($keeper)->getJson("/api/v1/bank-deposits/{$new}", $this->h)->assertOk()->assertJsonPath('edit_warnings.0.kind', 'closed_period')
-            ->assertJsonPath('edit_warnings.0.can_proceed', false);
+            ->assertJsonPath('edit_warnings.0.can_proceed', false)->assertJsonPath('edit_warnings.0.reopens', true);
         $this->as($keeper)->postJson("/api/v1/bank-deposits/{$new}/void", ['reason' => 'Wrong bank', 'acknowledge' => ['closed_period']], $this->h)
             ->assertUnprocessable()->assertJsonPath('type', 'PeriodLocked');
         $this->as($this->ownerUser)->postJson("/api/v1/bank-deposits/{$new}/void", ['reason' => 'Wrong bank'], $this->h)
