@@ -6,6 +6,8 @@ namespace App\Domain\Banking;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\Models\Transfer;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\Exceptions\StaleDocument;
@@ -13,6 +15,7 @@ use App\Domain\Ledger\ExchangeRates;
 use App\Domain\Ledger\JournalDraft;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Tenancy\Models\Company;
@@ -34,10 +37,15 @@ use Illuminate\Validation\ValidationException;
  *          version under the same number, with the reason.
  *   void:  its entries are reversed on the transfer's date, for everyone to see.
  *
- * Making and editing build their entries with the same code (plan()), so both refuse the same things. A transfer
- * matched to a bank statement line or in a completed reconciliation is neither edited nor voided. Closed books are
+ * Making and editing build their entries with the same code (plan()), so both refuse the same things. Closed books are
  * reopened for an edit or a void by an admin only, and closed again; both steps are audited. Every id from the request
  * is loaded through a company-scoped model (CLAUDE.md rule 4).
+ *
+ * What an edit or a void touches that the person confirms first (150, EditGuard): an entry ticked in a completed bank
+ * reconciliation, a statement line matched to it, a line dated inside its account's reconciled days, closed books.
+ * Without `acknowledge` naming each kind the answer is NeedsConfirmation (409) and nothing is changed; with it the change
+ * goes ahead on record: an edit carries each tick and match to the corrected entry when the bank's side is what it was
+ * (same account, same amount, still inside the statement), and releases it otherwise; a void releases them.
  */
 final class Transfers
 {
@@ -47,6 +55,7 @@ final class Transfers
         private readonly BankingPostingBuilder $builder,
         private readonly AuditLogger $audit,
         private readonly ExchangeRates $rates,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -67,9 +76,8 @@ final class Transfers
     }
 
     /**
-     * Why a transfer cannot be edited or voided now, in words for the screen; null when it can. The statement's reasons
-     * are the ones PostingService gives (matched to a statement line, in a completed reconciliation, an account
-     * reconciled through its date): the edit and the void pass through it again.
+     * Why a transfer cannot be edited or voided now, in words for the screen; null when it can. One the bank's statement
+     * agrees with (matched, reconciled) is changed after a warning the person confirms (150): not a refusal, so not here.
      */
     public function blockedReason(Transfer $transfer): ?string
     {
@@ -79,33 +87,29 @@ final class Transfers
         if ($transfer->status !== 'posted') {
             return "This is an earlier version of transfer {$transfer->label()}: open the transfer as it stands.";
         }
-        foreach ($this->entryIds($transfer) as $entryId) {
-            if (($why = $this->posting->statementBlock($entryId)) !== null) {
-                return $why;
-            }
-        }
 
         return null;
     }
 
-    /** Whether the books are closed over this transfer's date for this member (only an admin reopens them), in words; else null. */
-    public function closedReason(Transfer $transfer, ?Membership $membership): ?string
+    /**
+     * What an edit or a void of the transfer would ask the person to confirm first, for its page (EditGuard::preview):
+     * each fact once, over its entry or its two entries.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function editWarnings(Transfer $transfer, ?Membership $membership): array
     {
-        $closedUntil = $this->current->get()->books_closed_until?->format('Y-m-d');
-
-        return $closedUntil !== null && (string) $transfer->transfer_date <= $closedUntil && ! $membership?->can('periods.reopen')
-            ? "Books are closed until {$closedUntil}. Only an admin can change transfer {$transfer->label()}."
-            : null;
+        return $transfer->status !== 'posted' ? [] : $this->guard->preview($this->entries($transfer), $membership);
     }
 
     /**
      * Makes a transfer, or (with $replaces and $reason) edits one. $version is the version the editor read: another
-     * version standing by now is a stale edit.
+     * version standing by now is a stale edit. $acknowledge: the kinds of warning the person confirmed (150).
      *
      * @param array{date: string, from_account_id: string, to_account_id: string, amount: string, amount_received?: ?string,
      *              fx_rate?: ?string, fx_rate_to?: ?string, fee?: ?string, memo?: ?string} $data
      */
-    public function save(array $data, string $userId, ?Membership $membership, ?Transfer $replaces = null, ?string $reason = null, ?int $version = null): Transfer
+    public function save(array $data, string $userId, ?Membership $membership, ?Transfer $replaces = null, ?string $reason = null, ?int $version = null, array $acknowledge = []): Transfer
     {
         $company = $this->current->get();
         if ($replaces !== null) {
@@ -122,7 +126,18 @@ final class Transfers
         [$reopen, $closedUntil] = $replaces === null ? [false, null]
             : $this->closedBooks([(string) $replaces->transfer_date, $data['date']], $membership, "transfer {$replaces->label()}");
 
-        $transferId = DB::transaction(function () use ($data, $userId, $company, $plan, $replaces, $reason, $version, $reopen, $closedUntil) {
+        // What the edit touches that the person confirms first (150), of the entries as they stand and the date they would
+        // be given; asked once more inside, when the accounts of the corrected entries are known.
+        $warnings = [];
+        if ($replaces !== null) {
+            $warnings = $this->guard->warnings($this->entries($replaces), ['date' => $data['date']]);
+            if ($reopen) {
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+            }
+            $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "edit transfer {$replaces->label()}");
+        }
+
+        $transferId = DB::transaction(function () use ($data, $userId, $company, $plan, $replaces, $reason, $version, $reopen, $closedUntil, $warnings, $membership, $acknowledge) {
             $before = null;
             if ($replaces !== null) {
                 $replaces = Transfer::query()->lockForUpdate()->findOrFail($replaces->getKey());
@@ -140,12 +155,23 @@ final class Transfers
             // An edit: each corrected entry takes the place of the old version's entry, under its entry number; that one
             // is kept, replaced, and the old version of the transfer with it.
             $replacements = [];
+            $ack = null;
             if ($replaces === null) {
                 $entries = array_map(fn (JournalDraft $draft) => $this->posting->post($draft, $userId), $drafts);
             } else {
                 $old = $plan['two'] ? [(string) $replaces->out_entry_id, (string) $replaces->journal_entry_id] : [(string) $replaces->journal_entry_id];
+                // The corrected entries are known now: the same question with their accounts, decided with what was asked
+                // before. Not confirmed: NeedsConfirmation, and the transaction undoes all of the above.
+                $asked = [$warnings];
                 foreach ($drafts as $i => $draft) {
-                    $replacements[] = $this->posting->replace($old[$i], $draft, $userId);
+                    $asked[] = $this->guard->warnings([JournalEntry::query()->with('lines')->findOrFail($old[$i])], [
+                        'date' => $draft->date->format('Y-m-d'),
+                        'account_ids' => array_values(array_unique(array_map(fn ($line) => $line->accountId, $draft->lines()))),
+                    ]);
+                }
+                $ack = $this->guard->decide(EditGuard::together(...$asked), $membership, $acknowledge, $userId, $reason, "edit transfer {$label}");
+                foreach ($drafts as $i => $draft) {
+                    $replacements[] = $this->posting->replace($old[$i], $draft, $userId, $ack);
                 }
                 $entries = array_map(fn ($replacement) => $replacement->entry, $replacements);
                 DB::table('transfers')->where(['company_id' => $company->getKey(), 'id' => $replaces->getKey()])->update(['status' => 'replaced']);
@@ -183,7 +209,8 @@ final class Transfers
                     $this->audit->record($company->getKey(), 'transfer_edited', 'transfer', $transferId,
                         $i === 0 ? $before : ['number' => $label, ...$leg],
                         [...($i === 0 ? [...$after, 'version_saved' => $replaces->version] : ['number' => $label]), ...$leg,
-                            'journal_entry' => $replacement->entry->number, ...$replacement->ids()],
+                            'journal_entry' => $replacement->entry->number, ...$replacement->ids(),
+                            ...($i === 0 && $ack !== null && $ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])],
                         $reason, $userId);
                 }
             }
@@ -195,26 +222,38 @@ final class Transfers
         return Transfer::query()->findOrFail($transferId);
     }
 
-    /** Voids a posted transfer: its entries are reversed on its own date, where everyone sees them. */
-    public function void(Transfer $transfer, string $reason, string $userId, ?Membership $membership): Transfer
+    /**
+     * Voids a posted transfer: its entries are reversed on its own date, where everyone sees them.
+     *
+     * @param  list<string>  $acknowledge  the kinds of warning the person confirmed (150)
+     */
+    public function void(Transfer $transfer, string $reason, string $userId, ?Membership $membership, array $acknowledge = []): Transfer
     {
         $this->assertStands($transfer, null);
         [$reopen, $closedUntil] = $this->closedBooks([(string) $transfer->transfer_date], $membership, "transfer {$transfer->label()}");
 
-        DB::transaction(function () use ($transfer, $reason, $userId, $reopen, $closedUntil) {
+        DB::transaction(function () use ($transfer, $reason, $userId, $membership, $acknowledge, $reopen, $closedUntil) {
             $transfer = Transfer::query()->lockForUpdate()->findOrFail($transfer->getKey());
             $this->assertStands($transfer, null);
+            // Every refusal is behind us: what the void touches, confirmed or asked (150). The reversals are dated the
+            // transfer's own day, so the reconciled days are asked of that day.
+            $warnings = $this->guard->warnings($this->entries($transfer), ['reversed_on' => (string) $transfer->transfer_date]);
+            if ($reopen) {
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+            }
+            $ack = $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "void transfer {$transfer->label()}");
             $this->reopen($reopen, $closedUntil, "To void transfer {$transfer->label()}: {$reason}", $userId);
             $on = new DateTimeImmutable((string) $transfer->transfer_date);
             $reversals = [];
             foreach ($this->entryIds($transfer) as $entryId) {
-                $reversals[] = $this->posting->reverse($entryId, $on, $userId)->number;
+                $reversals[] = $this->posting->reverse($entryId, $on, $userId, false, $ack)->number;
             }
             DB::table('transfers')->where(['company_id' => $transfer->company_id, 'id' => $transfer->getKey()])
                 ->update(['status' => 'voided', 'voided_at' => now(), 'voided_by' => $userId, 'void_reason' => $reason]);
             $this->audit->record((string) $transfer->company_id, 'transfer_voided', 'transfer', $transfer->getKey(),
                 ['status' => 'posted', 'number' => $transfer->label(), 'amount' => (string) $transfer->amount, 'currency' => trim((string) $transfer->currency)],
-                ['status' => 'voided', 'reversal_entry' => $reversals[0], 'reversal_entries' => $reversals], $reason, $userId);
+                ['status' => 'voided', 'reversal_entry' => $reversals[0], 'reversal_entries' => $reversals,
+                    ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])], $reason, $userId);
             $this->relock($reopen, $closedUntil, "After voiding transfer {$transfer->label()}", $userId);
         });
 
@@ -256,6 +295,12 @@ final class Transfers
     public function entryIds(Transfer $transfer): array
     {
         return array_values(array_filter([$transfer->out_entry_id === null ? null : (string) $transfer->out_entry_id, (string) $transfer->journal_entry_id]));
+    }
+
+    /** The transfer's entries as they stand, with their lines (company-scoped). @return list<JournalEntry> */
+    private function entries(Transfer $transfer): array
+    {
+        return JournalEntry::query()->with('lines')->whereIn('id', $this->entryIds($transfer))->get()->all();
     }
 
     /** Refuses what is not the standing transfer the editor read: a stale edit (409), a voided one, one held by the statement. */

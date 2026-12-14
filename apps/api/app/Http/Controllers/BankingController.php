@@ -20,6 +20,8 @@ use Illuminate\Support\Str;
  */
 final class BankingController extends Controller
 {
+    use Concerns\ConfirmsEdits;
+
     public function __construct(private readonly CurrentCompany $current, private readonly Transfers $transfers)
     {
     }
@@ -106,7 +108,8 @@ final class BankingController extends Controller
         $replaces = $this->find($transfer);
         $data = $request->validate([...$this->transfers->rules(),
             'reason' => ['required', 'string', 'min:3', 'max:500'], 'lock_version' => ['required', 'integer', 'min:1']]);
-        $edited = $this->transfers->save($data, $request->user()->getKey(), $this->current->membership(), $replaces, trim($data['reason']), (int) $data['lock_version']);
+        $edited = $this->transfers->save($data, $request->user()->getKey(), $this->current->membership(), $replaces, trim($data['reason']), (int) $data['lock_version'],
+            $this->acknowledged($request));
 
         return response()->json($this->present($edited));
     }
@@ -118,7 +121,8 @@ final class BankingController extends Controller
         $found = $this->find($transfer);
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 
-        return response()->json($this->present($this->transfers->void($found, trim($data['reason']), $request->user()->getKey(), $this->current->membership())));
+        return response()->json($this->present($this->transfers->void($found, trim($data['reason']), $request->user()->getKey(), $this->current->membership(),
+            $this->acknowledged($request))));
     }
 
     /** One of the company's transfers, loaded through the company-scoped model after the permission check (CLAUDE.md rules 2 and 4). */
@@ -157,7 +161,9 @@ final class BankingController extends Controller
         $replacedBy = $chain->firstWhere('replaces_id', $t->getKey());
         $standing = $chain->last();
         $m = $this->current->membership();
-        $blocked = $this->transfers->blockedReason($t) ?? $this->transfers->closedReason($t, $m);
+        // Closed books, a reconciliation and a statement match are not refusals (150): edit_warnings says them, and a
+        // member who may not go ahead (closed books, not an owner or admin) is told who can in the pop-up.
+        $blocked = $this->transfers->blockedReason($t);
         $fromCurrency = trim((string) $t->currency);
         $toCurrency = trim((string) $t->received_currency);
 
@@ -184,6 +190,8 @@ final class BankingController extends Controller
                 'by' => $chainUsers[$v->created_by] ?? null, 'reason' => $v->edit_reason])->values(),
             // Why it cannot be edited or voided now, in words; null when it can.
             'correct_blocked' => $blocked,
+            // 150: what an edit or a void asks the person to confirm first (reconciled, matched, closed books).
+            'edit_warnings' => $this->transfers->editWarnings($t, $m),
             'can' => ['correct' => $blocked === null && (bool) $m?->can('transactions.edit'), 'void' => $blocked === null && (bool) $m?->can('transactions.edit')],
         ];
     }

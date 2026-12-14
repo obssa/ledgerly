@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { settleProblem, settledIn } from "@/lib/payments";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { paymentBody } from "@/lib/payments";
 import { batchBody } from "@/lib/batchPayments";
 import { getSession } from "@/lib/session";
@@ -64,7 +65,7 @@ export async function editPaymentMade(_: FormState | undefined, form: FormData):
   try {
     const body = paymentBody(form, "bill");
     delete body.items;   // amounts owed by journal are applied on the payment's page
-    await ledgerly.updatePaymentMade(id, { ...body, reason: text(form, "reason") ?? "", ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
+    await ledgerly.updatePaymentMade(id, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot edit a recorded payment. Ask your admin." };
     return refusal(error);
@@ -98,7 +99,7 @@ export async function payBills(_: FormState | undefined, form: FormData): Promis
 export async function reversePaymentMade(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    await ledgerly.reversePaymentMade(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "" }, ctx);
+    await ledgerly.reversePaymentMade(text(form, "id") ?? "", { date: text(form, "date") ?? "", reason: text(form, "reason") ?? "", ...acknowledgeOf(form) }, ctx);
   } catch (error) {
     return refusal(error);
   }

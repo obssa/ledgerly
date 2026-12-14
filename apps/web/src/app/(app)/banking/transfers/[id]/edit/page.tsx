@@ -2,13 +2,20 @@ import { notFound, redirect } from "next/navigation";
 import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
 import { getBankAccounts, getCurrencies, getTransfer } from "@/lib/data";
+import { parseAcknowledged } from "@/lib/editWarnings";
 import { TransferMoney } from "../../../BankingForms";
 
 export const metadata = { title: "Edit transfer" };
 
-/** An edit of a posted transfer: it keeps its number and shows the new figures; the version before stays in its History. */
-export default async function EditTransferPage({ params }: PageProps<"/banking/transfers/[id]/edit">) {
+/**
+ * An edit of a posted transfer: it keeps its number and shows the new figures; the version before stays in its History.
+ * One the bank statement agrees with, or dated in closed books, is edited after the pop-up on its page is confirmed:
+ * what was confirmed arrives here as `?ack=` and is sent with the save.
+ */
+export default async function EditTransferPage({ params, searchParams }: PageProps<"/banking/transfers/[id]/edit">) {
   const { id } = await params;
+  const { ack } = await searchParams;
+  const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
   const [transfer, { data }, currencies] = await Promise.all([getTransfer(id), getBankAccounts(), getCurrencies()]);
   if (!transfer) notFound();
   if (!transfer.can.correct) redirect(`/banking/transfers/${encodeURIComponent(id)}`);
@@ -26,7 +33,7 @@ export default async function EditTransferPage({ params }: PageProps<"/banking/t
           Change the date, the accounts, the amounts, the rate, the fee or the memo, say why, and save. The transfer keeps its number.
           {transfer.entries.length > 1 && " A transfer between two foreign currencies stays between two foreign currencies."}
         </p>
-        <TransferMoney accounts={money} base={currencies.base_currency} editing={transfer} />
+        <TransferMoney accounts={money} base={currencies.base_currency} editing={transfer} acknowledged={acknowledged} />
       </Card>
     </>
   );

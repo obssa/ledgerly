@@ -69,10 +69,10 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
             {canAllocate && <AllocateLeft id={payment.id} left={payment.unallocated} documents={invoices} />}
             {canRefund && payment.contact && <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />}
             {/* 147: edited in place with a reason, or why it cannot be as it is. */}
-            <FixPayment href={`/payments/${encodeURIComponent(payment.id)}/edit`} noun="payment" canCorrect={Boolean(payment.can.correct)} blocked={payment.correct_blocked}
+            <FixPayment href={`/payments/${encodeURIComponent(payment.id)}/edit`} noun="payment" canCorrect={Boolean(payment.can.correct)} blocked={payment.correct_blocked} warnings={payment.edit_warnings}
               changes="Change the date, the account it was received into, the method, the reference, the amount, or the invoices it settles." />
             {payment.can.reverse && payment.method === "cheque" && <BounceCheque id={payment.id} received={payment.payment_date} />}
-            {payment.can.reverse && <ReversePayment id={payment.id} />}
+            {payment.can.reverse && <ReversePayment id={payment.id} warnings={payment.edit_warnings} />}
           </aside>
         )}
       </div>

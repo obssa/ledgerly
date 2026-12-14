@@ -46,9 +46,9 @@ export default async function RefundPage({ params }: PageProps<"/refunds/[id]">)
         {refund.status === "posted" && (
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
             {/* 147: edited in place with a reason, or why it cannot be as it is. */}
-            <FixPayment href={`/refunds/${encodeURIComponent(refund.id)}/edit`} noun="refund" canCorrect={Boolean(refund.can.correct)} blocked={refund.correct_blocked}
+            <FixPayment href={`/refunds/${encodeURIComponent(refund.id)}/edit`} noun="refund" canCorrect={Boolean(refund.can.correct)} blocked={refund.correct_blocked} warnings={refund.edit_warnings}
               changes="Change the date, the account, the method, the reference or the amount." />
-            {refund.can.reverse && <ReverseRefund id={refund.id} />}
+            {refund.can.reverse && <ReverseRefund id={refund.id} warnings={refund.edit_warnings} />}
           </aside>
         )}
       </div>

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
+import { acknowledgeOf } from "@/lib/editWarnings";
 import { getSession } from "@/lib/session";
 import { draftStep } from "@/lib/draftStep";
 import { postedHref, savedDraftHref } from "@/lib/transactionDrafts";
@@ -47,7 +48,7 @@ export async function saveDeposit(_: FormState | undefined, form: FormData): Pro
     ...(text(form, "slip_number") ? { slip_number: text(form, "slip_number") } : {}),
     ...(amount(text(form, "cash_back_amount")) ? { cash_back_amount: amount(text(form, "cash_back_amount")), cash_back_account_id: text(form, "cash_back_account_id") ?? null } : {}),
     ...(text(form, "cash_back_memo") ? { cash_back_memo: text(form, "cash_back_memo") } : {}),
-    ...(id ? { reason: text(form, "reason") ?? "" } : {}),
+    ...(id ? { reason: text(form, "reason") ?? "", ...acknowledgeOf(form) } : {}),
   };
   let saved: { id: string; number: number } | null = null;
   let to: string | null = null;
@@ -70,7 +71,7 @@ export async function saveDeposit(_: FormState | undefined, form: FormData): Pro
 export async function voidDeposit(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    await ledgerly.voidDeposit(text(form, "id") ?? "", text(form, "reason") ?? "", ctx);
+    await ledgerly.voidDeposit(text(form, "id") ?? "", text(form, "reason") ?? "", ctx, acknowledgeOf(form));
   } catch (error) {
     return refusal(error);
   }

@@ -2,6 +2,8 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
+import { AcknowledgedFields } from "@/components/ConfirmEdit";
+import type { AckKind } from "@/lib/editWarnings";
 import { DateInput } from "@/components/DateInput";
 import { LineText } from "@/components/LineText";
 import { Dt } from "@/components/Dt";
@@ -31,8 +33,10 @@ const LINE_ACCOUNT_CHOICES = Object.keys(NEW_ACCOUNT_CHOICES) as NewAccountChoic
  * banked (ticked), other money banked with them (a line each), cash kept back, and the total. The same form edits a
  * deposit, with the reason; the API keeps the deposit as it was.
  */
-export function DepositForm({ options, deposit, saved, draft }: {
+export function DepositForm({ options, deposit, saved, draft, acknowledged = [] }: {
   options: BankDepositOptions; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
+  /** What the person confirmed in the pop-up on the deposit's page before coming to edit it (sent with the save). */
+  acknowledged?: AckKind[];
 }) {
   const [state, action, pending] = useActionState(saveDeposit, undefined);
   const base = options.base_currency;
@@ -151,6 +155,7 @@ export function DepositForm({ options, deposit, saved, draft }: {
       {saved && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">Deposit {saved} is saved and posted. This is a new one.</p>}
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {deposit && <input type="hidden" name="id" value={deposit.id} />}
+      {deposit && <AcknowledgedFields kinds={acknowledged} />}
       {draft && <>
         <input type="hidden" name="draft_id" value={draft.id} />
         <input type="hidden" name="draft_version" value={draft.lock_version} />

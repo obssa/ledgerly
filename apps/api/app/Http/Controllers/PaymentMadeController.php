@@ -33,6 +33,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PaymentMadeController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly CurrentCompany $current, private readonly WithholdingAdvice $advice)
@@ -65,7 +66,7 @@ final class PaymentMadeController extends Controller
     {
         $membership = $this->current->membership();
         $edit = app(EditPostedPayment::class);
-        // Why it cannot be edited in place (matched to a bank statement line, in a filed return and so on); null when it can, and for a reversed one.
+        // Why it cannot be edited in place (on a deposit, in a filed return and so on); null when it can, and for a reversed one.
         $blocked = $paymentMade->status === 'posted' ? $edit->blockedReason($paymentMade) : null;
 
         return response()->json([
@@ -76,6 +77,9 @@ final class PaymentMadeController extends Controller
             // What the tax withheld is on: the price before VAT of what was paid, as goods and services (the certificate's base).
             'withholding_base' => app(\App\Domain\Purchases\WithholdingBase::class)->ofPayments($this->current->id(), [$paymentMade->getKey()])[$paymentMade->getKey()] ?? null,
             'correct_blocked' => $blocked,
+            // 150: what an edit or a reversal asks the person to confirm first (reconciled, matched to a bank statement
+            // line, closed books). These are not refusals: can.correct stays true, and the screen asks.
+            'edit_warnings' => $paymentMade->status === 'posted' ? $this->editWarnings($paymentMade->journal_entry_id) : [],
             // What it is as read here: sent back with an edit, so one made from a page no longer true is refused.
             'lock_version' => $edit->lockVersion($paymentMade),
             'can' => ['reverse' => (bool) $membership?->can('payments.reverse'), 'allocate' => (bool) $membership?->can('payments.pay'),
@@ -187,7 +191,8 @@ final class PaymentMadeController extends Controller
         }
         $data = $this->validated($request, editing: true);
 
-        return $this->present($edit->handle($paymentMade, $data, $data['reason'], $request->user()->getKey(), $this->current->membership()));
+        return $this->present($edit->handle($paymentMade, $data, $data['reason'], $request->user()->getKey(), $this->current->membership(),
+            $this->acknowledged($request)));
     }
 
     /**
@@ -251,7 +256,8 @@ final class PaymentMadeController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:500'],
         ]);
 
-        return response()->json($reverse->handle($paymentMade, $data['date'], $data['reason'], $request->user()->getKey()));
+        return response()->json($reverse->handle($paymentMade, $data['date'], $data['reason'], $request->user()->getKey(), false,
+            $this->current->membership(), $this->acknowledged($request)));
     }
 
     /** Warnings that do not block: a cash payment above the country's limit. @return list<array{type: string, message: string}> */

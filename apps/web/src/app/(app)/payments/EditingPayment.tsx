@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import Link from "@/components/Link";
 import { Card } from "@/components/ui";
+import { ConfirmLink } from "@/components/ConfirmEdit";
+import type { EditWarning } from "@/lib/editWarnings";
 
 /**
  * The head of a payment or refund form that edits a posted one in place (147): what the edit does, and the reason for
@@ -35,16 +36,18 @@ function Option({ title, children, action }: { title: string; children: ReactNod
 
 /**
  * "Fix a mistake" on a posted payment or refund, as on an invoice, a bill or an expense: edit it in place (it keeps its
- * entry number; the version before stays in its History). When the API says it cannot be edited as it is (matched to a
- * bank statement line, on a bank deposit, reconciled and so on), its reason is shown instead of the button.
+ * entry number; the version before stays in its History). One the bank statement agrees with (reconciled, or matched to
+ * a statement line) or dated in closed books is edited too: Edit opens a pop-up first (`warnings`), and goes on only
+ * when it is confirmed. When the API says it cannot be edited as it is (on a bank deposit, in a filed return and so on),
+ * its reason is shown instead of the button.
  */
-export function FixPayment({ href, noun, canCorrect, blocked, changes }: { href: string; noun: "payment" | "refund"; canCorrect: boolean; blocked?: string | null; changes: string }) {
+export function FixPayment({ href, noun, canCorrect, blocked, changes, warnings }: { href: string; noun: "payment" | "refund"; canCorrect: boolean; blocked?: string | null; changes: string; warnings?: EditWarning[] }) {
   return (
     <Card label="Fix a mistake">
       <h2 className="text-[17px] font-bold">Fix a mistake</h2>
       <ul className="mt-2.5 grid gap-2">
         {canCorrect ? (
-          <Option title={`Edit this ${noun}`} action={<Link href={href} className="btn btn-primary">Edit</Link>}>
+          <Option title={`Edit this ${noun}`} action={<ConfirmLink href={href} warnings={warnings} className="btn btn-primary">Edit</ConfirmLink>}>
             {changes} Say why, and save. The {noun} keeps its number and shows the new figures; the version before stays in its History.
           </Option>
         ) : blocked ? (

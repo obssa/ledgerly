@@ -11,6 +11,8 @@ import { createBankAccount, saveBankAccount, transferMoney } from "./actions";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
+import { AcknowledgedFields } from "@/components/ConfirmEdit";
+import type { AckKind } from "@/lib/editWarnings";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -139,7 +141,11 @@ export function ArchiveBankAccount({ account }: { account: BankAccount }) {
  * Save draft keeps it to finish later (E2); a draft opens here again (`draft`) with what was saved. With `editing`, a
  * posted transfer is edited (148): the form opens as the transfer stands, asks why, and saves it under its number.
  */
-export function TransferMoney({ accounts, base, draft, editing }: { accounts: BankAccount[]; base: string; draft?: TransactionDraftDetail | null; editing?: TransferDetail | null }) {
+export function TransferMoney({ accounts, base, draft, editing, acknowledged = [] }: {
+  accounts: BankAccount[]; base: string; draft?: TransactionDraftDetail | null; editing?: TransferDetail | null;
+  /** What the person confirmed in the pop-up on the transfer's page before coming to edit it (sent with the save). */
+  acknowledged?: AckKind[];
+}) {
   const [state, action, pending] = useActionState(transferMoney, undefined);
   const today = todayIn();
   const bad = (n: string) => Boolean(state?.fields?.[n]);
@@ -162,6 +168,7 @@ export function TransferMoney({ accounts, base, draft, editing }: { accounts: Ba
       {editing && <>
         <input type="hidden" name="transfer_id" value={editing.id} />
         <input type="hidden" name="lock_version" value={editing.lock_version} />
+        <AcknowledgedFields kinds={acknowledged} />
       </>}
       {draft && <>
         <input type="hidden" name="draft_id" value={draft.id} />
