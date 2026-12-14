@@ -23,6 +23,7 @@ use Illuminate\Validation\Rule;
  */
 final class RefundController extends Controller
 {
+    use Concerns\ConfirmsEdits;
     use Concerns\FiltersByDate;
 
     public function __construct(private readonly CurrentCompany $current)
@@ -53,12 +54,15 @@ final class RefundController extends Controller
     {
         $membership = $this->current->membership();
         $edit = app(EditPostedPayment::class);
-        // Why it cannot be edited in place (matched to a bank statement line, reconciled and so on); null when it can, and for a reversed one.
+        // Why it cannot be edited in place (its account was made inactive since); null when it can, and for a reversed one.
         $blocked = $refund->status === 'posted' ? $edit->blockedReason($refund) : null;
 
         return response()->json([
             ...$refund->load(['contact:id,name', 'allocations.document:id,number,type,total,amount_due,status'])->toArray(),
             'correct_blocked' => $blocked,
+            // 150: what an edit or a reversal asks the person to confirm first (reconciled, matched to a bank statement
+            // line, closed books). These are not refusals: can.correct stays true, and the screen asks.
+            'edit_warnings' => $refund->status === 'posted' ? $this->editWarnings($refund->journal_entry_id) : [],
             // The most an edit may make it: what is left of the credit or the payment it gives back, with its own amount.
             'refundable' => $this->refundable($refund),
             // What it is as read here: sent back with an edit, so one made from a page no longer true is refused.
@@ -93,7 +97,8 @@ final class RefundController extends Controller
         }
         $data = $this->validated($request, editing: true);
 
-        return $this->present($edit->handle($refund, $data, $data['reason'], $request->user()->getKey(), $this->current->membership()));
+        return $this->present($edit->handle($refund, $data, $data['reason'], $request->user()->getKey(), $this->current->membership(),
+            $this->acknowledged($request)));
     }
 
     /** Who recorded the refund and when, and everything since. */
@@ -131,7 +136,8 @@ final class RefundController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:500'],
         ]);
 
-        return response()->json($reverse->handle($refund, $data['date'], $data['reason'], $request->user()->getKey()));
+        return response()->json($reverse->handle($refund, $data['date'], $data['reason'], $request->user()->getKey(), false,
+            $this->current->membership(), $this->acknowledged($request)));
     }
 
     /** @return array<string, mixed> */

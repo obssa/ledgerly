@@ -140,13 +140,18 @@ final class BankDepositTest extends TestCase
         $this->assertSame('500.00', json_decode($audit->before, true)['total']);
         $this->assertSame('300.00', json_decode($audit->after, true)['total']);
 
-        // The books are closed through November: a bookkeeper cannot void it; an owner can, and the books close again.
+        // The books are closed through November: a bookkeeper cannot void it; an owner can once it is confirmed (150), and
+        // the books close again.
         $this->owner()->table('companies')->where('id', $this->c['company'])->update(['books_closed_until' => '2026-11-30']);
         $keeper = $this->createUser('Book Keeper', 'keeper@example.test');
         $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $keeper->getKey(), 'role' => 'bookkeeper']);
-        $this->as($keeper)->postJson("/api/v1/bank-deposits/{$new}/void", ['reason' => 'Wrong bank'], $this->h)
+        $this->as($keeper)->getJson("/api/v1/bank-deposits/{$new}", $this->h)->assertOk()->assertJsonPath('edit_warnings.0.kind', 'closed_period')
+            ->assertJsonPath('edit_warnings.0.can_proceed', false);
+        $this->as($keeper)->postJson("/api/v1/bank-deposits/{$new}/void", ['reason' => 'Wrong bank', 'acknowledge' => ['closed_period']], $this->h)
             ->assertUnprocessable()->assertJsonPath('type', 'PeriodLocked');
         $this->as($this->ownerUser)->postJson("/api/v1/bank-deposits/{$new}/void", ['reason' => 'Wrong bank'], $this->h)
+            ->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')->assertJsonPath('warnings.0.closed_until', '2026-11-30');
+        $this->as($this->ownerUser)->postJson("/api/v1/bank-deposits/{$new}/void", ['reason' => 'Wrong bank', 'acknowledge' => ['closed_period']], $this->h)
             ->assertOk()->assertJsonPath('status', 'voided')->assertJsonPath('voided.reason', 'Wrong bank')->assertJsonPath('can.void', false);
         $this->assertSame('2026-11-30', substr((string) $this->owner()->table('companies')->where('id', $this->c['company'])->value('books_closed_until'), 0, 10));
         $this->assertSame($bankBefore, $this->balance($this->c['bank']));

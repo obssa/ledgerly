@@ -6,10 +6,13 @@ namespace App\Domain\Banking;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\Models\BankDeposit;
+use App\Domain\Ledger\Acknowledged;
+use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Sales\Models\Contact;
@@ -34,6 +37,12 @@ use Illuminate\Validation\ValidationException;
  *
  * In the company's own currency. Closed books are reopened for an edit or a void by an admin only, and closed again; both
  * steps are audited. Every id from the request is loaded through a company-scoped model (CLAUDE.md rule 4).
+ *
+ * What an edit or a void touches that the person confirms first (150, EditGuard): the entry ticked in a completed bank
+ * reconciliation, a statement line matched to it, a line dated inside its account's reconciled days, closed books.
+ * Without `acknowledge` naming each kind the answer is NeedsConfirmation (409) and nothing is changed; with it the change
+ * goes ahead on record: an edit carries the tick and the match to the corrected entry when the bank's side is what it was
+ * (same account, same amount, still inside the statement), and releases them otherwise; a void releases them.
  */
 final class BankDeposits
 {
@@ -45,6 +54,7 @@ final class BankDeposits
         private readonly PostingService $posting,
         private readonly BankingPostingBuilder $builder,
         private readonly AuditLogger $audit,
+        private readonly EditGuard $guard,
     ) {
     }
 
@@ -86,12 +96,24 @@ final class BankDeposits
     }
 
     /**
-     * Makes a deposit, or (with $replaces and $reason) edits one.
+     * What an edit or a void of the deposit would ask the person to confirm first, for its page (EditGuard::preview).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function editWarnings(BankDeposit $deposit, ?Membership $membership): array
+    {
+        $entry = $deposit->status !== 'posted' ? null : JournalEntry::query()->with('lines')->find($deposit->journal_entry_id);
+
+        return $entry === null ? [] : $this->guard->preview([$entry], $membership);
+    }
+
+    /**
+     * Makes a deposit, or (with $replaces and $reason) edits one. $acknowledge: the kinds of warning the person confirmed (150).
      *
      * @param array{date: string, bank_account_id: string, memo?: ?string, slip_number?: ?string, payments?: list<string>,
      *              lines?: list<array<string, mixed>>, cash_back_account_id?: ?string, cash_back_amount?: ?string, cash_back_memo?: ?string} $data
      */
-    public function save(array $data, string $userId, ?Membership $membership, ?BankDeposit $replaces = null, ?string $reason = null): BankDeposit
+    public function save(array $data, string $userId, ?Membership $membership, ?BankDeposit $replaces = null, ?string $reason = null, array $acknowledge = []): BankDeposit
     {
         $company = $this->current->get();
         $base = $company->base_currency;
@@ -127,7 +149,19 @@ final class BankDeposits
         // Closed books: an edit dated in them, or of a deposit dated in them, is for an admin, who reopens them for it.
         [$reopen, $closedUntil] = $replaces === null ? [false, null] : $this->closedBooks([(string) $replaces->deposit_date, $data['date']], $membership, "deposit {$replaces->number}");
 
-        $depositId = DB::transaction(function () use ($data, $userId, $company, $base, $bank, $lines, $cashBack, $cashBackAccount, $banked, $replaces, $reason, $reopen, $closedUntil) {
+        // What the edit touches that the person confirms first (150), of the entry as it stands and the date it would be
+        // given; asked once more inside, when the accounts of the corrected entry are known.
+        $warnings = [];
+        if ($replaces !== null) {
+            $standing = JournalEntry::query()->with('lines')->find($replaces->journal_entry_id);
+            $warnings = $standing === null ? [] : $this->guard->warnings([$standing], ['date' => $data['date']]);
+            if ($reopen) {
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+            }
+            $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "edit deposit {$replaces->number}");
+        }
+
+        $depositId = DB::transaction(function () use ($data, $userId, $company, $base, $bank, $lines, $cashBack, $cashBackAccount, $banked, $replaces, $reason, $reopen, $closedUntil, $warnings, $membership, $acknowledge) {
             $before = null;
             if ($replaces !== null) {
                 $replaces = BankDeposit::query()->with('lines')->lockForUpdate()->findOrFail($replaces->getKey());
@@ -150,7 +184,17 @@ final class BankDeposits
             );
             // An edit: the corrected entry takes the place of the old version's entry, under its entry number; that one
             // is kept, replaced, and the old version of the deposit with it.
-            $replacement = $replaces === null ? null : $this->posting->replace((string) $replaces->journal_entry_id, $draft, $userId);
+            // The corrected entry is known now: the same question with its accounts, decided with what was asked before.
+            // Not confirmed: NeedsConfirmation, and the transaction undoes all of the above.
+            $ack = null;
+            if ($replaces !== null) {
+                $old = JournalEntry::query()->with('lines')->findOrFail($replaces->journal_entry_id);
+                $ack = $this->guard->decide(EditGuard::together($warnings, $this->guard->warnings([$old], [
+                    'date' => $draft->date->format('Y-m-d'),
+                    'account_ids' => array_values(array_unique(array_map(fn ($line) => $line->accountId, $draft->lines()))),
+                ])), $membership, $acknowledge, $userId, $reason, "edit deposit {$replaces->number}");
+            }
+            $replacement = $replaces === null ? null : $this->posting->replace((string) $replaces->journal_entry_id, $draft, $userId, $ack);
             if ($replaces !== null) {
                 DB::table('bank_deposits')->where('id', $replaces->getKey())->update(['status' => 'replaced']);
             }
@@ -179,7 +223,8 @@ final class BankDeposits
 
             $after = $this->snapshot(BankDeposit::query()->with('lines')->findOrFail($depositId));
             $this->audit->record($company->getKey(), $replaces === null ? 'deposit_made' : 'deposit_edited', 'bank_deposit', $depositId,
-                $before, [...$after, 'journal_entry' => $entry->number, ...($replacement?->ids() ?? [])], $reason, $userId);
+                $before, [...$after, 'journal_entry' => $entry->number, ...($replacement?->ids() ?? []),
+                    ...($ack !== null && $ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])], $reason, $userId);
             $this->relock($reopen, $closedUntil, $replaces === null ? null : "After editing deposit {$replaces->number}", $userId);
 
             return $depositId;
@@ -188,25 +233,37 @@ final class BankDeposits
         return BankDeposit::query()->with('lines')->findOrFail($depositId);
     }
 
-    /** Voids a posted deposit: its entry is reversed on its own date, and its payments wait to be deposited again. */
-    public function void(BankDeposit $deposit, string $reason, string $userId, ?Membership $membership): BankDeposit
+    /**
+     * Voids a posted deposit: its entry is reversed on its own date, and its payments wait to be deposited again.
+     *
+     * @param  list<string>  $acknowledge  the kinds of warning the person confirmed (150)
+     */
+    public function void(BankDeposit $deposit, string $reason, string $userId, ?Membership $membership, array $acknowledge = []): BankDeposit
     {
         if (($blocked = $this->blockedReason($deposit)) !== null) {
             throw new LedgerException($blocked);
         }
         [$reopen, $closedUntil] = $this->closedBooks([(string) $deposit->deposit_date], $membership, "deposit {$deposit->number}");
 
-        DB::transaction(function () use ($deposit, $reason, $userId, $reopen, $closedUntil) {
+        DB::transaction(function () use ($deposit, $reason, $userId, $membership, $acknowledge, $reopen, $closedUntil) {
             $deposit = BankDeposit::query()->with('lines')->lockForUpdate()->findOrFail($deposit->getKey());
             if (($blocked = $this->blockedReason($deposit)) !== null) {
                 throw new LedgerException($blocked);
             }
+            // Every refusal is behind us: what the void touches, confirmed or asked (150). The reversal is dated the
+            // deposit's own day, so the reconciled days are asked of that day.
+            $entry = JournalEntry::query()->with('lines')->find($deposit->journal_entry_id);
+            $warnings = $entry === null ? [] : $this->guard->warnings([$entry], ['reversed_on' => (string) $deposit->deposit_date]);
+            if ($reopen) {
+                $warnings = EditGuard::together($warnings, [['kind' => Acknowledged::CLOSED_PERIOD, 'closed_until' => $closedUntil]]);
+            }
+            $ack = $this->guard->decide($warnings, $membership, $acknowledge, $userId, $reason, "void deposit {$deposit->number}");
             $this->reopen($reopen, $closedUntil, "To void deposit {$deposit->number}: {$reason}", $userId);
-            $reversal = $this->posting->reverse($deposit->journal_entry_id, new DateTimeImmutable((string) $deposit->deposit_date), $userId);
+            $reversal = $this->posting->reverse($deposit->journal_entry_id, new DateTimeImmutable((string) $deposit->deposit_date), $userId, false, $ack);
             DB::table('bank_deposits')->where('id', $deposit->getKey())->update(['status' => 'voided', 'voided_at' => now(), 'voided_by' => $userId, 'void_reason' => $reason]);
             $this->audit->record($deposit->company_id, 'deposit_voided', 'bank_deposit', $deposit->getKey(),
                 ['status' => 'posted', 'number' => $deposit->number, 'total' => (string) $deposit->total],
-                ['status' => 'voided', 'reversal_entry' => $reversal->number], $reason, $userId);
+                ['status' => 'voided', 'reversal_entry' => $reversal->number, ...($ack->kinds !== [] ? ['acknowledged' => $ack->kinds] : [])], $reason, $userId);
             $this->relock($reopen, $closedUntil, "After voiding deposit {$deposit->number}", $userId);
         });
 

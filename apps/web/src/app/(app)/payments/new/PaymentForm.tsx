@@ -18,6 +18,7 @@ import { AccountOptions } from "@/components/AccountOptions";
 import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
 import type { TransactionDraftDetail } from "@/lib/api";
 import { formDataOf } from "@/lib/formData";
+import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import { groupAmount } from "@/lib/amountFormat";
 import { field, rows } from "@/lib/transactionDrafts";
 import { typedById, typedList, type TypedById } from "@/lib/allocations";
@@ -82,6 +83,8 @@ export function PaymentForm({ options, draft, editing }: { options: ReceiveOptio
   const [problem, setProblem] = useState<string | null>(null);
   // Submitted by hand: the fields keep what was typed when a save is refused, and an empty Settle column is caught first.
   // Save draft keeps it as it stands, finished or not.
+  // The save may be asked to be confirmed first: the same data is then sent again with what was confirmed.
+  const confirm = useConfirmResubmit(state, (data) => startTransition(() => action(data)));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const by = (e.nativeEvent as unknown as SubmitEvent).submitter;
@@ -93,6 +96,7 @@ export function PaymentForm({ options, draft, editing }: { options: ReceiveOptio
       return;
     }
     const data = formDataOf(e.currentTarget, by);
+    confirm.sent(data);
     startTransition(() => action(data));
   };
   const bad = (name: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === name || k.startsWith(`${name}.`)));
@@ -108,12 +112,15 @@ export function PaymentForm({ options, draft, editing }: { options: ReceiveOptio
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {/* A posted payment that is reconciled, matched or in closed books: asked on Save if the server still asks. */}
+      <ConfirmOnSave confirm={confirm} />
       {(problem ?? state?.error) && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem ?? state?.error}</p>}
       <input type="hidden" name="contact_id" value={options.customer.id} />
       <input type="hidden" name="currency" value={currency} />
       {editing && <>
         <input type="hidden" name="id" value={editing.id} />
         <input type="hidden" name="lock_version" value={editing.lockVersion} />
+        <AcknowledgedFields kinds={editing.acknowledged ?? []} />
       </>}
       {draft && !editing && <>
         <input type="hidden" name="draft_id" value={draft.id} />

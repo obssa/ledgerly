@@ -388,6 +388,8 @@ export interface TransferDetail extends Omit<TransferRow, "status"> {
   standing: { id: string; version: number } | null;
   versions: { id: string; version: number; status: string; at: string | null; by: string | null; reason: string | null }[];
   correct_blocked: string | null;
+  /** What an edit, a void or a reversal asks the person to confirm first (reconciled, matched, closed books); not refusals. */
+  edit_warnings?: EditWarning[];
   can: { correct: boolean; void: boolean };
 }
 
@@ -462,6 +464,8 @@ export interface BankDepositDetail {
   replaced_by: { id: string; version: number } | null;
   versions: { id: string; version: number; status: string; at: string; by: string | null; reason: string | null }[];
   blocked: string | null;
+  /** What an edit, a void or a reversal asks the person to confirm first (reconciled, matched, closed books); not refusals. */
+  edit_warnings?: EditWarning[];
   can: { edit: boolean; void: boolean };
 }
 
@@ -1648,6 +1652,8 @@ export interface PaymentReceived {
   /** 147: why a posted one cannot be edited in place as it is (null when it can), and what it is as read: sent back with an edit. */
   correct_blocked?: string | null;
   lock_version?: string;
+  /** What an edit, a void or a reversal asks the person to confirm first (reconciled, matched, closed books); not refusals. */
+  edit_warnings?: EditWarning[];
   /** 141: what it is applied to (invoices or bills, amounts owed by journal), each un-applied on its own. */
   applications?: Application[];
   allocations_count?: number;
@@ -2581,7 +2587,7 @@ export const ledgerly = {
     api<PaymentReceived>(`payments-made/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   payBills: (body: Record<string, unknown>, ctx: RequestOptions) =>
     api<PaymentReceived & { warnings: { type: string; message: string }[] }>("payments-made", { ...ctx, method: "POST", body }),
-  reversePaymentMade: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
+  reversePaymentMade: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-made/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   withholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`payments-made/withholding/${encodeURIComponent(supplierId)}`, ctx),
   apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
@@ -2600,7 +2606,7 @@ export const ledgerly = {
     api<PaymentReceived>(`refunds/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   recordRefund: (side: "customer" | "supplier", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<PaymentReceived>(`refunds/${side}`, { ...ctx, method: "POST", body }),
-  reverseRefund: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
+  reverseRefund: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`refunds/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   paymentsReceived: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: PaymentReceived[] } & ListCursor>("payments-received", { ...ctx, query }),
   paymentReceived: (id: string, ctx: RequestOptions) =>
@@ -2614,9 +2620,9 @@ export const ledgerly = {
     api<{ counted: string; book_balance: string; difference: string; entry: number | null }>(`bank-accounts/${encodeURIComponent(accountId)}/cash-counts`, { ...ctx, method: "POST", body }),
   cheques: (accountId: string, direction: "out" | "in", ctx: RequestOptions) =>
     api<ChequeRegister>(`bank-accounts/${encodeURIComponent(accountId)}/cheques`, { ...ctx, query: { direction } }),
-  bounceCheque: (id: string, body: { date: string; fee?: string; reason?: string }, ctx: RequestOptions) =>
+  bounceCheque: (id: string, body: { date: string; fee?: string; reason?: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/bounce`, { ...ctx, method: "POST", body }),
-  reversePayment: (id: string, body: { date: string; reason: string }, ctx: RequestOptions) =>
+  reversePayment: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   transactionReport: (q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string } & Dims, ctx: RequestOptions) =>
     api<TransactionReportData>("reports/transactions", { ...ctx, query: q }),
@@ -2766,8 +2772,8 @@ export const ledgerly = {
   transfer: (id: string, ctx: RequestOptions) => api<TransferDetail>(`banking/transfers/${encodeURIComponent(id)}`, ctx),
   updateTransfer: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<TransferDetail>(`banking/transfers/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
-  voidTransfer: (id: string, reason: string, ctx: RequestOptions) =>
-    api<TransferDetail>(`banking/transfers/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
+  voidTransfer: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
+    api<TransferDetail>(`banking/transfers/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   statementLines: (id: string, status: string, ctx: RequestOptions) =>
     api<StatementLines>(`bank-accounts/${encodeURIComponent(id)}/statement-lines`, { ...ctx, query: { status } }),
   reconciliations: (accountId: string, ctx: RequestOptions) => api<Reconciliations>(`bank-accounts/${encodeURIComponent(accountId)}/reconciliations`, ctx),
@@ -2806,8 +2812,8 @@ export const ledgerly = {
   makeDeposit: (body: Record<string, unknown>, ctx: RequestOptions) => api<BankDepositDetail>("bank-deposits", { ...ctx, method: "POST", body }),
   editDeposit: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
-  voidDeposit: (id: string, reason: string, ctx: RequestOptions) =>
-    api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason } }),
+  voidDeposit: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
+    api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
   /** 138 (E2): drafts of journals, deposits, payments, refunds and transfers; of one kind when given. */
   transactionDrafts: (kind: DraftKind | undefined, ctx: RequestOptions) =>
     api<{ data: TransactionDraft[] }>("transaction-drafts", { ...ctx, query: kind ? { kind } : {} }),

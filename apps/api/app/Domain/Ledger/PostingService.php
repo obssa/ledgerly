@@ -351,7 +351,10 @@ final class PostingService
      * reconciled period is asked of that day only (reverse() asks nothing of the entry's own day), while the entry's
      * ticks, its matches and the books closed over its own date are asked as for an edit.
      *
-     * @param  array{date?: ?string, account_ids?: list<string>, reversed_on?: ?string}|null  $proposed  the date (Y-m-d) and the accounts of the entry as it would be saved; or the day its reversal is dated
+     * A later event ($proposed['later_event'], a cheque that bounced) reversed on a day after the entry leaves the
+     * entry's ticks and matches standing (reverse()): only the reconciled period of the day it is dated is asked.
+     *
+     * @param  array{date?: ?string, account_ids?: list<string>, reversed_on?: ?string, later_event?: bool}|null  $proposed  the date (Y-m-d) and the accounts of the entry as it would be saved; or the day its reversal is dated
      * @return list<array<string, mixed>>
      */
     public function editWarnings(JournalEntry $entry, ?array $proposed = null): array
@@ -364,6 +367,11 @@ final class PostingService
         $date = substr((string) $entry->entry_date, 0, 10);
         $lineIds = $entry->lines->pluck('id')->all();
         $warnings = [];
+        // A later event dated after the entry leaves its ticks and matches as they are: nothing of them to ask.
+        $standing = (bool) ($proposed['later_event'] ?? false) && isset($proposed['reversed_on']) && (string) $proposed['reversed_on'] > $date;
+        if ($standing) {
+            $lineIds = [];
+        }
 
         // The same two questions assertNotOnStatement asks, answered with what the person needs to see.
         $ticks = DB::table('reconciliation_lines as rl')

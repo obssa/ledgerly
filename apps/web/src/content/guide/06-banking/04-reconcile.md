@@ -135,9 +135,9 @@ reconciliation. That protects the figures you have agreed with the bank.
 
 > [!WARNING]
 > Once reconciled, nothing new can be posted to that account dated on or before the statement date. An expense, a
-> cash sale, an invoice, a bill or a manual journal already there can still be edited, voided or reversed: Evenbooks
-> asks first, in a box that says **This transaction is reconciled**, and records the change against the
-> reconciliation. To correct a payment, a deposit or a transfer in that period, undo the reconciliation first.
+> cash sale, an invoice, a bill, a manual journal, a payment, a refund, a deposit or a transfer already there can still
+> be edited, voided or reversed: Evenbooks asks first, in a box that says **This transaction is reconciled**, and
+> records the change against the reconciliation.
 
 ## Undo a reconciliation
 
