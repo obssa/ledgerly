@@ -92,6 +92,41 @@ final class YearEndTest extends TestCase
         $this->getJson('/api/v1/reports/profit-and-loss?from=2025-01-01&to=2025-12-31', $this->h)->assertJsonPath('totals.net_profit.current', '6000.00');
     }
 
+    public function test_a_confirmed_change_inside_the_closed_year_closes_it_again_for_the_new_profit(): void
+    {
+        $year = $this->year('2025-01-01');
+        $this->postJson("/api/v1/fiscal-years/{$year['id']}/close", [], $this->h)->assertCreated()->assertJsonPath('net_profit', '6500.00');
+        $closing = fn () => $this->owner()->table('journal_entries')->where(['company_id' => $this->company, 'source_type' => 'closing', 'status' => 'posted'])->get(['id', 'number']);
+        $first = $closing()->sole()->id;
+        $rent = (string) $this->owner()->table('journal_entries')->where(['company_id' => $this->company, 'memo' => 'Rent for the year', 'status' => 'posted'])->value('id');
+        $edit = fn (string $amount, array $more = []) => ['date' => '2025-06-30', 'memo' => 'Rent for the year', 'reason' => 'The lease says 3,000', ...$more,
+            'lines' => [['account_id' => $this->a['rent'], 'debit' => $amount], ['account_id' => $this->a['bank'], 'credit' => $amount]]];
+
+        // 150: asked first (the books are closed), then saved; the year is closed again for a profit of 7,000.00.
+        $this->putJson("/api/v1/journal-entries/{$rent}", $edit('3000'), $this->h)->assertStatus(409)->assertJsonPath('warnings.0.kind', 'closed_period');
+        $this->assertSame($first, $closing()->sole()->id);
+        $this->putJson("/api/v1/journal-entries/{$rent}", $edit('3000', ['acknowledge' => ['closed_period']]), $this->h)->assertOk();
+        $now = $closing()->sole();
+        $this->assertNotSame($first, $now->id);
+        $this->assertSame('reversed', $this->owner()->table('journal_entries')->where('id', $first)->value('status'));
+        $tb = collect($this->getJson('/api/v1/reports/trial-balance?as_of=2025-12-31', $this->h)->assertOk()->json('data'))->keyBy('account_id');
+        $this->assertSame('7000.00', $tb[$this->a['retained']]['credit']);
+        $this->assertArrayNotHasKey($this->a['sales'], $tb->all());
+        $this->assertArrayNotHasKey($this->a['rent'], $tb->all());
+        $this->getJson('/api/v1/reports/profit-and-loss?from=2025-01-01&to=2025-12-31', $this->h)->assertJsonPath('totals.net_profit.current', '7000.00');
+        $this->getJson('/api/v1/reports/balance-sheet?as_of=2025-12-31', $this->h)->assertOk()->assertJsonPath('equation.balanced', true);
+        $this->assertSame(['closed', '2025-12-31'], [$this->year('2025-01-01')['status'], $this->getJson('/api/v1/company', $this->h)->json('books_closed_until')]);
+        $restated = $this->owner()->table('audit_log')->where(['subject_id' => $year['id'], 'action' => 'year_end_restated'])->sole();
+        $this->assertSame(['6500.00', '7000.00'], [json_decode((string) $restated->before, true)['net_profit'], json_decode((string) $restated->after, true)['net_profit']]);
+
+        // A change that leaves income and expenses as they were (the memo only) keeps the closing entry as it is.
+        $edited = (string) $this->owner()->table('journal_entries')->where(['company_id' => $this->company, 'memo' => 'Rent for the year', 'status' => 'posted'])->value('id');
+        $this->putJson("/api/v1/journal-entries/{$edited}", [...$edit('3000', ['acknowledge' => ['closed_period']]), 'memo' => 'Rent for 2025'], $this->h)->assertOk();
+        $this->assertSame($now->id, $closing()->sole()->id);
+        $this->assertSame(1, $this->owner()->table('audit_log')->where(['subject_id' => $year['id'], 'action' => 'year_end_restated'])->count());
+        $this->assertSame([], $this->owner()->select('select * from ledger_verify(?)', [$this->company]));
+    }
+
     public function test_what_the_close_refuses_and_who_may_do_it(): void
     {
         $next = $this->year('2025-01-01');

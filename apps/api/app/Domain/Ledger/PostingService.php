@@ -215,6 +215,10 @@ final class PostingService
             if ($ack !== null && ! $afterwards) {
                 $this->carryOrRelease($entry, null, $ack);
             }
+            // A closed fiscal year's closing entry follows what changed in it (its own reversal excepted: YearEnd does that).
+            if ($entry->source_type !== 'closing') {
+                $this->restateClosedYears((string) $entry->company_id, [(string) $entry->entry_date, $date->format('Y-m-d')], $userId);
+            }
 
             return $posted;
         });
@@ -278,6 +282,7 @@ final class PostingService
             if ($ack !== null) {
                 $this->carryOrRelease($entry, $written['id'], $ack);
             }
+            $this->restateClosedYears((string) $entry->company_id, [$on->format('Y-m-d'), (string) $written['date']], $userId);
 
             DB::table('outbox_events')->insert([
                 'company_id' => $draft->companyId,
@@ -415,6 +420,23 @@ final class PostingService
         }
 
         return $warnings;
+    }
+
+    /**
+     * 150: a change written into a closed fiscal year (an owner or admin, the books opened for it) leaves that year's
+     * closing entry closing what was there before; YearEnd::restate() closes the year again for what is there now.
+     * One read decides whether any closed year holds one of the days at all.
+     *
+     * @param  list<string>  $dates
+     */
+    private function restateClosedYears(string $companyId, array $dates, ?string $userId): void
+    {
+        $days = array_map(fn ($d) => substr($d, 0, 10), $dates);
+        $closed = DB::table('fiscal_years')->where(['company_id' => $companyId, 'status' => 'closed'])
+            ->where('starts_on', '<=', max($days))->where('ends_on', '>=', min($days))->exists();
+        if ($closed) {
+            app(YearEnd::class)->restate($companyId, $days, $userId);
+        }
     }
 
     /** The acknowledgement on record (150), before anything it allows: the database opens its rules only for this row. */
