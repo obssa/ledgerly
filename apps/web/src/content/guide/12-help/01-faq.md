@@ -87,7 +87,9 @@ of tax**. Drafts and out-of-scope documents are never on a return.
 ### I found a mistake in a month I already filed. What do I do?
 
 A filed return is locked: Evenbooks will not post anything to the VAT accounts with a date inside that month. Correct
-the mistake with a document or entry dated after the period; it then appears on a later return.
+the mistake with a document or entry dated after the period; it then appears on a later return. A mistake that does not
+touch the VAT (a description, a customer's address, the account an amount went to) can still be fixed by editing the
+document itself: the edit is saved as long as its VAT stays as filed.
 
 ### How is withholding tax worked out?
 

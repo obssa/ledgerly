@@ -155,7 +155,7 @@ Two things still stop an edit. The **Fix a mistake** panel or the message says w
 
 | Why | What to do |
 | --- | --- |
-| The VAT return for its period is filed, and the expense has VAT on it | It stays as filed. Correct the difference in a later period. |
+| The VAT return for its period is filed, and the edit changes the expense's VAT or moves it out of that month | The VAT stays as filed. Correct the difference in a later period. An edit that leaves the VAT exactly as it was (the receipt number, the description, the category, another day in the same month) is saved. |
 | Its fiscal year is closed and the audit is signed off | Correct it in the next year. |
 
 ### Void an expense

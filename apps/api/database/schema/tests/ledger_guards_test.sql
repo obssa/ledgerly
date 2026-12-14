@@ -10562,6 +10562,135 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T194 a reconciled or matched entry changes only under an acknowledgement of the same transaction; ticks and matches are carried or released on record; the reconciliation itself never changes';
 END $$;
 
+-- T197: an edit inside a filed tax return's period (154). A line on VAT payable dated in a filed period is refused, as
+-- 039 refuses it, except the lines of an edit's mirror and successor; those are taken when the transaction commits
+-- only if the return's VAT is as it was. Changed, moved out of the period, a mirror with no successor, a second
+-- successor and a reversal are refused. Company A, a VAT return for August 2027 filed after four sales in it
+-- (a till of its own, a40 sales, a22 VAT payable). One transaction, rolled back.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  ar  constant uuid := '00000000-0000-0000-0000-000000197a01';   -- the till the sales are paid into
+  sal constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vat constant uuid := '00000000-0000-0000-0000-000000000a22';
+  e1  constant uuid := '00000000-0000-0000-0000-000000197e01';   -- edited, the VAT as it was
+  e2  constant uuid := '00000000-0000-0000-0000-000000197e02';   -- edited to more VAT
+  e3  constant uuid := '00000000-0000-0000-0000-000000197e03';   -- edited to a day after the period
+  e4  constant uuid := '00000000-0000-0000-0000-000000197e04';   -- reversed
+  m   constant uuid := '00000000-0000-0000-0000-000000197e11';   -- a mirror
+  s   constant uuid := '00000000-0000-0000-0000-000000197e21';   -- a successor
+  x   constant uuid := '00000000-0000-0000-0000-000000197e0f';   -- every entry that must be refused
+BEGIN
+  INSERT INTO accounts (id, company_id, code, name, type) VALUES (ar, a, '1197', 'T197 till', 'asset');
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 91971, '2027-08-05', 'ETB', 'test'), (e2, a, 91972, '2027-08-06', 'ETB', 'test'),
+    (e3, a, 91973, '2027-08-07', 'ETB', 'test'), (e4, a, 91974, '2027-08-08', 'ETB', 'test');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn)
+    SELECT a, e, n, acct, d, c, d - c FROM unnest(ARRAY[e1, e2, e3, e4]) AS e,
+      (VALUES (1, ar, 1150, 0), (2, sal, 0, 1000), (3, vat, 0, 150)) AS l(n, acct, d, c);
+  INSERT INTO tax_returns (company_id, kind, period_start, period_end, filed_on, output_tax, input_tax, net, figures, filed_by) VALUES
+    (a, 'vat', '2027-08-01', '2027-08-31', '2027-09-10', 600, 0, 600, '{"boxes": []}', '00000000-0000-0000-0000-0000000000f1');
+
+  -- a: a plain entry with VAT in the filed period is refused, as before 154.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 91979, '2027-08-20', 'ETB', 'test');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, x, 1, ar, 115, 0, 115), (a, x, 2, sal, 0, 100, -100), (a, x, 3, vat, 0, 15, -15);
+    RAISE EXCEPTION 'FAIL T197a: an entry posted VAT into a filed period';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%is filed%' THEN RAISE EXCEPTION 'FAIL T197a: refused for another reason: %', SQLERRM; END IF;
+  END;
+
+  -- b: e2 edited to 2,000 and VAT of 300: written, and refused when the transaction commits.
+  BEGIN
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e2;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m, a, 91972, '2027-08-06', 'ETB', 'reversal', e2, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, m, 1, ar, 0, 1150, -1150), (a, m, 2, sal, 1000, 0, 1000), (a, m, 3, vat, 150, 0, 150);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (s, a, 91972, '2027-08-06', 'ETB', 'test', e2);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, s, 1, ar, 2300, 0, 2300), (a, s, 2, sal, 0, 2000, -2000), (a, s, 3, vat, 0, 300, -300);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION 'FAIL T197b: an edit changed the VAT of a filed return';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%this edit changes its tax%' THEN RAISE EXCEPTION 'FAIL T197b: refused for another reason: %', SQLERRM; END IF;
+  END;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- c: e3 edited to 5 September, after the period: its VAT would leave the filed return. Refused at commit.
+  BEGIN
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e3;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m, a, 91973, '2027-08-07', 'ETB', 'reversal', e3, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, m, 1, ar, 0, 1150, -1150), (a, m, 2, sal, 1000, 0, 1000), (a, m, 3, vat, 150, 0, 150);
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (s, a, 91973, '2027-09-05', 'ETB', 'test', e3);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, s, 1, ar, 1150, 0, 1150), (a, s, 2, sal, 0, 1000, -1000), (a, s, 3, vat, 0, 150, -150);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION 'FAIL T197c: an edit moved VAT out of a filed return';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%this edit changes its tax%' THEN RAISE EXCEPTION 'FAIL T197c: refused for another reason: %', SQLERRM; END IF;
+  END;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- d: a mirror with no successor takes the VAT out of the return: refused at commit.
+  BEGIN
+    UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e3;
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m, a, 91973, '2027-08-07', 'ETB', 'reversal', e3, 'replaced');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, m, 1, ar, 0, 1150, -1150), (a, m, 2, sal, 1000, 0, 1000), (a, m, 3, vat, 150, 0, 150);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION 'FAIL T197d: an edit''s mirror took VAT out of a filed return with nothing in its place';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- e: a reversal (a void) is refused as ever.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (x, a, 91979, '2027-08-08', 'ETB', 'reversal', e4);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, x, 1, ar, 0, 1150, -1150), (a, x, 2, sal, 1000, 0, 1000), (a, x, 3, vat, 150, 0, 150);
+    RAISE EXCEPTION 'FAIL T197e: a reversal took VAT out of a filed return';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%is filed%' THEN RAISE EXCEPTION 'FAIL T197e: refused for another reason: %', SQLERRM; END IF;
+  END;
+
+  -- f: e1 edited with its VAT as it was (the income on another day of the period, the VAT in two lines): taken.
+  UPDATE journal_entries SET status = 'replaced' WHERE company_id = a AND id = e1;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id, status) VALUES (m, a, 91971, '2027-08-05', 'ETB', 'reversal', e1, 'replaced');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, m, 1, ar, 0, 1150, -1150), (a, m, 2, sal, 1000, 0, 1000), (a, m, 3, vat, 150, 0, 150);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id, memo) VALUES (s, a, 91971, '2027-08-12', 'ETB', 'test', e1, 'T197 the memo was wrong');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, s, 1, ar, 1150, 0, 1150), (a, s, 2, sal, 0, 1000, -1000), (a, s, 3, vat, 0, 100, -100), (a, s, 4, vat, 0, 50, -50);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  IF (SELECT sum(l.credit - l.debit) FROM journal_lines l JOIN journal_entries e ON e.company_id = l.company_id AND e.id = l.journal_entry_id
+       WHERE l.company_id = a AND l.account_id = vat AND e.entry_date BETWEEN '2027-08-01' AND '2027-08-31' AND e.number BETWEEN 91971 AND 91974) <> 600 THEN
+    RAISE EXCEPTION 'FAIL T197f: the filed period''s VAT is not 600 after an edit that kept it';
+  END IF;
+
+  -- g: it opened the period for that edit only: a second successor of e1 adding VAT is refused at commit.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, replaces_id) VALUES (x, a, 91979, '2027-08-12', 'ETB', 'test', e1);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+      (a, x, 1, ar, 115, 0, 115), (a, x, 2, sal, 0, 100, -100), (a, x, 3, vat, 0, 15, -15);
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION 'FAIL T197g: a second entry in the place of an edited one put VAT into a filed return';
+  EXCEPTION WHEN check_violation OR unique_violation THEN NULL; END;
+  SET CONSTRAINTS ALL DEFERRED;
+END $$;
+ROLLBACK;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM journal_entries WHERE number BETWEEN 91971 AND 91979) OR EXISTS (SELECT 1 FROM tax_returns WHERE period_start = '2027-08-01')
+     OR EXISTS (SELECT 1 FROM accounts WHERE code = '1197') THEN
+    RAISE EXCEPTION 'FAIL T197h: the test left its till, entries or return behind';
+  END IF;
+  RAISE NOTICE 'PASS T197 an edit inside a filed tax return''s period is taken only when the return''s tax is as it was; any other line there is refused as before';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN
