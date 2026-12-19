@@ -52,7 +52,49 @@ export function formStateFromError(error: unknown): FormState {
   if (error instanceof ApiError && error.status === 0) {
     return { error: "This is the demo: there is no server to sign in to." };
   }
-  return { error: "Evenbooks could not be reached. Try again in a minute." };
+  // A fault in the API: it logged the error under a reference and sends only that, never the error itself.
+  const reference = error instanceof ApiError ? referenceOf(error.body) : null;
+  if (reference) return { error: serverFault(reference), code: "ServerError" };
+  if (error instanceof ApiError && error.status === 404) {
+    return { error: "Evenbooks could not find this: it may have been removed. Reload the page and try again." };
+  }
+  // The API or the server in front of it is down for a moment (502, 503, 504), or the connection failed.
+  if (error instanceof ApiError ? UNAVAILABLE.includes(error.status) : isNetworkFailure(error)) {
+    return { error: "Evenbooks could not be reached. Try again in a minute." };
+  }
+  if (error instanceof ApiError) {
+    return { error: `Something went wrong on our side (error ${error.status}). Nothing was saved. Try again in a minute.`, code: "ServerError" };
+  }
+  // A fault in this app, before or after the API: logged here (the Node.js app log) under a reference of its own.
+  const own = newReference();
+  console.error(`[${own}] form failed:`, error);
+  return { error: serverFault(own), code: "ServerError" };
+}
+
+const UNAVAILABLE = [502, 503, 504];
+
+function serverFault(reference: string): string {
+  return `Something went wrong on our side. Nothing was saved. Try again; if it happens again, send support the reference ${reference} from Help and support.`;
+}
+
+/** The API's reference of a fault (eight capitals and digits), or null: anything else in the answer is not shown. */
+function referenceOf(body: unknown): string | null {
+  const b = (body ?? {}) as { type?: unknown; reference?: unknown };
+  return b.type === "ServerError" && typeof b.reference === "string" && /^[0-9A-F]{8}$/.test(b.reference) ? b.reference : null;
+}
+
+/** fetch() itself failed: no answer came back (refused, reset, timed out, name not found). */
+function isNetworkFailure(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const cause = (error as { cause?: { code?: unknown; message?: unknown } }).cause;
+  const said = `${error.name} ${error.message} ${String(cause?.code ?? "")} ${String(cause?.message ?? "")}`;
+  return /fetch failed|network|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket|UND_ERR|AbortError|TimeoutError/i.test(said);
+}
+
+function newReference(): string {
+  const bytes = new Uint8Array(4);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
 /** Text from a form field; empty means not given. A date field (DateInput) gives its date as stored, "YYYY-MM-DD". */
