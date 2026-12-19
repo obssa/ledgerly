@@ -68,8 +68,8 @@ final class EditPostedInvoice
     public function blockedReason(Document $invoice): ?string
     {
         $credit = $invoice->type === 'bill' ? 'a supplier credit' : 'a credit note';
-        if (! in_array($invoice->type, ['invoice', 'credit_note', 'bill', 'expense'], true) || ! $invoice->isPosted()) {
-            return "Only posted invoices, credit notes, bills and expenses are edited this way ({$invoice->number} is {$invoice->status}).";
+        if (! in_array($invoice->type, ['invoice', 'credit_note', 'bill', 'expense', 'sales_receipt'], true) || ! $invoice->isPosted()) {
+            return "Only posted invoices, credit notes, bills, expenses and cash sales are edited this way ({$invoice->number} is {$invoice->status}).";
         }
         if ($invoice->opening) {
             return "{$invoice->number} was brought in from the old books: void it and enter it again with the right amount.";
@@ -86,9 +86,22 @@ final class EditPostedInvoice
         if (($applied = \App\Domain\Receivables\Applications::journalBlock($invoice)) !== null) {
             return $applied;
         }
-        // An expense was paid on the spot: the database calls it paid once it has been saved again (006), and nothing was
-        // ever allocated to it, so its paid state is no payment in the way.
-        if ($invoice->type !== 'expense' && $invoice->status !== 'posted') {
+        // A cash sale credited: what it sold was partly returned or corrected on the credit note, which names the sale as it
+        // stood. Changed under it, the sale could end up below what was credited, or the goods returned more than sold.
+        if ($invoice->type === 'sales_receipt') {
+            $credits = Document::query()->where(['type' => 'credit_note', 'original_document_id' => $invoice->getKey()])
+                ->whereIn('status', ['posted', 'part_paid', 'paid'])->orderBy('number')->pluck('number')->all();
+            if ($credits !== []) {
+                $named = implode(', ', $credits);
+
+                return count($credits) === 1
+                    ? "Credit note {$named} was issued against {$invoice->number}: void the credit note first, or correct the sale with another credit note."
+                    : "Credit notes {$named} were issued against {$invoice->number}: void them first, or correct the sale with another credit note.";
+            }
+        }
+        // An expense or a cash sale was paid on the spot: the database called one paid once it had been saved again (006,
+        // before 149 and 155), and nothing was ever allocated to it, so its paid state is no payment in the way.
+        if (! self::paidOnTheSpot($invoice) && $invoice->status !== 'posted') {
             // A credit note has no payment against it: its credit was used on an invoice, or paid back to the customer.
             return $invoice->type === 'credit_note'
                 ? "{$invoice->number} has credit applied to an invoice or paid back: un-apply it (or reverse the refund) first, then edit it."
@@ -96,7 +109,9 @@ final class EditPostedInvoice
         }
         // Tax-authority rule: a registered e-invoice is corrected with a credit note and a new invoice.
         if (EInvoiceSubmission::query()->where('document_id', $invoice->getKey())->where('status', 'cleared')->exists()) {
-            return "{$invoice->number} is registered with the tax authority; issue a credit note and a new invoice instead.";
+            return $invoice->type === 'sales_receipt'
+                ? "{$invoice->number} is registered with the tax authority: correct it with a credit note (Issue a credit note), and record the sale again if it changed."
+                : "{$invoice->number} is registered with the tax authority; issue a credit note and a new invoice instead.";
         }
         if (EInvoiceSubmission::query()->where('document_id', $invoice->getKey())->where('status', 'submitted')->exists()) {
             return "{$invoice->number} is being registered with the tax authority right now; try again when it has an answer.";
@@ -137,8 +152,8 @@ final class EditPostedInvoice
             $original = Document::query()->findOrFail($invoice->original_document_id);
             $data = $this->creditNoteData($invoice, $original, $data);
         }
-        // A posted credit note keeps its invoice's salesperson; an invoice's may change to another active member.
-        $data['salesperson_id'] = $invoice->type === 'invoice' ? $this->calculator->salesperson($data, $invoice) : $invoice->salesperson_id;
+        // A posted credit note keeps its invoice's salesperson; an invoice's or a cash sale's may change to another active member.
+        $data['salesperson_id'] = in_array($invoice->type, ['invoice', 'sales_receipt'], true) ? $this->calculator->salesperson($data, $invoice) : $invoice->salesperson_id;
         \App\Domain\Tax\VatRegistration::assertSale($company, (string) $invoice->type, $data, $invoice->issue_date?->format('Y-m-d'));
         $calc = $this->calculator->calculate($data);
         if ($invoice->type === 'bill') {
@@ -183,8 +198,9 @@ final class EditPostedInvoice
             if (DB::table('invoice_write_offs')->where('document_id', $invoice->getKey())->whereNull('reversed_on')->exists()) {
                 throw new \App\Domain\Ledger\Exceptions\LedgerException("{$invoice->number} has a bad debt written off: reverse the write-off before editing the invoice.");
             }
-            // An expense was paid on the spot (021): nothing is due on it before or after, and no payment is allocated to it.
-            $onTheSpot = $invoice->type === 'expense';
+            // An expense or a cash sale was paid on the spot (021, 070): nothing is due on it before or after, and no payment
+            // is allocated to it.
+            $onTheSpot = self::paidOnTheSpot($invoice);
             $paid = $onTheSpot ? Money::zero($invoice->currency)
                 : Money::of($invoice->total, $invoice->currency)->minus(Money::of($invoice->amount_due, $invoice->currency));
             if (! $paid->isZero() && $calc['header']['currency'] !== $invoice->currency) {
@@ -324,6 +340,12 @@ final class EditPostedInvoice
         ];
     }
 
+    /** Paid when it was made (an expense, a cash sale): nothing is ever due on it, and no payment is allocated to it. */
+    private static function paidOnTheSpot(Document $document): bool
+    {
+        return in_array($document->type, ['expense', 'sales_receipt'], true);
+    }
+
     /** The fields compared before and after an edit, lines included. */
     private function summary(array $doc): array
     {
@@ -333,8 +355,8 @@ final class EditPostedInvoice
             fn (array $l) => array_intersect_key($l, array_flip(['line_no', 'description', 'quantity', 'unit_price', 'discount_rate', 'tax_rate_id', 'account_id', 'line_subtotal', 'line_tax'])),
             $doc['lines'] ?? [],
         );
-        // An expense: the account it was paid from, by its code and name, and how it was paid.
-        if (($doc['type'] ?? null) === 'expense') {
+        // An expense or a cash sale: the account it was paid from or received into, by its code and name, and how.
+        if (in_array($doc['type'] ?? null, ['expense', 'sales_receipt'], true)) {
             $account = \App\Domain\Ledger\Models\Account::query()->find($doc['paid_from_account_id'] ?? null, ['id', 'code', 'name']);
             $out['paid_from'] = $account === null ? null : trim("{$account->code} {$account->name}");
             $out['payment_method'] = $doc['payment_method'] ?? null;

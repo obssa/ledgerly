@@ -10,7 +10,8 @@ import { acknowledgeOf } from "@/lib/editWarnings";
 
 /*
  * Server Functions behind the cash sale screens (070). The API decides who may record one, or change and post a draft
- * (invoices.create and payments.receive), and void it (transactions.edit), and recalculates every amount.
+ * (invoices.create and payments.receive), and who may edit a posted one or void it (transactions.edit), and recalculates
+ * every amount.
  */
 
 async function context(): Promise<{ token: string; companyId: string }> {
@@ -38,14 +39,22 @@ function refusal(error: unknown): FormState {
 /**
  * Records and posts the cash sale at once (the money is already in), or keeps it as a draft (Save draft, E1). The draft
  * being changed (id, with the version it was read at) is saved, and posted too with Save and post.
+ * A posted cash sale is edited in place with a reason (intent=correct, 155): it keeps its number and shows the new
+ * figures, and the API keeps the version before in its history.
  */
 export async function createSalesReceipt(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const existing = text(form, "id");
+  const correcting = Boolean(existing) && form.get("intent") === "correct";
   const intent = form.get("intent") === "draft" ? "draft" : "post";
   let id: string;
   try {
-    const body = { ...invoiceBody(form), intent };
+    const reason = text(form, "reason");
+    if (correcting && (!reason || reason.trim().length < 3)) {
+      return { error: "Say why it is being changed: the reason is kept in the history.", fields: { reason: ["Required"] } };
+    }
+    // An edit of a posted cash sale has no draft-or-post choice: it stays posted.
+    const body = correcting ? { ...invoiceBody(form), reason, ...acknowledgeOf(form) } : { ...invoiceBody(form), intent };
     const version = Number(text(form, "lock_version"));
     id = existing
       ? (await ledgerly.updateSalesReceipt(existing, { ...body, ...(Number.isInteger(version) && version > 0 ? { lock_version: version } : {}) }, ctx)).id
@@ -53,7 +62,7 @@ export async function createSalesReceipt(_: FormState | undefined, form: FormDat
   } catch (error) {
     return refusal(error);
   }
-  redirect(`/sales-receipts/${encodeURIComponent(id)}`);
+  redirect(`/sales-receipts/${encodeURIComponent(id)}${correcting ? "?corrected=1" : ""}`);
 }
 
 /** A draft posted from its page: the entry (and any goods out) is made as recording it would have, under its number. */

@@ -1,7 +1,7 @@
 // Two things the books promise, clicked through in a real browser against the real API (CI job "edits"), in the demo
 // company's books (php artisan ledgerly:demo-setup), signed in as its owner:
 //
-//   A. An edit is not a reversal. A posted journal, invoice or bill that is edited keeps its number and shows the new
+//   A. An edit is not a reversal. A posted journal, invoice, bill or cash sale that is edited keeps its number and shows the new
 //      figures once: in its own page, the journal list, the general ledger, the statement and the bin card. Only an
 //      explicit Reverse shows a reversal.
 //   B. Payables as open items. A journal line on Accounts payable goes on one supplier's account, not applied; it shows
@@ -23,7 +23,7 @@
 //
 // The API must run with EINVOICE_FORCE_SANDBOX=false, as the workflow sets it: with the sandbox connector every invoice
 // is registered with the tax authority the moment it is posted, and a registered invoice is corrected with a credit
-// note, never edited. Without it the invoice steps (A3, A5) check that the page says so and are skipped.
+// note, never edited. Without it the invoice and cash sale steps (A3, A5, A6) check that the page says so and are skipped.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -224,12 +224,12 @@ async function postDocument(kind, fill) {
 /** The posted invoice or bill on screen, edited: one field changed, the reason given, saved. */
 async function correctDocument(kind, field, value, reason) {
   const edit = page.getByRole("link", { name: "Edit", exact: true });
-  if (!(await edit.count()) && kind === "invoice") {
-    // Registered with the tax authority (the sandbox connector registers at once), an invoice is corrected with a
-    // credit note: the page must say so where Edit would be. The edit itself cannot be tried on such an invoice.
+  if (!(await edit.count()) && (kind === "invoice" || kind === "sales-receipt")) {
+    // Registered with the tax authority (the sandbox connector registers at once), an invoice or a cash sale is
+    // corrected with a credit note: the page must say so where Edit would be. The edit itself cannot be tried on it.
     const page_ = await mainText();
-    check(/Registered with the tax authority: correct it with a credit note/.test(page_), "the posted invoice offers no Edit and does not say why");
-    throw new Skip("the invoice was registered with the tax authority as it was posted (EINVOICE_FORCE_SANDBOX is on), so it offers no Edit and says to correct it with a credit note; the edit was not exercised in these books");
+    check(/registered with the tax authority: correct it with a credit note/i.test(page_), `the posted ${kind} offers no Edit and does not say why`);
+    throw new Skip(`the ${kind} was registered with the tax authority as it was posted (EINVOICE_FORCE_SANDBOX is on), so it offers no Edit and says to correct it with a credit note; the edit was not exercised in these books`);
   }
   check(await edit.count(), `the posted ${kind} offers no Edit`);
   await edit.first().click();
@@ -508,6 +508,31 @@ try {
     check(others.length === 0, `the bin card shows more movements for invoice ${number} than its sale: ${JSON.stringify(others)}`);
     if (moves.length > 1) note(`A5: beside the sale, the bin card lists ${moves.length - 1} "Cost changed by an edit" line(s) for invoice ${number}`);
     return `invoice ${number}, 3 out of ${heads.length} columns shown`;
+  });
+
+  await step("A6", "a cash sale, edited after posting: same number, new total, still paid, History says Edited", async () => {
+    await open("/sales-receipts/new");
+    await discardKept("The cash sale form");
+    await choose("#contact_id", CUSTOMER);
+    await choose("#paid_from_account_id", BANK);
+    await $("#reference").fill(`E2E-${stamp}-A6`);
+    await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+    const price = $('input[aria-label="Unit price"]').first();
+    if ((await price.inputValue()).trim() === "") await price.fill("6500");
+    await $('input[aria-label="Quantity"]').first().fill("2");
+    await send(page.getByRole("button", { name: "Save and post" }), at(`/sales-receipts/${UUID}`));
+    check(!/Draft/.test(await textOf($("h1").first())), `the cash sale is not posted: its title reads "${await textOf($("h1").first())}"`);
+    const number = await textOf($("h1 span.num").first());
+    const before = cents(await figure("Total received"));
+    check(before > 0, `the posted cash sale's total is ${await figure("Total received")}`);
+
+    await correctDocument("sales-receipt", 'input[aria-label="Quantity"]', "3", `E2E A6 ${stamp}: three ceremonies, not two`);
+    check((await textOf($("h1 span.num").first())) === number, `after the edit the cash sale is ${await textOf($("h1 span.num").first())}, not ${number}`);
+    check(/Paid/.test(await textOf($("h1").first())), `after the edit the cash sale's title reads "${await textOf($("h1").first())}", not Paid`);
+    const after = cents(await figure("Total received"));
+    check(after * 2 === before * 3, `the edited cash sale's total is ${money(after)}; three for two of ${money(before)} is ${money(before * 3 / 2)}`);
+    check(await page.getByRole("link", { name: "Edit", exact: true }).count(), "the edited cash sale offers no Edit for a second change");
+    return `cash sale ${number}, ${money(before)} to ${money(after)}`;
   });
 
   // ----- B. Payables as open items -----
