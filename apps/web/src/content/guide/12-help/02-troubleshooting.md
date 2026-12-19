@@ -36,6 +36,8 @@ wants you to know something. Two common warnings:
 | "This company is archived and read-only." | The company was archived. You can view and export it but not change it. See [Company profile](guide:settings/company-profile#archive-the-company). |
 | "Not available in the demo. Create your own account to use this." | The demo accounts are shared by every visitor, so they cannot change a password, an authenticator app, devices or companies. Sign up for your own account. |
 | "Evenbooks could not be reached. Try again in a minute." | Your connection or the service is down for a moment. Wait and try again; your unsaved form is kept. |
+| "Something went wrong on our side. Nothing was saved. … send support the reference …" | A fault in Evenbooks, not in what you typed. Nothing was saved and your form is kept. Try again once. If it happens again, send the reference (eight letters and digits, such as 3FA9C21B) through **Help and support**: it leads the people who run Evenbooks to the exact error. |
+| "Evenbooks could not find this: it may have been removed. Reload the page and try again." | The record was removed or changed while the page was open. Reload the page. |
 
 ## Dates, periods and locks
 
