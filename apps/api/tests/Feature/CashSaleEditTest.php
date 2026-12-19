@@ -7,6 +7,8 @@ namespace Tests\Feature;
 use App\Domain\Compliance\ConnectorRegistry;
 use App\Domain\Compliance\Jobs\SubmitEInvoice;
 use App\Models\User;
+use Illuminate\Bus\UniqueLock;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\CompanyFixtures;
@@ -203,11 +205,15 @@ final class CashSaleEditTest extends TestCase
         $waiting = $this->postJson('/api/v1/sales-receipts', $this->sale(['reference' => 'TILL-0042']), $this->h)->assertCreated()->json();
         $this->assertSame('queued', $this->owner()->table('einvoice_submissions')->where('document_id', $waiting['id'])->value('status'));
         $this->getJson("/api/v1/sales-receipts/{$waiting['id']}", $this->h)->assertOk()->assertJsonPath('can.correct', true);
+        Queue::assertPushed(SubmitEInvoice::class, 1);
+        // One job per submission waits at a time (ShouldBeUnique): a job still waiting reads the figures as they are when
+        // it runs. Here the first attempt has been taken off the queue, so the edit puts the submission back on it.
+        $submission = (string) $this->owner()->table('einvoice_submissions')->where('document_id', $waiting['id'])->value('id');
+        (new UniqueLock(Cache::driver()))->release(new SubmitEInvoice($this->c['company'], $submission));
         $this->putJson("/api/v1/sales-receipts/{$waiting['id']}", $this->sale(['reference' => 'TILL-0042', 'reason' => 'One bag only'], ['quantity' => '1']), $this->h)
             ->assertOk()->assertJsonPath('total', '1150.00');
         $this->assertSame('queued', $this->owner()->table('einvoice_submissions')->where('document_id', $waiting['id'])->value('status'));
         Queue::assertPushed(SubmitEInvoice::class, 2);
-
     }
 
     public function test_a_sale_the_bank_statement_agrees_with_and_closed_books_are_confirmed_first(): void
