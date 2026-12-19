@@ -2808,7 +2808,10 @@ export const ledgerly = {
   bankPaymentFile: (q: { date?: string; account_id?: string; method: string; download?: boolean }, ctx: RequestOptions) =>
     api<BankPaymentFile>("payments-made/bank-file", { ...ctx, query: { method: q.method, ...(q.date ? { date: q.date } : {}), ...(q.account_id ? { account_id: q.account_id } : {}),
       ...(q.download ? { download: "1" } : {}) } }),
-  bankAccounts: (ctx: RequestOptions) => api<{ data: BankAccount[]; next_codes?: Record<string, string | null>; can: { manage: boolean; transfer: boolean; deposit: boolean } }>("bank-accounts", ctx),
+  bankAccounts: (ctx: RequestOptions) => api<{ data: BankAccount[]; next_codes?: Record<string, string | null>;
+    /** Every currency an account may be kept in; one not on yet is turned on as the account opens (can.turn_on_currencies). */
+    currency_codes?: string[];
+    can: { manage: boolean; transfer: boolean; deposit: boolean; turn_on_currencies?: boolean } }>("bank-accounts", ctx),
   bankAccount: (id: string, ctx: RequestOptions) => api<BankAccount>(`bank-accounts/${encodeURIComponent(id)}`, ctx),
   createBankAccount: (body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>("bank-accounts", { ...ctx, method: "POST", body }),
   updateBankAccount: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<BankAccount>(`bank-accounts/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),

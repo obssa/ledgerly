@@ -15,6 +15,7 @@ import type { NamedAccount } from "@/lib/accountTree";
 import type { OpeningStockChoices } from "@/lib/openingStock";
 import { OpeningStock } from "@/components/OpeningStock";
 import { AccountOptions } from "@/components/AccountOptions";
+import { afterCurrencyChange, currencyChoices, currencyNote, mainAccountsFor, movedNote } from "@/lib/bankAccountForm";
 
 /** The value of the "+ Add new" choice at the top of a customer, supplier, product/service or account list. */
 export const ADD_NEW = "__add_new__";
@@ -365,8 +366,9 @@ const BANK_KINDS = { bank: "Bank account", mobile_money: "Mobile-money wallet", 
 /**
  * A new bank, wallet or cash account, the "+ Add new" in a list of accounts money is paid from or into (a deposit, a
  * payment, an expense, a cash sale, a refund, a lease or tax payment): its name, kind and details, its currency, and,
- * when it sits under another (a savings account under the current account), that account; it then takes that account's
- * currency and the code beside it. Banking's own form, in a dialog: the same API call, permission and audit record.
+ * when it sits under another (a savings account under the current account) of the same currency, that account, whose
+ * code it takes the place beside. Any currency: one not on yet is turned on as it opens, by an owner or admin
+ * (lib/bankAccountForm). Banking's own form, in a dialog: the same API call, permission and audit record.
  *
  * `currency` is the one it starts in (a payment's); `lockCurrency` keeps it there, for a list that takes no other.
  */
@@ -388,12 +390,19 @@ export function AddBankAccount({ banks: given, currency: first, lockCurrency = f
   const [currency, setCurrency] = useState(first ?? "");
   const chosenCurrency = currency || base || "";
   const banks = places?.banks ?? given ?? [];
-  const held = (b: BankAccountOption) => b.currency ?? base;
-  // Main accounts of the kind, in the currency it must be kept in (when it is fixed).
-  const parents = banks.filter((b) => b.kind === kind && (!lockCurrency || !chosenCurrency || held(b) === chosenCurrency));
+  const [moved, setMoved] = useState<BankAccountOption | null>(null);
+  // Main accounts of the kind, in the chosen currency: a sub-account keeps its main account's (129).
+  const parents = base ? mainAccountsFor(banks, kind, chosenCurrency, base) : [];
   const parent = parents.find((b) => b.id === parentId);
   const code = parent ? places?.banks.find((b) => b.id === parent.id)?.next_sub_code : places?.nextCodes[kind];
-  const currencies = base ? [base, ...(places?.currencies ?? [])] : [];
+  const choices = base ? currencyChoices(base, places?.currencies ?? [], places?.allCurrencies ?? []) : null;
+  const note = base ? currencyNote(chosenCurrency, base, choices?.on ?? [], places?.canTurnOn ?? false) : null;
+  const changeCurrency = (next: string) => {
+    const after = afterCurrencyChange(parent, next, base ?? next);
+    setCurrency(next);
+    setParentId(after.parentId);
+    setMoved(after.moved);
+  };
   return (
     <QuickDialog title="New bank, wallet or cash account" intro="Added to Banking and cash and chosen here." submit="Save account" pending={pending} state={state} onClose={onClose}
       more={<Link href="/banking?tab=new" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">Banking and cash ↗</Link>}
@@ -407,7 +416,7 @@ export function AddBankAccount({ banks: given, currency: first, lockCurrency = f
       <div>
         <label className="field-label" htmlFor={`${id}-kind`}>Kind</label>
         <select className={`field ${state?.fields?.kind ? "!border-bad" : ""}`} id={`${id}-kind`} name="kind" value={kind} required
-          onChange={(e) => { setKind(e.target.value as keyof typeof BANK_KINDS); setParentId(""); }}>
+          onChange={(e) => { setKind(e.target.value as keyof typeof BANK_KINDS); setParentId(""); setMoved(null); }}>
           {Object.entries(BANK_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
@@ -415,33 +424,39 @@ export function AddBankAccount({ banks: given, currency: first, lockCurrency = f
       {kind === "bank" && <Text id={`${id}-number`} name="account_number" label="Account number" state={state} maxLength={40} inputMode="numeric" />}
       {kind === "mobile_money" && <Text id={`${id}-provider`} name="provider" label="Wallet provider" state={state} maxLength={40} placeholder="telebirr" />}
       {kind === "mobile_money" && <Text id={`${id}-wallet`} name="wallet_number" label="Wallet number" state={state} maxLength={30} type="tel" />}
+      {choices && (
+        <div>
+          <label className="field-label" htmlFor={`${id}-currency`}>Currency</label>
+          {lockCurrency ? (
+            <>
+              <input type="hidden" name="currency" value={chosenCurrency} />
+              <input className="field" id={`${id}-currency`} value={chosenCurrency} readOnly />
+            </>
+          ) : (
+            <select className={`field ${state?.fields?.currency || note?.refused ? "!border-bad" : ""}`} id={`${id}-currency`} name="currency" value={chosenCurrency}
+              onChange={(e) => changeCurrency(e.target.value)}>
+              <option value={choices.base}>{choices.base} (the company&apos;s currency)</option>
+              {choices.on.length > 0 && <optgroup label="In use">{choices.on.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>}
+              {choices.others.length > 0 && (
+                <optgroup label={places?.canTurnOn ? "Turn on and use" : "Not turned on yet"}>{choices.others.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+              )}
+            </select>
+          )}
+          {state?.fields?.currency ? <p className="mt-1 text-[12px] text-bad">{state.fields.currency[0]}</p>
+            : note ? <p className={`mt-1 text-[12px] ${note.refused ? "font-semibold text-bad" : "text-muted"}`}>{note.text}</p> : null}
+        </div>
+      )}
       <div>
         <label className="field-label" htmlFor={`${id}-parent`}>Sub-account of</label>
         <select className={`field ${state?.fields?.parent_id ? "!border-bad" : ""}`} id={`${id}-parent`} name="parent_id" value={parentId}
-          onChange={(e) => setParentId(e.target.value)}>
-          <option value="">None (an account of its own)</option>
+          onChange={(e) => { setParentId(e.target.value); setMoved(null); }}>
+          <option value="">None (a main account)</option>
           <AccountOptions accounts={parents} />
         </select>
         {state?.fields?.parent_id ? <p className="mt-1 text-[12px] text-bad">{state.fields.parent_id[0]}</p>
-          : parents.length === 0 ? <p className="mt-1 text-[12px] text-muted">No {BANK_KINDS[kind].toLowerCase()} to put it under yet.</p> : null}
+          : moved && base ? <p className="mt-1 text-[12px] text-muted">{movedNote(moved, chosenCurrency, base)}</p>
+          : parents.length === 0 ? <p className="mt-1 text-[12px] text-muted">No {BANK_KINDS[kind].toLowerCase()} in {chosenCurrency} to put it under yet.</p> : null}
       </div>
-      {currencies.length > 0 && (
-        <div>
-          <label className="field-label" htmlFor={`${id}-currency`}>Currency</label>
-          {parent || lockCurrency || currencies.length === 1 ? (
-            <>
-              <input type="hidden" name="currency" value={parent ? held(parent) ?? chosenCurrency : chosenCurrency} />
-              <input className="field" id={`${id}-currency`} value={parent ? `${held(parent) ?? chosenCurrency} (as ${parent.name})` : chosenCurrency} readOnly />
-            </>
-          ) : (
-            <select className={`field ${state?.fields?.currency ? "!border-bad" : ""}`} id={`${id}-currency`} name="currency" value={chosenCurrency}
-              onChange={(e) => setCurrency(e.target.value)}>
-              {currencies.map((c) => <option key={c} value={c}>{c === base ? `${c} (the company's currency)` : c}</option>)}
-            </select>
-          )}
-          {state?.fields?.currency && <p className="mt-1 text-[12px] text-bad">{state.fields.currency[0]}</p>}
-        </div>
-      )}
       {code !== undefined && (
         <p className="col-span-full text-[13px] text-muted">
           {code ? <>It takes code <span className="num font-semibold text-ink">{code}</span>{parent ? `, beside ${parent.code} ${parent.name}` : ""}.</> : "No free code is left for it: re-code an account in the chart first."}

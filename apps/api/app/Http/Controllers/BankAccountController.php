@@ -60,6 +60,9 @@ final class BankAccountController extends Controller
                 ...(in_array($a->subtype, self::KINDS, true) && $a->system_key !== 'undeposited_funds' ? ['next_sub_code' => self::nextCode($a->subtype, $a, $used)] : [])]),
             // The code a new account of each kind takes at the top of the chart.
             'next_codes' => array_combine(self::KINDS, array_map(fn (string $k) => self::nextCode($k, null, $used), self::KINDS)),
+            // Every currency an account may be kept in: one not yet turned on is turned on as the account opens, by
+            // someone who may turn currencies on (company.manage).
+            'currency_codes' => Currency::all(),
             'can' => $this->can(),
         ]);
     }
@@ -99,14 +102,17 @@ final class BankAccountController extends Controller
             }
             $parentCurrency = $parent->currency ?? $company->base_currency;
             if (isset($data['currency']) && $data['currency'] !== $parentCurrency) {
-                throw ValidationException::withMessages(['currency' => ["A sub-account of {$parent->name} is kept in {$parentCurrency}, as it is."]]);
+                throw ValidationException::withMessages(['currency' => ["A sub-account keeps its main account's currency, and {$parent->code} {$parent->name} is kept in {$parentCurrency}: for a {$data['currency']} account, leave Sub-account of at None and it opens as a main account beside it."]]);
             }
             $data['currency'] = $parentCurrency;
         }
         $currency = $data['currency'] ?? $company->base_currency;
-        if ($currency !== $company->base_currency
-            && ! DB::table('company_currencies')->where(['company_id' => $company->getKey(), 'currency' => $currency, 'is_enabled' => true])->exists()) {
-            throw ValidationException::withMessages(['currency' => ["Turn on {$currency} in company settings first."]]);
+        // A currency not yet turned on: turned on here, with the account, by someone who may turn currencies on (as in
+        // company settings, and recorded the same way); for anyone else it is refused, with who can.
+        $turnOn = $currency !== $company->base_currency
+            && ! DB::table('company_currencies')->where(['company_id' => $company->getKey(), 'currency' => $currency, 'is_enabled' => true])->exists();
+        if ($turnOn && ! $this->current->membership()?->can('company.manage')) {
+            throw ValidationException::withMessages(['currency' => ["{$currency} is not turned on for the company yet: an owner or admin turns it on in Settings, under Accounting."]]);
         }
 
         $code = self::nextCode($data['kind'], $parent, $this->usedCodes());
@@ -117,6 +123,15 @@ final class BankAccountController extends Controller
                 : ['kind' => ["The chart has no free code left between {$low} and {$high}."]]);
         }
 
+        if ($turnOn) {
+            $before = DB::table('company_currencies')->where(['company_id' => $company->getKey(), 'currency' => $currency])->value('is_enabled');
+            $before === null
+                ? DB::table('company_currencies')->insert(['company_id' => $company->getKey(), 'currency' => $currency, 'is_enabled' => true])
+                : DB::table('company_currencies')->where(['company_id' => $company->getKey(), 'currency' => $currency])->update(['is_enabled' => true, 'updated_at' => now()]);
+            $this->audit->record($company->getKey(), 'currency_enabled', 'currency', null,
+                $before === null ? null : ['currency' => $currency, 'is_enabled' => (bool) $before],
+                ['currency' => $currency, 'is_enabled' => true, 'with_account' => "{$code} {$data['name']}"], userId: $request->user()->getKey());
+        }
         $account = Account::query()->create([
             'code' => $code, 'name' => $data['name'], 'type' => 'asset', 'subtype' => $data['kind'], 'parent_id' => $parent?->getKey(),
             'currency' => $currency === $company->base_currency ? null : $currency,
@@ -398,7 +413,7 @@ final class BankAccountController extends Controller
     {
         $m = $this->current->membership();
 
-        return ['manage' => (bool) $m?->can('banking.manage'), 'transfer' => (bool) $m?->can('banking.transfer'), 'deposit' => (bool) $m?->can('banking.deposit'),
+        return ['manage' => (bool) $m?->can('banking.manage'), 'turn_on_currencies' => (bool) $m?->can('company.manage'), 'transfer' => (bool) $m?->can('banking.transfer'), 'deposit' => (bool) $m?->can('banking.deposit'),
             'revalue' => (bool) $m?->can('accounting.revalue')];   // clear the value left over at a nil foreign balance (137)
     }
 }
