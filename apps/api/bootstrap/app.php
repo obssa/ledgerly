@@ -9,6 +9,7 @@ use App\Http\Middleware\Idempotency;
 use App\Http\Middleware\ReleaseHeader;
 use App\Http\Middleware\RunInTenantTransaction;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\ErrorReference;
 use App\Support\IllegalTransition;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -77,5 +78,31 @@ return Application::configure(basePath: dirname(__DIR__))
             'message' => $e->getMessage(),
             'type' => class_basename($e),
         ], 422));
+        // An error nobody meant to show (a fault, not a refusal): logged with a short reference, the method and the path,
+        // never the request body (CLAUDE.md rule 7). The same reference goes back to the person, so their report of it
+        // finds the log line. The message never carries the error itself.
+        $exceptions->report(function (\Throwable $e) {
+            if (! ErrorReference::wanted($e)) {
+                return null;
+            }
+            $request = app()->bound('request') ? request() : null;
+            \Illuminate\Support\Facades\Log::error($e->getMessage(), array_filter([
+                'reference' => ErrorReference::of($e),
+                'method' => $request?->method(),
+                'path' => $request?->path(),
+                'userId' => $request?->user()?->getAuthIdentifier(),
+                'exception' => $e,
+            ], fn ($v) => $v !== null));
+
+            return false;
+        });
+        // Registered last: the answers above come first, and anything they leave is a fault.
+        $exceptions->render(fn (\Throwable $e, Request $request) => $request->is('api/*') && ErrorReference::wanted($e)
+            ? response()->json([
+                'message' => 'Something went wrong on our side. Nothing was saved.',
+                'type' => 'ServerError',
+                'reference' => ErrorReference::of($e),
+            ], 500)
+            : null);
     })
     ->create();

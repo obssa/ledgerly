@@ -38,9 +38,46 @@ describe("formStateFromError", () => {
 
   it("never shows server details for other failures", () => {
     expect(formStateFromError(new ApiError(500, "SQLSTATE[...] secret"))).toEqual({
-      error: "Evenbooks could not be reached. Try again in a minute.",
+      error: "Something went wrong on our side (error 500). Nothing was saved. Try again in a minute.",
+      code: "ServerError",
     });
-    expect(formStateFromError(new TypeError("fetch failed")).error).toBe("Evenbooks could not be reached. Try again in a minute.");
+    expect(formStateFromError(new ApiError(500, "x", { message: "SQLSTATE secret", type: "ServerError", reference: "<b>" })).error).not.toContain("SQLSTATE");
+  });
+
+  it("gives the API's reference of a fault, so support finds the log line", () => {
+    const err = new ApiError(500, "Something went wrong", { type: "ServerError", reference: "3FA9C21B", message: "Something went wrong on our side." });
+    expect(formStateFromError(err)).toEqual({
+      error: "Something went wrong on our side. Nothing was saved. Try again; if it happens again, send support the reference 3FA9C21B from Help and support.",
+      code: "ServerError",
+    });
+  });
+
+  it("says could not be reached only when Evenbooks is down or the connection failed", () => {
+    const down = "Evenbooks could not be reached. Try again in a minute.";
+    expect(formStateFromError(new TypeError("fetch failed")).error).toBe(down);
+    expect(formStateFromError(Object.assign(new TypeError("terminated"), { cause: { code: "ECONNRESET" } })).error).toBe(down);
+    for (const status of [502, 503, 504]) expect(formStateFromError(new ApiError(status, "Bad Gateway")).error).toBe(down);
+  });
+
+  it("says a record is gone on a 404", () => {
+    expect(formStateFromError(new ApiError(404, "Not found.", { message: "Not found." })).error).toBe(
+      "Evenbooks could not find this: it may have been removed. Reload the page and try again.",
+    );
+  });
+
+  it("logs a fault of this app under a reference it shows", () => {
+    const logged: unknown[][] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => { logged.push(args); };
+    try {
+      const state = formStateFromError(new RangeError("Invalid time value"));
+      const reference = /reference ([0-9A-F]{8}) /.exec(state.error ?? "")?.[1];
+      expect(reference).toBeDefined();
+      expect(state.code).toBe("ServerError");
+      expect(String(logged[0]?.[0])).toContain(`[${reference}]`);
+    } finally {
+      console.error = original;
+    }
   });
 });
 
