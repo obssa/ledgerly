@@ -334,7 +334,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/delivery-notes/{deliveryNote}/void' => 'inventory.deliver',
         'POST api/v1/sales-receipts' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}' => 'invoices.view',
-        'PUT api/v1/sales-receipts/{salesReceipt}' => 'invoices.create',   // a draft, as here; payments.receive too, as recording one
+        'PUT api/v1/sales-receipts/{salesReceipt}' => 'invoices.create',   // a draft, as here; payments.receive too, as recording one. Posted: transactions.edit
         'POST api/v1/sales-receipts/{salesReceipt}/post' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}/history' => 'invoices.view',
         'POST api/v1/sales-receipts/{salesReceipt}/void' => 'transactions.edit',

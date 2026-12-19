@@ -393,7 +393,8 @@ final class DocumentStock
         foreach ($moves as $m) {
             // 143, 144: an edit's taking back of goods sold on an invoice, bought on a bill or returned on a credit note names the move it takes back.
             $undoes = $editing && (($doc->type === 'invoice' && $m->kind === 'sale') || ($doc->type === 'bill' && $m->kind === 'purchase')
-                || ($doc->type === 'credit_note' && $m->kind === 'sale_return')) ? (string) $m->id : null;   // 144: a credit note's goods too
+                || ($doc->type === 'credit_note' && $m->kind === 'sale_return')   // 144: a credit note's goods too
+                || ($doc->type === 'sales_receipt' && $m->kind === 'sale')) ? (string) $m->id : null;   // 155: and a cash sale's
             if ($m->kind === 'price_adjustment') {
                 // 069: the price difference comes off the goods again, when they are still there to take it.
                 $back = Money::of((string) $m->amount, $base)->negated();

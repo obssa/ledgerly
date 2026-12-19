@@ -8,6 +8,7 @@ use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Sales\Actions\ApproveInvoice;
+use App\Domain\Sales\Actions\EditPostedInvoice;
 use App\Domain\Sales\Actions\InvoiceWorkflow;
 use App\Domain\Sales\Actions\SaveInvoiceDraft;
 use App\Domain\Sales\Models\Document;
@@ -25,7 +26,9 @@ use Illuminate\Validation\ValidationException;
  * payments.receive. A mistake is voided (the entry is reversed, the goods come back) and entered again.
  *
  * Save as draft (E1): intent=draft keeps it unposted, as a bill draft is; it is changed (update) and posted later
- * (post), or voided. A draft touches no ledger and no stock. Posted, it is not changed here: it is voided, or credited.
+ * (post), or voided. A draft touches no ledger and no stock. Posted (155), it is edited in place with a reason, as an
+ * expense is: it keeps its number, the version before is kept in its history, its entry is replaced and its goods move
+ * again (EditPostedInvoice). Registered with the tax authority, it is corrected with a credit note.
  */
 final class SalesReceiptController extends Controller
 {
@@ -41,19 +44,26 @@ final class SalesReceiptController extends Controller
         $membership = $this->current->membership();
         // A draft is changed and posted by whoever may record a cash sale (both permissions, as recording it takes).
         $records = (bool) $membership?->can('invoices.create') && (bool) $membership?->can('payments.receive');
+        $posted = $receipt->isPosted();
+        $blocked = $posted ? app(EditPostedInvoice::class)->blockedReason($receipt) : null;
 
         return response()->json([
             ...$receipt->toArray(),
+            // Why a posted cash sale cannot be edited in place (registered with the tax authority, credited…); null when it can.
+            'correct_blocked' => $blocked,
             // A draft wanting more than its warehouse holds: said before posting it is refused.
             'warnings' => $receipt->status === 'draft' && (bool) $membership?->can('inventory.view')
                 ? app(\App\Domain\Inventory\StockShortage::class)->warnings($receipt->loadMissing('lines')) : [],
-            // 150: what a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books).
-            'edit_warnings' => $receipt->isPosted() ? $this->editWarnings($receipt->journal_entry_id) : [],
+            // 150: what an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line,
+            // closed books). These are not refusals: can.correct stays true, and the screen asks.
+            'edit_warnings' => $posted ? $this->editWarnings($receipt->journal_entry_id) : [],
             'can' => ['void' => $receipt->status !== 'void' && (bool) $membership?->can('transactions.edit'),
                 // 082: a registered cash sale is corrected with a credit note.
                 'credit' => in_array($receipt->status, ['posted', 'paid'], true) && (bool) $membership?->can('invoices.create'),
                 'edit' => $receipt->isEditable() && $records,
-                'post' => $receipt->isEditable() && $records],
+                'post' => $receipt->isEditable() && $records,
+                // A posted cash sale edited in place (EditPostedInvoice): allowed for this member, and nothing in the way.
+                'correct' => $posted && (bool) $membership?->can('transactions.edit') && $blocked === null],
         ], $status);
     }
 
@@ -119,15 +129,31 @@ final class SalesReceiptController extends Controller
     }
 
     /**
-     * A draft changed (with the lock_version it was read at), and posted too with intent=post. A posted or void cash
-     * sale is never saved back as a draft: it is voided and entered again, or corrected with a credit note.
+     * A draft changed (with the lock_version it was read at), and posted too with intent=post: whoever may record a
+     * cash sale (invoices.create and payments.receive).
+     *
+     * A posted cash sale edited in place, with a reason: transactions.edit, as for a posted invoice or expense (in a
+     * closed period, an owner or admin; reconciled or matched, once confirmed). It is checked as a new cash sale is,
+     * keeps its number, and the version before is kept in its history (EditPostedInvoice). It is never saved back as a
+     * draft. A void cash sale is not changed.
      */
-    public function update(Request $request, Document $salesReceipt, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
+    public function update(Request $request, Document $salesReceipt, SaveInvoiceDraft $save, ApproveInvoice $approve, EditPostedInvoice $edit): JsonResponse
     {
+        if ($salesReceipt->isPosted()) {
+            $this->authorizeCompany('transactions.edit');
+            if ($request->input('intent') === 'draft') {
+                throw new LedgerException("Cash sale {$salesReceipt->number} is posted: it is not saved back as a draft. Edit it with a reason, or void it.");
+            }
+            $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
+            $data = $this->validated($request);
+
+            return $this->present($edit->handle($salesReceipt, $data, $reason, $request->user()->getKey(), $this->current->membership(), $this->acknowledged($request))
+                ->load(['lines', 'contact:id,name,tax_id,email', 'paidFrom:id,code,name', 'einvoiceSubmissions']));
+        }
         $this->authorizeCompany('invoices.create');
         $this->authorizeCompany('payments.receive');
         if (! $salesReceipt->isEditable()) {
-            throw new LedgerException("Cash sale {$salesReceipt->number} is {$salesReceipt->status}: it is not changed. Void it and record it again, or issue a credit note.");
+            throw new LedgerException("Cash sale {$salesReceipt->number} is {$salesReceipt->status}: it is not changed. Record it again.");
         }
         $data = $this->validated($request, draft: true);
 
