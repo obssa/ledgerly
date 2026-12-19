@@ -45,7 +45,7 @@ final class BankAccountsTest extends TestCase
         $usd = $this->postJson('/api/v1/bank-accounts', ['name' => 'Dashen USD account', 'kind' => 'bank', 'currency' => 'USD',
             'bank_details' => ['bank_name' => 'Dashen Bank', 'account_number' => '5011-22334455']], $this->h)->assertCreated()
             ->assertJsonPath('code', '1101')->assertJsonPath('currency', 'USD');
-        $this->postJson('/api/v1/bank-accounts', ['name' => 'Euro', 'kind' => 'bank', 'currency' => 'EUR'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->postJson('/api/v1/bank-accounts', ['name' => 'Euro', 'kind' => 'bank', 'currency' => 'XYZ'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
         $this->getJson("/api/v1/bank-accounts/{$this->c['rent']}", $this->h)->assertNotFound();   // an expense account
 
         // Bank details changed: audited as such. An empty account can be archived; one with money cannot.
@@ -138,6 +138,51 @@ final class BankAccountsTest extends TestCase
         $birr = collect($gl[$this->c['bank']]['lines'])->firstWhere('entry', $buy->json('journal_entry.number'));
         $this->assertNull($birr['foreign_amount']);
         $this->assertNull($birr['currency']);
+    }
+
+    public function test_an_account_in_a_currency_not_yet_on_turns_it_on_for_an_owner_and_is_refused_to_others(): void
+    {
+        $this->getJson('/api/v1/bank-accounts', $this->h)->assertOk()->assertJsonPath('can.turn_on_currencies', true)
+            ->assertJsonFragment(['currency_codes' => \App\Domain\Ledger\Currency::all()]);
+        $on = fn (string $currency) => $this->owner()->table('company_currencies')->where(['company_id' => $this->c['company'], 'currency' => $currency])->value('is_enabled');
+
+        // EUR, never used: the account opens at the top of the chart and EUR is turned on with it, recorded as in settings.
+        $eur = $this->postJson('/api/v1/bank-accounts', ['name' => 'Awash EUR account', 'kind' => 'bank', 'currency' => 'EUR'], $this->h)
+            ->assertCreated()->assertJsonPath('currency', 'EUR')->assertJsonPath('parent_id', null);
+        $this->assertTrue((bool) $on('EUR'));
+        $turned = $this->owner()->table('audit_log')->where(['company_id' => $this->c['company'], 'action' => 'currency_enabled'])->get(['before', 'after'])
+            ->first(fn ($row) => (json_decode((string) $row->after, true)['currency'] ?? null) === 'EUR');
+        $this->assertEquals(['currency' => 'EUR', 'is_enabled' => true, 'with_account' => $eur->json('code') . ' Awash EUR account'], json_decode((string) $turned->after, true));
+        $this->assertNull($turned->before);
+        // GBP, turned off earlier: turned on again, its earlier state recorded.
+        $this->owner()->table('company_currencies')->insert(['company_id' => $this->c['company'], 'currency' => 'GBP', 'is_enabled' => false]);
+        $this->postJson('/api/v1/bank-accounts', ['name' => 'GBP wallet', 'kind' => 'mobile_money', 'currency' => 'GBP'], $this->h)->assertCreated();
+        $this->assertTrue((bool) $on('GBP'));
+        // A sub-account still keeps its main account's currency: dollars are not put under the birr account 1100.
+        $this->postJson('/api/v1/bank-accounts', ['name' => 'USD under birr', 'kind' => 'bank', 'currency' => 'USD', 'parent_id' => $this->c['bank']], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+        // Under a euro account, a euro sub-account takes the code beside it.
+        $this->postJson('/api/v1/bank-accounts', ['name' => 'Awash EUR savings', 'kind' => 'bank', 'currency' => 'EUR', 'parent_id' => $eur->json('id')], $this->h)
+            ->assertCreated()->assertJsonPath('code', $eur->json('code') . '1')->assertJsonPath('currency', 'EUR');
+
+        // Another company's account is no place to put one: it is not found in this company's books.
+        $other = $this->companyWithRecords('other@example.test', 'Other Trading');
+        $this->postJson('/api/v1/bank-accounts', ['name' => 'Into theirs', 'kind' => 'bank', 'parent_id' => $this->c['bank']], ['X-Company-Id' => $other['company']])
+            ->assertUnprocessable()->assertJsonValidationErrors('parent_id');
+
+        // A bookkeeper opens accounts but does not turn currencies on: refused, saying who can, and CHF stays off.
+        $user = $this->createUser('Bookkeeper', 'bookkeeper@example.test');
+        $this->owner()->table('memberships')->insert(['id' => (string) Str::uuid(), 'company_id' => $this->c['company'], 'user_id' => $user->getKey(), 'role' => 'bookkeeper']);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($user, 'sanctum');
+        $this->getJson('/api/v1/bank-accounts', $this->h)->assertOk()->assertJsonPath('can.manage', true)->assertJsonPath('can.turn_on_currencies', false);
+        $refused = $this->postJson('/api/v1/bank-accounts', ['name' => 'CHF account', 'kind' => 'bank', 'currency' => 'CHF'], $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->assertStringContainsString('an owner or admin turns it on', $refused->json('errors.currency.0'));
+        $this->assertNull($on('CHF'));
+        $this->assertFalse($this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'name' => 'CHF account'])->exists());
+        // One already on is the bookkeeper's to use.
+        $this->postJson('/api/v1/bank-accounts', ['name' => 'Second EUR account', 'kind' => 'bank', 'currency' => 'EUR'], $this->h)->assertCreated();
     }
 
     public function test_viewers_see_the_accounts_and_cannot_open_one(): void
