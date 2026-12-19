@@ -476,7 +476,7 @@ Route::prefix('v1')->group(function () {
             Route::get('sales-receipts', [SalesReceiptController::class, 'index']);
             Route::post('sales-receipts', [SalesReceiptController::class, 'store']);
             Route::get('sales-receipts/{salesReceipt}', [SalesReceiptController::class, 'show']);
-            Route::put('sales-receipts/{salesReceipt}', [SalesReceiptController::class, 'update']);   // a draft changed (E1)
+            Route::put('sales-receipts/{salesReceipt}', [SalesReceiptController::class, 'update']);   // a draft changed (E1); a posted one edited in place (155)
             Route::post('sales-receipts/{salesReceipt}/post', [SalesReceiptController::class, 'post']);   // a draft posted (E1)
             Route::get('sales-receipts/{salesReceipt}/history', [SalesReceiptController::class, 'history']);
             Route::post('sales-receipts/{salesReceipt}/void', [SalesReceiptController::class, 'void']);

@@ -1,6 +1,6 @@
 ---
 title: Cash sales
-summary: Record a sale the customer paid for on the spot, in cash, by card, transfer or mobile money, without an invoice to collect, or save it as a draft to finish later.
+summary: Record a sale the customer paid for on the spot, in cash, by card, transfer or mobile money, without an invoice to collect, save it as a draft to finish later, and edit it when a mistake was made.
 ---
 
 A cash sale (a sales receipt) is a sale paid at the moment it happens: a customer at the Hawassa shop pays for five bags
@@ -75,8 +75,9 @@ you will see a sale to Tomoca Café Bole of five bags of roasted Yirgacheffe cof
 ![The cash sale list with the account each sale went into](shot:sales-cash-sales-list)
 
 Click a number to open the cash sale. It shows the customer, **Date**, **Slip**, **Received into** and **Paid by**,
-the lines, the **Total received**, and its **Transaction journal**. A draft offers **Edit draft**, **Post cash sale**
-and **Void this cash sale** instead, and has no journal yet.
+the lines, the **Total received**, and its **Transaction journal**. A posted one offers **Edit** and **Fix a mistake**
+(see [Correct a cash sale](#correct-a-cash-sale)). A draft offers **Edit draft**, **Post cash sale** and **Void this
+cash sale** instead, and has no journal yet.
 
 ![A cash sale with its lines, the total received and the account it went into](shot:sales-cash-sale-detail)
 
@@ -89,8 +90,31 @@ nothing: the cash sale already took the goods out of stock. See
 
 ## Correct a cash sale
 
-A posted cash sale cannot be edited, and it is never turned back into a draft (a draft is changed with **Edit
-draft**). Choose one of these:
+A posted cash sale is never turned back into a draft (a draft is changed with **Edit draft**). Choose one of these:
+
+### Edit it
+
+For a mistake in what was recorded (the quantity, the price, the customer, the date, the account the money went into,
+how it was paid, the slip number):
+
+1. Open the cash sale and click **Edit** (at the top, or under **Fix a mistake**).
+2. Change what is wrong.
+3. In **Reason for the change**, say why, for example "Three bags were sold, not two".
+4. Click **Save changes**.
+
+The cash sale keeps its number and shows the new figures, still paid; the lists and reports show it once, as it now
+stands. Its goods go back into stock and leave again at the new quantities. The version before is kept in its
+**History** with your name, the time and the reason, and you can edit it again later if needed.
+
+If the account the money went into is reconciled, or the sale is matched to a bank statement line, Evenbooks asks
+first: click **Yes, edit it** to go on. If the books are closed for its date, an owner or admin confirms in the same
+way; anyone else is asked to have an owner or admin do it.
+
+A cash sale cannot be edited, and **Fix a mistake** says why, when:
+
+- it is registered with the tax authority: correct it with a credit note;
+- a credit note was issued against it: void the credit note first, or correct the sale with another credit note;
+- its VAT is in a VAT return already filed, and the edit changes that VAT.
 
 ### Void it
 
@@ -123,6 +147,7 @@ note with a refund, or apply it to one of their invoices.
 | Save and post, or post a draft | The account it was received into (total) | Sales or the line's income account (before tax); VAT payable (tax) |
 | Save a draft | Nothing until it is posted | |
 | Stock product sold | Cost of goods sold | Inventory (at cost) |
+| Edit a posted cash sale | The entry is replaced by one with the new figures, under the same number; goods go back and leave again | |
 | Void | The entry is reversed; goods come back into stock | |
 | Print a delivery note | Nothing | |
 
@@ -133,7 +158,8 @@ with the tax authority like an invoice.
 
 - Recording a cash sale, and saving, changing and posting a draft, needs the right to write invoices and to receive
   money: Owner, Admin, Accountant, Bookkeeper and Sales.
-- Voiding, a posted sale or a draft, needs the right to edit posted documents: Owner, Admin, Accountant and Bookkeeper.
+- Editing a posted cash sale, and voiding one (posted or a draft), needs the right to edit posted documents: Owner,
+  Admin, Accountant and Bookkeeper.
 
 ## Related
 

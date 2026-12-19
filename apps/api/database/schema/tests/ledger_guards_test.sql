@@ -10691,6 +10691,171 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T197 an edit inside a filed tax return''s period is taken only when the return''s tax is as it was; any other line there is refused as before';
 END $$;
 
+-- T198: a posted cash sale is edited in place, more than once (155). Paid on the spot like an expense, saved again it
+-- stays 'posted'; one left 'paid' before 155 is edited on the same terms: its current version saved, re-posted with
+-- another entry; then voided as any posted document is. Its edit takes back the goods it sold, marked: the whole move,
+-- once, and only while the sale is posted. The application role changes a posted cash sale in no other way, and an
+-- invoice is still taken back only as before. One transaction, rolled back: the owner switches the state machine off for
+-- one statement to leave a cash sale 'paid' as before 155, which the application role cannot do.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  a1   constant uuid := '00000000-0000-0000-0000-0000000000a1';   -- a warehouse
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  sr   constant uuid := '00000000-0000-0000-0000-000000198d01';
+  dr   constant uuid := '00000000-0000-0000-0000-000000198d02';   -- a cash sale still a draft
+  it   constant uuid := '00000000-0000-0000-0000-000000198b01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000198e01';   -- the sale as first posted
+  e2   constant uuid := '00000000-0000-0000-0000-000000198e02';   -- after its first edit
+  e3   constant uuid := '00000000-0000-0000-0000-000000198e03';   -- after its second
+  s0   constant uuid := '00000000-0000-0000-0000-000000198f00';   -- stock counted in
+  s1   constant uuid := '00000000-0000-0000-0000-000000198f01';   -- sold on the cash sale
+  s2   constant uuid := '00000000-0000-0000-0000-000000198f02';   -- sold on the draft (made up: a draft moves nothing)
+  u1   constant uuid := '00000000-0000-0000-0000-000000198f03';   -- the edit takes the sale back
+  x    constant uuid := '00000000-0000-0000-0000-000000198f0f';   -- every move that must be refused
+BEGIN
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 91981, '2027-07-02', 'ETB', 'sales_receipt'), (e2, a, 91982, '2027-07-02', 'ETB', 'sales_receipt'),
+    (e3, a, 91983, '2027-07-02', 'ETB', 'sales_receipt');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e1, 1, bank, 250, 0), (a, e1, 2, sal, 0, 250), (a, e2, 1, bank, 300, 0), (a, e2, 2, sal, 0, 300),
+    (a, e3, 1, bank, 320, 0), (a, e3, 2, sal, 0, 320);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method) VALUES
+    (sr, a, 'sales_receipt', 'SR-T198', c1, '2027-07-02', 'ETB', 250, 250, bank, 'cash'),
+    (dr, a, 'sales_receipt', 'SR-T198-D', c1, '2027-07-02', 'ETB', 100, 100, bank, 'cash');
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e1 WHERE id = sr;
+  INSERT INTO items (id, company_id, name, type) VALUES (it, a, 'T198 beans', 'inventory');
+  INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost) VALUES (s0, a, it, a1, '2027-07-02', 'adjustment', 10, 10);
+  INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id) VALUES
+    (s1, a, it, a1, '2027-07-02', 'sale', -3, 0, sr), (s2, a, it, a1, '2027-07-02', 'sale', -1, 0, dr);
+
+  -- a, b, c: the application role changes a posted cash sale in no other way than the edit.
+  BEGIN
+    UPDATE documents SET notes = 'T198' WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T198a: a posted cash sale was changed with no version saved and no new entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET total = 300, journal_entry_id = e2 WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T198b: a posted cash sale was re-posted before its version was saved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T198 first edit', app_user_id() FROM documents d WHERE d.id = sr;
+  BEGIN
+    UPDATE documents SET total = 300 WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T198c: a posted cash sale was changed and kept its entry';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- d: the goods it sold are taken back by its edit, marked: the whole move, on its day, once. Not a draft's goods,
+  -- not a part, and not by a move of another kind.
+  BEGIN
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+      (x, a, it, a1, '2027-07-02', 'sale_return', 1, 0, dr, 10, s2);
+    RAISE EXCEPTION 'FAIL T198d: a draft cash sale''s goods were taken back as an edit';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+      (x, a, it, a1, '2027-07-02', 'sale_return', 2, 0, sr, 20, s1);
+    RAISE EXCEPTION 'FAIL T198d: an edit took back a part of a cash sale''s goods';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+      (x, a, it, a1, '2027-07-02', 'adjustment', 3, 0, sr, 30, s1);
+    RAISE EXCEPTION 'FAIL T198d: an adjustment took back a cash sale''s goods';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+    (u1, a, it, a1, '2027-07-02', 'sale_return', 3, 0, sr, 30, s1);
+  BEGIN
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, amount, undoes_id) VALUES
+      (x, a, it, a1, '2027-07-02', 'sale_return', 3, 0, sr, 30, s1);
+    RAISE EXCEPTION 'FAIL T198d: a cash sale''s goods were taken back twice';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+
+  -- e: the first edit. Nothing is due on a total that is not nothing, and the cash sale is still 'posted'.
+  UPDATE documents SET total = 300, journal_entry_id = e2 WHERE id = sr;
+  IF (SELECT status FROM documents WHERE id = sr) <> 'posted' THEN
+    RAISE EXCEPTION 'FAIL T198e: an edited cash sale is %, not posted', (SELECT status FROM documents WHERE id = sr);
+  END IF;
+  -- f: so the second edit goes the same way, and asks for its own version.
+  BEGIN
+    UPDATE documents SET total = 320, journal_entry_id = e3 WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T198f: a second edit went through on the first edit''s saved version';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 2, d.journal_entry_id, to_jsonb(d), 'T198 second edit', app_user_id() FROM documents d WHERE d.id = sr;
+  UPDATE documents SET total = 320, journal_entry_id = e3 WHERE id = sr;
+  IF (SELECT status || ' ' || total::text FROM documents WHERE id = sr) <> 'posted 320.00' THEN
+    RAISE EXCEPTION 'FAIL T198f: after two edits the cash sale is %', (SELECT status || ' ' || total::text FROM documents WHERE id = sr);
+  END IF;
+  -- g: its paid states cannot be set by hand either.
+  UPDATE documents SET status = 'paid' WHERE id = sr;
+  IF (SELECT status FROM documents WHERE id = sr) <> 'posted' THEN
+    RAISE EXCEPTION 'FAIL T198g: the application role set a cash sale paid';
+  END IF;
+END $$;
+
+-- A cash sale left 'paid' before 155 (the table's one deferred check is run first: a table with checks waiting cannot
+-- have a trigger switched off).
+SET CONSTRAINTS documents_out_of_scope_lines IMMEDIATE;
+RESET ROLE;
+ALTER TABLE documents DISABLE TRIGGER documents_state_machine;
+UPDATE documents SET status = 'paid' WHERE id = '00000000-0000-0000-0000-000000198d01';
+ALTER TABLE documents ENABLE TRIGGER documents_state_machine;
+SET ROLE ledgerly_web;
+
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  sr   constant uuid := '00000000-0000-0000-0000-000000198d01';
+  e4   constant uuid := '00000000-0000-0000-0000-000000198e04';   -- the paid cash sale after its edit
+BEGIN
+  IF (SELECT status FROM documents WHERE id = sr) <> 'paid' THEN
+    RAISE EXCEPTION 'FAIL T198h: the cash sale was not left paid for the test';
+  END IF;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e4, a, 91984, '2027-07-02', 'ETB', 'sales_receipt');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, e4, 1, bank, 400, 0), (a, e4, 2, sal, 0, 400);
+
+  -- h: a paid cash sale with no version saved for the entry it has is refused; turned into another type, refused.
+  BEGIN
+    UPDATE documents SET total = 400, journal_entry_id = e4 WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T198h: a paid cash sale was edited before its version was saved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 3, d.journal_entry_id, to_jsonb(d), 'T198 third edit', app_user_id() FROM documents d WHERE d.id = sr;
+  BEGIN
+    UPDATE documents SET type = 'invoice', paid_from_account_id = NULL, payment_method = NULL, journal_entry_id = e4 WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T198h: a paid cash sale was turned into an invoice';
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN NULL; END;
+
+  -- i: with its version saved and a new entry it is edited, and is 'posted' again.
+  UPDATE documents SET total = 400, journal_entry_id = e4 WHERE id = sr;
+  IF (SELECT status || ' ' || total::text FROM documents WHERE id = sr) <> 'posted 400.00' THEN
+    RAISE EXCEPTION 'FAIL T198i: the edited cash sale is %', (SELECT status || ' ' || total::text FROM documents WHERE id = sr);
+  END IF;
+  IF (SELECT count(*) FROM document_versions WHERE document_id = sr) <> 3 THEN
+    RAISE EXCEPTION 'FAIL T198i: three versions expected for three edits';
+  END IF;
+
+  -- j: and the edited cash sale is voided as any posted document is.
+  UPDATE documents SET status = 'void' WHERE id = sr;
+  IF (SELECT status FROM documents WHERE id = sr) <> 'void' THEN
+    RAISE EXCEPTION 'FAIL T198j: an edited cash sale was not voided';
+  END IF;
+END $$;
+ROLLBACK;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM documents WHERE number IN ('SR-T198', 'SR-T198-D')) THEN
+    RAISE EXCEPTION 'FAIL T198k: the test left its documents behind';
+  END IF;
+  RAISE NOTICE 'PASS T198 a posted cash sale stays posted and is edited again and again, its goods taken back marked; one left paid is edited too';
+END $$;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

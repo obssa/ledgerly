@@ -1405,8 +1405,10 @@ export interface Expense extends Bill {
 
 /** A cash sale (070): a sale paid at once, posted at once into the money account it went into; nothing is owed. */
 export interface SalesReceipt extends Invoice {
-  /** What a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books). */
+  /** What an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books); not refusals. */
   edit_warnings?: EditWarning[];
+  /** 155: why a posted cash sale cannot be edited in place (registered with the tax authority, credited…); null when it can. */
+  correct_blocked?: string | null;
   type: "sales_receipt";
   /** A draft wanting more than its warehouse holds. */
   warnings?: { type: string; message: string }[];
@@ -1420,8 +1422,8 @@ export interface SalesReceipt extends Invoice {
   lines?: InvoiceLine[];
   /** 082: registered with the tax authority like an invoice; once registered it is corrected with a credit note. */
   einvoice_submissions?: EInvoiceSubmission[];
-  /** A draft (E1) is changed and posted by whoever may record cash sales. */
-  can?: { void: boolean; credit?: boolean; edit?: boolean; post?: boolean };
+  /** A draft (E1) is changed and posted by whoever may record cash sales. correct: a posted one edited in place, with a reason (155). */
+  can?: { void: boolean; credit?: boolean; edit?: boolean; post?: boolean; correct?: boolean };
 }
 
 export interface InvoiceDetail extends Invoice {
