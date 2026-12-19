@@ -182,7 +182,9 @@ export async function quickAddDimension(kind: DimensionKind, form: FormData): Pr
 export type BankAccountOption = { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string; currency?: string | null };
 
 /** Where a new bank account can go: the company's active money accounts (never Undeposited funds), with the code a sub-account under each takes, and the currencies in use. */
-export type BankPlaces = { banks: (BankAccountOption & { next_sub_code?: string | null })[]; nextCodes: Record<string, string | null>; base: string; currencies: string[] };
+export type BankPlaces = { banks: (BankAccountOption & { next_sub_code?: string | null })[]; nextCodes: Record<string, string | null>; base: string; currencies: string[];
+  /** Every currency an account may be kept in, and whether this member turns one on as the account opens (company.manage). */
+  allCurrencies: string[]; canTurnOn: boolean };
 
 export async function bankAccountPlaces(): Promise<BankPlaces> {
   const ctx = await context();
@@ -191,7 +193,8 @@ export async function bankAccountPlaces(): Promise<BankPlaces> {
   const banks = list.data.filter((b): b is typeof b & { kind: BankAccountOption["kind"] } => b.kind !== "undeposited_funds" && b.is_active)
     .map((b) => ({ id: b.id, code: b.code, name: b.name, kind: b.kind, parent_id: b.parent_id ?? null, balance: b.balance,
       currency: b.currency === base ? null : b.currency, next_sub_code: b.next_sub_code ?? null }));
-  return { banks, nextCodes: list.next_codes ?? {}, base, currencies: currencies.data.filter((c) => c.is_enabled && c.currency !== base).map((c) => c.currency) };
+  return { banks, nextCodes: list.next_codes ?? {}, base, currencies: currencies.data.filter((c) => c.is_enabled && c.currency !== base).map((c) => c.currency),
+    allCurrencies: list.currency_codes ?? [], canTurnOn: list.can.turn_on_currencies ?? false };
 }
 
 /**

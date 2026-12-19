@@ -23,7 +23,7 @@ type Tab = "accounts" | "transfer" | "new";
  */
 export default async function BankingPage({ searchParams }: PageProps<"/banking">) {
   const q = await searchParams;
-  const [{ data, can, demo, next_codes: nextCodes }, currencies, drafts, draft] = await Promise.all([getBankAccounts(), getCurrencies(),
+  const [{ data, can, demo, next_codes: nextCodes, currency_codes: currencyCodes }, currencies, drafts, draft] = await Promise.all([getBankAccounts(), getCurrencies(),
     getTransactionDrafts("transfer"), typeof q.draft === "string" ? getTransactionDraft(q.draft) : null]);
   const money = data.filter((a) => a.kind !== "undeposited_funds");
   const sameCurrency = money.filter((a) => a.currency === currencies.base_currency);
@@ -98,10 +98,12 @@ export default async function BankingPage({ searchParams }: PageProps<"/banking"
       {tab === "new" && (
         <Card className="max-w-[1000px]" label="New account">
           <h2 className="mb-2 text-[15px] font-bold">Open a bank, wallet or cash account</h2>
-          <NewBankAccount currencies={[currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)]}
+          <NewBankAccount base={currencies.base_currency} currencies={currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)}
+            allCurrencies={currencyCodes ?? []} canTurnOn={can.turn_on_currencies ?? false}
             accounts={money.filter((a) => a.is_active)} nextCodes={nextCodes ?? {}}
             name={typeof q.name === "string" ? q.name.slice(0, 120) : undefined}
-            kind={typeof q.kind === "string" ? q.kind : undefined} fromChart={q.from === "chart"} />
+            kind={typeof q.kind === "string" ? q.kind : undefined}
+            currency={typeof q.currency === "string" ? q.currency.slice(0, 3).toUpperCase() : undefined} fromChart={q.from === "chart"} />
         </Card>
       )}
     </>

@@ -13,6 +13,7 @@ import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
 import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
+import { afterCurrencyChange, currencyChoices, currencyInName, currencyNote, mainAccountsFor, movedNote } from "@/lib/bankAccountForm";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -34,23 +35,40 @@ function Field({ name, label, type = "text", defaultValue = "", hint, required, 
 const KINDS: Record<string, string> = { bank: "Bank account", mobile_money: "Mobile-money wallet", cash: "Cash box or petty cash" };
 
 /**
- * A new bank, wallet or cash account. It may sit under another of the same kind (a savings account under the current
- * account), in that account's currency, and then takes the code beside it (1100: 11001, 11002); at the top of the chart
- * it takes the next code in its kind's range. The code is shown before saving. Only the chosen kind's details are asked:
- * bank, account number and branch for a bank; provider and wallet number for a wallet; the float for a cash box.
+ * A new bank, wallet or cash account, in any currency: chosen first, the company's own unless changed. A currency the
+ * company does not work in yet is turned on as the account opens, by an owner or admin (canTurnOn); others are told who
+ * can. It may sit under another account of the same kind and currency (a savings account under the current account),
+ * and then takes the code beside it (1100: 11001, 11002); at the top of the chart it takes the next code in its kind's
+ * range. A sub-account keeps its main account's currency, so changing the currency away from the main account chosen
+ * puts it at the top of the chart and says why. The code is shown before saving. Only the chosen kind's details are
+ * asked: bank, account number and branch for a bank; provider and wallet number for a wallet; the float for a cash box.
  * Opened from the chart (fromChart), it goes back to the chart once saved.
  */
-export function NewBankAccount({ currencies, accounts, nextCodes = {}, name, kind: firstKind, fromChart = false }: {
-  currencies: string[]; accounts: BankAccount[]; nextCodes?: Record<string, string | null>; name?: string; kind?: string; fromChart?: boolean;
+export function NewBankAccount({ base, currencies, allCurrencies = [], canTurnOn = false, accounts, nextCodes = {}, name, kind: firstKind, currency: firstCurrency, fromChart = false }: {
+  base: string; currencies: string[]; allCurrencies?: string[]; canTurnOn?: boolean; accounts: BankAccount[]; nextCodes?: Record<string, string | null>;
+  name?: string; kind?: string; currency?: string; fromChart?: boolean;
 }) {
   const [state, action, pending] = useActionState(createBankAccount, undefined);
   const bad = (n: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === n || k.startsWith(`${n}.`)));
   const [kind, setKind] = useState(firstKind && Object.hasOwn(KINDS, firstKind) ? firstKind : "bank");
+  const choices = currencyChoices(base, currencies, allCurrencies);
+  const known = [choices.base, ...choices.on, ...choices.others];
+  // The one asked for, else one the name already says (a name from the chart like "CBE 1000123456788-USD"), else the company's.
+  const [currency, setCurrency] = useState(firstCurrency && known.includes(firstCurrency) ? firstCurrency : currencyInName(name, base, known) ?? base);
   const [parentId, setParentId] = useState("");
-  // Main accounts of the kind; Undeposited funds is never one (it is not in `accounts`, and the API refuses it).
-  const parents = accounts.filter((a) => a.kind === kind);
+  const [moved, setMoved] = useState<BankAccount | null>(null);
+  // Main accounts of the kind, in the chosen currency; Undeposited funds is never one (it is not in `accounts`, and the
+  // API refuses it).
+  const parents = mainAccountsFor(accounts, kind, currency, base);
   const parent = parents.find((a) => a.id === parentId);
   const code = parent ? parent.next_sub_code : nextCodes[kind];
+  const note = currencyNote(currency, base, choices.on, canTurnOn);
+  const changeCurrency = (next: string) => {
+    const after = afterCurrencyChange(parent, next, base);
+    setCurrency(next);
+    setParentId(after.parentId);
+    setMoved(after.moved);
+  };
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
       <div className="col-span-full"><Message state={state} /></div>
@@ -58,29 +76,36 @@ export function NewBankAccount({ currencies, accounts, nextCodes = {}, name, kin
       <Field name="name" label="Name" defaultValue={name ?? ""} required invalid={bad("name")} hint="For example: CBE Bole current account" />
       <div>
         <label className="field-label" htmlFor="kind">Kind</label>
-        <select className="field" id="kind" name="kind" required value={kind} onChange={(e) => { setKind(e.target.value); setParentId(""); }}>
+        <select className="field" id="kind" name="kind" required value={kind} onChange={(e) => { setKind(e.target.value); setParentId(""); setMoved(null); }}>
           {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
       <div>
-        <label className="field-label" htmlFor="parent_id">Sub-account of</label>
-        <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId} onChange={(e) => setParentId(e.target.value)}
-          aria-describedby="parent_id-hint">
-          <option value="">None (an account of its own)</option>
-          <AccountOptions accounts={parents} />
+        <label className="field-label" htmlFor="currency">Currency</label>
+        <select className={`field ${bad("currency") || note?.refused ? "!border-bad" : ""}`} id="currency" name="currency" value={currency}
+          onChange={(e) => changeCurrency(e.target.value)} aria-describedby="currency-hint">
+          <option value={choices.base}>{choices.base} (the company&apos;s currency)</option>
+          {choices.on.length > 0 && <optgroup label="In use">{choices.on.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>}
+          {choices.others.length > 0 && (
+            <optgroup label={canTurnOn ? "Turn on and use" : "Not turned on yet"}>{choices.others.map((c) => <option key={c} value={c}>{c}</option>)}</optgroup>
+          )}
         </select>
-        <p id="parent_id-hint" className="mt-1.5 text-[13px] text-muted">A savings account under its current account, a till under the shop&apos;s cash.</p>
+        <p id="currency-hint" role={note?.refused ? "alert" : undefined} className={`mt-1.5 text-[13px] ${note?.refused ? "font-semibold text-bad" : "text-muted"}`}>
+          {note?.text ?? "The currency the bank keeps this account in. It cannot change once the account has entries."}
+        </p>
       </div>
       <div>
-        <label className="field-label" htmlFor="currency">Currency</label>
-        {parent ? (
-          <>
-            <input type="hidden" name="currency" value={parent.currency} />
-            <input className="field" id="currency" value={`${parent.currency} (as ${parent.name})`} readOnly />
-          </>
-        ) : (
-          <select className={`field ${bad("currency") ? "!border-bad" : ""}`} id="currency" name="currency">{currencies.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        )}
+        <label className="field-label" htmlFor="parent_id">Sub-account of</label>
+        <select className={`field ${bad("parent_id") ? "!border-bad" : ""}`} id="parent_id" name="parent_id" value={parentId}
+          onChange={(e) => { setParentId(e.target.value); setMoved(null); }} aria-describedby="parent_id-hint">
+          <option value="">None (a main account)</option>
+          <AccountOptions accounts={parents} />
+        </select>
+        <p id="parent_id-hint" className="mt-1.5 text-[13px] text-muted">
+          {moved ? movedNote(moved, currency, base)
+            : parents.length === 0 && currency !== base ? `No ${KINDS[kind].toLowerCase()} in ${currency} yet: this one is a main account.`
+            : `A savings account under its current account, a till under the shop's cash. Only accounts in ${currency} are listed.`}
+        </p>
       </div>
       <div>
         <span className="field-label">Code</span>
