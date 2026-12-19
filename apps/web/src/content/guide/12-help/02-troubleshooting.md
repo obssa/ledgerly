@@ -49,6 +49,8 @@ wants you to know something. Two common warnings:
 | "The … return for … to … was filed on …: this edit changes the tax in it" | The edit would change the tax a filed return reported, or move it out of the return's period. Leave the tax and the month as they were (other changes are fine), or correct the difference in a later return. |
 | "A report ends on or after it starts." or "The period ends on or after it starts." | The **To** date is before the **From** date. Swap them. |
 | "The country, base currency, framework, calendar, fiscal year start and conversion date cannot change once anything is posted" | These are fixed after the first posting. A company that needs different ones starts new books. |
+| "… is not turned on for the company yet: an owner or admin turns it on in Settings, under Accounting." | Only an owner or admin turns on a new currency. Ask one to open the account, or to turn the currency on in **Settings › Accounting** under **Currencies**; then open it yourself. |
+| "A sub-account keeps its main account's currency, and … is kept in …" | A USD account cannot go under **1100 Bank account** while 1100 is in birr. Leave **Sub-account of** at **None**: it opens beside 1100 as a main account. |
 | "Enter the … rate for …: there is none in the week before it." | A foreign-currency document needs an exchange rate. Enter the rate on the form, or save it in **Settings › Accounting** under **Currencies** (**Save rate**). |
 
 ## Saving documents

@@ -810,7 +810,8 @@ export async function getBankPaymentFile(q: { date: string; account_id: string; 
   }
 }
 
-export async function getBankAccounts(): Promise<{ data: BankAccount[]; next_codes?: Record<string, string | null>; can: { manage: boolean; transfer: boolean; deposit: boolean }; demo: boolean }> {
+export async function getBankAccounts(): Promise<{ data: BankAccount[]; next_codes?: Record<string, string | null>; currency_codes?: string[];
+  can: { manage: boolean; transfer: boolean; deposit: boolean; turn_on_currencies?: boolean }; demo: boolean }> {
   await connection();
   if (isDemoMode()) return { data: [], can: { manage: false, transfer: false, deposit: false }, demo: true };
   return { ...(await withApi((ctx) => ledgerly.bankAccounts(ctx))), demo: false };

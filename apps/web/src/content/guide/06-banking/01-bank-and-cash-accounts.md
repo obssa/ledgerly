@@ -23,8 +23,9 @@ There is one way to open one: the **New account** form under **Banking and cash*
   funds**, **1100 Bank account** and **1150 Mobile money**. A company that began with its own chart has only the
   system ones among them: **1000 Cash on hand**, **1050 Undeposited funds** and **1100 Bank account** (perhaps renamed
   and re-coded already). Rename them to match yours, and open the rest here.
-- For an account in another currency, for example a USD export account, turn the currency on first in your accounting
-  settings. See [Currencies and revaluation](guide:accounting/currencies-and-revaluation).
+- An account can be kept in any currency, for example a USD export account. An owner or admin can choose a currency
+  the company does not use yet: it is turned on as the account opens. Anyone else chooses from the currencies already
+  turned on in your accounting settings. See [Currencies and revaluation](guide:accounting/currencies-and-revaluation).
 - The balance an account had on the day you started using Evenbooks is entered as an opening balance. See
   [Opening balances](guide:moving-your-books/opening-balances).
 
@@ -61,11 +62,17 @@ account; the link under the list goes there, and **Banking and cash** at the top
    typed there is filled in.
 3. Choose the **Kind**: **Bank account**, **Mobile-money wallet** or **Cash box or petty cash**. The form then asks only
    what that kind needs.
-4. To put it under another account of the same kind (a savings account under its current account, a till under the
-   shop's cash), choose it in **Sub-account of**. A sub-account takes that account's currency. In every list of bank
-   and cash accounts (here, deposits, payments, transfers) it shows under its account, a step in. **Undeposited
+4. Choose the **Currency** the bank keeps the account in. It starts in the company's currency, or in the one the name
+   already says (a name ending in "-USD" starts in USD). Currencies already in use come next; an owner or admin can also
+   choose any other, and it is turned on for the company as the account opens. The currency cannot be changed once the
+   account has entries.
+5. To put it under another account of the same kind and currency (a savings account under its current account, a till
+   under the shop's cash), choose it in **Sub-account of**. Only accounts in the chosen currency are listed: a
+   sub-account always keeps its main account's currency. So a USD account is not put under **1100 Bank account** when
+   1100 is in birr; leave **Sub-account of** at **None** and it opens as a main account beside 1100, for example 1101.
+   If you chose 1100 first and then USD, the form moves it beside 1100 and says why. In every list of bank and cash
+   accounts (here, deposits, payments, transfers) a sub-account shows under its account, a step in. **Undeposited
    funds** is never offered here: it only holds money waiting to be deposited.
-5. Otherwise choose the **Currency**. It cannot be changed later.
 6. Check the **Code** the account will get (see below).
 7. For a bank account, fill in **Bank**, **Account number** and **Branch**. For a wallet, **Wallet provider** (for
    example telebirr, M-PESA or CBE Birr) and **Wallet number**. For petty cash kept at a fixed amount, the **Float**:
@@ -85,7 +92,8 @@ If no code is free, the form says so. You can re-code any account in the chart l
 ### From a Paid from or Received into list
 
 Choose **+ Add new** at the top of the list. A small window asks for the name, the kind and its details, **Sub-account
-of** and the **Currency** (starting in the payment's currency), and shows the code it will get. Click **Save account**:
+of** and the **Currency** (starting in the payment's currency, chosen as on the full form), and shows the code it will
+get. Click **Save account**:
 the account is opened as above, recorded the same way, and chosen in the list. On a deposit the currency stays the
 company's, as a deposit takes no other.
 
