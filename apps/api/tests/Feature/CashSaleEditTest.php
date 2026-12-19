@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Domain\Compliance\ConnectorRegistry;
 use App\Domain\Compliance\Jobs\SubmitEInvoice;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
@@ -145,9 +146,6 @@ final class CashSaleEditTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
         $this->putJson("/api/v1/sales-receipts/{$id}", $this->sale(['reason' => 'Wrong date', 'issue_date' => '2099-01-01']), $this->h)
             ->assertUnprocessable()->assertJsonValidationErrors('issue_date');
-        // Its number never changes.
-        $this->putJson("/api/v1/sales-receipts/{$id}", $this->sale(['reason' => 'Another number', 'number' => 'SR-9999']), $this->h)
-            ->assertUnprocessable()->assertJsonValidationErrors('number');
         // Someone else saved it meanwhile.
         $this->putJson("/api/v1/sales-receipts/{$id}", $this->sale(['reason' => 'Read before the last change', 'lock_version' => $first['lock_version'] + 5]), $this->h)->assertStatus(409);
 
@@ -156,6 +154,9 @@ final class CashSaleEditTest extends TestCase
         $this->assertSame(0, $this->owner()->table('document_versions')->where('document_id', $id)->count());
         $this->assertSame(0, $this->owner()->table('audit_log')->where(['subject_id' => $id, 'action' => 'edited_after_posting'])->count());
         $this->assertSame('18.00', $this->onHand());
+        // Its number never changes: the company's numbering gives it, and a number sent with an edit is not read.
+        $this->putJson("/api/v1/sales-receipts/{$id}", $this->sale(['reason' => 'Another number', 'number' => 'SR-9999']), $this->h)
+            ->assertOk()->assertJsonPath('number', $first['number']);
 
         // A void cash sale is not changed.
         $this->postJson("/api/v1/sales-receipts/{$id}/void", ['reason' => 'Entered twice'], $this->h)->assertOk();
@@ -187,6 +188,7 @@ final class CashSaleEditTest extends TestCase
 
         // E-invoicing on (the tax authority's practice service). Registered: corrected with a credit note, never edited.
         config(['einvoicing.force_sandbox' => true, 'einvoicing.countries' => $this->einvoiceCountries]);
+        $this->app->forgetInstance(ConnectorRegistry::class);   // a singleton, built from the settings when first used
         $cleared = $this->postJson('/api/v1/sales-receipts', $this->sale(['reference' => 'TILL-0043']), $this->h)->assertCreated()->json();
         $this->assertSame('cleared', $this->owner()->table('einvoice_submissions')->where('document_id', $cleared['id'])->value('status'));
         $why = (string) $this->getJson("/api/v1/sales-receipts/{$cleared['id']}", $this->h)->assertOk()->assertJsonPath('can.correct', false)
