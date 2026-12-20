@@ -9,9 +9,11 @@ use App\Domain\Inventory\Models\Item;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Tenancy\Support\CountryPack;
+use App\Support\DateFormat;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,6 +25,28 @@ use Illuminate\Validation\ValidationException;
 final class ImportController extends Controller
 {
     private const MAX_ROWS = 2000;
+
+    /** Step 11: how this file writes its dates (the company's Date format unless the person chose another) and in which calendar. */
+    private string $dateFormat = DateFormat::DEFAULT;
+
+    private string $calendar = 'gregorian';
+
+    /** Step 11: the extra columns an open invoice or bill row may carry for a customer or supplier it adds. */
+    private const NEW_CONTACT = ['contact_email' => 'email', 'contact_phone' => 'phone', 'contact_tax_id' => 'tax_id'];
+
+    /** Step 11: field names for the column-matching step (the web's "Match your columns"); others are written from the field. */
+    private const FIELD_LABELS = ['contact_email' => 'Email (a new customer or supplier)', 'contact_phone' => 'Phone (a new customer or supplier)',
+        'contact_tax_id' => 'Tax ID (a new customer or supplier)', 'due_date' => 'Due date', 'fx_rate' => 'Exchange rate', 'tax_id' => 'Tax ID',
+        'payment_terms_days' => 'Payment terms (days)', 'credit_limit' => 'Credit limit', 'sale_price' => 'Sale price', 'purchase_price' => 'Purchase price',
+        'reorder_point' => 'Reorder point', 'authority_item_code' => 'Tax authority item code', 'sku' => 'Item code (SKU)',
+        'address.line1' => 'Address line 1', 'address.line2' => 'Address line 2', 'address.city' => 'City', 'address.region' => 'Region',
+        'address.postal_code' => 'Postal code', 'address.country' => 'Country', 'bank_details.bank_name' => 'Bank', 'bank_details.account_number' => 'Account number',
+        'bank_details.branch' => 'Branch', 'bank_details.provider' => 'Wallet provider', 'bank_details.wallet_number' => 'Wallet number', 'float_amount' => 'Float',
+        'parent' => 'Parent (main account)', 'expires_on' => 'Expires on', 'residual_value' => 'Residual value', 'useful_life_months' => 'Useful life (months)',
+        'useful_life_years' => 'Useful life (years)', 'annual_rate' => 'Annual rate', 'opening_depreciation' => 'Depreciation to date',
+        'asset_account' => 'Asset account', 'depreciation_account' => 'Accumulated depreciation account', 'expense_account' => 'Depreciation expense account',
+        'depreciation_starts_on' => 'Depreciation starts on', 'debit' => 'Debit', 'credit' => 'Credit', 'memo' => 'Memo', 'description' => 'Description',
+        'date' => 'Date'];
 
     /** kind => [controller, permission, the controller's action, the fields a file must have] */
     private const KINDS = [
@@ -68,12 +92,18 @@ final class ImportController extends Controller
         'open-invoices' => ['customer' => 'contact', 'customer_name' => 'contact', 'name' => 'contact', 'number' => 'number', 'invoice_number' => 'number',
             'invoice' => 'number', 'date' => 'issue_date', 'issue_date' => 'issue_date', 'invoice_date' => 'issue_date', 'due_date' => 'due_date', 'due' => 'due_date',
             'currency' => 'currency', 'amount' => 'amount', 'open_amount' => 'amount', 'amount_due' => 'amount', 'balance' => 'amount', 'outstanding' => 'amount',
-            'rate' => 'fx_rate', 'fx_rate' => 'fx_rate', 'exchange_rate' => 'fx_rate'],
+            'rate' => 'fx_rate', 'fx_rate' => 'fx_rate', 'exchange_rate' => 'fx_rate',
+            // Step 11: for a customer added by the import
+            'contact_email' => 'contact_email', 'email' => 'contact_email', 'customer_email' => 'contact_email', 'contact_phone' => 'contact_phone', 'phone' => 'contact_phone',
+            'customer_phone' => 'contact_phone', 'contact_tax_id' => 'contact_tax_id', 'tax_id' => 'contact_tax_id', 'tin' => 'contact_tax_id'],
         'open-bills' => ['supplier' => 'contact', 'supplier_name' => 'contact', 'name' => 'contact', 'reference' => 'reference', 'supplier_invoice' => 'reference',
             'supplier_invoice_number' => 'reference', 'invoice_number' => 'reference', 'number' => 'number', 'our_number' => 'number',
             'date' => 'issue_date', 'issue_date' => 'issue_date', 'bill_date' => 'issue_date', 'due_date' => 'due_date', 'due' => 'due_date',
             'currency' => 'currency', 'amount' => 'amount', 'open_amount' => 'amount', 'amount_due' => 'amount', 'balance' => 'amount', 'outstanding' => 'amount',
-            'rate' => 'fx_rate', 'fx_rate' => 'fx_rate', 'exchange_rate' => 'fx_rate'],
+            'rate' => 'fx_rate', 'fx_rate' => 'fx_rate', 'exchange_rate' => 'fx_rate',
+            // Step 11: for a supplier added by the import
+            'contact_email' => 'contact_email', 'email' => 'contact_email', 'supplier_email' => 'contact_email', 'contact_phone' => 'contact_phone', 'phone' => 'contact_phone',
+            'supplier_phone' => 'contact_phone', 'contact_tax_id' => 'contact_tax_id', 'tax_id' => 'contact_tax_id', 'tin' => 'contact_tax_id'],
         'bank-accounts' => ['name' => 'name', 'account_name' => 'name', 'account' => 'name', 'kind' => 'kind', 'type' => 'kind', 'account_type' => 'kind',
             'currency' => 'currency', 'bank' => 'bank_details.bank_name', 'bank_name' => 'bank_details.bank_name', 'account_number' => 'bank_details.account_number',
             'account_no' => 'bank_details.account_number', 'branch' => 'bank_details.branch', 'provider' => 'bank_details.provider',
@@ -150,15 +180,39 @@ final class ImportController extends Controller
     private const NUMERIC = ['payment_terms_days', 'credit_limit', 'sale_price', 'purchase_price', 'reorder_point', 'amount', 'fx_rate', 'float_amount', 'quantity',
         'unit_cost', 'cost', 'residual_value', 'opening_depreciation', 'useful_life_months', 'useful_life_years'];
 
+    /**
+     * Step 11: what an import reads, for the web's "Match your columns" step: each field with its name, whether it is
+     * required and the heading that names it, and every heading it knows (lower case, spaces as underscores) with its
+     * field. Nothing about the company's data; the same permission as the import itself.
+     */
+    public function columns(string $kind): JsonResponse
+    {
+        [$permission, $columns, $required] = match ($kind) {
+            'journals' => ['journals.create', self::JOURNAL_COLUMNS, ['date', 'code']],
+            'opening-balances' => ['accounting.opening', self::OPENING_COLUMNS, ['code']],
+            default => isset(self::KINDS[$kind]) ? [self::KINDS[$kind][1], self::COLUMNS[$kind], self::KINDS[$kind][3]] : abort(404),
+        };
+        $this->authorizeCompany($permission);
+        $company = $this->current();
+
+        return response()->json(['fields' => $this->columnMatching([], [], $columns, $required)['fields'], 'columns' => $columns,
+            'date_format' => DateFormat::of($company), 'calendar' => (string) ($company->calendar ?? 'gregorian')]);
+    }
+
     public function store(Request $request, string $kind): JsonResponse
     {
         abort_unless(isset(self::KINDS[$kind]), 404);
         [$controller, $permission, $action, $required] = self::KINDS[$kind];
         $this->authorizeCompany($permission);
-        $data = $request->validate(['csv' => ['required', 'string', 'max:900000'], 'check' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['csv' => ['required', 'string', 'max:900000'], 'check' => ['sometimes', 'boolean'],
+            // Step 11: how the file writes dates (the company's Date format when not given), and whether missing customers or suppliers are added.
+            'date_format' => ['nullable', Rule::in(DateFormat::FORMATS)], 'add_contacts' => ['sometimes', 'boolean']]);
         $check = (bool) ($data['check'] ?? false);
+        $this->useDates($data['date_format'] ?? null);
+        $addContacts = (bool) ($data['add_contacts'] ?? false);
+        $contactsAdded = [];
 
-        [$headings, $rows] = $this->parse($data['csv']);
+        [$headings, $rows, $originals] = $this->parse($data['csv']);
         $columns = self::COLUMNS[$kind];
         $used = array_values(array_filter($headings, fn ($h) => isset($columns[$h])));
         $fieldsUsed = array_map(fn ($h) => $columns[$h], $used);
@@ -245,7 +299,7 @@ final class ImportController extends Controller
                     }
                 }
                 if (in_array($kind, ['open-invoices', 'open-bills'], true)) {
-                    $fields = $this->openDocumentRow($fields, $contacts, $kind === 'open-bills' ? 'supplier' : 'customer');
+                    $fields = $this->openDocumentRow($fields, $contacts, $kind === 'open-bills' ? 'supplier' : 'customer', $addContacts, $request, $contactsAdded);
                     if (isset($fields['error'])) {
                         $errors[] = ['row' => $n + 2, 'name' => $fields['label'], 'messages' => [$fields['error']]];
                         continue;
@@ -302,6 +356,10 @@ final class ImportController extends Controller
             ...($kind === 'accounts' ? ['looks_like_bank' => $bankLike] : []),
             'columns' => array_values(array_unique(array_map(fn ($h) => $columns[$h], $used))),
             'ignored_columns' => array_values(array_filter($headings, fn ($h) => $h !== '' && ! isset($columns[$h]))),
+            // Step 11: the customers or suppliers added (or, on a check, that would be), and the column matching.
+            'contacts_added' => $contactsAdded,
+            ...$this->columnMatching($headings, $originals, $columns, $required),
+            'date_format' => $this->dateFormat,
         ], $keep ? 201 : 200);
     }
 
@@ -323,8 +381,10 @@ final class ImportController extends Controller
     public function journals(Request $request): JsonResponse
     {
         $this->authorizeCompany('journals.create');
-        $data = $request->validate(['csv' => ['required', 'string', 'max:900000'], 'check' => ['sometimes', 'boolean']]);
+        $data = $request->validate(['csv' => ['required', 'string', 'max:900000'], 'check' => ['sometimes', 'boolean'],
+            'date_format' => ['nullable', Rule::in(DateFormat::FORMATS)]]);
         $check = (bool) ($data['check'] ?? false);
+        $this->useDates($data['date_format'] ?? null);
 
         [$headings, $rows] = $this->parse($data['csv']);
         $columns = self::JOURNAL_COLUMNS;
@@ -361,9 +421,9 @@ final class ImportController extends Controller
             if (bccomp($debit ?? '0', '0', 2) === 0 && bccomp($credit ?? '0', '0', 2) === 0) {
                 continue;   // a line with no amount
             }
-            $date = $row['date'] ?? '';
-            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || \DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') !== $date) {
-                $errors[] = ['row' => $at, 'name' => $row['reference'] ?? null, 'messages' => ['The date is not a date such as 2026-11-30.']];
+            $date = DateFormat::parse($row['date'] ?? '', $this->dateFormat, $this->calendar) ?? '';
+            if ($date === '') {
+                $errors[] = ['row' => $at, 'name' => $row['reference'] ?? null, 'messages' => ['The date is not a date such as ' . DateFormat::write('2026-11-30', $this->dateFormat) . ' or 2026-11-30.']];
                 continue;
             }
             if ($conversion !== null && $date <= $conversion) {
@@ -580,27 +640,50 @@ final class ImportController extends Controller
 
     /**
      * An open invoice or bill row as POST opening-balances/invoices or bills takes it: the customer or supplier by
-     * name, dates as Y-m-d (30/06/2026 read day first), the base currency when none is given.
+     * name (added first when asked, step 11), dates as Y-m-d or the file's date format, the base currency when none is given.
      *
      * @param array<string, string> $fields
      * @param array<string, ?string> $contacts
      * @return array<string, mixed>
      */
-    private function openDocumentRow(array $fields, array $contacts, string $who): array
+    private function openDocumentRow(array $fields, array &$contacts, string $who, bool $add, Request $request, array &$added): array
     {
         $name = trim((string) ($fields['contact'] ?? ''));
         $fields['label'] = trim($name . ' ' . ($fields['number'] ?? $fields['reference'] ?? ''));
         $key = mb_strtolower($name);
+        $extra = [];
+        foreach (self::NEW_CONTACT as $column => $field) {
+            if (isset($fields[$column])) {
+                $extra[$field] = $fields[$column];
+            }
+            unset($fields[$column]);
+        }
+        if ($name !== '' && ! array_key_exists($key, $contacts) && $add) {
+            // Step 11: added through the same endpoint as by hand (its checks and its audit record), with what the row says about them.
+            $base = $this->current()->base_currency;
+            $currency = strtoupper(trim((string) ($fields['currency'] ?? '')));
+            $body = ['name' => $name, ...$extra, ...($currency !== '' && $currency !== $base ? ['currency' => $currency] : [])];
+            try {
+                $made = $this->replay($who === 'supplier' ? SupplierController::class : CustomerController::class, 'store', $body, $request);
+            } catch (ValidationException $e) {
+                return [...$fields, 'error' => "The new {$who} \"{$name}\" cannot be added: " . implode(' ', array_unique(array_merge(...array_values($e->errors()))))];
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                return [...$fields, 'error' => "No {$who} named \"{$name}\", and your role cannot add {$who}s: ask someone who can, or add them first."];
+            }
+            $contacts[$key] = (string) ($made->getData(true)['id'] ?? '');
+            unset($contacts['']);
+            $added[] = $name;
+        }
         if ($name === '' || ! array_key_exists($key, $contacts)) {
-            return [...$fields, 'error' => "No {$who} named \"{$name}\": add or import the {$who}s first."];
+            return [...$fields, 'error' => "No {$who} named \"{$name}\": add or import the {$who}s first, or tick \"Add {$who}s that are not in Evenbooks yet\"."];
         }
         if ($contacts[$key] === null) {
             return [...$fields, 'error' => "Two {$who}s are named \"{$name}\": enter this one on the opening balances page."];
         }
         $fields['contact_id'] = $contacts[$key];
         foreach (['issue_date', 'due_date'] as $date) {
-            if (isset($fields[$date]) && preg_match('#^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$#', $fields[$date], $m)) {
-                $fields[$date] = sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]);
+            if (isset($fields[$date])) {
+                $fields[$date] = $this->ymd((string) $fields[$date]);   // step 11: ISO, else the file's date format
             }
         }
         $fields['currency'] = strtoupper($fields['currency'] ?? $this->current()->base_currency);
@@ -618,10 +701,48 @@ final class ImportController extends Controller
         return app()->call([app($controller), $action], ['request' => $sub]);
     }
 
-    /** A date as 2026-06-30, or as 30/06/2026 or 30.06.2026 (day first). */
+    /**
+     * A date as 2026-06-30, or as the file writes dates (the company's Date format unless the person chose another,
+     * step 11). One that cannot be read is passed on as it is, for the endpoint to refuse in its own words.
+     */
     private function ymd(string $date): string
     {
-        return preg_match('#^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$#', trim($date), $m) ? sprintf('%04d-%02d-%02d', $m[3], $m[2], $m[1]) : trim($date);
+        return DateFormat::parse($date, $this->dateFormat, $this->calendar) ?? trim($date);
+    }
+
+    /** Step 11: the date format of this file: the one chosen, else the company's; and the company's calendar. */
+    private function useDates(?string $given): void
+    {
+        $company = $this->current();
+        $this->dateFormat = $given ?? DateFormat::of($company);
+        $this->calendar = (string) ($company->calendar ?? 'gregorian');
+    }
+
+    /**
+     * Step 11: what the web's "Match your columns" step needs: each heading of the file as written, with the field it
+     * is read as (null: not read), and every field this kind takes, with its name, whether it is required, and the
+     * heading that names it (the web writes that heading over the file's when the person matches a column).
+     *
+     * @param list<string> $headings
+     * @param list<string> $originals
+     * @param array<string, string> $columns
+     * @param list<string> $required
+     * @return array{headings: list<array{heading: string, field: ?string}>, fields: list<array{field: string, label: string, required: bool, heading: string}>}
+     */
+    private function columnMatching(array $headings, array $originals, array $columns, array $required): array
+    {
+        $fields = [];
+        foreach ($columns as $heading => $field) {
+            if (! isset($fields[$field]) || $heading === $field) {
+                $fields[$field] = ['field' => $field, 'label' => self::HEADINGS[$field] ?? self::FIELD_LABELS[$field] ?? ucfirst(str_replace('_', ' ', $field)),
+                    'required' => in_array($field, $required, true), 'heading' => $heading];
+            }
+        }
+
+        return [
+            'headings' => array_map(fn (int $i) => ['heading' => $originals[$i] ?? $headings[$i], 'field' => $columns[$headings[$i]] ?? null], array_keys($headings)),
+            'fields' => array_values($fields),
+        ];
     }
 
     /**
@@ -806,7 +927,7 @@ final class ImportController extends Controller
         return app(\App\Domain\Tenancy\Support\CurrentCompany::class)->get();
     }
 
-    /** @return array{0: list<string>, 1: list<list<string>>} headings (lower case, spaces as underscores) and the rows below */
+    /** @return array{0: list<string>, 1: list<list<string>>, 2: list<string>} headings (lower case, spaces as underscores), the rows below, and the headings as written */
     private function parse(string $csv): array
     {
         $csv = preg_replace('/^\x{FEFF}/u', '', $csv) ?? $csv;   // a spreadsheet's byte order mark
@@ -817,12 +938,14 @@ final class ImportController extends Controller
         $delimiter = substr_count($first, ';') > substr_count($first, ',') ? ';' : ',';
         rewind($stream);
         $headings = null;
+        $originals = [];
         $rows = [];
         while (($cells = fgetcsv($stream, 0, $delimiter, '"', '')) !== false) {
             if ($cells === [null] || array_filter($cells, fn ($c) => trim((string) $c) !== '') === []) {
                 continue;   // a blank line
             }
             if ($headings === null) {
+                $originals = array_map(fn ($h) => trim((string) $h), $cells);
                 $headings = array_map(fn ($h) => trim(preg_replace('/[\s-]+/', '_', strtolower(trim((string) $h))) ?? '', '_'), $cells);
                 continue;
             }
@@ -833,6 +956,6 @@ final class ImportController extends Controller
         }
         fclose($stream);
 
-        return [$headings ?? [], $rows];
+        return [$headings ?? [], $rows, $originals];
     }
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import type { Cell } from "./csv";
-import { IMPORT_KINDS, sampleOf, type TemplateKind } from "./imports";
+import { formatDate, type DatePrefs } from "./dates";
+import { IMPORT_KINDS, sampleOf, sampleRows, type TemplateKind } from "./imports";
 import { toXlsxBook } from "./xlsx";
 
 /*
@@ -9,30 +10,31 @@ import { toXlsxBook } from "./xlsx";
  * sheet says what goes in each column. TINs, phones and codes are text columns, so Excel keeps their leading zeros.
  */
 
-const WRITTEN: Record<string, string> = {
+/** How each kind of column is written; a date as the company writes it (step 11), or YYYY-MM-DD without prefs. */
+const written = (type: string, prefs?: DatePrefs): string => ({
   text: "Text",
   amount: "Amount, for example 12500 or 12,500.50",
-  date: "Date, for example 2026-09-15 (an Excel date is fine)",
+  date: `Date, for example ${prefs ? formatDate("2026-09-15", prefs) : "2026-09-15"} or 2026-09-15 (an Excel date is fine)`,
   number: "Whole number",
-};
+} as Record<string, string>)[type] ?? "Text";
 
 const label = (kind: TemplateKind) => (kind === "statement" ? "Bank statement" : IMPORT_KINDS[kind].label);
 
 export const templateFileName = (kind: TemplateKind, format: "xlsx" | "csv") => `evenbooks-${kind}-template.${format}`;
 
-/** The rows of the sample: the headings, then the sample rows (as the importer reads them). */
-export function templateRows(kind: TemplateKind): Cell[][] {
+/** The rows of the sample: the headings, then the sample rows (as the importer reads them), dates the company's way when prefs are given. */
+export function templateRows(kind: TemplateKind, prefs?: DatePrefs): Cell[][] {
   const s = sampleOf(kind);
-  return [s.columns.map((c) => c.heading), ...s.rows];
+  return [s.columns.map((c) => c.heading), ...sampleRows(kind, prefs)];
 }
 
 /** The CSV file: a byte order mark (so spreadsheets read Amharic names), the headings and the rows. */
-export function templateCsv(kind: TemplateKind): string {
+export function templateCsv(kind: TemplateKind, prefs?: DatePrefs): string {
   const cell = (c: Cell) => {
     const t = c === null || c === undefined ? "" : String(c);
     return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
-  return `﻿${templateRows(kind).map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
+  return `﻿${templateRows(kind, prefs).map((r) => r.map(cell).join(",")).join("\r\n")}\r\n`;
 }
 
 /**
@@ -50,22 +52,26 @@ function importedHow(kind: TemplateKind): string {
 }
 
 /** The second sheet, How to fill: where the file goes, then each column with what goes in it. */
-export function templateGuide(kind: TemplateKind): Cell[][] {
+export function templateGuide(kind: TemplateKind, prefs?: DatePrefs): Cell[][] {
   const s = sampleOf(kind);
+  const example = sampleRows(kind, prefs)[0] ?? [];
   return [
     [`${label(kind)}: how to fill this file`],
     [`Replace the sample rows on the first sheet with your own. Keep the first line (the column names) as it is; columns marked optional may be left empty or taken out. ${importedHow(kind)}`],
     [],
     ["Column", "Required", "Written as", "What goes in it", "Example"],
-    ...s.columns.map((c, i) => [c.heading, c.required ? "Required" : "Optional", WRITTEN[c.type] ?? "Text", c.note, s.rows[0]?.[i] ?? ""]),
+    ...s.columns.map((c, i) => [c.heading, c.required ? "Required" : "Optional", written(c.type, prefs), c.note, example[i] ?? ""]),
   ];
 }
 
-/** The Excel workbook: the sample on the first sheet, how to fill it on the second. */
-export function templateXlsx(kind: TemplateKind): Uint8Array {
+/**
+ * The Excel workbook: the sample on the first sheet, how to fill it on the second. The sample's dates are Excel date
+ * cells, shown in the company's date format (step 11); the importer reads a date cell whatever its format.
+ */
+export function templateXlsx(kind: TemplateKind, prefs?: DatePrefs): Uint8Array {
   const s = sampleOf(kind);
   return toXlsxBook([
     { name: label(kind), rows: templateRows(kind), textColumns: s.columns.map((c) => c.type === "text") },
-    { name: "How to fill", rows: templateGuide(kind), headingRow: 3, textColumns: [true, true, true, true, true] },
-  ], "YYYY-MM-DD");
+    { name: "How to fill", rows: templateGuide(kind, prefs), headingRow: 3, textColumns: [true, true, true, true, true] },
+  ], prefs?.dateFormat ?? "YYYY-MM-DD");
 }

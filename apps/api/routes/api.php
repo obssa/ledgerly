@@ -373,6 +373,10 @@ Route::prefix('v1')->group(function () {
             Route::post('imports/bank-accounts', [ImportController::class, 'store'])->defaults('kind', 'bank-accounts');
             Route::post('imports/stock-on-hand', [ImportController::class, 'store'])->defaults('kind', 'stock-on-hand');
             Route::post('imports/fixed-assets', [ImportController::class, 'store'])->defaults('kind', 'fixed-assets');
+            // Step 11: the fields an import reads and the headings it knows them by, for "Match your columns".
+            foreach (['customers', 'suppliers', 'items', 'accounts', 'open-invoices', 'open-bills', 'bank-accounts', 'stock-on-hand', 'fixed-assets', 'journals', 'opening-balances'] as $importKind) {
+                Route::get("imports/{$importKind}/columns", [ImportController::class, 'columns'])->defaults('kind', $importKind);
+            }
             Route::get('customers/{customer}', [CustomerController::class, 'show']);
             Route::get('customers/{customer}/statement', [CustomerController::class, 'statement']);
             // 141: what a customer or supplier owes next to the credits they hold; a credit applied; one settlement un-applied.

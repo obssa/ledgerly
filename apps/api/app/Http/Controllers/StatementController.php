@@ -104,7 +104,7 @@ final class StatementController extends Controller
             throw ValidationException::withMessages(['csv' => ["{$bankAccount->name} has no statement of its own: import into the active bank, wallet or cash account the money is in."]]);
         }
 
-        $parsed = $this->formats->parse($data['csv'], $this->current->today());   // CSV, OFX/QFX, MT940 or camt.053
+        $parsed = $this->formats->parse($data['csv'], $this->current->today(), \App\Support\DateFormat::of($this->current->get()) === 'MM/DD/YYYY');   // CSV, OFX/QFX, MT940 or camt.053
         $lines = collect($parsed['lines']);
         $known = BankTransaction::query()->where('account_id', $bankAccount->getKey())
             ->whereIn('external_id', $lines->pluck('external_id')->all())->pluck('external_id')->flip();
