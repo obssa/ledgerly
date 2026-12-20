@@ -31,7 +31,7 @@ final class ContactEmptyDetailsTest extends TestCase
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $this->c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
         $this->tanzania = $this->postJson('/api/v1/companies', ['tin' => '100-123-456', 'phone' => '+255 22 000 0000', 'legal_name' => 'East Capital',
-            'country_code' => 'TZ', 'fiscal_year_start_month' => 1])->assertCreated()->assertJsonPath('base_currency', 'TZS')->json('id');
+            'country_code' => 'TZ', 'base_currency' => 'TZS', 'fiscal_year_start_month' => 1])->assertCreated()->assertJsonPath('base_currency', 'TZS')->json('id');
         $this->h = ['X-Company-Id' => $this->tanzania];
     }
 
