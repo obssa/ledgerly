@@ -231,7 +231,13 @@ const SOURCE_WORDS: Record<string, string> = {
   expense_claim: "Expense claim", goods_receipt: "Goods received", delivery_note: "Delivery note", depreciation: "Depreciation",
   asset_disposal: "Asset disposal", asset_revaluation: "Asset revaluation", asset_impairment: "Asset impairment",
   lease: "Lease", lease_payment: "Lease payment", tax_settlement: "Tax settlement", revaluation: "Currency revaluation",
+  // Every kind the ledger writes has a word here (lib/journalSources.test.ts checks it against the API's list).
+  open_item_application: "Credit applied", stock_count: "Stock count", stock_issue: "Stock issue", landed_cost: "Landed cost",
+  fx_remainder: "Exchange difference cleared", bad_debt: "Bad debt written off", retention: "Retention",
 };
+
+/** Whether a kind of entry has a word of its own here (every kind the ledger writes must: lib/journalSources.test.ts). */
+export const hasSourceWord = (type: string): boolean => Object.hasOwn(SOURCE_WORDS, type);
 
 /**
  * Where a number opens: the page of the record it came from when that kind has a page and the record is known; else

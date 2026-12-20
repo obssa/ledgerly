@@ -10,9 +10,9 @@ their own: an accrual at month end, a loan's interest, a correction. Those you p
 ## Find an entry
 
 1. Go to **Accounting › Journal entries**. Entries are listed newest first.
-2. To narrow the list, set the dates, choose a **Source** (such as **Manual journals**, **Invoices**, **Bills**,
-   **Payments**, **Reversals**, **Opening balances** or **Year-end close**) or type in **Memo or journal no.**, and
-   apply the filter.
+2. To narrow the list, set the dates, choose a **Transaction type** (such as **Manual journals**, **Invoices**,
+   **Bills**, **Payments received**, **Reversals** or **Year-end close**) or type in **Memo or journal no.**, and apply
+   the filter.
 3. Click the journal number, such as **JV-1809-001**, to open the entry.
 
 | Column | What it shows |
@@ -20,9 +20,27 @@ their own: an accrual at month end, a loan's interest, a correction. Those you p
 | **Journal no.** | The entry's journal number (see below). Click it to open the entry |
 | **Date** | The date it is dated in the books |
 | **Memo** | What it is for. A **Reversed** badge marks an entry that has been reversed |
-| **Source** | What made it: a manual journal, an invoice, a bill, a payment, a deposit, a transfer, and so on. When a document, payment or deposit made it, click it to open that |
+| **Transaction type** | What made it: a manual journal, an invoice, a bill, a payment, a deposit, a transfer, and so on. When a document, payment or deposit made it, click it to open that |
 | **Posted by** | Who posted it |
 | **Amount** | The total of its debits (which always equals its credits) |
+
+**Transaction type** lists every kind of entry your books can hold, in groups. The same list is on the
+[general ledger, the journal report and the transaction list](guide:reports/ledger-reports) and on the
+[profit and loss](guide:reports/financial-statements#profit-and-loss).
+
+| Group | Transaction types |
+| --- | --- |
+| **Sales** | Invoices, Credit notes, Cash sales, Delivery notes, Retention, Bad debts written off |
+| **Purchases** | Bills, Supplier credits, Expenses, Goods received, Landed costs |
+| **Payments** | All payments and refunds, Payments received, Payments made, Refunds, Payments applied later, Credits applied, Bounced cheques |
+| **Banking** | Transfers, Deposits, Bank statement lines, Cash counts |
+| **Inventory** | Stock adjustments, Stock counts, Stock issues |
+| **Fixed assets and leases** | Depreciation, Asset disposals, Asset revaluations, Asset impairments, Leases, Lease payments |
+| **Tax and currency** | Tax settlements, Currency revaluations, Exchange differences cleared |
+| **Journals and period end** | Manual journals, Reversals, Opening balances, Audit adjustments, Year-end close |
+
+**All payments and refunds** lists every payment entry. **Payments received**, **Payments made** and **Refunds** list
+one kind each.
 
 ![The Journal entries list with its filters, the journals waiting for approval and the entries below](shot:accounting-journal-list)
 

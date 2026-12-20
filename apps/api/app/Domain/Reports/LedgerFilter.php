@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
 use App\Domain\Sales\Models\Contact;
@@ -24,12 +25,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class LedgerFilter
 {
-    /** The kinds of entry a ledger can be narrowed to (journal_entries.source_type). */
-    public const SOURCES = ['manual', 'reversal', 'opening', 'closing', 'adjustment', 'transfer', 'payment', 'payment_allocation',
-        'invoice', 'credit_note', 'bill', 'vendor_credit', 'expense', 'sales_receipt', 'deposit', 'stock_adjustment', 'bank_transaction',
-        'cash_count', 'bounced_cheque', 'expense_claim', 'goods_receipt', 'delivery_note', 'depreciation', 'asset_disposal',
-        'asset_revaluation', 'asset_impairment', 'lease', 'lease_payment', 'tax_settlement', 'revaluation'];
-
     /** What the statements leave out of their movements; the ledger leaves the same out when asked. */
     public const LEAVE_OUT = ['closing', 'revaluation', 'opening'];
 
@@ -76,7 +71,8 @@ final class LedgerFilter
             'subs' => ['nullable', 'in:1'],
             'contact_id' => $idOrNone,
             'tag_id' => ['nullable', 'uuid'],
-            'source' => ['nullable', Rule::in(self::SOURCES)],
+            // The kind of entry: every kind the ledger writes, and payments received, payments made and refunds apart.
+            'source' => ['nullable', Rule::in(JournalSources::filters())],
             'location_id' => $idOrNone,
             'class_id' => $idOrNone,
             'project_id' => $idOrNone,
@@ -199,7 +195,7 @@ final class LedgerFilter
         }
         if ($this->source !== null) {
             $source = $this->source;
-            $q->whereExists(fn ($s) => self::entryOf($s)->where('xe.source_type', $source));
+            $q->whereExists(fn ($s) => JournalSources::narrow(self::entryOf($s), $source, 'xe'));
         }
         if (in_array('closing', $this->leaveOut, true)) {
             // The year-end closing entries and the entries that reverse them.

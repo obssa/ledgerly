@@ -47,7 +47,7 @@ final class TransactionReport
     public const MAX_ROWS = 5000;
 
     /**
-     * @param  array{from: string, to: string, contact_id?: ?string, status?: ?string, created_by?: ?string}  $f
+     * @param  array{from: string, to: string, contact_id?: ?string, status?: ?string, created_by?: ?string, source?: ?string}  $f
      * @return array{rows: list<array<string, mixed>>, truncated: bool}
      */
     public function run(string $companyId, string $base, string $today, string $report, array $f): array
@@ -77,6 +77,11 @@ final class TransactionReport
             }
         }
         if ($def['source'] === 'ledger') {
+            if (! empty($f['source'])) {
+                // One kind of entry: fixed SQL from the list of kinds, the kind bound.
+                [$kind, $bind['source']] = \App\Domain\Ledger\JournalSources::condition($f['source'], 'je', ':source');
+                $where[] = $kind;
+            }
             if (! empty($f['created_by'])) {
                 $where[] = 'coalesce(d.created_by, je.posted_by) = :created_by';
                 $bind['created_by'] = $f['created_by'];

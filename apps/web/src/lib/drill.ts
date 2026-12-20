@@ -2,6 +2,7 @@
 
 import { OPEN_FROM, OPEN_TO } from "./periodParams";
 import type { Dims } from "./dims";
+import { pickSource } from "./journalSources";
 
 /** What a statement leaves out of its movements, and the ledger then leaves out too (the API's LedgerFilter::LEAVE_OUT). */
 export const LEAVE_OUT = ["closing", "revaluation", "opening"] as const;
@@ -91,7 +92,7 @@ export function ledgerFilters(q: Query): LedgerFilters {
     subs: (account_id || account_code) && one(q, "subs") === "1" ? "1" : undefined,
     location_id: idOrNone(one(q, "location_id")), class_id: idOrNone(one(q, "class_id")), project_id: idOrNone(one(q, "project_id")),
     contact_id: idOrNone(one(q, "contact_id")), tag_id: tag && UUID.test(tag) ? tag : undefined,
-    source: source && /^[a-z_]{1,40}$/.test(source) ? source : undefined,
+    source: pickSource(source),
     leave_out: out.length ? [...new Set(out)].join(",") : undefined, moved_cash: one(q, "moved_cash") === "1" ? "1" : undefined,
   };
   return Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined)) as LedgerFilters;
