@@ -156,8 +156,8 @@ final class EditPostedInvoice
         $data['salesperson_id'] = in_array($invoice->type, ['invoice', 'sales_receipt'], true) ? $this->calculator->salesperson($data, $invoice) : $invoice->salesperson_id;
         \App\Domain\Tax\VatRegistration::assertSale($company, (string) $invoice->type, $data, $invoice->issue_date?->format('Y-m-d'));
         $calc = $this->calculator->calculate($data);
-        if ($invoice->type === 'bill') {
-            // As when the bill was first saved: a line with a stock item is inventory, whatever account was chosen.
+        if (in_array($invoice->type, ['bill', 'expense'], true)) {
+            // As when the bill (or expense, step 10) was first saved: a line with a stock item is inventory, whatever account was chosen.
             // Without this an edited bill charged the goods to that account and brought them into stock at no value.
             $calc['lines'] = $this->calculator->stockLinesToInventory($calc['lines']);
         }

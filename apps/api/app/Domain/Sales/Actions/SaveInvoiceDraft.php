@@ -63,7 +63,7 @@ final class SaveInvoiceDraft
             $data['salesperson_id'] = in_array($type, ['invoice', 'credit_note', 'sales_receipt'], true) ? $this->salesperson($data, $document, $original) : null;
 
             // 151: stock lines always have a warehouse in use, the main one when none is named. A credit keeps its original's.
-            if ($original === null && in_array($type, ['invoice', 'sales_receipt', 'bill'], true)) {
+            if ($original === null && in_array($type, ['invoice', 'sales_receipt', 'bill', 'expense'], true)) {
                 $data['warehouse_id'] = $this->warehouses->resolve($data['lines'] ?? [], $data['warehouse_id'] ?? null);
             }
 
@@ -77,7 +77,7 @@ final class SaveInvoiceDraft
             }
             \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
             $calc = $this->calculate($data);
-            if ($type === 'bill') {
+            if (in_array($type, ['bill', 'expense'], true)) {   // step 10: an expense buys stock items as a bill does
                 $calc['lines'] = $this->stockLinesToInventory($calc['lines']);
             }
             if ($type === 'vendor_credit') {

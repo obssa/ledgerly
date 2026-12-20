@@ -269,10 +269,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const depositable = kind === "invoice" && Boolean(show.deposit);
   const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? groupAmount(draft.deposit_amount) : "");
   // The purchase forms: Category details (an account and an amount) and Item details (products and services).
-  // An expense has Category details only. Sales forms have one table; the product gives the account.
-  const sections = kind === "bill" || kind === "purchase_order" || requisition;
-  const categoryOnly = kind === "expense";
-  const sectionOf = (itemId: string | null | undefined): Line["section"] => (categoryOnly || (sections && !itemId) ? "category" : sections ? "item" : undefined);
+  // Step 10: an expense has both, as a bill does. Sales forms have one table; the product gives the account.
+  const sections = kind === "bill" || kind === "expense" || kind === "purchase_order" || requisition;
+  const sectionOf = (itemId: string | null | undefined): Line["section"] => (sections && !itemId ? "category" : sections ? "item" : undefined);
   const [lines, setLines] = useState<Line[]>(() => draft && draft.lines.length > 0
     ? draft.lines.map((l, i) => ({ key: i + 1, section: sectionOf(l.item_id), itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price,
         taxRateId: l.tax_rate_id ?? "", accountId: l.account_id, projectId: l.project_id ?? "", serviceDate: l.service_date ?? "", // Step 8: a line without its own class or location takes the document's (saved one to each transaction, or before).
@@ -286,8 +285,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         { key: 2, section: "item", itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: firstRate, accountId: firstAccount }]
       : [{ key: 1, section: sectionOf(null), itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: startRate(seed), accountId: firstAccount }]);
   const [items, setItems] = useState(options.items ?? []);
-  // Products and services are offered on every line but an expense's; in the demo, only when it has some.
-  const itemsShown = kind !== "expense" && (items.length > 0 || !options.demo);
+  // Products and services are offered on every form (an expense's too, step 10); in the demo, only when it has some.
+  const itemsShown = items.length > 0 || !options.demo;
   const withUnits = kind !== "expense" && items.some((i) => (i.units ?? []).length > 0);   // 072: the Unit column only when an item has units
   // A bundle's stock parts leave too (073): it needs a warehouse as a stock item does.
   const stockLine = lines.some((l) => ["inventory", "bundle"].includes(items.find((i) => i.id === l.itemId)?.type ?? ""));
@@ -549,9 +548,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const tables: { key: string; mode: "sale" | "category" | "item"; title: string; heading?: string; noun: string }[] = sections
     ? [{ key: "category", mode: "category", title: "Category details", heading: "Category details", noun: "category" },
       ...(itemsShown ? [{ key: "item", mode: "item" as const, title: "Item details", heading: "Item details", noun: "item" }] : [])]
-    : categoryOnly
-      ? [{ key: "category", mode: "category", title: "Category details", heading: "Category details", noun: "category" }]
-      : [{ key: "lines", mode: "sale", title: "Line items", noun: "" }];
+    : [{ key: "lines", mode: "sale", title: "Line items", noun: "" }];
   const bad = (name: string) => Boolean(state?.fields?.[name]);
 
   // Only the demo, which cannot add one, stops here; anywhere else the first one is added from the form.
@@ -821,7 +818,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             )}
             {stockLine && !requisition && (
               <div>
-                <label className="field-label" htmlFor="warehouse_id">{kind === "bill" || purchase ? "Goods arrive in" : "Goods leave from"}</label>
+                <label className="field-label" htmlFor="warehouse_id">{kind === "bill" || kind === "expense" || purchase ? "Goods arrive in" : "Goods leave from"}</label>
                 {/* 151: it starts on the draft's warehouse while that is in use, else on the main one; one archived since is said, not swapped silently. */}
                 <select className={`field ${bad("warehouse_id") ? "!border-bad" : ""}`} id="warehouse_id" name="warehouse_id" defaultValue={warehouseId || undefined}
                   onChange={(e) => setWarehouseId(e.target.value)}
@@ -973,7 +970,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                             <input aria-label="Serial numbers" className="field mt-1 text-[13px]" placeholder="Serial numbers, one per unit, by commas"
                               value={l.batchNumber ?? ""} onChange={(e) => update(l.key, { batchNumber: e.target.value })} />
                           )}
-                          {kind === "bill" && items.find((it) => it.id === l.itemId)?.tracking === "batch" && (
+                          {(kind === "bill" || kind === "expense") && items.find((it) => it.id === l.itemId)?.tracking === "batch" && (
                             // 074: a tracked item comes in with its batch, and its expiry when it has one.
                             <div className="mt-1 flex gap-1">
                               <input aria-label="Batch" className="field !w-[110px] text-[13px]" placeholder="Batch" value={l.batchNumber ?? ""} onChange={(e) => update(l.key, { batchNumber: e.target.value })} />

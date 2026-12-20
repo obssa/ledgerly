@@ -129,7 +129,7 @@ final class DocumentStock
     {
         $warehouse = $doc->warehouse_id ? Warehouse::query()->where('is_active', true)->find($doc->warehouse_id) : null;
         if ($warehouse === null) {
-            throw ValidationException::withMessages(['warehouse_id' => ["{$doc->label()} has stock items: choose the warehouse they " . ($doc->type === 'bill' ? 'arrive in.' : 'leave from.')]]);
+            throw ValidationException::withMessages(['warehouse_id' => ["{$doc->label()} has stock items: choose the warehouse they " . (in_array($doc->type, ['bill', 'expense'], true) ? 'arrive in.' : 'leave from.')]]);
         }
 
         return $warehouse;
@@ -145,7 +145,7 @@ final class DocumentStock
         // 073: a bundle sold takes its stock parts out; a bundle is never bought, nor brought back on a credit note yet.
         $bundles = $this->bundleLines($doc);
         if ($bundles !== []) {
-            if (in_array($doc->type, ['bill', 'vendor_credit'], true)) {
+            if (in_array($doc->type, ['bill', 'vendor_credit', 'expense'], true)) {
                 throw ValidationException::withMessages(['lines' => ["Line {$bundles[0]->line_no}: a bundle is sold, not bought. Buy its parts instead."]]);
             }
             // A bundle sold took its stock parts out; brought back on a credit note, they come back at the cost they left with.
@@ -164,7 +164,7 @@ final class DocumentStock
                 }
             }
         }
-        if ($lines === [] || ! in_array($doc->type, ['invoice', 'sales_receipt', 'bill', 'credit_note', 'vendor_credit'], true)
+        if ($lines === [] || ! in_array($doc->type, ['invoice', 'sales_receipt', 'bill', 'expense', 'credit_note', 'vendor_credit'], true)
             || (in_array($doc->type, ['credit_note', 'vendor_credit'], true) && ! $doc->restock)) {
             return;
         }
@@ -209,7 +209,7 @@ final class DocumentStock
             return;
         }
 
-        // A bill: the entry's inventory debit, spread over the stock lines by their share, the last line taking the rest.
+        // A bill, or an expense paid on the spot (step 10): the entry's inventory debit, spread over the stock lines by their share, the last line taking the rest.
         $inventory = Account::system('inventory')->getKey();
         $debit = Money::zero($base);
         foreach ($draft->lines() as $l) {
