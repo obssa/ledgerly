@@ -82,9 +82,15 @@ final class SetUpCompany
             ]);
             // How dates are written (Settings, Date format): day first unless chosen otherwise. A company that started
             // with its own chart is told on its chart which accounts are the system's, and offered the standard ones.
+            // Classes and locations asked about at the start are tracked on each line (FormContent), the usual way.
+            $tracking = array_filter([
+                'track_classes' => ! empty($data['track_classes']) ? 'line' : null,
+                'track_locations' => ! empty($data['track_locations']) ? 'line' : null,
+            ]);
             $settings = array_filter([
                 'date_format' => ! empty($data['date_format']) ? (string) $data['date_format'] : null,
                 'chart_start' => $own ? 'own' : null,
+                'form_content' => $tracking !== [] ? $tracking : null,
             ]);
             if ($settings !== []) {
                 $company->settings = $settings;

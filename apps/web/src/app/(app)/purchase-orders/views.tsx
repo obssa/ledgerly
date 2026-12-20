@@ -1,11 +1,12 @@
 import { Dt } from "@/components/Dt";
+import { LineTracking } from "@/components/LineTracking";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { PurchaseOrderStatus } from "@/lib/api";
-import { getAttachments, getBillOptions, getCompanyToday, getPurchaseOrder, getPurchaseOrders, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getBillOptions, getCompanyToday, getLineDimensions, getPurchaseOrder, getPurchaseOrders, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
@@ -107,8 +108,8 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
 }
 
 export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boolean }) {
-  const [doc, today, history, files] = await Promise.all([
-    getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id),
+  const [doc, today, history, files, dims] = await Promise.all([
+    getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id), getLineDimensions(),
   ]);
   if (!doc) notFound();
   // 151: the goods received note names where its goods arrived, starting on the order's warehouse.
@@ -226,14 +227,14 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
               <thead>
                 <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th>
                   {shown && <>{byReceipt && <th scope="col" className="!text-right">Received</th>}<th scope="col" className="!text-right">Billed</th><th scope="col" className="!text-right">To come</th></>}
-                  <th scope="col" className="!text-right">Unit price</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount</th></tr>
+                  <th scope="col" className="!text-right">Unit price ({doc.currency})</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount ({doc.currency})</th></tr>
               </thead>
               <tbody>
                 {doc.lines.map((l) => {
                   const d = doc.delivery[l.id ?? ""];
                   return (
                     <tr key={l.line_no}>
-                      <td>{l.description}</td>
+                      <td>{l.description}<LineTracking dimensions={dims} line={l} doc={doc} /></td>
                       <td className="num text-right">{l.quantity}</td>
                       {shown && <>
                         {byReceipt && <td className="num text-right">{d?.received ?? "—"}</td>}

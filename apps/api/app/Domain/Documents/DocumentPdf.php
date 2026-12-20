@@ -25,8 +25,9 @@ use Illuminate\Support\Facades\DB;
  *  1. the letterhead (logo, names, TIN, VAT number, address), then the title, number, dates, the customer's PO number
  *     and the currency;
  *  2. Bill to and Ship to (a purchase order: the supplier, and where the goods are to be delivered);
- *  3. the lines: #, item code, description, quantity, unit, unit price, discount, tax, amount (a column nothing fills
- *     is left out);
+ *  3. the lines: #, item code, description, quantity, unit, unit price, discount, tax, amount, class and location (a
+ *     column nothing fills is left out; a line without its own class or location shows the document's); the money
+ *     columns name the currency, "Unit price (USD)";
  *  4. the totals: subtotal, the document's discount, tax for each rate, the total in its currency, the total in the
  *     company's own currency when it is foreign, the deposit, what is still due (a sales receipt: what was paid, and
  *     how), and the total in words;
@@ -229,6 +230,14 @@ final class DocumentPdf
         $showUnit = $lines->contains(fn ($l) => $unit($l) !== null && $unit($l) !== '');
         $showDiscount = $lines->contains(fn ($l) => bccomp((string) $l->discount_rate, '0', 6) > 0);
         $showTax = ! $document->out_of_scope && $lines->contains(fn ($l) => $l->tax_rate_id !== null);
+        // Step 8: the class and location of each line, else the document's (one to each transaction, or before).
+        $classOf = fn ($l) => $l->class_id ?? $document->class_id;
+        $locationOf = fn ($l) => $l->location_id ?? $document->location_id;
+        $dimIds = $lines->flatMap(fn ($l) => [$classOf($l), $locationOf($l)])->filter()->unique()->values()->all();
+        $dims = $dimIds === [] ? collect() : DB::table('dimensions')->where('company_id', $company->getKey())->whereIn('id', $dimIds)->pluck('name', 'id');
+        $showClass = $lines->contains(fn ($l) => $classOf($l) !== null);
+        $showLocation = $lines->contains(fn ($l) => $locationOf($l) !== null);
+        $cur = $e((string) $document->currency);
         $qty = fn ($v) => $e(rtrim(rtrim((string) $v, '0'), '.'));
         $rows = '';
         foreach ($lines as $i => $l) {
@@ -241,10 +250,14 @@ final class DocumentPdf
                 . '<td class="n">' . $money($l->unit_price) . '</td>'
                 . ($showDiscount ? '<td class="n">' . (bccomp((string) $l->discount_rate, '0', 6) > 0 ? $qty(bcmul((string) $l->discount_rate, '100', 4)) . '%' : '') . '</td>' : '')
                 . ($showTax ? '<td>' . $e($l->tax_rate_id ? ($rates[$l->tax_rate_id]->name ?? '') : 'No tax') . '</td>' : '')
-                . '<td class="n">' . $money($l->line_subtotal) . '</td></tr>';
+                . '<td class="n">' . $money($l->line_subtotal) . '</td>'
+                . ($showClass ? '<td>' . $e($classOf($l) ? ($dims[$classOf($l)] ?? '') : '') . '</td>' : '')
+                . ($showLocation ? '<td>' . $e($locationOf($l) ? ($dims[$locationOf($l)] ?? '') : '') . '</td>' : '')
+                . '</tr>';
         }
         $head = '<tr><th>#</th>' . ($showCode ? '<th>Item code</th>' : '') . '<th>Description</th><th class="n">Qty</th>' . ($showUnit ? '<th>Unit</th>' : '')
-            . '<th class="n">Unit price</th>' . ($showDiscount ? '<th class="n">Discount</th>' : '') . ($showTax ? '<th>Tax</th>' : '') . '<th class="n">Amount</th></tr>';
+            . '<th class="n">Unit price (' . $cur . ')</th>' . ($showDiscount ? '<th class="n">Discount</th>' : '') . ($showTax ? '<th>Tax</th>' : '') . '<th class="n">Amount (' . $cur . ')</th>'
+            . ($showClass ? '<th>Class</th>' : '') . ($showLocation ? '<th>Location</th>' : '') . '</tr>';
 
         // 4. The totals. 113: a discount before tax shows the subtotal before it, the discount, and what tax is on.
         $totals = bccomp((string) $document->discount_total, '0', 2) > 0

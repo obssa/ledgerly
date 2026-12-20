@@ -1,5 +1,6 @@
 import { DocumentFields } from "@/components/DocumentFields";
 import { Dt } from "@/components/Dt";
+import { LineTracking } from "@/components/LineTracking";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
@@ -15,8 +16,8 @@ import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { quoteStep } from "./actions";
 import { pdfHref } from "@/lib/documentPdf";
 import { Card, PageTitle, Pill } from "@/components/ui";
-import type { QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getAttachments, getCompanySettings, getInvoiceOptions, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
+import type { Dimension, QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
+import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
@@ -127,7 +128,7 @@ export async function EditQuote({ kind, id }: { kind: QuoteKind; id: string }) {
 }
 
 export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: string; saved?: boolean }) {
-  const [doc, history, files, company] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id), getCompanySettings()]);
+  const [doc, history, files, company, dims] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id), getCompanySettings(), getLineDimensions()]);
   if (!doc) notFound();
   const w = WORDS[kind];
   const s = statusOf(kind, doc.status);
@@ -210,7 +211,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
               </>} />
           } />
       }>
-        <QuoteBody doc={doc} terms={company.invoice_template?.[quote ? "terms_quote" : "terms_sales_order"]} />
+        <QuoteBody doc={doc} dims={dims} terms={company.invoice_template?.[quote ? "terms_quote" : "terms_sales_order"]} />
       </DocumentColumns>
 
       {doc.can.email && <ActionDialog name="email" title={`Email the ${quote ? "quote" : "sales order"}`}><QuoteEmail doc={doc} /></ActionDialog>}
@@ -310,7 +311,7 @@ function Linked({ doc }: { doc: QuoteDetail }) {
  * The quote or order as it prints: Bill to and Ship to, its dates and the customer's PO number, the lines, the totals
  * with the discount before tax, the notes and the terms for its kind (the company's template).
  */
-function QuoteBody({ doc, terms }: { doc: QuoteDetail; terms?: string | null }) {
+function QuoteBody({ doc, dims, terms }: { doc: QuoteDetail; dims: Dimension[]; terms?: string | null }) {
   const w = WORDS[doc.type];
   const discounted = Number(doc.discount_total ?? 0) > 0;
   const shipTo = doc.shipping_address || doc.ship_via || doc.tracking_number;
@@ -351,12 +352,12 @@ function QuoteBody({ doc, terms }: { doc: QuoteDetail; terms?: string | null }) 
           <thead>
             <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th>
               {delivery && <>{notes && <th scope="col" className="!text-right">On notes</th>}<th scope="col" className="!text-right">{notes ? "Invoiced" : "Delivered"}</th><th scope="col" className="!text-right">Left</th></>}
-              <th scope="col" className="!text-right">Unit price</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount</th></tr>
+              <th scope="col" className="!text-right">Unit price ({doc.currency})</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount ({doc.currency})</th></tr>
           </thead>
           <tbody>
             {doc.lines.map((l) => (
               <tr key={l.line_no}>
-                <td>{l.description}</td>
+                <td>{l.description}<LineTracking dimensions={dims} line={l} doc={doc} /></td>
                 <td className="num text-right">{l.quantity}</td>
                 {delivery && <>
                   {notes && <td className="num text-right">{delivery[l.id ?? ""]?.shipped ?? "—"}</td>}

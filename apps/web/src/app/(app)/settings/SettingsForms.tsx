@@ -740,15 +740,21 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
         <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5">
           <Select name="track_classes" label="Track classes" defaultValue={c.track_classes}>
             <option value="off">Off</option>
-            <option value="transaction">One to each transaction</option>
-            <option value="line">One to each line</option>
+            <option value="line">On each line (usual)</option>
+            <option value="transaction">One for the whole transaction</option>
           </Select>
           <Select name="track_locations" label="Track locations" defaultValue={c.track_locations}>
             <option value="off">Off</option>
-            <option value="transaction">One to each transaction</option>
-            <option value="line">One to each line</option>
+            <option value="line">On each line (usual)</option>
+            <option value="transaction">One for the whole transaction</option>
           </Select>
         </div>
+        <p className="mt-2 text-[13px] text-muted">
+          <strong>On each line</strong>: every line of an invoice, bill or expense gets its own class or location, so one sale for two
+          departments, or goods from two branches, is split right in the reports. Each column has <strong>Set for all lines</strong>.{" "}
+          <strong>One for the whole transaction</strong>: one choice at the top of the form for all its lines.{" "}
+          <strong>Off</strong>: not asked. Changing this keeps what was recorded: a line without its own takes its document&apos;s.
+        </p>
         <h3 className="mt-5 text-[15px] font-bold">Custom fields</h3>
         <p className="mt-1 text-[13px] text-muted">Up to three, such as a PO number or crop year. Leave a name empty to remove it.</p>
         {[0, 1, 2].map((i) => {

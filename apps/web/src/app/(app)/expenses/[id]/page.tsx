@@ -1,8 +1,9 @@
 import { Dt } from "@/components/Dt";
+import { LineTracking } from "@/components/LineTracking";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getDocumentBooks, getExpense, getRecordHistory, getTransactionTags } from "@/lib/data";
+import { getAttachments, getDocumentBooks, getExpense, getLineDimensions, getRecordHistory, getTransactionTags } from "@/lib/data";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
@@ -26,8 +27,8 @@ export const metadata = { title: "Expense" };
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
   const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
-  const [expense, history, files, tags] = await Promise.all([
-    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id),
+  const [expense, history, files, tags, dims] = await Promise.all([
+    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(),
   ]);
   if (!expense) notFound();
   const books = await getDocumentBooks(expense);
@@ -97,12 +98,12 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount</th></tr>
+                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price ({expense.currency})</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount ({expense.currency})</th></tr>
               </thead>
               <tbody>
                 {(expense.lines ?? []).map((l) => (
                   <tr key={l.line_no}>
-                    <td>{l.description}</td>
+                    <td>{l.description}<LineTracking dimensions={dims} line={l} doc={expense} /></td>
                     <td className="num text-right">{l.quantity}</td>
                     <td className="num text-right">{formatAmount(l.unit_price)}</td>
                     <td className="num text-right">{formatAmount(l.line_tax)}</td>

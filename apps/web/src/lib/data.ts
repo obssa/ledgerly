@@ -506,6 +506,16 @@ export async function getOpeningBalances(): Promise<{
   });
 }
 
+/** Step 8: the company's classes and locations for naming each line on a read-only page; none for a role that may not list them. */
+export async function getLineDimensions(): Promise<Dimension[]> {
+  try {
+    return await getDimensions();
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return [];
+    throw error;
+  }
+}
+
 export async function getDimensions(): Promise<Dimension[]> {
   await connection();
   if (isDemoMode()) return demoDimensions;

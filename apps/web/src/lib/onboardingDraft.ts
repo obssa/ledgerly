@@ -8,6 +8,7 @@ import { text } from "./forms";
 export const DRAFT_LIMITS = {
   legal_name: 200, trading_name: 200, country_code: 2, base_currency: 3, industry: 60, chart: 10, tin: 30, phone: 30, email: 190,
   website: 200, calendar: 20, date_format: 20, fiscal_year_start_month: 2, conversion_date: 10, vat_registered: 5,
+  track_classes: 5, track_locations: 5,
 } as const;
 
 type Field = keyof typeof DRAFT_LIMITS;
@@ -16,7 +17,7 @@ type Field = keyof typeof DRAFT_LIMITS;
 export function draftFrom(form: FormData): Partial<Record<Field, string>> {
   const out: Partial<Record<Field, string>> = {};
   for (const name of Object.keys(DRAFT_LIMITS) as Field[]) {
-    if (name === "vat_registered") {
+    if (name === "vat_registered" || name === "track_classes" || name === "track_locations") {
       if (form.get(name) === "on") out[name] = "1";
       continue;
     }
