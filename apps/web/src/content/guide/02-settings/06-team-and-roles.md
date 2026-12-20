@@ -1,6 +1,6 @@
 ---
 title: Team and roles
-summary: Invite your accountant and staff, give each person a role, change or remove access, and choose who needs an authenticator app.
+summary: Invite your accountant and staff, give each person a role, change or remove access, choose who sees account balances, and choose who needs an authenticator app.
 ---
 
 Everyone who works in your company's books has their own account and a role. The role decides what they can see and do:
@@ -38,6 +38,7 @@ Each person's row shows:
 | **Name** | Their name and email address; **(you)** marks your own row. |
 | **Role** | Their role, or for a custom role how many permissions it has. |
 | **Can edit posted documents** | **Yes** if they can edit invoices and bills after posting. |
+| **Sees balances** | Whether forms show them an account's balance when they choose it: **Always** for owners and admins, **Yes (their role)**, **Yes** with **Turn off**, or **No** with **Turn on**. See [Who sees account balances](#who-sees-account-balances). |
 | **Authenticator app** | **On** or **Off**; **Not signed in yet** for an invitation not yet accepted. |
 | **Status** | **active**, **invited** (with the date it was sent) or **deactivated**. |
 
@@ -106,6 +107,25 @@ Every edit keeps the earlier version and records who made it, when and why. Once
 owners and admins can still edit or void the invoices and bills dated in it. See
 [Close the books](guide:accounting/close-the-books#what-can-still-change-in-a-closed-period).
 
+## Who sees account balances
+
+When someone chooses an account on a form, for example **Paid from** on a bill payment, the form shows its balance under
+it: **Balance ETB 790,490.00**, and what is left after this payment. Owners and admins always see it. Nobody else does
+until you allow it:
+
+- **For everyone with a role:** in the **Who sees account balances** card, tick the role, for example **accountant**,
+  and click **Save who sees balances**.
+- **For one person:** on their row in the people list, under **Sees balances**, click **Turn on**. Click **Turn off** to
+  take it away.
+
+Nobody can turn it on for themselves. Someone who may not see balances still chooses accounts as before; the line under
+the account is simply not shown, and the balances are not sent to their browser at all.
+
+> [!NOTE]
+> This decides what forms show while choosing an account. The **Banking** pages, the **chart of accounts** and the
+> **reports** follow each role's own access: to keep someone away from those too, give them a role without banking,
+> accounting or reports, for example **sales** or **purchasing**.
+
 ## Choose who needs an authenticator app
 
 At the foot of the page, the **Authenticator app** card decides who must use a code from an authenticator app to sign in
@@ -126,7 +146,7 @@ Whoever is not required can still turn an app on, or off, for themselves. See
 
 ## What is recorded
 
-Every invitation, role change, deactivation and change to the sign-in rule is recorded in the
+Every invitation, role change, deactivation, change to who sees balances and change to the sign-in rule is recorded in the
 [audit log](guide:settings/audit-log).
 
 ## Related

@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
 import type { Member } from "@/lib/api";
 import { groupGrantable, type Grantable } from "@/lib/team";
-import { changeMember, inviteMember } from "./actions";
+import { changeMember, inviteMember, setMemberBalances } from "./actions";
 
 /** What a custom role may do: ticked one by one, grouped by area. Shown only while the role chosen is custom. */
 function PermissionPicker({ grantable, chosen, id }: { grantable: Grantable[]; chosen: string[]; id: string }) {
@@ -58,6 +58,31 @@ export function InviteForm({ roles, grantable }: { roles: string[]; grantable: G
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Inviting…" : "Send invitation"}</button>
         <span className="text-[13px] text-muted">They get an email with a link that works once, for 7 days. The name is needed only for someone new to Evenbooks.</span>
       </div>
+    </ActionForm>
+  );
+}
+
+/**
+ * 160: whether this person sees an account's balance when choosing it. Owners and admins always do; someone whose role
+ * is ticked does through their role; anyone else is ticked here by name, one click to turn it on or off.
+ */
+export function BalanceAccessControl({ member }: { member: Member }) {
+  const [state, action, pending] = useActionState(setMemberBalances, undefined);
+  if (member.balances === "always") return <span className="text-[13px] text-muted">Always</span>;
+  if (member.balances === "role") return <span className="text-[13px]">Yes <span className="text-muted">(their role)</span></span>;
+  const on = member.balances === "person";
+  return (
+    <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={member.id} />
+      <input type="hidden" name="sees_balances" value={on ? "0" : "1"} />
+      <span className="text-[13px]">{on ? "Yes" : <span className="text-muted">No</span>}</span>
+      {member.status !== "deactivated" && (
+        <button type="submit" disabled={pending} className="text-[13px] font-semibold text-brand hover:underline"
+          aria-label={on ? `Stop showing balances to ${member.user.name}` : `Show balances to ${member.user.name}`}>
+          {pending ? "Saving…" : on ? "Turn off" : "Turn on"}
+        </button>
+      )}
+      {(state?.error || state?.notice) && <span className="basis-full"><Messages state={state} /></span>}
     </ActionForm>
   );
 }
