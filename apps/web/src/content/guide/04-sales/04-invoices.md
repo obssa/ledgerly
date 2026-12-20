@@ -177,6 +177,8 @@ Only a posted invoice can be sent.
 3. Type a **Message**.
 4. Click **Email the invoice**.
 
+![The Email the invoice pop-up with the To box and a message](shot:sales-invoice-email)
+
 **To** starts with the invoice's own **Customer email** when it has one, else the customer's email. You can type
 another address, or several separated by commas; it is used for this email only. When the address is not the one saved
 on the customer, a note under the box says so, and the customer's saved email stays as it is. **Cc** and **Bcc** are
@@ -249,6 +251,8 @@ since you opened the invoice, the same box opens when you save, and **Cancel** k
 
 The rest is in the **More** menu:
 
+![The More menu open on a posted invoice](shot:sales-invoice-more)
+
 - **Change number** gives the invoice another number, with a reason kept under **Activity**.
 - **Make recurring** sets it up as a recurring invoice. See [Recurring invoices](guide:sales/recurring-invoices).
 - **Send to more customers** makes a copy of this invoice for each customer you tick, dated the same day and due by
@@ -270,6 +274,8 @@ up to 10 MB each, and up to 20 files on one invoice.
 
 1. Open the invoice and click the **Files** tab in the panel beside it.
 2. Drop the files on the dashed frame, or click **Choose files** and pick one or several.
+
+![The Files tab beside an invoice, with Choose files and the frame to drop files on](shot:sales-invoice-files)
 
 Each file is sent at once and joins the list, with a bar that fills while it goes. A file that cannot be kept (too
 large, or not one of the kinds above) is shown in red with the reason, and the others still go. Click a file's name to

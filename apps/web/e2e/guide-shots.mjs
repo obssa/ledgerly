@@ -74,6 +74,8 @@ async function take(page, s) {
     else if (step.fill) await seen(page, step.fill[0]).fill(step.fill[1]);
     else if (step.press) await page.keyboard.press(step.press);
     else if (step.wait) await page.waitForTimeout(step.wait);
+    // Until something of the page is drawn: a page that is still loading shows its skeleton, never the guide's subject.
+    else if (step.waitFor) await seen(page, step.waitFor).waitFor({ timeout: 30_000 });
     await settle(page);
   }
   // The pointer away from anything it would highlight, unless a step pointed at something on purpose.
