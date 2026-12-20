@@ -35,6 +35,7 @@ To see the period alone, open **Compare with**, choose **No comparison** and cli
 | **% of income** | Adds a column with each line as a share of income. |
 | **Compare with** | Up to three other periods, with change columns. Only with **Total only**. |
 | **Accrual** / **Cash basis** | When income and expenses count. Only with **Total only**. It opens on the basis set in **Settings › Accounting**, **Profit and loss defaults to**. |
+| **Transaction type** | Counts the income and expenses of one kind of transaction only, for example **Invoices**, **Expenses** or **Manual journals**. The report's heading says **Only:** and the type. The full list is in [Journal entries](guide:accounting/journal-entries#find-an-entry). |
 
 A closed year still shows the profit it made: the closing entries are left out.
 

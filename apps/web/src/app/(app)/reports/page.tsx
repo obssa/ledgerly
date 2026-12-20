@@ -14,6 +14,8 @@ import { CompareTable } from "@/components/CompareTable";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { DimensionFilter } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { pickSource, sourceFilterLabel } from "@/lib/journalSources";
+import { SourceSelect } from "@/components/SourceSelect";
 import { ExportLink, ReportsNav } from "./ReportsNav";
 
 export const metadata = { title: "Profit and loss" };
@@ -43,11 +45,14 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   // The Filter: one class and one location of the company's own.
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
+  // Transaction type: the income and expenses of one kind of entry (only invoices, only expenses ...).
+  const source = pickSource(q.source);
+  const only: { source?: string } = source ? { source } : {};
   const [results, columns] = await Promise.all([
-    Promise.all([{ from: period.from, to: period.to }, ...compared].map((p) => getProfitAndLoss({ from: p.from, to: p.to, ...basis, ...dims }))),
-    split ? getProfitAndLossColumns({ from: period.from, to: period.to, by: split.by, ...(split.starts ? { starts: split.starts } : {}), ...dims }) : Promise.resolve(null),
+    Promise.all([{ from: period.from, to: period.to }, ...compared].map((p) => getProfitAndLoss({ from: p.from, to: p.to, ...basis, ...dims, ...only }))),
+    split ? getProfitAndLossColumns({ from: period.from, to: period.to, by: split.by, ...(split.starts ? { starts: split.starts } : {}), ...dims, ...only }) : Promise.resolve(null),
   ]);
-  const shown = { ...(by !== "total" ? { by } : {}), ...(pct ? { pct: "1" } : {}), ...compareQuery(cmp.slots, diff), ...dims };
+  const shown = { ...(by !== "total" ? { by } : {}), ...(pct ? { pct: "1" } : {}), ...compareQuery(cmp.slots, diff), ...dims, ...only };
   const link = (o: { cash?: boolean }) =>
     `/reports?${new URLSearchParams({ ...periodQuery(period.picked), basis: (o.cash ?? cash) ? "cash" : "accrual", ...shown })}`;
   const currency = settings.base_currency;
@@ -68,8 +73,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     <>
       <PageTitle title="Profit and loss"
         actions={<ExportLink report="profit-and-loss" params={{ ...exportPeriod(period.picked), ...shown, ...basis }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["by", "pct", "compare", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+      <DateRangeFilter picked={period.picked} keep={q} fields={["by", "pct", "compare", "source", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
         <DimensionFilter choices={choices} dims={dims} />
+        <SourceSelect value={source} />
         <div>
           <label className="field-label" htmlFor="by">Display columns by</label>
           <select className="field" id="by" name="by" defaultValue={by}>{DISPLAY_BY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -87,9 +93,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         <ReportsNav current="/reports" />
         <Card className="min-w-0 flex-[4_1_560px]" label="Profit and loss statement">
           <ReportHeader title={by !== "total" ? `Profit and loss by ${DISPLAY_BY.find(([k]) => k === by)![1].toLowerCase()}` : cash ? "Profit and loss (cash basis)" : "Profit and loss"}
-            period={rangeLabel(period.picked, period.ctx)} filters={[compared.length ? `Compared with ${compared.map((c) => c.label).join(", ")}` : null, ...dimLabels]} />
+            period={rangeLabel(period.picked, period.ctx)} filters={[compared.length ? `Compared with ${compared.map((c) => c.label).join(", ")}` : null, source ? `Only: ${sourceFilterLabel(source)}` : null, ...dimLabels]} />
           {by !== "total" && (columns ? <ProfitAndLossColumnsView data={columns} labels={split?.labels} pct={pct}
-            href={(code, column) => ledgerHref({ ...columnDrill({ by: columns.by, keys: columns.columns.map((c) => c.key), starts: split?.starts?.split(",") ?? [], from: period.from, to: period.to, dims }, column), code, leaveOut: ["closing"], back: link({}) })} />
+            href={(code, column) => ledgerHref({ ...columnDrill({ by: columns.by, keys: columns.columns.map((c) => c.key), starts: split?.starts?.split(",") ?? [], from: period.from, to: period.to, dims }, column), code, leaveOut: ["closing"], source, back: link({}) })} />
             : <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">More than 60 columns: choose a shorter period or longer columns.</p>)}
           {by === "total" && <>
             {cash && <p className="mb-3 text-center text-[12px] text-muted">Income and expenses when the money moved: invoices and bills as they are paid, cash sales and expenses on their day.</p>}
@@ -97,7 +103,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
               // Accrual: an amount is its account's lines of the period, year-end closing left out as the statement leaves
               // it. Cash basis: a figure is a share of each invoice or bill as it was paid, which no list of ledger lines
               // adds up to, so it stays a plain figure.
-              href={cash ? undefined : (l, i) => l.code ? ledgerHref({ code: l.code, ...(i === 0 ? { from: period.picked.from, to: period.picked.to } : compared[i - 1] ?? {}), dims, leaveOut: ["closing"], back: link({}) }) : null}
+              href={cash ? undefined : (l, i) => l.code ? ledgerHref({ code: l.code, ...(i === 0 ? { from: period.picked.from, to: period.picked.to } : compared[i - 1] ?? {}), dims, leaveOut: ["closing"], source, back: link({}) }) : null}
               extra={pct ? { header: "% of income", value: (l) => (l.values[0] === null ? "—" : percentOf(l.values[0], t.income.current)) } : undefined} />
           </>}
           <p className="mt-3 text-[13px] text-muted">Read from the ledger. A closed year still shows the profit it made: closing entries are left out.{by !== "total" ? " Columns are on the accrual basis." : ""}</p>

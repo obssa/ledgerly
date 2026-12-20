@@ -11,6 +11,7 @@ use App\Domain\Ledger\EditPostedJournal;
 use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\JournalReferences;
+use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\MoveToControl;
@@ -26,6 +27,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -54,7 +56,7 @@ final class JournalController extends Controller
         $q = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
-            'source' => ['nullable', 'string', 'max:40', 'regex:/^[a-z_]+$/'],
+            'source' => ['nullable', Rule::in(JournalSources::filters())],
             'search' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
             // An edited entry shows as it stands now. With this, the entries each edit replaced (and the entries that
@@ -70,7 +72,7 @@ final class JournalController extends Controller
             ->when(! ($q['versions'] ?? $q['earlier'] ?? false), fn ($b) => Standing::only($b, 'e'))
             ->when($q['from'] ?? null, fn ($b, $v) => $b->where('e.entry_date', '>=', $v))
             ->when($q['to'] ?? null, fn ($b, $v) => $b->where('e.entry_date', '<=', $v))
-            ->when($q['source'] ?? null, fn ($b, $v) => $b->where('e.source_type', $v))
+            ->when($q['source'] ?? null, fn ($b, $v) => JournalSources::narrow($b, $v, 'e'))
             ->when($q['search'] ?? null, fn ($b, $v) => $b->where(fn ($w) => $w->where('e.memo', 'ilike', '%' . addcslashes($v, '%_\\') . '%')
                 ->orWhere('e.reference', 'ilike', '%' . addcslashes($v, '%_\\') . '%')))
             ->orderByDesc('e.number')->offset(($page - 1) * 50)->limit(51)
@@ -576,13 +578,7 @@ final class JournalController extends Controller
 
     private function sourceLabel(string $type): string
     {
-        return [
-            'manual' => 'manual journal', 'invoice' => 'invoice', 'credit_note' => 'credit note', 'bill' => 'bill', 'expense' => 'expense',
-            'vendor_credit' => 'supplier credit', 'payment' => 'payment', 'payment_allocation' => 'payment applied later', 'open_item_application' => 'credit applied', 'transfer' => 'transfer',
-            'deposit' => 'deposit', 'reversal' => 'reversal', 'opening' => 'opening balances', 'stock_adjustment' => 'stock adjustment',
-            'bank_transaction' => 'bank statement line', 'cash_count' => 'cash count', 'bounced_cheque' => 'bounced cheque',
-            'closing' => 'year-end close', 'adjustment' => 'audit adjustment', 'fx_remainder' => 'exchange difference cleared',
-        ][$type] ?? str_replace('_', ' ', $type);
+        return JournalSources::label($type);
     }
 
     /** A rule the database checks (a closed period, a reconciled account, an account kept by documents) as a 422. */

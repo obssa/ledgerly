@@ -1840,6 +1840,11 @@ export interface TrialBalanceRow {
   /** An account kept in another currency: that currency and its balance in it at the date. */
   currency?: string | null;
   foreign_balance?: string | null;
+  /** For a period only: the balance brought forward (as a debit or a credit), and everything posted in the period. */
+  opening_debit?: string;
+  opening_credit?: string;
+  period_debit?: string;
+  period_credit?: string;
 }
 
 /** Module 6: what to check before closing the books through a date. */
@@ -2679,7 +2684,7 @@ export const ledgerly = {
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/bounce`, { ...ctx, method: "POST", body }),
   reversePayment: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
-  transactionReport: (q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string } & Dims, ctx: RequestOptions) =>
+  transactionReport: (q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string; source?: string } & Dims, ctx: RequestOptions) =>
     api<TransactionReportData>("reports/transactions", { ...ctx, query: q }),
   arAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
     api<ArAgeing>("reports/ar-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
@@ -3033,6 +3038,9 @@ export const ledgerly = {
   journalReport: (q: { from?: string; to?: string; source?: string } & Dims, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
   trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
     api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
+  /** For a period: each account with its balance brought forward, its debits and credits in the period, and its balance at the end. */
+  trialBalancePeriod: (period: { from: string; to: string }, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
+    api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { from: period.from, to: period.to, ...dims, ...(rows ? { rows } : {}) } }),
   balanceSheet: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
     api<BalanceSheet>("reports/balance-sheet", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
   cashFlow: (q: { from?: string; to?: string } & Dims, ctx: RequestOptions) => api<CashFlowStatement>("reports/cash-flow", { ...ctx, query: q }),
@@ -3066,9 +3074,9 @@ export const ledgerly = {
   subscription: (ctx: RequestOptions) => api<Subscription>("subscription", ctx),
   documentAnalysis: (side: "sales" | "purchases", q: { group: string; from?: string; to?: string; row?: string } & Dims, ctx: RequestOptions) =>
     api<DocumentAnalysis>(`reports/${side}`, { ...ctx, query: q }),
-  profitAndLossColumns: (q: { from: string; to: string; by: PnlColumnsBy; starts?: string } & Dims, ctx: RequestOptions) =>
+  profitAndLossColumns: (q: { from: string; to: string; by: PnlColumnsBy; starts?: string; source?: string } & Dims, ctx: RequestOptions) =>
     api<ProfitAndLossColumns>("reports/profit-and-loss/columns", { ...ctx, query: q }),
-  profitAndLoss: (q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash" } & Dims, ctx: RequestOptions) =>
+  profitAndLoss: (q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash"; source?: string } & Dims, ctx: RequestOptions) =>
     api<ProfitAndLoss>("reports/profit-and-loss", { ...ctx, query: q }),
 };
 

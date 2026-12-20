@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customerBody, EXEMPT_SHOWN } from "./customers";
+import { customerBody, DELIVERY_SAME, EXEMPT_SHOWN } from "./customers";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -24,6 +24,17 @@ describe("customerBody", () => {
     expect(customerBody(form([["address.line1", "Bole Road"], ["address.city", "Addis Ababa"], ["address.line2", ""], ["address.country", "et"]]))).toEqual({
       address: { line1: "Bole Road", city: "Addis Ababa", country: "ET" },
     });
+  });
+
+  it("keeps a delivery address of the customer's own, and clears it when it is the same as the billing address", () => {
+    expect(customerBody(form([["delivery_address.line1", "Warehouse 4"], ["delivery_address.city", "Adama"], ["delivery_address.country", "et"]]))).toEqual({
+      delivery_address: { line1: "Warehouse 4", city: "Adama", country: "ET" },
+    });
+    expect(customerBody(form([[DELIVERY_SAME, "1"]]))).toEqual({ delivery_address: {} });
+    // Ticked again after an address was typed: the fields are still sent, out of sight, and are not kept.
+    expect(customerBody(form([[DELIVERY_SAME, "1"], ["delivery_address.line1", "Warehouse 4"], ["delivery_address.country", "ET"]]))).toEqual({ delivery_address: {} });
+    // The country starts as the billing one: with nothing else typed there is no delivery address.
+    expect(customerBody(form([["delivery_address.line1", ""], ["delivery_address.country", "ET"]]))).toEqual({ delivery_address: {} });
   });
 
   it("reads the exemption box only when it was shown, and an empty credit limit as none", () => {

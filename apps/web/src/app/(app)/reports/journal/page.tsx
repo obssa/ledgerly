@@ -2,6 +2,8 @@ import { isDateKey, isMomentKey } from "@/lib/columns";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { sourceHref } from "@/lib/journal";
+import { pickSource, sourceFilterLabel } from "@/lib/journalSources";
+import { SourceSelect } from "@/components/SourceSelect";
 import { Card, PageTitle } from "@/components/ui";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
@@ -21,9 +23,6 @@ import { DIM_FIELDS, pickDims } from "@/lib/dims";
 
 export const metadata = { title: "Journal report" };
 
-const SOURCES = [["", "Every kind of entry"], ["manual", "Manual journals"], ["invoice", "Invoices"], ["credit_note", "Credit notes"], ["bill", "Bills"],
-  ["expense", "Expenses"], ["payment", "Payments"], ["transfer", "Transfers"], ["deposit", "Deposits"], ["stock_adjustment", "Stock adjustments"],
-  ["reversal", "Reversals"], ["opening", "Opening balances"], ["closing", "Year-end close"], ["adjustment", "Audit adjustments"]] as const;
 const MONEY = new Set<JournalColumn>(["debit", "credit", "amount", "foreign_debit", "foreign_credit", "foreign_amount"]);
 const def = (c: JournalColumn) => JOURNAL_COLUMNS.find((d) => d.key === c)!;
 
@@ -52,7 +51,7 @@ function cell(c: JournalColumn, r: JournalRow) {
 export default async function JournalReportPage({ searchParams }: PageProps<"/reports/journal">) {
   const q = await searchParams;
   const period = await getReportPeriod(q, "this_month");
-  const source = typeof q.source === "string" && SOURCES.some(([s]) => s === q.source) ? q.source : "";
+  const source = pickSource(q.source) ?? "";
   const choices = await getReportDimensions();
   const { dims, labels: dimLabels } = pickDims(q, choices);
   const report = await getJournalReport({ from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, ...(source ? { source } : {}), ...dims });
@@ -72,10 +71,7 @@ export default async function JournalReportPage({ searchParams }: PageProps<"/re
         actions={<ExportLink report="journal" params={{ ...exportPeriod(period.picked), source: source || undefined, cols: custom ? cols.join(",") : undefined, ...dims }} />} />
       <DateRangeFilter picked={period.picked} keep={{ cols: custom ? cols.join(",") : undefined }} fields={["source", ...DIM_FIELDS]}>
         <DimensionFilter choices={choices} dims={dims} />
-        <div>
-          <label className="field-label" htmlFor="source">Entries</label>
-          <select className="field" id="source" name="source" defaultValue={source}>{SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        </div>
+        <SourceSelect value={source} />
       </DateRangeFilter>
       <ColumnCustomizer defs={JOURNAL_COLUMNS} cols={cols} keep={keep} moveHref={(next) => href({ cols: next.join(",") })} resetHref={href({})} />
       <div className="flex flex-wrap items-start gap-4">
@@ -84,7 +80,7 @@ export default async function JournalReportPage({ searchParams }: PageProps<"/re
           {!report ? <p className="p-3 text-[14px] text-muted">Not available in the demo, or the period ends before it starts.</p> : (
             <>
               <div className="px-3 pt-3">
-                <ReportHeader title="Journal" period={rangeLabel(period.picked, period.ctx)} filters={[source ? SOURCES.find(([s]) => s === source)?.[1] : null, ...dimLabels]} />
+                <ReportHeader title="Journal" period={rangeLabel(period.picked, period.ctx)} filters={[source ? sourceFilterLabel(source) : null, ...dimLabels]} />
               </div>
               {report.truncated && <p role="status" className="mx-3 mb-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Only the first 5,000 lines are shown: choose a shorter period or one kind of entry.</p>}
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Journal">

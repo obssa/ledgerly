@@ -41,6 +41,8 @@ final class TransactionReportController extends Controller
             'contact_id' => ['nullable', 'uuid'],
             'status' => ['nullable', Rule::in(['open', 'overdue', 'paid', 'draft', 'void'])],
             'created_by' => ['nullable', 'uuid'],
+            // The transaction list alone: one kind of entry (JournalSources).
+            'source' => ['nullable', Rule::in(\App\Domain\Ledger\JournalSources::filters())],
         ]);
         $this->authorizeCompany(self::NEEDS[$q['report']]);
         $company = $this->current->get();
@@ -61,6 +63,7 @@ final class TransactionReportController extends Controller
 
         $result = $this->report->run((string) $company->getKey(), (string) $company->base_currency, $this->current->today(), $q['report'],
             ['from' => $from, 'to' => $to, 'contact_id' => $q['contact_id'] ?? null, 'status' => $q['status'] ?? null, 'created_by' => $q['created_by'] ?? null,
+                'source' => $q['source'] ?? null,
                 ...\App\Domain\Reports\DimensionFilter::from($request)]);
 
         return response()->json(['report' => $q['report'], 'from' => $from, 'to' => $to, 'currency' => $company->base_currency, ...$result]);

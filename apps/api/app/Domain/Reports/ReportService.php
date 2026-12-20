@@ -80,6 +80,58 @@ final class ReportService
     }
 
     /**
+     * The trial balance for a period: each account's balance brought forward (the day before $from), its debits and its
+     * credits from $from to $to, and its balance at $to, which is the first plus the second less the third. `debit` and
+     * `credit` are the balance at $to, as trialBalance gives them; `opening_debit` and `opening_credit` the balance
+     * brought forward the same way; `period_debit` and `period_credit` everything posted in the period, not netted.
+     *
+     * An entry an edit replaced and the entry that cancels it are left out, as the general ledger leaves them out
+     * (Standing): they come to nothing in any balance, but would count twice in the period's debits and credits.
+     *
+     * Rows: `non_zero` lists an account with a balance at either end or anything posted in the period; `active` and
+     * `all` as trialBalance. Fixed SQL; the dates and the filter are bound.
+     *
+     * @param  array{class_id?: string, location_id?: string}  $dims
+     * @return list<array<string, mixed>>
+     */
+    public function trialBalancePeriod(string $companyId, string $from, string $to, array $dims = [], string $rows = 'non_zero'): array
+    {
+        if (! in_array($rows, self::TB_ROWS, true)) {
+            throw new \InvalidArgumentException('rows');
+        }
+        $base = (string) DB::table('companies')->where('id', $companyId)->value('base_currency');
+        [$and, $bind] = DimensionFilter::sql($dims);
+        $found = DB::select(<<<SQL
+            SELECT a.id AS account_id, a.code, a.name, a.type, a.parent_id, a.is_active,
+                   greatest(coalesce(t.debit, 0) - coalesce(t.credit, 0), 0)::numeric(20,2)::text AS debit,
+                   greatest(coalesce(t.credit, 0) - coalesce(t.debit, 0), 0)::numeric(20,2)::text AS credit,
+                   greatest(coalesce(t.opening_debit, 0) - coalesce(t.opening_credit, 0), 0)::numeric(20,2)::text AS opening_debit,
+                   greatest(coalesce(t.opening_credit, 0) - coalesce(t.opening_debit, 0), 0)::numeric(20,2)::text AS opening_credit,
+                   coalesce(t.period_debit, 0)::numeric(20,2)::text AS period_debit,
+                   coalesce(t.period_credit, 0)::numeric(20,2)::text AS period_credit,
+                   (t.account_id IS NOT NULL) AS has_activity,
+                   (coalesce(t.debit, 0) <> coalesce(t.credit, 0) OR coalesce(t.opening_debit, 0) <> coalesce(t.opening_credit, 0)
+                    OR coalesce(t.period_debit, 0) <> 0 OR coalesce(t.period_credit, 0) <> 0) AS has_balance,
+                   CASE WHEN a.currency <> ? THEN a.currency END AS currency,
+                   CASE WHEN a.currency <> ? THEN coalesce(t.amount_txn, 0)::numeric(20,2)::text END AS foreign_balance
+              FROM accounts a
+              LEFT JOIN (SELECT l.account_id, sum(l.debit) AS debit, sum(l.credit) AS credit, sum(l.amount_txn) AS amount_txn,
+                                sum(l.debit) FILTER (WHERE l.entry_date < ?::date) AS opening_debit,
+                                sum(l.credit) FILTER (WHERE l.entry_date < ?::date) AS opening_credit,
+                                sum(l.debit) FILTER (WHERE l.entry_date >= ?::date) AS period_debit,
+                                sum(l.credit) FILTER (WHERE l.entry_date >= ?::date) AS period_credit
+                           FROM journal_lines l
+                           JOIN journal_entries e ON e.company_id = l.company_id AND e.id = l.journal_entry_id
+                          WHERE l.company_id = ?::uuid AND l.entry_date <= ?::date AND e.status <> 'replaced'{$and}
+                          GROUP BY l.account_id) t ON t.account_id = a.id
+             WHERE a.company_id = ?::uuid
+             ORDER BY a.code
+            SQL, [$base, $base, $from, $from, $from, $from, $companyId, $to, ...$bind, $companyId]);
+
+        return $this->tbRows($found, $rows);
+    }
+
+    /**
      * The rows asked for, and every parent of a row kept (a parent with nothing of its own still heads its sub-accounts).
      *
      * @param  list<object>  $found
@@ -100,6 +152,9 @@ final class ReportService
                 'parent_id' => $r->parent_id !== null && isset($keep[$r->parent_id]) ? $r->parent_id : null,
                 'debit' => $r->debit, 'credit' => $r->credit, 'has_activity' => (bool) $r->has_activity,
                 'currency' => $r->currency, 'foreign_balance' => $r->foreign_balance,
+                // For a period (trialBalancePeriod): the balance brought forward and what was posted in the period.
+                ...(isset($r->period_debit) ? ['opening_debit' => $r->opening_debit, 'opening_credit' => $r->opening_credit,
+                    'period_debit' => $r->period_debit, 'period_credit' => $r->period_credit] : []),
             ];
         }
 
@@ -647,7 +702,7 @@ final class ReportService
      * The Journal report: every entry of a period with all its lines, entry by entry in date and
      * number order, each line with its account and the same fields as the general ledger (transaction type, number,
      * name, memo, due date, foreign amount, currency, rate, location, class, project, created and posted by). An open
-     * end ("All dates") has no bound; the source is one of the entry kinds, matched as a value.
+     * end ("All dates") has no bound; the source is a key of the one list of kinds (JournalSources).
      *
      * @return array{lines: list<array<string, mixed>>, truncated: bool}
      */
@@ -664,7 +719,7 @@ final class ReportService
             ->join('accounts as a', fn ($j) => $j->on('a.company_id', '=', 'l.company_id')->on('a.id', '=', 'l.account_id'))
             ->when($from, fn ($b, $v) => $b->where('l.entry_date', '>=', $v))
             ->when($to, fn ($b, $v) => $b->where('l.entry_date', '<=', $v))
-            ->when($source, fn ($b, $v) => $b->where('e.source_type', $v))
+            ->when($source, fn ($b, $v) => \App\Domain\Ledger\JournalSources::narrow($b, $v, 'e'))
             ->addSelect(['a.code as account_code', 'a.name as account_name'])
             ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(self::GL_MAX_LINES + 1)
             ->get();

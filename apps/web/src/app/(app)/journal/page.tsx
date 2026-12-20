@@ -7,11 +7,10 @@ import { getJournal, getJournalRequests, getReportPeriod, getTransactionDrafts }
 import { draftTabs } from "@/lib/transactionDrafts";
 import { formatAmount } from "@/lib/format";
 import { entryLabel, sourceHref, sourceWord } from "@/lib/journal";
+import { pickSource } from "@/lib/journalSources";
+import { SourceSelect } from "@/components/SourceSelect";
 
 export const metadata = { title: "Journal entries" };
-
-const SOURCES = [["", "Everything"], ["manual", "Manual journals"], ["invoice", "Invoices"], ["bill", "Bills"], ["expense", "Expenses"], ["payment", "Payments"],
-  ["transfer", "Transfers"], ["deposit", "Deposits"], ["stock_adjustment", "Stock adjustments"], ["reversal", "Reversals"], ["opening", "Opening balances"], ["closing", "Year-end close"], ["adjustment", "Audit adjustments"]] as const;
 
 /** Module 6: every entry of the books, newest first, by date, source or memo; manual journals posted from here. */
 export default async function JournalPage({ searchParams }: PageProps<"/journal">) {
@@ -19,7 +18,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
   const period = await getReportPeriod(q, "all");
   const filters = {
     from: (period.picked.from ?? undefined), to: (period.picked.to ?? undefined),
-    source: typeof q.source === "string" && /^[a-z_]+$/.test(q.source) ? q.source : undefined,
+    source: pickSource(q.source),
     search: typeof q.search === "string" && q.search.trim() ? q.search.trim().slice(0, 100) : undefined,
     page: typeof q.page === "string" && /^\d{1,4}$/.test(q.page) ? q.page : undefined,
     // An edited entry is listed once, as it stands. Ticked: its earlier versions too (`earlier` is the switch's first name, in old links).
@@ -64,10 +63,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
         </Card>
       )}
       <DateRangeFilter picked={period.picked} keep={q} fields={["versions", "search", "source"]}>
-        <div>
-          <label className="field-label" htmlFor="source">Source</label>
-          <select className="field" id="source" name="source" defaultValue={filters.source ?? ""}>{SOURCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        </div>
+        <SourceSelect value={filters.source} />
         <div><label className="field-label" htmlFor="search">Memo or journal no.</label><input className="field" id="search" name="search" defaultValue={filters.search} /></div>
         <label className="flex h-[42px] items-center gap-2 text-sm" title="An edited entry is listed once, under its number, as it stands now. Tick to list the versions before each edit as well, marked Replaced; they are always kept.">
           <input type="checkbox" name="versions" value="1" defaultChecked={filters.versions === "1"} className="size-4" /> Show earlier versions of edited entries
@@ -76,7 +72,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
       <Card className="!p-2" label="Entries">
         <div className="overflow-x-auto">
           <table className="tbl">
-            <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Source</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+            <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col">Transaction type</th><th scope="col">Posted by</th><th scope="col" className="!text-right">Amount</th></tr></thead>
             <tbody>
               {journal.data.length === 0 && <tr><td colSpan={6} className="text-muted">{journal.demo ? "Not available in the demo." : "No entries."}</td></tr>}
               {journal.data.map((e) => {

@@ -1,4 +1,5 @@
 import { ledgerFilters } from "@/lib/drill";
+import { pickSource } from "@/lib/journalSources";
 import { COMPARE_FIELDS } from "@/lib/compare";
 import { formatDate, formatDateTime, pickDateFormat } from "@/lib/dates";
 import { ApiError, ledgerly } from "@/lib/api";
@@ -36,7 +37,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
     const [period, settings] = await Promise.all([getReportPeriod(Object.fromEntries(q.entries())), ledgerly.companySettings(ctx).catch(() => null)]);
     // The basis of the figures and of the footer alike: the one asked for, else the company's default (lib/report-exports.ts).
     const basis = exportBasis(report as ExportableReport, q.get("basis"), q.get("by"), settings?.accounting_basis);
-    const pointInTime = ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "inventory-valuation", "cash-forecast", "unrealized-gains", "reconciliation"].includes(report);
+    // The trial balance for a period (mode=period) is a report of a period, like the general ledger.
+    const tbPeriod = report === "trial-balance" && q.get("mode") === "period";
+    const pointInTime = !tbPeriod && ["balance-sheet", "trial-balance", "ar-ageing", "ap-ageing", "stock-ageing", "inventory-valuation", "cash-forecast", "unrealized-gains", "reconciliation"].includes(report);
     const asOf = isDate(q.get("as_of")) ? (q.get("as_of") as string) : (period.picked.to ?? period.ctx.today);
     const options = { kind: word("kind"), group: word("group"), account_id: id, action: word("action"), user_id: uuid("user_id"), warehouse_id: uuid("warehouse_id"),
       rows: word("rows"), columns: word("columns"), measure: word("measure"), account_type: word("account_type"),
@@ -44,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       // A transaction report's Customize choices (each checked against its own list in lib/transactionColumns.ts).
       cols: /^[a-z_,]{1,400}$/.test(q.get("cols") ?? "") ? (q.get("cols") as string) : undefined, sort: word("sort"), dir: word("dir"), status: word("status"),
       // The ageing's view and periods (lib/ageing.ts checks the ranges).
-      view: word("view"), source: word("source"), by: word("by"), pct: q.get("pct") === "1" ? "1" : undefined,
+      view: word("view"), source: pickSource(q.get("source")), by: word("by"), pct: q.get("pct") === "1" ? "1" : undefined,
       // The profit and loss as the page had it: its comparison and basis; an open period ("All dates") has none to compare with.
       compare: ["year", "quarter", "month"].includes(q.get("compare") ?? "") ? (q.get("compare") as string) : undefined, basis: basis ?? undefined,
       open: period.picked.from && period.picked.to ? undefined : "1",
@@ -58,7 +61,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ repo
       budget_id: uuid("budget_id"), dimension_id: uuid("dimension_id"), months: q.get("months") === "1" ? "1" : undefined,
       // The trial balance's account codes and folded parents (lib/trialTree.ts checks each code); a ledger with sub-accounts.
       codes: q.get("codes") === "hide" ? "hide" : undefined, collapse: /^[A-Za-z0-9._,-]{1,400}$/.test(q.get("collapse") ?? "") ? (q.get("collapse") as string) : undefined,
-      subs: q.get("subs") === "1" ? "1" : undefined,
+      subs: q.get("subs") === "1" ? "1" : undefined, mode: tbPeriod ? "period" : undefined,
       from_period: /^(?:[1-9]|1[0-2])$/.test(q.get("from_period") ?? "") ? (q.get("from_period") as string) : undefined,
       to_period: /^(?:[1-9]|1[0-2])$/.test(q.get("to_period") ?? "") ? (q.get("to_period") as string) : undefined,
       // The general ledger as an amount's drill-down narrowed it (lib/drill.ts checks each field): the file is the list as seen.

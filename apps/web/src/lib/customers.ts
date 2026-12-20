@@ -9,6 +9,9 @@ const ADDRESS = ["line1", "line2", "city", "region", "postal_code", "country"] a
 /** A checkbox sends nothing when unticked, so the form carries this marker to say it was shown. */
 export const EXEMPT_SHOWN = "tax_exempt_shown";
 
+/** The "Same as billing address" box. Ticked, the customer keeps no delivery address of their own. */
+export const DELIVERY_SAME = "delivery_address_same";
+
 export function customerBody(form: FormData): Record<string, unknown> {
   const value = (name: string) => {
     const v = form.get(name);
@@ -31,8 +34,13 @@ export function customerBody(form: FormData): Record<string, unknown> {
       const v = value(`${prefix}.${part}`);
       if (v !== "") address[part] = part === "country" ? v.toUpperCase() : v;
     }
-    body[prefix] = address;
+    // The delivery country starts as the billing one: a delivery address of a country alone is no address.
+    body[prefix] = prefix === "delivery_address" && Object.keys(address).every((part) => part === "country") ? {} : address;
   }
+
+  // Same as billing address: the delivery address is cleared, whatever its fields still hold out of sight, so Ship to
+  // follows the billing address from now on.
+  if (form.get(DELIVERY_SAME) === "1") body.delivery_address = {};
 
   return body;
 }
