@@ -41,24 +41,28 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
     getCompanySettings().catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; }),
     getAttachments("bill", id), getTransactionTags("bill", id), getLineDimensions()]);
   if (!bill) notFound();
-  const books = await getDocumentBooks(bill);
   const live = !bill.demo;
   const credit = bill.type === "vendor_credit";
   const booked = ["posted", "part_paid", "paid"].includes(bill.status);
   const owed = ["posted", "part_paid"].includes(bill.status);
+  const canApply = credit && Boolean(bill.can.apply) && owed && bill.amount_due !== "0.00" && live;
+  const canRefund = credit && Boolean(bill.can.refund) && owed && bill.amount_due !== "0.00" && live;
+  const postedBill = !credit && live && booked;
+  // Everything else the page needs, asked for at once once the bill is known: one round, not six (speed, 21 Dec 2026).
+  const [books, today, openBills, moneyAccounts, refundDraft, landed] = await Promise.all([
+    getDocumentBooks(bill),
+    credit ? null : getCompanyToday(),
+    canApply ? getOpenBills(bill.contact.id, bill.currency) : [],
+    canRefund ? getMoneyAccounts(bill.currency) : [],
+    // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
+    canRefund ? getRefundDraft(draft, "supplier", { credit_id: bill.id }) : null,
+    postedBill ? getLandedCosts(bill.id) : null,
+  ]);
   // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a supplier credit "Unapplied" or "Applied".
-  const status = credit ? creditStatus(bill) : paymentStatus(bill, await getCompanyToday());
+  const status = credit || today === null ? creditStatus(bill) : paymentStatus(bill, today);
   const payout = bill.contact.payout ?? {};
   const kind = credit ? "Supplier credit" : "Bill";
   const noun = kind.toLowerCase();
-  const canApply = credit && Boolean(bill.can.apply) && owed && bill.amount_due !== "0.00" && live;
-  const openBills = canApply ? await getOpenBills(bill.contact.id, bill.currency) : [];
-  const canRefund = credit && Boolean(bill.can.refund) && owed && bill.amount_due !== "0.00" && live;
-  const moneyAccounts = canRefund ? await getMoneyAccounts(bill.currency) : [];
-  // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
-  const refundDraft = canRefund ? await getRefundDraft(draft, "supplier", { credit_id: bill.id }) : null;
-  const postedBill = !credit && live && booked;
-  const landed = postedBill ? await getLandedCosts(bill.id) : null;
   const company = postedBill && settings ? settings : null;
 
   // ---------- what can be done with it now ----------

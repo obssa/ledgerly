@@ -36,11 +36,13 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
   const posted = payment.status === "posted";
   const left = payment.unallocated !== "0.00";
   const canAllocate = posted && payment.can.allocate && left;
-  const invoices = canAllocate && payment.contact ? await getOpenInvoices(payment.contact.id, payment.currency) : [];
   const canRefund = posted && payment.can.refund && left && Boolean(payment.contact);
-  const moneyAccounts = canRefund ? await getMoneyAccounts(payment.currency) : [];
-  // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
-  const refundDraft = canRefund ? await getRefundDraft(draft, "customer", { payment_id: payment.id }) : null;
+  // At once, not one after another (speed, 21 Dec 2026). A refund saved as a draft (E2) opens again as it was saved.
+  const [invoices, moneyAccounts, refundDraft] = await Promise.all([
+    canAllocate && payment.contact ? getOpenInvoices(payment.contact.id, payment.currency) : [],
+    canRefund ? getMoneyAccounts(payment.currency) : [],
+    canRefund ? getRefundDraft(draft, "customer", { payment_id: payment.id }) : null,
+  ]);
   const canReverse = posted && payment.can.reverse;
   const cheque = canReverse && payment.method === "cheque";
   const canCorrect = posted && Boolean(payment.can.correct);
