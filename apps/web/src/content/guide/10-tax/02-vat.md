@@ -84,7 +84,8 @@ account ETB 40,000.00, debits VAT receivable (input VAT) ETB 6,000.00 and credit
    equals the amount you clicked. Click the **×** beside the rate to list every document again.
 5. Check **Sales documents** and **Purchase documents**: each document with its date, number, the other party's
    reference, name, TIN, taxable amount, tax and gross. A document in another currency also shows its currency and
-   rate; its amounts are in birr at the document's own rate.
+   rate; its amounts are in birr at the document's own rate. A manual journal whose lines carry a tax code is listed
+   here too, as a **Journal**: see [Tax on a journal line](guide:accounting/journal-entries#tax-on-a-journal-line).
 6. If **Not explained by a current document** appears, open each entry and make sure it belongs in this period.
 
 ![The sales documents of the VAT worksheet, each with its TIN, taxable amount and VAT](shot:tax-vat-documents)

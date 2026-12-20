@@ -165,17 +165,26 @@
   },
   "journals": {
     "columns": [
-      { "heading": "Date", "required": true, "type": "date", "note": "The entry's date, after the conversion date" },
-      { "heading": "Reference", "required": false, "type": "text", "note": "Rows with the same date and reference are one entry" },
-      { "heading": "Memo", "required": false, "type": "text", "note": "What the entry is for" },
-      { "heading": "Account", "required": true, "type": "text", "note": "The account's code" },
-      { "heading": "Debit", "required": false, "type": "amount", "note": "A debit or a credit on each row; each entry balances" },
+      { "heading": "Journal number", "required": false, "type": "text", "note": "Rows with the same number are one journal, kept under that number; empty: the next number" },
+      { "heading": "Journal date", "required": true, "type": "date", "note": "After the conversion date; one date for each journal" },
+      { "heading": "Account", "required": true, "type": "text", "note": "The account's code or its name" },
+      { "heading": "Debit", "required": false, "type": "amount", "note": "A debit or a credit on each row; each journal balances, its tax included" },
       { "heading": "Credit", "required": false, "type": "amount", "note": "" },
-      { "heading": "Description", "required": false, "type": "text", "note": "The line's own words" }
+      { "heading": "Description", "required": false, "type": "text", "note": "The line's own words" },
+      { "heading": "Name", "required": false, "type": "text", "note": "A customer or supplier; needed on Accounts receivable or payable" },
+      { "heading": "Currency", "required": false, "type": "text", "note": "Three letters; empty for the company's own" },
+      { "heading": "Exchange rate", "required": false, "type": "number", "note": "Your currency for one unit; empty: the day's rate" },
+      { "heading": "Class", "required": false, "type": "text", "note": "By name or code" },
+      { "heading": "Location", "required": false, "type": "text", "note": "By name or code" },
+      { "heading": "Project", "required": false, "type": "text", "note": "By name or code" },
+      { "heading": "Tax code", "required": false, "type": "text", "note": "The amount is before tax; the tax is added on its own line" },
+      { "heading": "Memo", "required": false, "type": "text", "note": "What the journal is for (on its first row)" }
     ],
     "rows": [
-      ["2026-11-30", "ACC-11", "Audit fee accrued", "6900", "15000", "", "Audit of the year"],
-      ["2026-11-30", "ACC-11", "", "2100", "", "15000", ""]
+      ["JV-1101", "2026-11-30", "6900", "15000", "", "Audit of the year", "", "", "", "", "", "", "VAT15", "Audit fee accrued"],
+      ["JV-1101", "2026-11-30", "Accounts payable", "", "17250", "Invoice 2026-88", "Addis Packaging PLC", "", "", "", "", "", "", ""],
+      ["JV-1102", "2026-11-30", "6900", "2000", "", "Electricity for November", "", "", "", "", "", "", "", "Utilities accrued"],
+      ["JV-1102", "2026-11-30", "2100", "", "2000", "", "", "", "", "", "", "", "", ""]
     ]
   },
   "statement": {

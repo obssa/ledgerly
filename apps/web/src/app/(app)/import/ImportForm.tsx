@@ -7,6 +7,8 @@ import { FilePicker } from "@/components/document/FilePicker";
 import { DATE_FORMATS, type DateFormat } from "@/lib/dates";
 import { ADDS_CONTACTS, importFileProblem, importSummary, type ImportKind } from "@/lib/imports";
 import { runImport } from "./actions";
+import { Dt } from "@/components/Dt";
+import { groupAmount } from "@/lib/amountFormat";
 
 /** Step 11: the imports whose files carry dates, and so offer "Dates in this file are written as". */
 const DATED: ImportKind[] = ["open-invoices", "open-bills", "stock-on-hand", "fixed-assets", "journals"];
@@ -55,11 +57,39 @@ export function ImportForm({ kind, example, dateFormat }: { kind: ImportKind; ex
           </p>
         </div>
       )}
+      {r && r.warnings && r.warnings.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <caption className="text-left text-[13px] font-semibold">Worth a look (the file can still be imported)</caption>
+            <thead><tr><th scope="col">Row</th><th scope="col">Journal</th><th scope="col">What was noticed</th></tr></thead>
+            <tbody>{r.warnings.map((e, i) => <tr key={i}><td className="num">{e.row}</td><td>{e.name ?? ""}</td><td className="text-[13px]">{e.messages.join(" ")}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {r && r.summary && r.summary.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="tbl">
+            <caption className="text-left text-[13px] font-semibold">The journals in the file</caption>
+            <thead><tr><th scope="col">Journal</th><th scope="col">Date</th><th scope="col">Rows</th><th scope="col" className="!text-right">Debit</th><th scope="col" className="!text-right">Credit</th><th scope="col" className="!text-right">Tax</th><th scope="col">Check</th></tr></thead>
+            <tbody>
+              {r.summary.map((s, i) => (
+                <tr key={i}>
+                  <td>{s.journal ?? "Next number"}</td><td className="num"><Dt v={s.date} /></td>
+                  <td className="num">{s.rows[0] === s.rows[1] ? s.rows[0] : `${s.rows[0]}–${s.rows[1]}`}</td>
+                  <td className="num text-right">{s.currency} {groupAmount(s.debit)}</td><td className="num text-right">{s.currency} {groupAmount(s.credit)}</td>
+                  <td className="num text-right">{s.tax === "0.00" ? "" : groupAmount(s.tax)}</td>
+                  <td className={`text-[13px] font-semibold ${s.ok ? "text-good" : "text-bad"}`}>{s.ok ? "Fine" : s.balanced ? "See the rows below" : "Does not balance"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {r && r.errors.length > 0 && (
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr><th scope="col">Row</th><th scope="col">Name</th><th scope="col">What to fix</th></tr></thead>
-            <tbody>{r.errors.map((e) => <tr key={e.row}><td className="num">{e.row}</td><td>{e.name ?? ""}</td><td className="text-[13px]">{e.messages.join(" ")}</td></tr>)}</tbody>
+            <tbody>{r.errors.map((e, i) => <tr key={i}><td className="num">{e.row}</td><td>{e.name ?? ""}</td><td className="text-[13px]">{e.messages.join(" ")}</td></tr>)}</tbody>
           </table>
         </div>
       )}
@@ -101,7 +131,10 @@ export function ImportForm({ kind, example, dateFormat }: { kind: ImportKind; ex
       {adds && (
         <label className="flex items-start gap-2.5 text-sm">
           <input type="checkbox" name="add_contacts" value="1" defaultChecked className="mt-0.5 size-4" />
-          <span>Add {adds} that are not in Evenbooks yet<span className="block text-[13px] text-muted">Check lists who would be added. Email, Phone and TIN columns fill in the new {adds === "customers" ? "customer" : "supplier"}.</span></span>
+          <span>Add {adds} that are not in Evenbooks yet<span className="block text-[13px] text-muted">
+            Check lists who would be added. Email, Phone and TIN columns fill in the new {adds === "customers" ? "customer" : adds === "suppliers" ? "supplier" : "customer or supplier"}.
+            {adds === "customers and suppliers" && " A name on Accounts payable is added as a supplier, any other as a customer."}
+          </span></span>
         </label>
       )}
       <div className="flex flex-wrap gap-2">

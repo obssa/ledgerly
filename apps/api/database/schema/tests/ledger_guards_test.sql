@@ -11011,6 +11011,84 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T200: a journal line's tax code (159). A line names a rate of its own company or one of the country's, never another
+-- company's and never a withholding rate; the line that is the tax names its rate; the rate is never changed after.
+-- One transaction, rolled back. Company A as f1.
+BEGIN;
+RESET ROLE;
+INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from) VALUES
+  ('00000000-0000-0000-0000-000000200a01', '00000000-0000-0000-0000-00000000000a', 'ET', 'T200VAT', 'VAT 15%', 'vat', 0.15, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000200a02', NULL, 'ET', 'T200CTY', 'Country VAT 15%', 'vat', 0.15, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000200a03', '00000000-0000-0000-0000-00000000000b', 'KE', 'T200B', 'B VAT 16%', 'vat', 0.16, '2020-01-01'),
+  ('00000000-0000-0000-0000-000000200a04', '00000000-0000-0000-0000-00000000000a', 'ET', 'T200WHT', 'Withholding 2%', 'withholding', 0.02, '2020-01-01');
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vat  constant uuid := '00000000-0000-0000-0000-000000000a22';
+  own  constant uuid := '00000000-0000-0000-0000-000000200a01';
+  cty  constant uuid := '00000000-0000-0000-0000-000000200a02';
+  oth  constant uuid := '00000000-0000-0000-0000-000000200a03';
+  wht  constant uuid := '00000000-0000-0000-0000-000000200a04';
+  e1   constant uuid := '00000000-0000-0000-0000-000000200e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000200e02';
+  x    constant uuid := '00000000-0000-0000-0000-000000200e0f';
+BEGIN
+  -- a: another company's rate, and a withholding rate, are refused.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 92009, '2027-08-10', 'ETB', 'manual');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id) VALUES
+      (a, x, 1, bank, 116, 0, 116, NULL), (a, x, 2, sal, 0, 116, -116, oth);
+    RAISE EXCEPTION 'FAIL T200a: a line named another company''s tax rate';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 92009, '2027-08-10', 'ETB', 'manual');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id) VALUES
+      (a, x, 1, bank, 100, 0, 100, NULL), (a, x, 2, sal, 0, 100, -100, wht);
+    RAISE EXCEPTION 'FAIL T200a: a journal line named a withholding rate';
+  EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+  -- b: a tax line names its rate.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 92009, '2027-08-10', 'ETB', 'manual');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_line) VALUES
+      (a, x, 1, bank, 15, 0, 15, false), (a, x, 2, vat, 0, 15, -15, true);
+    RAISE EXCEPTION 'FAIL T200b: a tax line was written without its rate';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: the company's own rate and the country's are taken, with the tax line.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 92001, '2027-08-10', 'ETB', 'manual'), (e2, a, 92002, '2027-08-11', 'ETB', 'manual');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+    (a, e1, 1, bank, 115, 0, 115, NULL, false), (a, e1, 2, sal, 0, 100, -100, own, false), (a, e1, 3, vat, 0, 15, -15, own, true);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id, tax_line) VALUES
+    (a, e2, 1, bank, 230, 0, 230, NULL, false), (a, e2, 2, sal, 0, 200, -200, cty, false), (a, e2, 3, vat, 0, 30, -30, cty, true);
+  IF (SELECT count(*) FROM journal_lines WHERE company_id = a AND journal_entry_id IN (e1, e2) AND tax_rate_id IS NOT NULL) <> 4
+     OR (SELECT count(*) FROM journal_lines WHERE company_id = a AND journal_entry_id IN (e1, e2) AND tax_line) <> 2 THEN
+    RAISE EXCEPTION 'FAIL T200c: the journal lines did not keep their rates';
+  END IF;
+
+  -- d: a line's rate is never changed afterwards.
+  BEGIN
+    UPDATE journal_lines SET tax_rate_id = cty WHERE company_id = a AND journal_entry_id = e1 AND line_no = 2;
+    RAISE EXCEPTION 'FAIL T200d: a line''s tax rate was changed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+-- e: another company sees none of the lines.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM journal_lines WHERE tax_rate_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'FAIL T200e: another company saw a journal line''s tax rate';
+  END IF;
+  RAISE NOTICE 'PASS T200 a journal line names its own company''s or the country''s tax rate, its tax line names it too, and neither changes';
+END $$;
+ROLLBACK;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

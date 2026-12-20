@@ -23,7 +23,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Tax returns (Module 7), built from the ledger. What is filed is what the tax accounts moved in the period (settlement
  * entries left out); the documents behind it are shown rate by rate and one by one, so every figure drills down, and
- * any movement no current document explains (a manual journal, a void, an edit) is listed on its own.
+ * any movement no current document explains (a manual journal, a void, an edit) is listed on its own. A manual journal
+ * whose lines carry a tax code (159) is counted with the documents, rate by rate, as a journal.
  *
  *   VAT          output: VAT payable (sales); input: VAT receivable (purchases); net = output - input.
  *   Withholding  what was withheld from suppliers' payments (withholding payable), to pay the authority. Tax customers
@@ -77,19 +78,20 @@ final class TaxReturns
         if ($kind === 'vat') {
             // Sales: every tax but turnover tax posts to VAT payable. Purchases: only VAT, and only for a VAT-registered
             // company, is reclaimed; otherwise it is part of the cost (ApproveInvoice).
-            $sales = $this->vatSide($id, self::SALES, $from, $to, "coalesce(r.kind, '') <> 'tot'");
+            $journals = $this->journalTaxLines($id, $from, $to);
+            $sales = $this->withJournals($this->vatSide($id, self::SALES, $from, $to, "coalesce(r.kind, '') <> 'tot'"), $id, $journals, 'sales', 'vat');
             // 120: from the day the registration takes effect; bills before it kept their VAT in the cost.
             $since = VatRegistration::since($company);
             $reclaimFrom = $since !== null && $since > $from ? $since : $from;
-            $purchases = $this->vatSide($id, self::PURCHASES, $reclaimFrom <= $to ? $reclaimFrom : $from, $to,
-                $since !== null && $reclaimFrom <= $to ? "r.kind = 'vat'" : 'false');
+            $purchases = $this->withJournals($this->vatSide($id, self::PURCHASES, $reclaimFrom <= $to ? $reclaimFrom : $from, $to,
+                $since !== null && $reclaimFrom <= $to ? "r.kind = 'vat'" : 'false'), $id, $journals, 'purchases', 'vat');
             $explained = [...$sales['entries'], ...$purchases['entries']];
             $sides = ['sales' => $sales, 'purchases' => $purchases];
             $documentsOutput = Money::of($sales['tax'], $base);
             $documentsInput = Money::of($purchases['tax'], $base);
         } elseif ($kind === 'tot') {
             // Sales taxed at a TOT rate post their tax to TOT payable (ApproveInvoice); there is nothing to reclaim.
-            $sales = $this->vatSide($id, self::SALES, $from, $to, "r.kind = 'tot'");
+            $sales = $this->withJournals($this->vatSide($id, self::SALES, $from, $to, "r.kind = 'tot'"), $id, $this->journalTaxLines($id, $from, $to), 'sales', 'tot');
             $explained = $sales['entries'];
             $sides = ['sales' => $sales];
             $documentsOutput = Money::of($sales['tax'], $base);
@@ -291,6 +293,91 @@ final class TaxReturns
             'taxable' => $sum($rates, 'taxable'), 'tax' => $sum($rates, 'tax'),
             'entries' => $documents->pluck('journal_entry_id')->filter()->values()->all(),
         ];
+    }
+
+    /**
+     * The lines of manual journals in the period that carry a tax code (159), in the entries that stand (an edited
+     * journal and the entry that cancels it are left out; a reversal names the same rates, so a reversed journal comes
+     * to nothing). Amounts in the company's currency.
+     */
+    private function journalTaxLines(string $companyId, string $from, string $to): \Illuminate\Support\Collection
+    {
+        return Standing::only(DB::table('journal_lines as l')
+            ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
+            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->join('tax_rates as r', 'r.id', '=', 'l.tax_rate_id')
+            ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
+            ->where('l.company_id', $companyId)->whereNotNull('l.tax_rate_id')->whereBetween('l.entry_date', [$from, $to]))
+            ->orderBy('l.entry_date')->orderBy('e.number')->orderBy('l.line_no')->limit(5000)
+            ->get(['l.journal_entry_id', 'e.reference', 'l.entry_date', 'e.currency', 'e.fx_rate', 'a.type', 'a.system_key', 'l.debit', 'l.credit', 'l.tax_line',
+                'r.code', 'r.name', 'r.rate', 'r.kind', 'c.name as contact', 'c.tax_id']);
+    }
+
+    /**
+     * One side of a return with the journals that carry a tax code added to it: each journal as one more row of the
+     * documents (type journal), and its amounts in the rates. A line is a sale when it is on an income account or is a
+     * credit to an account that is neither an expense nor an asset (ManualJournal::taxAccount); its tax counts when it
+     * went to the return's account (VAT payable or turnover tax payable for sales, VAT receivable for purchases), not
+     * when it was kept in the cost.
+     *
+     * @param array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>} $side
+     * @return array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>}
+     */
+    private function withJournals(array $side, string $companyId, \Illuminate\Support\Collection $lines, string $which, string $kind): array
+    {
+        $counts = $which === 'sales' ? ($kind === 'tot' ? 'tot_payable' : 'vat_payable') : 'vat_receivable';
+        $entries = [];
+        foreach ($lines as $l) {
+            $isDebit = (float) $l->debit > 0;
+            $sale = $l->tax_line ? in_array($l->system_key, ['vat_payable', 'tot_payable'], true) : ($l->type === 'income' || (! $isDebit && ! in_array($l->type, ['expense', 'asset'], true)));
+            if ($sale !== ($which === 'sales') || ($kind === 'tot') !== ($l->kind === 'tot')) {
+                continue;
+            }
+            // Sales count credits up and purchases debits.
+            $amount = BigDecimal::of((string) $l->credit)->minus((string) $l->debit);
+            $amount = $which === 'sales' ? $amount : $amount->negated();
+            $entries[$l->journal_entry_id] ??= ['row' => $l, 'by_rate' => []];
+            $r = $entries[$l->journal_entry_id]['by_rate'][$l->code] ?? ['taxable' => BigDecimal::zero(), 'tax' => BigDecimal::zero(), 'rate' => $l];
+            if (! $l->tax_line) {
+                $r['taxable'] = $r['taxable']->plus($amount);
+            } elseif ($l->system_key === $counts) {
+                $r['tax'] = $r['tax']->plus($amount);
+            }
+            $entries[$l->journal_entry_id]['by_rate'][$l->code] = $r;
+        }
+        if ($entries === []) {
+            return $side;
+        }
+        $numbers = EntryNumbers::for($companyId, array_keys($entries));
+        $rates = [];
+        foreach ($side['rates'] as $r) {
+            $rates[$r['code']] = $r;
+        }
+        foreach ($entries as $id => $e) {
+            $taxable = BigDecimal::zero();
+            $tax = BigDecimal::zero();
+            $byRate = [];
+            foreach ($e['by_rate'] as $code => $r) {
+                $taxable = $taxable->plus($r['taxable']);
+                $tax = $tax->plus($r['tax']);
+                $byRate[$code] = ['taxable' => (string) $r['taxable']->toScale(2), 'tax' => (string) $r['tax']->toScale(2)];
+                $was = $rates[$code] ?? ['code' => $code, 'name' => $r['rate']->name, 'rate' => (string) $r['rate']->rate, 'kind' => $r['rate']->kind, 'taxable' => '0.00', 'tax' => '0.00'];
+                $was['taxable'] = (string) BigDecimal::of($was['taxable'])->plus($r['taxable'])->toScale(2);
+                $was['tax'] = (string) BigDecimal::of($was['tax'])->plus($r['tax'])->toScale(2);
+                $rates[$code] = $was;
+            }
+            $row = $e['row'];
+            $side['documents'][] = ['id' => $id, 'type' => 'journal', 'number' => $numbers[$id]['display_number'] ?? null, 'reference' => $row->reference,
+                'date' => substr((string) $row->entry_date, 0, 10), 'due_date' => null, 'currency' => trim((string) $row->currency), 'exchange_rate' => (string) $row->fx_rate,
+                'contact' => $row->contact, 'tax_id' => $row->tax_id, 'taxable' => (string) $taxable->toScale(2), 'tax' => (string) $tax->toScale(2), 'by_rate' => $byRate];
+            $side['entries'][] = $id;
+        }
+        ksort($rates);
+        $side['rates'] = array_values($rates);
+        $side['taxable'] = (string) array_reduce($side['rates'], fn ($t, $r) => $t->plus($r['taxable']), BigDecimal::zero())->toScale(2);
+        $side['tax'] = (string) array_reduce($side['rates'], fn ($t, $r) => $t->plus($r['tax']), BigDecimal::zero())->toScale(2);
+
+        return $side;
     }
 
     /**

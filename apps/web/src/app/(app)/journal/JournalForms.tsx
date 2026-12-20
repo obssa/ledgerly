@@ -18,7 +18,8 @@ import { field, rows } from "@/lib/transactionDrafts";
 import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
-import { balancingAmount, blankLine, controlSide, emptyLine, FREQUENCIES, journalAccounts, journalTotals, namesFor, openItemNote, type JournalLineInput, type JournalName } from "@/lib/journal";
+import { balancingAmount, blankLine, controlSide, emptyLine, FREQUENCIES, journalAccounts, journalTotals, lineTax, namesFor, openItemNote, ratesOn, type JournalLineInput, type JournalName, type JournalTaxRate } from "@/lib/journal";
+import { toString as decimalString } from "@/lib/decimal";
 import type { AccountOption } from "@/lib/options";
 import { entryLabel } from "@/lib/journal";
 import { LineBalance } from "@/components/AccountBalanceHint";
@@ -51,17 +52,27 @@ const blankRows = (n: number) => Array.from({ length: n }, emptyLine);
  * customer's or supplier's account as an open item: its Name is needed and lists only customers or only suppliers, a
  * Due date field appears, and a note under the line says what it does and that nothing is applied yet.
  */
-export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, date, grow = false, canAddAccount = false }: {
+export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, date, taxRates, grow = false, canAddAccount = false }: {
   lines: JournalLineInput[]; setLines: (lines: JournalLineInput[]) => void; accounts: Account[]; dimensions: Dimension[]; bad: (name: string) => boolean;
   /** Where the main accounts a journal may not use are found, to show them above their sub-accounts. */
   all?: NamedAccount[];
   names?: JournalName[]; currency?: string; grow?: boolean; canAddAccount?: boolean;
   /** The journal's date: a line's due date is not before it. */
   date?: string;
+  /**
+   * Step 12: the tax rates a line may name (the Tax column, after Name). A line with one is the amount before tax; the
+   * tax is shown under it and in the totals, and is posted on its own line on the rate's tax account.
+   */
+  taxRates?: JournalTaxRate[];
 }) {
   const [added, setAdded] = useState<AccountOption[]>([]);
   const [adding, setAdding] = useState<number | null>(null);
-  const totals = journalTotals(lines);
+  const rates = taxRates ?? [];
+  const showTax = rates.length > 0;
+  const totals = journalTotals(lines, rates);
+  // The rates in effect on the journal's date, and a line's own rate even when the date has since moved off it.
+  const inEffect = ratesOn(rates, date || todayIn());
+  const rateChoices = (l: JournalLineInput) => [...inEffect, ...rates.filter((r) => r.id === l.tax_rate_id && !inEffect.includes(r))];
   const used = KINDS.filter(([kind]) => dimensions.some((d) => d.kind === kind));
   const list: AccountOption[] = [...accounts, ...added.filter((a) => !accounts.some((b) => b.id === a.id))];
   const keep = (next: JournalLineInput[]) => setLines(grow && next.length > 0 && !blankLine(next[next.length - 1]) ? [...next, emptyLine()] : next);
@@ -70,7 +81,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
   const chooseAccount = (i: number, accountId: string) => {
     const l = lines[i];
     // A new row's amount: what is left to balance, on the side that balances it.
-    const fill = !l.debit && !l.credit ? balancingAmount(lines.filter((_, j) => j !== i)) : null;
+    const fill = !l.debit && !l.credit ? balancingAmount(lines.filter((_, j) => j !== i), rates) : null;
     // On Accounts receivable or payable the line carries a due date (none yet) and a name of the right kind; elsewhere no due date.
     const side = sideOf(accountId);
     const fits = side === null || namesFor(names ?? [], side).some((n) => n.id === l.contact_id);
@@ -80,7 +91,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
       ...(side !== null ? { due_date: due ?? "" } : {}), ...(fits ? {} : { contact_id: undefined }),
     })));
   };
-  const columns = 6 + used.length + (names ? 1 : 0);
+  const columns = 6 + used.length + (names ? 1 : 0) + (showTax ? 1 : 0);
 
   return (
     <>
@@ -94,6 +105,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
               <th scope="col" className="!text-right">Debit{currency ? ` (${currency})` : ""}</th><th scope="col" className="!text-right">Credit{currency ? ` (${currency})` : ""}</th>
               <th scope="col" className="min-w-[180px]">Description</th>
               {names && <th scope="col" className="min-w-[160px]">Name</th>}
+              {showTax && <th scope="col" className="min-w-[150px]">Tax</th>}
               {used.map(([, , label]) => <th key={label} scope="col">{label}</th>)}
               <th scope="col"><span className="sr-only">Copy or remove</span></th>
             </tr>
@@ -104,6 +116,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
               const offered = namesFor(names ?? [], side);
               const note = side ? openItemNote(side, l, names?.find((n) => n.id === l.contact_id)?.name ?? null, `${currency ? `${currency} ` : ""}${groupAmount((l.debit || l.credit).replace(/[,\s]/g, ""))}`) : null;
               const word = side === "receivable" ? "customer" : "supplier";
+              const tax = lineTax(l, rates);
               return (
               <Fragment key={i}>
               <tr className={side ? "!border-b-0" : undefined}>
@@ -142,6 +155,22 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                       <option value="">{side ? `Choose the ${word}…` : "—"}</option>
                       {offered.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                     </select>
+                  </td>
+                )}
+                {showTax && (
+                  <td data-label="Tax">
+                    <label className="sr-only" htmlFor={`tax-${i}`}>Tax, line {i + 1}</label>
+                    <select className={`field ${bad(`lines.${i}.tax_rate_id`) ? "!border-bad" : ""}`} id={`tax-${i}`} value={l.tax_rate_id ?? ""}
+                      aria-invalid={bad(`lines.${i}.tax_rate_id`) || undefined} aria-describedby={tax > 0n ? `tax-note-${i}` : undefined}
+                      onChange={(e) => set(i, { tax_rate_id: e.target.value || undefined })}>
+                      <option value="">—</option>
+                      {rateChoices(l).map((r) => <option key={r.id} value={r.id}>{r.code} · {r.name}</option>)}
+                    </select>
+                    {tax > 0n && (
+                      <span id={`tax-note-${i}`} className="mt-1 block text-[12px] text-muted">
+                        + tax <span className="num">{groupAmount(decimalString(tax))}</span> on its own line
+                      </span>
+                    )}
                   </td>
                 )}
                 {used.map(([kind, column, label]) => (
@@ -189,7 +218,10 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
           <tfoot>
             <tr className="border-t-2 border-ink font-bold">
               <td className="max-sm:hidden" />
-              <td className="line-wide">{totals.balanced ? "Balanced" : totals.difference === "0.00" ? "Total" : `Out by ${totals.difference.replace("-", "")}`}</td>
+              <td className="line-wide">
+                {totals.balanced ? "Balanced" : totals.difference === "0.00" ? "Total" : `Out by ${totals.difference.replace("-", "")}`}
+                {totals.tax !== "0.00" && <span className="block text-[12px] font-normal text-muted">Tax included: <span className="num">{groupAmount(totals.tax)}</span></span>}
+              </td>
               <td data-label="Total debit" className="num text-right">{totals.debit}</td><td data-label="Total credit" className="num text-right">{totals.credit}</td>
               <td colSpan={columns - 4} className="max-sm:hidden" />
             </tr>
@@ -257,7 +289,7 @@ function JournalNumberField({ defaultValue, entryId, invalid, error }: { default
   );
 }
 
-type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: JournalName[]; baseCurrency: string; currencies: string[] };
+type JournalOptions = { accounts: Account[]; dimensions: Dimension[]; names: JournalName[]; baseCurrency: string; currencies: string[]; taxRates?: JournalTaxRate[] };
 
 /**
  * A manual journal: date, journal number, currency and rate when another, a memo of several lines, and balanced lines
@@ -286,6 +318,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
         account_id: text(l.account_id), debit: text(l.debit) ? groupAmount(text(l.debit)) : "", credit: text(l.credit) ? groupAmount(text(l.credit)) : "",
         description: text(l.description), ...(text(l.contact_id) ? { contact_id: text(l.contact_id) } : {}), ...(text(l.location_id) ? { location_id: text(l.location_id) } : {}),
         ...(text(l.class_id) ? { class_id: text(l.class_id) } : {}), ...(text(l.project_id) ? { project_id: text(l.project_id) } : {}),
+        ...(text(l.tax_rate_id) ? { tax_rate_id: text(l.tax_rate_id) } : {}),
         // A line on Accounts receivable or payable was saved with its due date (null when it had none).
         ...("due_date" in l ? { due_date: text(l.due_date) } : {}),
       }));
@@ -293,13 +326,15 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
     }
     if (!entry) return blankRows(START_ROWS);
     // As posted: the amounts in the journal's own currency (amount_txn), so a dollar journal opens in dollars.
-    const posted = entry.lines.map((l): JournalLineInput => {
+    // The tax lines are left out: they are worked out again from the line before each (step 12).
+    const posted = entry.lines.filter((l) => !l.tax_line).map((l): JournalLineInput => {
       const own = entry.currency !== (entry.base_currency ?? base) ? l.amount_txn.replace(/^-/, "") : l.debit !== "0.00" ? l.debit : l.credit;
       const debit = l.debit !== "0.00";
       return {
         account_id: l.account_id, debit: debit ? groupAmount(own) : "", credit: debit ? "" : groupAmount(own), description: l.description ?? "",
         ...(l.contact_id ? { contact_id: l.contact_id } : {}), ...(l.location_id ? { location_id: l.location_id } : {}),
         ...(l.class_id ? { class_id: l.class_id } : {}), ...(l.project_id ? { project_id: l.project_id } : {}),
+        ...(l.tax_rate_id ? { tax_rate_id: l.tax_rate_id } : {}),
         // A line on Accounts receivable or payable opens with its open item's due date.
         ...(l.control ? { due_date: l.open_item?.due_date ?? "" } : {}),
       };
@@ -345,7 +380,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
           </div>
         )}
       </div>
-      <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names} date={date}
+      <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names} date={date} taxRates={options.taxRates}
         currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount />
       <div className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0">

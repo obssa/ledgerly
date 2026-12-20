@@ -7,9 +7,13 @@ namespace App\Http\Controllers;
 use App\Domain\Banking\BankLikeName;
 use App\Domain\Inventory\Models\Item;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\Models\Account;
+use App\Domain\Ledger\Models\Dimension;
+use App\Domain\Ledger\Rounding;
 use App\Domain\Tenancy\Support\CountryPack;
 use App\Support\DateFormat;
+use Brick\Math\BigDecimal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +50,8 @@ final class ImportController extends Controller
         'useful_life_years' => 'Useful life (years)', 'annual_rate' => 'Annual rate', 'opening_depreciation' => 'Depreciation to date',
         'asset_account' => 'Asset account', 'depreciation_account' => 'Accumulated depreciation account', 'expense_account' => 'Depreciation expense account',
         'depreciation_starts_on' => 'Depreciation starts on', 'debit' => 'Debit', 'credit' => 'Credit', 'memo' => 'Memo', 'description' => 'Description',
-        'date' => 'Date'];
+        'date' => 'Date', 'journal_number' => 'Journal number', 'account' => 'Account (code or name)', 'tax_code' => 'Tax code',
+        'class' => 'Class', 'location' => 'Location', 'project' => 'Project', 'currency' => 'Currency'];
 
     /** kind => [controller, permission, the controller's action, the fields a file must have] */
     private const KINDS = [
@@ -133,14 +138,28 @@ final class ImportController extends Controller
     private const OPENING_COLUMNS = ['code' => 'code', 'account_code' => 'code', 'account' => 'code', 'number' => 'code', 'account_number' => 'code',
         'debit' => 'debit', 'dr' => 'debit', 'credit' => 'credit', 'cr' => 'credit', 'balance' => 'balance', 'amount' => 'balance', 'name' => 'name', 'account_name' => 'name'];
 
-    /** Module 6: the columns of a journal file; rows with the same date and reference are one entry. */
-    private const JOURNAL_COLUMNS = ['date' => 'date', 'entry_date' => 'date', 'reference' => 'reference', 'ref' => 'reference', 'journal' => 'reference',
-        'entry' => 'reference', 'journal_number' => 'reference', 'memo' => 'memo', 'narration' => 'memo', 'code' => 'code', 'account' => 'code',
-        'account_code' => 'code', 'account_number' => 'code', 'debit' => 'debit', 'dr' => 'debit', 'credit' => 'credit', 'cr' => 'credit',
-        'description' => 'description', 'line_description' => 'description'];
+    /**
+     * Module 6, step 12: the columns of a journal file. Rows with the same journal number are one journal, kept under that
+     * number; a file without numbers makes one journal of each date. The account by its code or its name; the name of a
+     * customer or supplier (required on accounts receivable or payable); class, location and project by name or code;
+     * a tax code adds the tax line.
+     */
+    private const JOURNAL_COLUMNS = ['journal_number' => 'journal_number', 'journal_no' => 'journal_number', 'journal' => 'journal_number',
+        'reference' => 'journal_number', 'ref' => 'journal_number', 'entry' => 'journal_number', 'entry_number' => 'journal_number', 'jv' => 'journal_number',
+        'date' => 'date', 'journal_date' => 'date', 'entry_date' => 'date',
+        'account' => 'account', 'account_code' => 'account', 'code' => 'account', 'account_number' => 'account', 'account_name' => 'account', 'gl_account' => 'account',
+        'debit' => 'debit', 'dr' => 'debit', 'debits' => 'debit', 'credit' => 'credit', 'cr' => 'credit', 'credits' => 'credit',
+        'description' => 'description', 'line_description' => 'description',
+        'name' => 'name', 'contact' => 'name', 'customer' => 'name', 'supplier' => 'name', 'vendor' => 'name', 'customer_or_supplier' => 'name',
+        'currency' => 'currency', 'currency_code' => 'currency', 'exchange_rate' => 'fx_rate', 'fx_rate' => 'fx_rate',
+        'class' => 'class', 'location' => 'location', 'project' => 'project',
+        'tax_code' => 'tax_code', 'tax' => 'tax_code', 'tax_rate' => 'tax_code', 'vat_code' => 'tax_code',
+        'memo' => 'memo', 'narration' => 'memo',
+        'contact_email' => 'contact_email', 'email' => 'contact_email', 'contact_phone' => 'contact_phone', 'phone' => 'contact_phone',
+        'contact_tax_id' => 'contact_tax_id', 'tax_id' => 'contact_tax_id', 'tin' => 'contact_tax_id'];
 
-    /** At most this many entries in one file. */
-    private const MAX_JOURNALS = 200;
+    /** At most this many journals in one file. */
+    private const MAX_JOURNALS = 500;
 
     /** The words a spreadsheet uses for the five account types. */
     private const TYPES = ['asset' => 'asset', 'assets' => 'asset', 'liability' => 'liability', 'liabilities' => 'liability', 'equity' => 'equity',
@@ -188,7 +207,7 @@ final class ImportController extends Controller
     public function columns(string $kind): JsonResponse
     {
         [$permission, $columns, $required] = match ($kind) {
-            'journals' => ['journals.create', self::JOURNAL_COLUMNS, ['date', 'code']],
+            'journals' => ['journals.create', self::JOURNAL_COLUMNS, ['date', 'account']],
             'opening-balances' => ['accounting.opening', self::OPENING_COLUMNS, ['code']],
             default => isset(self::KINDS[$kind]) ? [self::KINDS[$kind][1], self::COLUMNS[$kind], self::KINDS[$kind][3]] : abort(404),
         };
@@ -382,26 +401,29 @@ final class ImportController extends Controller
     {
         $this->authorizeCompany('journals.create');
         $data = $request->validate(['csv' => ['required', 'string', 'max:900000'], 'check' => ['sometimes', 'boolean'],
-            'date_format' => ['nullable', Rule::in(DateFormat::FORMATS)]]);
+            'date_format' => ['nullable', Rule::in(DateFormat::FORMATS)], 'add_contacts' => ['sometimes', 'boolean']]);
         $check = (bool) ($data['check'] ?? false);
+        $addContacts = (bool) ($data['add_contacts'] ?? false);
         $this->useDates($data['date_format'] ?? null);
+        $company = $this->current();
+        $base = $company->base_currency;
 
-        [$headings, $rows] = $this->parse($data['csv']);
+        [$headings, $rows, $originals] = $this->parse($data['csv']);
         $columns = self::JOURNAL_COLUMNS;
         $fields = array_values(array_unique(array_map(fn ($h) => $columns[$h], array_values(array_filter($headings, fn ($h) => isset($columns[$h]))))));
-        foreach (['date', 'code'] as $needed) {
-            if (! in_array($needed, $fields, true) || array_intersect(['debit', 'credit'], $fields) === []) {
-                throw ValidationException::withMessages(['csv' => ['The first line names the columns: "Date", "Account" (its code), "Debit" and "Credit"; "Reference", "Memo" and "Description" if you have them.']]);
-            }
+        if (! in_array('date', $fields, true) || ! in_array('account', $fields, true) || array_intersect(['debit', 'credit'], $fields) === []) {
+            throw ValidationException::withMessages(['csv' => ['The first line names the columns: "Journal date", "Account" (its code or its name), "Debit" and "Credit"; '
+                . '"Journal number", "Description", "Name", "Currency", "Exchange rate", "Class", "Location", "Project", "Tax code" and "Memo" if you have them.']]);
         }
         if (count($rows) === 0 || count($rows) > self::MAX_ROWS) {
             throw ValidationException::withMessages(['csv' => ['A file has 1 to ' . self::MAX_ROWS . ' rows below its headings.']]);
         }
 
         $errors = [];
-        $entries = [];   // "date|reference" => [date, memo, lines, rows]
-        $codes = [];
-        $conversion = $this->current()->conversion_date?->format('Y-m-d');
+        $warnings = [];
+        $entries = [];   // key => journal: its number, date, memo, currency and rate, lines and file rows
+        $conversion = $company->conversion_date?->format('Y-m-d');
+        $last = null;
         foreach ($rows as $n => $cells) {
             $row = [];
             foreach ($headings as $i => $h) {
@@ -410,77 +432,210 @@ final class ImportController extends Controller
                 }
             }
             $at = $n + 2;
+            $number = mb_substr($row['journal_number'] ?? '', 0, 40);
+            $fail = function (string $message) use (&$errors, $at, $number) {
+                $errors[] = ['row' => $at, 'name' => $number !== '' ? $number : null, 'messages' => [$message]];
+            };
             $amount = fn (string $f) => isset($row[$f]) && $row[$f] !== '' ? str_replace([',', ' '], '', $row[$f]) : null;
             [$debit, $credit] = [$amount('debit'), $amount('credit')];
             foreach (['debit' => $debit, 'credit' => $credit] as $f => $v) {
                 if ($v !== null && ! preg_match('/^\d{1,18}(\.\d{1,2})?$/', $v)) {
-                    $errors[] = ['row' => $at, 'name' => $row['reference'] ?? null, 'messages' => ["The {$f} is not an amount with up to 2 decimals."]];
+                    $fail("The {$f} is not an amount with up to 2 decimals.");
                     continue 2;
                 }
             }
             if (bccomp($debit ?? '0', '0', 2) === 0 && bccomp($credit ?? '0', '0', 2) === 0) {
                 continue;   // a line with no amount
             }
+            if (bccomp($debit ?? '0', '0', 2) !== 0 && bccomp($credit ?? '0', '0', 2) !== 0) {
+                $fail('A row is a debit or a credit, not both: put each on its own row.');
+                continue;
+            }
             $date = DateFormat::parse($row['date'] ?? '', $this->dateFormat, $this->calendar) ?? '';
             if ($date === '') {
-                $errors[] = ['row' => $at, 'name' => $row['reference'] ?? null, 'messages' => ['The date is not a date such as ' . DateFormat::write('2026-11-30', $this->dateFormat) . ' or 2026-11-30.']];
+                $fail('The date is not a date such as ' . DateFormat::write('2026-11-30', $this->dateFormat) . ' or 2026-11-30.');
                 continue;
             }
             if ($conversion !== null && $date <= $conversion) {
-                $errors[] = ['row' => $at, 'name' => $row['reference'] ?? null, 'messages' => [
-                    "The date is on or before the conversion date, {$conversion}, which the opening balances already cover. Date the journal after that day."]];
+                $fail("The date is on or before the conversion date, {$conversion}, which the opening balances already cover. Date the journal after that day.");
                 continue;
             }
-            $codes[] = $row['code'] ?? '';
-            $key = $date . '|' . ($row['reference'] ?? '');
-            $entries[$key] ??= ['date' => $date, 'reference' => $row['reference'] ?? '', 'memo' => '', 'lines' => [], 'rows' => []];
-            if (($row['memo'] ?? '') !== '' && $entries[$key]['memo'] === '') {
-                $entries[$key]['memo'] = $row['memo'];
+            // Rows with the same journal number are one journal; a file without numbers makes one journal of each date.
+            $key = $number !== '' ? 'n|' . mb_strtolower($number) : 'd|' . $date;
+            if (isset($entries[$key]) && $last !== $key && ! isset($entries[$key]['apart'])) {
+                $entries[$key]['apart'] = true;
+                $warnings[] = ['row' => $at, 'name' => $number !== '' ? $number : null, 'messages' => [
+                    'The rows of ' . ($number !== '' ? "journal {$number}" : "the journal of {$date}") . ' are not together in the file: they are put together as one journal.']];
             }
-            $entries[$key]['lines'][] = ['code' => $row['code'] ?? '', 'debit' => $debit, 'credit' => $credit, 'description' => ($row['description'] ?? '') !== '' ? mb_substr($row['description'], 0, 255) : null];
+            $last = $key;
+            $entries[$key] ??= ['number' => $number, 'date' => $date, 'memo' => '', 'currency' => '', 'fx_rate' => '', 'lines' => [], 'rows' => []];
+            if ($entries[$key]['date'] !== $date) {
+                $fail("Journal {$number} has rows dated {$entries[$key]['date']} and {$date}: a journal has one date.");
+                continue;
+            }
+            foreach (['memo', 'currency', 'fx_rate'] as $field) {
+                $value = $field === 'currency' ? strtoupper($row[$field] ?? '') : ($row[$field] ?? '');
+                if ($value === '') {
+                    continue;
+                }
+                if ($entries[$key][$field] === '') {
+                    $entries[$key][$field] = $value;
+                } elseif ($field !== 'memo' && $entries[$key][$field] !== $value) {
+                    $fail(($field === 'currency' ? 'The currency' : 'The exchange rate') . " differs from the journal's other rows ({$entries[$key][$field]}): a journal has one.");
+                }
+            }
+            $entries[$key]['lines'][] = ['account' => $row['account'] ?? '', 'debit' => $debit, 'credit' => $credit,
+                'description' => ($row['description'] ?? '') !== '' ? mb_substr($row['description'], 0, 255) : null,
+                'name' => $row['name'] ?? '', 'class' => $row['class'] ?? '', 'location' => $row['location'] ?? '', 'project' => $row['project'] ?? '',
+                'tax_code' => $row['tax_code'] ?? '',
+                'new' => array_filter(['email' => $row['contact_email'] ?? '', 'phone' => $row['contact_phone'] ?? '', 'tax_id' => $row['contact_tax_id'] ?? ''])];
             $entries[$key]['rows'][] = $at;
         }
         if (count($entries) > self::MAX_JOURNALS) {
-            throw ValidationException::withMessages(['csv' => ['A file has at most ' . self::MAX_JOURNALS . ' entries.']]);
+            throw ValidationException::withMessages(['csv' => ['A file has at most ' . self::MAX_JOURNALS . ' journals; this one has ' . count($entries) . '. Split it in two.']]);
         }
-        // Accounts by code, through the company-scoped model (CLAUDE.md rule 4).
-        $accounts = Account::query()->whereIn('code', array_values(array_unique($codes)))->pluck('id', 'code');
-
-        $added = 0;
-        $made = [];
         if ($errors === [] && $entries === []) {
             $errors[] = ['row' => 2, 'name' => null, 'messages' => ['No line in the file has an amount.']];
         }
-        if ($errors === []) {
-            DB::beginTransaction();   // a savepoint: a check, or one refused entry, keeps nothing
-            try {
-                foreach ($entries as $e) {
-                    $lines = [];
-                    foreach ($e['lines'] as $i => $l) {
-                        if (! isset($accounts[$l['code']])) {
-                            $errors[] = ['row' => $e['rows'][$i], 'name' => $e['reference'] ?: null, 'messages' => ["No account with code {$l['code']} in the chart."]];
-                            continue 2;
+
+        // What the file names, read through the company (CLAUDE.md rule 4): accounts by code or name, names, tracking, tax codes.
+        $accounts = $this->accountsByCodeAndName();
+        $contacts = [];
+        foreach (DB::table('contacts')->where(fn ($q) => $q->where('is_customer', true)->orWhere('is_vendor', true))->get(['id', 'name']) as $c) {
+            $k = mb_strtolower(trim((string) $c->name));
+            $contacts[$k] = array_key_exists($k, $contacts) ? null : (string) $c->id;
+        }
+        $dimensions = [];
+        foreach (Dimension::query()->where('is_active', true)->get(['id', 'kind', 'code', 'name']) as $d) {
+            foreach (array_unique([mb_strtolower((string) $d->code), mb_strtolower(trim((string) $d->name))]) as $k) {
+                $dimensions[$d->kind][$k] = array_key_exists($k, $dimensions[$d->kind] ?? []) ? null : (string) $d->getKey();
+            }
+        }
+        $rates = DB::table('tax_rates')->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $company->getKey()))->where('kind', '<>', 'withholding')
+            ->get(['id', 'code', 'rate', 'effective_from', 'effective_to']);
+
+        $summary = [];
+        $missing = [];   // name (lower) => [name, a supplier?, the new contact's details]
+        foreach ($entries as $key => $e) {
+            $before = count($errors);
+            $label = $e['number'] !== '' ? $e['number'] : null;
+            $currency = $e['currency'] !== '' ? $e['currency'] : $base;
+            if ($label !== null && ($taken = JournalReferences::taken($company->getKey(), $label)) !== null) {
+                $errors[] = ['row' => $e['rows'][0], 'name' => $label, 'messages' => ["Journal no. {$label} is already in Evenbooks (the journal of "
+                    . substr((string) $taken->entry_date, 0, 10) . '): it may have been imported before. Leave it out, or give this one another number.']];
+            }
+            $debits = '0.00';
+            $credits = '0.00';
+            $taxes = '0.00';
+            foreach ($e['lines'] as $i => $l) {
+                $at = $e['rows'][$i];
+                $fail = function (string $message) use (&$errors, $at, $label) {
+                    $errors[] = ['row' => $at, 'name' => $label, 'messages' => [$message]];
+                };
+                [$accountId, $problem] = $this->accountIn($accounts, $l['account']);
+                if ($problem !== null) {
+                    $fail($problem);
+                }
+                $entries[$key]['lines'][$i]['account_id'] = $accountId;
+                if ($l['name'] !== '') {
+                    $k = mb_strtolower($l['name']);
+                    if (! array_key_exists($k, $contacts)) {
+                        if ($addContacts) {
+                            $missing[$k] ??= [$l['name'], ($accounts['keys'][$accountId] ?? null) === 'accounts_payable', $l['new']];
+                        } else {
+                            $fail("No customer or supplier named \"{$l['name']}\": add or import them first, or tick \"Add customers and suppliers that are not in Evenbooks yet\".");
                         }
-                        $lines[] = array_filter(['account_id' => $accounts[$l['code']], 'debit' => $l['debit'], 'credit' => $l['credit'], 'description' => $l['description']], fn ($v) => $v !== null);
+                    } elseif ($contacts[$k] === null) {
+                        $fail("Two customers or suppliers are named \"{$l['name']}\": enter this journal by hand, where you choose the one it is for.");
                     }
-                    $memo = $e['memo'] !== '' ? $e['memo'] : ($e['reference'] !== '' ? "Imported journal {$e['reference']}" : 'Imported journal');
-                    $sub = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
-                        json_encode(['date' => $e['date'], 'memo' => mb_substr($memo, 0, 500), 'lines' => $lines], JSON_THROW_ON_ERROR));
-                    $sub->setUserResolver(fn () => $request->user());
+                }
+                foreach (['class', 'location', 'project'] as $kind) {
+                    if ($l[$kind] === '') {
+                        continue;
+                    }
+                    $found = array_key_exists(mb_strtolower($l[$kind]), $dimensions[$kind] ?? []) ? $dimensions[$kind][mb_strtolower($l[$kind])] : false;
+                    if ($found === false) {
+                        $fail("No active {$kind} named or coded \"{$l[$kind]}\": add it under Settings, Tracking first.");
+                    } elseif ($found === null) {
+                        $fail("Two of your {$kind} names are \"{$l[$kind]}\": use its code.");
+                    }
+                    $entries[$key]['lines'][$i]["{$kind}_id"] = $found ?: null;
+                }
+                $rate = null;
+                if ($l['tax_code'] !== '') {
+                    $rate = $rates->first(fn ($r) => mb_strtolower((string) $r->code) === mb_strtolower($l['tax_code']) && (string) $r->effective_from <= $e['date']
+                        && ($r->effective_to === null || (string) $r->effective_to > $e['date']));
+                    if ($rate === null) {
+                        $fail("No tax code \"{$l['tax_code']}\" in effect on {$e['date']}: use a code from Settings, Taxes (withholding is recorded on payments).");
+                    }
+                    $entries[$key]['lines'][$i]['tax_rate_id'] = $rate?->id;
+                }
+                $isDebit = $l['debit'] !== null && bccomp($l['debit'], '0', 2) !== 0;
+                $amount = $isDebit ? $l['debit'] : $l['credit'];
+                $tax = $rate === null ? '0.00' : (string) BigDecimal::of($amount)->multipliedBy((string) $rate->rate)->toScale(2, Rounding::halfUp());
+                $taxes = bcadd($taxes, $tax, 2);
+                if ($isDebit) {
+                    $debits = bcadd($debits, bcadd($amount, $tax, 2), 2);
+                } else {
+                    $credits = bcadd($credits, bcadd($amount, $tax, 2), 2);
+                }
+            }
+            // Each journal balances before anything is saved, its tax included; the difference is stated.
+            $balanced = bccomp($debits, $credits, 2) === 0;
+            if (! $balanced) {
+                $errors[] = ['row' => $e['rows'][0], 'name' => $label, 'messages' => [($label !== null ? "Journal {$label}" : "The journal of {$e['date']}")
+                    . " does not balance: debits {$debits}, credits {$credits}" . (bccomp($taxes, '0', 2) !== 0 ? ' (the tax included)' : '')
+                    . ', a difference of ' . ltrim(bcsub($debits, $credits, 2), '-') . " {$currency}."]];
+            }
+            $summary[] = ['journal' => $label, 'date' => $e['date'], 'rows' => [$e['rows'][0], $e['rows'][count($e['rows']) - 1]], 'lines' => count($e['lines']),
+                'debit' => $debits, 'credit' => $credits, 'tax' => $taxes, 'currency' => $currency, 'balanced' => $balanced, 'ok' => count($errors) === $before];
+        }
+
+        $added = 0;
+        $made = [];
+        $contactsAdded = [];
+        if ($errors === []) {
+            DB::beginTransaction();   // a savepoint: a check, or one refused journal, keeps nothing
+            try {
+                // The names the file uses that are not in Evenbooks yet, added through the same endpoint as by hand (and audited there).
+                foreach ($missing as $k => [$name, $supplier, $extra]) {
+                    $who = $supplier ? 'supplier' : 'customer';
                     try {
-                        $result = app()->call([app(JournalController::class), 'store'], ['request' => $sub])->getData(true);
-                        $made[] = ['reference' => $e['reference'], 'date' => $e['date'], 'status' => $result['status'] ?? null, 'number' => $result['number'] ?? null,
-                            'display_number' => $result['display_number'] ?? null];
+                        $response = $this->replay($supplier ? SupplierController::class : CustomerController::class, 'store', ['name' => $name, ...$extra], $request);
+                        $contacts[$k] = (string) ($response->getData(true)['id'] ?? '');
+                        $contactsAdded[] = $name;
+                    } catch (ValidationException $ex) {
+                        $errors[] = ['row' => 2, 'name' => $name, 'messages' => ["The new {$who} \"{$name}\" cannot be added: "
+                            . implode(' ', array_unique(array_merge(...array_values($ex->errors()))))]];
+                    } catch (\Symfony\Component\HttpKernel\Exception\HttpException) {
+                        $errors[] = ['row' => 2, 'name' => $name, 'messages' => ["No {$who} named \"{$name}\", and your role cannot add {$who}s: ask someone who can, or add them first."]];
+                    }
+                }
+                foreach ($errors === [] ? $entries : [] as $e) {
+                    $lines = [];
+                    foreach ($e['lines'] as $l) {
+                        $lines[] = array_filter(['account_id' => $l['account_id'], 'debit' => $l['debit'], 'credit' => $l['credit'], 'description' => $l['description'],
+                            'contact_id' => $l['name'] !== '' ? ($contacts[mb_strtolower($l['name'])] ?? null) : null, 'class_id' => $l['class_id'] ?? null,
+                            'location_id' => $l['location_id'] ?? null, 'project_id' => $l['project_id'] ?? null, 'tax_rate_id' => $l['tax_rate_id'] ?? null],
+                            fn ($v) => $v !== null);
+                    }
+                    $label = $e['number'] !== '' ? $e['number'] : null;
+                    $memo = $e['memo'] !== '' ? $e['memo'] : ($label !== null ? "Imported journal {$label}" : 'Imported journal');
+                    $body = ['date' => $e['date'], 'memo' => mb_substr($memo, 0, 500), 'lines' => $lines, ...($label !== null ? ['reference' => $label] : []),
+                        ...($e['currency'] !== '' ? ['currency' => $e['currency']] : []), ...($e['fx_rate'] !== '' ? ['fx_rate' => $e['fx_rate']] : [])];
+                    try {
+                        $result = $this->replay(JournalController::class, 'store', $body, $request)->getData(true);
+                        $made[] = ['reference' => $label ?? (string) ($result['reference'] ?? ''), 'date' => $e['date'], 'status' => $result['status'] ?? null,
+                            'number' => $result['number'] ?? null, 'display_number' => $result['display_number'] ?? null];
                         $added++;
                     } catch (ValidationException $ex) {
                         foreach ($ex->errors() as $field => $messages) {
                             $line = preg_match('/^lines\.(\d+)\./', $field, $m) ? (int) $m[1] : null;
-                            // 140: a line on accounts receivable or payable names one customer or supplier, which a file has no column for.
+                            // 140: a line on accounts receivable or payable is on one customer's or supplier's account.
                             if (preg_match('/^lines\.\d+\.contact_id$/', $field) && str_starts_with((string) ($messages[0] ?? ''), 'Choose the ')) {
-                                $messages = ["A line on accounts receivable or payable goes on one customer's or supplier's account, and a file cannot name one: "
-                                    . 'enter this journal by hand under Journal entries, where you choose the name.'];
+                                $messages = ['A line on accounts receivable or payable goes on one customer\'s or supplier\'s account: fill in the Name column on this row.'];
                             }
-                            $errors[] = ['row' => $line !== null ? ($e['rows'][$line] ?? $e['rows'][0]) : $e['rows'][0], 'name' => $e['reference'] ?: null, 'messages' => array_values($messages)];
+                            $errors[] = ['row' => $line !== null ? ($e['rows'][$line] ?? $e['rows'][0]) : $e['rows'][0], 'name' => $label, 'messages' => array_values($messages)];
                         }
                     }
                 }
@@ -491,12 +646,64 @@ final class ImportController extends Controller
             $check || $errors !== [] ? DB::rollBack() : DB::commit();
         }
         $keep = ! $check && $errors === [];
+        $failedRows = array_column($errors, 'row');
+        foreach ($summary as $i => $s) {
+            $summary[$i]['ok'] = $s['ok'] && array_filter($failedRows, fn ($r) => $r >= $s['rows'][0] && $r <= $s['rows'][1]) === [];
+        }
 
         return response()->json([
             'kind' => 'journals', 'checked' => $check, 'rows' => count($rows), 'entries' => count($entries), 'added' => $keep ? $added : 0,
-            'journals' => $keep ? $made : [], 'errors' => $errors, 'skipped' => [], 'columns' => $fields,
+            'journals' => $keep ? $made : [], 'errors' => $errors, 'warnings' => $warnings, 'skipped' => [], 'summary' => $summary, 'columns' => $fields,
             'ignored_columns' => array_values(array_filter($headings, fn ($h) => $h !== '' && ! isset($columns[$h]))),
+            'contacts_added' => $errors === [] ? $contactsAdded : [],
+            ...$this->columnMatching($headings, $originals, $columns, ['date', 'account']),
+            'date_format' => $this->dateFormat,
         ], $keep ? 201 : 200);
+    }
+
+    /**
+     * The company's accounts, by code and by name (lower case; null when two share a name), and each one's system key.
+     *
+     * @return array{codes: array<string, string>, names: array<string, ?string>, keys: array<string, ?string>}
+     */
+    private function accountsByCodeAndName(): array
+    {
+        $out = ['codes' => [], 'names' => [], 'keys' => []];
+        foreach (Account::query()->get(['id', 'code', 'name', 'system_key']) as $a) {
+            $id = (string) $a->getKey();
+            $out['codes'][mb_strtolower((string) $a->code)] = $id;
+            $name = mb_strtolower(trim((string) $a->name));
+            $out['names'][$name] = array_key_exists($name, $out['names']) ? null : $id;
+            $out['keys'][$id] = $a->system_key;
+        }
+
+        return $out;
+    }
+
+    /**
+     * An account as a file names it: its code, its name, or both ("1100 Bank account"), and what is wrong when none fits.
+     *
+     * @param array{codes: array<string, string>, names: array<string, ?string>} $accounts
+     * @return array{0: ?string, 1: ?string}
+     */
+    private function accountIn(array $accounts, string $value): array
+    {
+        $v = mb_strtolower(trim($value));
+        if ($v === '') {
+            return [null, 'Name the account: its code or its name.'];
+        }
+        if (isset($accounts['codes'][$v])) {
+            return [$accounts['codes'][$v], null];
+        }
+        if (array_key_exists($v, $accounts['names'])) {
+            return $accounts['names'][$v] === null ? [null, "Two accounts are named \"{$value}\": use the account's code."] : [$accounts['names'][$v], null];
+        }
+        // "1100 Bank account" or "1100 - Bank account": the code before the name.
+        if (preg_match('/^(\S+)\s*[-:]?\s+(.+)$/u', $v, $m) && isset($accounts['codes'][$m[1]])) {
+            return [$accounts['codes'][$m[1]], null];
+        }
+
+        return [null, "No account with the code or name \"{$value}\" in the chart: add it first, or use one that is there."];
     }
 
     public function openingBalances(Request $request): JsonResponse

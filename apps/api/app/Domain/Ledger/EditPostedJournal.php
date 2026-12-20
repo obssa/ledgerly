@@ -215,9 +215,10 @@ final class EditPostedJournal
         $lines = DB::table('journal_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->leftJoin('dimensions as dl', 'dl.id', '=', 'l.location_id')->leftJoin('dimensions as dc', 'dc.id', '=', 'l.class_id')->leftJoin('dimensions as dp', 'dp.id', '=', 'l.project_id')
+            ->leftJoin('tax_rates as r', 'r.id', '=', 'l.tax_rate_id')
             ->where(['l.company_id' => $entry->company_id, 'l.journal_entry_id' => $entry->getKey()])->orderBy('l.line_no')
             ->get(['l.id', 'l.line_no', 'l.account_id', 'a.code', 'a.name as account', 'l.description', 'l.debit', 'l.credit', 'l.amount_txn', 'l.contact_id', 'c.name as contact',
-                'l.location_id', 'dl.name as location', 'l.class_id', 'dc.name as class', 'l.project_id', 'dp.name as project']);
+                'l.location_id', 'dl.name as location', 'l.class_id', 'dc.name as class', 'l.project_id', 'dp.name as project', 'l.tax_rate_id', 'r.code as tax', 'l.tax_line']);
         $items = JournalItems::ofEntry((string) $entry->company_id, (string) $entry->getKey());
 
         return [
@@ -228,6 +229,7 @@ final class EditPostedJournal
                 'debit' => (string) $l->debit, 'credit' => (string) $l->credit, 'amount_txn' => (string) $l->amount_txn,
                 'contact_id' => $l->contact_id, 'contact' => $l->contact, 'location_id' => $l->location_id, 'location' => $l->location,
                 'class_id' => $l->class_id, 'class' => $l->class, 'project_id' => $l->project_id, 'project' => $l->project,
+                'tax_rate_id' => $l->tax_rate_id, 'tax' => $l->tax, 'tax_line' => (bool) $l->tax_line,
                 ...(isset($items[$l->id]) ? ['due_date' => $items[$l->id]->due_date === null ? null : substr((string) $items[$l->id]->due_date, 0, 10)] : []),
             ])->values()->all(),
         ];
@@ -238,7 +240,7 @@ final class EditPostedJournal
     {
         return [
             'reference' => $s['reference'], 'date' => $s['date'], 'memo' => $s['memo'], 'currency' => $s['currency'], 'fx_rate' => $s['fx_rate'],
-            'lines' => array_map(fn (array $l) => array_intersect_key($l, array_flip(['account', 'description', 'debit', 'credit', 'amount_txn', 'contact', 'location', 'class', 'project', 'due_date'])), $s['lines']),
+            'lines' => array_map(fn (array $l) => array_intersect_key($l, array_flip(['account', 'description', 'debit', 'credit', 'amount_txn', 'contact', 'location', 'class', 'project', 'tax', 'due_date'])), $s['lines']),
         ];
     }
 }

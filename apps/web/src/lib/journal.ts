@@ -1,5 +1,5 @@
 import { ancestorsOf, type AccountLine, type NamedAccount } from "./accountTree";
-import { parse, toString } from "./decimal";
+import { parse, parseRate, toString } from "./decimal";
 import type { Application } from "./applications";
 
 /* Module 6, manual journals: the lines the form keeps, their totals, and what is sent. The API checks everything again. */
@@ -19,6 +19,37 @@ export interface JournalLineInput {
   location_id?: string;
   class_id?: string;
   project_id?: string;
+  /**
+   * Step 12: the tax rate of the line's amount, which is then the amount before tax. The tax is a line of its own,
+   * added by the API on the rate's tax account (VAT payable for a sale, VAT receivable for a purchase); the form shows it.
+   */
+  tax_rate_id?: string;
+}
+
+/** A tax rate a journal line may name: never withholding, which is recorded on payments. */
+export interface JournalTaxRate {
+  id: string;
+  code: string;
+  name: string;
+  kind: string;
+  /** 0.15 = 15% */
+  rate: string;
+  effective_from: string;
+  effective_to: string | null;
+}
+
+/** The rates in effect on a date (Y-m-d), withholding left out. */
+export function ratesOn(rates: JournalTaxRate[], date: string): JournalTaxRate[] {
+  return rates.filter((r) => r.kind !== "withholding" && r.effective_from <= date && (r.effective_to === null || r.effective_to > date));
+}
+
+/** A line's tax in hundredths: its amount at its rate, rounded half-up to the cent as the API rounds it. 0 without a rate. */
+export function lineTax(l: JournalLineInput, rates: JournalTaxRate[]): bigint {
+  const rate = l.tax_rate_id ? rates.find((r) => r.id === l.tax_rate_id) : undefined;
+  if (!rate) return 0n;
+  const base = amount(l.debit) || amount(l.credit);
+  const micro = base * parseRate(rate.rate);   // hundredths × millionths
+  return (micro + 500_000n) / 1_000_000n;
 }
 
 export const emptyLine = (): JournalLineInput => ({ account_id: "", debit: "", credit: "", description: "" });
@@ -26,15 +57,20 @@ export const emptyLine = (): JournalLineInput => ({ account_id: "", debit: "", c
 const clean = (v: string) => v.replace(/[,\s]/g, "");
 const amount = (v: string): bigint => (/^\d+(\.\d+)?$/.test(clean(v)) ? parse(clean(v)) : 0n);
 
-/** Debits, credits and what is left to balance (debits minus credits). */
-export function journalTotals(lines: JournalLineInput[]): { debit: string; credit: string; difference: string; balanced: boolean } {
+/** Debits, credits and what is left to balance (debits minus credits), each line's tax included on its side (step 12). */
+export function journalTotals(lines: JournalLineInput[], rates: JournalTaxRate[] = []): { debit: string; credit: string; difference: string; balanced: boolean; tax: string } {
   let d = 0n;
   let c = 0n;
+  let t = 0n;
   for (const l of lines) {
+    const tax = lineTax(l, rates);
+    t += tax;
     d += amount(l.debit);
     c += amount(l.credit);
+    if (amount(l.debit) > 0n) d += tax;
+    else c += tax;
   }
-  return { debit: toString(d), credit: toString(c), difference: toString(d - c), balanced: d === c && d > 0n };
+  return { debit: toString(d), credit: toString(c), difference: toString(d - c), balanced: d === c && d > 0n, tax: toString(t) };
 }
 
 /**
@@ -57,7 +93,7 @@ export function journalBody(form: FormData): { date: string; memo: string; lines
     const out: Record<string, string | null> = { account_id: String(l.account_id) };
     if (debit !== "") out.debit = debit;
     if (credit !== "") out.credit = credit;
-    for (const k of ["description", "contact_id", "location_id", "class_id", "project_id"] as const) if (l[k]) out[k] = String(l[k]).trim();
+    for (const k of ["description", "contact_id", "location_id", "class_id", "project_id", "tax_rate_id"] as const) if (l[k]) out[k] = String(l[k]).trim();
     // A line on Accounts receivable or payable carries its due date, or says it has none (so an edit can clear one).
     if (typeof l.due_date === "string") out.due_date = /^\d{4}-\d{2}-\d{2}$/.test(l.due_date.trim()) ? l.due_date.trim() : null;
     return [out];
@@ -181,8 +217,8 @@ export function journalChoices<T extends Parameters<typeof journalAccounts>[0][n
  * What is left to balance, for the next line: the side and amount that would make debits equal credits, or null when
  * balanced. Offered on a new line when its account is chosen, as the line's amount.
  */
-export function balancingAmount(lines: JournalLineInput[]): { side: "debit" | "credit"; amount: string } | null {
-  const t = journalTotals(lines);
+export function balancingAmount(lines: JournalLineInput[], rates: JournalTaxRate[] = []): { side: "debit" | "credit"; amount: string } | null {
+  const t = journalTotals(lines, rates);
   if (t.difference === "0.00") return null;
   return t.difference.startsWith("-") ? { side: "debit", amount: t.difference.slice(1) } : { side: "credit", amount: t.difference };
 }

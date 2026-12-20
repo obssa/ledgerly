@@ -821,6 +821,8 @@ export interface JournalDetail {
   lines: { line_no: number; account_id: string; code: string; account: string; type: string; description: string | null; debit: string; credit: string;
     amount_txn: string; contact_id?: string | null; contact: string | null; location_id?: string | null; location: string | null;
     class_id?: string | null; class: string | null; project_id?: string | null; project: string | null;
+    /** Step 12: the line's tax code; tax_line marks the line that is that tax (added from the line before it). */
+    tax_rate_id?: string | null; tax?: string | null; tax_name?: string | null; tax_line?: boolean;
     /** A line on Accounts receivable or payable: which, and the open item it made on the customer's or supplier's account. */
     control?: "receivable" | "payable" | null; open_item?: OpenItem | null }[];
   total: string;

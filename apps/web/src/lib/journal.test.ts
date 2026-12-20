@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { balancingAmount, blankLine, controlSide, emptyLine, entryLabel, entryTitle, itemDirection, journalAccounts, journalBody, journalTotals, namesFor, openItemLabel, openItemNote, reclassifyBody, recurringBody, sourceHref, sourceLabel, sourceWord, type OpenItem } from "./journal";
+import { balancingAmount, lineTax, ratesOn, blankLine, controlSide, emptyLine, entryLabel, entryTitle, itemDirection, journalAccounts, journalBody, journalTotals, namesFor, openItemLabel, openItemNote, reclassifyBody, recurringBody, sourceHref, sourceLabel, sourceWord, type OpenItem } from "./journal";
 
 describe("journalTotals", () => {
   it("adds debits and credits exactly and says when the entry balances", () => {
     expect(journalTotals([{ account_id: "a", debit: "1,250.50", credit: "", description: "" }, { account_id: "b", debit: "", credit: "1250.5", description: "" }]))
-      .toEqual({ debit: "1250.50", credit: "1250.50", difference: "0.00", balanced: true });
+      .toEqual({ debit: "1250.50", credit: "1250.50", difference: "0.00", balanced: true, tax: "0.00" });
     expect(journalTotals([{ account_id: "a", debit: "10", credit: "", description: "" }, { account_id: "b", debit: "", credit: "9.99", description: "" }]))
       .toMatchObject({ difference: "0.01", balanced: false });
     expect(journalTotals([]).balanced).toBe(false);
+  });
+
+  it("adds each line's tax on its own side, rounded half-up to the cent (step 12)", () => {
+    const rates = [{ id: "v", code: "VAT15", name: "VAT 15%", kind: "vat", rate: "0.150000", effective_from: "1900-01-01", effective_to: null }];
+    const sale = [{ account_id: "bank", debit: "1,150", credit: "", description: "" }, { account_id: "sales", debit: "", credit: "1000", description: "", tax_rate_id: "v" }];
+    expect(journalTotals(sale, rates)).toEqual({ debit: "1150.00", credit: "1150.00", difference: "0.00", balanced: true, tax: "150.00" });
+    expect(lineTax({ account_id: "x", debit: "0.03", credit: "", description: "", tax_rate_id: "v" }, rates)).toBe(0n);
+    expect(lineTax({ account_id: "x", debit: "0.10", credit: "", description: "", tax_rate_id: "v" }, rates)).toBe(2n);   // 1.5 cents rounds up
+    expect(balancingAmount([sale[1]], rates)).toEqual({ side: "debit", amount: "1150.00" });
+    expect(ratesOn([...rates, { ...rates[0], id: "w", kind: "withholding" }, { ...rates[0], id: "old", effective_to: "2020-01-01" }], "2026-11-30").map((r) => r.id)).toEqual(["v"]);
   });
 });
 
