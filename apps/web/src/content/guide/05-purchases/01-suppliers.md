@@ -1,6 +1,6 @@
 ---
 title: Suppliers
-summary: Add the businesses you buy from, with their TIN, payment terms and where to pay them, and see what you owe each one.
+summary: Add the businesses you buy from, with their TIN, payment terms and bank details, and see what you owe each one.
 ---
 
 A supplier is anyone you buy from: the cooperative that sells you green coffee, the telephone company, the printer
@@ -41,30 +41,36 @@ A payment that was recorded by a journal entry shows here as **Not applied** unt
 ## Add a supplier
 
 1. Go to **Purchases › Suppliers** and click **+ New supplier**.
-2. Fill in the supplier's details (see the table below). Only **Name** is required.
-3. Under **Where to pay them**, enter their bank account or mobile money wallet.
-4. Under **Address**, enter where they are. **Country** starts as your company's country.
-5. If the supplier has a withholding exemption certificate, tick **Exempt from withholding tax** and type the certificate
-   in **Exemption certificate**.
-6. Click **Add supplier**. The supplier's page opens.
+2. Under **Name and contact**, type the supplier's **Name**. It is the only box you must fill in; everything else can
+   wait until you need it.
+3. Under **Address**, enter where they are. **Country** starts as your company's country.
+4. Under **Terms and currency**, choose how long you have to pay and what their bills are usually for.
+5. Under **Tax**, enter their **Tax ID (TIN)**. If the supplier has a withholding exemption certificate, tick
+   **Exempt from withholding tax** and type the certificate in **Exemption certificate**.
+6. To pay this supplier from a bank payment file or by mobile money, click **Bank details for paying them** to open
+   it, and enter their account or wallet. The section is marked **Optional**: leave it closed for a supplier you pay
+   in cash or by card.
+7. Click **Add supplier**. The supplier's page opens.
 
 ![The new supplier form](shot:purchases-supplier-new)
 
 | Field | What to enter |
 | --- | --- |
 | **Name** | The supplier's name as it appears on their invoices. Required. |
-| **Tax ID (TIN)** | Their tax number. It decides the withholding rate suggested when you pay them. |
 | **Email**, **Phone**, **Website** | How to reach them. The phone takes the dialling code of the supplier's country. |
+| **Address** | **Address**, **Address line 2**, **City**, **Region**, **Postal code** and **Country**. |
 | **Terms** | How long you have to pay, for example Net 30. It sets the due date on their bills. |
 | **Bill currency** | Leave as **The company's currency** unless they bill you in another currency, for example USD. |
 | **Default account for their bills** | What their bills are for, for example 6300 Telephone and internet. New bill lines start with it. It lists expenses, cost of goods sold, inventory, fixed assets and prepayments. Choose **None: choose on each bill** if it varies. What you owe the supplier goes to Accounts payable on its own, so you never choose that here. |
-| **Bank**, **Account name**, **Account number** | Where to send a bank transfer. Used on the bank payment file. |
-| **Mobile money**, **Wallet number** | For example telebirr or M-PESA, and the wallet's phone number. |
+| **Tax ID (TIN)** | Their tax number. It decides the withholding rate suggested when you pay them. |
 | **Exempt from withholding tax** | Tick only when the supplier has given you an exemption certificate. |
 | **Exemption certificate** | The certificate's number or description. Without one, withholding is deducted when the bill is paid. |
+| **Notes** | Anything your team should know about this supplier. Notes stay inside Evenbooks; they are not printed on anything sent to the supplier. |
+| **Bank**, **Account name**, **Account number** | Optional. The supplier's own bank account, used on the bank payment file and on cheques. |
+| **Mobile money**, **Wallet number** | Optional. For example telebirr or M-PESA, and the wallet's phone number. |
 
 > [!IMPORTANT]
-> A change to **Where to pay them** is recorded in the audit log with the old and new details. When you make a bank
+> A change to **Bank details for paying them** is recorded in the audit log with the old and new details. When you make a bank
 > payment file, suppliers whose details changed in the last 30 days are flagged, so you can call them on a number you
 > already had before money goes to a new account.
 
