@@ -85,7 +85,7 @@ The claim's page shows how much "is still to be paid" until it is **Paid**.
 
 > [!NOTE]
 > The first time someone claims, Evenbooks adds a supplier record in their name, so the claim can be paid. Add their
-> bank or wallet details there under **Where to pay them**. Evenbooks treats that record like any supplier, so on a
+> bank or wallet details there under **Bank details for paying them**. Evenbooks treats that record like any supplier, so on a
 > large claim it may suggest withholding tax. Paying back an employee is not buying from a supplier: check with your
 > accountant before you keep any **Tax withheld**.
 
