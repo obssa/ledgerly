@@ -1,10 +1,11 @@
 import { Dt } from "@/components/Dt";
+import { LineTracking } from "@/components/LineTracking";
 import { DocumentFields } from "@/components/DocumentFields";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getMoneyAccounts, getOpenInvoices, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft } from "@/lib/data";
+import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getLineDimensions, getMoneyAccounts, getOpenInvoices, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -45,8 +46,8 @@ export const metadata = { title: "Invoice" };
 export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   const { id } = await params;
   const { posted, attachment, corrected, draft } = await searchParams;
-  const [invoice, company, history, files, tags] = await Promise.all([
-    getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id), getAttachments("invoice", id), getTransactionTags("invoice", id),
+  const [invoice, company, history, files, tags, dims] = await Promise.all([
+    getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id), getAttachments("invoice", id), getTransactionTags("invoice", id), getLineDimensions(),
   ]);
   if (!invoice) notFound();
   // Multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal.
@@ -248,12 +249,12 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount</th></tr>
+                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price ({invoice.currency})</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount ({invoice.currency})</th></tr>
               </thead>
               <tbody>
                 {invoice.lines.map((l) => (
                   <tr key={l.line_no}>
-                    <td>{l.description}</td>
+                    <td>{l.description}<LineTracking dimensions={dims} line={l} doc={invoice} /></td>
                     <td className="num text-right">{l.quantity}</td>
                     <td className="num text-right">{formatAmount(l.unit_price)}</td>
                     <td className="num text-right">{formatAmount(l.line_tax)}</td>

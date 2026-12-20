@@ -78,6 +78,17 @@ Then, under **What does your business do?**, pick the tile closest to your busin
 wholesale**, **Restaurant, cafe and hotel**, **Import and export** or **Non-profit and NGO**. With the standard chart,
 this adds the accounts that industry uses.
 
+## Track by class or location
+
+Under **Do you track income and costs by part of the business?**, tick what applies:
+
+- **By class**: a department or line of business, such as Retail and Export.
+- **By location**: a branch, shop or site, such as Bole and Adama.
+
+Each line of an invoice, bill or expense then gets a **Class** or **Location** column, and reports can show each one
+apart. Leave both unticked if you do not need them; you can turn them on later under **Settings › Forms**. See
+[Tracking](guide:settings/tracking).
+
 ## VAT registration
 
 Tick **The company is registered for VAT** if it is. Two more fields appear:

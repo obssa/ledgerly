@@ -50,11 +50,12 @@ The page confirms that the code was added, and it appears in the list straight a
 Adding a location or class does not show it on documents by itself. To tag documents with them:
 
 1. Go to **Settings › Forms**.
-2. Set **Track classes** or **Track locations** to **One to each transaction** (one for the whole document) or **One to
-   each line** (each line can have its own).
+2. Set **Track classes** or **Track locations** to **On each line (usual)** or **One for the whole transaction**.
 3. Click **Save form content**.
 
-Invoices, bills, credit notes and the other forms then show a **Class** or **Location** field. A new class or location
+Invoices, bills, credit notes and the other forms then show a **Class** and **Location** column on each line (or one
+field at the top, for the whole transaction). The document's page and its PDF show each line's class and location.
+You can also answer this when you create the company: see [Set up your company](guide:getting-started/set-up-your-company#track-by-class-or-location). A new class or location
 can also be added from the form itself. See [Forms and numbering](guide:settings/forms-and-numbering#track-classes-and-locations).
 
 ## Turn one off

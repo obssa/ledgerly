@@ -187,6 +187,17 @@ export function OnboardingForm({ organisation = null, draft = {}, email = null }
           : "Not registered: sales carry no VAT and the VAT on bills is part of their cost. You can change this later in Settings, Accounting."}
       </p>
 
+      <fieldset className="mt-6">
+        <legend className="field-label">Do you track income and costs by part of the business?</legend>
+        <label className="mt-1 flex items-center gap-2.5 text-sm">
+          <input type="checkbox" name="track_classes" defaultChecked={d("track_classes") === "1"} className="size-4" /> By class: a department or line of business, such as Retail and Export
+        </label>
+        <label className="mt-2 flex items-center gap-2.5 text-sm">
+          <input type="checkbox" name="track_locations" defaultChecked={d("track_locations") === "1"} className="size-4" /> By location: a branch, shop or site, such as Bole and Adama
+        </label>
+        <p className="mt-1.5 text-[13px] text-muted">Each line of an invoice, bill or expense then gets its class or location, and reports show them apart. You can change this later in Settings, Forms.</p>
+      </fieldset>
+
       <div className="mt-7 flex flex-wrap items-center gap-3">
         <button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>
           {pending ? "Setting up your books…" : "Create company"}

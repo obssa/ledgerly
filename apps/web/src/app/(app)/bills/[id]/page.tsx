@@ -1,10 +1,11 @@
 import { Dt } from "@/components/Dt";
+import { LineTracking } from "@/components/LineTracking";
 import { DocumentFields } from "@/components/DocumentFields";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getMoneyAccounts, getOpenBills, getRefundDraft, getTransactionTags } from "@/lib/data";
+import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getLineDimensions, getMoneyAccounts, getOpenBills, getRefundDraft, getTransactionTags } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount, formatMoney } from "@/lib/format";
@@ -36,9 +37,9 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const { id } = await params;
   const { posted, attachment, corrected, draft } = await searchParams;
   // The company's settings give the base currency for landed costs; a role without company.view still sees the bill.
-  const [bill, history, settings, files, tags] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
+  const [bill, history, settings, files, tags, dims] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
     getCompanySettings().catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; }),
-    getAttachments("bill", id), getTransactionTags("bill", id)]);
+    getAttachments("bill", id), getTransactionTags("bill", id), getLineDimensions()]);
   if (!bill) notFound();
   const books = await getDocumentBooks(bill);
   const live = !bill.demo;
@@ -203,12 +204,12 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount</th></tr>
+                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price ({bill.currency})</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount ({bill.currency})</th></tr>
               </thead>
               <tbody>
                 {bill.lines.map((l) => (
                   <tr key={l.line_no}>
-                    <td>{l.description}</td>
+                    <td>{l.description}<LineTracking dimensions={dims} line={l} doc={bill} /></td>
                     <td className="num text-right">{l.quantity}</td>
                     <td className="num text-right">{formatAmount(l.unit_price)}</td>
                     <td className="num text-right">{formatAmount(l.line_tax)}</td>

@@ -37,8 +37,15 @@ apply to that side.
 
 If you report by branch or department, set how they are recorded on documents:
 
-- **Track classes** and **Track locations**: **Off**, **One to each transaction** (one for the whole document) or
-  **One to each line** (each line can have its own).
+- **Track classes** and **Track locations**: **Off**, **On each line (usual)** or **One for the whole transaction**.
+  - **On each line**: every line of an invoice, bill, expense, quote or order has its own **Class** and **Location**
+    column, so one sale for two departments is split correctly. The column heading has **Set for all lines**, which
+    puts one choice on every line at once. New lines start on the last choice made there.
+  - **One for the whole transaction**: one choice at the top of the form, used for all its lines.
+
+Documents saved before you changed this keep their values: a line without its own class or location takes the one of
+its document, on screen, on the PDF and in reports. Companies that used **One for the whole transaction** before
+December 2026 were moved to **On each line**; switch back here if you prefer it.
 
 The classes and locations themselves are listed under **Settings › Tracking**. See
 [Tracking](guide:settings/tracking).

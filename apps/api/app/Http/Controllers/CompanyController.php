@@ -68,6 +68,9 @@ final class CompanyController extends Controller
             'chart' => ['nullable', Rule::in(['standard', 'own'])],
             'tin' => ['required', 'string', 'max:30'],   // the tax number and phone are on every invoice from the first
             'vat_registered' => ['boolean'],
+            // Step 8: whether the business tracks by class and by location; yes means one to each line.
+            'track_classes' => ['sometimes', 'boolean'],
+            'track_locations' => ['sometimes', 'boolean'],
             'vat_number' => ['nullable', 'string', 'max:30'],
             'vat_registered_on' => ['nullable', 'date_format:Y-m-d'],
             'phone' => ['required', 'string', 'max:30', 'regex:/^\\+?[0-9 ()-]{6,30}$/'],

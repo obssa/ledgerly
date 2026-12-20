@@ -1,8 +1,9 @@
 import { Dt } from "@/components/Dt";
+import { LineTracking } from "@/components/LineTracking";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getDocumentBooks, getRecordHistory, getSalesReceipt } from "@/lib/data";
+import { getAttachments, getDocumentBooks, getLineDimensions, getRecordHistory, getSalesReceipt } from "@/lib/data";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
@@ -29,7 +30,7 @@ const METHOD: Record<string, string> = { cash: "Cash", card: "Card", bank_transf
  */
 export default async function SalesReceiptPage({ params, searchParams }: PageProps<"/sales-receipts/[id]">) {
   const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
-  const [receipt, history, files] = await Promise.all([getSalesReceipt(id), getRecordHistory("sales_receipt", id), getAttachments("sales_receipt", id)]);
+  const [receipt, history, files, dims] = await Promise.all([getSalesReceipt(id), getRecordHistory("sales_receipt", id), getAttachments("sales_receipt", id), getLineDimensions()]);
   if (!receipt) notFound();
   const books = await getDocumentBooks(receipt);
   const voided = receipt.status === "void";
@@ -125,12 +126,12 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
           <div className="mt-5 overflow-x-auto">
             <table className="tbl">
               <thead>
-                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount</th></tr>
+                <tr><th scope="col">Description</th><th scope="col" className="!text-right">Qty</th><th scope="col" className="!text-right">Unit price ({receipt.currency})</th><th scope="col" className="!text-right">Tax</th><th scope="col" className="!text-right">Amount ({receipt.currency})</th></tr>
               </thead>
               <tbody>
                 {(receipt.lines ?? []).map((l) => (
                   <tr key={l.line_no}>
-                    <td>{l.description}</td>
+                    <td>{l.description}<LineTracking dimensions={dims} line={l} doc={receipt} /></td>
                     <td className="num text-right">{l.quantity}</td>
                     <td className="num text-right">{formatAmount(l.unit_price)}</td>
                     <td className="num text-right">{formatAmount(l.line_tax)}</td>

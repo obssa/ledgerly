@@ -274,7 +274,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const sectionOf = (itemId: string | null | undefined): Line["section"] => (categoryOnly || (sections && !itemId) ? "category" : sections ? "item" : undefined);
   const [lines, setLines] = useState<Line[]>(() => draft && draft.lines.length > 0
     ? draft.lines.map((l, i) => ({ key: i + 1, section: sectionOf(l.item_id), itemId: l.item_id ?? "", description: l.description, quantity: l.quantity, unitPrice: l.unit_price,
-        taxRateId: l.tax_rate_id ?? "", accountId: l.account_id, projectId: l.project_id ?? "", serviceDate: l.service_date ?? "", classId: l.class_id ?? "", locationId: l.location_id ?? "", sourceLineId: l.source_line_id ?? undefined, unitId: l.unit_id ?? "",
+        taxRateId: l.tax_rate_id ?? "", accountId: l.account_id, projectId: l.project_id ?? "", serviceDate: l.service_date ?? "", // Step 8: a line without its own class or location takes the document's (saved one to each transaction, or before).
+        classId: l.class_id ?? (classesBy === "line" ? draft.class_id ?? "" : ""), locationId: l.location_id ?? (locationsBy === "line" ? draft.location_id ?? "" : ""), sourceLineId: l.source_line_id ?? undefined, unitId: l.unit_id ?? "",
         batchNumber: l.batch_number ?? "", batchExpires: l.batch_expires_on ?? "", taxTyped: true }))
       .map((l) => (l.section === "category" && l.quantity !== "1" && /^\d/.test(l.quantity) ? { ...l, unitPrice: timesFactor(l.unitPrice, l.quantity) ?? l.unitPrice, quantity: "1" } : l))
       // Shown grouped as they open ("1,500.00"), as AmountFormat groups what is typed; plain() reads them back.
@@ -525,8 +526,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // A sales form has no account column (the product says where its income goes); Customize brings it back.
   const accountColumn = !sale || Boolean(show.line_account);
   /** The amounts before tax by the account they post to (a stock product on a purchase: inventory), largest first. */
-  // Line columns for project, class and location: one stacked column when more than one is shown.
-  const dimHeads = [classesBy === "line" && "Class", projects.length > 0 && "Project", locationsBy === "line" && "Location"].filter((h): h is string => Boolean(h));
+  // Line columns for class, project and location come last, each its own column (stacked on a phone, as every cell is).
+  // Step 8: with more than one currency in use, the money columns name the document's ("Unit price (USD)").
+  const cur = options.currencies.length > 1 ? ` (${currency})` : "";
+  /** The class or location chosen in a column's heading, given to every line of that table. */
+  const setAll = (section: Line["section"], change: Partial<Line>) => setLines((ls) => ls.map((l) => (l.section === section ? { ...l, ...change } : l)));
   // What the bar at the bottom shows: the balance due after a deposit, otherwise the total.
   const owing = depositable && isDecimal(deposit) && Number(plain(deposit)) > 0;
   const footerLabel = owing ? "Balance due" : "Total";
@@ -892,12 +896,30 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     <th scope="col" className="w-[34%]">Description</th>
                     {t.mode !== "category" && <th scope="col">Qty</th>}
                     {t.mode !== "category" && withUnits && <th scope="col">Unit</th>}
-                    {t.mode !== "category" && <th scope="col">{t.mode === "item" ? "Rate" : "Unit price"}</th>}
-                    {t.mode === "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}</th>}
+                    {t.mode !== "category" && <th scope="col">{t.mode === "item" ? "Rate" : "Unit price"}{cur}</th>}
+                    {t.mode === "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
                     {!untaxed && <th scope="col">Tax</th>}
                     {t.mode === "sale" && accountColumn && <th scope="col">{words.account}</th>}
-                    {t.mode !== "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}</th>}
-                    {dimHeads.length > 0 && <th scope="col">{dimHeads.join(" · ")}</th>}
+                    {t.mode !== "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
+                    {classesBy === "line" && (
+                      <th scope="col">Class
+                        <select aria-label={`Set the class for all ${t.noun || ""} lines`.replace("  ", " ")} className="field mt-1 !py-0.5 text-[12px] font-normal" value=""
+                          onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { classId: e.target.value })}>
+                          <option value="">Set for all lines</option>
+                          {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                        </select>
+                      </th>
+                    )}
+                    {projects.length > 0 && <th scope="col">Project</th>}
+                    {locationsBy === "line" && (
+                      <th scope="col">Location
+                        <select aria-label={`Set the location for all ${t.noun || ""} lines`.replace("  ", " ")} className="field mt-1 !py-0.5 text-[12px] font-normal" value=""
+                          onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { locationId: e.target.value })}>
+                          <option value="">Set for all lines</option>
+                          {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                        </select>
+                      </th>
+                    )}
                     <th scope="col"><span className="sr-only">Remove</span></th>
                   </tr>
                 </thead>
@@ -976,7 +998,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                                 </td>
                               );
                             })()}
-                            <td data-label={t.mode === "item" ? "Rate" : "Unit price"}><input aria-label={t.mode === "item" ? "Rate" : "Unit price"} inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, auto: false })} /></td>
+                            <td data-label={`${t.mode === "item" ? "Rate" : "Unit price"}${cur}`}><input aria-label={t.mode === "item" ? "Rate" : "Unit price"} inputMode="decimal" className="field num w-[110px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, auto: false })} /></td>
                           </>
                         )}
                         {!untaxed && (
@@ -990,34 +1012,30 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
-                        {t.mode !== "category" && <td data-label="Amount" className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{taxNote(amt, l.taxRateId)}</> : <span className="text-muted">—</span>}</td>}
-                        {dimHeads.length > 0 && (
-                          // Tracking (class, project, location) comes last on the line, after the amount.
-                          <td data-label={dimHeads.join(" · ")} className="line-wide"><div className={dimHeads.length > 1 ? "flex flex-col gap-1.5" : undefined}>
-                          {classesBy === "line" && (
+                        {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{taxNote(amt, l.taxRateId)}</> : <span className="text-muted">—</span>}</td>}
+                        {/* Tracking (class, project, location) comes last on the line, after the amount, a column each. */}
+                          {classesBy === "line" && (<td data-label="Class">
                             <select aria-label="Class" className="field min-w-[140px]" value={l.classId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
                               <option value="">—</option>
                               {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                               {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
-                          )}
-                          {projects.length > 0 && (
+                          </td>)}
+                          {projects.length > 0 && (<td data-label="Project">
                             <select aria-label="Project" className="field min-w-[140px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
                               <option value="">—</option>
                               {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
                             </select>
-                          )}
-                          {locationsBy === "line" && (
+                          </td>)}
+                          {locationsBy === "line" && (<td data-label="Location">
                             <select aria-label="Location" className="field min-w-[140px]" value={l.locationId ?? ""}
                               onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
                               <option value="">—</option>
                               {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                               {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
                             </select>
-                          )}
-                          </div></td>
-                        )}
+                          </td>)}
                         <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
                       </tr>
                     );

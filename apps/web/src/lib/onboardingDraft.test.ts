@@ -19,6 +19,7 @@ describe("the set-up form kept as a draft", () => {
 
   it("keeps a ticked box as 1, leaves empty fields out, and ignores fields it does not keep", () => {
     expect(draftFrom(form({ vat_registered: "on", trading_name: " ", password: "secret" }))).toEqual({ vat_registered: "1" });
+    expect(draftFrom(form({ track_classes: "on", track_locations: "" }))).toEqual({ track_classes: "1" });
   });
 
   it("keeps the chart of accounts chosen: the standard one or the company's own", () => {

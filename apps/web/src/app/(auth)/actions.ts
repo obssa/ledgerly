@@ -286,6 +286,9 @@ export async function createCompany(_: FormState | undefined, form: FormData): P
     country_code: text(form, "country_code") ?? "",
     fiscal_year_start_month: Number(text(form, "fiscal_year_start_month") ?? 1),
     vat_registered: form.get("vat_registered") === "on",
+    // Step 8: tracked on each line when ticked; changed later in Settings, Forms.
+    track_classes: form.get("track_classes") === "on",
+    track_locations: form.get("track_locations") === "on",
   };
   for (const name of OPTIONAL) {
     const value = text(form, name);
