@@ -10856,6 +10856,97 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T198 a posted cash sale stays posted and is edited again and again, its goods taken back marked; one left paid is edited too';
 END $$;
 
+-- T199: a delivery note keeps its address, packages, weight, driver and vehicle (156). Each is optional and within its
+-- limit; once recorded none of them changes (void the note and record another); the void still goes through; another
+-- company sees none of it. One transaction, rolled back. Company A as f1, customer c1, item b1 in warehouse a1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  item constant uuid := '00000000-0000-0000-0000-0000000000b1';
+  wh   constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  acc  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  so   constant uuid := '00000000-0000-0000-0000-000000199d01';
+  sl   constant uuid := '00000000-0000-0000-0000-000000199d02';
+  d1   constant uuid := '00000000-0000-0000-0000-000000199d03';
+  d0   constant uuid := '00000000-0000-0000-0000-000000199d04';   -- the note with nothing filled in
+  x    constant uuid := '00000000-0000-0000-0000-000000199d0f';   -- every note that must be refused
+BEGIN
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total) VALUES (so, a, 'sales_order', c1, '2027-08-01', 'ETB', 1000);
+  INSERT INTO document_lines (id, company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, item_id) VALUES
+    (sl, a, so, 1, 'Coffee', 10, 100, acc, 1000, item);
+  UPDATE documents SET status = 'accepted', number = 'SO-T199-1' WHERE id = so;
+
+  -- a: each detail within its limit.
+  BEGIN
+    INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by, packages) VALUES (x, a, so, 'DN-T199-X', '2027-08-02', wh, f1, 0);
+    RAISE EXCEPTION 'FAIL T199a: a note was recorded with no packages counted as 0';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by, weight_kg) VALUES (x, a, so, 'DN-T199-X', '2027-08-02', wh, f1, 0);
+    RAISE EXCEPTION 'FAIL T199a: a note was recorded weighing nothing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by, vehicle) VALUES (x, a, so, 'DN-T199-X', '2027-08-02', wh, f1, repeat('A', 41));
+    RAISE EXCEPTION 'FAIL T199a: a note was recorded with a plate number longer than 40';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by, delivery_address) VALUES (x, a, so, 'DN-T199-X', '2027-08-02', wh, f1, repeat('A', 501));
+    RAISE EXCEPTION 'FAIL T199a: a note was recorded with an address longer than 500';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: recorded with them, and with none of them.
+  INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by, delivery_address, packages, weight_kg, driver, vehicle)
+    VALUES (d1, a, so, 'DN-T199-1', '2027-08-02', wh, f1, 'Bole, Addis Ababa', 3, 120.5, 'Abebe Kebede', '3-A12345');
+  INSERT INTO delivery_note_lines (company_id, delivery_note_id, order_line_id, item_id, quantity) VALUES (a, d1, sl, item, 4);
+  INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by) VALUES (d0, a, so, 'DN-T199-0', '2027-08-02', wh, f1);
+  IF NOT EXISTS (SELECT 1 FROM delivery_notes WHERE id = d1 AND packages = 3 AND weight_kg = 120.5 AND driver = 'Abebe Kebede' AND vehicle = '3-A12345'
+                                                    AND delivery_address = 'Bole, Addis Ababa') THEN
+    RAISE EXCEPTION 'FAIL T199b: a note did not keep its details';
+  END IF;
+
+  -- c: none of them changes once recorded, filled or not.
+  BEGIN
+    UPDATE delivery_notes SET driver = 'Someone else' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T199c: a recorded note''s driver was changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE delivery_notes SET delivery_address = 'Elsewhere' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T199c: a recorded note''s address was changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE delivery_notes SET packages = 4, weight_kg = 130 WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T199c: a recorded note''s packages and weight were changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE delivery_notes SET vehicle = '3-B00001' WHERE id = d0;
+    RAISE EXCEPTION 'FAIL T199c: a vehicle was added to a recorded note';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: the void still goes through, and leaves them as they were.
+  UPDATE delivery_notes SET status = 'void', voided_at = now(), voided_by = f1, void_reason = 'T199' WHERE id = d1;
+  IF NOT EXISTS (SELECT 1 FROM delivery_notes WHERE id = d1 AND status = 'void' AND vehicle = '3-A12345' AND packages = 3) THEN
+    RAISE EXCEPTION 'FAIL T199d: the void changed the note''s details';
+  END IF;
+
+  -- e: another company sees none of it.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+  IF EXISTS (SELECT 1 FROM delivery_notes WHERE id IN (d0, d1)) THEN
+    RAISE EXCEPTION 'FAIL T199e: company B saw company A''s delivery notes';
+  END IF;
+  BEGIN
+    UPDATE delivery_notes SET driver = 'B' WHERE id = d0;
+    IF FOUND THEN RAISE EXCEPTION 'FAIL T199e: company B changed company A''s delivery note'; END IF;
+  END;
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+  RAISE NOTICE 'PASS T199 a delivery note keeps its address, packages, weight, driver and vehicle, each within its limit, and none of them changes';
+END $$;
+ROLLBACK;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

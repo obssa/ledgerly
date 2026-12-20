@@ -84,6 +84,24 @@ final class PaymentReceivedController extends Controller
                 'correct' => $payment->status === 'posted' && (bool) $membership?->can('transactions.edit') && $blocked === null]]);
     }
 
+    /**
+     * The receipt on paper (PaymentReceiptPdf): who paid, how, what it paid and the amount in words, with a place to
+     * sign. A reversed payment prints marked VOID. Posts nothing.
+     */
+    public function pdf(Payment $payment, \App\Domain\Documents\PaymentReceiptPdf $pdf): \Illuminate\Http\Response
+    {
+        $this->authorizeCompany('payments.view');
+        $this->assertReceived($payment);
+        $payment->load('contact:id,name,tax_id');
+
+        return response($pdf->render(app(CurrentCompany::class)->get(), $payment), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \App\Domain\Documents\PaymentReceiptPdf::fileName($payment) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     /** Who received the payment and when, and everything since (applied, reversed, bounced). */
     public function history(Payment $payment, \App\Domain\Audit\RecordHistory $history): JsonResponse
     {

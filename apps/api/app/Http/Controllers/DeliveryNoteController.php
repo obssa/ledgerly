@@ -80,6 +80,12 @@ final class DeliveryNoteController extends Controller
             'warehouse_id' => ['nullable', 'uuid'],
             'reference' => ['nullable', 'string', 'max:100'],
             'note' => ['nullable', 'string', 'max:500'],
+            // 156: what the paper copy carries, each optional.
+            'delivery_address' => ['nullable', 'string', 'max:500'],
+            'packages' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'weight_kg' => ['nullable', 'decimal:0,3', 'gt:0', 'max:99999999999'],
+            'driver' => ['nullable', 'string', 'max:100'],
+            'vehicle' => ['nullable', 'string', 'max:40'],
             'lines' => ['required', 'array', 'min:1', 'max:500'],
             'lines.*.line_id' => ['required', 'uuid', 'distinct'],
             'lines.*.quantity' => ['required', 'decimal:0,2', 'min:0'],
@@ -87,7 +93,8 @@ final class DeliveryNoteController extends Controller
         $quantities = collect($data['lines'])->mapWithKeys(fn (array $l) => [$l['line_id'] => (string) $l['quantity']])->all();
 
         return $this->present($this->delivering->deliver($document, $quantities, $data['delivered_on'], $data['warehouse_id'] ?? null,
-            $data['reference'] ?? null, $data['note'] ?? null, $request->user()->getKey()), 201);
+            $data['reference'] ?? null, $data['note'] ?? null, $request->user()->getKey(),
+            array_intersect_key($data, array_flip(['delivery_address', 'packages', 'weight_kg', 'driver', 'vehicle']))), 201);
     }
 
     /** Voids a note: the goods come back and its entry is reversed. Refused while its goods are invoiced. */
@@ -114,6 +121,34 @@ final class DeliveryNoteController extends Controller
         return $pdf->download($company, $pdf->ofNote($company, $note), (string) $note['number']);
     }
 
+    /**
+     * The note by email to the customer, as printed (attached as a PDF): to the address typed when sending, else the
+     * sales order's Customer email, else the customer's (DocumentRecipients), with the order's Cc and Bcc. A void note
+     * is not sent. Sending is a sales right (invoices.create), as for every document a customer is sent; it is audited
+     * against the order, naming the note, so it shows in the note's activity.
+     */
+    public function email(Request $request, string $deliveryNote, DeliveryNotePdf $pdf, \App\Domain\Documents\DocumentMailer $mailer): JsonResponse
+    {
+        $this->authorizeCompany('invoices.create');
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500'], 'to' => ['nullable', 'string', 'max:500', \App\Http\Requests\Concerns\DocumentFieldRules::emails()]]);
+        $note = $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's
+        if ($note['status'] !== 'posted') {
+            throw ValidationException::withMessages(['to' => ['A void delivery note is not sent.']]);
+        }
+        $company = $this->current->get();
+        $order = Document::query()->findOrFail($note['sales_order_id']);
+        $contact = DB::table('contacts')->where(['company_id' => $company->getKey(), 'id' => $order->contact_id])->first(['name', 'email']);
+        $number = (string) $note['number'];
+        $sent = $mailer->send($company, \App\Domain\Sales\DocumentRecipients::for($order, $contact->email ?? null, $data['to'] ?? null), (string) $contact->name,
+            "Delivery note {$number} from " . ($company->trading_name ?: $company->legal_name),
+            ["Delivery note {$number} for sales order {$note['order_number']}, delivered on " . \App\Support\DateFormat::format((string) $note['delivered_on'], $company) . '.'],
+            $data['note'] ?? null, $pdf->render($company, $pdf->ofNote($company, $note)), DeliveryNotePdf::fileName($number),
+            'delivery_note_emailed', 'sales_order', (string) $order->getKey(), (string) $request->user()->getKey(),
+            ['delivery_note_id' => (string) $note['id'], 'number' => $number]);
+
+        return response()->json(['sent_to' => $sent]);
+    }
+
     /** Goods delivered not invoiced, line by line: what left and is not yet on an invoice. */
     public function uninvoiced(DeliveredGoods $delivered): JsonResponse
     {
@@ -125,11 +160,19 @@ final class DeliveryNoteController extends Controller
     /** @param array<string, mixed> $note */
     private function present(array $note, int $status = 200): JsonResponse
     {
+        $company = $this->current->id();
+        // Where its email goes unless another address is typed: the order's Customer email, else the customer's.
+        $saved = DB::table('contacts')->where(['company_id' => $company, 'id' => $note['contact_id']])->value('email');
+        $ordered = DB::table('documents')->where(['company_id' => $company, 'id' => $note['sales_order_id']])->value('email_to');
+        $posted = $note['status'] === 'posted';
+
         return response()->json([
             ...$note,
+            'email' => ['to' => $ordered ?: $saved, 'saved' => $saved],
             // 150: what a void asks the person to confirm first (closed books, a reconciled account). Not refusals.
             'edit_warnings' => $note['status'] === 'posted' ? $this->editWarnings($note['journal_entry_id'] ?? null) : [],
-            'can' => ['void' => $note['status'] === 'posted' && (bool) $this->current->membership()?->can('inventory.deliver')],
+            'can' => ['void' => $posted && (bool) $this->current->membership()?->can('inventory.deliver'),
+                'email' => $posted && (bool) $this->current->membership()?->can('invoices.create')],
         ], $status);
     }
 }

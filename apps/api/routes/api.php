@@ -212,6 +212,8 @@ Route::prefix('v1')->group(function () {
                     Route::post("{$path}/{{$param}}/attachments", [AttachmentController::class, 'store'])->defaults('kind', $kind);
                 }
                 Route::post('sales-orders/{salesOrder}/email', [QuoteController::class, 'email']);
+                Route::post('purchase-orders/{purchaseOrder}/email', [PurchaseOrderController::class, 'email']);   // to the supplier, the PDF attached
+                Route::post('delivery-notes/{deliveryNote}/email', [DeliveryNoteController::class, 'email'])->whereUuid('deliveryNote');
                 Route::post('journal-entries/{entry}/attachments', [AttachmentController::class, 'storeJournal']);   // 086
                 // 127: a report and the reporter's answers carry files; not from the shared demo accounts.
                 Route::post('issue-reports', [IssueReportController::class, 'store']);
@@ -460,6 +462,7 @@ Route::prefix('v1')->group(function () {
             Route::get('goods-receipts/{goodsReceipt}/history', [GoodsReceiptController::class, 'history'])->whereUuid('goodsReceipt');
             Route::post('goods-receipts/{goodsReceipt}/void', [GoodsReceiptController::class, 'void'])->whereUuid('goodsReceipt');
             Route::get('purchase-orders/{purchaseOrder}/history', [PurchaseOrderController::class, 'history']);
+            Route::get('purchase-orders/{purchaseOrder}/pdf', [PurchaseOrderController::class, 'pdf']);   // on paper (DocumentPdf)
             Route::get('bills', [BillController::class, 'index']);
             Route::post('bills', [BillController::class, 'store']);
             Route::get('bills/reference-check', [BillController::class, 'referenceCheck']);
@@ -484,6 +487,7 @@ Route::prefix('v1')->group(function () {
             Route::put('sales-receipts/{salesReceipt}', [SalesReceiptController::class, 'update']);   // a draft changed (E1); a posted one edited in place (155)
             Route::post('sales-receipts/{salesReceipt}/post', [SalesReceiptController::class, 'post']);   // a draft posted (E1)
             Route::get('sales-receipts/{salesReceipt}/history', [SalesReceiptController::class, 'history']);
+            Route::get('sales-receipts/{salesReceipt}/pdf', [SalesReceiptController::class, 'pdf']);   // the receipt on paper (DocumentPdf)
             Route::post('sales-receipts/{salesReceipt}/void', [SalesReceiptController::class, 'void']);
             Route::post('sales-receipts/{salesReceipt}/credit-notes', [CreditNoteController::class, 'storeForCashSale']);   // 082
 
@@ -541,6 +545,7 @@ Route::prefix('v1')->group(function () {
             Route::get('payments-received/{payment}', [PaymentReceivedController::class, 'show']);
             Route::put('payments-received/{payment}', [PaymentReceivedController::class, 'update']);   // 147
             Route::get('payments-received/{payment}/history', [PaymentReceivedController::class, 'history']);
+            Route::get('payments-received/{payment}/pdf', [PaymentReceivedController::class, 'pdf']);   // the receipt on paper
             Route::post('payments-received/{payment}/reverse', [PaymentReceivedController::class, 'reverse']);
             Route::post('payments-received/{payment}/bounce', [PaymentReceivedController::class, 'bounce']);
             Route::post('payments-received/{payment}/allocate', [PaymentReceivedController::class, 'allocate']);

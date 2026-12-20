@@ -26,8 +26,9 @@ Invoices, credit notes, quotes and sales orders all print in the same layout. Un
    yours** lists your bank and mobile money accounts that have their details; click one to fill the box with its bank,
    branch, account number and your company's name. You can edit the text afterwards.
 3. **Footer line**: a line at the foot of every document, for example "Thank you for your business".
-4. **Terms and conditions on invoices**, **on quotes** and **on sales orders**: the terms printed under the totals of
-   each kind, for example "Prices valid for 30 days" on quotes. Leave a box empty to print none.
+4. **Terms and conditions on invoices**, **on quotes**, **on sales orders** and **on purchase orders**: the terms
+   printed under the totals of each kind, for example "Prices valid for 30 days" on quotes, or "Quote our order number
+   on your invoice" on purchase orders. Leave a box empty to print none.
 5. Click **Save sales settings**.
 
 For example, choosing a Commercial Bank of Ethiopia account fills the box with something like: "Commercial Bank of
@@ -42,25 +43,32 @@ Company**. A VAT-registered company's invoices print as **Tax invoice** with its
 
 ## What every printed document shows
 
-**Print** on an invoice, credit note, quote or sales order opens its PDF in a new tab, so what you print is exactly the
-file the customer gets by email. The page shows, in order:
+**Print** on an invoice, credit note, quote, sales order, cash sale or purchase order opens its PDF in a new tab, so
+what you print is exactly the file the customer or supplier gets by email. The page shows, in order:
 
 - your logo and company details, then the title, number, dates, the **Customer's PO no.** and the currency;
-- **Bill to** and **Ship to**;
+- **Bill to** and **Ship to** (a cash sale: **Sold to**; a purchase order: **Supplier** and **Deliver to**);
 - the lines with their item code, quantity, unit, unit price, discount, tax and amount (a column nothing fills is left
   out);
 - the subtotal, the discount, the tax for each rate, the total, the total in your own currency when the document is in
-  another, any deposit, the balance due on an invoice, and the total in words;
+  another, any deposit, the balance due on an invoice (on a cash sale's receipt: what was paid and how), and the total
+  in words;
 - your notes, the terms and conditions, and on an invoice how to pay;
-- on a quote a place for the customer to sign it as **Accepted by**, on a sales order **Authorised by**;
+- on a quote a place for the customer to sign it as **Accepted by**, on a sales order and a purchase order
+  **Authorised by**, on a cash sale's receipt **Received by**;
 - **Page 1 of 2** at the foot of each page.
 
 A draft prints with **DRAFT** across the page, and a void or cancelled one with **VOID**, so a copy never reads as live.
 
+A payment received prints as a **Payment receipt** in the same style (see
+[Payments received](guide:sales/payments-received)), and a delivery note with its item codes, the quantities ordered,
+delivered and outstanding, and its packages, weight, driver and vehicle (see
+[Sales orders and delivery notes](guide:sales/sales-orders-and-delivery-notes)).
+
 ## Delivery notes
 
-Every posted invoice and cash sale prints a delivery note without prices (**Print**, then **Delivery note** on an
-invoice; **Print delivery note** on a cash sale), whatever you choose here, and the invoice or cash sale takes its goods
+Every posted invoice and cash sale prints a delivery note without prices (**Print**, then **Delivery note**, on
+the invoice or cash sale), whatever you choose here, and the invoice or cash sale takes its goods
 out of stock.
 
 Under **Delivery notes**, tick **Deliver sales orders in parts with delivery notes** only if the goods of one sales

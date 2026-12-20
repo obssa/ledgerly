@@ -114,6 +114,23 @@ final class SalesReceiptController extends Controller
         return $pdf->download($company, $pdf->ofDocument($company, $salesReceipt), 'Delivery note ' . $salesReceipt->number);
     }
 
+    /**
+     * The cash sale on paper, as a sales receipt (DocumentPdf): the goods and services sold, the totals, what was paid
+     * and how, and the amount in words. A draft is marked DRAFT, a void one VOID. Posts nothing.
+     */
+    public function pdf(Document $salesReceipt, \App\Domain\Documents\DocumentPdf $pdf): \Illuminate\Http\Response
+    {
+        $this->authorizeCompany('invoices.view');
+        abort_unless($salesReceipt->type === 'sales_receipt', 404);
+
+        return response($pdf->render($this->current->get(), $salesReceipt), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \App\Domain\Documents\DocumentPdf::fileName($salesReceipt) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     /** Saves and posts at once (the money has already been received), or saves a draft with intent=draft. */
     public function store(Request $request, SaveInvoiceDraft $save, ApproveInvoice $approve): JsonResponse
     {

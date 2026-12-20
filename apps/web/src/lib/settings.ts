@@ -77,6 +77,7 @@ export function settingsBody(form: FormData): Record<string, unknown> {
       terms_invoice: value("invoice_template.terms_invoice") || null,
       terms_quote: value("invoice_template.terms_quote") || null,
       terms_sales_order: value("invoice_template.terms_sales_order") || null,
+      terms_purchase_order: value("invoice_template.terms_purchase_order") || null,
     };
   }
   if (form.has(REMINDERS_SHOWN)) body.reminders = { enabled: form.get("reminders.enabled") === "on", days: reminderDays(value("reminders.days")) };

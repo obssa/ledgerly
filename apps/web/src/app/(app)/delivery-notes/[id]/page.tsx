@@ -12,20 +12,35 @@ import { DocumentColumns, DocumentRail } from "@/components/document/DocumentRai
 import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
-import { voidDeliveryNote } from "../../quotes/actions";
+import { EmailDocument } from "@/components/document/EmailDocument";
+import { pdfHref } from "@/lib/documentPdf";
+import { emailDeliveryNote, voidDeliveryNote } from "../../quotes/actions";
 
 export const metadata = { title: "Delivery note" };
 
-/** One delivery note (071): what left, its cost of goods sold, and its void (from More) while its goods are not invoiced. */
+/**
+ * One delivery note (071): what left, where to and how (its address, packages, weight, driver and vehicle, kept on the
+ * note, 156), its cost of goods sold; printed or emailed to the customer, and voided (from More) while its goods are
+ * not invoiced.
+ */
 export default async function DeliveryNotePage({ params }: PageProps<"/delivery-notes/[id]">) {
   const { id } = await params;
   const [n, history] = await Promise.all([getDeliveryNote(id), getRecordHistory("delivery_note", id)]);
   if (!n) notFound();
-  const pdf = `/delivery-notes/${encodeURIComponent(n.id)}/pdf`;
+  const base = `/delivery-notes/${encodeURIComponent(n.id)}`;
+  const load = [
+    n.packages ? ["Packages", String(n.packages)] : null,
+    n.weight_kg ? ["Gross weight", `${Number(n.weight_kg)} kg`] : null,
+    n.driver ? ["Driver", n.driver] : null,
+    n.vehicle ? ["Vehicle", n.vehicle] : null,
+  ].filter((r): r is [string, string] => r !== null);
 
   const groups = menus(
+    menu("Send", n.can.email && { kind: "action", label: "Email to the customer", name: "email" }),
     // 153: on paper, to go with the goods and come back signed: no prices or cost; a void note prints marked VOID.
-    menu("Print", { kind: "link", label: "Print", href: pdf, newTab: true }, { kind: "link", label: "Download PDF", href: pdf, download: true }),
+    menu("Print",
+      { kind: "link", label: "Print", href: pdfHref(base, true), newTab: true },
+      { kind: "link", label: "Download PDF", href: pdfHref(base, false), download: true }),
     menu("More", n.can.void && { kind: "action", label: "Void", name: "void", danger: true }),
   );
 
@@ -48,10 +63,12 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
               <div className="mt-1 text-[13px]">Sales order{" "}
                 <Link href={`/sales-orders/${encodeURIComponent(n.sales_order_id)}`} className="num font-semibold hover:underline">{n.order_number ?? "—"}</Link></div>
               <div className="text-[13px]">Waybill or their order <span className="num font-semibold">{n.reference ?? "—"}</span></div>
+              {n.delivery_address && <div className="mt-2 text-[13px]"><span className="text-muted">Deliver to</span><div className="whitespace-pre-line">{n.delivery_address}</div></div>}
             </div>
             <div className="text-right">
               <div><span className="text-muted">Delivered</span> <span className="num"><Dt v={n.delivered_on} /></span></div>
               <div><span className="text-muted">From</span> {n.warehouse}</div>
+              {load.map(([label, value]) => <div key={label}><span className="text-muted">{label}</span> <span className="num">{value}</span></div>)}
             </div>
           </div>
           <div className="mt-5 overflow-x-auto">
@@ -77,6 +94,12 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
         {n.journal_entry_id && <Link href={`/journal/${encodeURIComponent(n.journal_entry_id)}`} className="btn self-start print:hidden">See its journal entry</Link>}
       </DocumentColumns>
 
+      {n.can.email && (
+        <ActionDialog name="email" title="Email to the customer">
+          <EmailDocument send={emailDeliveryNote} id={n.id} what="delivery note" name={n.customer} saved={n.email?.saved}
+            to={n.email?.to ?? ""} hint="Sent with the note attached as a PDF file, without prices; replies come to the company." />
+        </ActionDialog>
+      )}
       <ActionDialog name="void" title="Void this delivery note">
         {n.can.void ? (
           <ReasonForm name="void" id={n.id} verb="void" warnings={n.edit_warnings} reasonRequired={false} button="Void the note" busy="Voiding…"

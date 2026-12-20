@@ -1,4 +1,4 @@
-/* Where a sales document's PDF is, and what its file is called (app/(app)/{invoices,quotes,sales-orders}/[id]/pdf). */
+/* Where a document's PDF is, and what its file is called (the pdf route under each kind's [id] folder). */
 
 /** The file's name as the API gave it (letters, digits, dot, dash, underscore only), else what it is. */
 export function fileNameOf(disposition: string | null, what: string): string {

@@ -152,7 +152,7 @@ final class CompanySettingsController extends Controller
             // 111: Customize, Sales and Purchase form content.
             ...\App\Domain\Sales\FormContent::rules(),
             // How invoices look on paper and as PDF files: an accent colour, how to pay, a footer line.
-            'invoice_template' => ['sometimes', 'array:accent,payment_details,footer,terms_invoice,terms_quote,terms_sales_order'],
+            'invoice_template' => ['sometimes', 'array:accent,payment_details,footer,terms_invoice,terms_quote,terms_sales_order,terms_purchase_order'],
             'invoice_template.accent' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'invoice_template.payment_details' => ['nullable', 'string', 'max:600'],
             'invoice_template.footer' => ['nullable', 'string', 'max:300'],
@@ -160,6 +160,7 @@ final class CompanySettingsController extends Controller
             'invoice_template.terms_invoice' => ['nullable', 'string', 'max:2000'],
             'invoice_template.terms_quote' => ['nullable', 'string', 'max:2000'],
             'invoice_template.terms_sales_order' => ['nullable', 'string', 'max:2000'],
+            'invoice_template.terms_purchase_order' => ['nullable', 'string', 'max:2000'],
         ], ['invoice_template.accent.regex' => 'A colour such as #0C7C59.', 'rates.figure.in' => 'The source of this company\'s official rates does not publish that figure.', 'tin.required' => "Enter the company's {$pack->taxIdLabel}.",
             'phone.required' => "Enter the company's phone number."]);
 
@@ -415,7 +416,8 @@ final class CompanySettingsController extends Controller
         $accent = is_string($t['accent'] ?? null) && preg_match('/^#[0-9A-Fa-f]{6}$/', $t['accent']) ? strtoupper($t['accent']) : null;
 
         return ['accent' => $accent, 'payment_details' => $text($t['payment_details'] ?? null), 'footer' => $text($t['footer'] ?? null),
-            'terms_invoice' => $text($t['terms_invoice'] ?? null), 'terms_quote' => $text($t['terms_quote'] ?? null), 'terms_sales_order' => $text($t['terms_sales_order'] ?? null)];
+            'terms_invoice' => $text($t['terms_invoice'] ?? null), 'terms_quote' => $text($t['terms_quote'] ?? null), 'terms_sales_order' => $text($t['terms_sales_order'] ?? null),
+            'terms_purchase_order' => $text($t['terms_purchase_order'] ?? null)];
     }
 
     private function version(Company $company): string

@@ -17,6 +17,7 @@ use App\Http\Requests\SaveBillRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Module 3: purchase orders (068). What the company asked a supplier for: drafted, issued (numbered PO-), revised
@@ -159,6 +160,55 @@ final class PurchaseOrderController extends Controller
         return response()->json($history->document($document));
     }
 
+    /**
+     * The order on paper (DocumentPdf): to the supplier, delivered to the company, with a place for it to be
+     * authorised. A draft is marked DRAFT, a cancelled one VOID.
+     */
+    public function pdf(Document $document, \App\Domain\Documents\DocumentPdf $pdf): \Illuminate\Http\Response
+    {
+        $this->authorizeCompany('bills.view');
+
+        return response($pdf->render($this->current->get(), $document), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \App\Domain\Documents\DocumentPdf::fileName($document) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
+     * The order by email to the supplier, attached as printed: to the address typed when sending, else the order's
+     * own email, else the supplier's (DocumentRecipients). A draft is issued first, so the supplier never gets an
+     * order without its number; a cancelled one is not sent. Audited with where it went.
+     */
+    public function email(Request $request, Document $document, \App\Domain\Documents\DocumentPdf $pdf, \App\Domain\Documents\DocumentMailer $mailer): JsonResponse
+    {
+        $this->authorizeCompany('bills.create');
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500'], 'to' => ['nullable', 'string', 'max:500', \App\Http\Requests\Concerns\DocumentFieldRules::emails()]]);
+        if (! in_array($document->status, ['draft', 'accepted', 'converted'], true)) {
+            throw ValidationException::withMessages(['to' => ['A cancelled purchase order is not sent.']]);
+        }
+        $company = $this->current->get();
+        $contact = DB::table('contacts')->where(['company_id' => $company->getKey(), 'id' => $document->contact_id])->first(['name', 'email']);
+        $who = \App\Domain\Sales\DocumentRecipients::for($document, $contact->email ?? null, $data['to'] ?? null);
+        if ($who->to === []) {
+            throw ValidationException::withMessages(['to' => ["{$contact->name} has no email address: type one to send it."]]);
+        }
+        if ($document->status === 'draft') {
+            $document = $this->workflow->accept($document, $request->user()->getKey());   // issued: it takes its number
+        }
+        $number = (string) $document->number;
+        $sent = $mailer->send($company, $who, (string) $contact->name,
+            "Purchase order {$number} from " . ($company->trading_name ?: $company->legal_name),
+            ["Purchase order {$number} of " . \App\Support\DateFormat::format($document->issue_date, $company)
+                . ($document->due_date ? ', expected by ' . \App\Support\DateFormat::format($document->due_date, $company) : '')
+                . ': total ' . $document->currency . ' ' . number_format((float) $document->total, 2) . '.'],
+            $data['note'] ?? null, $pdf->render($company, $document), \App\Domain\Documents\DocumentPdf::fileName($document),
+            'purchase_order_emailed', 'purchase_order', (string) $document->getKey(), (string) $request->user()->getKey(), ['number' => $number]);
+
+        return response()->json(['sent_to' => $sent, 'status' => $document->status, 'number' => $document->number]);
+    }
+
     private function present(Document $document, int $status = 200): JsonResponse
     {
         $document->load(['lines', 'contact:id,name,tax_id,email']);
@@ -210,6 +260,7 @@ final class PurchaseOrderController extends Controller
             'can' => [
                 'edit' => $write && in_array($s, SaveQuote::EDITABLE['purchase_order'], true) && $bills->isEmpty() && $receipts->isEmpty(),
                 'issue' => $write && $s === 'draft',
+                'email' => $write && in_array($s, ['draft', 'accepted', 'converted'], true),   // a draft is issued as it is sent
                 'bill' => $write && $s === 'accepted' && collect($billable)->contains(fn (array $r) => bccomp($r['remaining'], '0', 2) > 0),
                 'receive' => $mayReceive && $s === 'accepted' && $arriving !== [],
                 'close' => $write && $s === 'accepted' && $live && ! $unbilled,

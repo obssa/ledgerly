@@ -268,6 +268,8 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/purchase-orders/{purchaseOrder}/bill' => 'bills.create',
         'POST api/v1/purchase-orders/{purchaseOrder}/close' => 'bills.create',
         'GET api/v1/purchase-orders/{purchaseOrder}/history' => 'bills.view',
+        'GET api/v1/purchase-orders/{purchaseOrder}/pdf' => 'bills.view',   // step 7
+        'POST api/v1/purchase-orders/{purchaseOrder}/email' => 'bills.create',
         'POST api/v1/purchase-orders/{purchaseOrder}/receive' => 'inventory.receive',
         'GET api/v1/sales-receipts' => 'invoices.view',
         'POST api/v1/invoices/{invoice}/repeat' => 'invoices.create',
@@ -341,12 +343,14 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/delivery-notes/{deliveryNote}' => 'invoices.view',
         'GET api/v1/delivery-notes/{deliveryNote}/history' => 'invoices.view',
         'GET api/v1/delivery-notes/{deliveryNote}/pdf' => 'invoices.view',   // 153
+        'POST api/v1/delivery-notes/{deliveryNote}/email' => 'invoices.create',   // step 7
         'POST api/v1/delivery-notes/{deliveryNote}/void' => 'inventory.deliver',
         'POST api/v1/sales-receipts' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}' => 'invoices.view',
         'PUT api/v1/sales-receipts/{salesReceipt}' => 'invoices.create',   // a draft, as here; payments.receive too, as recording one. Posted: transactions.edit
         'POST api/v1/sales-receipts/{salesReceipt}/post' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}/history' => 'invoices.view',
+        'GET api/v1/sales-receipts/{salesReceipt}/pdf' => 'invoices.view',   // step 7
         'POST api/v1/sales-receipts/{salesReceipt}/void' => 'transactions.edit',
         'GET api/v1/goods-receipts' => 'bills.view',
         'GET api/v1/goods-receipts/unbilled' => 'bills.view',
@@ -402,6 +406,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/payments-received/{payment}' => 'payments.view',
         'PUT api/v1/payments-received/{payment}' => 'transactions.edit',   // 147
         'GET api/v1/payments-received/{payment}/history' => 'payments.view',
+        'GET api/v1/payments-received/{payment}/pdf' => 'payments.view',   // step 7
         'POST api/v1/payments-received/{payment}/reverse' => 'payments.reverse',
         'POST api/v1/payments-received/{payment}/bounce' => 'payments.reverse',
 

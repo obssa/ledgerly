@@ -345,7 +345,8 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
         </div>
         {([["terms_invoice", "Terms and conditions on invoices", "Goods remain our property until paid in full."],
           ["terms_quote", "Terms and conditions on quotes", "Prices valid for 30 days. Delivery within 7 days of your order."],
-          ["terms_sales_order", "Terms and conditions on sales orders", "Delivery to your premises within 7 days."]] as const).map(([key, label, example]) => (
+          ["terms_sales_order", "Terms and conditions on sales orders", "Delivery to your premises within 7 days."],
+          ["terms_purchase_order", "Terms and conditions on purchase orders", "Quote our order number on your invoice and delivery note."]] as const).map(([key, label, example]) => (
           <div key={key} className="sm:col-span-2">
             <label className="field-label" htmlFor={`template-${key}`}>{label}</label>
             <textarea className="field min-h-[72px]" id={`template-${key}`} name={`invoice_template.${key}`} maxLength={2000}

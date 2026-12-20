@@ -92,7 +92,8 @@ final class DeliveryNotePrintTest extends TestCase
             $this->assertStringNotContainsString((string) $figure, $html, "the delivery note shows the figure {$figure}");
             $this->assertStringNotContainsString(number_format((float) $figure, 2), $html, "the delivery note shows the figure {$figure}");
         }
-        foreach (['Unit price', 'Amount', 'Subtotal', 'Total', 'Tax', 'Still due', 'How to pay'] as $word) {
+        $this->assertStringContainsString('Total quantity', $html);   // the goods counted, not priced
+        foreach (['Unit price', 'Amount', 'Subtotal', 'Total in', 'Tax', 'Still due', 'How to pay', 'Balance due'] as $word) {
             $this->assertStringNotContainsString($word, $html);
         }
 
@@ -219,7 +220,7 @@ final class DeliveryNotePrintTest extends TestCase
         // A void note still prints, marked VOID with its reason.
         $this->assertStringStartsWith('%PDF-', (string) $this->get("/api/v1/delivery-notes/{$second['id']}/pdf", $h)->assertOk()->getContent());
         $html = $page($second['id']);
-        $this->assertStringContainsString('<div class="void">VOID</div>', $html);
+        $this->assertStringContainsString('<div class="mark">VOID</div>', $html);
         $this->assertStringContainsString('Lorry turned back', $html);
 
         // A role without invoices.view may not print it; another company does not find it.

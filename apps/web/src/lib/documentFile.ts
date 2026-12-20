@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { fileNameOf } from "@/lib/documentPdf";
 
 /**
- * A sales document on paper (invoice, credit note, quote, sales order), in the one layout the API prints them in. The
+ * A document on paper (invoice, credit note, quote, sales order, purchase order, receipt, delivery note), as the API prints it. The
  * API builds it from the company's own records and checks who may see it; this passes it on. `?view=1` opens it in a
  * tab of its own to print (Print), otherwise it is saved (Download PDF).
  */

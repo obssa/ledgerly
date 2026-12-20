@@ -84,6 +84,14 @@ once it was sent to the tax authority). To keep the till slip or a photo with th
 
 ![A cash sale with its lines, the total received and the account it went into](shot:sales-cash-sale-detail)
 
+### Print the receipt
+
+Click **Print**, then **Print receipt**: the cash sale opens as a PDF beside the page, titled **Sales receipt**, for the
+customer. It has your letterhead, **Sold to**, the date, the **Payment method** and the slip number, the lines, the
+totals with tax for each rate, **Paid by** with how it was paid, **Balance due** 0.00, the total in words and a place
+to sign as **Received by**. **Download PDF** saves it. A draft prints with **DRAFT** across the page, a void one with
+**VOID**.
+
 ### Print a delivery note
 
 When the goods go with someone, click **Print**, then **Delivery note**, on a posted cash sale. The delivery note for its
@@ -152,7 +160,7 @@ note with a refund, or apply it to one of their invoices.
 | Stock product sold | Cost of goods sold | Inventory (at cost) |
 | Edit a posted cash sale | The entry is replaced by one with the new figures, under the same number; goods go back and leave again | |
 | Void | The entry is reversed; goods come back into stock | |
-| Print a delivery note | Nothing | |
+| Print the receipt or a delivery note | Nothing | |
 
 Nothing goes through Accounts receivable: the money is already in. Where e-invoicing applies, a cash sale is registered
 with the tax authority like an invoice.

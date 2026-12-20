@@ -199,6 +199,31 @@ export function QuoteDeliver({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
         ))}
         <p id="leave-help" className="mt-1 text-[12px] text-muted">Type 0 for a line that does not go now. Only stock products go on a delivery note.</p>
       </fieldset>
+      {/* 156: what the paper copy carries, kept on the note. The address starts as the order's. */}
+      <div>
+        <label className="field-label" htmlFor="delivered-to">Deliver to</label>
+        <textarea className="field min-h-[60px]" id="delivered-to" name="delivery_address" maxLength={500}
+          defaultValue={doc.shipping_address || doc.billing_address || ""} aria-describedby="delivered-to-help" />
+        <p id="delivered-to-help" className="mt-1 text-[12px] text-muted">Kept on the note as it is now, even if the order&apos;s address changes later.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="field-label" htmlFor="delivered-packages">Packages</label>
+          <input className="field num" id="delivered-packages" name="packages" inputMode="numeric" pattern="[\d,]{1,7}" placeholder="3" />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="delivered-weight">Gross weight (kg)</label>
+          <input className="field num" id="delivered-weight" name="weight_kg" inputMode="decimal" pattern="[\d,]+(\.\d{1,3})?" placeholder="120.5" />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="delivered-driver">Driver</label>
+          <input className="field" id="delivered-driver" name="driver" maxLength={100} autoComplete="off" />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="delivered-vehicle">Vehicle plate</label>
+          <input className="field" id="delivered-vehicle" name="vehicle" maxLength={40} autoComplete="off" />
+        </div>
+      </div>
       <div>
         <label className="field-label" htmlFor="delivered-note">Note</label>
         <input className="field" id="delivered-note" name="note" maxLength={500} />
