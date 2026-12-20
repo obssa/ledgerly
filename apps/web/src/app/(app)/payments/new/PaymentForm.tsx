@@ -14,6 +14,7 @@ import { EditingPosted } from "../EditingPayment";
 import type { PaymentEditing } from "@/lib/paymentEdit";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
+import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
 import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
 import type { TransactionDraftDetail } from "@/lib/api";
@@ -160,6 +161,7 @@ export function PaymentForm({ options, draft, editing }: { options: ReceiveOptio
               {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
               <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${(a.currency ?? options.baseCurrency) !== currency ? ` (${a.currency ?? options.baseCurrency})` : ""}`} />
             </select>
+            <AccountBalanceHint accounts={accounts} selectId="account_id" amount={amount} currency={currency} direction="in" />
           </div>
           <Field name="cheque_number" label="Cheque number (cheques only)" invalid={bad("cheque_number")} defaultValue={kept("cheque_number")} />
           <Field name="reference" label="Reference (transfer number)" defaultValue={kept("reference")} />

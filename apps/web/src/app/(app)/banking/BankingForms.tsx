@@ -10,6 +10,7 @@ import type { FormState } from "@/lib/forms";
 import { createBankAccount, saveBankAccount, transferMoney } from "./actions";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
+import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
 import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
@@ -204,12 +205,14 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
         <select className={`field ${bad("from_account_id") ? "!border-bad" : ""}`} id="from_account_id" name="from_account_id" value={fromId} required onChange={(e) => setFromId(e.target.value)}>
           <AccountOptions accounts={accounts} label={label} />
         </select>
+        <AccountBalanceHint accounts={accounts} selectId="from_account_id" amountName="amount" direction="out" />
       </div>
       <div>
         <label className="field-label" htmlFor="to_account_id">To</label>
         <select className={`field ${bad("to_account_id") ? "!border-bad" : ""}`} id="to_account_id" name="to_account_id" value={toId} required onChange={(e) => setToId(e.target.value)}>
           <AccountOptions accounts={accounts} label={label} />
         </select>
+        <AccountBalanceHint accounts={accounts} selectId="to_account_id" amountName={across ? "amount_received" : "amount"} direction="in" />
       </div>
       <Field name="amount" label={`Amount sent${from ? ` (${from.currency})` : ""}`} defaultValue={saved("amount")} required invalid={bad("amount")} />
       {across && <Field name="amount_received" label={`Amount received${to ? ` (${to.currency})` : ""}`} defaultValue={saved("amount_received")} invalid={bad("amount_received")} />}

@@ -135,6 +135,14 @@ export interface Account {
   pays_bills?: boolean;
   /** The account it sits under, if any (a savings account under its current account). */
   parent_id?: string | null;
+  /**
+   * Step 9, only for a role that may see the books or the bank: the balance in the account's own currency with its
+   * natural sign (positive for money in the bank, a debt owed, income earned), that currency, and debits less credits
+   * in the company's currency.
+   */
+  balance?: string;
+  balance_currency?: string;
+  balance_base?: string;
 }
 
 /** GET /opening-balances: the trial balance entered as at the conversion date. */

@@ -30,10 +30,12 @@ export function inTreeOrder<T extends TreeAccount>(rows: T[]): (T & { depth: num
   return out;
 }
 
-export type NamedAccount = TreeAccount & { name: string };
+export type NamedAccount = TreeAccount & { name: string; balance?: string; balance_currency?: string };
 
 /** An account as an account list needs it to show its place: what it is called and what it sits under. */
-export type AccountLine = { id: string; code: string; name: string; parent_id: string | null };
+export type AccountLine = { id: string; code: string; name: string; parent_id: string | null;
+  /** Step 9: its balance in its own currency (natural sign), only for a role that may see balances; money: a bank, wallet or cash account. */
+  balance?: string; balance_currency?: string; money?: boolean };
 
 /**
  * The accounts above the listed ones that the list itself leaves out (an expense list's sub-account whose parent is

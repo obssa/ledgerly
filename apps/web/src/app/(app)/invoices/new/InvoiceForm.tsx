@@ -34,6 +34,7 @@ import { findBarcode } from "@/lib/barcodes";
 import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
 import { groupAmount } from "@/lib/amountFormat";
+import { AccountBalanceHint, LineBalance } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
@@ -742,6 +743,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
                     <AccountOptions accounts={paidFromList} all={options.accountsAbove} />
                   </select>
+                  <AccountBalanceHint accounts={paidFromList} selectId="paid_from_account_id" amount={toString(totals.total)} currency={currency} direction={kind === "expense" ? "out" : "in"} />
                 </div>
                 <div>
                   <label className="field-label" htmlFor="payment_method">Payment method</label>
@@ -935,6 +937,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                           {canAdd && <option value={ADD_NEW}>+ Add new</option>}
                           <AccountOptions accounts={accounts} all={options.accountsAbove} />
                         </select>
+                        {t.mode === "category" && <LineBalance account={accounts.find((a) => a.id === l.accountId)} />}
                       </td>
                     );
                     return (

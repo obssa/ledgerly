@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\AccountBalances;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\ForeignAccounts;
 use App\Domain\Ledger\Models\Account;
@@ -47,15 +48,10 @@ final class ChartController extends Controller
         $this->authorizeCompany('accounting.view');
         $archived = $request->boolean('include_archived');
         $accounts = Account::query()->when(! $archived, fn ($q) => $q->where('is_active', true))->orderBy('code')->get();
-        $balances = DB::table('account_balances')->where('company_id', $this->current->id())->groupBy('account_id')
-            ->select('account_id')->selectRaw('sum(debit - credit)::numeric(20,2)::text AS balance')->pluck('balance', 'account_id');
-        $used = DB::table('account_balances')->where('company_id', $this->current->id())->distinct()->pluck('account_id')->flip();
         // An account kept in another currency: its balance in that currency too (Bank balance beside the
-        // balance in the company's currency).
+        // balance in the company's currency). The same sums the account pickers show (AccountBalances).
         $base = $this->current->get()->base_currency;
-        $foreignIds = $accounts->filter(fn ($a) => $a->currency !== null && $a->currency !== $base)->map->getKey()->values()->all();
-        $foreign = $foreignIds === [] ? collect() : DB::table('journal_lines')->where('company_id', $this->current->id())->whereIn('account_id', $foreignIds)
-            ->groupBy('account_id')->select('account_id')->selectRaw('sum(amount_txn)::numeric(20,2)::text AS balance')->pluck('balance', 'account_id');
+        ['balances' => $balances, 'foreign' => $foreign, 'used' => $used, 'foreign_ids' => $foreignIds] = AccountBalances::of($this->current->id(), $accounts, $base);
 
         $ordered = $this->ordered($accounts);
         $active = $accounts->filter(fn (Account $a) => $a->is_active)->values();

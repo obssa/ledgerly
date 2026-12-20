@@ -16,6 +16,8 @@ export interface ChoiceOption {
   /** In an account list: the value of the choice it sits under (its main account), and how many steps in it is. */
   parent?: string;
   depth?: number;
+  /** Step 9: said on the right of the row, small: an account's balance. */
+  note?: string;
   /** Shown only to keep a match's main account above it: not itself a match, so not where the highlight starts. */
   context?: boolean;
 }

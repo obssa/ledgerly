@@ -12,6 +12,7 @@ import { EditingPosted } from "../payments/EditingPayment";
 import type { PaymentEditing } from "@/lib/paymentEdit";
 import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
+import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
 import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
 import type { TransactionDraftDetail } from "@/lib/api";
@@ -89,6 +90,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
               <option value={ADD_NEW}>+ Add new</option>
               <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${a.currency && a.currency !== currency ? ` (${a.currency})` : ""}`} />
             </select>
+            <AccountBalanceHint accounts={accounts} selectId="refund_account" amountName="amount" currency={currency} direction={out ? "out" : "in"} />
           </div>
           {cross && (
             <div>

@@ -50,7 +50,7 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 | --- | --- |
 | **Paid to** | The supplier you paid. Required. |
 | **Receipt number** | The number on their receipt, so you can find it again. |
-| **Paid from** | The bank, cash or mobile money account the money came from. Required. |
+| **Paid from** | The bank, cash or mobile money account the money came from. Required. Under the list you see its balance and what it will be after this payment, for example **Balance ETB 1,250,000.00 · after this payment ETB 950,000.00**; the line turns red when a bank, wallet or cash account would go below zero. Only roles that may see the books or the bank see balances. |
 | **Payment method** | How you paid. |
 | **Expense no.** | Filled with the next number in the sequence. You type your own only if your company numbers expenses by hand ([Forms and numbering](guide:settings/forms-and-numbering)). |
 | **Payment date** | When you paid. Today or earlier. |

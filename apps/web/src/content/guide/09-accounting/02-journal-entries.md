@@ -79,7 +79,8 @@ You need to be an accountant, owner or admin.
    you can type the rate you were given.
 5. The form opens with eight lines. On each line you use, choose the **Account** and type the amount in **Debit** or
    **Credit** (one or the other, never both). When you choose an account on an empty line, the amount still needed to
-   balance is filled in for you.
+   balance is filled in for you. The account's balance shows small under it, and in the account list each account
+   has its balance on the right (for roles that may see the books).
 6. Add a **Description** if the line needs its own words, and a **Name** (a customer or supplier) if it is about one.
 7. If your company uses classes, projects or locations, choose them on the lines that need them.
 8. Typing on the last line opens another. **Add lines** adds four more; **Clear all lines** starts the lines again.

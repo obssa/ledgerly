@@ -1,3 +1,4 @@
+import { balanceNote } from "@/lib/accountBalance";
 import { accountChoices, treeLabel, type NamedAccount } from "@/lib/accountTree";
 
 /**
@@ -5,7 +6,8 @@ import { accountChoices, treeLabel, type NamedAccount } from "@/lib/accountTree"
  * level. A main account the list does not offer (another kind, archived, the account being moved from) still shows
  * above its sub-accounts, greyed and not choosable; so does one the list refuses, with the reason on hover. Its value
  * is its id, never "", which the search box would keep on top as the empty choice. data-parent and data-depth let the
- * search box keep a match's main accounts above it.
+ * search box keep a match's main accounts above it. data-note carries the account's balance (step 9), shown on the right
+ * of the row in the search box, for a role that may see balances.
  */
 export function AccountOptions<T extends NamedAccount>({ accounts, all, label, refused }: {
   accounts: T[];
@@ -21,7 +23,8 @@ export function AccountOptions<T extends NamedAccount>({ accounts, all, label, r
       {accountChoices(accounts, all).map((a) => {
         const why = a.heading ? undefined : refused?.[a.id];
         return (
-          <option key={a.id} value={a.id} disabled={a.heading || Boolean(why) || undefined} title={why} data-depth={a.depth} data-parent={a.parent_id || undefined}>
+          <option key={a.id} value={a.id} disabled={a.heading || Boolean(why) || undefined} title={why} data-depth={a.depth} data-parent={a.parent_id || undefined}
+            data-note={a.heading ? undefined : balanceNote(a)}>
             {a.heading || !label ? treeLabel(a) : label(a)}
           </option>
         );

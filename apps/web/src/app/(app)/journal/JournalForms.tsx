@@ -21,6 +21,7 @@ import type { FormState } from "@/lib/forms";
 import { balancingAmount, blankLine, controlSide, emptyLine, FREQUENCIES, journalAccounts, journalTotals, namesFor, openItemNote, type JournalLineInput, type JournalName } from "@/lib/journal";
 import type { AccountOption } from "@/lib/options";
 import { entryLabel } from "@/lib/journal";
+import { LineBalance } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { NamedAccount } from "@/lib/accountTree";
 import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reviewEntry, saveRecurring } from "./actions";
@@ -116,6 +117,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                     {canAddAccount && <option value={ADD_NEW}>+ Add new</option>}
                     <AccountOptions accounts={list} all={all} />
                   </select>
+                  <LineBalance account={list.find((a) => a.id === l.account_id)} />
                 </td>
                 <td data-label="Debit">
                   <label className="sr-only" htmlFor={`debit-${i}`}>Debit, line {i + 1}</label>
