@@ -83,7 +83,7 @@ final class TrialBalanceTest extends TestCase
 
     public function test_a_period_gives_the_balance_brought_forward_the_debits_the_credits_and_the_balance_at_the_end(): void
     {
-        $store = $this->postJson('/api/v1/accounts', ['code' => '6980', 'name' => 'Storage', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
+        $store = $this->postJson('/api/v1/accounts', ['code' => '6975', 'name' => 'Storage', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
         $journal = fn (string $date, string $debit, string $credit, string $amount) => $this->postJson('/api/v1/journal-entries', ['date' => $date, 'memo' => 'Storage',
             'lines' => [['account_id' => $debit, 'debit' => $amount], ['account_id' => $credit, 'credit' => $amount]]], $this->h)->assertCreated()->json('id');
         $journal('2026-10-10', $store, $this->c['bank'], '100');   // before the period
