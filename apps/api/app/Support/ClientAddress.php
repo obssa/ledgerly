@@ -37,7 +37,8 @@ final class ClientAddress
         return mb_substr($forwarded !== '' ? $forwarded : (string) $request->userAgent(), 0, 500);
     }
 
-    private static function fromWebServer(Request $request): bool
+    /** The request carries the web server's key (WEB_SERVER_KEY): it was made by Evenbooks' own web server. */
+    public static function fromWebServer(Request $request): bool
     {
         $key = (string) config('security.web_server_key');
         $given = (string) $request->header('X-Ledgerly-Web-Key');

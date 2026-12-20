@@ -9,6 +9,8 @@ use App\Http\Middleware\Idempotency;
 use App\Http\Middleware\ReleaseHeader;
 use App\Http\Middleware\RunInTenantTransaction;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\ServerTiming;
+use App\Http\Middleware\ThrottleApiRequests;
 use App\Support\ErrorReference;
 use App\Support\IllegalTransition;
 use Illuminate\Foundation\Application;
@@ -45,9 +47,11 @@ return Application::configure(basePath: dirname(__DIR__))
         if ($proxies = array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))) {
             $middleware->trustProxies(at: $proxies);
         }
-        $middleware->throttleApi('api'); // named limiters: AppServiceProvider::boot
+        // The general limit (named limiters: AppServiceProvider::boot), counted outside the database: ThrottleApiRequests.
+        $middleware->api(prepend: [ThrottleApiRequests::class . ':api']);
         $middleware->append(SecurityHeaders::class);
-        $middleware->append(ReleaseHeader::class);   // /up names the release that answered (smoke.sh)
+        $middleware->append(ReleaseHeader::class);   // every answer names the release that gave it (smoke.sh)
+        $middleware->prepend(ServerTiming::class);   // first in, last out: times the whole request
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Every API error is JSON (401, 403, 422 ...), whatever Accept header the client sent: no redirects.
