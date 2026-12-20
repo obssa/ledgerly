@@ -79,7 +79,7 @@ final class PaymentReceiptPdf
             $applied = bcadd($applied, $onItems, 2);
             $rows .= '<tr><td class="muted">' . ($paid->count() + 1) . '</td><td colspan="3">Amounts owed by journal entry</td><td class="n">' . $money($onItems) . '</td></tr>';
         }
-        $table = $rows === '' ? '<p class="muted">Not applied to an invoice: it is the customer\'s credit.</p>'
+        $table = $rows === '' ? '<p class="muted">' . $e("Not applied to an invoice: it is the customer's credit.") . '</p>'
             : '<table><thead><tr><th>#</th><th>Paid for</th><th>Dated</th><th class="n">Total</th><th class="n">Paid now</th></tr></thead><tbody>' . $rows . '</tbody></table>';
 
         // 4. The amounts.
