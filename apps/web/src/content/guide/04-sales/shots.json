@@ -9,7 +9,7 @@
   { "name": "sales-order-detail", "path": "/sales-orders", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "waitFor": "main section[aria-label='Summary']" }] },
   { "name": "sales-back-orders", "path": "/sales-orders/back-orders" },
   { "name": "sales-delivery-notes-list", "path": "/delivery-notes" },
-  { "name": "sales-delivery-note-detail", "path": "/delivery-notes", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "waitFor": "main section[aria-label='Summary']" }] },
+  { "name": "sales-delivery-note-detail", "path": "/delivery-notes", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "waitFor": "main section[aria-label^='More about this']" }] },
   { "name": "sales-delivered-not-invoiced", "path": "/delivery-notes/uninvoiced" },
   { "name": "sales-invoices-list", "path": "/invoices" },
   { "name": "sales-invoice-new", "path": "/invoices/new" },
