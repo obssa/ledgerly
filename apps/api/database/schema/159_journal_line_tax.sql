@@ -1,4 +1,4 @@
--- Evenbooks core schema, part 158: a tax code on a manual journal's line (step 12).
+-- Evenbooks core schema, part 159: a tax code on a manual journal's line (step 12).
 --
 -- A journal line may name a tax rate. The line it is typed on is the amount before tax (its "taxable" amount); the
 -- journal then carries one more line, written with it, for the tax itself on the rate's tax account (VAT payable for a

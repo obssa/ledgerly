@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  * Tax returns (Module 7), built from the ledger. What is filed is what the tax accounts moved in the period (settlement
  * entries left out); the documents behind it are shown rate by rate and one by one, so every figure drills down, and
  * any movement no current document explains (a manual journal, a void, an edit) is listed on its own. A manual journal
- * whose lines carry a tax code (158) is counted with the documents, rate by rate, as a journal.
+ * whose lines carry a tax code (159) is counted with the documents, rate by rate, as a journal.
  *
  *   VAT          output: VAT payable (sales); input: VAT receivable (purchases); net = output - input.
  *   Withholding  what was withheld from suppliers' payments (withholding payable), to pay the authority. Tax customers
@@ -296,7 +296,7 @@ final class TaxReturns
     }
 
     /**
-     * The lines of manual journals in the period that carry a tax code (158), in the entries that stand (an edited
+     * The lines of manual journals in the period that carry a tax code (159), in the entries that stand (an edited
      * journal and the entry that cancels it are left out; a reversal names the same rates, so a reversed journal comes
      * to nothing). Amounts in the company's currency.
      */

@@ -10,7 +10,7 @@ use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
 
 /**
- * Step 12: a tax code on a journal line (158) and the journal import rebuilt.
+ * Step 12: a tax code on a journal line (159) and the journal import rebuilt.
  *
  * A line with a tax code is the amount before tax; the journal gets the tax line right after it, on VAT payable for a
  * sale and on VAT receivable for a purchase by a VAT-registered company, and the VAT return counts the journal by rate,

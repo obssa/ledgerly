@@ -554,7 +554,7 @@ final class JournalController extends Controller
                 'description' => $l->description, 'debit' => (string) $l->debit, 'credit' => (string) $l->credit, 'amount_txn' => (string) $l->amount_txn,
                 'contact_id' => $l->contact_id, 'contact' => $l->contact, 'location_id' => $l->location_id, 'location' => $l->location,
                 'class_id' => $l->class_id, 'class' => $l->class, 'project_id' => $l->project_id, 'project' => $l->project,
-                // 158: the line's tax code; tax_line marks the line that is that tax (left out when the journal is edited:
+                // 159: the line's tax code; tax_line marks the line that is that tax (left out when the journal is edited:
                 // it is worked out again from the line before it).
                 'tax_rate_id' => $l->tax_rate_id, 'tax' => $l->tax, 'tax_name' => $l->tax_name, 'tax_line' => (bool) $l->tax_line,
                 'control' => JournalItems::CONTROL[$l->system_key] ?? null, 'open_item' => $item($l),

@@ -28,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  * is its amount at the rate, rounded to cents, and a cent left over by rounding goes on the largest line of the lighter
  * side, so the books balance too. Its accounts are in the company's currency or the journal's.
  *
- * A line may name a tax rate (158): its amount is then the amount before tax, and the journal gets one more line for the
+ * A line may name a tax rate (159): its amount is then the amount before tax, and the journal gets one more line for the
  * tax, right after it, on the rate's tax account (taxAccount()). The tax counts in the balance like any line, so a
  * journal of 100 to sales at 15% balances with 115 to the bank.
  */
@@ -65,7 +65,7 @@ final class ManualJournal
             'lines.*.location_id' => ['nullable', 'uuid'],
             'lines.*.class_id' => ['nullable', 'uuid'],
             'lines.*.project_id' => ['nullable', 'uuid'],
-            // 158: the tax rate of the line's amount before tax; the tax line is added from it.
+            // 159: the tax rate of the line's amount before tax; the tax line is added from it.
             'lines.*.tax_rate_id' => ['nullable', 'uuid'],
         ];
     }
@@ -197,7 +197,7 @@ final class ManualJournal
     }
 
     /**
-     * The lines with each tax line added right after the line whose tax it is (158), and their dimensions and due dates
+     * The lines with each tax line added right after the line whose tax it is (159), and their dimensions and due dates
      * moved along. The tax is the line's amount at the rate, rounded to cents, on the same side; it takes the line's
      * name and dimensions. A rate of zero adds no line: the line still names it, so the return counts the amount.
      *

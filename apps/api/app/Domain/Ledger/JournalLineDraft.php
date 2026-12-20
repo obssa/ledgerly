@@ -11,7 +11,7 @@ use InvalidArgumentException;
  * $debit / $credit are in the company's BASE currency; $amountTxn is the signed amount in the entry's
  * transaction currency (+ debit, - credit), kept for foreign-currency reporting.
  * $dueDate: only for a manual journal's line on accounts receivable or payable, the day its open item falls due (140).
- * $taxRateId: the tax rate a manual journal's line names (158); $taxLine marks the line that is that rate's tax.
+ * $taxRateId: the tax rate a manual journal's line names (159); $taxLine marks the line that is that rate's tax.
  */
 final readonly class JournalLineDraft
 {
@@ -63,7 +63,7 @@ final readonly class JournalLineDraft
         return new self($this->accountId, $this->debit, $this->credit, $this->amountTxn, $this->description, $this->contactId, $this->dimensions, $dueDate, $this->taxRateId, $this->taxLine);
     }
 
-    /** The same line naming a tax rate (158): the amount before tax, or, with $taxLine, the tax itself. */
+    /** The same line naming a tax rate (159): the amount before tax, or, with $taxLine, the tax itself. */
     public function withTaxRate(?string $taxRateId, bool $taxLine = false): self
     {
         return new self($this->accountId, $this->debit, $this->credit, $this->amountTxn, $this->description, $this->contactId, $this->dimensions, $this->dueDate,

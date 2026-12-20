@@ -10947,7 +10947,7 @@ BEGIN
 END $$;
 ROLLBACK;
 
--- T200: a journal line's tax code (158). A line names a rate of its own company or one of the country's, never another
+-- T200: a journal line's tax code (159). A line names a rate of its own company or one of the country's, never another
 -- company's and never a withholding rate; the line that is the tax names its rate; the rate is never changed after.
 -- One transaction, rolled back. Company A as f1.
 BEGIN;

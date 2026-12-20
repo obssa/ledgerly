@@ -686,7 +686,7 @@ final class PostingService
             $txn = Money::of($line->amount_txn, $entry->currency)->negated();
             $dimensions = array_filter(['location_id' => $line->location_id, 'class_id' => $line->class_id, 'project_id' => $line->project_id]);
 
-            // 158: a reversal names the same tax rates, so the VAT return counts the journal and its reversal to nothing.
+            // 159: a reversal names the same tax rates, so the VAT return counts the journal and its reversal to nothing.
             $reversal->add(($debit->isZero()
                 ? JournalLineDraft::debit($line->account_id, Money::of($line->credit, $baseCurrency), $txn, $line->description, $line->contact_id, $dimensions)
                 : JournalLineDraft::credit($line->account_id, $debit, $txn->negated(), $line->description, $line->contact_id, $dimensions))
