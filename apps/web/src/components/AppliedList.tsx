@@ -15,25 +15,33 @@ import { formatMoney } from "@/lib/format";
  * 141: the settlements standing on a record (a bill, an invoice, a payment, a credit, a journal's open item), each
  * with an Un-apply button. Un-applying takes back that one settlement and nothing else: what it settled owes again,
  * the credit is available again, and both records stay as they are.
+ *
+ * `tab`: in a document's panel (components/document/DocumentRail), under a tab that already names it. It is then
+ * always drawn, with `empty` said when nothing is applied, so "Un-applied." still has a place after the last one goes.
  */
-export function AppliedList({ applications, canUnapply, bare = false }: {
+export function AppliedList({ applications, canUnapply, bare = false, tab = false, empty = "Nothing is applied yet." }: {
   applications: Application[];
   /** This member may apply and un-apply on this side. */
   canUnapply: boolean;
   /** Inside another card: no frame of its own. */
   bare?: boolean;
+  /** Inside a tab named Applied: no frame and no heading, and never left out. */
+  tab?: boolean;
+  /** What a tab says when nothing is applied. */
+  empty?: string;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [state, action, pending] = useActionState(unapplySettlement, undefined);
   const today = todayIn();
-  if (applications.length === 0 && !state?.notice) return null;
+  if (!tab && applications.length === 0 && !state?.notice) return null;
 
   const body = (
     <>
-      <h2 className={bare ? "mb-2 mt-5 text-[15px] font-bold" : "text-[17px] font-bold"}>Applied</h2>
-      {state?.error && <p role="alert" className="mt-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
-      {state?.notice && <p role="status" className="mt-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
-      <ul className="mt-1.5 text-sm">
+      {!tab && <h2 className={bare ? "mb-2 mt-5 text-[15px] font-bold" : "text-[17px] font-bold"}>Applied</h2>}
+      {state?.error && <p role="alert" className={`${tab ? "mb-2" : "mt-2"} rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad`}>{state.error}</p>}
+      {state?.notice && <p role="status" className={`${tab ? "mb-2" : "mt-2"} rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good`}>{state.notice}</p>}
+      {tab && applications.length === 0 && <p className="text-sm text-muted">{empty}</p>}
+      <ul className={tab ? "text-sm [&>li:first-child]:border-t-0 [&>li:first-child]:pt-0" : "mt-1.5 text-sm"}>
         {applications.map((a) => {
           const href = otherHref(a.other);
           const name = otherLabel(a.other);
@@ -74,5 +82,6 @@ export function AppliedList({ applications, canUnapply, bare = false }: {
     </>
   );
   // Named, so a page can point to it ("un-apply it first": a credit note that cannot be edited while applied).
+  if (tab) return <section aria-label="Applied" id="applied">{body}</section>;
   return bare ? body : <Card label="Applied" id="applied" className="scroll-mt-24">{body}</Card>;
 }

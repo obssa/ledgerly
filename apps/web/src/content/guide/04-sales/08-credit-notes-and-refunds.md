@@ -28,7 +28,7 @@ the money.
 ## Issue a credit note
 
 1. Open the posted invoice from **Sales › Invoices**.
-2. In the **Fix a mistake** card, click **Issue a credit note**.
+2. Click **More**, then **Issue a credit note**.
 3. Check the **Date** (the invoice's date or later).
 4. In **Reason (printed on the credit note)**, say why, for example "Two bags returned, damaged in transit". Required.
 5. The **Lines credited** start as a copy of the invoice's lines. Keep the lines being credited and change their
@@ -65,7 +65,8 @@ already paid (or the credit is bigger than what was owed), the rest stays on the
 
 ### Apply it to another invoice
 
-1. Open the credit note from **Sales › Credit notes**. The panel shows **Credit left**.
+1. Open the credit note from **Sales › Credit notes** and click **Apply credit**, at the top of the page. The pop-up
+   shows the **Credit left**.
 2. Choose the **Invoice** (open invoices of the same customer, in the same currency).
 3. Check the **Amount** and click **Apply credit**.
 
@@ -82,8 +83,8 @@ oldest first, or over an amount the customer owes by journal. See
 
 A credit note taken off an invoice can be put back, while both stay posted.
 
-1. Open the credit note or the invoice. Its **Applied** list shows each settlement: what it is with, the date and the
-   amount.
+1. Open the credit note or the invoice and click the **Applied** tab in the panel beside it. It lists each
+   settlement: what it is with, the date and the amount.
 2. Click **Un-apply** beside the one to undo, check **Date un-applied**, and click **Un-apply**.
 
 The invoice owes that amount again and the credit note has it as **Remaining credit** again. Neither document changes
@@ -93,14 +94,14 @@ for the rules on dates and closed books.
 
 ## Fix a mistake on a credit note
 
-A posted credit note with a wrong quantity, price, date or reason is edited in place, like an invoice. The **Fix a
-mistake** card on the credit note shows whether it can be edited now.
+A posted credit note with a wrong quantity, price, date or reason is edited in place, like an invoice. On the credit
+note, click **More**, then **Fix a mistake**: the pop-up shows whether it can be edited now.
 
 1. Open the credit note from **Sales › Credit notes**.
-2. If its credit is applied, un-apply it first: in the **Applied** list, click **Un-apply** beside each one (see
+2. If its credit is applied, un-apply it first: on the **Applied** tab, click **Un-apply** beside each one (see
    [Undo an application](guide:sales/credit-notes-and-refunds#undo-an-application)). Approving a credit note applies
    it to its own invoice, so most credit notes need this step.
-3. Click **Edit**, at the top of the page or in the **Fix a mistake** card.
+3. Click **Edit**, at the top of the page.
 4. In **What changed and why**, say what you are correcting, for example "Three bags came back, not two". Required.
 5. Change the **Date**, the **Reason (printed on the credit note)** or the **Lines credited**.
 6. Click **Save changes**. The credit note opens again with **Changes saved**.
@@ -108,7 +109,7 @@ mistake** card on the credit note shows whether it can be edited now.
    [Apply it to another invoice](guide:sales/credit-notes-and-refunds#apply-it-to-another-invoice).
 
 The credit note and its entry keep their numbers and show the new figures. An edit is not a reversal: the ledger, the
-customer's statement and the reports show the credit note once, as it stands. The **History** keeps the version before
+customer's statement and the reports show the credit note once, as it stands. **Activity** keeps the version before
 with your name, the time and the reason.
 
 Some things an edit never changes:
@@ -119,7 +120,7 @@ Some things an edit never changes:
 - The credit notes of one invoice still cannot add up to more than the invoice.
 
 A credit note cannot be edited while its credit is applied or has been paid back (un-apply it, or reverse the refund,
-first), or once it is registered with the tax authority. The card then says why.
+first), or once it is registered with the tax authority. The **Fix a mistake** pop-up then says why.
 
 When the credit note is dated in a closed period, clicking **Edit** opens a box, **This period is closed**, before
 anything changes. An owner or admin clicks **Yes, edit it** to go on or **Cancel** to leave it; everyone else sees
@@ -129,7 +130,8 @@ anything changes. An owner or admin clicks **Yes, edit it** to go on or **Cancel
 
 When the customer wants their money back rather than a credit:
 
-1. Open the credit note (or, for an overpayment, the payment). Find the panel **Pay the credit back**.
+1. Open the credit note and click **More**, then **Pay the credit back**. For an overpayment, open the payment and
+   find the panel **Pay the credit back**.
 2. Check the **Amount**: at most what is left.
 3. Choose the account it is **Paid from**, the **Payment method** and the **Date**.
 4. Add a **Cheque number (cheques only)** or a **Reference**.
@@ -144,7 +146,7 @@ If the refund is not ready yet, click **Save draft** instead of **Record refund*
 posted, and a draft can be half done: it is checked when it is posted, not when it is saved.
 
 Drafts are on the **Drafts** tab of **Sales › Refunds**, customer and supplier refunds together. **Open** brings back
-the credit note, supplier credit or payment with the refund panel filled in. Each draft has three buttons:
+the credit note, supplier credit or payment with the refund form filled in. Each draft has three buttons:
 
 - **Open** fills the form in with what was saved. Change it and click **Save draft** again, or click **Record refund** to
   post it. Once posted, the draft is gone.

@@ -3,7 +3,8 @@
 import { ActionForm } from "@/components/ActionForm";
 import Link from "@/components/Link";
 import { useActionState } from "react";
-import { importSummary, type ImportKind } from "@/lib/imports";
+import { FilePicker } from "@/components/document/FilePicker";
+import { importFileProblem, importSummary, type ImportKind } from "@/lib/imports";
 import { runImport } from "./actions";
 
 /** An Excel or CSV file (or pasted lines): Check runs every row and keeps nothing; Import adds them all, or none. */
@@ -52,7 +53,8 @@ export function ImportForm({ kind, example }: { kind: ImportKind; example: strin
       )}
       <div>
         <label className="field-label" htmlFor="file">Excel or CSV file</label>
-        <input className="field" id="file" name="file" type="file" accept=".xlsx,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+        <FilePicker id="file" name="file" problemOf={importFileProblem} accept=".xlsx,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          hint="An Excel workbook (.xlsx) of up to 5 MB, or a CSV file of up to 900 KB." />
       </div>
       <div>
         <label className="field-label" htmlFor="csv">Or paste the lines (the first line names the columns)</label>

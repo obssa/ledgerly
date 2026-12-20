@@ -1,5 +1,6 @@
 import "server-only";
 import { inflateRawSync } from "node:zlib";
+import { MAX_WORKBOOK_BYTES } from "./statements";
 
 /*
  * Module 6: the first sheet of an Excel workbook (.xlsx) as rows of text, so a spreadsheet can be imported as it is
@@ -10,7 +11,7 @@ import { inflateRawSync } from "node:zlib";
  * Date cells (by their number format) come out as YYYY-MM-DD; other numbers as Excel shows them (cellNumber).
  */
 
-const MAX_FILE = 5 * 1024 * 1024;
+const MAX_FILE = MAX_WORKBOOK_BYTES;
 const MAX_PART = 20 * 1024 * 1024;
 const MAX_ENTRIES = 2000;
 const MAX_ROWS = 5000;

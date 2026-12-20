@@ -1,4 +1,5 @@
 import SAMPLES from "./import-samples.json";
+import { textFileProblem } from "./statements";
 
 /** Module 1: what can be brought in from a spreadsheet (Excel or CSV), and what each needs. Columns and samples: import-samples.json. */
 export const IMPORT_KINDS = {
@@ -83,8 +84,12 @@ export function importKind(v: unknown): ImportKind {
 export const IMPORT_WORDS = {
   missing: "Choose a CSV file or an Excel workbook (.xlsx), or paste the rows with their heading line.",
   fileTooLarge: "The CSV file is larger than 900 KB: save it as an Excel workbook (up to 5 MB), or split it into smaller files.",
+  workbookTooLarge: "The workbook is larger than 5 MB: split it into smaller files.",
   pastedTooLarge: "The pasted rows are larger than 900 KB: paste fewer rows at a time, or choose the file instead.",
 };
+
+/** Why a file chosen for an import will not be read, said before it is sent; null when it may go. */
+export const importFileProblem = (file: { name: string; type: string; size: number }) => textFileProblem(file, IMPORT_WORDS);
 
 export interface ImportResult {
   kind: ImportKind;

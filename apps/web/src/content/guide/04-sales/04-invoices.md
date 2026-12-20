@@ -78,7 +78,7 @@ still saved, and its page says so. Click **Approve and post** there to see the r
 | **Class**, **Location**, custom fields | Shown when your company tracks them. See [Tracking](guide:settings/tracking). |
 | **Message on invoice** | Printed on the invoice. |
 | **Message on statement** | What the customer's statement says for this invoice. |
-| **Tags**, **Attachments** | Tags for your own analysis; files (PDF, PNG, JPEG or WebP, up to 10 MB each) sent once the invoice is saved. |
+| **Tags**, **Attachments** | Tags for your own analysis; files (PDF, PNG, JPEG or WebP, up to 10 MB each) sent once the invoice is saved. See [Attach files](guide:sales/invoices#attach-files). |
 
 The link **Customize this form** at the top opens [Forms and numbering](guide:settings/forms-and-numbering), where you
 choose which of these fields the form shows.
@@ -107,16 +107,19 @@ sales, from the day your company is registered for VAT. A credit note takes the 
 ## Approve and post an invoice
 
 1. Open the draft from **Sales › Invoices**.
-2. Click **Approve and post**.
+2. Click **Approve and post**, at the top of the page.
 
-![A draft invoice with the Approve and post button and the Fix a mistake card](shot:sales-invoice-draft)
+![A draft invoice with the Approve and post button at the top of the page](shot:sales-invoice-draft)
+
+A green message at the top of the page says the invoice is posted. If it cannot be posted, a red message says why and
+stays until you close it.
 
 If your role can write invoices but not post them, you see **Send for approval** instead. The invoice becomes
 **Awaiting approval** until an approver (or an owner, admin or accountant) opens it and clicks **Approve and post**.
 
-To send it back instead, the approver types why under **Reject: reason** (at least three characters) and clicks
-**Reject**. The invoice returns to **Draft**, unposted, and the reason is kept in its **History**. Whoever wrote it can
-then change it and send it for approval again.
+To send it back instead, the approver clicks **Reject**, types the **Reason** (at least three characters) and clicks
+**Reject** again. The invoice returns to **Draft**, unposted, and the reason is kept under **Activity**. Whoever wrote
+it can then change it and send it for approval again.
 
 Your company may also set an approval limit under **Approval**, **Invoices above** in
 [Accounting settings](guide:settings/accounting-settings). An invoice above that amount cannot be approved by the
@@ -125,17 +128,54 @@ person who created it: someone else must approve it.
 When the invoice would take the customer over their credit limit, a yellow message says so. It is a warning only: the
 invoice still posts.
 
+## The invoice page
+
+Everything you can do with an invoice is in the bar at the top of its page. The bar stays in sight while you scroll.
+
+- **The main button** is the next step: **Approve and post** on a draft, **Receive payment** on an invoice that is
+  owed.
+- **Edit** opens the invoice to change it (**Edit draft** on a draft).
+- **Send** has **Email** and **WhatsApp**.
+- **Print** has **Print**, **Download PDF** and **Delivery note**.
+- **More** has everything else: **Change number**, **Fix a mistake**, **Issue a credit note**, **Make recurring**,
+  **Send to more customers**, **Reminders**, **Retention**, **Interest**, **Write off** and, last and in red, **Void**.
+
+A menu lists only what can be done with the invoice as it is: a draft has no **Send** or **Print** yet, and **Void** is
+missing on an invoice that cannot be voided.
+
+Most of these open a pop-up over the page. Fill it in and click its button. To leave everything as it was, click
+**Cancel** or the cross at its corner, or press <kbd>Esc</kbd>. After a save the pop-up closes and a green message at
+the top of the page says what was done. If the save is refused, the pop-up stays open and says why.
+
+Beside the invoice, a panel shows what is owed and what belongs to the invoice:
+
+- **The summary**, at the top: the **Balance due** in large figures with the due date, then the **Total** and what
+  came off it (**Paid**, and **Retention held** or **Written off** when there is any).
+- **Activity**: who did what and when, with the version before each edit. **In the audit log** opens the full record.
+- **Files**: the files kept with the invoice, with how many there are. See
+  [Attach files](guide:sales/invoices#attach-files).
+- **Tags**: the invoice's tags.
+- **Applied**: the payments and credits that settle the invoice. **Un-apply** beside one takes that settlement back.
+- **E-invoice**: the registration with the tax authority, where there is one.
+
+The panel stays beside the invoice while you scroll, and a long list scrolls inside its own tab. **Transaction
+journal**, under the invoice, shows the entry it posted.
+
+![A posted invoice: the bar with its buttons, the invoice, and the panel beside it](shot:sales-invoice-detail)
+
+On a phone, the buttons are in a bar at the foot of the screen: the main button, and an **Actions** menu that holds
+**Edit** and everything in **Send**, **Print** and **More**. The panel comes under the invoice.
+
 ## Send an invoice
 
-Open a posted invoice. The panels on the right let you send it.
-
-![A posted invoice with its lines, totals, and the send, payment and history panels](shot:sales-invoice-detail)
+Only a posted invoice can be sent.
 
 ### By email
 
-1. Under **Send to the customer**, check the address in **To**.
-2. Type a **Message**.
-3. Click **Email the invoice**.
+1. Open the invoice. Click **Send**, then **Email**.
+2. Check the address in **To**.
+3. Type a **Message**.
+4. Click **Email the invoice**.
 
 **To** starts with the invoice's own **Customer email** when it has one, else the customer's email. You can type
 another address, or several separated by commas; it is used for this email only. When the address is not the one saved
@@ -147,43 +187,49 @@ emailed once every few minutes at most. A payment reminder goes to the same addr
 
 ### By WhatsApp
 
-1. Under **Send by WhatsApp**, click **Write the WhatsApp message**.
-2. Click **Open WhatsApp** (or copy the link from **Or copy the link**).
-3. Press send in WhatsApp.
+1. Open the invoice. Click **Send**, then **WhatsApp**.
+2. Click **Write the WhatsApp message**.
+3. Click **Open WhatsApp** (or copy the link from **Or copy the link**).
+4. Press send in WhatsApp.
 
 The message has a link where the customer sees the invoice, what is still due, and its PDF. The link works until the
 date shown.
 
 ### PDF and print
 
-At the top of the page, **Download PDF** saves the invoice as a file, and **Print or save as PDF** opens your browser's
-print dialog. Both carry the same title: **Tax invoice** for a VAT-registered company, otherwise **Invoice**. Only a
-posted invoice has a PDF.
+Click **Print** at the top of the page. **Download PDF** saves the invoice as a file, and **Print** opens your
+browser's print dialog. Both carry the same title: **Tax invoice** for a VAT-registered company, otherwise **Invoice**.
+Only a posted invoice has a PDF.
 
 ### Delivery note
 
-**Print delivery note**, at the top of a posted invoice, opens a delivery note for its goods as a PDF in a new tab: the
-products with their quantities and units, where they go, and boxes for **Delivered by** and **Received by** to sign. It
+On a posted invoice, click **Print**, then **Delivery note**. It opens a delivery note for the goods as a PDF in a new
+tab: the products with their quantities and units, where they go, and boxes for **Delivered by** and **Received by** to
+sign. It
 shows no price, amount, tax or total, and it posts nothing: the invoice already took the goods out of stock. See
 [Print a delivery note](guide:sales/sales-orders-and-delivery-notes#print-a-delivery-note).
 
 ## Fix a mistake
 
-The **Fix a mistake** card on every invoice shows the ways to put it right for the state it is in.
+Click **More**, then **Fix a mistake**. The pop-up shows the ways to put the invoice right for the state it is in, each
+with its button.
 
 - **A draft**: click **Edit draft**, change anything and save.
 - **A posted invoice with nothing paid**: click **Edit**. A card **Editing a posted invoice** asks for a **Reason for
   the change**. Change what is wrong and click **Save changes**. The invoice and its entry keep their numbers and show
   the new figures. An edit is not a reversal: the ledger, the customer's statement and the reports show the invoice
-  once, as it stands. The **History** keeps the version before with your name, the time and the reason.
+  once, as it stands. **Activity** keeps the version before with your name, the time and the reason.
 - **Part of it was wrong, or it is paid**: click **Issue a credit note**. See
   [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
-- **It should never have existed**: under **Void: reason**, type why (at least three characters) and click **Void
+- **It should never have existed**: click **Void**, type the **Reason** (at least three characters) and click **Void
   invoice**. This works on a draft too: nothing was posted, so nothing is reversed, and its number stays used. An
   invoice awaiting approval is rejected back to draft first.
 
+**Edit**, **Issue a credit note** and **Void** are also at the top of the page: **Edit** beside the main button, the
+other two in **More**.
+
 An invoice cannot be edited or voided in place when it has a payment, is matched to a delivery note, holds retention,
-has a bad debt written off, or is registered with the tax authority. The card then says why and what to do instead.
+has a bad debt written off, or is registered with the tax authority. The pop-up then says why and what to do instead.
 
 When the invoice is dated in a closed period, or its entry is reconciled or matched to a bank statement line, Evenbooks
 asks first. Clicking **Edit** or **Void invoice** opens a box that says what the change touches (**This period is
@@ -198,23 +244,40 @@ since you opened the invoice, the same box opens when you save, and **Cancel** k
 
 ## More on the invoice page
 
-- **Receive payment** opens the payment form for this customer. See [Payments received](guide:sales/payments-received).
-- **Change number** gives the invoice another number, with a reason kept in its history.
-- **Payment reminders** lists reminders sent and lets you send one now. See
-  [Statements and reminders](guide:sales/statements-and-reminders).
-- **Repeat this invoice** sets it up as a recurring invoice. See [Recurring invoices](guide:sales/recurring-invoices).
+**Receive payment**, the main button of an invoice that is owed, opens the payment form for this customer. See
+[Payments received](guide:sales/payments-received).
+
+The rest is in the **More** menu:
+
+- **Change number** gives the invoice another number, with a reason kept under **Activity**.
+- **Make recurring** sets it up as a recurring invoice. See [Recurring invoices](guide:sales/recurring-invoices).
 - **Send to more customers** makes a copy of this invoice for each customer you tick, dated the same day and due by
   their own terms. Tick **Post them now** to post them, or leave them as drafts. All are made, or none.
+- **Reminders** lists the payment reminders sent and lets you send one now. See
+  [Statements and reminders](guide:sales/statements-and-reminders).
 - **Retention** records part of the invoice a customer holds back until work is complete (invoices in your company's
-  currency only): **Hold** moves
-  it from Accounts receivable to retention receivable; **Release** makes it owed again.
-- **Interest on late payment** appears on an overdue invoice when your company has set a rate. **Charge interest**
-  makes a draft invoice for the interest, with no tax.
-- **Bad debt**: when the customer will never pay, enter the **Amount**, **Date** and **Reason** and click **Write
-  off**. If they pay after all, reverse it.
-- **History**, **Attachments** and **Tags** show who did what, the files kept with the invoice, and its tags. **In the
-  audit log** opens its full record.
-- **Transaction journal** at the bottom shows the entry the invoice posted.
+  currency only): **Hold** moves it from Accounts receivable to retention receivable; **Release** makes it owed again.
+  The summary beside the invoice shows it as **Retention held**.
+- **Interest** is offered on an overdue invoice when your company has set a rate. **Charge interest** makes a draft
+  invoice for the interest, with no tax.
+- **Write off**: when the customer will never pay, enter the **Amount**, **Date** and **Reason** and click **Write
+  off**. If they pay after all, reverse it in the same pop-up.
+
+## Attach files
+
+Keep the customer's order, a signed delivery note or any other paper with the invoice: PDF, PNG, JPEG or WebP files of
+up to 10 MB each, and up to 20 files on one invoice.
+
+1. Open the invoice and click the **Files** tab in the panel beside it.
+2. Drop the files on the dashed frame, or click **Choose files** and pick one or several.
+
+Each file is sent at once and joins the list, with a bar that fills while it goes. A file that cannot be kept (too
+large, or not one of the kinds above) is shown in red with the reason, and the others still go. Click a file's name to
+open it. Click the cross beside it to remove it.
+
+You can also attach files while you write the invoice. Under **Attachments** on the form, choose or drop the files
+before you save: they are listed with their size, and sent once the invoice is saved. On a draft, and when you edit a
+posted invoice, the form shows the files already kept, and each file you add is kept at once.
 
 ## What happens in your books
 

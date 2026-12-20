@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_WORDS, importKind, importSummary, type ImportResult } from "./imports";
-import { MAX_STATEMENT_BYTES, textFrom } from "./statements";
+import { IMPORT_WORDS, importFileProblem, importKind, importSummary, type ImportResult } from "./imports";
+import { MAX_STATEMENT_BYTES, MAX_WORKBOOK_BYTES, textFrom } from "./statements";
 
 const result = (over: Partial<ImportResult>): ImportResult => ({ kind: "customers", checked: true, rows: 3, added: 0, errors: [], columns: ["name"], ignored_columns: [], ...over });
+
+describe("importFileProblem", () => {
+  it("says before sending what the import would refuse, in the import's own words", () => {
+    expect(importFileProblem({ name: "customers.csv", type: "text/csv", size: MAX_STATEMENT_BYTES })).toBeNull();
+    expect(importFileProblem({ name: "customers.csv", type: "application/vnd.ms-excel", size: MAX_STATEMENT_BYTES + 1 })).toBe(IMPORT_WORDS.fileTooLarge);
+    expect(importFileProblem({ name: "customers.xlsx", type: "", size: MAX_WORKBOOK_BYTES })).toBeNull();
+    expect(importFileProblem({ name: "customers.xlsx", type: "", size: MAX_WORKBOOK_BYTES + 1 })).toBe(IMPORT_WORDS.workbookTooLarge);
+  });
+});
 
 describe("imports", () => {
   it("reads only a known kind", () => {

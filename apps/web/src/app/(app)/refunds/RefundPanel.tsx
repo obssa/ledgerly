@@ -3,8 +3,9 @@ import { ActionForm } from "@/components/ActionForm";
 import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import { DateInput } from "@/components/DateInput";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Card } from "@/components/ui";
+import { useInDialog } from "@/components/document/ActionDialog";
 import { formatAmount } from "@/lib/format";
 import { editRefund, recordRefund } from "./actions";
 import { EditingPosted } from "../payments/EditingPayment";
@@ -26,6 +27,7 @@ const METHODS: Record<string, string> = {
  * keeps it to finish later (E2); `draft` opens one again with what was saved, and recording it posts the draft.
  * `editing` opens a posted refund to be edited in place (147): the same fields, filled in with the refund as it stands,
  * a reason required; who it is for, its currency and what it gives back stay. `left` is then the most it may be.
+ * In a pop-up (a credit's More menu) the frame and the heading are the pop-up's.
  */
 export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft, editing }: {
   side: "customer" | "supplier"; contactId: string; currency: string; left: string; creditId?: string; paymentId?: string;
@@ -44,13 +46,15 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
   const cross = Boolean(account?.currency && account.currency !== currency);
   const today = todayIn();
   const out = side === "customer";
+  const hosted = useInDialog();
+  const frame = (body: ReactNode) => (hosted ? <div>{body}</div> : <Card label="Refund">{body}</Card>);
   return (
     <>
     {/* A posted refund being edited: the reason stands in a card of its own, above the refund's, and is sent with its form. */}
     {editing && <EditingPosted noun="refund" form="refund-edit" invalid={Boolean(state?.fields?.reason)} placeholder="The customer was sent 250, not 200" />}
-    <Card label="Refund">
-      <h2 className="text-[17px] font-bold">{editing ? "The refund" : out ? "Pay the credit back" : "Record the supplier's refund"}{draft && !editing && <span className="ml-2 text-[13px] font-semibold text-muted">(draft)</span>}</h2>
-      <p className="mt-1.5 text-[13px] text-muted">{out ? "Money goes back to the customer" : "The supplier pays the money back"}: at most <span className="num">{formatAmount(left)}</span>.</p>
+    {frame(<>
+      {!hosted && <h2 className="text-[17px] font-bold">{editing ? "The refund" : out ? "Pay the credit back" : "Record the supplier's refund"}{draft && !editing && <span className="ml-2 text-[13px] font-semibold text-muted">(draft)</span>}</h2>}
+      <p className={`text-[13px] text-muted ${hosted ? "" : "mt-1.5"}`}>{out ? "Money goes back to the customer" : "The supplier pays the money back"}: at most <span className="num">{formatAmount(left)}</span>.</p>
       {state?.error && <p role="alert" className="mt-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {accounts.length === 0 ? (
         <p className="mt-2 text-[13px] text-muted">
@@ -126,7 +130,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             setAddingBank(false);
           }} />
       )}
-    </Card>
+    </>)}
     </>
   );
 }

@@ -41,8 +41,9 @@ download the PDF or print the invoice from its page.
 
 ## Delivery notes
 
-Every posted invoice and cash sale prints a delivery note without prices (**Print delivery note**), whatever you choose
-here, and the invoice or cash sale takes its goods out of stock.
+Every posted invoice and cash sale prints a delivery note without prices (**Print**, then **Delivery note** on an
+invoice; **Print delivery note** on a cash sale), whatever you choose here, and the invoice or cash sale takes its goods
+out of stock.
 
 Under **Delivery notes**, tick **Deliver sales orders in parts with delivery notes** only if the goods of one sales
 order leave in several loads before you invoice them, then click **Save sales settings**. A confirmed sales order then

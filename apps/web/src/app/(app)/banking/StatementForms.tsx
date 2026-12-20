@@ -11,6 +11,8 @@ import Link from "@/components/Link";
 import { SourceLink } from "@/components/SourceLink";
 import { applyBankRules, importStatement, reviewStatementLine } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { FilePicker } from "@/components/document/FilePicker";
+import { statementFileProblem } from "@/lib/statements";
 import type { AccountLine } from "@/lib/accountTree";
 
 function Message({ state }: { state: FormState | undefined }) {
@@ -33,11 +35,9 @@ export function ImportStatement({ accountId }: { accountId: string }) {
       <input type="hidden" name="account_id" value={accountId} />
       <div>
         <label className="field-label" htmlFor="file">Statement file</label>
-        <input className="field" id="file" name="file" type="file" accept=".csv,.xlsx,.pdf,.txt,.ofx,.qfx,.sta,.940,.mt940,.xml,.camt,text/csv,text/plain,application/pdf,application/xml,text/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="file-hint" />
-        <p id="file-hint" className="mt-1.5 text-[13px] text-muted">
-          The statement your bank gives you: a CSV or Excel export, the PDF from internet banking (not a scan), or an OFX, QFX, MT940 or camt.053
-          file. Lines already imported are skipped.
-        </p>
+        <FilePicker id="file" name="file" problemOf={statementFileProblem}
+          accept=".csv,.xlsx,.pdf,.txt,.ofx,.qfx,.sta,.940,.mt940,.xml,.camt,text/csv,text/plain,application/pdf,application/xml,text/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          hint="The statement your bank gives you: a CSV or Excel export, the PDF from internet banking (not a scan), or an OFX, QFX, MT940 or camt.053 file. Up to 900 KB, or 5 MB for an Excel workbook. Lines already imported are skipped." />
         <p className="mt-1.5 text-[13px] text-muted">
           No export from the bank? Fill in our template:{" "}
           <a href="/import/template/statement?format=xlsx" className="font-semibold text-brand hover:underline" download>Excel</a> or{" "}

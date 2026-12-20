@@ -1,4 +1,8 @@
+import { FilePicker } from "@/components/document/FilePicker";
 import { Card } from "@/components/ui";
+
+/** What the logo's file control turns away before it is sent; /company-logo and the API check again. */
+const LOGO_RULES = { accept: "image/png,image/jpeg,.png,.jpg,.jpeg", maxBytes: 256 * 1024 };
 
 const FLAGS: Record<string, { tone: "good" | "bad"; text: string }> = {
   added: { tone: "good", text: "Logo saved. It is on your invoices and quotes now." },
@@ -27,7 +31,7 @@ export function LogoCard({ hasLogo, manage, flag, demo }: { hasLogo: boolean; ma
         <div className="mt-3 grid gap-2">
           <form action="/company-logo" method="post" encType="multipart/form-data" className="grid gap-2">
             <label className="field-label" htmlFor="logo-file">{hasLogo ? "A new logo" : "Your logo"}</label>
-            <input className="field" id="logo-file" name="file" type="file" accept="image/png,image/jpeg" />
+            <FilePicker id="logo-file" name="file" accept="image/png,image/jpeg" rules={LOGO_RULES} hint="A PNG or JPEG image of up to 256 KB." />
             <div><button type="submit" className="btn">Save the logo</button></div>
           </form>
           {hasLogo && <form action="/company-logo/remove" method="post"><button type="submit" className="btn">Remove it</button></form>}

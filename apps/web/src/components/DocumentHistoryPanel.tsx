@@ -8,8 +8,11 @@ import { entryLabel } from "@/lib/journal";
  * Who did what to a document, newest first: created, changed, posted, corrected (with the reason and every field and
  * line that changed), voided, emailed… Each correction can open the version it replaced. From the append-only audit
  * log and saved versions, so nothing here can be edited.
+ *
+ * `bare`: in a document's panel (components/document/DocumentRail), under a tab that already names it: no frame and
+ * no heading of its own.
  */
-export function DocumentHistoryPanel({ history, auditHref }: { history: DocumentHistory | null; timeZone?: string; auditHref?: string }) {
+export function DocumentHistoryPanel({ history, auditHref, bare = false }: { history: DocumentHistory | null; timeZone?: string; auditHref?: string; bare?: boolean }) {
   if (!history) return null;
   // In the company's date format and time zone (DatePrefsProvider has both), to the second.
   const when = (iso: string) => <Dt v={iso} seconds />;
@@ -22,13 +25,22 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
     }
   };
 
-  return (
-    <Card label="History">
-      <div id="history" className="flex scroll-mt-20 items-center justify-between gap-2">
-        <h2 className="text-[17px] font-bold">History</h2>
-        {auditHref && <Link href={auditHref} className="text-[12.5px] font-semibold text-brand no-underline hover:underline">In the audit log</Link>}
-      </div>
-      <p className="mt-0.5 text-[12.5px] text-muted">Who did what and when, to the second, in the company&rsquo;s time zone. Kept for good: nothing here can be changed or deleted.</p>
+  const body = (
+    <>
+      {bare ? (
+        <p id="history" className="text-[12.5px] text-muted">
+          Who did what and when, to the second, in the company&rsquo;s time zone. Kept for good: nothing here can be changed or deleted.
+          {auditHref && <> <Link href={auditHref} className="font-semibold text-brand no-underline hover:underline">In the audit log</Link></>}
+        </p>
+      ) : (
+        <>
+          <div id="history" className="flex scroll-mt-20 items-center justify-between gap-2">
+            <h2 className="text-[17px] font-bold">History</h2>
+            {auditHref && <Link href={auditHref} className="text-[12.5px] font-semibold text-brand no-underline hover:underline">In the audit log</Link>}
+          </div>
+          <p className="mt-0.5 text-[12.5px] text-muted">Who did what and when, to the second, in the company&rsquo;s time zone. Kept for good: nothing here can be changed or deleted.</p>
+        </>
+      )}
       {history.created?.at && (
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12.5px]">
           <dt className="text-muted">Created by</dt>
@@ -82,8 +94,9 @@ export function DocumentHistoryPanel({ history, auditHref }: { history: Document
           })}
         </ol>
       )}
-    </Card>
+    </>
   );
+  return bare ? <section aria-label="History">{body}</section> : <Card label="History">{body}</Card>;
 }
 
 function VersionSnapshot({ snapshot }: { snapshot: Record<string, unknown> }) {

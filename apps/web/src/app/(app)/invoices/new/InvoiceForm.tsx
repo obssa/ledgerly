@@ -38,6 +38,11 @@ import { AccountOptions } from "@/components/AccountOptions";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
+import { AttachFiles } from "@/components/document/AttachFiles";
+import { FileChip, isPicture } from "@/components/document/FileParts";
+import { FilePicker } from "@/components/document/FilePicker";
+import { ATTACH_ACCEPT, ATTACH_HINT, fileSize, firstRefusal, flagText, problemFlag, withAttachmentFlag } from "@/lib/attachFiles";
+import { uploadAttachment } from "@/lib/attachUpload";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -144,10 +149,12 @@ const addDays = (date: string, days: number) => {
  * the same exact-decimal rules as the API (src/lib/decimal.ts mirrors TaxCalculator); the API recalculates on save,
  * and its numbers are the ones that post.
  */
-export function InvoiceForm({ options, kind = "invoice", draft, contactId, acknowledged = [] }: {
+export function InvoiceForm({ options, kind = "invoice", draft, contactId, acknowledged = [], attachments }: {
   options: InvoiceOptions; kind?: keyof typeof KIND; draft?: Draft; contactId?: string;
   /** What the person confirmed in the pop-up on the document's page before coming to edit it (sent with the save). */
   acknowledged?: AckKind[];
+  /** The files already kept with the invoice, bill or expense being edited, and whether this member may add more. */
+  attachments?: { files: { id: string; file_name: string; size_bytes: number; added_by?: string }[]; canAdd: boolean } | null;
 }) {
   const words = KIND[kind];
   const purchase = kind === "purchase_order";
@@ -243,11 +250,17 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // A customer without a delivery address of their own (an empty one counts) is shipped to at their billing address.
   const [shipTo, setShipTo] = useState(draft ? draft.shipping_address ?? "" : addressText(seed?.delivery_address) || addressText(seed?.address));
   // Tags and files chosen while creating (112): tags go with the save; files go up from here once it is saved.
-  const attachable = !draft && (kind === "invoice" || kind === "bill" || kind === "expense");
+  // A document that exists already (a draft, or a posted one being edited) takes its files as they are chosen.
+  const fileKind = kind === "invoice" || kind === "bill" || kind === "expense" ? kind : null;
+  const attachable = !draft && fileKind !== null;
   const tags = attachable && show.tags !== false ? options.tags ?? [] : [];
   const files = useRef<File[]>([]);
   const router = useRouter();
   const [sending, setSending] = useState(false);
+  // Each file on its way once the document is saved: how far it has gone, or why it was not kept.
+  const [uploads, setUploads] = useState<{ key: string; name: string; size: number; picture: boolean; progress: number | null; problem: string | null }[]>([]);
+  const uploading = useRef(false);
+  const shown = useRef(false);
   // 113: The discount before tax (sales forms) and deposit (invoices), when on in Customize.
   const discountable = sale && Boolean(show.discount);
   const [discountType, setDiscountType] = useState<"percent" | "amount">(draft?.discount_type ?? "percent");
@@ -413,21 +426,30 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
 
   const next = state?.next;
   useEffect(() => {
-    if (!next) return;
-    let gone = false;
-    (async () => {
-      for (const file of files.current) {
-        const body = new FormData();
-        body.append("kind", next.kind);
-        body.append("document_id", next.id);
-        body.append("file", file, file.name);
-        // The upload route answers with a redirect to the document; the next file follows all the same.
-        await fetch("/attachments/upload", { method: "POST", body, redirect: "manual" }).catch(() => undefined);
-      }
-      files.current = [];
-      if (!gone) router.push(next.href);
-    })();
-    return () => { gone = true; };
+    shown.current = true;
+    if (next && !uploading.current) {
+      uploading.current = true;
+      (async () => {
+        const list = files.current;
+        const flags: string[] = [];
+        setUploads(list.map((f, i) => ({ key: `u${i}`, name: f.name, size: f.size, picture: isPicture(f), progress: null, problem: null })));
+        for (const [i, file] of list.entries()) {
+          const patch = (change: { progress: number | null; problem?: string | null }) => setUploads((all) => all.map((u, n) => (n === i ? { ...u, ...change } : u)));
+          // One that would be refused (too large, not a PDF or a picture) is not sent; the document's page says why.
+          let flag = problemFlag(file);
+          if (!flag) {
+            patch({ progress: 0 });
+            flag = (await uploadAttachment(next.kind, next.id, file, (fraction) => patch({ progress: fraction }))).flag;
+          }
+          flags.push(flag);
+          patch(flag === "added" ? { progress: 1 } : { progress: null, problem: flagText(flag) });
+        }
+        files.current = [];
+        // The document opens either way; a file that was not kept is said there, over its Files.
+        if (shown.current) router.push(withAttachmentFlag(next.href, firstRefusal(flags)));
+      })();
+    }
+    return () => { shown.current = false; };
   }, [next, router]);
   if (next && !sending) setSending(true);
 
@@ -1037,14 +1059,29 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               </div>
             </fieldset>
           )}
-          {attachable && show.attachments !== false && (
+          {attachable && show.attachments !== false && !sending && (
             <div className="mt-3">
               <label className="field-label" htmlFor="new_files">Attachments</label>
-              <input className="field" id="new_files" name="new_files" type="file" multiple accept="application/pdf,image/png,image/jpeg,image/webp" aria-describedby="new_files_hint" />
-              <p id="new_files_hint" className="mt-1.5 text-[13px] text-muted">PDF, PNG, JPEG or WebP, up to 10 MB each. Sent once the {words.noun} is saved.</p>
+              <FilePicker id="new_files" name="new_files" multiple accept={ATTACH_ACCEPT} hint={`${ATTACH_HINT} Sent once the ${words.noun} is saved.`} />
             </div>
           )}
-          {sending && <p role="status" className="mt-3 text-[13px] font-semibold text-muted">Saved. Sending the files…</p>}
+          {/* A draft, or a posted one being edited, is already there to keep files: each goes as it is chosen. */}
+          {draft && fileKind && attachments && show.attachments !== false && (
+            <div className="mt-3">
+              <div className="field-label">Attachments</div>
+              <AttachFiles kind={fileKind} documentId={draft.id} files={attachments.files} canAdd={attachments.canAdd} refresh={false} inputId="form-files" />
+            </div>
+          )}
+          {sending && (
+            <div className="mt-3">
+              <p role="status" className="text-[13px] font-semibold text-muted">Saved. Sending the files…</p>
+              {uploads.length > 0 && (
+                <ul className="mt-2 grid gap-1.5" aria-label="Files being sent">
+                  {uploads.map((u) => <FileChip key={u.key} name={u.name} size={u.progress === 1 ? `${fileSize(u.size)} · sent` : fileSize(u.size)} picture={u.picture} problem={u.problem} progress={u.problem || u.progress === 1 ? null : u.progress} />)}
+                </ul>
+              )}
+            </div>
+          )}
         </Card>
         {quote ? (
           <Card label="What happens next">
