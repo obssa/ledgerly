@@ -244,6 +244,9 @@ final class QuoteWorkflow
                 'prices_include_tax' => (bool) $source->prices_include_tax,
                 'tax_mode' => $source->tax_mode,   // 110
                 'notes' => $source->notes,
+                // The customer's PO number goes on to the order or invoice made from a quote or order (step 6); a
+                // bill's reference is the supplier's own invoice number, so a purchase order's is not carried to it.
+                ...($to !== 'bill' ? ['reference' => $source->reference] : []),
                 'warehouse_id' => $this->warehouses->usable($source->warehouse_id),   // 151: archived since, the main one is taken
                 'salesperson_id' => $source->salesperson_id,
                 'class_id' => $source->class_id,   // 111
@@ -251,7 +254,7 @@ final class QuoteWorkflow
                 'custom_fields' => $source->custom_fields,
                 'discount_type' => $source->discount_type, 'discount_value' => $source->discount_value === null ? null : (string) $source->discount_value,   // 113
                 ...array_map(fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : $v, $source->only(SaveInvoiceDraft::CONTACT_FIELDS)),   // 112
-                'reference' => null,
+                'reference' => $source->reference,   // the customer's PO number goes with what it ordered
                 'lines' => $lines->map(fn ($l) => [
                     'description' => (string) $l->description,
                     'quantity' => (string) ($quantities[(string) $l->getKey()] ?? $l->quantity), 'unit_price' => (string) $l->unit_price,

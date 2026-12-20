@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Sales;
 
+use App\Domain\Documents\DocumentPdf;
 use App\Domain\Inventory\Models\Item;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Models\Company;
@@ -19,7 +20,7 @@ use App\Support\DateFormat;
  *   - a stock-moving delivery note (DN-, 071): what left on it, with its sales order, waybill and warehouse. A void
  *     note still prints, marked VOID across the page with its reason, so a copy for the file never reads as live.
  *
- * The page is InvoicePdf's: the same letterhead (logo, names, TIN, address), styles and accent colour, rendered by
+ * The page is DocumentPdf's: the same letterhead (logo, names, TIN, address), styles and accent colour, rendered by
  * the same locked-down renderer (nothing fetched, no scripts). Every value is escaped. Nothing here writes.
  */
 final class DeliveryNotePdf
@@ -30,7 +31,7 @@ final class DeliveryNotePdf
     /** @param array<string, mixed> $page from ofDocument() or ofNote() */
     public function render(Company $company, array $page): string
     {
-        return InvoicePdf::pdf($this->html($company, $page));
+        return DocumentPdf::pdf($this->html($company, $page));
     }
 
     /**
@@ -131,7 +132,7 @@ final class DeliveryNotePdf
     /** @param array<string, mixed> $page */
     public function html(Company $company, array $page): string
     {
-        $e = fn (?string $v) => InvoicePdf::escape($v);
+        $e = fn (?string $v) => DocumentPdf::escape($v);
         $qty = fn (string $q) => $e(str_contains($q, '.') ? rtrim(rtrim($q, '0'), '.') : $q);
         $template = \App\Http\Controllers\CompanySettingsController::template($company->settings['invoice_template'] ?? []);
         $pairs = fn (array $rows) => implode('', array_map(fn (array $r) => '<div>' . $e($r[0]) . ' ' . $e($r[1]) . '</div>', $rows));
@@ -147,13 +148,13 @@ final class DeliveryNotePdf
         $signature = fn (string $who, string $extra) => '<td class="sig"><strong>' . $who . '</strong>' . $extra
             . '<table class="fill"><tr><td class="lbl">Name</td>' . $blank . '</tr><tr><td class="lbl">Signature</td>' . $blank . '</tr><tr><td class="lbl">Date</td>' . $blank . '</tr></table></td>';
 
-        return '<!doctype html><html><head><meta charset="utf-8"><style>' . InvoicePdf::styles(InvoicePdf::accent($company))
+        return '<!doctype html><html><head><meta charset="utf-8"><style>' . DocumentPdf::styles(DocumentPdf::accent($company))
             . '.sig{border:none;vertical-align:top;width:50%;padding-right:18pt}.fill{margin-top:4pt}.fill td{border:none;padding:10pt 3pt 2pt}'
             . '.fill .lbl{width:58pt;color:#555}.fill .blank{border-bottom:0.5pt solid #777}.notes{border:0.5pt solid #ccc;min-height:44pt;padding:5pt;margin-top:4pt}'
             . '.void{position:fixed;top:250pt;left:0;width:100%;text-align:center;font-size:120pt;font-weight:bold;color:#b00020;opacity:0.15}.voided{color:#b00020;font-weight:bold}'
             . '</style></head><body>'
             . ($void !== null ? '<div class="void">VOID</div>' : '')
-            . '<table style="margin:0"><tr><td style="border:none;vertical-align:top">' . InvoicePdf::letterhead($company, false) . '</td>'
+            . '<table style="margin:0"><tr><td style="border:none;vertical-align:top">' . DocumentPdf::letterhead($company, false) . '</td>'
             . '<td style="border:none;vertical-align:top;text-align:right"><h1>Delivery note' . ($page['number'] ? ' ' . $e($page['number']) : '') . '</h1>'
             . $pairs($page['reference']) . '</td></tr></table>'
             . ($void !== null ? '<p class="voided">VOID: this delivery note was voided' . ($void !== '' ? ' (' . $e($void) . ')' : '') . '. Its goods came back into stock.</p>' : '')

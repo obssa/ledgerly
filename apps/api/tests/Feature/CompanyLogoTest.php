@@ -43,12 +43,12 @@ final class CompanyLogoTest extends TestCase
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'action' => 'logo_changed'])->count());
 
         // On the PDF where the host draws images (GD); on the invoice the customer opens from a link.
-        InvoicePdf::$drawImages = true;
+        \App\Domain\Documents\DocumentPdf::$drawImages = true;
         try {
             $html = DatabaseTenantContext::run(null, $c['company'], fn () => app(InvoicePdf::class)->html(Company::query()->findOrFail($c['company']), Document::query()->findOrFail($c['invoice'])));
             $this->assertStringContainsString('<img src="data:image/png;base64,' . self::PNG . '"', $html);
         } finally {
-            InvoicePdf::$drawImages = null;
+            \App\Domain\Documents\DocumentPdf::$drawImages = null;
         }
         $url = $this->postJson("/api/v1/invoices/{$c['invoice']}/share", [], $h)->assertOk()->json('url');
         $this->app['auth']->forgetGuards();

@@ -7,7 +7,7 @@ const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", 
 const SCALES = ["", "thousand", "million", "billion", "trillion", "quadrillion"];
 
 /** What the currency's units and hundredths are called on a cheque. */
-const UNITS: Record<string, [string, string]> = { ETB: ["birr", "cents"], USD: ["US dollars", "cents"], EUR: ["euros", "cents"], KES: ["Kenyan shillings", "cents"], GBP: ["pounds sterling", "pence"] };
+const UNITS: Record<string, [string, string]> = { ETB: ["birr", "cents"], USD: ["US dollars", "cents"], EUR: ["euros", "cents"], KES: ["Kenyan shillings", "cents"], GBP: ["pounds sterling", "pence"], TZS: ["Tanzanian shillings", "cents"] };
 
 function underThousand(n: number): string {
   const parts: string[] = [];

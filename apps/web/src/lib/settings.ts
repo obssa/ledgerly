@@ -73,6 +73,10 @@ export function settingsBody(form: FormData): Record<string, unknown> {
       accent: /^#[0-9A-Fa-f]{6}$/.test(value("invoice_template.accent")) ? value("invoice_template.accent") : null,
       payment_details: value("invoice_template.payment_details") || null,
       footer: value("invoice_template.footer") || null,
+      // The terms and conditions printed on each kind of document.
+      terms_invoice: value("invoice_template.terms_invoice") || null,
+      terms_quote: value("invoice_template.terms_quote") || null,
+      terms_sales_order: value("invoice_template.terms_sales_order") || null,
     };
   }
   if (form.has(REMINDERS_SHOWN)) body.reminders = { enabled: form.get("reminders.enabled") === "on", days: reminderDays(value("reminders.days")) };

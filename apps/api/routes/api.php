@@ -409,6 +409,7 @@ Route::prefix('v1')->group(function () {
                 Route::post("{$path}/{{$param}}/cancel", [QuoteController::class, 'cancel']);
                 Route::post("{$path}/{{$param}}/convert", [QuoteController::class, 'convert']);
                 Route::get("{$path}/{{$param}}/history", [QuoteController::class, 'history']);
+                Route::get("{$path}/{{$param}}/pdf", [QuoteController::class, 'pdf']);   // on paper, in the one layout (DocumentPdf)
             }
             Route::post('quotes/{quote}/send', [QuoteController::class, 'send']);
             Route::post('sales-orders/{salesOrder}/close', [QuoteController::class, 'close']);

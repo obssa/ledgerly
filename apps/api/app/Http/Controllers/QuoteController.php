@@ -214,11 +214,28 @@ final class QuoteController extends Controller
                 'unit_price' => $money($l->unit_price), 'amount' => $money(bcadd((string) $l->line_subtotal, (string) $l->line_tax, 2))])->values()->all(),
             subtotal: $money($document->subtotal), tax: $money($document->tax_total), total: $money($document->total), amountDue: $money($document->total),
             clearance: null, note: $data['note'] ?? null, link: $link, cc: $who->cc, bcc: $who->bcc,
+            pdf: app(\App\Domain\Documents\DocumentPdf::class)->render($company, $document),   // the quote or order itself, attached
         ));
         app(AuditLogger::class)->record($company->getKey(), "{$document->type}_emailed", (string) $document->type, $document->getKey(), null,
             [...$who->forAudit(), 'number' => $document->number], userId: $request->user()->getKey());
 
         return response()->json(['sent_to' => $who->sentTo(), 'status' => $document->status, 'number' => $document->number]);
+    }
+
+    /**
+     * A quote or sales order as a PDF file, as printed (DocumentPdf): the same layout as an invoice, with a place for
+     * the customer to accept it (a quote) or for the order to be authorised. A draft is marked DRAFT, a cancelled one VOID.
+     */
+    public function pdf(Document $document, \App\Domain\Documents\DocumentPdf $pdf): \Illuminate\Http\Response
+    {
+        $this->authorizeCompany('invoices.view');
+
+        return response($pdf->render($this->current->get(), $document), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . \App\Domain\Documents\DocumentPdf::fileName($document) . '"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /** The document, its customer and lines, what it came from and what was made from it, and what the member may do now. */

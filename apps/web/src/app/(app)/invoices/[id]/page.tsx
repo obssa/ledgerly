@@ -33,6 +33,7 @@ import { AttachFiles } from "@/components/document/AttachFiles";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
 import type { RailTab } from "@/components/document/RailTabs";
+import { pdfHref } from "@/lib/documentPdf";
 
 export const metadata = { title: "Invoice" };
 
@@ -107,9 +108,10 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
     menu("Send",
       canSend && { kind: "action", label: "Email", name: "send" },
       canWhatsApp && { kind: "action", label: "WhatsApp", name: "whatsapp" }),
-    booked && menu("Print",
-      { kind: "print", label: "Print", title: `${printed} ${invoice.number ?? ""}`.trim() },
-      { kind: "link", label: "Download PDF", href: `${base}/pdf`, download: true },
+    // Print opens the PDF, so paper and screen cannot differ; a draft prints marked DRAFT.
+    menu("Print",
+      { kind: "link", label: "Print", href: pdfHref(base, true), newTab: true },
+      { kind: "link", label: "Download PDF", href: pdfHref(base, false), download: true },
       // 153: the goods without prices, to go with them and come back signed; moves nothing.
       !creditNote && { kind: "link", label: "Delivery note", href: `${base}/delivery-note`, newTab: true }),
     menu("More",
@@ -236,6 +238,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               <div><span className="text-muted">{creditNote ? "Credit note date" : "Invoice date"}</span> <span className="num"><Dt v={invoice.issue_date} /></span></div>
               {!creditNote && invoice.payment_terms && <div><span className="text-muted">Terms</span> {invoice.payment_terms.name}</div>}
               {invoice.tax_mode && invoice.tax_mode !== "exclusive" && <div><span className="text-muted">Amounts are</span> {invoice.tax_mode === "inclusive" ? "Inclusive of tax" : "Out of scope of tax"}</div>}
+              {!creditNote && invoice.reference && <div><span className="text-muted">Customer&apos;s PO no.</span> <span className="num">{invoice.reference}</span></div>}
               <DocumentFields doc={invoice} />
               {!creditNote && <div><span className="text-muted">Due date</span> <span className="num"><Dt v={invoice.due_date} /></span></div>}
               {invoice.salesperson && <div><span className="text-muted">Salesperson</span> {invoice.salesperson.name}</div>}

@@ -82,7 +82,9 @@ export interface CompanySettings {
   /** Interest on late payment (079): an annual rate and the income account it goes to. */
   late_interest?: { rate: string | null; account_id: string | null };
   /** How invoices look on paper and as PDF files. */
-  invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null };
+  invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null;
+    /** The terms and conditions printed on each kind of document. */
+    terms_invoice?: string | null; terms_quote?: string | null; terms_sales_order?: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
   can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean };
@@ -1433,6 +1435,8 @@ export interface InvoiceDetail extends Invoice {
   /** 120: what it is called on paper, as on its PDF: "Tax invoice" while the company is registered for VAT, "Credit note". */
   title?: string;
   prices_include_tax?: boolean;
+  /** The customer's PO number on an invoice, quote or sales order (their own order number, printed). */
+  reference?: string | null;
   /** Where stock lines leave from (025). */
   warehouse_id?: string | null;
   /** A credit note names the invoice it corrects. */

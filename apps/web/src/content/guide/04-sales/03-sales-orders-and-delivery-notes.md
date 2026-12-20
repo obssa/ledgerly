@@ -97,7 +97,10 @@ Open a draft order and click **Confirm the order** in the bar at the top. From n
 on the **Back-orders** page, and you can deliver and invoice against it. To email the order to the customer, click
 **Send**, then **Email**: in the pop-up, check the address in **To**, type a **Message** if you like, then click
 **Send**. **To** starts with the order's own **Customer email**, else the email saved on the customer; another address
-typed there is used for this email only.
+typed there is used for this email only. The email carries the order as a PDF.
+
+To print the order, click **Print**, then **Print**: it opens as a PDF in a new tab, with its **Customer's PO no.** and a
+place to sign it as **Authorised by**. **Download PDF** saves the file. A draft prints with **DRAFT** across the page.
 
 Beside the order, a panel shows its total and delivery date, with the tabs **Activity**, **Linked** (the quote it came
 from, its invoices and delivery notes) and **Files**. To keep a file with the order (the customer's purchase order, a

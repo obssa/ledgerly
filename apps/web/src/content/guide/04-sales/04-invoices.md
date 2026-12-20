@@ -73,6 +73,7 @@ still saved, and its page says so. Click **Approve and post** there to see the r
 | **Due date** | Worked out from the terms; you can change it. |
 | **Currency** | ETB, or another currency your company uses. For a foreign currency, **Exchange rate** shows your rate for the date, or the official rate with its source when you entered none; type the rate you agreed if it differs. |
 | **Salesperson** | Optional: the person who made the sale, for sales reports. |
+| **Customer's PO number** | The customer's own order number. It is printed on the invoice, and carried over from the quote or sales order the invoice was made from. |
 | **Goods leave from** | The warehouse, shown when a line is a stock product. It starts on your main warehouse. |
 | **Amounts are** | **Exclusive of tax** (tax is added to the prices), **Inclusive of tax** (prices include it), or **Out of scope of tax** (no tax on any line and left off the VAT return). |
 | **Class**, **Location**, custom fields | Shown when your company tracks them. See [Tracking](guide:settings/tracking). |
@@ -136,12 +137,12 @@ Everything you can do with an invoice is in the bar at the top of its page. The 
   owed.
 - **Edit** opens the invoice to change it (**Edit draft** on a draft).
 - **Send** has **Email** and **WhatsApp**.
-- **Print** has **Print**, **Download PDF** and **Delivery note**.
+- **Print** has **Print**, **Download PDF** and, on a posted invoice, **Delivery note**.
 - **More** has everything else: **Change number**, **Fix a mistake**, **Issue a credit note**, **Make recurring**,
   **Send to more customers**, **Reminders**, **Retention**, **Interest**, **Write off** and, last and in red, **Void**.
 
-A menu lists only what can be done with the invoice as it is: a draft has no **Send** or **Print** yet, and **Void** is
-missing on an invoice that cannot be voided.
+A menu lists only what can be done with the invoice as it is: a draft has no **Send** yet, and **Void** is missing on an
+invoice that cannot be voided.
 
 Most of these open a pop-up over the page. Fill it in and click its button. To leave everything as it was, click
 **Cancel** or the cross at its corner, or press <kbd>Esc</kbd>. After a save the pop-up closes and a green message at
@@ -199,9 +200,10 @@ date shown.
 
 ### PDF and print
 
-Click **Print** at the top of the page. **Download PDF** saves the invoice as a file, and **Print** opens your
-browser's print dialog. Both carry the same title: **Tax invoice** for a VAT-registered company, otherwise **Invoice**.
-Only a posted invoice has a PDF.
+Click **Print** at the top of the page. **Print** opens the invoice as a PDF in a new tab, to print or save, and
+**Download PDF** saves the file. It is the same file the customer gets by email, titled **Tax invoice** for a
+VAT-registered company, otherwise **Invoice**. A draft prints with **DRAFT** across the page. See
+[What every printed document shows](guide:settings/sales-settings#what-every-printed-document-shows).
 
 ### Delivery note
 

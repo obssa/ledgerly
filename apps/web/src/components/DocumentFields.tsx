@@ -11,10 +11,11 @@ type Doc = {
   ship_via?: string | null; ship_date?: string | null; tracking_number?: string | null; message_on_statement?: string | null;
 };
 
-export async function DocumentFields({ doc }: { doc: Doc }) {
+/** `addresses`: false where the page shows Bill to and Ship to in blocks of their own (a quote, a sales order). */
+export async function DocumentFields({ doc, addresses = true }: { doc: Doc; addresses?: boolean }) {
   const custom = Object.entries(doc.custom_fields ?? {}).filter(([, v]) => v !== "");
   // 112: who it goes to and where, and how it ships.
-  const text: [string, string | null | undefined][] = [["Billing address", doc.billing_address], ["Ship to", doc.shipping_address], ["Email", doc.email_to],
+  const text: [string, string | null | undefined][] = [["Billing address", addresses ? doc.billing_address : null], ["Ship to", addresses ? doc.shipping_address : null], ["Email", doc.email_to],
     ["Cc", doc.email_cc], ["Bcc", doc.email_bcc], ["Ship via", doc.ship_via], ["Tracking no.", doc.tracking_number], ["Message on statement", doc.message_on_statement]];
   const shown = text.filter(([, v]) => v);
   if (!doc.class_id && !doc.location_id && custom.length === 0 && shown.length === 0 && !doc.ship_date) return null;

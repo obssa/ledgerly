@@ -715,6 +715,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               </>
             )}
             {kind === "bill" && <BillNumberField supplierId={customerId} billId={draft?.id} defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />}
+            {/* The customer's own order number: printed on the document, and carried from a quote or order to its invoice. */}
+            {(kind === "invoice" || kind === "quote" || kind === "sales_order") && (
+              <Field name="reference" label="Customer's PO number" hint="Their own order number, printed on the document" defaultValue={draft?.reference ?? ""} invalid={bad("reference")} />
+            )}
             {onTheSpot && (
               <>
                 {kind === "expense"
