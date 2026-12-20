@@ -3,72 +3,141 @@ import { DocumentFields } from "@/components/DocumentFields";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { TransactionJournal } from "@/components/TransactionJournal";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getMoneyAccounts, getOpenBills, getRefundDraft } from "@/lib/data";
+import { Card, Pill } from "@/components/ui";
+import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getMoneyAccounts, getOpenBills, getRefundDraft, getTransactionTags } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
+import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { ApplyCredit } from "../../invoices/[id]/ApplyCredit";
 import { AppliedList } from "@/components/AppliedList";
 import { RefundPanel } from "../../refunds/RefundPanel";
-import { InvoiceActions } from "../../invoices/[id]/InvoiceActions";
+import { InvoiceWorkflow, WorkflowButton } from "../../invoices/[id]/InvoiceActions";
 import { LandedCostPanel } from "./LandedCostPanel";
-import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
-import { TagsPanel } from "../../tags/TagsPanel";
-import { FixMistake } from "@/components/FixMistake";
-import { ConfirmLink } from "@/components/ConfirmEdit";
+import { TagsBody, hasTags } from "../../tags/TagsPanel";
+import { FixMistake, hasFixes } from "@/components/FixMistake";
 import { ChangeNumber } from "@/components/ChangeNumber";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
+import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
+import { AttachFiles } from "@/components/document/AttachFiles";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import type { RailTab } from "@/components/document/RailTabs";
 
 export const metadata = { title: "Bill" };
 
-/** One bill: the supplier and where they are paid, the lines and totals, possible duplicates, and what can be done next. */
+/**
+ * One bill or supplier credit: the document itself (the supplier, the lines and totals, possible duplicates, the check
+ * against its order), and beside it what is owed, where the supplier is paid, and what belongs to it (history, files,
+ * tags, what settles it). Everything that can be done with it is in the header: one main button, Edit, and the More menu.
+ */
 export default async function BillPage({ params, searchParams }: PageProps<"/bills/[id]">) {
   const { id } = await params;
   const { posted, attachment, corrected, draft } = await searchParams;
-  // The company's settings give the time zone for the history; a role without company.view still sees the bill.
-  const [bill, history, settings] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
-    getCompanySettings().catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; })]);
+  // The company's settings give the base currency for landed costs; a role without company.view still sees the bill.
+  const [bill, history, settings, files, tags] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
+    getCompanySettings().catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; }),
+    getAttachments("bill", id), getTransactionTags("bill", id)]);
   if (!bill) notFound();
   const books = await getDocumentBooks(bill);
+  const live = !bill.demo;
   const credit = bill.type === "vendor_credit";
+  const booked = ["posted", "part_paid", "paid"].includes(bill.status);
+  const owed = ["posted", "part_paid"].includes(bill.status);
   // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a supplier credit "Unapplied" or "Applied".
   const status = credit ? creditStatus(bill) : paymentStatus(bill, await getCompanyToday());
   const payout = bill.contact.payout ?? {};
   const kind = credit ? "Supplier credit" : "Bill";
-  const canApply = credit && Boolean(bill.can.apply) && ["posted", "part_paid"].includes(bill.status) && bill.amount_due !== "0.00" && !bill.demo;
+  const noun = kind.toLowerCase();
+  const canApply = credit && Boolean(bill.can.apply) && owed && bill.amount_due !== "0.00" && live;
   const openBills = canApply ? await getOpenBills(bill.contact.id, bill.currency) : [];
-  const canRefund = credit && Boolean(bill.can.refund) && ["posted", "part_paid"].includes(bill.status) && bill.amount_due !== "0.00" && !bill.demo;
+  const canRefund = credit && Boolean(bill.can.refund) && owed && bill.amount_due !== "0.00" && live;
   const moneyAccounts = canRefund ? await getMoneyAccounts(bill.currency) : [];
   // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
   const refundDraft = canRefund ? await getRefundDraft(draft, "supplier", { credit_id: bill.id }) : null;
-  const postedBill = !credit && !bill.demo && ["posted", "part_paid", "paid"].includes(bill.status);
+  const postedBill = !credit && live && booked;
   const landed = postedBill ? await getLandedCosts(bill.id) : null;
   const company = postedBill && settings ? settings : null;
 
+  // ---------- what can be done with it now ----------
+  const base = `/bills/${encodeURIComponent(bill.id)}`;
+  const worked = workflowOf(bill);
+  // The shared demo accounts read; they approve, reject and void nothing.
+  const flow = live ? worked : { ...worked, approve: false, submit: false, reject: false, void: false };
+  const payable = !credit && live && owed;
+  const payHref = `/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}`;
+  const canRenumber = live && Boolean(bill.can.renumber);
+  const fixes = live && hasFixes(credit ? "supplier_credit" : "bill", bill);
+  const hasLanded = landed !== null && company !== null && (landed.spread.length > 0 || landed.received.length > 0 || (landed.can.apply && Number(landed.left) > 0));
+  // The Apply credit pop-up stays on the page once the credit is used up: it is there to say so, and that it was applied.
+  const applies = credit && Boolean(bill.can.apply) && booked && live;
+
+  const primary = flow.approve
+    ? <>{flow.reject && <OpenAction name="reject">Reject</OpenAction>}<WorkflowButton id={bill.id} step="approve" /></>
+    : flow.submit ? <WorkflowButton id={bill.id} step="submit" />
+    // A payment already scheduled: paying now is the exception (pay, then cancel the schedule; the scheduled page says so).
+    : payable ? (bill.scheduled_payment ? <Link href={payHref} className="btn">Pay now instead</Link> : <Link href={payHref} className="btn btn-primary">Pay this bill</Link>)
+    : canApply ? <OpenAction name="apply" className="btn btn-primary">Apply credit</OpenAction>
+    : undefined;
+  const edit = !live ? null
+    : ["draft", "awaiting_approval"].includes(bill.status) && bill.can.edit ? { href: `${base}/edit`, label: "Edit draft" }
+    : !credit && bill.can.correct ? { href: `${base}/edit`, label: "Edit", warnings: bill.edit_warnings } : null;
+  const groups = menus(
+    menu("More",
+      payable && !bill.scheduled_payment && { kind: "link", label: "Schedule payment", href: `/payments-made/scheduled/new?supplier=${encodeURIComponent(bill.contact.id)}` },
+      canRenumber && { kind: "action", label: "Change number", name: "number" },
+      fixes && { kind: "action", label: "Fix a mistake", name: "fix" },
+      live && booked && !credit && Boolean(bill.can.credit) && { kind: "link", label: "Record a supplier credit", href: `${base}/credit` },
+      canApply && { kind: "action", label: "Apply credit", name: "apply" },
+      canRefund && { kind: "action", label: "Record a refund", name: "refund" },
+      hasLanded && { kind: "action", label: "Landed cost", name: "landed-cost" },
+      flow.void && { kind: "action", label: "Void", name: "void", danger: true }),
+  );
+
+  // ---------- beside the document ----------
+  const applications = bill.applications ?? [];
+  const tabs: RailTab[] = [];
+  if (history) tabs.push({ key: "activity", label: "Activity", content: <DocumentHistoryPanel bare history={history} auditHref={`/audit?subject_id=${encodeURIComponent(bill.id)}`} /> });
+  if (files) tabs.push({
+    key: "files", label: "Files", count: files.data.length,
+    content: <AttachFiles kind="bill" documentId={bill.id} files={files.data} canAdd={files.can.add && live} flag={typeof attachment === "string" ? attachment : undefined} />,
+  });
+  if (hasTags(tags)) tabs.push({
+    key: "tags", label: "Tags", count: tags.data.length,
+    content: <>
+      <TagsBody kind="bill" id={bill.id} tags={tags} demo={bill.demo} />
+      <p className="mt-3 text-[13px] text-muted">Tags are made and renamed in <Link href="/tags" className="font-semibold text-brand hover:underline">Manage tags</Link>.</p>
+    </>,
+  });
+  // 141: what settles it (or what this credit settles), each un-applied on its own.
+  if (booked || applications.length > 0) tabs.push({
+    key: "applied", label: "Applied", count: applications.length,
+    content: <AppliedList tab applications={applications} canUnapply={Boolean(bill.can.apply) && live}
+      empty={credit ? "This credit has not been applied to a bill or paid back yet." : "No payment or credit has been applied to this bill yet."} />,
+  });
+
   return (
-    <>
-      <PageTitle
+    <InvoiceWorkflow id={bill.id} flow={flow} warnings={bill.edit_warnings}>
+      <DocumentHeader
         crumbs={<>{kind}</>}
         title={<>{kind} {credit
           ? (bill.number ? <span className="num">{bill.number}</span> : "(draft)")
           // The Bill no.: the supplier's own number; ours (BILL-…) stays beside it as the reference.
-          : bill.reference ? <span className="num">{bill.reference}</span> : bill.number ? null : "(draft)"} <Pill tone={status.tone}>{status.label}</Pill>
-          {!credit && bill.number && <span className="ml-2 align-middle text-[13px] font-normal text-muted">Ref <span className="num">{bill.number}</span></span>}</>}
-        actions={bill.demo ? undefined
-          : ["draft", "awaiting_approval"].includes(bill.status) && bill.can.edit ? <Link href={`/bills/${encodeURIComponent(bill.id)}/edit`} className="btn">Edit draft</Link>
-          : !credit && bill.can.correct ? <ConfirmLink href={`/bills/${encodeURIComponent(bill.id)}/edit`} warnings={bill.edit_warnings} className="btn">Edit</ConfirmLink> : undefined}
+          : bill.reference ? <span className="num">{bill.reference}</span> : bill.number ? null : "(draft)"}</>}
+        status={<Pill tone={status.tone}>{status.label}</Pill>}
+        note={!credit && bill.number ? <>Ref <span className="num">{bill.number}</span></> : undefined}
+        primary={primary} edit={edit} menus={groups}
       />
       <StampLine history={history} />
       {corrected === "1" && (
         <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
-          Changes saved. The history below shows what changed, and the version before.
+          Changes saved. Activity shows what changed, and the version before.
         </p>
       )}
       {posted === "0" && bill.status !== "posted" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
-          Saved as a draft but not posted. Approve it below to see why, or send it for approval.
+          Saved as a draft but not posted. Click Approve and post to see why, or send it for approval.
         </p>
       )}
       {bill.warnings.map((w) => (
@@ -82,8 +151,36 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
         <p key={w} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Check against the order: {w}</p>
       ))}
 
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Bill">
+      <DocumentColumns rail={
+        <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label={`More about this ${noun}`}
+          summary={
+            <DocumentSummary summary={summaryOf(bill)} currency={bill.currency}
+              facts={!credit && bill.due_date ? <>Due <span className="num"><Dt v={bill.due_date} /></span></> : undefined}>
+              {payable && bill.scheduled_payment && (
+                <Link href={`/payments-made/scheduled/${encodeURIComponent(bill.scheduled_payment.id)}`} className="mt-3 block rounded-lg bg-brand-tint px-3 py-2 text-[13px] font-semibold text-brand hover:underline">
+                  Payment of {bill.currency} {formatAmount(bill.scheduled_payment.amount)} scheduled for <Dt v={bill.scheduled_payment.pay_on} />
+                </Link>
+              )}
+              {/* Where the supplier is paid: read while paying, so it stays in sight beside the bill. */}
+              {!credit && (
+                <div className="mt-3 border-t border-line-soft pt-2.5 text-[13px]">
+                  <h2 className="font-semibold">Pay to</h2>
+                  {payout.bank_name || payout.mobile_money_number ? (
+                    <dl className="mt-0.5">
+                      {payout.bank_name && <div><dt className="inline text-muted">Bank </dt><dd className="inline">{payout.bank_name}</dd></div>}
+                      {payout.account_name && <div><dt className="inline text-muted">Account name </dt><dd className="inline">{payout.account_name}</dd></div>}
+                      {payout.account_number && <div><dt className="inline text-muted">Account </dt><dd className="num inline">{payout.account_number}</dd></div>}
+                      {payout.mobile_money_number && <div><dt className="inline text-muted">{payout.mobile_money_provider ?? "Mobile money"} </dt><dd className="num inline">{payout.mobile_money_number}</dd></div>}
+                    </dl>
+                  ) : (
+                    <p className="mt-0.5 text-muted">No payout details on the supplier yet.</p>
+                  )}
+                </div>
+              )}
+            </DocumentSummary>
+          } />
+      }>
+        <Card className="min-w-0" label="Bill">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
             <div>
               <div className="text-[13px] text-muted">Supplier</div>
@@ -129,82 +226,66 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
             <div className="flex justify-between py-1 font-semibold"><dt>{credit ? "Remaining credit" : "Balance due"}</dt><dd className="num">{formatMoney(bill.amount_due, bill.currency)}</dd></div>
           </dl>
           {bill.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{bill.notes}</p>}
-        {bill.match && bill.match.lines.length > 0 && (
-          <section className="mt-6 border-t border-line pt-4" aria-label="Three-way match">
-            <h2 className="text-[17px] font-bold">Against purchase order{" "}
-              <Link href={`/purchase-orders/${encodeURIComponent(bill.match.order_id)}`} className="num hover:underline">{bill.match.order_number ?? "draft"}</Link></h2>
-            <p className="mt-1 text-[13px] text-muted">What was ordered, what arrived on goods received notes, and what this bill charges. A difference is a warning, not a block.</p>
-            <div className="mt-3 overflow-x-auto">
-              <table className="tbl">
-                <thead>
-                  <tr><th scope="col">Line</th><th scope="col" className="!text-right">Ordered</th><th scope="col" className="!text-right">Received</th>
-                    <th scope="col" className="!text-right">Billed before</th><th scope="col" className="!text-right">This bill</th>
-                    <th scope="col" className="!text-right">Order price</th><th scope="col" className="!text-right">Bill price</th></tr>
-                </thead>
-                <tbody>
-                  {bill.match.lines.map((m) => (
-                    <tr key={m.line_id}>
-                      <td>{m.description}</td>
-                      <td className="num text-right">{m.ordered}</td>
-                      <td className="num text-right">{m.received ?? "—"}</td>
-                      <td className="num text-right">{m.billed_elsewhere}</td>
-                      <td className={`num text-right ${m.over ? "font-semibold text-bad" : ""}`}>{m.quantity}</td>
-                      <td className="num text-right">{formatAmount(m.order_price)}</td>
-                      <td className={`num text-right ${m.price_differs ? "font-semibold text-warn" : ""}`}>{formatAmount(m.bill_price)}{m.price_change && m.price_differs ? ` (${m.price_change}%)` : ""}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+          {bill.match && bill.match.lines.length > 0 && (
+            <section className="mt-6 border-t border-line pt-4" aria-label="Three-way match">
+              <h2 className="text-[17px] font-bold">Against purchase order{" "}
+                <Link href={`/purchase-orders/${encodeURIComponent(bill.match.order_id)}`} className="num hover:underline">{bill.match.order_number ?? "draft"}</Link></h2>
+              <p className="mt-1 text-[13px] text-muted">What was ordered, what arrived on goods received notes, and what this bill charges. A difference is a warning, not a block.</p>
+              <div className="mt-3 overflow-x-auto">
+                <table className="tbl">
+                  <thead>
+                    <tr><th scope="col">Line</th><th scope="col" className="!text-right">Ordered</th><th scope="col" className="!text-right">Received</th>
+                      <th scope="col" className="!text-right">Billed before</th><th scope="col" className="!text-right">This bill</th>
+                      <th scope="col" className="!text-right">Order price</th><th scope="col" className="!text-right">Bill price</th></tr>
+                  </thead>
+                  <tbody>
+                    {bill.match.lines.map((m) => (
+                      <tr key={m.line_id}>
+                        <td>{m.description}</td>
+                        <td className="num text-right">{m.ordered}</td>
+                        <td className="num text-right">{m.received ?? "—"}</td>
+                        <td className="num text-right">{m.billed_elsewhere}</td>
+                        <td className={`num text-right ${m.over ? "font-semibold text-bad" : ""}`}>{m.quantity}</td>
+                        <td className="num text-right">{formatAmount(m.order_price)}</td>
+                        <td className={`num text-right ${m.price_differs ? "font-semibold text-warn" : ""}`}>{formatAmount(m.bill_price)}{m.price_change && m.price_differs ? ` (${m.price_change}%)` : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </Card>
+        {books.journal && <TransactionJournal found={books.journal} />}
+      </DocumentColumns>
 
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {/* Paying comes first; voiding (in the document's actions) after it. */}
-          {!credit && !bill.demo && ["posted", "part_paid"].includes(bill.status) && (<>
-            {bill.scheduled_payment ? (<>
-              <Link href={`/payments-made/scheduled/${encodeURIComponent(bill.scheduled_payment.id)}`} className="rounded-lg bg-brand-tint px-3 py-2 text-center text-[13px] font-semibold text-brand hover:underline">
-                Payment of {bill.currency} {formatAmount(bill.scheduled_payment.amount)} scheduled for <Dt v={bill.scheduled_payment.pay_on} />
-              </Link>
-              {/* Paid already, or paying earlier: pay now, then cancel the schedule (the scheduled page says so). */}
-              <Link href={`/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}`} className="text-center text-[13px] font-semibold text-primary hover:underline">Pay now instead</Link>
-            </>) : (<>
-              <Link href={`/payments-made/new?supplier=${encodeURIComponent(bill.contact.id)}`} className="btn btn-primary justify-center">Pay this bill</Link>
-              <Link href={`/payments-made/scheduled/new?supplier=${encodeURIComponent(bill.contact.id)}`} className="btn justify-center">Schedule payment</Link>
-            </>)}
-          </>)}
-          {!bill.demo && <InvoiceActions invoice={bill} />}
-          {!bill.demo && <FixMistake kind={credit ? "supplier_credit" : "bill"} doc={bill} />}
-          {!bill.demo && bill.can.renumber && (
-            <ChangeNumber id={bill.id} current={bill.reference ?? ""} field="reference" noun={credit ? "supplier credit" : "bill"} />
-          )}
-          {landed && company && (landed.spread.length > 0 || landed.received.length > 0 || (landed.can.apply && Number(landed.left) > 0)) && (
-            <LandedCostPanel billId={bill.id} landed={landed} base={company.base_currency} />
-          )}
-          <DocumentHistoryPanel history={history} timeZone={settings?.timezone || "Africa/Addis_Ababa"} auditHref={`/audit?subject_id=${encodeURIComponent(bill.id)}`} />
-          <AttachmentsPanel kind="bill" documentId={bill.id} flag={typeof attachment === "string" ? attachment : undefined} demo={bill.demo} />
-          <TagsPanel kind="bill" id={bill.id} demo={bill.demo} />
-          {/* 141: what settles it (or what this credit settles), each un-applied on its own. */}
-          <AppliedList applications={bill.applications ?? []} canUnapply={Boolean(bill.can.apply) && !bill.demo} />
-          {canApply && <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills} bills />}
-          {canRefund && <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={bill.contact.id} currency={bill.currency} left={bill.amount_due} creditId={bill.id} accounts={moneyAccounts} draft={refundDraft} />}
-          <Card label="Pay to">
-            <h2 className="text-[17px] font-bold">Pay to</h2>
-            {payout.bank_name || payout.mobile_money_number ? (
-              <dl className="mt-1.5 text-sm">
-                {payout.bank_name && <div><dt className="inline text-muted">Bank </dt><dd className="inline">{payout.bank_name}</dd></div>}
-                {payout.account_name && <div><dt className="inline text-muted">Account name </dt><dd className="inline">{payout.account_name}</dd></div>}
-                {payout.account_number && <div><dt className="inline text-muted">Account </dt><dd className="num inline">{payout.account_number}</dd></div>}
-                {payout.mobile_money_number && <div><dt className="inline text-muted">{payout.mobile_money_provider ?? "Mobile money"} </dt><dd className="num inline">{payout.mobile_money_number}</dd></div>}
-              </dl>
-            ) : (
-              <p className="mt-1.5 text-sm text-muted">No payout details on the supplier yet.</p>
-            )}
-          </Card>
-        </aside>
-      </div>
-      {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
-    </>
+      {/* The pop-ups behind the menu. Each is on the page while its menu item can be: what it did is then said after it closes. */}
+      {canRenumber && (
+        <ActionDialog name="number" title="Change number">
+          <ChangeNumber id={bill.id} current={bill.reference ?? ""} field="reference" noun={noun} />
+        </ActionDialog>
+      )}
+      {fixes && (
+        <ActionDialog name="fix" title="Fix a mistake" intro="The ways to put it right, for the state it is in. Each of them keeps the history.">
+          <FixMistake kind={credit ? "supplier_credit" : "bill"} doc={bill} canVoid={flow.void} />
+        </ActionDialog>
+      )}
+      {hasLanded && landed && company && (
+        <ActionDialog name="landed-cost" title="Landed cost" wide>
+          <LandedCostPanel billId={bill.id} landed={landed} base={company.base_currency} />
+        </ActionDialog>
+      )}
+      {applies && (
+        <ActionDialog name="apply" title="Apply credit" intro={<>Credit left: <span className="num">{formatAmount(bill.amount_due)}</span></>}>
+          <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills} bills available={canApply} />
+        </ActionDialog>
+      )}
+      {canRefund && (
+        <ActionDialog name="refund" title={refundDraft ? "Record the supplier's refund (draft)" : "Record the supplier's refund"} startOpen={Boolean(refundDraft)}>
+          <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={bill.contact.id} currency={bill.currency} left={bill.amount_due} creditId={bill.id} accounts={moneyAccounts} draft={refundDraft} />
+        </ActionDialog>
+      )}
+      <BarSpace />
+    </InvoiceWorkflow>
   );
 }

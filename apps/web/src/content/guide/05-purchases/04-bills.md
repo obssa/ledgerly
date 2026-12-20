@@ -79,7 +79,7 @@ needs a warehouse in **Goods arrive in**. Click **Clear all lines** to start a t
 | **Currency**, **Exchange rate** | The invoice's currency, and its rate to your company's currency. |
 | **Goods arrive in** | The warehouse stock products come into. |
 | **Amounts are** | Whether the prices you type include VAT. |
-| **Attachments** | PDF, PNG, JPEG or WebP, up to 10 MB each. Sent once the bill is saved. |
+| **Attachments** | PDF, PNG, JPEG or WebP, up to 10 MB each: choose or drop several. Sent once the bill is saved. |
 
 > [!TIP]
 > If you type a **Bill no.** the supplier already has on another bill, Evenbooks says so as you type and offers a free
@@ -101,9 +101,9 @@ A draft bill is not in the books. To post it:
 If your role enters bills but does not approve them, click **Send for approval** instead. The bill shows **Awaiting
 approval** until someone who approves bills posts it.
 
-To send it back instead, the approver types why under **Reject: reason** (at least three characters) and clicks
-**Reject**. The bill returns to **Draft**, unposted, and the reason is kept in its history. Whoever entered it can
-then change it and send it for approval again.
+To send it back instead, the approver clicks **Reject**, types the **Reason** (at least three characters) and clicks
+**Reject** again. The bill returns to **Draft**, unposted, and the reason is kept under **Activity**. Whoever entered it
+can then change it and send it for approval again.
 
 > [!IMPORTANT]
 > Your company can set an approval limit in **Settings › Accounting**, under **Approval**, **Bills above**. A bill above
@@ -135,31 +135,54 @@ for those goods instead of adding them to stock again. See [Goods received](guid
 
 ## A bill's page
 
-Open any bill to see the supplier, the lines and totals, and the **Balance due**. On the right:
+Open any bill to see the supplier, the lines and the totals. Everything you can do with the bill is in the bar at the
+top of its page, which stays in sight while you scroll:
 
-- **Pay this bill** and **Schedule payment**: see [Pay suppliers](guide:purchases/pay-suppliers). If a payment is
-  scheduled, the panel shows when, with **Pay now instead**.
-- **Fix a mistake**: the ways to put the bill right for the state it is in (below).
-- **Change number**: correct the supplier's **Bill no.** with a reason. The amounts and the books stay as they are.
-- **Landed cost**: on a posted bill for freight, duty or clearing, add its cost to the goods another bill brought in.
-  Choose **The goods of**, **Spread by** **Value** or **Quantity**, the **Amount** and **Date**, and click **Add to the
-  cost of the goods**. Goods still on hand take it onto their value; goods already sold take it into cost of goods sold.
-- **History**: who made, changed and posted it, with every earlier version.
-- **Attachments** and **Tags**.
-- **Pay to**: the supplier's bank or wallet, from their supplier record.
+- **The main button** is the next step: **Approve and post** on a draft, **Pay this bill** on a bill that is owed. See
+  [Pay suppliers](guide:purchases/pay-suppliers). When a payment is already scheduled, the button reads **Pay now
+  instead**.
+- **Edit** opens the bill to change it (**Edit draft** on a draft).
+- **More** has the rest, and lists only what can be done with the bill as it is:
+  - **Schedule payment**: see [Pay suppliers](guide:purchases/pay-suppliers).
+  - **Change number**: correct the supplier's **Bill no.** with a reason. The amounts and the books stay as they are.
+  - **Fix a mistake**: the ways to put the bill right for the state it is in (below).
+  - **Record a supplier credit**: see [Supplier credits](guide:purchases/supplier-credits).
+  - **Landed cost**: on a posted bill for freight, duty or clearing, add its cost to the goods another bill brought in.
+    Choose **The goods of**, **Spread by** **Value** or **Quantity**, the **Amount** and **Date**, and click **Add to
+    the cost of the goods**. Goods still on hand take it onto their value; goods already sold take it into cost of
+    goods sold.
+  - **Void**, last and in red.
 
-The journal entry the bill posted is shown under it.
+Most of these open a pop-up over the page. Fill it in and click its button. To leave everything as it was, click
+**Cancel** or the cross at its corner, or press <kbd>Esc</kbd>. After a save the pop-up closes and a green message at
+the top of the page says what was done.
 
-![A posted bill with its payment, correction and history panels](shot:purchases-bill-detail)
+Beside the bill, a panel shows what is owed and what belongs to the bill:
+
+- **The summary**, at the top: the **Balance due** in large figures with the due date, the **Total** and what is
+  **Paid**, a payment that is scheduled, and **Pay to**: the supplier's bank or wallet, from their supplier record.
+- **Activity**: who made, changed and posted it, with every earlier version.
+- **Files**: the supplier's invoice as a scan or a photo, and any other file. Drop files on the dashed frame or click
+  **Choose files**. See [Attach files](guide:sales/invoices#attach-files).
+- **Tags**: the bill's tags.
+- **Applied**: the payments and credits that settle the bill. **Un-apply** beside one takes that settlement back.
+
+The journal entry the bill posted is shown under it. On a phone, the buttons are in a bar at the foot of the screen
+(the main button and an **Actions** menu), and the panel comes under the bill.
+
+![A posted bill: the bar with its buttons, the bill, and the panel beside it](shot:purchases-bill-detail)
 
 ## Fix a mistake
+
+Click **More**, then **Fix a mistake**. The pop-up shows the ways to put the bill right for the state it is in, each
+with its button.
 
 | The bill is | What to do |
 | --- | --- |
 | **Draft** or **Awaiting approval** | Click **Edit draft** and change anything. Nothing is in the books yet. |
-| Posted, nothing paid | Click **Edit**, change the lines, dates or amounts, type the **Reason for the change** and click **Save changes**. The bill and its entry keep their numbers and show the new figures. An edit is not a reversal: the ledger, the supplier's statement and the reports show the bill once, as it stands. The version before stays in its **History**. |
-| Posted and paid, or goods received against it | It cannot be edited as it is; the panel says why. Record a [supplier credit](guide:purchases/supplier-credits) for the difference. |
-| Should never have existed, nothing paid | Type a reason in **Void: reason** and click **Void bill**. The entry is reversed and the number kept. A draft can be voided too (nothing is reversed); one awaiting approval is rejected back to draft first. |
+| Posted, nothing paid | Click **Edit**, change the lines, dates or amounts, type the **Reason for the change** and click **Save changes**. The bill and its entry keep their numbers and show the new figures. An edit is not a reversal: the ledger, the supplier's statement and the reports show the bill once, as it stands. The version before stays under **Activity**. |
+| Posted and paid, or goods received against it | It cannot be edited as it is; the pop-up says why. Record a [supplier credit](guide:purchases/supplier-credits) for the difference. |
+| Should never have existed, nothing paid | Click **More**, then **Void**. Type the **Reason** and click **Void bill**. The entry is reversed and the number kept. A draft can be voided too (nothing is reversed); one awaiting approval is rejected back to draft first. |
 
 > [!WARNING]
 > Voiding reverses the bill's entry in your books. It cannot be undone; enter the bill again if you void it by mistake.

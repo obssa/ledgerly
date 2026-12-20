@@ -1,7 +1,7 @@
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
-import { getExpense, getExpenseOptions } from "@/lib/data";
+import { getAttachments, getExpense, getExpenseOptions } from "@/lib/data";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { InvoiceForm } from "../../../invoices/new/InvoiceForm";
 
@@ -23,6 +23,8 @@ export default async function EditExpensePage({ params, searchParams }: PageProp
   const back = `/expenses/${encodeURIComponent(id)}`;
   const draft = expense.status === "draft";
   if (draft ? !expense.can?.edit : !expense.can?.correct) redirect(back);
+  // Its files, added to and taken off from the form as on its own page.
+  const files = await getAttachments("expense", id);
 
   return (
     <>
@@ -30,7 +32,8 @@ export default async function EditExpensePage({ params, searchParams }: PageProp
         crumbs={[<Link key="up" href={back} className="hover:underline">Expense {expense.number ?? "(draft)"}</Link>, "Edit"]}
         title={draft ? <>Edit expense <Pill>Draft</Pill></> : <>Edit expense <span className="num">{expense.number}</span> <Pill tone="brand">Posted</Pill></>}
       />
-      <InvoiceForm options={options} kind="expense" draft={expense as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} acknowledged={draft ? [] : acknowledged} />
+      <InvoiceForm options={options} kind="expense" draft={expense as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} acknowledged={draft ? [] : acknowledged}
+        attachments={files ? { files: files.data, canAdd: files.can.add } : null} />
     </>
   );
 }

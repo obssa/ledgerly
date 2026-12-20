@@ -3,8 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "@/components/Link";
+import { FilePicker } from "@/components/document/FilePicker";
 import { VoiceRecorder, type Voice } from "@/components/issues/VoiceRecorder";
 import { answersFor, type IssueAnswer as Answer, type IssueStatus } from "@/lib/issues";
+
+/** What the screenshot's file control turns away before it is sent; the report's route and the API check again. */
+const PICTURE_RULES = { accept: "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp", maxBytes: 5 * 1024 * 1024 };
 
 /**
  * The reporter's answer on their own report. Fixed: confirm it, or reopen saying what is still wrong (a voice message
@@ -70,7 +74,7 @@ export function IssueAnswer({ id, status, page }: { id: string; status: IssueSta
       {reopening && (
         <div className="space-y-3 rounded-xl border border-line p-3">
           <div>
-            <label htmlFor="reopen-body" className="field-label">What is still wrong? *</label>
+            <label htmlFor="reopen-body" className="field-label">What is still wrong?</label>
             <textarea id="reopen-body" className="field min-h-[72px]" maxLength={2000} required value={body} onChange={(e) => setBody(e.target.value)} />
           </div>
           <div>
@@ -78,9 +82,9 @@ export function IssueAnswer({ id, status, page }: { id: string; status: IssueSta
             <VoiceRecorder voice={voice} onChange={setVoice} />
           </div>
           <div>
-            <label htmlFor="reopen-picture" className="field-label">A screenshot <span className="font-normal text-muted">(PNG, JPEG or WebP, 5 MB at most)</span></label>
-            <input id="reopen-picture" type="file" accept="image/png,image/jpeg,image/webp" className="block text-[13px]"
-              onChange={(e) => setPicture(e.target.files?.[0] ?? null)} />
+            <label htmlFor="reopen-picture" className="field-label">A screenshot</label>
+            <FilePicker id="reopen-picture" accept="image/png,image/jpeg,image/webp" rules={PICTURE_RULES} hint="PNG, JPEG or WebP, up to 5 MB." disabled={busy}
+              onChange={(files) => setPicture(files[0] ?? null)} />
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void send("reopened")}>{busy ? "Sending…" : "Reopen the report"}</button>

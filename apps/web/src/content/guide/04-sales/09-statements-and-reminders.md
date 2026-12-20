@@ -72,9 +72,10 @@ have no email address. A statement sent a moment ago is not sent again.
 ### Send a reminder by hand
 
 1. Open a posted invoice that is still owed.
-2. In **Payment reminders**, click **Send a reminder now**.
+2. Click **More**, then **Reminders**.
+3. Click **Send a reminder now**.
 
-The customer receives an email about that invoice and what is still due. The card lists every reminder sent, with
+The customer receives an email about that invoice and what is still due. The pop-up lists every reminder sent, with
 the time, whether it was **sent by hand** or **automatic**, and the address. An invoice gets at most one reminder in 24
 hours.
 
@@ -94,13 +95,13 @@ recorded on the invoice as **automatic, 7 days after due**. See [Sales settings]
 If your terms allow you to charge interest on late payment, set the rate first: in **Settings › Sales**, under
 **Interest on late payment**, enter the **Rate, % a year** and the **Income account** it goes to.
 
-1. Open an overdue invoice. The panel **Interest on late payment** shows the days, the rate, what is owed and the
-   interest.
+1. Open an overdue invoice and click **More**, then **Interest**. The pop-up shows the days, the rate, what is owed
+   and the interest.
 2. In **Up to**, choose the last day to charge (today or earlier).
 3. Click **Charge interest**.
 
 A new draft invoice to the same customer opens, for the interest only, with no tax. Nothing posts until you approve
-it. The panel then lists the interest invoices charged, and the next charge starts where the last one ended. If you
+it. The pop-up then lists the interest invoices charged, and the next charge starts where the last one ended. If you
 void an interest invoice, its days can be charged again.
 
 ## What happens in your books

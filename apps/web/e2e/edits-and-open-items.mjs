@@ -619,6 +619,8 @@ try {
 
     await open(bill);
     check(cents(await figure("Balance due")) === owed - 100000, `after the credit the bill owes ${await figure("Balance due")}, not ${money(owed - 100000)}`);
+    // What settles a bill is under the Applied tab of the panel beside it.
+    await page.getByRole("tab", { name: /^Applied/ }).click();
     const applied = $('section[aria-label="Applied"]');
     check(await applied.count(), "the bill has no Applied list after the credit");
     check(/Journal/.test(await textOf(applied.first())) && (await textOf(applied.first())).includes("1,000.00"), `the bill's Applied list does not show the journal's 1,000.00: "${await textOf(applied.first())}"`);

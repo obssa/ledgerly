@@ -90,7 +90,7 @@ number. Settle it like an invoice, or apply a credit to it.
 
 Every settlement can be taken back on its own, without touching anything else.
 
-1. Open the invoice, the payment, the credit note or the journal. Its **Applied** list shows each settlement: what it is with, the date and the amount.
+1. Open the invoice, the payment, the credit note or the journal. Its **Applied** list shows each settlement: what it is with, the date and the amount. On an invoice or a credit note, the list is the **Applied** tab in the panel beside it.
 2. Click **Un-apply** beside the one to undo.
 3. Check **Date un-applied**. It cannot be before the date it was applied.
 4. Click **Un-apply**. (**Keep it** closes the question and changes nothing.)

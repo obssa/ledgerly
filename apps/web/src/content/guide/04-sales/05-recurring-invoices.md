@@ -16,7 +16,7 @@ on its date, dated that day and due by the customer's terms.
 ## Set up a recurring invoice
 
 1. Open the invoice you want to repeat from **Sales › Invoices**.
-2. On the right, click **Repeat this invoice** to open it.
+2. Click **More**, then **Make recurring**.
 3. In **Every**, choose **Week**, **Month**, **Quarter** or **Year**.
 4. In **First on**, choose the date of the first new invoice. It is today or later.
 5. In **Until**, choose the last date, or leave it empty to repeat until you pause it.
@@ -24,13 +24,13 @@ on its date, dated that day and due by the customer's terms.
    supply".
 7. If you can post invoices, tick **Post each invoice (otherwise a draft to check and approve)** to post them
    automatically.
-8. Click **Repeat it**. The **Recurring invoices** list opens.
+8. Click **Make it recurring**. The **Recurring invoices** list opens.
 
 Each new invoice copies the customer, lines and notes as they are when you set it up. Later changes to the original
 invoice do not change the recurring invoice.
 
 > [!NOTE]
-> Only an invoice is repeated, not a credit note. A void invoice has no **Repeat this invoice** panel.
+> Only an invoice is repeated, not a credit note. A void invoice has no **Make recurring** in its **More** menu.
 
 ## The recurring invoice list
 

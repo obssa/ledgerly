@@ -42,6 +42,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   experimental: {
     sri: { algorithm: "sha256" },   // each script file carries its hash, so a changed file is refused (S6)
+    // A form sent to a Server Function may carry a file to read: a statement or an import, an Excel workbook of up to
+    // 5 MB. The default of 1 MB stopped such a file before the form's own size check could answer in words; each form
+    // still refuses what is over its own limit (lib/statements.ts, lib/xlsxRead.ts).
+    serverActions: { bodySizeLimit: "6mb" },
+    // The proxy keeps a copy of each request's body, by default only its first 10 MB: an attachment of 10 MB with the
+    // form around it would arrive cut short. Room for the largest upload this site takes (attachments/upload).
+    proxyClientMaxBodySize: "12mb",
   },
   partialPrefetching: true,
   turbopack: {

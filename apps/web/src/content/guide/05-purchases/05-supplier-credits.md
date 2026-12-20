@@ -18,7 +18,7 @@ bill, see [Fix a mistake](guide:purchases/bills#fix-a-mistake).
 ## Record a supplier credit
 
 1. Open the bill from **Purchases › Bills**.
-2. In **Fix a mistake**, under **Issue a supplier credit**, click **Record a supplier credit**.
+2. Click **More**, then **Record a supplier credit**.
 3. Type the **Supplier's credit note number**.
 4. Set the **Date**. It cannot be before the bill's date.
 5. In **Reason**, say why, for example "200 bags returned, misprinted". It is required.
@@ -35,20 +35,20 @@ A credit can never take back more than the bill still has to credit: Evenbooks r
 
 ## Fix a mistake
 
-Open the credit from **Purchases › Supplier credits**. The **Fix a mistake** panel shows what you can do for the state it
-is in.
+Open the credit from **Purchases › Supplier credits** and click **More**, then **Fix a mistake**. The pop-up shows what
+you can do for the state it is in.
 
 | The supplier credit is | What to do |
 | --- | --- |
 | **Draft** or **Awaiting approval** | Click **Edit draft**. Change the **Supplier's credit note number**, **Date**, **Reason**, lines or **The goods went back to the supplier**, then click **Save changes**. Nothing is in the books yet. |
-| A draft that should never have been recorded | Type a reason in **Void: reason** and click **Void supplier credit**. Nothing was in the books; the number is kept. |
+| A draft that should never have been recorded | Click **More**, then **Void**. Type the **Reason** and click **Void supplier credit**. Nothing was in the books; the number is kept. |
 | Posted, and wrong | A posted credit is not edited. Void it (below), then record the supplier credit again from its bill with the right lines. |
-| Posted, and the supplier refunded part of it | It cannot be voided as it is; the panel says why. Reverse the refund first (open it from **Sales › Refunds**), then void the credit. |
+| Posted, and the supplier refunded part of it | It cannot be voided as it is; the pop-up says why. Reverse the refund first (open it from **Sales › Refunds**), then void the credit. |
 
 ### Void a posted supplier credit
 
-1. Open the credit.
-2. In **Void: reason**, say why, for example "Entered twice".
+1. Open the credit and click **More**, then **Void**.
+2. In **Reason**, say why, for example "Entered twice".
 3. Click **Void supplier credit**.
 
 The credit comes off every bill it was applied to, so those bills are owed again for that amount. Its entry is reversed,
@@ -95,18 +95,19 @@ average cost. The entry credits Inventory with the line amounts, and any differe
 
 ## Use what is left of a credit
 
-Open the credit. If any of it is left, the right side shows what you can do with it.
+Open the credit. While any of it is left, its main button is **Apply credit**, and **More** has **Record a refund**.
+The summary beside it shows the **Remaining credit**.
 
 ![A supplier credit with the credit left to apply](shot:purchases-supplier-credit-detail)
 
 ### Apply it to another bill
 
-1. In **Apply credit**, under **Credit left**, choose the **Bill**. Only the same supplier's open bills in the same
-   currency are offered.
-2. Type the **Amount** to apply.
-3. Click **Apply credit**.
+1. Click **Apply credit**, at the top of the page. The pop-up shows the **Credit left**.
+2. Choose the **Bill**. Only the same supplier's open bills in the same currency are offered.
+3. Type the **Amount** to apply.
+4. Click **Apply credit**.
 
-If the supplier has no other open bill, the panel says so and the credit waits for their next bill.
+If the supplier has no other open bill, the pop-up says so and the credit waits for their next bill.
 
 ### Use a credit
 
@@ -119,8 +120,8 @@ oldest first, or over an amount you owe the supplier by journal. See
 
 A supplier credit taken off a bill can be put back without voiding the credit, while both stay posted.
 
-1. Open the supplier credit or the bill. Its **Applied** list shows each settlement: what it is with, the date and the
-   amount.
+1. Open the supplier credit or the bill and click the **Applied** tab in the panel beside it. It lists each
+   settlement: what it is with, the date and the amount.
 2. Click **Un-apply** beside the one to undo, check **Date un-applied**, and click **Un-apply**.
 
 The bill owes that amount again and the credit has it as **Remaining credit** again. Neither document changes
@@ -132,10 +133,11 @@ on dates and closed books.
 
 When the supplier pays you the money back instead:
 
-1. In **Record the supplier's refund**, type the **Amount** (at most what is left).
-2. Choose where it went in **Received into**: a bank, cash or mobile money account.
-3. Choose the **Method** and **Date**. For a cheque, type the **Cheque number (cheques only)**.
-4. Add a **Reference** and click **Record refund received**.
+1. Open the credit and click **More**, then **Record a refund**.
+2. Type the **Amount** (at most what is left).
+3. Choose where it went in **Received into**: a bank, cash or mobile money account.
+4. Choose the **Payment method** and **Date**. For a cheque, type the **Cheque number (cheques only)**.
+5. Add a **Reference** and click **Record refund received**.
 
 The refund posts **Dr** the money account and **Cr Accounts payable**, using up that part of the credit.
 

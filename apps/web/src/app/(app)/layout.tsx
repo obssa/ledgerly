@@ -78,7 +78,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         }
       />
       <div className="min-w-0 flex-1">
-        <div className="z-30 border-b border-line/70 bg-canvas px-4 py-3 sm:px-6 md:sticky md:top-0 lg:px-8 print:hidden">
+        {/* data-topbar: a document's own bar stays under this one, and measures it (components/document/StickyBar). */}
+        <div data-topbar="" className="z-30 border-b border-line/70 bg-canvas px-4 py-3 sm:px-6 md:sticky md:top-0 lg:px-8 print:hidden">
           <div className="mx-auto max-w-[1440px]">
             <Topbar
               company={

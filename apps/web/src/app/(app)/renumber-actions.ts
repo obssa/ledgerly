@@ -23,5 +23,5 @@ export async function renumberDocument(_: FormState | undefined, form: FormData)
     return formStateFromError(error);
   }
   refresh();
-  return { notice: `Changed to ${number}. The number before is kept in the history below.` };
+  return { notice: `Changed to ${number}. The number before is kept in the history.` };
 }

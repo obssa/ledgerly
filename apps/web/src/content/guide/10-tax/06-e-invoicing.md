@@ -40,14 +40,14 @@ For Ethiopian companies, posted invoices show **Queued** today.
 
 ### On an invoice
 
-Open an invoice: the **E-invoice** card on the right says where it stands:
+Open an invoice that went to the tax authority: the **E-invoice** tab in the panel beside it says where it stands:
 
-- "Not required, or not posted yet."
 - "Queued for the tax authority."
 - "Registered", followed by the number the tax authority gave it.
 - "Rejected:", followed by the reason.
 
-A cash sale shows the same card once it has a status.
+An invoice that did not go (it is not required, or the invoice is not posted yet) has no **E-invoice** tab. A cash sale
+shows the same in an **E-invoice** card once it has a status.
 
 ## What is not running yet
 

@@ -12,8 +12,11 @@ export const STATEMENT_TABS: { status: StatementStatus | "all"; label: string }[
   { status: "all", label: "All" },
 ];
 
-/** A statement file larger than this is refused before it is sent (Server Functions take 1 MB; a year of lines fits). */
+/** A statement or import file of text (CSV, OFX, MT940, a PDF) larger than this is refused; a year of lines fits. */
 export const MAX_STATEMENT_BYTES = 900_000;
+
+/** An Excel workbook larger than this is refused (lib/xlsxRead.ts). A form's Server Function takes 6 MB (next.config.ts). */
+export const MAX_WORKBOOK_BYTES = 5 * 1024 * 1024;
 
 /** The tab in the address bar, or "to review". */
 export function statementTab(value: unknown): StatementStatus | "all" {
@@ -31,13 +34,31 @@ export function categorisable(accounts: Account[], bankAccountId: string): Accou
 }
 
 /** What a form that takes a file or pasted lines tells the user when there is nothing to read, or too much. */
-export interface TextFormWords { missing: string; fileTooLarge: string; pastedTooLarge: string }
+export interface TextFormWords { missing: string; fileTooLarge: string; workbookTooLarge: string; pastedTooLarge: string }
 
 const STATEMENT_WORDS: TextFormWords = {
   missing: "Choose the statement file your bank or wallet exported (CSV, Excel, PDF, OFX, MT940 or camt.053), or paste its lines.",
   fileTooLarge: "The file is larger than 900 KB: export one month at a time.",
+  workbookTooLarge: "The workbook is larger than 5 MB: export one month at a time.",
   pastedTooLarge: "The statement is larger than 900 KB: paste one month at a time.",
 };
+
+const WORKBOOK_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/**
+ * Why a file chosen for a form that reads lines (a statement, an import) will not be read, said before it is sent: a
+ * workbook over 5 MB, anything else over 900 KB. Null when it may go. A workbook is known here by its name or the type
+ * the browser gives; the server reads the file itself and checks again. No kind of file is turned away here: a bank's
+ * export is read by what is in it, whatever it is called.
+ */
+export function textFileProblem(file: { name: string; type: string; size: number }, words: TextFormWords): string | null {
+  if (file.size === 0) return "This file is empty.";
+  if (/\.xlsx$/i.test(file.name) || file.type === WORKBOOK_TYPE) return file.size > MAX_WORKBOOK_BYTES ? words.workbookTooLarge : null;
+  return file.size > MAX_STATEMENT_BYTES ? words.fileTooLarge : null;
+}
+
+/** The same for a bank statement. */
+export const statementFileProblem = (file: { name: string; type: string; size: number }) => textFileProblem(file, STATEMENT_WORDS);
 
 /** The text from the form: an uploaded file (the "file" field), or lines pasted into the box (the "csv" field). */
 export async function textFrom(form: FormData, words: TextFormWords): Promise<{ csv: string; fileName?: string } | { error: string }> {

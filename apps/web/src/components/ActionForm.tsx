@@ -42,7 +42,11 @@ export function clearTyped(form: HTMLFormElement): void {
     else if (el instanceof HTMLInputElement) {
       if ("state" in el.dataset) continue;
       if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
-      else if (el.type === "file") el.value = "";
+      else if (el.type === "file") {
+        el.value = "";
+        // A file control that draws its own list of what was chosen (components/document/FilePicker) is told it is empty.
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
       else if (!["hidden", "submit", "button", "reset", "image"].includes(el.type)) el.value = el.defaultValue;
     }
   }

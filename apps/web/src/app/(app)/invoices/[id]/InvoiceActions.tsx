@@ -1,78 +1,124 @@
 "use client";
 
+import { createContext, useActionState, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmSubmit } from "@/components/ConfirmEdit";
-import { useActionState } from "react";
-import type { BillDetail, InvoiceDetail } from "@/lib/api";
+import { ActionDialog, ActionProblem, CloseDialog, DialogResult } from "@/components/document/ActionDialog";
+import { announce } from "@/components/document/signals";
+import type { Workflow } from "@/lib/documentActions";
+import type { EditWarning } from "@/lib/editWarnings";
+import type { FormState } from "@/lib/forms";
 import { billAction } from "../../bills/actions";
 import { invoiceAction } from "../actions";
 
-/** What can be done with this invoice or bill now, for this role. The API checks again on every call. */
-export function InvoiceActions({ invoice }: { invoice: InvoiceDetail | BillDetail }) {
-  const bill = invoice.type === "bill" || invoice.type === "vendor_credit";   // both go through the bill routes
-  const [state, action, pending] = useActionState(bill ? billAction : invoiceAction, undefined);
-  const open = invoice.status === "draft" || invoice.status === "awaiting_approval";
-  const posted = invoice.status === "posted";
-  const draft = invoice.status === "draft";
-  // A registered e-invoice is corrected with a credit note, not voided (tax-authority rule; the API refuses too).
-  const registered = invoice.einvoice_submissions?.some((s) => s.status === "cleared" || s.status === "submitted") ?? false;
-  // A draft is voided as it is; a posted document has its entry reversed. 124: a supplier credit too, even once applied
-  // (it comes off the bills it settled). A credit note is never voided here, and nothing awaiting approval is (reject it first).
-  const supplierCredit = invoice.type === "vendor_credit";
-  const voidable = invoice.type !== "credit_note" && (draft || (posted && (supplierCredit || !registered)));
+type Go = { action: (data: FormData) => void; state: FormState | undefined; pending: boolean };
+
+/** Approve and Send for approval: one action for the page, so the header's button and what it answered are one. */
+const WorkflowContext = createContext<Go | null>(null);
+
+/**
+ * What moves an invoice or a bill on: approve and post, send for approval, reject, void (lib/documentActions
+ * workflowOf says which of them apply; the API checks again on every call). It stands around the whole page and is
+ * there before and after each step: the button that approved the draft is gone once it is posted, and the Void form
+ * once it is void, so what was done is said from here, on the page. Reject and Void each ask for a reason in a pop-up.
+ */
+export function InvoiceWorkflow({ id, flow, warnings, children }: {
+  id: string;
+  flow: Workflow;
+  /** What a void touches that is confirmed first (reconciled, matched to a statement line, closed books). */
+  warnings?: readonly EditWarning[] | null;
+  children: ReactNode;
+}) {
+  const act = flow.bill ? billAction : invoiceAction;   // a supplier credit goes through the bill routes too
+  const [goState, go, going] = useActionState(act, undefined);
+  const [rejectState, reject, rejecting] = useActionState(act, undefined);
+  const [voidState, voidIt, voiding] = useActionState(act, undefined);
+
+  // The header's buttons have no form to answer in: the page says what they did, or why they were refused.
+  const seen = useRef(goState);
+  useEffect(() => {
+    if (goState === seen.current) return;
+    seen.current = goState;
+    if (goState?.notice) announce({ tone: "good", text: goState.notice });
+    else if (goState?.error) announce({ tone: "bad", text: goState.error });
+  }, [goState]);
+
+  const value = useMemo(() => ({ action: go, state: goState, pending: going }), [go, goState, going]);
+  const supplierCredit = flow.noun === "supplier credit";
 
   return (
-    <div className="flex flex-col gap-3">
-      {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
-      {state?.notice && <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
+    <WorkflowContext.Provider value={value}>
+      {children}
 
-      {open && invoice.can.approve && (
-        <ActionForm action={action} state={state} pending={pending}>
-          <input type="hidden" name="id" value={invoice.id} />
-          <input type="hidden" name="action" value="approve" />
-          <button type="submit" className="btn btn-primary w-full justify-center" disabled={pending}>{pending ? "Posting…" : "Approve and post"}</button>
-        </ActionForm>
-      )}
-      {invoice.status === "draft" && invoice.can.edit && !invoice.can.approve && (
-        <ActionForm action={action} state={state} pending={pending}>
-          <input type="hidden" name="id" value={invoice.id} />
-          <input type="hidden" name="action" value="submit" />
-          <button type="submit" className="btn w-full justify-center" disabled={pending}>Send for approval</button>
-        </ActionForm>
-      )}
       {/* Awaiting approval: sent back to draft with the reason, for whoever made it to change. */}
-      {(invoice.type === "invoice" || invoice.type === "bill") && invoice.status === "awaiting_approval" && invoice.can.approve && (
-        <ActionForm action={action} state={state} pending={pending} className="rounded-xl border border-line p-3">
-          <input type="hidden" name="id" value={invoice.id} />
-          <input type="hidden" name="action" value="reject" />
-          <label className="field-label" htmlFor="reject-reason">Reject: reason</label>
-          <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder={bill ? "Wrong supplier" : "Wrong customer"} />
-          <p className="mt-1.5 text-[13px] text-muted">It goes back to draft, unposted. The reason is kept in its history.</p>
-          <button type="submit" className="btn mt-2" disabled={pending}>Reject</button>
-        </ActionForm>
-      )}
-      {posted && registered && (
-        <p className="rounded-xl border border-line p-3 text-[13px] text-muted">
-          Registered with the tax authority: correct it with a credit note and, if needed, a new invoice.
-        </p>
-      )}
-      {voidable && invoice.can.void && (
-        <ActionForm action={action} state={state} pending={pending} confirmVerb="void" className="rounded-xl border border-line p-3">
-          <input type="hidden" name="id" value={invoice.id} />
-          <input type="hidden" name="action" value="void" />
-          <label className="field-label" htmlFor="reason">Void: reason</label>
-          <input className="field" id="reason" name="reason" minLength={3} maxLength={500} required />
-          <p className="mt-1.5 text-[13px] text-muted">
-            {draft
-              ? "Nothing was posted, so nothing is reversed. It no longer counts anywhere, and its number is kept."
-              : supplierCredit
-              ? "It comes off the bills it was applied to, so they are owed again. The entry is reversed and the number kept."
-              : <>The entry is reversed and the number kept.{bill ? "" : " A registered e-invoice is corrected with a credit note instead."}</>}
+      <ActionDialog name="reject" title={`Reject this ${flow.noun}`} intro="It goes back to draft, unposted. The reason is kept in its history.">
+        <DialogResult state={rejectState} />
+        {flow.reject ? (
+          <ActionForm action={reject} state={rejectState} pending={rejecting} className="grid gap-3">
+            <ActionProblem state={rejectState} />
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="action" value="reject" />
+            <div>
+              <label className="field-label" htmlFor="reject-reason">Reason</label>
+              <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder={flow.bill ? "Wrong supplier" : "Wrong customer"} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="btn btn-primary" disabled={rejecting}>{rejecting ? "Rejecting…" : "Reject"}</button>
+              <CloseDialog disabled={rejecting} />
+            </div>
+          </ActionForm>
+        ) : <p className="text-sm text-muted">Only a {flow.noun} that is waiting for approval can be rejected.</p>}
+      </ActionDialog>
+
+      <ActionDialog name="void" title={`Void this ${flow.noun}`}>
+        <DialogResult state={voidState} />
+        {flow.void ? (
+          <ActionForm action={voidIt} state={voidState} pending={voiding} confirmVerb="void" className="grid gap-3">
+            <ActionProblem state={voidState} />
+            <input type="hidden" name="id" value={id} />
+            <input type="hidden" name="action" value="void" />
+            <p className="text-sm text-muted">
+              {flow.draft
+                ? "Nothing was posted, so nothing is reversed. It no longer counts anywhere, and its number is kept."
+                : supplierCredit
+                ? "It comes off the bills it was applied to, so they are owed again. The entry is reversed and the number kept."
+                : <>The entry is reversed and the number kept.{flow.bill ? "" : " A registered e-invoice is corrected with a credit note instead."}</>}
+            </p>
+            <div>
+              <label className="field-label" htmlFor="void-reason">Reason</label>
+              <input className="field" id="void-reason" name="reason" minLength={3} maxLength={500} required />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {/* A posted one the bank statement agrees with, or dated in closed books, asks first; a draft has nothing to ask. */}
+              <ConfirmSubmit warnings={flow.draft ? undefined : warnings ?? undefined} verb="void" className="btn !border-[#f3b5ae] !text-bad hover:!bg-bad-tint" disabled={voiding}>
+                {voiding ? "Voiding…" : supplierCredit ? "Void supplier credit" : flow.bill ? "Void bill" : flow.noun === "credit note" ? "Void credit note" : "Void invoice"}
+              </ConfirmSubmit>
+              <CloseDialog disabled={voiding} />
+            </div>
+          </ActionForm>
+        ) : (
+          <p className="text-sm text-muted">
+            {flow.registered
+              ? "Registered with the tax authority: correct it with a credit note and, if needed, a new invoice."
+              : `This ${flow.noun} cannot be voided as it is.`}
           </p>
-          {/* A posted one the bank statement agrees with, or dated in closed books, asks first; a draft has nothing to ask. */}
-          <ConfirmSubmit warnings={posted ? invoice.edit_warnings : undefined} verb="void" className="btn mt-2" disabled={pending}>{supplierCredit ? "Void supplier credit" : bill ? "Void bill" : "Void invoice"}</ConfirmSubmit>
-        </ActionForm>
-      )}
-    </div>
+        )}
+      </ActionDialog>
+    </WorkflowContext.Provider>
+  );
+}
+
+/** The header's main button for a draft: approve and post it, or (a role that cannot post) send it for approval. */
+export function WorkflowButton({ id, step }: { id: string; step: "approve" | "submit" }) {
+  const go = useContext(WorkflowContext);
+  if (!go) return null;
+  return (
+    <ActionForm action={go.action} state={go.state} pending={go.pending} draft={false}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="action" value={step} />
+      <button type="submit" className="btn btn-primary" disabled={go.pending}>
+        {step === "approve" ? (go.pending ? "Posting…" : "Approve and post") : go.pending ? "Sending…" : "Send for approval"}
+      </button>
+    </ActionForm>
   );
 }

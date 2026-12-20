@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account } from "./api";
-import { categorisable, signed, statementFrom, statementTab } from "./statements";
+import { MAX_STATEMENT_BYTES, MAX_WORKBOOK_BYTES, categorisable, signed, statementFileProblem, statementFrom, statementTab } from "./statements";
 
 const account = (over: Partial<Account>): Account => ({ id: "x", code: "0000", name: "x", type: "expense", subtype: null, system_key: null, currency: null, is_active: true, ...over });
 
@@ -44,6 +44,29 @@ describe("statementFrom", () => {
     const big = new FormData();
     big.append("csv", "x".repeat(900_001));
     expect(await statementFrom(big)).toHaveProperty("error");
+  });
+});
+
+describe("statementFileProblem", () => {
+  const file = (name: string, type: string, size: number) => ({ name, type, size });
+  const sheet = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  it("lets a statement of text go up to 900 KB and says what to do with a larger one", () => {
+    expect(statementFileProblem(file("nov.csv", "text/csv", MAX_STATEMENT_BYTES))).toBeNull();
+    expect(statementFileProblem(file("nov.csv", "text/csv", MAX_STATEMENT_BYTES + 1))).toBe("The file is larger than 900 KB: export one month at a time.");
+    expect(statementFileProblem(file("nov.pdf", "application/pdf", 2 * 1024 * 1024))).toMatch(/larger than 900 KB/);
+  });
+
+  it("lets a workbook go up to 5 MB, known by its name or its type", () => {
+    expect(statementFileProblem(file("Year.XLSX", "", 3 * 1024 * 1024))).toBeNull();
+    expect(statementFileProblem(file("export", sheet, MAX_WORKBOOK_BYTES))).toBeNull();
+    expect(statementFileProblem(file("year.xlsx", sheet, MAX_WORKBOOK_BYTES + 1))).toBe("The workbook is larger than 5 MB: export one month at a time.");
+  });
+
+  it("turns no kind of file away (a bank's export is read by what is in it), only an empty one", () => {
+    expect(statementFileProblem(file("0012345.sta", "", 4096))).toBeNull();
+    expect(statementFileProblem(file("export.dat", "application/octet-stream", 4096))).toBeNull();
+    expect(statementFileProblem(file("nov.csv", "text/csv", 0))).toBe("This file is empty.");
   });
 });
 

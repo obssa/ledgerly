@@ -21,7 +21,7 @@ left stays on the order as a back-order.
 | | A printed delivery note | A delivery note that takes goods out of stock |
 | --- | --- | --- |
 | **What it is** | A posted invoice or cash sale on paper without prices, to go with the goods and come back signed. | A record that goods of a confirmed sales order left your warehouse, before you invoice them. |
-| **Where** | **Print delivery note** on the invoice or the cash sale. | **Goods leaving?** on the sales order, and **Sales › Delivery notes**. |
+| **Where** | **Print**, then **Delivery note** on the invoice; **Print delivery note** on the cash sale. | **Goods leaving?** on the sales order, and **Sales › Delivery notes**. |
 | **What it changes** | Nothing. The invoice or cash sale already took the goods out of stock. | The goods leave stock at their cost and the cost of goods sold is recorded that day. |
 | **Needs** | Nothing: every company has it. | **Deliver sales orders in parts with delivery notes**, switched on in **Settings › Sales**. |
 
@@ -31,7 +31,8 @@ goods leave in parts before you invoice them, and you want stock to show what re
 ## Print a delivery note
 
 1. Open a posted invoice (**Sales › Invoices**) or cash sale (**Sales › Cash sales**).
-2. Click **Print delivery note**. The delivery note opens as a PDF in a new tab.
+2. On an invoice, click **Print**, then **Delivery note**. On a cash sale, click **Print delivery note**. The delivery
+   note opens as a PDF in a new tab.
 3. Print it, or save it to send.
 
 The delivery note carries your logo and company details as your invoices do, the title **Delivery note**, the invoice or

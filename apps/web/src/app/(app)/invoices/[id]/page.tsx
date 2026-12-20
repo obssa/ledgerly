@@ -3,11 +3,12 @@ import { DocumentFields } from "@/components/DocumentFields";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getMoneyAccounts, getOpenInvoices, getLateInterest, getWriteOffs, getCustomerChoices, getRefundDraft } from "@/lib/data";
+import { Card, Pill } from "@/components/ui";
+import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getMoneyAccounts, getOpenInvoices, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft } from "@/lib/data";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
+import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { parse } from "@/lib/decimal";
+import { parse, toString } from "@/lib/decimal";
 import { invoiceRecipients } from "@/lib/invoice";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { ApplyCredit } from "./ApplyCredit";
@@ -17,69 +18,165 @@ import { RetentionPanel } from "./RetentionPanel";
 import { BadDebtPanel } from "./BadDebtPanel";
 import { InterestPanel } from "./InterestPanel";
 import { BatchInvoice } from "./BatchInvoice";
-import { InvoiceActions } from "./InvoiceActions";
-import { PrintInvoice, SendInvoice } from "./SendInvoice";
+import { InvoiceWorkflow, WorkflowButton } from "./InvoiceActions";
+import { SendInvoice } from "./SendInvoice";
 import { ShareWhatsApp } from "@/components/ShareWhatsApp";
-import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
-import { TagsPanel } from "../../tags/TagsPanel";
+import { TagsBody, hasTags } from "../../tags/TagsPanel";
 import { RepeatInvoice } from "./RepeatInvoice";
-import { FixMistake } from "@/components/FixMistake";
-import { ConfirmLink } from "@/components/ConfirmEdit";
+import { FixMistake, hasFixes } from "@/components/FixMistake";
 import { ChangeNumber } from "@/components/ChangeNumber";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
 import { StampLine } from "@/components/RecordStamp";
+import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
+import { AttachFiles } from "@/components/document/AttachFiles";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import type { RailTab } from "@/components/document/RailTabs";
 
 export const metadata = { title: "Invoice" };
 
-/** One invoice: lines, totals, e-invoice state, warnings (credit limit) and what can be done next. */
+/**
+ * One invoice or credit note: the document itself (lines, totals, warnings such as the credit limit), and beside it
+ * what is owed and what belongs to it (history, files, tags, what settles it, the e-invoice). Everything that can be
+ * done with it is in the header: one main button, Edit, and the Send, Print and More menus, each opening a pop-up.
+ */
 export default async function InvoicePage({ params, searchParams }: PageProps<"/invoices/[id]">) {
   const { id } = await params;
   const { posted, attachment, corrected, draft } = await searchParams;
-  const [invoice, company, history] = await Promise.all([getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id)]);
+  const [invoice, company, history, files, tags] = await Promise.all([
+    getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id), getAttachments("invoice", id), getTransactionTags("invoice", id),
+  ]);
   if (!invoice) notFound();
   // Multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal.
   const books = await getDocumentBooks(invoice);
-  const writeOffs = invoice.type === "invoice" && !invoice.demo && ["posted", "part_paid", "paid"].includes(invoice.status) ? await getWriteOffs(invoice.id) : null;
-  const batchable = invoice.type === "invoice" && !invoice.demo && invoice.can.credit && invoice.status !== "void";
-  const customers = batchable ? await getCustomerChoices() : [];
-  const interest = invoice.type === "invoice" && !invoice.demo && ["posted", "part_paid", "paid"].includes(invoice.status) ? await getLateInterest(invoice.id) : null;
+  const live = !invoice.demo;
   const creditNote = invoice.type === "credit_note";
+  const booked = ["posted", "part_paid", "paid"].includes(invoice.status);
+  const owed = ["posted", "part_paid"].includes(invoice.status);
+  const writeOffs = !creditNote && live && booked ? await getWriteOffs(invoice.id) : null;
+  const batchable = !creditNote && live && invoice.can.credit && invoice.status !== "void";
+  const customers = batchable ? await getCustomerChoices() : [];
+  const interest = !creditNote && live && booked ? await getLateInterest(invoice.id) : null;
   await connection();
   // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a credit note "Unapplied" or "Applied".
   const status = creditNote ? creditStatus(invoice) : paymentStatus(invoice, await getCompanyToday());
   const submission = invoice.einvoice_submissions?.[0];
   const kind = creditNote ? "Credit note" : "Invoice";
+  const noun = kind.toLowerCase();
   // 120: what it is called on paper, as on its PDF ("Tax invoice" while the company is registered for VAT).
   const printed = invoice.title ?? kind;
   const taxInvoice = printed === "Tax invoice";
   const discounted = Number(invoice.discount_total ?? 0) > 0;
-  const canApply = creditNote && invoice.can.apply && ["posted", "part_paid"].includes(invoice.status) && Number(invoice.amount_due) > 0 && !invoice.demo;
+  const canApply = creditNote && invoice.can.apply && owed && Number(invoice.amount_due) > 0 && live;
   const openInvoices = canApply ? await getOpenInvoices(invoice.contact.id, invoice.currency) : [];
-  const canRefund = creditNote && Boolean(invoice.can.refund) && ["posted", "part_paid"].includes(invoice.status) && invoice.amount_due !== "0.00" && !invoice.demo;
+  const canRefund = creditNote && Boolean(invoice.can.refund) && owed && invoice.amount_due !== "0.00" && live;
   const moneyAccounts = canRefund ? await getMoneyAccounts(invoice.currency) : [];
   // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
   const refundDraft = canRefund ? await getRefundDraft(draft, "customer", { credit_id: invoice.id }) : null;
 
+  // ---------- what can be done with it now ----------
+  const base = `/invoices/${encodeURIComponent(invoice.id)}`;
+  const worked = workflowOf(invoice);
+  // The shared demo accounts read; they approve, reject and void nothing.
+  const flow = live ? worked : { ...worked, approve: false, submit: false, reject: false, void: false };
+  const canSend = live && Boolean(invoice.can.email) && booked;
+  const canWhatsApp = canSend && !creditNote;
+  const canRenumber = live && Boolean(invoice.can.renumber);
+  const fixes = live && hasFixes(creditNote ? "credit_note" : "invoice", invoice);
+  const canRemind = !creditNote && live && owed && Number(invoice.amount_due) > 0;
+  const retention = !creditNote && live && booked && (Boolean(invoice.can.retain) || (invoice.retentions ?? []).length > 0);
+  const canRepeat = !creditNote && live && invoice.can.credit && invoice.status !== "void";
+  const canBatch = batchable && customers.length > 0;
+  const hasInterest = interest !== null && (interest.charged.length > 0 || (interest.rate !== null && interest.can.charge && Number(interest.amount) > 0));
+  const hasWriteOffs = writeOffs !== null && (writeOffs.can.write_off || writeOffs.data.length > 0);
+  // The Apply credit pop-up stays on the page once the credit is used up: it is there to say so, and that it was applied.
+  const applies = creditNote && invoice.can.apply && booked && live;
+
+  const primary = flow.approve
+    ? <>{flow.reject && <OpenAction name="reject">Reject</OpenAction>}<WorkflowButton id={invoice.id} step="approve" /></>
+    : flow.submit ? <WorkflowButton id={invoice.id} step="submit" />
+    : live && !creditNote && owed ? <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}`} className="btn btn-primary">Receive payment</Link>
+    : canApply ? <OpenAction name="apply" className="btn btn-primary">Apply credit</OpenAction>
+    : undefined;
+  // A posted credit note is edited like an invoice; while its credit is applied, Fix a mistake says to un-apply it first.
+  const edit = booked
+    ? (invoice.can.correct && live ? { href: `${base}/edit`, label: "Edit", warnings: invoice.edit_warnings } : null)
+    : !creditNote && invoice.can.edit && live && ["draft", "awaiting_approval"].includes(invoice.status) ? { href: `${base}/edit`, label: "Edit draft" } : null;
+  const groups = menus(
+    menu("Send",
+      canSend && { kind: "action", label: "Email", name: "send" },
+      canWhatsApp && { kind: "action", label: "WhatsApp", name: "whatsapp" }),
+    booked && menu("Print",
+      { kind: "print", label: "Print", title: `${printed} ${invoice.number ?? ""}`.trim() },
+      { kind: "link", label: "Download PDF", href: `${base}/pdf`, download: true },
+      // 153: the goods without prices, to go with them and come back signed; moves nothing.
+      !creditNote && { kind: "link", label: "Delivery note", href: `${base}/delivery-note`, newTab: true }),
+    menu("More",
+      canRenumber && { kind: "action", label: "Change number", name: "number" },
+      fixes && { kind: "action", label: "Fix a mistake", name: "fix" },
+      live && booked && !creditNote && invoice.can.credit && { kind: "link", label: "Issue a credit note", href: `${base}/credit-note` },
+      canApply && { kind: "action", label: "Apply credit", name: "apply" },
+      canRefund && { kind: "action", label: "Pay the credit back", name: "refund" },
+      canRepeat && { kind: "action", label: "Make recurring", name: "repeat" },
+      canBatch && { kind: "action", label: "Send to more customers", name: "batch" },
+      canRemind && { kind: "action", label: "Reminders", name: "reminders" },
+      retention && { kind: "action", label: "Retention", name: "retention" },
+      hasInterest && { kind: "action", label: "Interest", name: "interest" },
+      hasWriteOffs && { kind: "action", label: "Write off", name: "write-off" },
+      flow.void && { kind: "action", label: "Void", name: "void", danger: true }),
+  );
+
+  // ---------- beside the document ----------
+  const standingOff = (writeOffs?.data ?? []).filter((w) => w.reversed_on === null).reduce((sum, w) => sum + parse(w.amount), 0n);
+  const heldBack = (invoice.retentions ?? []).filter((r) => r.released_on === null).reduce((sum, r) => sum + parse(r.amount), 0n);
+  const summary = summaryOf(invoice, { writtenOff: toString(standingOff), retained: toString(heldBack) });
+  const applications = invoice.applications ?? [];
+  const tabs: RailTab[] = [];
+  if (history) tabs.push({ key: "activity", label: "Activity", content: <DocumentHistoryPanel bare history={history} auditHref={`/audit?subject_id=${encodeURIComponent(invoice.id)}`} /> });
+  if (files) tabs.push({
+    key: "files", label: "Files", count: files.data.length,
+    content: <AttachFiles kind="invoice" documentId={invoice.id} files={files.data} canAdd={files.can.add && live} flag={typeof attachment === "string" ? attachment : undefined} />,
+  });
+  if (hasTags(tags)) tabs.push({
+    key: "tags", label: "Tags", count: tags.data.length,
+    content: <>
+      <TagsBody kind="invoice" id={invoice.id} tags={tags} demo={invoice.demo} />
+      <p className="mt-3 text-[13px] text-muted">Tags are made and renamed in <Link href="/tags" className="font-semibold text-brand hover:underline">Manage tags</Link>.</p>
+    </>,
+  });
+  // 141: what settles it (or what this credit note settles), each un-applied on its own.
+  if (booked || applications.length > 0) tabs.push({
+    key: "applied", label: "Applied", count: applications.length,
+    content: <AppliedList tab applications={applications} canUnapply={invoice.can.apply && live}
+      empty={creditNote ? "This credit has not been applied to an invoice or paid back yet." : "No payment or credit has been applied to this invoice yet."} />,
+  });
+  if (submission) tabs.push({
+    key: "einvoice", label: "E-invoice",
+    content: (
+      <p className="text-sm">
+        {submission.status === "cleared" ? <>Registered · <span className="num">{submission.clearance_number}</span></> :
+          submission.status === "rejected" ? <span className="text-bad">Rejected: {submission.last_error}</span> :
+          "Queued for the tax authority."}
+      </p>
+    ),
+  });
+
   return (
-    <>
-      <PageTitle
+    <InvoiceWorkflow id={invoice.id} flow={flow} warnings={invoice.edit_warnings}>
+      <DocumentHeader
         crumbs={<>{kind}</>}
-        title={<><span className="print:hidden">{kind}</span><span className="hidden print:inline">{printed}</span> {invoice.number ? <span className="num">{invoice.number}</span> : "(draft)"} <span className="print:hidden"><Pill tone={status.tone}>{status.label}</Pill></span></>}
-        actions={["posted", "part_paid", "paid"].includes(invoice.status)
-          ? <>{invoice.can.correct && !invoice.demo && <ConfirmLink href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} warnings={invoice.edit_warnings} className="btn print:hidden">Edit</ConfirmLink>}<a href={`/invoices/${encodeURIComponent(invoice.id)}/pdf`} className="btn print:hidden">Download PDF</a><PrintInvoice title={`${printed} ${invoice.number ?? ""}`.trim()} />
-            {/* 153: the goods without prices, to go with them and come back signed; moves nothing. */}
-            {!creditNote && <a href={`/invoices/${encodeURIComponent(invoice.id)}/delivery-note`} target="_blank" rel="noopener" className="btn print:hidden">Print delivery note</a>}</>
-          : !creditNote && invoice.can.edit && !invoice.demo && ["draft", "awaiting_approval"].includes(invoice.status)
-            ? <Link href={`/invoices/${encodeURIComponent(invoice.id)}/edit`} className="btn print:hidden">Edit draft</Link> : undefined}
+        title={<><span className="print:hidden">{kind}</span><span className="hidden print:inline">{printed}</span> {invoice.number ? <span className="num">{invoice.number}</span> : "(draft)"}</>}
+        status={<Pill tone={status.tone}>{status.label}</Pill>}
+        primary={primary} edit={edit} menus={groups}
       />
       <StampLine history={history} />
       {corrected === "1" && (
         <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good print:hidden">
-          Changes saved. The history below shows what changed, and the version before.
+          Changes saved. Activity shows what changed, and the version before.
         </p>
       )}
-      {/* On paper: who it is from (the page's own header and side panels are not printed). */}
+      {/* On paper: who it is from (the page's own header and side panel are not printed). */}
       <div className="mb-4 hidden text-[13px] print:block">
         {/* eslint-disable-next-line @next/next/no-img-element -- the company's own logo, served by this site */}
         {company.has_logo && <img src="/company-logo" alt="" className="mb-1.5 max-h-[56px] max-w-[200px] object-contain" />}
@@ -98,15 +195,27 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       </div>
       {posted === "0" && invoice.status !== "posted" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
-          Saved as a draft but not posted. Approve it below to see why, or send it for approval.
+          Saved as a draft but not posted. Click Approve and post to see why, or send it for approval.
         </p>
       )}
       {invoice.warnings.map((w) => (
         <p key={w.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">{w.message}</p>
       ))}
 
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Invoice">
+      <DocumentColumns rail={
+        <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label={`More about this ${noun}`}
+          summary={
+            <DocumentSummary summary={summary} currency={invoice.currency}
+              facts={!creditNote && invoice.due_date ? <>Due <span className="num"><Dt v={invoice.due_date} /></span></> : undefined}>
+              {worked.registered && (
+                <p className="mt-3 border-t border-line-soft pt-2.5 text-[13px] text-muted">
+                  Registered with the tax authority: correct it with a credit note and, if needed, a new invoice.
+                </p>
+              )}
+            </DocumentSummary>
+          } />
+      }>
+        <Card className="min-w-0" label="Invoice">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
             <div>
               <div className="text-[13px] text-muted">Customer</div>
@@ -173,62 +282,72 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
           )}
           {company.invoice_template?.footer && <p className="mt-6 hidden text-center text-[12px] text-muted print:block">{company.invoice_template.footer}</p>}
         </Card>
+        {books.journal && <TransactionJournal found={books.journal} />}
+      </DocumentColumns>
 
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 print:hidden">
-          {/* Receive payment, first on an invoice that is still owed. */}
-          {!invoice.demo && !creditNote && ["posted", "part_paid"].includes(invoice.status) && (
-            <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}`} className="btn btn-primary justify-center">Receive payment</Link>
-          )}
-          {!invoice.demo && invoice.can.email && ["posted", "part_paid", "paid"].includes(invoice.status) && (
-            <SendInvoice invoiceId={invoice.id} recipients={invoiceRecipients(invoice.email_to, invoice.contact.email)} cc={invoice.email_cc ?? null} label={kind}
-              saved={invoice.contact.email ?? null} customer={invoice.contact.name} />
-          )}
-          {!invoice.demo && invoice.can.email && !creditNote && ["posted", "part_paid", "paid"].includes(invoice.status) && (
-            <ShareWhatsApp kind="invoice" id={invoice.id} phone={invoice.contact.phone ?? null} />
-          )}
-          {!invoice.demo && <InvoiceActions invoice={invoice} />}
-          {!invoice.demo && invoice.can.renumber && (
-            <ChangeNumber id={invoice.id} current={invoice.number ?? ""} field="number" noun={creditNote ? "credit note" : "invoice"} />
-          )}
-          {/* A posted credit note is edited like an invoice; while its credit is applied, the card says to un-apply it first. */}
-          {!invoice.demo && <FixMistake kind={creditNote ? "credit_note" : "invoice"} doc={invoice} />}
-          {!creditNote && !invoice.demo && ["posted", "part_paid"].includes(invoice.status) && Number(invoice.amount_due) > 0 && (
-            <Reminders invoiceId={invoice.id} sent={invoice.reminders ?? []} canSend={Boolean(invoice.can.remind)} />
-          )}
-          {!creditNote && !invoice.demo && ["posted", "part_paid", "paid"].includes(invoice.status) && (invoice.can.retain || (invoice.retentions ?? []).length > 0) && (
-            <RetentionPanel invoiceId={invoice.id} retentions={invoice.retentions ?? []} canManage={Boolean(invoice.can.retain)}
-              canHold={["posted", "part_paid"].includes(invoice.status) && Number(invoice.amount_due) > 0} />
-          )}
-          {!creditNote && !invoice.demo && invoice.can.credit && invoice.status !== "void" && (
-            <RepeatInvoice invoiceId={invoice.id} canPost={invoice.can.approve} />
-          )}
-          {batchable && customers.length > 0 && <BatchInvoice invoiceId={invoice.id} customers={customers} canPost={invoice.can.approve} />}
-          {interest && (interest.charged.length > 0 || (interest.rate !== null && interest.can.charge && Number(interest.amount) > 0)) && (
-            <InterestPanel invoiceId={invoice.id} interest={interest} />
-          )}
-          {writeOffs && (writeOffs.can.write_off || writeOffs.data.length > 0) && (
-            <BadDebtPanel invoiceId={invoice.id} writeOffs={writeOffs.data} canManage={writeOffs.can.write_off}
-              owed={["posted", "part_paid"].includes(invoice.status) ? invoice.amount_due : "0"} issueDate={invoice.issue_date} />
-          )}
-          <DocumentHistoryPanel history={history} timeZone={company.timezone || "Africa/Addis_Ababa"} auditHref={`/audit?subject_id=${encodeURIComponent(invoice.id)}`} />
-          <AttachmentsPanel kind="invoice" documentId={invoice.id} flag={typeof attachment === "string" ? attachment : undefined} demo={invoice.demo} />
-          <TagsPanel kind="invoice" id={invoice.id} demo={invoice.demo} />
-          {/* 141: what settles it (or what this credit note settles), each un-applied on its own. */}
-          <AppliedList applications={invoice.applications ?? []} canUnapply={invoice.can.apply && !invoice.demo} />
-          {canApply && <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices} />}
-          {canRefund && <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} />}
-          <Card label="E-invoice">
-            <h2 className="text-[17px] font-bold">E-invoice</h2>
-            <p className="mt-1.5 text-sm">
-              {!submission ? "Not required, or not posted yet." :
-                submission.status === "cleared" ? <>Registered · <span className="num">{submission.clearance_number}</span></> :
-                submission.status === "rejected" ? <span className="text-bad">Rejected: {submission.last_error}</span> :
-                "Queued for the tax authority."}
-            </p>
-          </Card>
-        </aside>
-      </div>
-      {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
-    </>
+      {/* The pop-ups behind the menus. Each is on the page while its menu item can be: what it did is then said after it closes. */}
+      {canSend && (
+        <ActionDialog name="send" title={`Email the ${noun}`}>
+          <SendInvoice invoiceId={invoice.id} recipients={invoiceRecipients(invoice.email_to, invoice.contact.email)} cc={invoice.email_cc ?? null} label={kind}
+            saved={invoice.contact.email ?? null} customer={invoice.contact.name} />
+        </ActionDialog>
+      )}
+      {canWhatsApp && (
+        <ActionDialog name="whatsapp" title="Send by WhatsApp">
+          <ShareWhatsApp kind="invoice" id={invoice.id} phone={invoice.contact.phone ?? null} />
+        </ActionDialog>
+      )}
+      {canRenumber && (
+        <ActionDialog name="number" title="Change number">
+          <ChangeNumber id={invoice.id} current={invoice.number ?? ""} field="number" noun={noun} />
+        </ActionDialog>
+      )}
+      {fixes && (
+        <ActionDialog name="fix" title="Fix a mistake" intro="The ways to put it right, for the state it is in. Each of them keeps the history.">
+          <FixMistake kind={creditNote ? "credit_note" : "invoice"} doc={invoice} canVoid={flow.void} registered={worked.registered} canWriteOff={hasWriteOffs && Boolean(writeOffs?.can.write_off)} />
+        </ActionDialog>
+      )}
+      {canRemind && (
+        <ActionDialog name="reminders" title="Payment reminders">
+          <Reminders invoiceId={invoice.id} sent={invoice.reminders ?? []} canSend={Boolean(invoice.can.remind)} />
+        </ActionDialog>
+      )}
+      {retention && (
+        <ActionDialog name="retention" title="Retention" intro="What the customer holds back on this invoice until the work is complete.">
+          <RetentionPanel invoiceId={invoice.id} retentions={invoice.retentions ?? []} canManage={Boolean(invoice.can.retain)} canHold={owed && Number(invoice.amount_due) > 0} />
+        </ActionDialog>
+      )}
+      {canRepeat && (
+        <ActionDialog name="repeat" title="Make this invoice recurring" intro="A new invoice with these lines, for this customer, on each date: dated that day and due by their terms.">
+          <RepeatInvoice invoiceId={invoice.id} canPost={invoice.can.approve} />
+        </ActionDialog>
+      )}
+      {canBatch && (
+        <ActionDialog name="batch" title="Send to more customers" intro="A new invoice with these lines and notes for each customer ticked, dated the same day and due by their own terms. All are made, or none.">
+          <BatchInvoice invoiceId={invoice.id} customers={customers} canPost={invoice.can.approve} />
+        </ActionDialog>
+      )}
+      {hasInterest && interest && (
+        <ActionDialog name="interest" title="Interest on late payment">
+          <InterestPanel invoiceId={invoice.id} interest={interest} />
+        </ActionDialog>
+      )}
+      {hasWriteOffs && writeOffs && (
+        <ActionDialog name="write-off" title="Write off a bad debt" wide>
+          <BadDebtPanel invoiceId={invoice.id} writeOffs={writeOffs.data} canManage={writeOffs.can.write_off} owed={owed ? invoice.amount_due : "0"} issueDate={invoice.issue_date} />
+        </ActionDialog>
+      )}
+      {applies && (
+        <ActionDialog name="apply" title="Apply credit" intro={<>Credit left: <span className="num">{formatAmount(invoice.amount_due)}</span></>}>
+          <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices} available={canApply} />
+        </ActionDialog>
+      )}
+      {canRefund && (
+        <ActionDialog name="refund" title={refundDraft ? "Pay the credit back (draft)" : "Pay the credit back"} startOpen={Boolean(refundDraft)}>
+          <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} />
+        </ActionDialog>
+      )}
+      <BarSpace />
+    </InvoiceWorkflow>
   );
 }
