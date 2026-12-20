@@ -105,8 +105,18 @@ in several parts.
 
 Open an issued order to see, line by line, the **Qty** ordered, what was **Received**, what was **Billed** and what is
 **To come**. The bar at the top has the next step as its main button (**Issue to the supplier** on a draft, then
-**Receive goods** or **Make the bill**), **Edit draft** or **Revise**, and the menus **Print** and **More**. Each step
-opens in a pop-up:
+**Receive goods** or **Make the bill**), **Edit draft** or **Revise**, and the menus **Send**, **Print** and **More**.
+Each step opens in a pop-up:
+
+- **Send › Email to the supplier**: **To** starts with the email saved on the supplier; an address typed there is used
+  for this email only. Type a **Message** if you like and click **Send**. The order goes as a PDF file, and replies come
+  to your company's email. Sending a draft issues it first, so the supplier never gets an order without its number. A
+  cancelled order is not sent.
+- **Print › Print** opens the order as a PDF beside the page; **Print › Download PDF** saves it. The PDF has your
+  letterhead, the **Supplier**, **Deliver to** (the warehouse the goods arrive in and your address), the order and
+  expected dates, the lines with their item codes, tax for each rate, the total and the total in words, your terms for
+  purchase orders, and a place to sign it as **Authorised by**. A draft prints with **DRAFT** across the page, a
+  cancelled one with **VOID**. Set the terms in **Settings › Sales**, under **Documents on paper and as PDF files**.
 
 - **Receive goods**: record a goods received note. See [Goods received](guide:purchases/goods-received).
 - **Make the bill**: when the supplier's invoice came in. Type the quantity each line of their invoice covers (0 for a

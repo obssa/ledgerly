@@ -48,17 +48,20 @@ final class Delivering
     }
 
     /**
-     * Records what left: $quantities is order line id => quantity (zero for a line that did not go).
+     * Records what left: $quantities is order line id => quantity (zero for a line that did not go). $details are what
+     * the paper copy carries (156): delivery_address (kept on the note; the order's ship-to, else its bill-to, when none
+     * is given), packages, weight_kg, driver and vehicle, each optional.
      *
      * @param array<string, string> $quantities
+     * @param array{delivery_address?: ?string, packages?: ?int, weight_kg?: ?string, driver?: ?string, vehicle?: ?string} $details
      * @return array<string, mixed> the note
      */
-    public function deliver(Document $order, array $quantities, string $date, ?string $warehouseId, ?string $reference, ?string $note, string $userId): array
+    public function deliver(Document $order, array $quantities, string $date, ?string $warehouseId, ?string $reference, ?string $note, string $userId, array $details = []): array
     {
         $company = $this->current->get();
         $base = $company->base_currency;
 
-        return DB::transaction(function () use ($order, $quantities, $date, $warehouseId, $reference, $note, $userId, $company, $base) {
+        return DB::transaction(function () use ($order, $quantities, $date, $warehouseId, $reference, $note, $userId, $company, $base, $details) {
             $order = Document::query()->lockForUpdate()->with('lines')->findOrFail($order->getKey());
             if ($order->type !== 'sales_order' || $order->status !== 'accepted') {
                 throw new LedgerException('Goods are delivered against a confirmed sales order.');
@@ -109,12 +112,22 @@ final class Delivering
                 throw ValidationException::withMessages(['lines' => ['Nothing was delivered: give the quantity that left.']]);
             }
 
+            // 156: where the goods go, kept on the note as recorded, and what the paper copy says about the load.
+            $blank = fn ($v) => $v === null || trim((string) $v) === '' ? null : trim((string) $v);
+            $kept = [
+                'delivery_address' => $blank($details['delivery_address'] ?? null) ?? $blank($order->shipping_address) ?? $blank($order->billing_address),
+                'packages' => isset($details['packages']) ? (int) $details['packages'] : null,
+                'weight_kg' => $blank($details['weight_kg'] ?? null),
+                'driver' => $blank($details['driver'] ?? null),
+                'vehicle' => $blank($details['vehicle'] ?? null),
+            ];
             $id = (string) Str::uuid7();
             $number = 'DN-' . str_pad((string) $this->posting->nextNumber($company->getKey(), 'delivery_note'), 5, '0', STR_PAD_LEFT);
             $at = new DateTimeImmutable($date);
             DB::table('delivery_notes')->insert([
                 'id' => $id, 'company_id' => $company->getKey(), 'sales_order_id' => $order->getKey(), 'number' => $number, 'delivered_on' => $date,
                 'warehouse_id' => $warehouse->getKey(), 'reference' => $reference, 'note' => $note, 'created_by' => $userId,
+                ...$kept,
             ]);
             $cost = Money::zero($base);
             foreach ($take as $lineId => $quantity) {
@@ -149,7 +162,7 @@ final class Delivering
 
             $this->audit->record($company->getKey(), 'goods_delivered', 'sales_order', $order->getKey(), null,
                 ['delivery_note_id' => $id, 'number' => $number, 'delivered_on' => $date, 'warehouse_id' => $warehouse->getKey(), 'reference' => $reference,
-                    'delivered' => $take, 'cost' => $cost->toDecimalString(), 'journal_entry_id' => $entryId], userId: $userId);
+                    ...array_filter($kept, fn ($v) => $v !== null), 'delivered' => $take, 'cost' => $cost->toDecimalString(), 'journal_entry_id' => $entryId], userId: $userId);
 
             return $this->find($id);
         });
@@ -223,7 +236,7 @@ final class Delivering
         $note = DB::table('delivery_notes as d')->join('documents as o', 'o.id', '=', 'd.sales_order_id')
             ->join('contacts as c', 'c.id', '=', 'o.contact_id')->join('warehouses as w', 'w.id', '=', 'd.warehouse_id')
             ->where('d.id', $id)
-            ->first(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.note', 'd.status', 'd.journal_entry_id', 'd.void_reason', 'd.voided_at', 'd.created_at',
+            ->first(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.note', 'd.delivery_address', 'd.packages', 'd.weight_kg', 'd.driver', 'd.vehicle', 'd.status', 'd.journal_entry_id', 'd.void_reason', 'd.voided_at', 'd.created_at',
                 'd.sales_order_id', 'o.number as order_number', 'o.contact_id', 'c.name as customer', 'd.warehouse_id', 'w.name as warehouse']);
         if ($note === null) {
             abort(404);

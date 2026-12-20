@@ -21,7 +21,7 @@ left stays on the order as a back-order.
 | | A printed delivery note | A delivery note that takes goods out of stock |
 | --- | --- | --- |
 | **What it is** | A posted invoice or cash sale on paper without prices, to go with the goods and come back signed. | A record that goods of a confirmed sales order left your warehouse, before you invoice them. |
-| **Where** | **Print**, then **Delivery note** on the invoice; **Print delivery note** on the cash sale. | **Record a delivery** on the sales order, and **Sales › Delivery notes**. |
+| **Where** | **Print**, then **Delivery note**, on the invoice or the cash sale. | **Record a delivery** on the sales order, and **Sales › Delivery notes**. |
 | **What it changes** | Nothing. The invoice or cash sale already took the goods out of stock. | The goods leave stock at their cost and the cost of goods sold is recorded that day. |
 | **Needs** | Nothing: every company has it. | **Deliver sales orders in parts with delivery notes**, switched on in **Settings › Sales**. |
 
@@ -31,15 +31,14 @@ goods leave in parts before you invoice them, and you want stock to show what re
 ## Print a delivery note
 
 1. Open a posted invoice (**Sales › Invoices**) or cash sale (**Sales › Cash sales**).
-2. On an invoice, click **Print**, then **Delivery note**. On a cash sale, click **Print delivery note**. The delivery
-   note opens as a PDF in a new tab.
+2. Click **Print**, then **Delivery note**. The delivery note opens as a PDF in a new tab.
 3. Print it, or save it to send.
 
 The delivery note carries your logo and company details as your invoices do, the title **Delivery note**, the invoice or
 cash sale number and date (and the sales order it was made from), **Deliver to** (the customer, the shipping address or
 else the billing address on the invoice, and the customer's phone), and how it ships (**Ship via**, **Shipping date**,
-**Tracking no.**) when the invoice has them. It lists each product with its **Description**, **Qty** and **Unit**,
-then the invoice's notes, and at the foot two boxes to sign: **Delivered by** and **Received by** (with "Received in
+**Tracking no.**) when the invoice has them. It lists each product with its **Item code** (when the product has a
+SKU), **Description**, **Qty** and **Unit**, then **Total quantity**, the invoice's notes, and at the foot two boxes to sign: **Delivered by** and **Received by** (with "Received in
 good condition"), each with **Name**, **Signature** and **Date**.
 
 It shows no price, amount, tax or total. Stock and non-stock products are listed, and so are lines without a product;
@@ -119,8 +118,14 @@ With delivery notes switched on (see above), record goods on a delivery note fro
 3. Check **Goods leave from**. It starts on the order's warehouse; choose another if the goods leave from elsewhere.
 4. For each line, type the quantity that leaves now. Type `0` for a line that does not go now. Under each line Evenbooks
    shows what is on hand in that warehouse, and warns when you type more.
-5. Add a **Note** if needed.
-6. Click **Record the delivery note**. The delivery note opens.
+5. Check **Deliver to**. It starts with the order's shipping address (or its billing address); change it if these
+   goods go somewhere else. The note keeps the address as it is now, even if the order's address changes later.
+6. If you like, fill in **Packages**, **Gross weight (kg)**, **Driver** and **Vehicle plate**. They print on the note.
+   Leave them empty to write them by hand.
+7. Add a **Note** if needed.
+8. Click **Record the delivery note**. The delivery note opens.
+
+A delivery note does not change once it is recorded. If something on it is wrong, void it and record another.
 
 You can quote for, and confirm an order for, more than you have: the page says **Not enough in** the warehouse, with
 each product's shortage, and the order waits for the goods. The goods themselves cannot leave until they are in stock.
@@ -142,12 +147,20 @@ left.
 
 Go to **Sales › Delivery notes** to see every note with its **Date**, **No.**, **Customer**, **Sales order**,
 **Waybill no.**, **Warehouse** and **Status** (**Delivered** or **Void**). Click a number to open it. The note shows the
-order lines and quantities that left, and the line **Out of stock at their cost, as cost of goods sold** with the
-amount. Click **See its journal entry** to see what it posted. Its history is in the **Activity** tab beside it.
+order lines and quantities that left, where they went and, when you filled them in, the packages, weight, driver and
+vehicle, and the line **Out of stock at their cost, as cost of goods sold** with the amount. Click **See its journal entry** to see what it posted. Its history is in the **Activity** tab beside it.
 
-To print it, click **Print**, then **Print** (the PDF opens beside the page) or **Download PDF**. It is laid out like the printed delivery note above, with the
-note's number, **Delivered on**, the **Sales order**, the **Waybill or their order** number and the warehouse it left
-**From**, and the quantities that left on this note. It shows no price or cost. A void note still prints, with **VOID**
+To print it, click **Print**, then **Print** (the PDF opens beside the page) or **Download PDF**. It is laid out like
+the printed delivery note above, with the note's number, **Delivered on**, the **Sales order**, the customer's PO
+number, the **Waybill or their order** number and the warehouse it left **From**. Under **Shipment** it shows the
+packages, gross weight, driver and vehicle you filled in. Each line shows its **Item code**, then **Ordered** (on the
+sales order), **Delivered** (on this note) and **Outstanding** (still to deliver after this note and the ones before
+it), and the foot shows the **Total quantity** delivered. It shows no price or cost. Every page is numbered.
+
+To email it, click **Send**, then **Email to the customer**. **To** starts with the order's own **Customer email**,
+else the email saved on the customer; an address typed there is used for this email only. Type a **Message** if you
+like, then click **Send**. The note goes as a PDF file, and the email shows in the note's **Activity**. A void note is
+not sent. A void note still prints, with **VOID**
 across the page and the reason it was voided, so a copy kept on file is never taken for a live one.
 
 ![The delivery note list with each note's customer, sales order, waybill number and warehouse](shot:sales-delivery-notes-list)

@@ -17,19 +17,22 @@ use Dompdf\Options;
 use Illuminate\Support\Facades\DB;
 
 /**
- * One printed layout for the company's sales documents: invoices, credit notes, quotes and sales orders. The page is
- * built here from the company's own records, every value escaped, and rendered with nothing fetched from anywhere: no
- * remote files, no scripts, no PHP, fonts from the library only. In order:
+ * One printed layout for the company's documents: invoices, credit notes, quotes, sales orders, cash sales (printed as
+ * a sales receipt) and purchase orders. The page is built here from the company's own records, every value escaped,
+ * and rendered with nothing fetched from anywhere: no remote files, no scripts, no PHP, fonts from the library only.
+ * In order:
  *
  *  1. the letterhead (logo, names, TIN, VAT number, address), then the title, number, dates, the customer's PO number
  *     and the currency;
- *  2. Bill to and Ship to;
+ *  2. Bill to and Ship to (a purchase order: the supplier, and where the goods are to be delivered);
  *  3. the lines: #, item code, description, quantity, unit, unit price, discount, tax, amount (a column nothing fills
  *     is left out);
  *  4. the totals: subtotal, the document's discount, tax for each rate, the total in its currency, the total in the
- *     company's own currency when it is foreign, the deposit, what is still due, and the total in words;
+ *     company's own currency when it is foreign, the deposit, what is still due (a sales receipt: what was paid, and
+ *     how), and the total in words;
  *  5. notes, the terms and conditions for that kind of document, how to pay;
- *  6. a place to sign: a quote "Accepted by", a sales order "Authorised by";
+ *  6. a place to sign: a quote "Accepted by", a sales order and a purchase order "Authorised by", a sales receipt
+ *     "Received by";
  *  7. the footer, and "Page X of Y" on every page. A draft is marked DRAFT across the page, a void one VOID.
  */
 final class DocumentPdf
@@ -38,13 +41,17 @@ final class DocumentPdf
     public static ?bool $drawImages = null;
 
     /** The kinds this layout prints, and what each is called on paper (an invoice's name depends on VAT: title()). */
-    public const KINDS = ['invoice', 'credit_note', 'quote', 'sales_order'];
+    public const KINDS = ['invoice', 'credit_note', 'quote', 'sales_order', 'sales_receipt', 'purchase_order'];
 
     /** Statuses printed with a mark across the page: what is not, or no longer, a live document. */
     private const DRAFTS = ['draft', 'awaiting_approval'];
 
     /** The terms printed on each kind, from the company's template (CompanySettingsController::template). */
-    public const TERMS = ['invoice' => 'terms_invoice', 'credit_note' => 'terms_invoice', 'quote' => 'terms_quote', 'sales_order' => 'terms_sales_order'];
+    public const TERMS = ['invoice' => 'terms_invoice', 'credit_note' => 'terms_invoice', 'quote' => 'terms_quote', 'sales_order' => 'terms_sales_order',
+        'purchase_order' => 'terms_purchase_order'];
+
+    /** How a cash sale was paid, as printed on its receipt (PaymentReceivedController::METHODS). */
+    public const METHODS = ['cash' => 'Cash', 'bank_transfer' => 'Bank transfer', 'cheque' => 'Cheque', 'card' => 'Card', 'mobile_money' => 'Mobile money', 'other' => 'Other'];
 
     public function render(Company $company, Document $document): string
     {
@@ -141,6 +148,8 @@ final class DocumentPdf
             'credit_note' => 'Credit note',
             'quote' => 'Quote',
             'sales_order' => 'Sales order',
+            'sales_receipt' => 'Sales receipt',
+            'purchase_order' => 'Purchase order',
             default => \App\Domain\Tax\VatRegistration::on($company, $document->issue_date->format('Y-m-d')) ? 'Tax invoice' : 'Invoice',
         };
     }
@@ -153,6 +162,8 @@ final class DocumentPdf
         $date = fn ($v) => $e((string) DateFormat::format($v, $company));
         $type = (string) $document->type;
         $invoice = $type === 'invoice';
+        $purchase = $type === 'purchase_order';
+        $receipt = $type === 'sales_receipt';
         // 120: a company registered for VAT on the document's date prints its VAT registration number.
         $vat = \App\Domain\Tax\VatRegistration::on($company, $document->issue_date->format('Y-m-d'));
         $title = self::title($company, $document);
@@ -165,7 +176,8 @@ final class DocumentPdf
         [$dated, $until] = match ($type) {
             'quote' => ['Quote date', 'Expiration date'],
             'sales_order' => ['Order date', 'Delivery date'],
-            'credit_note' => ['Date', null],
+            'purchase_order' => ['Order date', 'Expected date'],
+            'credit_note', 'sales_receipt' => ['Date', null],
             default => ['Invoice date', 'Due date'],
         };
         // 111: the custom fields set to print, each with its value.
@@ -178,21 +190,31 @@ final class DocumentPdf
             . '<div>' . $dated . ' ' . $date($document->issue_date) . '</div>'
             . ($termName !== null ? '<div>Terms ' . $e($termName) . '</div>' : '')
             . ($until !== null && $document->due_date ? '<div>' . $until . ' ' . $date($document->due_date) . '</div>' : '')
-            . ($document->reference && $type !== 'credit_note' ? "<div>Customer's PO no. " . $e($document->reference) . '</div>' : '')
+            . ($document->reference && $type !== 'credit_note' ? '<div>' . ($purchase || $receipt ? 'Reference ' : "Customer's PO no. ") . $e($document->reference) . '</div>' : '')
+            . ($receipt && $document->payment_method ? '<div>Payment method ' . $e(self::METHODS[$document->payment_method] ?? (string) $document->payment_method) . '</div>' : '')
             . '<div>Currency ' . $e($document->currency) . '</div>'
             . $printed
             . ($original ? '<div>Corrects invoice ' . $e($original) . '</div>' : '');
 
-        // 2. Bill to with its address as printed, and Ship to with how it ships, side by side.
-        $parties = '<table style="margin:10pt 0 0"><tr><td style="border:none;width:50%"><span class="label">Bill to</span><br><strong>' . $e($document->contact?->name) . '</strong>'
+        // 2. Bill to with its address as printed, and Ship to with how it ships, side by side. A purchase order is to the
+        //    supplier, for goods delivered to the company: its own address on the order, else the warehouse they go to.
+        if ($purchase) {
+            $warehouse = $document->warehouse_id ? DB::table('warehouses')->where(['company_id' => $company->getKey(), 'id' => $document->warehouse_id])->value('name') : null;
+            $ours = implode("\n", array_filter([(string) ($company->trading_name ?: $company->legal_name), $warehouse,
+                implode(', ', array_filter([$company->address_line1 ?? null, $company->address_line2 ?? null, $company->city ?? null]))]));
+            $deliverTo = $document->shipping_address ?: $ours;
+        }
+        $parties = '<table style="margin:10pt 0 0"><tr><td style="border:none;width:50%"><span class="label">' . ($purchase ? 'Supplier' : ($receipt ? 'Sold to' : 'Bill to')) . '</span><br><strong>' . $e($document->contact?->name) . '</strong>'
             . ($document->contact?->tax_id ? '<br>TIN ' . $e($document->contact->tax_id) : '')
             . ($document->billing_address ? '<br>' . nl2br($e($document->billing_address)) : '') . '</td>'
-            . ($document->shipping_address || $document->ship_via || $document->tracking_number
+            . ($purchase
+                ? '<td style="border:none;width:50%"><span class="label">Deliver to</span><br>' . nl2br($e($deliverTo)) . '</td>'
+                : ($document->shipping_address || $document->ship_via || $document->tracking_number
                 ? '<td style="border:none;width:50%"><span class="label">Ship to</span><br>' . nl2br($e((string) ($document->shipping_address ?: $document->billing_address)))
                     . ($document->ship_via ? '<br>Ship via ' . $e($document->ship_via) : '')
                     . ($document->ship_date ? '<br>Shipping date ' . $date($document->ship_date) : '')
                     . ($document->tracking_number ? '<br>Tracking no. ' . $e($document->tracking_number) : '') . '</td>'
-                : '<td style="border:none;width:50%"></td>')
+                : '<td style="border:none;width:50%"></td>'))
             . '</tr></table>';
 
         // 3. The lines. A column nothing fills is left out.
@@ -253,6 +275,12 @@ final class DocumentPdf
             $inBase = (string) BigDecimal::of((string) $document->total)->multipliedBy((string) $document->fx_rate)->toScale(2, RoundingMode::HALF_UP);
             $totals .= '<tr><td class="muted">Total in ' . $e($base) . ' (rate ' . $e(rtrim(rtrim((string) $document->fx_rate, '0'), '.')) . ')</td><td class="n muted">' . $e($base) . ' ' . $money($inBase) . '</td></tr>';
         }
+        // A cash sale was paid in full when it was made: its receipt says so, and how.
+        if ($receipt && in_array($document->status, ['posted', 'part_paid', 'paid'], true)) {
+            $totals .= '<tr><td>Paid' . ($document->payment_method ? ' by ' . $e(strtolower(self::METHODS[$document->payment_method] ?? (string) $document->payment_method)) : '') . '</td>'
+                . '<td class="n">' . $e($document->currency) . ' ' . $money($document->total) . '</td></tr>'
+                . '<tr><td><strong>Balance due</strong></td><td class="n"><strong>' . $e($document->currency) . ' 0.00</strong></td></tr>';
+        }
         // 113: the deposit taken with it, above what is still due.
         if (bccomp((string) $document->deposit_amount, '0', 2) > 0) {
             $totals .= '<tr><td>Deposit</td><td class="n">-' . $money($document->deposit_amount) . '</td></tr>';
@@ -271,7 +299,7 @@ final class DocumentPdf
             . ($template['payment_details'] && $invoice ? '<p><strong>How to pay</strong><br>' . nl2br($e($template['payment_details'])) . '</p>' : '');
 
         // 6. A place to sign.
-        $signer = match ($type) { 'quote' => 'Accepted by', 'sales_order' => 'Authorised by', default => null };
+        $signer = match ($type) { 'quote' => 'Accepted by', 'sales_order', 'purchase_order' => 'Authorised by', 'sales_receipt' => 'Received by', default => null };
         $sign = $signer === null ? '' : '<table class="sign"><tr><td style="width:46%"><strong>' . $signer . '</strong></td><td style="width:8%"></td><td style="width:46%"></td></tr>'
             . '<tr><td><div class="line">Name and signature</div></td><td></td><td><div class="line">Date</div></td></tr></table>';
 

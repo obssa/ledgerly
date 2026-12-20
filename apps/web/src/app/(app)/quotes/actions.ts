@@ -113,14 +113,32 @@ export async function deliverGoods(_: FormState | undefined, form: FormData): Pr
     const reference = text(form, "reference");
     const note = text(form, "note");
     const warehouse = text(form, "warehouse_id");   // 151: the note names where its goods leave from
+    // 156: what the paper copy carries; each left out when not given (the address then is the order's).
+    const details: Record<string, string> = {};
+    for (const k of ["delivery_address", "packages", "weight_kg", "driver", "vehicle"] as const) {
+      const v = text(form, k);
+      if (v) details[k] = k === "packages" || k === "weight_kg" ? v.replace(/[,\s]/g, "") : v;
+    }
     made = await ledgerly.deliverSalesOrder(text(form, "id") ?? "", {
       delivered_on: text(form, "delivered_on") ?? "", lines: deliveries(form, "receive") ?? [],
-      ...(reference ? { reference } : {}), ...(note ? { note } : {}), ...(warehouse ? { warehouse_id: warehouse } : {}),
+      ...(reference ? { reference } : {}), ...(note ? { note } : {}), ...(warehouse ? { warehouse_id: warehouse } : {}), ...details,
     }, ctx);
   } catch (error) {
     return refusal(error);
   }
   redirect(`/delivery-notes/${encodeURIComponent(made.id)}`);
+}
+
+/** Emails a delivery note to the customer, the note attached as printed. */
+export async function emailDeliveryNote(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    const { sent_to } = await ledgerly.emailDeliveryNote(text(form, "id") ?? "", { note: text(form, "note") ?? undefined, to: text(form, "to") ?? undefined }, ctx);
+    refresh();
+    return { notice: `Sent to ${sent_to}.` };
+  } catch (error) {
+    return refusal(error);
+  }
 }
 
 /** Voids a delivery note: its goods come back into stock and its entry is reversed (071). */

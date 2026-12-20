@@ -7,6 +7,7 @@ import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { AppliedList } from "@/components/AppliedList";
 import { menu, menus } from "@/lib/documentActions";
+import { pdfHref } from "@/lib/documentPdf";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
@@ -46,9 +47,13 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
   const edit = `/payments/${encodeURIComponent(payment.id)}/edit`;
   const who = payment.contact?.name ?? "";
 
+  const base = `/payments/${encodeURIComponent(payment.id)}`;
   const groups = menus(
+    // The receipt for the customer: who paid, how, what it paid, the amount in words; a reversed one prints VOID.
+    menu("Print",
+      { kind: "link", label: "Print receipt", href: pdfHref(base, true), newTab: true },
+      { kind: "link", label: "Download PDF", href: pdfHref(base, false), download: true }),
     menu("More",
-      { kind: "print", label: "Print", title: `Payment from ${who}` },
       posted && { kind: "action", label: "Fix a mistake", name: "fix" },
       canAllocate && invoices.length > 0 && { kind: "action", label: "Apply to an invoice", name: "allocate" },
       canRefund && { kind: "action", label: "Refund what is left", name: "refund" },

@@ -39,6 +39,18 @@ function refusal(error: unknown): FormState {
 }
 
 /** Saves a purchase order (new, or the one being edited); with intent=accept it is also issued. Its page opens either way. */
+/** Emails the order to the supplier, attached as printed; a draft is issued first, so it goes with its number. */
+export async function emailPurchaseOrder(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  try {
+    const { sent_to, number } = await ledgerly.emailPurchaseOrder(text(form, "id") ?? "", { note: text(form, "note") ?? undefined, to: text(form, "to") ?? undefined }, ctx);
+    refresh();
+    return { notice: `Purchase order ${number ?? ""} sent to ${sent_to}.` };
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
 export async function savePurchaseOrder(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const existing = text(form, "id");

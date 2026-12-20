@@ -84,7 +84,8 @@ export interface CompanySettings {
   /** How invoices look on paper and as PDF files. */
   invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null;
     /** The terms and conditions printed on each kind of document. */
-    terms_invoice?: string | null; terms_quote?: string | null; terms_sales_order?: string | null };
+    terms_invoice?: string | null; terms_quote?: string | null; terms_sales_order?: string | null;
+    terms_purchase_order?: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
   can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean };
@@ -1574,10 +1575,14 @@ export interface QuoteDetail extends Omit<InvoiceDetail, "type" | "status" | "ca
 /** A delivery note (071): what of a confirmed sales order left, out of stock at its cost, the cost of goods sold recorded then. */
 export interface DeliveryNote {
   id: string; number: string; delivered_on: string; reference: string | null; note: string | null; status: "posted" | "void";
+  /** 156: what the paper copy carries, kept on the note as recorded. */
+  delivery_address?: string | null; packages?: number | null; weight_kg?: string | null; driver?: string | null; vehicle?: string | null;
   journal_entry_id: string | null; void_reason: string | null; voided_at: string | null; created_at: string;
   sales_order_id: string; order_number: string | null; contact_id: string; customer: string; warehouse_id: string; warehouse: string; cost: string;
   lines: { id: string; order_line_id: string; line_no: number; description: string; item_id: string; item_name: string; unit: string | null; quantity: string }[];
-  can: { void: boolean };  /** 150: what voiding would ask to confirm first (closed books, a reconciled account). */
+  /** Where its email goes unless another address is typed, and the address saved on the customer. */
+  email?: { to: string | null; saved: string | null };
+  can: { void: boolean; email?: boolean };  /** 150: what voiding would ask to confirm first (closed books, a reconciled account). */
   edit_warnings?: EditWarning[];
 }
 export interface DeliveryNoteSummary {
@@ -1632,7 +1637,7 @@ export interface PurchaseOrderDetail extends Omit<InvoiceDetail, "type" | "statu
   receipts: { id: string; number: string; received_on: string; reference: string | null; status: "posted" | "void"; warehouse: string; value: string | null }[];
   arriving: Record<string, string>;
   versions: number;
-  can: { edit: boolean; issue: boolean; bill: boolean; receive: boolean; close: boolean; cancel: boolean };
+  can: { edit: boolean; issue: boolean; email?: boolean; bill: boolean; receive: boolean; close: boolean; cancel: boolean };
 }
 
 /** A goods received note (069): what of an issued purchase order arrived, into stock at the order's cost against goods received not invoiced. */
@@ -2730,6 +2735,10 @@ export const ledgerly = {
     api<DeliveryNote>(`sales-orders/${encodeURIComponent(id)}/deliver`, { ...ctx, method: "POST", body }),
   deliveryNotes: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: DeliveryNoteSummary[] } & ListCursor>("delivery-notes", { ...ctx, query }),
   deliveryNote: (id: string, ctx: RequestOptions) => api<DeliveryNote>(`delivery-notes/${encodeURIComponent(id)}`, ctx),
+  /** The note by email to the customer, attached as printed. to: typed for this email only; else the order's, else the customer's. */
+  emailDeliveryNote: (id: string, send: { note?: string; to?: string }, ctx: RequestOptions) =>
+    api<{ sent_to: string }>(`delivery-notes/${encodeURIComponent(id)}/email`,
+      { ...ctx, method: "POST", body: { ...(send.note ? { note: send.note } : {}), ...(send.to ? { to: send.to } : {}) } }),
   voidDeliveryNote: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<DeliveryNote>(`delivery-notes/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body }),
   uninvoicedGoods: (ctx: RequestOptions) => api<UninvoicedGoods>("delivery-notes/uninvoiced", ctx),
@@ -2952,6 +2961,10 @@ export const ledgerly = {
   backOrders: (ctx: RequestOptions) => api<BackOrders>("sales-orders/back-orders", ctx),
   purchaseOrders: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: PurchaseOrderSummary[] } & ListCursor>("purchase-orders", { ...ctx, query }),
   purchaseOrder: (id: string, ctx: RequestOptions) => api<PurchaseOrderDetail>(`purchase-orders/${encodeURIComponent(id)}`, ctx),
+  /** The order by email to the supplier, attached as printed; a draft is issued first. to: typed for this email only. */
+  emailPurchaseOrder: (id: string, send: { note?: string; to?: string }, ctx: RequestOptions) =>
+    api<{ sent_to: string; status: PurchaseOrderStatus; number: string | null }>(`purchase-orders/${encodeURIComponent(id)}/email`,
+      { ...ctx, method: "POST", body: { ...(send.note ? { note: send.note } : {}), ...(send.to ? { to: send.to } : {}) } }),
   createPurchaseOrder: (body: Record<string, unknown>, ctx: RequestOptions) => api<PurchaseOrderDetail>("purchase-orders", { ...ctx, method: "POST", body }),
   updatePurchaseOrder: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<PurchaseOrderDetail>(`purchase-orders/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),

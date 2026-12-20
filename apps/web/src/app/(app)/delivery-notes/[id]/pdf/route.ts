@@ -1,10 +1,11 @@
-import { deliveryNoteFile } from "@/lib/deliveryNoteFile";
+import { documentFile } from "@/lib/documentFile";
 
 /*
- * 153: a delivery note (DN-) on paper: what left on it, no prices or cost; a void one marked VOID. Printing moves and
- * posts nothing. The API builds it and checks who may see it (invoices.view).
+ * A delivery note (DN-) on paper: what left on it, ordered, delivered and outstanding, its load; no prices or cost; a
+ * void one marked VOID. ?view=1 opens it to print, otherwise it is saved. Printing moves and posts nothing. The API
+ * builds it and checks who may see it (invoices.view).
  */
-export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response> {
   const { id } = await params;
-  return deliveryNoteFile(`delivery-notes/${encodeURIComponent(id)}/pdf`, id);
+  return documentFile(request, `delivery-notes/${encodeURIComponent(id)}/pdf`, id, "delivery note");
 }

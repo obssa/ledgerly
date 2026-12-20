@@ -145,6 +145,12 @@ while part of the payment is not applied, **Edit**, and the menus **Print** and 
 **Refund what is left**, **The cheque bounced** (cheques only) and **Reverse**. Each opens in a pop-up. Beside the
 payment, a panel shows the amount, what is not applied yet, and any tax withheld or bank fee, with its **Activity**.
 
+To give the customer a receipt, click **Print**, then **Print receipt**: a **Payment receipt** opens as a PDF beside the
+page, with your letterhead, **Received from**, the date, the payment method, the reference (and cheque number), each
+invoice it paid with the amount paid now, the **Amount received**, any tax withheld, what is not applied yet, the amount
+in words and a place to sign as **Received by**. **Download PDF** saves it. A reversed payment prints with **VOID**
+across the page.
+
 ![A payment's page with the invoices it settled and the panel beside it](shot:sales-payment-detail)
 
 ### Apply credit left on a payment

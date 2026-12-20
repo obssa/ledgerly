@@ -17,7 +17,9 @@ import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
 import { PageActionButton, PageActions } from "@/components/document/PageActions";
 import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
-import { purchaseOrderStep } from "./actions";
+import { EmailDocument } from "@/components/document/EmailDocument";
+import { pdfHref } from "@/lib/documentPdf";
+import { emailPurchaseOrder, purchaseOrderStep } from "./actions";
 
 /* Module 3: the screens of purchase orders (068). An order posts nothing; the bills made from it do. */
 
@@ -125,7 +127,12 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
     : first === "bill" ? <OpenAction name="bill" className="btn btn-primary">Make the bill</OpenAction>
     : undefined;
   const groups = menus(
-    menu("Print", { kind: "print", label: "Print", title: `Purchase order ${doc.number ?? ""}`.trim() }),
+    // Emailed with the PDF attached; a draft is issued as it goes, so the supplier never gets one without its number.
+    menu("Send", doc.can.email && { kind: "action", label: "Email to the supplier", name: "email" }),
+    // Print opens the PDF (to the supplier, delivered to the company, a place to authorise it); a draft prints marked DRAFT.
+    menu("Print",
+      { kind: "link", label: "Print", href: pdfHref(base, true), newTab: true },
+      { kind: "link", label: "Download PDF", href: pdfHref(base, false), download: true }),
     menu("More",
       doc.can.receive && first !== "receive" && { kind: "action", label: "Receive goods", name: "receive" },
       doc.can.bill && first !== "bill" && { kind: "action", label: "Make the bill", name: "bill" },
@@ -274,6 +281,13 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
         <ActionDialog name="cancel" title="Cancel the order">
           <PurchaseOrderStepForm id={doc.id} step="cancel" danger button="Cancel the order" busy="Cancelling…"
             intro="Kept with its number, marked Cancelled. Nothing was posted, so nothing is reversed." />
+        </ActionDialog>
+      )}
+      {doc.can.email && (
+        <ActionDialog name="email" title="Email to the supplier">
+          <EmailDocument send={emailPurchaseOrder} id={doc.id} what="purchase order" name={doc.contact.name} saved={doc.contact.email}
+            to={doc.email_to ?? doc.contact.email ?? ""}
+            hint={`Sent with the order attached as a PDF file; replies come to the company.${doc.status === "draft" ? " Sending issues it: it takes its number." : ""}`} />
         </ActionDialog>
       )}
       <BarSpace />
