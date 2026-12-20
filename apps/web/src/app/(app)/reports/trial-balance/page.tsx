@@ -17,7 +17,9 @@ import { ExportLink } from "../ReportsNav";
 import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { trialTotals } from "@/lib/ledger";
-import { TB_ROWS, collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "@/lib/trialTree";
+import { TB_ROWS, collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbMode, pickTbRows, trialBalanceTree } from "@/lib/trialTree";
+import { ModeSwitch } from "./ModeSwitch";
+import { PeriodTrialBalance } from "./PeriodTrialBalance";
 import { foldUnion, isHidden } from "@/lib/fold";
 import { FoldAll, FoldInput, FoldRow, FoldToggle } from "@/components/Fold";
 
@@ -29,9 +31,13 @@ export const metadata = { title: "Trial balance" };
  * other dates, shows foreign-currency balances and filters by class or location. Sub-accounts sit under their parent with
  * a total, and a parent folds into one line (kept in the address, so it prints and exports as seen). Each amount opens
  * the general ledger behind it; a parent's total opens the parent with its sub-accounts.
+ *
+ * "For a period" (mode=period) shows each account's opening balance, debits, credits and closing balance for a range of
+ * dates instead (PeriodTrialBalance).
  */
 export default async function TrialBalancePage({ searchParams }: PageProps<"/reports/trial-balance">) {
   const q = await searchParams;
+  if (pickTbMode(q.mode) === "period") return <PeriodTrialBalance q={q} />;
   const at = await getReportAsOf(q);
   const asOf = at.asOf;
   const cmp = pickAsOfComparisons(q, asOf, at.ctx);
@@ -71,6 +77,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
       <PageTitle
         title={<>Trial balance {rows && (totals[0]?.balanced ? <Pill tone="good">Balanced</Pill> : <Pill tone="bad">Out of balance</Pill>)}</>}
         actions={<ExportLink report="trial-balance" params={{ ...params, collapse: collapseParam(collapse) }} />} />
+      <ModeSwitch mode="date" keep={{ ...(fx ? { fx: "1" } : {}), ...dims, ...options, ...(foldNow ? { collapse: foldNow } : {}) }} />
       <AsOfFilter picked={at.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
         <FoldInput initial={foldNow} />
         <div>

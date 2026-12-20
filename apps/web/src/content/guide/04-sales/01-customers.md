@@ -44,17 +44,21 @@ the credit limit, the statements and the AR ageing all agree, because they all r
 ## Add a customer
 
 1. Go to **Sales › Customers** and click **+ New customer**.
-2. Fill in the details (see the table below). Only **Name** is required.
+2. Under **Name and contact**, type the customer's **Name**. It is the only box you must fill in; everything else can
+   wait until you need it.
 3. Under **Billing address**, enter the address as it should print on invoices.
-4. If the customer does not pay VAT, tick **Exempt from VAT** and note the certificate in **Reason for the exemption**.
-5. Click **Add customer**. The customer's page opens.
+4. Under **Delivery address**, leave **Same as billing address** ticked when their goods go to the same place. Untick
+   it to enter another address, for example a warehouse.
+5. Under **Terms and currency**, choose their payment terms and, if you want one, a credit limit.
+6. Under **Tax**, enter their **Tax ID (TIN)**. If the customer does not pay VAT, tick **Exempt from VAT** and note the
+   certificate in **Reason for the exemption**.
+7. Click **Add customer**. The customer's page opens.
 
-![The new customer form with the details, billing address and VAT exemption sections](shot:sales-customer-new)
+![The new customer form with the name and contact, address, terms and tax sections](shot:sales-customer-new)
 
 | Field | What to enter |
 | --- | --- |
 | **Name** | The name to print on invoices, for example "Sheger Grand Hotel". Required. |
-| **Tax ID (TIN)** | The customer's taxpayer identification number. It prints on invoices and statements. |
 | **Email** | Where invoices, statements and reminders are sent. Without it, you can still print or share by WhatsApp. |
 | **Phone** | The customer's number. The country code follows the country you choose below. WhatsApp messages go to this number. |
 | **Website** | Optional, for example `example.com`. |
@@ -63,7 +67,10 @@ the credit limit, the statements and the AR ageing all agree, because they all r
 | **Invoice currency** | Leave on **The company's currency** (ETB) unless the customer is billed in another currency, such as USD. |
 | **Price list** | Shown when you have price lists. Choose one, and products on their invoices take that list's prices. **None** uses each product's own price. |
 | **Billing address** | **Address**, **Address line 2**, **City**, **Region**, **Postal code** and **Country**. A new customer starts with your company's country. |
+| **Delivery address** | Where their goods go. **Same as billing address** is ticked to begin with. Untick it and enter the other address. When shipping is turned on in **Customize**, **Ship to** on a new invoice, quote or sales order for them starts with it. Tick it again to go back to the billing address. |
+| **Tax ID (TIN)** | The customer's taxpayer identification number. It prints on invoices and statements. |
 | **Exempt from VAT** | Tick for a customer with a VAT exemption, and give the reason or certificate number. |
+| **Notes** | Anything your team should know about this customer. Notes stay inside Evenbooks; they are not printed on anything sent to the customer. |
 
 > [!NOTE]
 > For a customer **Exempt from VAT**, new lines on their invoices, quotes, sales orders and cash sales start on

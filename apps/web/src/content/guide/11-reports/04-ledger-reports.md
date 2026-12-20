@@ -42,7 +42,7 @@ lines such as net profit on the cash flow statement.
 
 Every account with its debit or credit balance at a date. The debits and credits must be equal.
 
-1. Go to **Reports › Trial balance**.
+1. Go to **Reports › Trial balance**. It opens on **As of a date**.
 2. In **As of**, keep **Today** or choose a date such as **End of last month**.
 3. In **Rows**, keep **All accounts** to list every account, those at nil too, or choose **Accounts with activity**
    (anything posted up to the date) or **Accounts with a balance**.
@@ -64,6 +64,36 @@ and everything under it, as one debit or credit. The grand total counts each acc
 - Tick **Show foreign currency** to add each foreign-currency account's **Currency** and **Foreign balance**.
 - Use **Compare with** to set the debits and credits of up to three other dates side by side.
 
+### For a period
+
+To see what moved between two dates, use the trial balance for a period.
+
+1. On **Reports › Trial balance**, click **For a period**.
+2. Choose the **Report period**: a preset such as **Last month** or **This quarter**, or **Custom** with your own
+   **From** and **To** dates.
+3. Click **Run report**.
+
+| Column | What it shows |
+| --- | --- |
+| **Opening balance** | The account's balance the day before the period, with **Dr** for a debit balance or **Cr** for a credit balance |
+| **Debit** | Everything debited to the account in the period |
+| **Credit** | Everything credited to the account in the period |
+| **Closing balance** | The balance at the end of the period: the opening balance plus the debits less the credits |
+
+The **Total** line adds up the debits and the credits of the period, which must be equal. The opening and closing
+balances of all accounts come to **0.00** when the books balance.
+
+- Click any figure to open the account in the general ledger for the same period. The ledger starts with the same
+  opening balance, lists every line, and ends with the same debits, credits and closing balance.
+- **Rows**, **Account codes**, **Show foreign currency**, **Class**, **Location** and folding work as they do at a
+  date. **Accounts with a balance** also lists an account that had anything posted in the period.
+- Use **Compare with** to set up to three other periods side by side, each with its own four columns.
+- The file you download has the opening and closing balances in two columns each (debit and credit), so every column
+  adds up in a spreadsheet.
+- An invoice, bill or journal that was edited counts once, as it stands.
+
+Click **As of a date** to go back to the balances at one date.
+
 > [!TIP]
 > At each month end, check three balances in the trial balance against their own reports: Accounts receivable against
 > the [AR ageing](guide:reports/receivables-and-payables), Accounts payable against the AP ageing, and Inventory
@@ -78,7 +108,9 @@ Every line posted to each account in a period, with the running balance.
 3. In **Account**, keep **Every account** or choose one account. Tick **With its sub-accounts** to add the accounts
    under it, each with its own lines.
 4. If your company uses them, narrow it by **Location**, **Class** or **Project**.
-5. Click **Run report**.
+5. To see one kind of transaction only, choose it in **Transaction type**, for example **Payments received** or
+   **Manual journals**. The full list is in [Journal entries](guide:accounting/journal-entries#find-an-entry).
+6. Click **Run report**.
 
 ![The general ledger, each account with its opening balance, its lines and the running balance](shot:reports-general-ledger)
 
@@ -108,13 +140,13 @@ Every journal entry of a period with all its lines: the books as a list of debit
 
 1. Open **All reports** and click **Journal report** (under Ledger and trial balance).
 2. Choose the **Report period**.
-3. In **Entries**, keep **Every kind of entry** or choose one kind: **Manual journals**, **Invoices**, **Credit notes**,
-   **Bills**, **Expenses**, **Payments**, **Transfers**, **Deposits**, **Stock adjustments**, **Reversals**,
-   **Opening balances**, **Year-end close** or **Audit adjustments**.
+3. In **Transaction type**, keep **All types** or choose one, for example **Manual journals**, **Invoices**,
+   **Payments received**, **Depreciation** or **Year-end close**. The full list is in
+   [Journal entries](guide:accounting/journal-entries#find-an-entry).
 4. Click **Run report**.
 
 Each entry shows its lines with **Date**, **Transaction type**, **No.**, **Name**, **Memo/Description**, **Account**,
-**Debit** and **Credit**. Up to 5,000 lines are shown; for more, choose a shorter period or one kind of entry.
+**Debit** and **Credit**. Up to 5,000 lines are shown; for more, choose a shorter period or one transaction type.
 **Reversals** lists the entries made by **Reverse** and **Void**. An edited entry is listed once, as it stands; to see
 the versions before, tick **Show earlier versions of edited entries** on **Accounting › Journal entries**.
 
@@ -123,7 +155,9 @@ the versions before, tick **Show earlier versions of edited entries** on **Accou
 Every transaction of a period, in date order, one row each.
 
 1. Open **All reports** and click **Transaction list by date** (under Transactions).
-2. It opens on **This month**. Choose the **Report period** and click **Run report**.
+2. It opens on **This month**. Choose the **Report period**.
+3. To list one kind of transaction only, choose it in **Transaction type**.
+4. Click **Run report**.
 
 The columns are **Date**, **Transaction type**, **No.**, **Name**, **Memo**, **Account**, **Amount** and **Posted by**.
 Click a number to open the document or entry. Open **Customize: columns, sort and grouping** to add columns (such as

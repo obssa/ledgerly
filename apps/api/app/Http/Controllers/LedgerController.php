@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Reports\LedgerFilter;
@@ -35,12 +36,21 @@ final class LedgerController extends Controller
     {
         $this->authorizeCompany('reports.view');
         $q = $request->validate([
-            'as_of' => ['required', 'date_format:Y-m-d'],
+            // At a date, or for a period (`from` and `to` together): each account then also has its balance brought
+            // forward, its debits and its credits in the period, beside the balance at the end.
+            'as_of' => ['nullable', 'required_without_all:from,to', 'prohibits:from,to', 'date_format:Y-m-d'],
+            'from' => ['nullable', 'required_with:to', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
             // Which accounts: with a balance (the default), with any posting, or all of them (lib/trialTree.ts).
             'rows' => ['nullable', Rule::in(ReportService::TB_ROWS)],
         ]);
+        $dims = \App\Domain\Reports\DimensionFilter::from($request);
+        if (isset($q['from'], $q['to'])) {
+            return response()->json(['from' => $q['from'], 'to' => $q['to'],
+                'data' => $reports->trialBalancePeriod($this->current->id(), $q['from'], $q['to'], $dims, $q['rows'] ?? 'non_zero')]);
+        }
 
-        return response()->json(['data' => $reports->trialBalance($this->current->id(), $q['as_of'], \App\Domain\Reports\DimensionFilter::from($request), $q['rows'] ?? 'non_zero')]);
+        return response()->json(['data' => $reports->trialBalance($this->current->id(), $q['as_of'], $dims, $q['rows'] ?? 'non_zero')]);
     }
 
     /**
@@ -85,7 +95,7 @@ final class LedgerController extends Controller
         $q = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'source' => ['nullable', 'string', 'max:40', 'regex:/^[a-z_]+$/'],
+            'source' => ['nullable', Rule::in(JournalSources::filters())],
         ]);
         $company = $this->current->get();
 
@@ -234,7 +244,7 @@ final class LedgerController extends Controller
         }
         try {
             return response()->json(['from' => $q['from'], 'to' => $q['to'], 'by' => $q['by'], 'currency' => $this->current->get()->base_currency,
-                ...$report->run($this->current->id(), $q['from'], $q['to'], $q['by'], $starts, \App\Domain\Reports\DimensionFilter::from($request))]);
+                ...$report->run($this->current->id(), $q['from'], $q['to'], $q['by'], $starts, $this->statementFilter($request))]);
         } catch (\LengthException) {
             throw ValidationException::withMessages(['by' => ['More than 60 columns: choose a shorter period or fewer columns.']]);
         }
@@ -255,7 +265,20 @@ final class LedgerController extends Controller
 
         return response()->json($reports->profitAndLoss(
             $company->getKey(), $company->base_currency, $q['from'], $q['to'], $q['compare_from'] ?? null, $q['compare_to'] ?? null, $q['basis'] ?? 'accrual',
-            \App\Domain\Reports\DimensionFilter::from($request),
+            $this->statementFilter($request),
         ));
+    }
+
+    /**
+     * What narrows the profit and loss: a class, a location, and one kind of entry (only invoices, only expenses ...),
+     * a key of the one list of kinds. The income and expense lines of the entries of that kind are counted.
+     *
+     * @return array{class_id?: string, location_id?: string, source?: string}
+     */
+    private function statementFilter(Request $request): array
+    {
+        $source = $request->validate(['source' => ['nullable', Rule::in(JournalSources::filters())]])['source'] ?? null;
+
+        return [...\App\Domain\Reports\DimensionFilter::from($request), ...($source === null ? [] : ['source' => $source])];
     }
 }

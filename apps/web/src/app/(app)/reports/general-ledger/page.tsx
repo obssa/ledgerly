@@ -7,6 +7,7 @@ import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import Link from "@/components/Link";
 import { sourceHref, sourceWord } from "@/lib/journal";
+import { SourceSelect } from "@/components/SourceSelect";
 import { exportPeriod, OPEN_FROM, OPEN_TO } from "@/lib/periodParams";
 import { Card, PageTitle } from "@/components/ui";
 import { getChart, getDimensions, getGeneralLedger, getReportPeriod, getDateFormatter } from "@/lib/data";
@@ -101,7 +102,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
         actions={<ExportLink report="general-ledger" params={{ ...exportPeriod(period.picked), ...own,
           cols: custom ? cols.join(",") : undefined }} />} />
       <BackToReport back={back} />
-      <DateRangeFilter picked={period.picked} keep={{ ...q, account_code: undefined, account_id: filters.account_id, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={["account_id", "subs", "location_id", "class_id", "project_id"]}>
+      <DateRangeFilter picked={period.picked} keep={{ ...q, account_code: undefined, account_id: filters.account_id, cols: custom ? cols.join(",") : undefined, col: undefined, customize: undefined }} fields={["account_id", "subs", "location_id", "class_id", "project_id", "source"]}>
         <div className="min-w-[220px]">
           <label className="field-label" htmlFor="account_id">Account</label>
           <select className="field" id="account_id" name="account_id" defaultValue={filters.account_id ?? ""}>
@@ -120,6 +121,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
             </select>
           </div>
         ))}
+        <SourceSelect value={filters.source} />
       </DateRangeFilter>
       {chips.length > 0 && (
         <ul className="mb-3 flex flex-wrap items-center gap-2 print:hidden" aria-label="Filters on this list">

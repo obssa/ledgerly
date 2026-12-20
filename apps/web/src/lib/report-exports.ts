@@ -9,7 +9,7 @@ import { formatDate, pickDateFormat } from "./dates";
 import { perUnit } from "./decimal";
 import { pickAsOfComparisons, pickDiff, pickRangeComparisons, periodColumnLabel, type Line } from "./compare";
 import { balanceSheetLines, cashFlowLines, directCashFlowLines, lineCells, profitAndLossLines } from "./compareLines";
-import { pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "./trialTree";
+import { PERIOD_GROSS, periodResults, pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "./trialTree";
 import { measureLines } from "./compareLinesMeasure";
 import { trialTotals } from "./ledger";
 import { customTotalMeans } from "./reports";
@@ -24,6 +24,8 @@ import { isChangeKind, isReconciliationStatus, reconciliationChangeRows, reconci
 
 /** The Filter as the page had it: a class and a location (the export route checks each is an id). */
 const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.class_id ? { class_id: p.class_id } : {}), ...(p.location_id ? { location_id: p.location_id } : {}) });
+/** The transaction type a report was narrowed to (checked against the list where the address is read). */
+const sourceOf = (p: { source?: string }) => (p.source ? { source: p.source } : {});
 
 /*
  * Module 10: each report as rows for a CSV file, read from the same API the report page reads, under the same person's
@@ -31,7 +33,7 @@ const dimsOf = (p: { class_id?: string; location_id?: string }) => ({ ...(p.clas
  */
 
 type Ctx = { token: string; companyId: string };
-type Params = { cq?: Record<string, string>; periodCtx?: PeriodContext; from?: string; to?: string; as_of?: string; kind?: string; group?: string; account_id?: string; action?: string; user_id?: string; warehouse_id?: string;
+type Params = { mode?: string; cq?: Record<string, string>; periodCtx?: PeriodContext; from?: string; to?: string; as_of?: string; kind?: string; group?: string; account_id?: string; action?: string; user_id?: string; warehouse_id?: string;
   rows?: string; columns?: string; measure?: string; account_type?: string; project_id?: string; location_id?: string; class_id?: string;
   cols?: string; sort?: string; dir?: string; status?: string; view?: string; interval?: string; periods?: string; source?: string; by?: string; pct?: string; calendar?: Calendar; dateFormat?: string; compare?: string; basis?: string; open?: string; method?: string; weeks?: string; contact_id?: string;
   budget_id?: string; dimension_id?: string; from_period?: string; to_period?: string; months?: string;
@@ -130,7 +132,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         // Display columns by, as on screen: a column per period or per customer or tag, a Total, and % of income.
         const split = columnsRequest(by, { from: p.from ?? "", to: p.to ?? "" }, p.calendar ?? "gregorian");
         if (split) {
-          const c = await ledgerly.profitAndLossColumns({ from: p.from ?? "", to: p.to ?? "", by: split.by, ...(split.starts ? { starts: split.starts } : {}), ...dimsOf(p) }, ctx);
+          const c = await ledgerly.profitAndLossColumns({ from: p.from ?? "", to: p.to ?? "", by: split.by, ...(split.starts ? { starts: split.starts } : {}), ...dimsOf(p), ...sourceOf(p) }, ctx);
           const income = c.totals.income.total;
           const line = (l: { values: string[]; total: string }): Cell[] => [...l.values, l.total, ...(pct ? [percentOf(l.total, income)] : [])];
           const rows: Cell[][] = [["Section", "Code", "Account", ...c.columns.map((col, i) => split.labels?.[i] ?? col.label), "Total", ...(pct ? ["% of income"] : [])]];
@@ -148,7 +150,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       const cmp = pickRangeComparisons(p.cq ?? {}, { from: p.open === "1" ? null : p.from ?? null, to: p.open === "1" ? null : p.to ?? null }, periodCtx(p), ["previous_period"]);
       const diff = pickDiff(p.cq ?? {}, "pct");
       const results = await Promise.all([{ from: p.from ?? "", to: p.to ?? "" }, ...cmp.periods].map((r) =>
-        ledgerly.profitAndLoss({ from: r.from, to: r.to, basis: p.basis === "cash" ? "cash" as const : "accrual" as const, ...dimsOf(p) }, ctx)));
+        ledgerly.profitAndLoss({ from: r.from, to: r.to, basis: p.basis === "cash" ? "cash" as const : "accrual" as const, ...dimsOf(p), ...sourceOf(p) }, ctx)));
       const own = p.from && p.to && p.open !== "1" ? periodColumnLabel({ from: p.from, to: p.to }, periodCtx(p)) : "This period";
       const income = results[0].totals.income.current;
       return { title: "profit-and-loss", rows: lineCells(profitAndLossLines(results), [cmp.periods.length ? own : "Amount", ...cmp.periods.map((c) => c.label)], diff,
@@ -169,6 +171,25 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
       return { title: "balance-sheet", rows: lineCells(balanceSheetLines(results, pickCollapse(p.collapse)), [day(p, asOf), ...cmp.dates.map((d) => d.label)], diff, fx, "Account", pickShowCodes(p.codes)) };
     }
     case "trial-balance": {
+      if (p.mode === "period") {
+        // For a period, as on screen: each account's balance brought forward, its debits and credits in the period and
+        // its balance at the end, for the period and each period compared with. A file keeps the two sides of a balance
+        // in two columns, so every column adds up.
+        const cmp = pickRangeComparisons(p.cq ?? {}, { from: p.open === "1" ? null : p.from ?? null, to: p.open === "1" ? null : p.to ?? null }, periodCtx(p), []);
+        const own = p.from && p.to && p.open !== "1" ? periodColumnLabel({ from: p.from, to: p.to }, periodCtx(p)) : "This period";
+        const periods = [{ from: p.from ?? "", to: p.to ?? "", label: own }, ...cmp.periods];
+        const results = await Promise.all(periods.map((r) => ledgerly.trialBalancePeriod({ from: r.from, to: r.to }, ctx, dimsOf(p), pickTbRows(p.rows)).then((x) => x.data)));
+        const fx = p.cq?.fx === "1";
+        const codes = pickShowCodes(p.codes);
+        const foreign = (l: { kind: "account" | "total"; folded: boolean; account_id: string }) => trialForeign(results[0], l);
+        const heads = ["Opening debit", "Opening credit", "Debit", "Credit", "Closing debit", "Closing credit"];
+        return { title: "trial-balance", rows: [[...(codes ? ["Code"] : []), "Account", ...(fx ? ["Currency", "Foreign balance"] : []),
+          ...periods.flatMap((r) => heads.map((h) => (periods.length > 1 ? `${h} ${r.label}` : h)))],
+          ...trialBalanceTree(results.flatMap(periodResults), pickCollapse(p.collapse), periods.flatMap(() => [...PERIOD_GROSS]))
+            .map((l) => [...(codes ? [l.kind === "total" ? null : l.code] : []), `${"    ".repeat(l.depth)}${l.name}`,
+              ...(fx ? [foreign(l)?.currency ?? null, foreign(l)?.amount ?? null] : []), ...l.values]),
+          [...(codes ? [""] : []), "Total", ...(fx ? [null, null] : []), ...results.flatMap((r) => periodResults(r).flatMap((s) => { const t = trialTotals(s); return [t.debit, t.credit]; }))]] };
+      }
       // Each account's debit and credit at the date, and at each date compared with: the accounts the page listed,
       // sub-accounts under their parent (indented) with its total, folded parents as one line, codes as shown.
       const asOf = p.as_of ?? p.to ?? "";
@@ -254,7 +275,8 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     case "transaction-list": case "invoice-list": case "open-invoices": case "bill-list": case "unpaid-bills": case "payments-received": case "payments-made": {
       // The columns, order and sort chosen on screen (Customize), and a total of the amount columns.
       const def = TX_REPORTS[report];
-      const data = await ledgerly.transactionReport({ report: def.api, from: p.from, to: p.to, ...(p.status ? { status: p.status } : {}), ...dimsOf(p) }, ctx);
+      const data = await ledgerly.transactionReport({ report: def.api, from: p.from, to: p.to, ...(p.status ? { status: p.status } : {}), ...dimsOf(p),
+        ...(report === "transaction-list" ? sourceOf(p) : {}) }, ctx);
       const cols = pickColumns({ cols: p.cols }, def.columns);
       const order = pickSort({ sort: p.sort, dir: p.dir }, cols);
       const list = sortRows(data.rows, order.sort, order.dir);
