@@ -58,8 +58,9 @@ final class LineTrackingTest extends TestCase
         $read = fn (string $company) => json_decode((string) $this->owner()->table('companies')->where('id', $company)->value('settings'), true)['form_content'];
 
         $this->owner()->unprepared(SchemaSql::load('157_tracking_per_line.sql'));
-        $this->assertSame(['track_classes' => 'line', 'track_locations' => 'line', 'sales' => ['sku' => true]], $read($c['company']));
-        $this->assertSame(['track_classes' => 'off', 'track_locations' => 'line'], $read($b['company']), 'another choice is left as it was');
+        // The database keeps its own key order: compare the values.
+        $this->assertEquals(['track_classes' => 'line', 'track_locations' => 'line', 'sales' => ['sku' => true]], $read($c['company']));
+        $this->assertEquals(['track_classes' => 'off', 'track_locations' => 'line'], $read($b['company']), 'another choice is left as it was');
 
         $this->owner()->unprepared(SchemaSql::load('157_tracking_per_line.sql'));   // run again: nothing changes
         $this->assertSame('line', $read($c['company'])['track_classes']);
