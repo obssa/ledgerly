@@ -392,7 +392,7 @@ final class DocumentStock
         $why = ($editing ? 'Edit of ' : 'Void of ') . $doc->number;
         foreach ($moves as $m) {
             // 143, 144: an edit's taking back of goods sold on an invoice, bought on a bill or returned on a credit note names the move it takes back.
-            $undoes = $editing && (($doc->type === 'invoice' && $m->kind === 'sale') || ($doc->type === 'bill' && $m->kind === 'purchase')
+            $undoes = $editing && (($doc->type === 'invoice' && $m->kind === 'sale') || (in_array($doc->type, ['bill', 'expense'], true) && $m->kind === 'purchase')   // 158: an expense's goods bought too
                 || ($doc->type === 'credit_note' && $m->kind === 'sale_return')   // 144: a credit note's goods too
                 || ($doc->type === 'sales_receipt' && $m->kind === 'sale')) ? (string) $m->id : null;   // 155: and a cash sale's
             if ($m->kind === 'price_adjustment') {
