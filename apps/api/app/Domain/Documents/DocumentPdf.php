@@ -11,7 +11,6 @@ use App\Http\Controllers\CompanySettingsController;
 use App\Support\AmountInWords;
 use App\Support\DateFormat;
 use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Facades\DB;
@@ -250,7 +249,7 @@ final class DocumentPdf
         }
         $totals .= '<tr class="total"><td>Total</td><td class="n">' . $e($document->currency) . ' ' . $money($document->total) . '</td></tr>';
         if ($foreign) {
-            $inBase = (string) BigDecimal::of((string) $document->total)->multipliedBy((string) $document->fx_rate)->toScale(2, RoundingMode::HALF_UP);
+            $inBase = (string) BigDecimal::of((string) $document->total)->multipliedBy((string) $document->fx_rate)->toScale(2, \App\Domain\Ledger\Rounding::halfUp());
             $totals .= '<tr><td class="muted">Total in ' . $e($base) . ' (rate ' . $e(rtrim(rtrim((string) $document->fx_rate, '0'), '.')) . ')</td><td class="n muted">' . $e($base) . ' ' . $money($inBase) . '</td></tr>';
         }
         // 113: the deposit taken with it, above what is still due.
