@@ -7,7 +7,7 @@
   { "name": "purchases-purchase-orders-list", "path": "/purchase-orders" },
   { "name": "purchases-purchase-order-detail", "path": "/purchase-orders", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "waitFor": "main section[aria-label='Summary']" }] },
   { "name": "purchases-goods-received-list", "path": "/goods-received" },
-  { "name": "purchases-goods-received-detail", "path": "/goods-received", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "waitFor": "main section[aria-label='Summary']" }] },
+  { "name": "purchases-goods-received-detail", "path": "/goods-received", "steps": [{ "click": "main table tbody tr a >> nth=0" }, { "waitFor": "main section[aria-label^='More about this']" }] },
   { "name": "purchases-received-not-billed", "path": "/goods-received/unbilled" },
   { "name": "purchases-bills-list", "path": "/bills" },
   { "name": "purchases-bill-new", "path": "/bills/new" },
