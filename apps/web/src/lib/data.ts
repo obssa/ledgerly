@@ -238,7 +238,10 @@ export async function getTimeEntries(q: { project_id?: string; from?: string; to
 }
 
 /** An account in a form's list, with the account it sits under so the list shows it there (lib/accountTree.ts). */
-const accountLine = (a: Account): AccountLine => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null });
+/** Step 9: an account's balance, when the API gave it (a role that may see the books or the bank). */
+const balanceOf = (a: Account): Pick<AccountLine, "balance" | "balance_currency" | "money"> =>
+  a.balance === undefined ? {} : { balance: a.balance, balance_currency: a.balance_currency, money: ["bank", "cash", "mobile_money"].includes(a.subtype ?? "") };
+const accountLine = (a: Account): AccountLine => ({ id: a.id, code: a.code, name: a.name, parent_id: a.parent_id ?? null, ...balanceOf(a) });
 
 /** Active projects to issue stock to, and the cost accounts to charge it to; null in the demo or without the projects. */
 export async function getIssueOptions(): Promise<{ projects: { id: string; code: string; name: string }[]; costAccounts: AccountLine[]; above: AccountLine[] } | null> {
@@ -1614,7 +1617,7 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
       openItems,
       accounts: accounts.data
         .filter((a) => a.is_active && (a.system_key === "undeposited_funds" || ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")))
-        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null })),
+        .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: a.parent_id ?? null, ...balanceOf(a) })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country: await getCompanyCountry(),
@@ -1677,7 +1680,7 @@ export async function getMoneyAccounts(currency: string): Promise<(AccountLine &
   const base = currencies.base_currency;
   // In the currency asked for, or the company's (a dollar refund through a birr account), the first ones first.
   return data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "") && [currency, base].includes(a.currency ?? base))
-    .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency ?? base, base, subtype: a.subtype ?? "", parent_id: a.parent_id ?? null }))
+    .map((a) => ({ id: a.id, code: a.code, name: a.name, currency: a.currency ?? base, base, subtype: a.subtype ?? "", parent_id: a.parent_id ?? null, ...balanceOf(a) }))
     .sort((x, y) => Number(y.currency === currency) - Number(x.currency === currency));
 }
 

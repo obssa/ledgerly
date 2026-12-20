@@ -55,7 +55,7 @@ export function SettleReturn({ id, periodEnd, due, banks }: { id: string; period
       <div className="flex flex-wrap items-end gap-2.5">
         <div><label className="field-label" htmlFor="settle_date">Paid on</label><DateInput className="field" id="settle_date" name="date" min={periodEnd} max={today} defaultValue={today} required /></div>
         {paying && (
-          <MoneyAccountSelect className="min-w-[220px]" id="bank_account_id" name="bank_account_id" label="Paid from" accounts={banks} placeholder="Choose…" />
+          <MoneyAccountSelect className="min-w-[220px]" id="bank_account_id" name="bank_account_id" label="Paid from" accounts={banks} placeholder="Choose…" amount={due} />
         )}
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Settling…" : paying ? `Record payment of ${due}` : "Set the input VAT and any credit against it"}</button>
       </div>

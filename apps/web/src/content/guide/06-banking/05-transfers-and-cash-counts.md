@@ -28,7 +28,7 @@ Every transfer gets its own number, such as TRF-12, which the bank registers, th
 
 | Field | What to enter |
 | --- | --- |
-| **From**, **To** | Two of your money accounts. An account in another currency shows it, for example (USD). |
+| **From**, **To** | Two of your money accounts. An account in another currency shows it, for example (USD). Under each, its balance and what it will be after the transfer; red when **From** would go below zero. |
 | **Amount sent** | What left the **From** account. Required. |
 | **Amount received** | Shown when the two accounts are in different currencies: what arrived. |
 | **Rate** | Shown for a foreign currency: birr per unit. Leave empty for the day's rate. |

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Ledger\AccountBalances;
 use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
@@ -24,12 +25,33 @@ final class LedgerController extends Controller
     {
     }
 
-    /** The chart of accounts, without balances: every role reads it, because every document form names accounts. */
+    /**
+     * The chart of accounts: every role reads it, because every document form names accounts. A member who may see
+     * the books or the bank (accounting.view, banking.view) also gets each account's balance, so a picker can say what
+     * is in "Paid from" (step 9): `balance` in the account's own currency with the natural sign (an asset's or cost's
+     * debit balance, a liability's, equity's or income's credit balance, positive), `balance_currency`, and
+     * `balance_base` (debits less credits in the company's currency). Other roles get the list without them.
+     */
     public function accounts(): JsonResponse
     {
         $this->authorizeCompany('company.view');
 
-        return response()->json(['data' => Account::query()->orderBy('code')->get()]);
+        $accounts = Account::query()->orderBy('code')->get();
+        $member = $this->current->membership();
+        if (! $member?->can('accounting.view') && ! $member?->can('banking.view')) {
+            return response()->json(['data' => $accounts]);
+        }
+        $base = (string) $this->current->get()->base_currency;
+        ['balances' => $balances, 'foreign' => $foreign, 'foreign_ids' => $foreignIds] = AccountBalances::of($this->current->id(), $accounts, $base);
+
+        return response()->json(['data' => $accounts->map(function (Account $a) use ($balances, $foreign, $foreignIds, $base) {
+            $id = $a->getKey();
+            $inBase = $balances[$id] ?? '0.00';
+            $own = in_array($id, $foreignIds, true) ? ($foreign[$id] ?? '0.00') : $inBase;
+            $natural = in_array($a->type, ['asset', 'expense'], true) ? $own : AccountBalances::negate($own);
+
+            return [...$a->toArray(), 'balance' => $natural, 'balance_currency' => in_array($id, $foreignIds, true) ? $a->currency : $base, 'balance_base' => $inBase];
+        })->values()]);
     }
 
     public function trialBalance(Request $request, ReportService $reports): JsonResponse

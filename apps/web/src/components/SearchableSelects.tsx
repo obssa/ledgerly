@@ -36,7 +36,7 @@ function optionsOf(select: HTMLSelectElement): ChoiceOption[] {
     // The option's own words, indented: not the label ClosedSelects gives a closed account list (data-closed-label).
     const label = o.dataset.closedLabel === undefined ? o.label || o.text : o.text;
     out.push({ value: o.value, label, group, disabled: o.disabled || (o.parentElement instanceof HTMLOptGroupElement && o.parentElement.disabled), pinned: o.value === "" || o.value === ADD_NEW,
-      ...(o.title ? { title: o.title } : {}), ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
+      ...(o.title ? { title: o.title } : {}), ...(o.dataset.note ? { note: o.dataset.note } : {}), ...(depth === undefined ? {} : { depth, parent: o.dataset.parent || undefined }) });
   }
   return out;
 }
@@ -253,6 +253,7 @@ function SearchList({ open, onClose }: { open: Open; onClose: () => void }) {
               <span className="line-clamp-2 min-w-0 flex-1 break-words">
                 {highlight(text, o.pinned ? "" : query).map((p, k) => p.hit ? <strong key={k} className="font-bold text-ink">{p.text}</strong> : <span key={k}>{p.text}</span>)}
               </span>
+              {o.note && <span className="num shrink-0 text-[12px] text-muted">{o.note}</span>}
               {chosen && <span aria-hidden="true" className="text-brand">✓</span>}
             </li>,
           ];

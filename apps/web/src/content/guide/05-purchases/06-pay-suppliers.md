@@ -56,7 +56,7 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 | **Bank fee** | What the bank charged for the transfer. It is added to what leaves the account. |
 | **Date** | When the money left. |
 | **Payment method** | **Bank transfer**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Cash**, **Card** or **Other**. |
-| **Paid from** | The bank, cash or mobile money account the money left, or another account marked **Can pay bills**. |
+| **Paid from** | The bank, cash or mobile money account the money left, or another account marked **Can pay bills**. Under the list you see its balance and what it will be after this payment, for example **Balance ETB 1,250,000.00 · after this payment ETB 950,000.00**; the line turns red when a bank, wallet or cash account would go below zero. Only roles that may see the books or the bank see balances. |
 | **Cheque number** | For a cheque: from the cheque book. Each number is used once per account. |
 | **Reference** | The bank's transfer number, or anything that identifies the payment. |
 

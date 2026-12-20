@@ -12,6 +12,7 @@ import type { PaymentTerm } from "@/lib/api";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import type { AccountOption, ContactOption, ItemOption } from "@/lib/options";
 import type { NamedAccount } from "@/lib/accountTree";
+import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import type { OpeningStockChoices } from "@/lib/openingStock";
 import { OpeningStock } from "@/components/OpeningStock";
 import { AccountOptions } from "@/components/AccountOptions";
@@ -477,8 +478,10 @@ export const moneyLine = (b: BankAccountOption) => ({ id: b.id, code: b.code, na
  * A Paid from or Received into list with "+ Add new" at its top, for a short form that sends the field as it stands:
  * the account opened in the dialog joins the list and is chosen.
  */
-export function MoneyAccountSelect({ id, name, label, accounts, placeholder, required, currency, className }: {
+export function MoneyAccountSelect({ id, name, label, accounts, placeholder, required, currency, className, amount, direction = "out" }: {
   id: string; name: string; label: string; accounts: NamedAccount[]; placeholder?: string; required?: boolean; currency?: string; className?: string;
+  /** Step 9: the amount this payment moves, for "after this payment" under the list (the balance alone without it). */
+  amount?: string; direction?: "out" | "in";
 }) {
   const [list, setList] = useState(accounts);
   const [value, setValue] = useState("");
@@ -492,6 +495,8 @@ export function MoneyAccountSelect({ id, name, label, accounts, placeholder, req
         <option value={ADD_NEW}>+ Add new</option>
         <AccountOptions accounts={list} />
       </select>
+      <AccountBalanceHint accounts={list.map((a) => ({ ...a, money: true, balance_currency: a.balance_currency ?? (a as { currency?: string }).currency ?? currency }))}
+        selectId={id} amount={amount ?? ""} direction={direction} />
       {adding && (
         <AddBankAccount currency={currency} onClose={() => setAdding(false)}
           onAdded={(b) => {
