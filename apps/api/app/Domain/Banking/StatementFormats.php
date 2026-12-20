@@ -41,11 +41,11 @@ final class StatementFormats
     /**
      * @return array{format: string, columns: array<string, string>, lines: list<array{row: int, posted_on: string, description: string, amount: string, reference: ?string, balance_after: ?string, external_id: string}>}
      */
-    public function parse(string $text, string $today): array
+    public function parse(string $text, string $today, bool $monthFirst = false): array
     {
         $format = self::formatOf($text);
         if ($format === 'csv') {
-            return ['format' => 'csv', ...$this->csv->parse($text, $today)];
+            return ['format' => 'csv', ...$this->csv->monthFirst($monthFirst)->parse($text, $today)];
         }
         $raw = match ($format) { 'ofx' => $this->ofx($text), 'mt940' => $this->mt940($text), default => $this->camt053($text) };
 

@@ -57,20 +57,31 @@ Evenbooks reads, each marked `*` (required) or `(optional)`, with a short note o
   as **Type**.
 - Columns Evenbooks does not read are left out. After a check, the result names them ("Columns not read: …"), so you
   can see whether a column you need was missed because of its heading.
-- If a required column is missing altogether, the check stops at once and names the columns the first line must have.
+- If a required column cannot be found, the check names the columns the first line must have and opens **Match your
+  columns**.
+
+### Match your columns
+
+After a check, **Match your columns** lists each column of your file with what Evenbooks reads it as, for example
+**Cust Name** read as **Customer (or Supplier)**. Change any that are wrong, or choose **Not read** to leave a column
+out, then click **Check** again. Your file stays chosen, so you do not need to choose it again. Your file itself is not
+changed: the matching applies to this import only.
 
 ## How values are read
 
 | Kind of value | How to write it | Examples |
 | --- | --- | --- |
 | Amount | Up to 2 decimals. Thousands separators and spaces are allowed. | `12500`, `12,500.50` |
-| Date | Year, month, day. An Excel date cell is fine. | `2026-09-15` |
-| Date (open invoices, open bills, stock on hand, fixed assets) | As above, or day first with `/` or `.` | `15/09/2026`, `15.09.2026` |
+| Date | Year, month, day (always read this way), or in your date format with `/`, `.` or `-`. An Excel date cell is fine. | `2026-09-15`, `15/09/2026` |
 | Whole number | Digits only | `30`, `120` |
 | Text | As it should appear | `Sheger Grand Hotel` |
 | Currency | Three letters; leave empty for the company's own | `ETB`, `USD` |
 
-Journals are stricter about dates: each must be written `2026-11-30`, or be an Excel date cell.
+The templates write their sample dates in your company's date format (**Settings › Company**, **Date format**). Under
+**Dates in this file are written**, choose **Day first**, **Month first** or **Year first** if a file uses another
+format than your setting, for example a file from a supplier abroad: `06/15/2026` is read as 15 June only when
+**Month first** is chosen. A company on the Ethiopian calendar writes dates in that calendar. A full company backup
+always uses `2026-09-15`, because it is meant for machines to read.
 
 Payment terms written the way other systems write them are understood: `Net 30` and `30 days` become 30, and
 `Due on receipt` becomes 0.

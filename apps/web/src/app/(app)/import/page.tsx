@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import { Card, PageTitle, Segmented } from "@/components/ui";
 import { IMPORT_KINDS, columnLabel, importKind, importRequires, sampleCsv, sampleOf } from "@/lib/imports";
 import { MIGRATION_GUIDE } from "@/lib/migration";
+import { getDatePrefs } from "@/lib/data";
 import { ImportForm } from "./ImportForm";
 
 export const metadata = { title: "Import from a spreadsheet" };
@@ -16,6 +17,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/import">)
   const kind = importKind(q.kind);
   const k = IMPORT_KINDS[kind];
   const link = (key: string) => `/import?kind=${key}`;
+  const prefs = await getDatePrefs();
   return (
     <>
       <PageTitle title="Import from a spreadsheet" />
@@ -25,7 +27,7 @@ export default async function ImportPage({ searchParams }: PageProps<"/import">)
       <div className="flex flex-wrap items-start gap-4">
         <Card className="min-w-0 flex-[2_1_520px]" label={`Import ${k.label.toLowerCase()}`}>
           <h2 className="mb-3 text-[17px] font-bold">{k.label}</h2>
-          <ImportForm key={kind} kind={kind} example={sampleCsv(kind)} />
+          <ImportForm key={kind} kind={kind} example={sampleCsv(kind, prefs)} dateFormat={prefs.dateFormat} />
         </Card>
         <Card className="min-w-0 flex-[1_1_280px]" label="The file">
           <h2 className="text-[15px] font-bold">The file</h2>

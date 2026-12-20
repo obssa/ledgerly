@@ -53,7 +53,7 @@ Each invoice a customer had not fully paid on the conversion date, for the amoun
 
 | Column | Required | What to enter |
 | --- | --- | --- |
-| **Customer** | Required | Named exactly as the customer in Evenbooks |
+| **Customer** | Required | Named as the customer in Evenbooks, or a new customer (see below) |
 | **Invoice number** | Required | The number in the old books |
 | **Date** | Required | The invoice date, on or before the conversion date |
 | **Due date** | Optional | When it falls due, for ageing and reminders |
@@ -62,9 +62,15 @@ Each invoice a customer had not fully paid on the conversion date, for the amoun
 
 A **Rate** (or **Exchange rate**) column may give the rate for an invoice in another currency.
 
+**Add customers that are not in Evenbooks yet** is ticked at first. A customer the file names who is not in Evenbooks
+is then added before the invoice: **Check** lists who would be added, and **Import** adds each one once, with the
+**Email**, **Phone** and **TIN** columns of its row when the file has them, and the invoice's currency when it is not
+your own. Each customer added is in the audit log, as if added by hand. Untick it to stop at any name not found.
+Your role must be allowed to add customers.
+
 Things that are refused, and why:
 
-- **No customer of that name.** Add or import the customer first.
+- **No customer of that name**, with the tick off. Add or import the customer first, or tick it.
 - **Two customers share the name.** Enter that invoice by hand on the opening balances page instead.
 - **A number that starts with your own Evenbooks invoice prefix.** Keep the old number with another prefix, such as
   `OLD-0042`.
@@ -80,7 +86,7 @@ Each supplier bill you had not fully paid on the conversion date.
 
 | Column | Required | What to enter |
 | --- | --- | --- |
-| **Supplier** | Required | Named exactly as the supplier in Evenbooks |
+| **Supplier** | Required | Named as the supplier in Evenbooks, or a new supplier |
 | **Supplier invoice number** | Required | The number on the supplier's invoice |
 | **Date** | Required | The bill date, on or before the conversion date |
 | **Due date** | Optional | When it falls due |
@@ -88,6 +94,9 @@ Each supplier bill you had not fully paid on the conversion date.
 | **Currency** | Optional | Three letters; empty for the company's own |
 
 If your bills are numbered by hand, add an **Our number** column with the number to give each bill.
+
+**Add suppliers that are not in Evenbooks yet** works as for open invoices: a supplier not found is added first, with
+the **Email**, **Phone** and **TIN** of its row. Two suppliers of the same name still stop the row.
 
 **What it posts:** each bill debits Opening balance equity and credits Accounts payable, on the conversion date. It is
 paid like any other bill.

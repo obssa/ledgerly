@@ -2234,7 +2234,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
 export type { SignedInSession } from "./sessions";
 export type { Grantable } from "./team";
 export type { Subscription } from "./subscription";
-import type { ImportResult } from "./imports";
+import type { ImportField, ImportResult } from "./imports";
 import type { Subscription } from "./subscription";
 import type { Grantable } from "./team";
 import type { SignedInSession } from "./sessions";
@@ -2811,8 +2811,11 @@ export const ledgerly = {
   /** What a form shows beside its lines: each product's quantity on hand in the warehouse, in the others, and reserved. */
   stockOnHand: (warehouseId: string, itemIds: string[], ctx: RequestOptions) =>
     api<{ warehouse: { id: string; name: string } | null; data: Record<string, OnHand> }>(`stock/on-hand?${new URLSearchParams([["warehouse_id", warehouseId], ...itemIds.map((id) => ["item_ids[]", id])])}`, ctx),
-  importRows: (kind: string, csv: string, check: boolean, ctx: RequestOptions) =>
-    api<ImportResult>(`imports/${encodeURIComponent(kind)}`, { ...ctx, method: "POST", body: { csv, check } }),
+  importRows: (kind: string, csv: string, check: boolean, ctx: RequestOptions, extra: { date_format?: string; add_contacts?: boolean } = {}) =>
+    api<ImportResult>(`imports/${encodeURIComponent(kind)}`, { ...ctx, method: "POST", body: { csv, check, ...extra } }),
+  /** Step 11: the fields an import reads and the headings it knows them by, for "Match your columns". */
+  importColumns: (kind: string, ctx: RequestOptions) =>
+    api<{ fields: ImportField[]; columns: Record<string, string>; date_format: string; calendar: string }>(`imports/${encodeURIComponent(kind)}/columns`, ctx),
   countStock: (body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ counted: number; differences: { item: string; books: string; counted: string; difference: string; value: string }[]; net: string }>("stock/counts", { ...ctx, method: "POST", body }),
   issueStock: (body: Record<string, unknown>, ctx: RequestOptions) =>

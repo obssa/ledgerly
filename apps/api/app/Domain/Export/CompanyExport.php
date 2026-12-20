@@ -149,6 +149,8 @@ final class CompanyExport
             'One CSV file per table (UTF-8, comma separated, first line the column names). Amounts are exact decimals;',
             'a text cell that starts with = + - or @ has an apostrophe in front so a spreadsheet does not run it.',
             'people.csv lists everyone with access to the company and their role.',
+            'Dates are written YYYY-MM-DD (Gregorian), whatever date format the company uses on screen: this is an archive',
+            'for machines to read. The import files Evenbooks gives as samples use the company\'s own date format instead.',
             '',
             'Rows per file:',
         ];

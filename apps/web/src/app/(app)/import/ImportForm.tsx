@@ -4,15 +4,27 @@ import { ActionForm } from "@/components/ActionForm";
 import Link from "@/components/Link";
 import { useActionState } from "react";
 import { FilePicker } from "@/components/document/FilePicker";
-import { importFileProblem, importSummary, type ImportKind } from "@/lib/imports";
+import { DATE_FORMATS, type DateFormat } from "@/lib/dates";
+import { ADDS_CONTACTS, importFileProblem, importSummary, type ImportKind } from "@/lib/imports";
 import { runImport } from "./actions";
 
-/** An Excel or CSV file (or pasted lines): Check runs every row and keeps nothing; Import adds them all, or none. */
-export function ImportForm({ kind, example }: { kind: ImportKind; example: string }) {
+/** Step 11: the imports whose files carry dates, and so offer "Dates in this file are written as". */
+const DATED: ImportKind[] = ["open-invoices", "open-bills", "stock-on-hand", "fixed-assets", "journals"];
+
+const DATE_WORDS: Record<DateFormat, string> = { "DD/MM/YYYY": "Day first: 15/06/2026", "MM/DD/YYYY": "Month first: 06/15/2026", "YYYY-MM-DD": "Year first: 2026-06-15" };
+
+/**
+ * An Excel or CSV file (or pasted lines): Check runs every row and keeps nothing; Import adds them all, or none.
+ * Step 11: after a check, Match your columns shows each heading of the file with the field it is read as; the file
+ * stays chosen, so a changed match is checked again at once. The form is cleared only once an import went in.
+ */
+export function ImportForm({ kind, example, dateFormat }: { kind: ImportKind; example: string; dateFormat: DateFormat }) {
   const [state, action, pending] = useActionState(runImport, undefined);
   const r = state?.result;
+  const m = state?.matching;
+  const adds = ADDS_CONTACTS[kind];
   return (
-    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
+    <ActionForm key={state?.importedAt ?? 0} action={action} state={state} pending={pending} resetOnSuccess={false} className="grid gap-3">
       <input type="hidden" name="kind" value={kind} />
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {r && (
@@ -60,6 +72,38 @@ export function ImportForm({ kind, example }: { kind: ImportKind; example: strin
         <label className="field-label" htmlFor="csv">Or paste the lines (the first line names the columns)</label>
         <textarea className="field num min-h-[120px] text-[12px]" id="csv" name="csv" placeholder={example} />
       </div>
+      {m && (
+        <fieldset key={m.chosen.join("|")} className="rounded-lg border border-line p-3">
+          <legend className="px-1 text-[13px] font-semibold">Match your columns</legend>
+          <p className="mb-2 text-[13px] text-muted">Each column of your file, and what Evenbooks reads it as. Change any that are wrong, then check again.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {m.headings.map((h, i) => (
+              <div key={i}>
+                <label className="field-label" htmlFor={`col_${i}`}>{h || `Column ${i + 1}`}</label>
+                <select className="field" id={`col_${i}`} name={`col_${i}`} defaultValue={m.chosen[i] ?? ""}>
+                  <option value="">Not read</option>
+                  {m.fields.map((f) => <option key={f.field} value={f.heading}>{f.label}{f.required ? " (required)" : ""}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {DATED.includes(kind) && (
+        <div className="max-w-[320px]">
+          <label className="field-label" htmlFor="date_format">Dates in this file are written</label>
+          <select className="field" id="date_format" name="date_format" defaultValue={dateFormat}>
+            {DATE_FORMATS.map((f) => <option key={f} value={f}>{DATE_WORDS[f]}{f === dateFormat ? " (your setting)" : ""}</option>)}
+          </select>
+          <p className="mt-1 text-[13px] text-muted">A date such as 2026-06-15, and an Excel date cell, are always read as they are.</p>
+        </div>
+      )}
+      {adds && (
+        <label className="flex items-start gap-2.5 text-sm">
+          <input type="checkbox" name="add_contacts" value="1" defaultChecked className="mt-0.5 size-4" />
+          <span>Add {adds} that are not in Evenbooks yet<span className="block text-[13px] text-muted">Check lists who would be added. Email, Phone and TIN columns fill in the new {adds === "customers" ? "customer" : "supplier"}.</span></span>
+        </label>
+      )}
       <div className="flex flex-wrap gap-2">
         <button type="submit" name="mode" value="check" className="btn" disabled={pending}>{pending ? "Working…" : "Check"}</button>
         <button type="submit" name="mode" value="import" className="btn btn-primary" disabled={pending}>Import</button>

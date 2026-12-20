@@ -1,5 +1,6 @@
 import SAMPLES from "./import-samples.json";
 import { textFileProblem } from "./statements";
+import { formatDate, type DatePrefs } from "./dates";
 
 /** Module 1: what can be brought in from a spreadsheet (Excel or CSV), and what each needs. Columns and samples: import-samples.json. */
 export const IMPORT_KINDS = {
@@ -20,7 +21,7 @@ export const IMPORT_KINDS = {
   },
   "open-invoices": {
     label: "Open invoices",
-    required: "Customer, Invoice number, Date and Amount are required: what each customer still owed on the conversion date. Dates as 2026-06-15 or 15/06/2026.",
+    required: "Customer, Invoice number, Date and Amount are required: what each customer still owed on the conversion date. Dates as 2026-06-15 or in your date format. A customer not in Evenbooks yet can be added by the import.",
   },
   "open-bills": {
     label: "Open bills",
@@ -56,11 +57,23 @@ export function sampleOf(kind: TemplateKind): Sample {
   return (SAMPLES as unknown as Record<TemplateKind, Sample>)[kind];
 }
 
+/**
+ * Step 11: the sample's rows with their dates written as the company writes them (its Date format and calendar), as
+ * the importer reads them; stored dates (YYYY-MM-DD) without prefs. A bank statement's dates are the bank's, so
+ * always Gregorian.
+ */
+export function sampleRows(kind: TemplateKind, prefs?: DatePrefs): string[][] {
+  const s = sampleOf(kind);
+  if (!prefs) return s.rows;
+  const p: DatePrefs = kind === "statement" ? { ...prefs, calendar: "gregorian" } : prefs;
+  return s.rows.map((r) => r.map((c, i) => (s.columns[i]?.type === "date" && c ? formatDate(c, p, "") : c)));
+}
+
 /** The sample as CSV lines (a heading line, then the rows), for the paste box. */
-export function sampleCsv(kind: TemplateKind): string {
+export function sampleCsv(kind: TemplateKind, prefs?: DatePrefs): string {
   const cell = (c: string) => (/[",\r\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   const s = sampleOf(kind);
-  return [s.columns.map((c) => c.heading), ...s.rows].map((r) => r.map(cell).join(",")).join("\n");
+  return [s.columns.map((c) => c.heading), ...sampleRows(kind, prefs)].map((r) => r.map(cell).join(",")).join("\n");
 }
 
 /** A column as the page lists it: "Name *" or "Email (optional)", with what goes in it. */
@@ -105,7 +118,21 @@ export interface ImportResult {
   left_out?: { row: number; name: string | null; reason: string }[];
   /** Chart rows that look like a bank, wallet or cash account (a top-level General asset with a bank's name): added, and listed with what to do. */
   looks_like_bank?: { row: number; name: string; reason: string }[];
+  /** Step 11: the customers or suppliers added (or, on a check, that would be). */
+  contacts_added?: string[];
+  /** Step 11: each heading of the file as written, with the field it was read as (null: not read). */
+  headings?: { heading: string; field: string | null }[];
+  /** Step 11: every field this kind reads, with the heading that names it. */
+  fields?: ImportField[];
+  /** Step 11: how the file's dates were read. */
+  date_format?: string;
 }
+
+/** Step 11: a field an import reads, for "Match your columns". */
+export interface ImportField { field: string; label: string; required: boolean; heading: string }
+
+/** Step 11: the kinds that can add the customers or suppliers a file names. */
+export const ADDS_CONTACTS: Partial<Record<ImportKind, "customers" | "suppliers">> = { "open-invoices": "customers", "open-bills": "suppliers" };
 
 /** What the result says, in a sentence. */
 export function importSummary(r: ImportResult): string {
@@ -115,7 +142,10 @@ export function importSummary(r: ImportResult): string {
   }
   if (r.kind === "open-invoices" || r.kind === "open-bills") {
     const noun = r.kind === "open-bills" ? "bills" : "invoices";
-    return r.checked ? `All ${r.rows} rows are fine. Import them to bring in the open ${noun}.` : `${r.added} open ${noun} brought in.`;
+    const who = r.kind === "open-bills" ? "supplier" : "customer";
+    const n = r.contacts_added?.length ?? 0;
+    const people = n === 0 ? "" : ` ${n} new ${who}${n === 1 ? "" : "s"} ${r.checked ? "will be" : "were"} added: ${r.contacts_added!.join(", ")}.`;
+    return (r.checked ? `All ${r.rows} rows are fine. Import them to bring in the open ${noun}.` : `${r.added} open ${noun} brought in.`) + people;
   }
   if (r.kind === "journals") {
     return r.checked ? `All ${r.rows} lines are fine. Import them to post the journals.` : `${r.added} journals posted (or sent for approval).`;

@@ -46,7 +46,8 @@ final class JournalImportTest extends TestCase
         $kept = $this->postJson('/api/v1/imports/journals', ['csv' => str_replace(',2100,', ',1200,', $csv)], $h)->assertOk()->json('errors');   // receivables: a line there names a customer, which a file cannot (140)
         $this->assertNotEmpty($kept);
         $this->assertStringContainsString('a file cannot name one', $kept[0]['messages'][0]);
-        $this->postJson('/api/v1/imports/journals', ['csv' => str_replace('2026-11-12', '12/11/2026', $csv)], $h)->assertOk()->assertJsonPath('errors.0.row', 2);
+        // Day-first or month-first both read in the company's format (step 11): a date that is no date in any format is refused by row.
+        $this->postJson('/api/v1/imports/journals', ['csv' => str_replace('2026-11-12', '31/02/2026', $csv)], $h)->assertOk()->assertJsonPath('errors.0.row', 2);
         $this->assertSame($before, $entries());
 
         $done = $this->postJson('/api/v1/imports/journals', ['csv' => $csv], $h)->assertCreated()->assertJsonPath('added', 2)->json('journals');

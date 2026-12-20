@@ -24,6 +24,19 @@ final class StatementCsv
 
     private const DATE_FORMATS = ['Y-m-d', 'd/m/Y', 'd-m-Y', 'd.m.Y', 'Y/m/d', 'd/m/y', 'd-m-y', 'd M Y', 'd-M-Y', 'd M y', 'd-M-y', 'j M Y', 'M j, Y', 'j F Y'];
 
+    /** Step 11: a company that writes dates month first (MM/DD/YYYY) reads a statement's numeric dates month first too. */
+    private const MONTH_FIRST = ['Y-m-d', 'm/d/Y', 'm-d-Y', 'm.d.Y', 'Y/m/d', 'm/d/y', 'm-d-y', 'd M Y', 'd-M-Y', 'd M y', 'd-M-y', 'j M Y', 'M j, Y', 'j F Y'];
+
+    private bool $monthFirst = false;
+
+    /** Read numeric dates month first (the company's Date format is MM/DD/YYYY), or day first (the default). */
+    public function monthFirst(bool $on): self
+    {
+        $this->monthFirst = $on;
+
+        return $this;
+    }
+
     /** Column meanings, checked in this order: "Debit amount" is money out before it is an amount; "Value date" is a date. */
     private const COLUMNS = [
         'balance' => '/\b(balance|running balance)\b/',
@@ -200,7 +213,7 @@ final class StatementCsv
         if ($value === '') {
             return null;
         }
-        foreach (self::DATE_FORMATS as $format) {
+        foreach ($this->monthFirst ? self::MONTH_FIRST : self::DATE_FORMATS as $format) {
             $date = DateTimeImmutable::createFromFormat('!' . $format, $value);
             $problems = DateTimeImmutable::getLastErrors();
             if ($date !== false && ($problems === false || ($problems['warning_count'] === 0 && $problems['error_count'] === 0))
