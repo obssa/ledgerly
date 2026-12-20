@@ -37,7 +37,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
         <Card className="min-w-0 flex-[2_1_520px]" label="Payment">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={payment.payment_date} /></dd></div>
-            <div><dt className="text-muted">Method</dt><dd>{payment.method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{payment.method.replace("_", " ")}</dd></div>
             <div><dt className="text-muted">Reference</dt><dd className="num">{payment.reference ?? "—"}</dd></div>
             {payment.cheque_number && <div><dt className="text-muted">Cheque</dt><dd className="num">{payment.cheque_number}</dd></div>}
             {payment.bounced_on && <div><dt className="text-muted">Bounced on</dt><dd className="num"><Dt v={payment.bounced_on} /></dd></div>}

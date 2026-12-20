@@ -64,7 +64,7 @@ still saved, and its page says so. Click **Approve and post** there to see the r
 | Field | What to enter |
 | --- | --- |
 | **Customer** | Who you are billing. The line under it shows their TIN and usual terms, and, for a customer exempt from VAT, the reason. |
-| **Customer email** | Where the invoice is emailed. Separate several addresses with a comma. **Cc** and **Bcc** appear when turned on in Customize. |
+| **Customer email** | Where the invoice is emailed. Filled from the customer; an address typed here is used for this invoice only, and a note says when it is not the customer's saved email. Separate several addresses with a comma. **Cc** and **Bcc** appear when turned on in Customize. |
 | **Billing address** | Filled from the customer; change it for this invoice only if needed. |
 | **Ship to**, **Ship via**, **Shipping date**, **Tracking no.** | Shown when shipping is turned on in Customize. |
 | **Invoice no.** | The next number in the sequence, for example `INV-0042`, given when the invoice is first saved, draft or not. You can type your own when your company allows custom numbers; if you number from a book, type it. Each number is used once. |
@@ -133,14 +133,17 @@ Open a posted invoice. The panels on the right let you send it.
 
 ### By email
 
-1. Under **Send to the customer**, check the address after **By email to**.
+1. Under **Send to the customer**, check the address in **To**.
 2. Type a **Message**.
 3. Click **Email the invoice**.
 
-The email goes to the invoice's own **Customer email** when it has one, else to the customer's email, with **Cc** and
-**Bcc**; the panel shows the address it will use. It carries the lines, the totals and the invoice as a PDF. Replies go
-to your company's email. An invoice is emailed once every few minutes at most. When neither the invoice nor the customer
-has an email address, add one on the customer first.
+**To** starts with the invoice's own **Customer email** when it has one, else the customer's email. You can type
+another address, or several separated by commas; it is used for this email only. When the address is not the one saved
+on the customer, a note under the box says so, and the customer's saved email stays as it is. **Cc** and **Bcc** are
+the invoice's own.
+
+The email carries the lines, the totals and the invoice as a PDF. Replies go to your company's email. An invoice is
+emailed once every few minutes at most. A payment reminder goes to the same address as the invoice.
 
 ### By WhatsApp
 

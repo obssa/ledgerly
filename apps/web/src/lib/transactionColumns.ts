@@ -41,7 +41,7 @@ export const COLUMNS: ColumnDef<TxColumn>[] = [
   { key: "exchange_rate", label: "Exchange rate", group: "Foreign currency", kind: "rate" },
   { key: "location", label: "Location", group: "Tracking", kind: "text" },
   { key: "account", label: "Account", group: "Tracking", kind: "text" },
-  { key: "method", label: "Method", group: "Tracking", kind: "text" },
+  { key: "method", label: "Payment method", group: "Tracking", kind: "text" },
   { key: "applied_to", label: "Applied to", group: "Tracking", kind: "text" },
   { key: "applied_to_reference", label: "Applied to (their nos.)", group: "Tracking", kind: "text" },
   { key: "created_by", label: "Created by", group: "People and time", kind: "text" },

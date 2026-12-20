@@ -42,7 +42,7 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 4. Under **Payment**, check **Amount paid**: what reaches the supplier.
 5. Check **Tax withheld** and type the **Withholding receipt number** you give the supplier (see below).
 6. Type any **Bank fee** the bank charged you.
-7. Set the **Date**, the **Method** and **Paid from**: the account the money left.
+7. Set the **Date**, the **Payment method** and **Paid from**: the account the money left.
 8. Type the transfer number in **Reference (transfer number)**. For a cheque, type the **Cheque number**.
 9. Check the totals above the form, then click **Record payment**.
 
@@ -55,7 +55,7 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 | **Withholding receipt number** | The number of the withholding receipt you give the supplier. |
 | **Bank fee** | What the bank charged for the transfer. It is added to what leaves the account. |
 | **Date** | When the money left. |
-| **Method** | **Bank transfer**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Cash**, **Card** or **Other**. |
+| **Payment method** | **Bank transfer**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Cash**, **Card** or **Other**. |
 | **Paid from** | The bank, cash or mobile money account the money left, or another account marked **Can pay bills**. |
 | **Cheque number** | For a cheque: from the cheque book. Each number is used once per account. |
 | **Reference** | The bank's transfer number, or anything that identifies the payment. |
@@ -268,7 +268,7 @@ the change.
 ## Pay many bills at once
 
 1. Go to **Purchases › Pay many bills**.
-2. Choose **Pay from**, the **Date**, the **Method** and a **Reference** for the run, for example RUN-11.
+2. Choose **Pay from**, the **Date**, the **Payment method** and a **Reference** for the run, for example RUN-11.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
 4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
 5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills
@@ -293,7 +293,7 @@ A scheduled payment is a plan, not money: nothing is in the books until someone 
 3. Tick the bills to pay. **Pay on the day** starts with the full amount owed; type less to pay part. **All of them,
    in full** ticks every bill.
 4. Set **Pay on**. You get an email that morning.
-5. Choose **Pay from**, the **Method**, a **Reference**, and a **Note** for whoever confirms it.
+5. Choose **Pay from**, the **Payment method**, a **Reference**, and a **Note** for whoever confirms it.
 6. Click **Schedule payment**.
 
 A bill can be in only one scheduled payment at a time. The bill's page shows the plan, with **Pay now instead**.

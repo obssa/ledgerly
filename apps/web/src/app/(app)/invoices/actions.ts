@@ -146,7 +146,7 @@ export async function applyCredit(_: FormState | undefined, form: FormData): Pro
 export async function emailInvoice(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    const { sent_to } = await ledgerly.emailInvoice(text(form, "id") ?? "", text(form, "note") ?? undefined, ctx);
+    const { sent_to } = await ledgerly.emailInvoice(text(form, "id") ?? "", { note: text(form, "note") ?? undefined, to: text(form, "to") ?? undefined }, ctx);
     return { notice: `Sent to ${sent_to}.` };
   } catch (error) {
     return refusal(error);

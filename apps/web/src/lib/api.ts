@@ -2929,8 +2929,10 @@ export const ledgerly = {
     api<QuoteDetail>(`${quotePath(kind)}/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   quoteStep: (kind: QuoteKind, id: string, step: "send" | "accept" | "decline" | "extend" | "cancel" | "close", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<QuoteDetail>(`${quotePath(kind)}/${encodeURIComponent(id)}/${step}`, { ...ctx, method: "POST", body }),
-  emailQuote: (kind: QuoteKind, id: string, note: string | undefined, ctx: RequestOptions) =>
-    api<{ sent_to: string; status: QuoteStatus; number: string | null }>(`${quotePath(kind)}/${encodeURIComponent(id)}/email`, { ...ctx, method: "POST", body: note ? { note } : {} }),
+  /** to: the addresses typed when sending, for this email only; without it the document's own, else the customer's. */
+  emailQuote: (kind: QuoteKind, id: string, send: { note?: string; to?: string }, ctx: RequestOptions) =>
+    api<{ sent_to: string; status: QuoteStatus; number: string | null }>(`${quotePath(kind)}/${encodeURIComponent(id)}/email`,
+      { ...ctx, method: "POST", body: { ...(send.note ? { note: send.note } : {}), ...(send.to ? { to: send.to } : {}) } }),
   convertQuote: (kind: QuoteKind, id: string, to: "invoice" | "sales_order", number: string | undefined, ctx: RequestOptions,
     lines?: { line_id: string; quantity: string }[]) =>
     api<{ id: string; type: "invoice" | "sales_order"; number: string | null; status: string }>(`${quotePath(kind)}/${encodeURIComponent(id)}/convert`,
@@ -2992,8 +2994,9 @@ export const ledgerly = {
     api<InvoiceWriteOff>(`invoices/${encodeURIComponent(id)}/write-offs/reverse`, { ...ctx, method: "POST", body }),
   releaseRetention: (id: string, releasedOn: string, ctx: RequestOptions) =>
     api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/retention/release`, { ...ctx, method: "POST", body: { released_on: releasedOn } }),
-  emailInvoice: (id: string, note: string | undefined, ctx: RequestOptions) =>
-    api<{ sent_to: string }>(`invoices/${encodeURIComponent(id)}/email`, { ...ctx, method: "POST", body: note ? { note } : {} }),
+  emailInvoice: (id: string, send: { note?: string; to?: string }, ctx: RequestOptions) =>
+    api<{ sent_to: string }>(`invoices/${encodeURIComponent(id)}/email`,
+      { ...ctx, method: "POST", body: { ...(send.note ? { note: send.note } : {}), ...(send.to ? { to: send.to } : {}) } }),
   remindInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/remind`, { ...ctx, method: "POST", body: {} }),
   applyCredit: (creditNoteId: string, body: { invoice_id: string; amount: string }, ctx: RequestOptions) =>
     api<unknown>(`credit-notes/${encodeURIComponent(creditNoteId)}/apply`, { ...ctx, method: "POST", body }),

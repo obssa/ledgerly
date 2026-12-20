@@ -29,7 +29,7 @@ export default async function RefundPage({ params }: PageProps<"/refunds/[id]">)
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={refund.payment_date} /></dd></div>
             <div><dt className="text-muted">Way</dt><dd>{out ? "Paid to the customer" : "Received from the supplier"}</dd></div>
-            <div><dt className="text-muted">Method</dt><dd>{refund.method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{refund.method.replace("_", " ")}</dd></div>
             <div><dt className="text-muted">Reference</dt><dd className="num">{refund.reference ?? "—"}</dd></div>
             <div>
               <dt className="text-muted">Gives back</dt>

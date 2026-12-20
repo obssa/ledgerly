@@ -113,7 +113,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
             </select>
           </div>
           <div>
-            <label className="field-label" htmlFor="method">Method</label>
+            <label className="field-label" htmlFor="method">Payment method</label>
             <select className="field" id="method" name="method" defaultValue={initial?.method ?? "bank_transfer"}>
               {Object.entries(METHOD_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
