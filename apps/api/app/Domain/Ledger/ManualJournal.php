@@ -116,11 +116,11 @@ final class ManualJournal
             }
             unset($lines[$i]['tax_line']);   // only this class marks the line that is the tax
             if (! empty($line['tax_rate_id'])) {
-                $rate = $rates[$line['tax_rate_id']] ?? null;
-                if ($rate === null || $rate->kind === 'withholding') {
+                $taxRate = $rates[$line['tax_rate_id']] ?? null;
+                if ($taxRate === null || $taxRate->kind === 'withholding') {
                     $errors["lines.{$i}.tax_rate_id"] = ['Choose a tax rate of this company. Withholding is recorded on payments, not on journals.'];
-                } elseif ((string) $rate->effective_from > $date || ($rate->effective_to !== null && (string) $rate->effective_to <= $date)) {
-                    $errors["lines.{$i}.tax_rate_id"] = ["{$rate->code} is not in effect on {$date}: choose the rate of that day."];
+                } elseif ((string) $taxRate->effective_from > $date || ($taxRate->effective_to !== null && (string) $taxRate->effective_to <= $date)) {
+                    $errors["lines.{$i}.tax_rate_id"] = ["{$taxRate->code} is not in effect on {$date}: choose the rate of that day."];
                 } elseif ($account !== null && in_array($account->system_key, self::TAX_KEYS, true)) {
                     $errors["lines.{$i}.tax_rate_id"] = ["Put the tax code on the amount before tax, not on {$account->code} {$account->name}: the tax line is added for you."];
                 } elseif ($side !== null) {
