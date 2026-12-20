@@ -94,7 +94,9 @@ The form is the same as the invoice form; see [the invoice form fields](guide:sa
 
 Open a draft order and click **Confirm the order**. From now on its quantities count as reserved on the
 **Back-orders** page, and you can deliver and invoice against it. You can email a confirmed order to the customer from
-**Email to the customer**: type a **Message** if you like, then click **Send**.
+**Email to the customer**: check the address in **To**, type a **Message** if you like, then click **Send**. **To**
+starts with the order's own **Customer email**, else the email saved on the customer; another address typed there is
+used for this email only.
 
 A confirmed order can still be revised while nothing has been delivered or invoiced: click **Revise**. Saving keeps the
 earlier version with what changed, and the number stays.

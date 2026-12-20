@@ -4,6 +4,7 @@ import { stockNeeds } from "@/lib/onHand";
 import { OnHandHint, useStockOnHand } from "@/components/StockOnHand";
 import { formDataOf } from "@/lib/formData";
 import { DateInput } from "@/components/DateInput";
+import { EmailNotSaved } from "@/components/EmailNotSaved";
 
 import Link from "@/components/Link";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -239,7 +240,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const sale = !purchase_;
   const [emailTo, setEmailTo] = useState(draft ? draft.email_to ?? "" : seed?.email ?? "");
   const [billTo, setBillTo] = useState(draft ? draft.billing_address ?? "" : addressText(seed?.address));
-  const [shipTo, setShipTo] = useState(draft ? draft.shipping_address ?? "" : addressText(seed?.delivery_address ?? seed?.address));
+  // A customer without a delivery address of their own (an empty one counts) is shipped to at their billing address.
+  const [shipTo, setShipTo] = useState(draft ? draft.shipping_address ?? "" : addressText(seed?.delivery_address) || addressText(seed?.address));
   // Tags and files chosen while creating (112): tags go with the save; files go up from here once it is saved.
   const attachable = !draft && (kind === "invoice" || kind === "bill" || kind === "expense");
   const tags = attachable && show.tags !== false ? options.tags ?? [] : [];
@@ -437,7 +439,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     setCustomerId(c?.id ?? "");
     setEmailTo(c?.email ?? "");
     setBillTo(addressText(c?.address));
-    setShipTo(addressText(c?.delivery_address ?? c?.address));
+    setShipTo(addressText(c?.delivery_address) || addressText(c?.address));
     if (termed) {
       const usual = c?.payment_terms_id && terms.some((t) => t.id === c.payment_terms_id) ? c.payment_terms_id : "";
       setTermId(usual);
@@ -664,6 +666,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 <label className="field-label" htmlFor="email_to">Customer email</label>
                 <input className={`field ${bad("email_to") ? "!border-bad" : ""}`} id="email_to" name="email_to" type="text" inputMode="email" value={emailTo}
                   onChange={(e) => setEmailTo(e.target.value)} placeholder="Separate addresses with a comma" />
+                <EmailNotSaved typed={emailTo} saved={customer?.email} name={customer?.name ?? ""} what={words.noun} />
               </div>
             )}
             {sale && kind !== "sales_receipt" && show.email_cc_bcc && (
@@ -711,7 +714,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                   </select>
                 </div>
                 <div>
-                  <label className="field-label" htmlFor="payment_method">{kind === "expense" ? "Paid by" : "Paid by the customer"}</label>
+                  <label className="field-label" htmlFor="payment_method">Payment method</label>
                   <select className="field" id="payment_method" name="payment_method" defaultValue={draft?.payment_method ?? "cash"} required>
                     {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>

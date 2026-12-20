@@ -61,7 +61,7 @@ describe("document history", () => {
     }) });
     expect(changes).toEqual([
       { kind: "field", label: "Account", from: "1000 Cash", to: "1010 Bank" },
-      { kind: "field", label: "Method", from: "cash", to: "bank transfer" },
+      { kind: "field", label: "Payment method", from: "cash", to: "bank transfer" },
       { kind: "field", label: "Amount", from: "300.00", to: "500.00" },
       { kind: "line", change: "removed", text: "INV-0001 · 300.00" },
       { kind: "line", change: "added", text: "INV-0001 · 100.00" },
@@ -82,7 +82,7 @@ describe("document history", () => {
     expect(changes).toEqual([
       { kind: "field", label: "Receipt number", from: "R-0091", to: "R-0092" },
       { kind: "field", label: "Paid from", from: "1000 Cash on hand", to: "1020 Bank account" },
-      { kind: "field", label: "Paid by", from: "cash", to: "bank transfer" },
+      { kind: "field", label: "Payment method", from: "cash", to: "bank transfer" },
       { kind: "field", label: "Total", from: "2300.00", to: "2875.00" },
     ]);
   });

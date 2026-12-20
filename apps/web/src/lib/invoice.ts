@@ -111,7 +111,23 @@ export function exemptRateFor(customer: { tax_exempt?: boolean } | undefined, ra
  * by commas or semicolons), else the customer's email. Empty when there is neither.
  */
 export function invoiceRecipients(emailTo: string | null | undefined, contactEmail: string | null | undefined): string[] {
-  const split = (v: string | null | undefined) => (v ?? "").split(/[,;]+/).map((e) => e.trim()).filter((e) => e !== "");
-  const own = split(emailTo);
-  return own.length > 0 ? own : split(contactEmail);
+  const own = splitEmails(emailTo);
+  return own.length > 0 ? own : splitEmails(contactEmail);
+}
+
+/** The addresses typed in one box: separated by commas or semicolons, trimmed, empty ones dropped. */
+export function splitEmails(value: string | null | undefined): string[] {
+  return (value ?? "").split(/[,;]+/).map((e) => e.trim()).filter((e) => e !== "");
+}
+
+/**
+ * The address saved on the customer when what is typed goes somewhere else; null when it is that one address (in
+ * any letter case), or when nothing is typed or nothing is saved. The forms say so before the email goes out: an
+ * address typed for a document is used for that document, and the customer's record keeps its own.
+ */
+export function savedEmailIfOther(typed: string | null | undefined, saved: string | null | undefined): string | null {
+  const own = (saved ?? "").trim();
+  const to = splitEmails(typed).map((e) => e.toLowerCase());
+  if (own === "" || to.length === 0) return null;
+  return to.length === 1 && to[0] === own.toLowerCase() ? null : own;
 }

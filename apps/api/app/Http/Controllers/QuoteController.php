@@ -173,15 +173,17 @@ final class QuoteController extends Controller
     public function email(Request $request, Document $document): JsonResponse
     {
         $this->authorizeCompany('invoices.create');
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        // "to": an address typed when sending, for this email only.
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500'], 'to' => ['nullable', 'string', 'max:500', \App\Http\Requests\Concerns\DocumentFieldRules::emails()]]);
         if (! in_array($document->status, ['draft', 'sent', 'accepted'], true) || ($document->type === 'sales_order' && $document->status === 'draft')) {
             throw ValidationException::withMessages(['document' => [$document->type === 'sales_order'
                 ? 'Only a confirmed order is sent: confirm it first.' : "This quote is {$document->status}; it is not sent again."]]);
         }
         $company = $this->current->get();
         $contact = DB::table('contacts')->where(['company_id' => $company->getKey(), 'id' => $document->contact_id])->first(['name', 'email']);
-        $to = trim((string) ($contact->email ?? ''));
-        if ($to === '') {
+        // 112: the address typed when sending, else the document's own Customer email, else the customer's; with its Cc and Bcc.
+        $who = \App\Domain\Sales\DocumentRecipients::for($document, $contact->email ?? null, $data['to'] ?? null);
+        if ($who->to === []) {
             throw ValidationException::withMessages(['document' => ['The customer has no email address: add one to send it.']]);
         }
         $key = 'quote-email:' . $document->getKey();
@@ -204,19 +206,19 @@ final class QuoteController extends Controller
             DB::select('SELECT quote_link_issue(?, ?, ?)', [$document->getKey(), hash('sha256', $token), $expires->toIso8601String()]);
             $link = rtrim((string) config('security.frontend_url'), '/') . '/quote?token=' . $token;
         }
-        Notification::route('mail', [$to => (string) $contact->name])->notify(new InvoiceSent(
+        Notification::route('mail', array_fill_keys($who->to, (string) $contact->name))->notify(new InvoiceSent(
             company: (string) ($company->trading_name ?: $company->legal_name), companyTin: $company->tin ? (string) $company->tin : null,
             replyTo: $company->email ? (string) $company->email : null, customer: (string) $contact->name, number: (string) $document->number,
             kind: (string) $document->type, issueDate: (string) \App\Support\DateFormat::format($document->issue_date, $company), dueDate: \App\Support\DateFormat::format($document->due_date, $company), currency: (string) $document->currency,
             lines: $document->lines->map(fn ($l) => ['description' => (string) $l->description, 'quantity' => rtrim(rtrim((string) $l->quantity, '0'), '.'),
                 'unit_price' => $money($l->unit_price), 'amount' => $money(bcadd((string) $l->line_subtotal, (string) $l->line_tax, 2))])->values()->all(),
             subtotal: $money($document->subtotal), tax: $money($document->tax_total), total: $money($document->total), amountDue: $money($document->total),
-            clearance: null, note: $data['note'] ?? null, link: $link,
+            clearance: null, note: $data['note'] ?? null, link: $link, cc: $who->cc, bcc: $who->bcc,
         ));
         app(AuditLogger::class)->record($company->getKey(), "{$document->type}_emailed", (string) $document->type, $document->getKey(), null,
-            ['sent_to' => $to, 'number' => $document->number], userId: $request->user()->getKey());
+            [...$who->forAudit(), 'number' => $document->number], userId: $request->user()->getKey());
 
-        return response()->json(['sent_to' => $to, 'status' => $document->status, 'number' => $document->number]);
+        return response()->json(['sent_to' => $who->sentTo(), 'status' => $document->status, 'number' => $document->number]);
     }
 
     /** The document, its customer and lines, what it came from and what was made from it, and what the member may do now. */

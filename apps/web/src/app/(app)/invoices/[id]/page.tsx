@@ -180,7 +180,8 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
             <Link href={`/payments/new?customer=${encodeURIComponent(invoice.contact.id)}`} className="btn btn-primary justify-center">Receive payment</Link>
           )}
           {!invoice.demo && invoice.can.email && ["posted", "part_paid", "paid"].includes(invoice.status) && (
-            <SendInvoice invoiceId={invoice.id} recipients={invoiceRecipients(invoice.email_to, invoice.contact.email)} cc={invoice.email_cc ?? null} label={kind} />
+            <SendInvoice invoiceId={invoice.id} recipients={invoiceRecipients(invoice.email_to, invoice.contact.email)} cc={invoice.email_cc ?? null} label={kind}
+              saved={invoice.contact.email ?? null} customer={invoice.contact.name} />
           )}
           {!invoice.demo && invoice.can.email && !creditNote && ["posted", "part_paid", "paid"].includes(invoice.status) && (
             <ShareWhatsApp kind="invoice" id={invoice.id} phone={invoice.contact.phone ?? null} />

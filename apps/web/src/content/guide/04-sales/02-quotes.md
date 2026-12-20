@@ -64,8 +64,13 @@ Open the quote from **Sales › Quotes**. The panel on the right shows what you 
 
 ### By email
 
-1. In **Email to the customer**, type a **Message**.
-2. Click **Send**.
+1. In **Email to the customer**, check the address in **To**.
+2. Type a **Message**.
+3. Click **Send**.
+
+**To** starts with the quote's own **Customer email** when it has one, else the email saved on the customer. You can
+type another address, or several separated by commas. When the address is not the one saved on the customer, a note
+under the box says so. The email goes to the address in the box, and the customer's saved email stays as it is.
 
 The customer receives the quote with its lines and totals, and a link to accept or decline it online. Their answer is
 recorded on the quote with their name. Replies to the email come to your company's email address. Sending a draft
