@@ -36,4 +36,13 @@ class Contact extends Model
             'withholding_exempt' => 'boolean',
         ];
     }
+
+    /**
+     * An address, a delivery address, payout details or custom fields with nothing in them are kept as an empty object,
+     * never a list: PHP writes an empty array as "[]", and the database takes only an object there (015, 019).
+     */
+    protected function castAttributeAsJson($key, $value)
+    {
+        return $value === [] ? '{}' : parent::castAttributeAsJson($key, $value);
+    }
 }
