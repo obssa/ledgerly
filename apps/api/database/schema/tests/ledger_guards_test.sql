@@ -10856,6 +10856,70 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T198 a posted cash sale stays posted and is edited again and again, its goods taken back marked; one left paid is edited too';
 END $$;
 
+-- T201: an expense's edit takes back the goods it bought, marked, as a bill's does (158). The whole move, on its day, once,
+-- and only while the expense is posted: a draft expense's goods are not taken back as an edit. One transaction, rolled
+-- back. Company A as f1, supplier c8, warehouse a1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  a1   constant uuid := '00000000-0000-0000-0000-0000000000a1';   -- a warehouse
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  ex   constant uuid := '00000000-0000-0000-0000-000000201d01';   -- a posted expense
+  dx   constant uuid := '00000000-0000-0000-0000-000000201d02';   -- an expense still a draft
+  it   constant uuid := '00000000-0000-0000-0000-000000201b01';
+  e1   constant uuid := '00000000-0000-0000-0000-000000201e01';
+  p1   constant uuid := '00000000-0000-0000-0000-000000201f01';   -- bought on the expense
+  p2   constant uuid := '00000000-0000-0000-0000-000000201f02';   -- bought on the draft (made up: a draft moves nothing)
+  u1   constant uuid := '00000000-0000-0000-0000-000000201f03';   -- the edit takes the purchase back
+  x    constant uuid := '00000000-0000-0000-0000-000000201f0f';   -- every move that must be refused
+BEGIN
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e1, a, 92011, '2027-07-02', 'ETB', 'expense');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES (a, e1, 1, sal, 240, 0), (a, e1, 2, bank, 0, 240);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method) VALUES
+    (ex, a, 'expense', 'EXP-T201', c8, '2027-07-02', 'ETB', 240, 240, bank, 'cash'),
+    (dx, a, 'expense', 'EXP-T201-D', c8, '2027-07-02', 'ETB', 60, 60, bank, 'cash');
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e1 WHERE id = ex;
+  INSERT INTO items (id, company_id, name, type) VALUES (it, a, 'T201 bags', 'inventory');
+  INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id) VALUES
+    (p1, a, it, a1, '2027-07-02', 'purchase', 4, 60, ex), (p2, a, it, a1, '2027-07-02', 'purchase', 1, 60, dx);
+
+  -- a: a draft expense's goods are not taken back as an edit; nor a part of a posted one's.
+  BEGIN
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+      (x, a, it, a1, '2027-07-02', 'purchase_return', -1, 0, dx, p2);
+    RAISE EXCEPTION 'FAIL T201a: a draft expense''s goods were taken back as an edit';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+      (x, a, it, a1, '2027-07-02', 'purchase_return', -2, 0, ex, p1);
+    RAISE EXCEPTION 'FAIL T201a: an edit took back a part of an expense''s goods';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: the posted expense's goods are taken back by its edit, marked: the whole move, once.
+  INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+    (u1, a, it, a1, '2027-07-02', 'purchase_return', -4, 0, ex, p1);
+  IF (SELECT undoes_id FROM stock_moves WHERE id = u1) IS DISTINCT FROM p1 THEN
+    RAISE EXCEPTION 'FAIL T201b: the expense''s goods were not taken back marked';
+  END IF;
+  BEGIN
+    INSERT INTO stock_moves (id, company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, document_id, undoes_id) VALUES
+      (x, a, it, a1, '2027-07-02', 'purchase_return', -4, 0, ex, p1);
+    RAISE EXCEPTION 'FAIL T201b: an expense''s goods were taken back twice';
+  EXCEPTION WHEN unique_violation OR check_violation THEN NULL; END;
+END $;
+ROLLBACK;
+DO $ BEGIN
+  IF EXISTS (SELECT 1 FROM documents WHERE number IN ('EXP-T201', 'EXP-T201-D')) THEN
+    RAISE EXCEPTION 'FAIL T201c: the test left its documents behind';
+  END IF;
+  RAISE NOTICE 'PASS T201 an expense''s edit takes back the goods it bought, marked, as a bill''s does';
+END $;
+
 -- T199: a delivery note keeps its address, packages, weight, driver and vehicle (156). Each is optional and within its
 -- limit; once recorded none of them changes (void the note and record another); the void still goes through; another
 -- company sees none of it. One transaction, rolled back. Company A as f1, customer c1, item b1 in warehouse a1.
