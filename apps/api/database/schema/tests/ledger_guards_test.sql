@@ -10862,7 +10862,7 @@ END $$;
 BEGIN;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
-DO $
+DO $$
 DECLARE
   a    constant uuid := '00000000-0000-0000-0000-00000000000a';
   c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
@@ -10911,14 +10911,14 @@ BEGIN
       (x, a, it, a1, '2027-07-02', 'purchase_return', -4, 0, ex, p1);
     RAISE EXCEPTION 'FAIL T201b: an expense''s goods were taken back twice';
   EXCEPTION WHEN unique_violation OR check_violation THEN NULL; END;
-END $;
+END $$;
 ROLLBACK;
-DO $ BEGIN
+DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM documents WHERE number IN ('EXP-T201', 'EXP-T201-D')) THEN
     RAISE EXCEPTION 'FAIL T201c: the test left its documents behind';
   END IF;
   RAISE NOTICE 'PASS T201 an expense''s edit takes back the goods it bought, marked, as a bill''s does';
-END $;
+END $$;
 
 -- T199: a delivery note keeps its address, packages, weight, driver and vehicle (156). Each is optional and within its
 -- limit; once recorded none of them changes (void the note and record another); the void still goes through; another
