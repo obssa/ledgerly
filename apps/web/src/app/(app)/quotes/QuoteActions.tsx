@@ -1,10 +1,12 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
+import { EmailNotSaved } from "@/components/EmailNotSaved";
 
 import { useActionState, useState } from "react";
 import type { QuoteDetail } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
+import { invoiceRecipients } from "@/lib/invoice";
 import { convertQuote, deliverGoods, emailQuote, quoteStep } from "./actions";
 import { ShareWhatsApp } from "@/components/ShareWhatsApp";
 import { GoodsWarehouse } from "@/components/GoodsWarehouse";
@@ -19,6 +21,8 @@ export function QuoteActions({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
   const [converted, convert, converting] = useActionState(convertQuote, undefined);
   const [delivered, deliver, delivering] = useActionState(deliverGoods, undefined);
   const quote = doc.type === "quote";
+  // Who the email goes to: the document's own Customer email, else the customer's; another address is for this email only.
+  const [mailTo, setMailTo] = useState(invoiceRecipients(doc.email_to, doc.contact.email).join(", "));
   // 067: a confirmed order is invoiced for what goes out now; each line starts at what is left of it. 071: a line whose
   // goods leave on delivery notes starts at what left and is not yet invoiced.
   const toInvoice = (id: string) => doc.delivery?.[id]?.billable ?? doc.delivery?.[id]?.remaining ?? "0";
@@ -143,17 +147,22 @@ export function QuoteActions({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
       )}
 
       {doc.can.email && (
-        <ActionForm action={mail} state={mailed} pending={mailing} className="rounded-xl border border-line p-3">
+        <ActionForm action={mail} state={mailed} pending={mailing} draft={false} resetOnSuccess={false} className="rounded-xl border border-line p-3">
           {hidden()}
           <h2 className="text-[15px] font-bold">Email to the customer</h2>
           {flash(mailed)}
-          <p className="mt-1 text-[13px] text-muted">
-            {doc.contact.email ? <>To <span className="font-semibold">{doc.contact.email}</span>, with its lines and totals; replies come to the company.</> : "The customer has no email address yet: add one on their page."}
+          <label className="field-label mt-2" htmlFor="quote-to">To</label>
+          <input className="field" id="quote-to" name="to" type="text" inputMode="email" maxLength={500} value={mailTo} onChange={(e) => setMailTo(e.target.value)}
+            placeholder="name@example.com" aria-describedby="quote-to-hint" />
+          <EmailNotSaved typed={mailTo} saved={doc.contact.email} name={doc.contact.name} what={quote ? "quote" : "sales order"} />
+          <p id="quote-to-hint" className="mt-1.5 text-[13px] text-muted">
+            {mailTo.trim() === "" ? "Neither this document nor the customer has an email address yet: type one here. " : ""}
+            {doc.email_cc ? `Copy to ${doc.email_cc}. ` : ""}Sent with its lines and totals; replies come to the company.
             {quote && doc.status === "draft" ? ` Sending marks it as sent${doc.number ? "" : " and numbers it"}.` : ""}
           </p>
           <label className="field-label mt-2" htmlFor="quote-note">Message</label>
           <input className="field" id="quote-note" name="note" maxLength={500} />
-          <button type="submit" className="btn mt-2" disabled={mailing || !doc.contact.email}>{mailing ? "Sending…" : "Send"}</button>
+          <button type="submit" className="btn mt-2" disabled={mailing || mailTo.trim() === ""}>{mailing ? "Sending…" : "Send"}</button>
         </ActionForm>
       )}
 

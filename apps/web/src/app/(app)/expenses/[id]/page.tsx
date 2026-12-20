@@ -56,7 +56,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={expense.issue_date} /></dd></div>
             <div><dt className="text-muted">Receipt</dt><dd className="num">{expense.reference ?? "—"}</dd></div>
             <div><dt className="text-muted">Paid from</dt><dd>{expense.paid_from ? `${expense.paid_from.code} ${expense.paid_from.name}` : "—"}</dd></div>
-            <div><dt className="text-muted">Paid by</dt><dd>{expense.payment_method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{expense.payment_method.replace("_", " ")}</dd></div>
             {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {expense.currency} = {expense.fx_rate} {books.baseCurrency}</dd></div>}
           </dl>
           <div className="mt-5 overflow-x-auto">

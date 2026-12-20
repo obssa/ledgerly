@@ -20,7 +20,7 @@ credit. The payment also records the tax the customer withheld and any fee the b
    customer's page or on a posted invoice; the customer is then already chosen.
 2. In **Customer**, choose who paid and click **Show open invoices**.
 3. If the customer owes in more than one currency, choose the **Currency** of this payment.
-4. Fill in the payment (see the table below): at least **Amount received**, **Date**, **Method** and **Received into**.
+4. Fill in the payment (see the table below): at least **Amount received**, **Date**, **Payment method** and **Received into**.
 5. In **Invoices settled**, type in the **Settle** column how much goes to each invoice, or click **Settle oldest
    first** to spread it from the oldest invoice.
 6. Check the totals under the table: **Settles**, **Allocated** and **Customer credit**.
@@ -35,7 +35,7 @@ credit. The payment also records the tax the customer withheld and any fee the b
 | **Their certificate number** | Shown once you enter withholding. Keep the certificate: it backs your credit against profit tax. |
 | **Bank fee kept** | A fee the bank or wallet took off the amount. The account receives the amount less the fee. |
 | **Date** | The day the money arrived. |
-| **Method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Card** or **Other**. |
+| **Payment method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Card** or **Other**. |
 | **Received into** | The bank, cash or mobile money account. |
 | **Cheque number (cheques only)** | The cheque's number. |
 | **Reference (transfer number)** | The bank or wallet transaction number, to find it later on the statement. |
@@ -153,7 +153,7 @@ The page shows the date, method, reference, cheque number, **Tax withheld**, **B
 ### Pay an overpayment back
 
 1. Open the payment. Under **Pay the credit back**, check the **Amount** (at most what is left).
-2. Choose **Paid from**, **Method** and **Date**, and add a **Reference** or **Cheque number (cheques only)**.
+2. Choose **Paid from**, **Payment method** and **Date**, and add a **Reference** or **Cheque number (cheques only)**.
 3. Click **Record refund**. See [Credit notes and refunds](guide:sales/credit-notes-and-refunds#refund-a-customer).
 
 ### A cheque bounced
@@ -172,7 +172,7 @@ A recorded payment with a wrong date, account, method, reference, amount or invo
 
 1. Open the payment. Under **Fix a mistake**, click **Edit**.
 2. In **Reason for the change**, say why, for example "The bank shows 5,000, received on the 13th". Required.
-3. Change the **Amount received**, **Tax withheld by the customer**, **Bank fee kept**, **Date**, **Method**,
+3. Change the **Amount received**, **Tax withheld by the customer**, **Bank fee kept**, **Date**, **Payment method**,
    **Received into**, **Cheque number** or **Reference**.
 4. In **Invoices settled**, each invoice shows what it would owe without this payment. Change the **Settle** amounts,
    or move the payment to another of the customer's invoices. What you do not allocate stays as the customer's credit.

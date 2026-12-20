@@ -33,7 +33,7 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 2. In **Paid to**, choose the supplier.
 3. Type the **Receipt number** as printed on the receipt.
 4. In **Paid from**, choose the account the money left, for example 1000 Cash on hand.
-5. In **Paid by**, choose how it was paid: **Cash**, **Card**, **Bank transfer**, **Mobile money (telebirr, M-PESA …)**,
+5. In **Payment method**, choose how it was paid: **Cash**, **Card**, **Bank transfer**, **Mobile money (telebirr, M-PESA …)**,
    **Cheque** or **Other**.
 6. Set the **Payment date**. It cannot be in the future.
 7. Check the **Currency** and whether **Amounts are** **Exclusive of tax**, **Inclusive of tax** or **Out of scope of
@@ -51,7 +51,7 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 | **Paid to** | The supplier you paid. Required. |
 | **Receipt number** | The number on their receipt, so you can find it again. |
 | **Paid from** | The bank, cash or mobile money account the money came from. Required. |
-| **Paid by** | How you paid. |
+| **Payment method** | How you paid. |
 | **Expense no.** | Filled with the next number in the sequence. You type your own only if your company numbers expenses by hand ([Forms and numbering](guide:settings/forms-and-numbering)). |
 | **Payment date** | When you paid. Today or earlier. |
 | **Category** | The account the cost goes to, for example 6400 Vehicle and fuel. An expense account, or a fixed asset or prepayment account. |
@@ -127,7 +127,7 @@ shows who recorded, edited or voided it, with every earlier version.
 ### Edit a posted expense
 
 1. Open the expense and click **Edit**, at the top of the page or under **Fix a mistake**.
-2. Change what is wrong: **Paid to**, the **Receipt number**, **Paid from**, **Paid by**, the **Payment date**, the
+2. Change what is wrong: **Paid to**, the **Receipt number**, **Paid from**, **Payment method**, the **Payment date**, the
    **Currency**, the lines, the amounts, the tax or the **Notes**.
 3. Type the **Reason for the change**, for example "The receipt says 2,500, not 2,000".
 4. Click **Save changes**.

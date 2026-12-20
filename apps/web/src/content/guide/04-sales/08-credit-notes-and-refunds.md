@@ -131,7 +131,7 @@ When the customer wants their money back rather than a credit:
 
 1. Open the credit note (or, for an overpayment, the payment). Find the panel **Pay the credit back**.
 2. Check the **Amount**: at most what is left.
-3. Choose the account it is **Paid from**, the **Method** and the **Date**.
+3. Choose the account it is **Paid from**, the **Payment method** and the **Date**.
 4. Add a **Cheque number (cheques only)** or a **Reference**.
 5. Click **Record refund**. The refund opens.
 
@@ -178,7 +178,7 @@ A recorded refund with a wrong date, account, method, reference or amount is edi
 1. Open the refund. Under **Fix a mistake**, click **Edit**.
 2. In **Reason for the change**, say why. Required.
 3. Change the **Amount** (at most what the credit or the payment has left, counting this refund), the account, the
-   **Method**, the **Date**, the **Cheque number** or the **Reference**.
+   **Payment method**, the **Date**, the **Cheque number** or the **Reference**.
 4. Click **Save changes**.
 
 The refund and its entry keep their numbers and show the new figures, and the lists and reports show the refund once,

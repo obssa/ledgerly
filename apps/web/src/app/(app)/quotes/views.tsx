@@ -1,3 +1,4 @@
+import { DocumentFields } from "@/components/DocumentFields";
 import { Dt } from "@/components/Dt";
 import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
@@ -205,6 +206,8 @@ function QuoteBody({ doc }: { doc: QuoteDetail }) {
           <div><span className="text-muted">{w.one} date</span> <span className="num"><Dt v={doc.issue_date} /></span></div>
           <div><span className="text-muted">{w.until}</span> <span className="num"><Dt v={doc.due_date} /></span></div>
           {doc.salesperson && <div><span className="text-muted">Salesperson</span> {doc.salesperson.name}</div>}
+          {/* 112: who it is emailed to, its addresses and how it ships, as typed on the form. */}
+          <DocumentFields doc={doc} />
           {doc.warehouse && <div><span className="text-muted">Goods leave from</span> {doc.warehouse.name}{doc.warehouse.is_active ? "" : " (archived)"}</div>}
           {Number(doc.fx_rate) !== 1 && <div className="text-muted">Exchange rate <span className="num">{doc.fx_rate}</span></div>}
         </div>

@@ -94,7 +94,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             </div>
           )}
           <div>
-            <label className="field-label" htmlFor="refund_method">Method</label>
+            <label className="field-label" htmlFor="refund_method">Payment method</label>
             <select className="field" id="refund_method" name="method" defaultValue={kept("method") ?? "bank_transfer"} required>
               {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
