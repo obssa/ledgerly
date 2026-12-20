@@ -77,11 +77,11 @@ else checks the expense before it goes into the books.
    no money leaves the **Paid from** account.
 3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
    it in the same step.
-4. When it is ready, click **Post expense** on its page. It is posted exactly as if you had clicked **Save and post** on
+4. When it is ready, click **Post expense** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post** on
    the form, and keeps its number.
 
-A draft that should not be posted at all is voided: type the **Reason** under **Void this expense** and click **Void
-expense**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
+A draft that should not be posted at all is voided: click **More**, then **Void**, type the **Reason** in the pop-up
+and click **Void expense**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
 
 > [!NOTE]
 > If someone else changed the draft after you opened it, saving tells you so. Open it again to see their changes, then
@@ -109,12 +109,13 @@ A foreign-currency expense must be paid from an account in that currency or in y
 ## An expense's page
 
 Click an expense's number in the list. It shows who was **Paid to**, the **Date**, **Receipt**, **Paid from**, **Paid
-by**, the lines and the **Total paid**, with the journal entry it posted below. Add **Attachments** and **Tags** from
-the right side. The status is **Paid** (or **Draft** or **Void**). A draft offers **Edit draft**, **Post expense** and
-**Void this expense**. A posted expense offers **Edit** and **Void this expense**, and its **History** at the bottom
-shows who recorded, edited or voided it, with every earlier version.
+by**, the lines and the **Total paid**, with the journal entry it posted below. The status is **Paid** (or **Draft** or
+**Void**). The bar at the top has **Edit** (or, on a draft, **Post expense** and **Edit draft**) and a **More** menu
+with **Print**, **Fix a mistake** and **Void**. Beside the expense, a panel shows the total paid, with the tabs
+**Activity** (who recorded, edited or voided it, with every earlier version), **Files** and **Tags**. To add a photo of
+the receipt, click **Files**, then **Choose files**.
 
-![An expense with its lines and the entry it posted](shot:purchases-expense-detail)
+![An expense with its lines and the entry it posted, and the panel beside it](shot:purchases-expense-detail)
 
 ## Fix a mistake
 
@@ -126,7 +127,7 @@ shows who recorded, edited or voided it, with every earlier version.
 
 ### Edit a posted expense
 
-1. Open the expense and click **Edit**, at the top of the page or under **Fix a mistake**.
+1. Open the expense and click **Edit**, in the bar at the top or in **More › Fix a mistake**.
 2. Change what is wrong: **Paid to**, the **Receipt number**, **Paid from**, **Payment method**, the **Payment date**, the
    **Currency**, the lines, the amounts, the tax or the **Notes**.
 3. Type the **Reason for the change**, for example "The receipt says 2,500, not 2,000".
@@ -134,7 +135,7 @@ shows who recorded, edited or voided it, with every earlier version.
 
 The expense and its entry keep their numbers and show the new figures. An edit is not a reversal: the expenses list,
 the ledger, the account's register and the reports show the expense once, as it stands. The version before stays in
-its **History**, with who changed it, when and why. A posted expense is never turned back into a draft.
+its **Activity**, with who changed it, when and why. A posted expense is never turned back into a draft.
 
 ### When Evenbooks asks before an edit or a void
 
@@ -151,7 +152,7 @@ Some expenses are already agreed with the bank or sit in closed books. Evenbooks
 If something changes between opening the expense and saving it (a colleague finishes a reconciliation, say), the same
 box opens when you click **Save changes**. **Cancel** keeps everything you typed.
 
-Two things still stop an edit. The **Fix a mistake** panel or the message says why:
+Two things still stop an edit. The **Fix a mistake** pop-up or the message says why:
 
 | Why | What to do |
 | --- | --- |
@@ -163,8 +164,8 @@ Two things still stop an edit. The **Fix a mistake** panel or the message says w
 For an expense that should never have been recorded, for example one entered twice:
 
 1. Open the expense.
-2. In **Void this expense**, type the **Reason**.
-3. Click **Void expense**.
+2. Click **More**, then **Void**.
+3. In the pop-up, type the **Reason** and click **Void expense**.
 
 > [!WARNING]
 > Voiding reverses the expense's entry and cannot be undone. The number is kept, marked **Void**, so the gap in the

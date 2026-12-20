@@ -116,8 +116,10 @@ export type Summary = {
   open: { label: string; amount: string };
   /** The rows under it: the total, and what has come off it (paid, held back, written off). */
   rows: { label: string; amount: string }[];
-  /** Nothing is owed on it: not posted yet, or void. */
-  idle: "draft" | "void" | null;
+  /** Nothing is owed on it: not posted yet, void, or (a payment, a refund) reversed. */
+  idle: "draft" | "void" | "reversed" | null;
+  /** What it comes to, shown while it is idle; the first row's amount when not given (an invoice's Total). */
+  total?: string;
 };
 
 const amountOf = (value: string | null | undefined): bigint => {

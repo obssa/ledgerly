@@ -1,41 +1,83 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getMoneyAccounts, getOpenInvoices, getPaymentReceived, getRefundDraft } from "@/lib/data";
-import { formatAmount, formatMoney } from "@/lib/format";
-import { RefundPanel } from "../../refunds/RefundPanel";
-import { AllocateLeft } from "./AllocateLeft";
-import { BounceCheque } from "./BounceCheque";
-import { ReversePayment } from "./ReversePayment";
-import { FixPayment } from "../EditingPayment";
+import { Card, Pill } from "@/components/ui";
+import { getMoneyAccounts, getOpenInvoices, getPaymentReceived, getRecordHistory, getRefundDraft } from "@/lib/data";
+import { ConfirmLink } from "@/components/ConfirmEdit";
+import { StampLine } from "@/components/RecordStamp";
 import { AppliedList } from "@/components/AppliedList";
-import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { menu, menus } from "@/lib/documentActions";
+import { formatAmount, formatMoney } from "@/lib/format";
+import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { FixOptions } from "@/components/document/FixOptions";
+import { PageActions } from "@/components/document/PageActions";
+import { ReasonForm } from "@/components/document/ReasonForm";
+import { activityTab, railTabs } from "@/components/document/tabs";
+import { RefundPanel } from "../../refunds/RefundPanel";
+import { paymentFixes, paymentRows } from "../paymentPage";
+import { allocatePayment, bounceCheque, reversePayment } from "../actions";
+import { AllocateLeft } from "./AllocateLeft";
 
 export const metadata = { title: "Payment" };
 
+/**
+ * One payment received: when and how it came in, the invoices it settles, and beside it what is not applied yet and its
+ * activity. What is left is applied to another invoice or refunded; a posted payment is edited in place with a reason
+ * (147), or reversed (a transfer that came back), or recorded as a bounced cheque, from More.
+ */
 export default async function PaymentPage({ params, searchParams }: PageProps<"/payments/[id]">) {
   const { id } = await params;
   const { draft } = await searchParams;
-  const payment = await getPaymentReceived(id);
+  const [payment, history] = await Promise.all([getPaymentReceived(id), getRecordHistory("payment", id)]);
   if (!payment) notFound();
-  const canAllocate = payment.status === "posted" && payment.can.allocate && payment.unallocated !== "0.00";
+  const posted = payment.status === "posted";
+  const left = payment.unallocated !== "0.00";
+  const canAllocate = posted && payment.can.allocate && left;
   const invoices = canAllocate && payment.contact ? await getOpenInvoices(payment.contact.id, payment.currency) : [];
-  const canRefund = payment.status === "posted" && payment.can.refund && payment.unallocated !== "0.00";
+  const canRefund = posted && payment.can.refund && left && Boolean(payment.contact);
   const moneyAccounts = canRefund ? await getMoneyAccounts(payment.currency) : [];
   // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
   const refundDraft = canRefund ? await getRefundDraft(draft, "customer", { payment_id: payment.id }) : null;
+  const canReverse = posted && payment.can.reverse;
+  const cheque = canReverse && payment.method === "cheque";
+  const canCorrect = posted && Boolean(payment.can.correct);
+  const edit = `/payments/${encodeURIComponent(payment.id)}/edit`;
+  const who = payment.contact?.name ?? "";
+
+  const groups = menus(
+    menu("More",
+      { kind: "print", label: "Print", title: `Payment from ${who}` },
+      posted && { kind: "action", label: "Fix a mistake", name: "fix" },
+      canAllocate && invoices.length > 0 && { kind: "action", label: "Apply to an invoice", name: "allocate" },
+      canRefund && { kind: "action", label: "Refund what is left", name: "refund" },
+      cheque && { kind: "action", label: "The cheque bounced", name: "bounce", danger: true },
+      canReverse && { kind: "action", label: "Reverse", name: "reverse", danger: true }),
+  );
 
   return (
-    <>
-      <PageTitle
+    <PageActions actions={{ allocate: allocatePayment, bounce: bounceCheque, reverse: reversePayment }}>
+      <DocumentHeader
         crumbs={<>Payment</>}
-        title={<>{formatMoney(payment.amount, payment.currency)} from {payment.contact?.name} {payment.bounced_on ? <Pill tone="bad">Bounced</Pill> : payment.status === "reversed" ? <Pill tone="bad">Reversed</Pill> : <Pill tone="good">Recorded</Pill>}</>}
+        title={<>{formatMoney(payment.amount, payment.currency)} from {who}</>}
+        status={payment.bounced_on ? <Pill tone="bad">Bounced</Pill> : payment.status === "reversed" ? <Pill tone="bad">Reversed</Pill> : <Pill tone="good">Recorded</Pill>}
+        primary={canAllocate && invoices.length > 0 ? <OpenAction name="allocate" className="btn btn-primary">Apply to an invoice</OpenAction> : undefined}
+        edit={canCorrect ? { href: edit, label: "Edit", warnings: payment.edit_warnings } : null}
+        menus={groups}
       />
-      <RecordStamp kind="payment" id={id} />
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_520px]" label="Payment">
+      <StampLine history={history} />
+
+      <DocumentColumns rail={
+        <DocumentRail tabs={railTabs(activityTab(payment.id, history))} label="More about this payment"
+          summary={
+            <DocumentSummary currency={payment.currency} summary={paymentRows(payment, "Amount received")}
+              facts={<>Received <span className="num"><Dt v={payment.payment_date} /></span></>} />
+          } />
+      }>
+        <Card className="min-w-0" label="Payment">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
+            <div><dt className="text-muted">Customer</dt><dd>{payment.contact ? <Link href={`/customers/${encodeURIComponent(payment.contact.id)}`} className="font-bold hover:underline">{who}</Link> : "—"}</dd></div>
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={payment.payment_date} /></dd></div>
             <div><dt className="text-muted">Payment method</dt><dd>{payment.method.replace("_", " ")}</dd></div>
             <div><dt className="text-muted">Reference</dt><dd className="num">{payment.reference ?? "—"}</dd></div>
@@ -47,36 +89,65 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
           </dl>
           {/* 141: what it is applied to (invoices, amounts owed by journal), each un-applied on its own. */}
           {(payment.applications ?? []).length > 0 ? (
-            <AppliedList bare applications={payment.applications!} canUnapply={payment.status === "posted" && payment.can.allocate} />
+            <AppliedList bare applications={payment.applications!} canUnapply={posted && payment.can.allocate} />
           ) : <>
-          <h2 className="mb-2 mt-5 text-[15px] font-bold">Invoices settled</h2>
-          {(payment.allocations ?? []).length === 0 ? (
-            <p className="text-sm text-muted">{payment.status === "reversed" ? "None: the payment was reversed and its invoices owe again." : "None: the payment is the customer's credit."}</p>
-          ) : (
-            <ul className="text-sm">
-              {payment.allocations!.map((a) => (
-                <li key={a.id} className="flex justify-between gap-2 border-t border-line py-1.5">
-                  <Link href={`/invoices/${encodeURIComponent(a.document_id)}`} className="num hover:underline">{a.document?.number}</Link>
-                  <span className="num font-semibold">{formatAmount(a.amount)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+            <h2 className="mb-2 mt-5 text-[15px] font-bold">Invoices settled</h2>
+            {(payment.allocations ?? []).length === 0 ? (
+              <p className="text-sm text-muted">{payment.status === "reversed" ? "None: the payment was reversed and its invoices owe again." : "None: the payment is the customer's credit."}</p>
+            ) : (
+              <ul className="text-sm">
+                {payment.allocations!.map((a) => (
+                  <li key={a.id} className="flex justify-between gap-2 border-t border-line py-1.5">
+                    <Link href={`/invoices/${encodeURIComponent(a.document_id)}`} className="num hover:underline">{a.document?.number}</Link>
+                    <span className="num font-semibold">{formatAmount(a.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </>}
         </Card>
-        {payment.status === "posted" && (
-          <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-            {canAllocate && <AllocateLeft id={payment.id} left={payment.unallocated} documents={invoices} />}
-            {canRefund && payment.contact && <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />}
-            {/* 147: edited in place with a reason, or why it cannot be as it is. */}
-            <FixPayment href={`/payments/${encodeURIComponent(payment.id)}/edit`} noun="payment" canCorrect={Boolean(payment.can.correct)} blocked={payment.correct_blocked} warnings={payment.edit_warnings}
-              changes="Change the date, the account it was received into, the method, the reference, the amount, or the invoices it settles." />
-            {payment.can.reverse && payment.method === "cheque" && <BounceCheque id={payment.id} received={payment.payment_date} />}
-            {payment.can.reverse && <ReversePayment id={payment.id} warnings={payment.edit_warnings} />}
-          </aside>
-        )}
-      </div>
-      <RecordHistory kind="payment" id={id} />
-    </>
+      </DocumentColumns>
+
+      {posted && (
+        <ActionDialog name="fix" title="Fix a mistake" intro="The ways to put it right. Each of them keeps the history.">
+          <FixOptions options={paymentFixes({
+            noun: "payment", canCorrect, blocked: payment.correct_blocked, canReverse,
+            editButton: <ConfirmLink href={edit} warnings={payment.edit_warnings} className="btn btn-primary">Edit</ConfirmLink>,
+            changes: "Change the date, the account it was received into, the method, the reference, the amount, or the invoices it settles.",
+            reverse: "For a transfer that came back: the entry is reversed and its invoices owe again.",
+          })} />
+        </ActionDialog>
+      )}
+      {canAllocate && (
+        <ActionDialog name="allocate" title="Apply to an invoice" intro={<>Not applied yet: <span className="num">{formatAmount(payment.unallocated)}</span></>}>
+          <AllocateLeft id={payment.id} left={payment.unallocated} documents={invoices} />
+        </ActionDialog>
+      )}
+      {canRefund && payment.contact && (
+        <ActionDialog name="refund" title={refundDraft ? "Refund what is left (draft)" : "Refund what is left"} startOpen={Boolean(refundDraft)}>
+          <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={payment.contact.id} currency={payment.currency} left={payment.unallocated} paymentId={payment.id} accounts={moneyAccounts} draft={refundDraft} />
+        </ActionDialog>
+      )}
+      <ActionDialog name="bounce" title="The cheque bounced">
+        {cheque ? (
+          <ReasonForm name="bounce" id={payment.id} verb="reverse" button="Record bounced cheque" busy="Recording…" reasonRequired={false} placeholder="Insufficient funds"
+            intro="The payment is reversed on the day the bank returned the cheque and its invoices owe again. The deposit and the bounce both stay on the bank statement."
+            date={{ label: "Returned by the bank on", min: payment.payment_date, max: "today" }}
+            fields={
+              <div>
+                <label className="field-label" htmlFor="bounce-fee">The bank&apos;s charge</label>
+                <input className="field num" id="bounce-fee" name="fee" inputMode="decimal" placeholder="0.00" />
+              </div>
+            } />
+        ) : <p className="text-sm text-muted">Only a cheque received and not reversed can be recorded as bounced.</p>}
+      </ActionDialog>
+      <ActionDialog name="reverse" title="Reverse this payment">
+        {canReverse ? (
+          <ReasonForm name="reverse" id={payment.id} verb="reverse" warnings={payment.edit_warnings} button="Reverse payment" busy="Reversing…" date={{ label: "Date" }}
+            intro="For a cheque that bounced or a transfer that came back. The entry is reversed and its invoices owe again." />
+        ) : <p className="text-sm text-muted">This payment cannot be reversed as it is.</p>}
+      </ActionDialog>
+      <BarSpace />
+    </PageActions>
   );
 }

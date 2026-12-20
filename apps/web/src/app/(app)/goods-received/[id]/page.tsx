@@ -1,30 +1,46 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getGoodsReceipt } from "@/lib/data";
+import { Card, Pill } from "@/components/ui";
+import { getGoodsReceipt, getRecordHistory } from "@/lib/data";
+import { StampLine } from "@/components/RecordStamp";
+import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
-import { VoidGoodsReceipt } from "./VoidGoodsReceipt";
-import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { ActionDialog } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail } from "@/components/document/DocumentRail";
+import { PageActions } from "@/components/document/PageActions";
+import { ReasonForm } from "@/components/document/ReasonForm";
+import { activityTab, railTabs } from "@/components/document/tabs";
+import { voidGoodsReceipt } from "../../purchase-orders/actions";
 
 export const metadata = { title: "Goods received note" };
 
-/** One goods received note (069): what arrived, at the order's cost, and its void while its goods are not billed. */
+/** One goods received note (069): what arrived, at the order's cost, and its void (from More) while its goods are not billed. */
 export default async function GoodsReceiptPage({ params }: PageProps<"/goods-received/[id]">) {
   const { id } = await params;
-  const r = await getGoodsReceipt(id);
+  const [r, history] = await Promise.all([getGoodsReceipt(id), getRecordHistory("goods_receipt", id)]);
   if (!r) notFound();
   const total = r.lines.reduce((s, l) => s + Number(l.amount), 0);
 
+  const groups = menus(
+    menu("More",
+      { kind: "print", label: "Print", title: `Goods received ${r.number}` },
+      r.can.void && { kind: "action", label: "Void", name: "void", danger: true }),
+  );
+
   return (
-    <>
-      <PageTitle
-        crumbs={<><Link href="/goods-received" className="hover:underline">Goods received</Link> › {r.number}</>}
-        title={<>Goods received <span className="num">{r.number}</span> {r.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Received</Pill>}</>}
+    <PageActions actions={{ void: voidGoodsReceipt }}>
+      <DocumentHeader
+        crumbs={<>Goods received note</>}
+        title={<>Goods received <span className="num">{r.number}</span></>}
+        status={r.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Received</Pill>}
+        menus={groups}
       />
-      <RecordStamp kind="goods_receipt" id={id} />
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Goods received note">
+      <StampLine history={history} />
+
+      <DocumentColumns rail={<DocumentRail tabs={railTabs(activityTab(r.id, history))} label="More about this goods received note" />}>
+        <Card className="min-w-0" label="Goods received note">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
             <div>
               <div className="text-[13px] text-muted">Supplier</div>
@@ -59,12 +75,16 @@ export default async function GoodsReceiptPage({ params }: PageProps<"/goods-rec
           {r.note && <p className="mt-2 whitespace-pre-line text-sm text-muted">{r.note}</p>}
           {r.status === "void" && <p className="mt-2 text-[13px] text-muted">Voided{r.void_reason ? `: ${r.void_reason}` : ""}. Its goods went out of stock again.</p>}
         </Card>
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {r.can.void && <VoidGoodsReceipt id={r.id} warnings={r.edit_warnings} />}
-          {r.journal_entry_id && <Link href={`/journal/${encodeURIComponent(r.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
-        </aside>
-      </div>
-      <RecordHistory kind="goods_receipt" id={id} />
-    </>
+        {r.journal_entry_id && <Link href={`/journal/${encodeURIComponent(r.journal_entry_id)}`} className="btn self-start print:hidden">See its journal entry</Link>}
+      </DocumentColumns>
+
+      <ActionDialog name="void" title="Void this goods received note">
+        {r.can.void ? (
+          <ReasonForm name="void" id={r.id} verb="void" warnings={r.edit_warnings} reasonRequired={false} button="Void the note" busy="Voiding…"
+            intro="Voiding takes its goods out of stock again and reverses its entry. Not possible once its goods are billed." />
+        ) : <p className="text-sm text-muted">This goods received note cannot be voided as it is.</p>}
+      </ActionDialog>
+      <BarSpace />
+    </PageActions>
   );
 }

@@ -51,13 +51,15 @@ Go to **Purchases › Expense claims**. Each claim shows its **Date**, **Employe
 
 ## Add the receipts and send the claim
 
-1. On the claim's page, use **Attachments** to add a photo or scan of each receipt.
+1. On the claim's page, click the **Files** tab in the panel beside the claim, then **Choose files**, and add a photo or
+   scan of each receipt.
 2. Check the receipts and the **Claimed** total.
-3. Click **Send for approval**.
+3. Click **Send for approval** in the bar at the top.
 
-The claim shows **Awaiting approval**, with "Waiting for someone who approves bills."
+The claim shows **Awaiting approval**, with "Waiting for someone who approves bills." Its history is in the
+**Activity** tab beside it.
 
-![An expense claim with its receipts and what to do next](shot:purchases-expense-claim-detail)
+![An expense claim with its receipts, and the panel beside it](shot:purchases-expense-claim-detail)
 
 > [!TIP]
 > Attach the receipts before you send the claim. The person approving it will want to see them, and they stay with the
@@ -66,7 +68,7 @@ The claim shows **Awaiting approval**, with "Waiting for someone who approves bi
 ## Approve a claim
 
 1. Open the claim from **Purchases › Expense claims**.
-2. Click **Review and approve it as a bill**. The claim opens as a bill, with the claimant as the supplier.
+2. Click **Review and approve it as a bill** in the bar at the top. The claim opens as a bill, with the claimant as the supplier.
 3. Check the lines against the attached receipts.
 4. Click **Approve and post**.
 
@@ -81,7 +83,7 @@ An approved claim is paid like any bill:
 3. Pay the claim, from the bank, cash or the claimant's mobile money wallet. See
    [Pay suppliers](guide:purchases/pay-suppliers).
 
-The claim's page shows how much "is still to be paid" until it is **Paid**.
+The panel beside the claim shows what is **Still to be paid** until it is **Paid**.
 
 > [!NOTE]
 > The first time someone claims, Evenbooks adds a supplier record in their name, so the claim can be paid. Add their

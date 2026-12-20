@@ -7,7 +7,7 @@ import { useActionState, useState } from "react";
 import { todayIn } from "@/lib/dates";
 import { lineAmounts } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
-import { createExpenseClaim, submitExpenseClaim } from "./actions";
+import { createExpenseClaim } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { ListedAccount } from "@/lib/api";
 
@@ -65,18 +65,6 @@ export function NewClaimForm({ accounts, above, taxRates }: {
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save claim"}</button>
       </div>
       <p className="text-[13px] text-muted">Saved as a draft: add photos of the receipts on the next page, then send it for approval.</p>
-    </ActionForm>
-  );
-}
-
-export function SubmitClaim({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(submitExpenseClaim, undefined);
-  return (
-    <ActionForm action={action} state={state} pending={pending}>
-      <input type="hidden" name="id" value={id} />
-      {state?.error && <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
-      {state?.notice && <p role="status" className="mb-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
-      <button type="submit" className="btn btn-primary w-full justify-center" disabled={pending}>{pending ? "Sending…" : "Send for approval"}</button>
     </ActionForm>
   );
 }

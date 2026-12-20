@@ -1,6 +1,4 @@
 import { Dt } from "@/components/Dt";
-import { DocumentHistoryPanel } from "@/components/DocumentHistoryPanel";
-import { getRecordHistory, type HistoryKind } from "@/lib/data";
 import { actionLabel, type DocumentHistory } from "@/lib/history";
 
 const who = (name: string | null | undefined, system = false) => name ?? (system ? "Evenbooks" : "A former member");
@@ -21,15 +19,4 @@ export function StampLine({ history, className = "" }: { history: DocumentHistor
       <a href="#history" className="font-semibold text-brand no-underline hover:underline">History</a>
     </p>
   );
-}
-
-/** The "Created by / Last modified by" line under a transaction's title, from its history. */
-export async function RecordStamp({ kind, id, className }: { kind: HistoryKind; id: string; className?: string }) {
-  return <StampLine history={await getRecordHistory(kind, id)} className={className} />;
-}
-
-/** The transaction's full history at the foot of its page: every change, who and when, to the second. */
-export async function RecordHistory({ kind, id }: { kind: HistoryKind; id: string }) {
-  const history = await getRecordHistory(kind, id);
-  return <div className="mt-4 print:hidden"><DocumentHistoryPanel history={history} auditHref={`/audit?subject_id=${encodeURIComponent(id)}`} /></div>;
 }

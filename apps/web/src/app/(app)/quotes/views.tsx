@@ -4,14 +4,22 @@ import { ListPager, ListPeriod } from "@/components/ListPeriod";
 import { listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
+import { ShareWhatsApp } from "@/components/ShareWhatsApp";
+import { StampLine } from "@/components/RecordStamp";
+import { menu, menus } from "@/lib/documentActions";
+import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { PageActionButton, PageActions } from "@/components/document/PageActions";
+import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
+import { quoteStep } from "./actions";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getInvoiceOptions, getQuote, getQuotes, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getInvoiceOptions, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
-import { QuoteActions } from "./QuoteActions";
-import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { QuoteConvert, QuoteDeliver, QuoteEmail, QuoteStepForm } from "./QuoteActions";
 
 /*
  * Module 2: the screens of quotes and sales orders (056), shared by /quotes and /sales-orders. Both are sales
@@ -117,74 +125,179 @@ export async function EditQuote({ kind, id }: { kind: QuoteKind; id: string }) {
 }
 
 export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: string; saved?: boolean }) {
-  const doc = await getQuote(kind, id);
+  const [doc, history, files] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id)]);
   if (!doc) notFound();
   const w = WORDS[kind];
   const s = statusOf(kind, doc.status);
+  const quote = kind === "quote";
+  const noun = quote ? "quote" : "order";
   // 151: the delivery note names where its goods leave from, starting on the order's warehouse.
   const warehouses = doc.can.deliver ? warehouseChoices(await getWarehouses()) : [];
+  const base = `${w.path}/${encodeURIComponent(doc.id)}`;
+  const step = (name: string, label: string, busy: string) =>
+    <PageActionButton name="step" fields={{ id: doc.id, doc_kind: kind, step: name }} label={label} busy={busy} />;
+  const accept = quote ? "Mark as accepted" : "Confirm the order";
+  const convert = quote ? "Convert" : "Make the invoice";
+
+  // The one thing to do next: a draft quote is sent first; then deliver what is confirmed, invoice it, accept it.
+  const sendFirst = quote && doc.status === "draft" && (doc.can.email || doc.can.send);
+  const first = sendFirst ? (doc.can.email ? "email" : "send")
+    : doc.can.deliver ? "deliver" : doc.can.convert ? "convert" : doc.can.accept ? "accept" : doc.can.email && doc.status === "draft" ? "email" : doc.can.send ? "send" : null;
+  const primary = first === "deliver" ? <OpenAction name="deliver" className="btn btn-primary">Record a delivery</OpenAction>
+    : first === "convert" ? <OpenAction name="convert" className="btn btn-primary">{convert}</OpenAction>
+    : first === "accept" ? step("accept", accept, quote ? "Saving…" : "Confirming…")
+    : first === "email" ? <OpenAction name="email" className="btn btn-primary">Send by email</OpenAction>
+    : first === "send" ? step("send", "Mark as sent", "Saving…")
+    : undefined;
+  const canWhatsApp = doc.can.email && quote && ["draft", "sent"].includes(doc.status);
+
+  const groups = menus(
+    menu("Send",
+      doc.can.email && { kind: "action", label: "Email", name: "email" },
+      canWhatsApp && { kind: "action", label: "WhatsApp", name: "whatsapp" }),
+    menu("Print", { kind: "print", label: "Print", title: `${w.one} ${doc.number ?? ""}`.trim() }),
+    menu("More",
+      doc.can.send && first !== "send" && { kind: "action", label: "Mark as sent", name: "send" },
+      doc.can.accept && first !== "accept" && { kind: "action", label: accept, name: "accept" },
+      doc.can.deliver && first !== "deliver" && { kind: "action", label: "Record a delivery", name: "deliver" },
+      doc.can.convert && first !== "convert" && { kind: "action", label: quote ? "Make an invoice or sales order" : convert, name: "convert" },
+      doc.can.extend && { kind: "action", label: "Offer it again", name: "extend" },
+      doc.can.decline && { kind: "action", label: "Mark as declined", name: "decline" },
+      doc.can.close && { kind: "action", label: "Close the order", name: "close" },
+      doc.can.cancel && { kind: "action", label: quote ? "Cancel the quote" : "Cancel the order", name: "cancel", danger: true }),
+  );
+
+  const linked = Boolean(doc.source || doc.made || (doc.invoices && doc.invoices.length > 0) || (doc.delivery_notes && doc.delivery_notes.length > 0));
+  const tabs = railTabs(
+    activityTab(doc.id, history),
+    linked && { key: "linked", label: "Linked", content: <Linked doc={doc} /> },
+    filesTab(kind, doc.id, files),
+  );
 
   return (
-    <>
-      <PageTitle
-        crumbs={eyebrow(kind, doc.number ?? "Draft")}
-        title={<>{w.one} {doc.number ? <span className="num">{doc.number}</span> : "(draft)"} <Pill tone={s.tone}>{s.label}</Pill></>}
-        actions={doc.can.edit ? <Link href={`${w.path}/${encodeURIComponent(doc.id)}/edit`} className="btn">{doc.status === "draft" ? "Edit draft" : "Revise"}</Link> : undefined}
+    <PageActions actions={{ step: quoteStep }}>
+      <DocumentHeader
+        crumbs={<>{doc.number ?? "Draft"}</>}
+        title={<>{w.one} {doc.number ? <span className="num">{doc.number}</span> : "(draft)"}</>}
+        status={<Pill tone={s.tone}>{s.label}</Pill>}
+        primary={primary}
+        edit={doc.can.edit ? { href: `${base}/edit`, label: doc.status === "draft" ? "Edit draft" : "Revise" } : null}
+        menus={groups}
       />
-      <RecordStamp kind={kind} id={doc.id} />
+      <StampLine history={history} />
       {saved && doc.status === "draft" && (
-        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
-          Saved as a draft. {kind === "quote" ? "Mark it as sent below to see why it could not be sent." : "Confirm it below to see why it could not be confirmed."}
+        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">
+          Saved as a draft. {quote ? "Choose Mark as sent in More to see why it could not be sent." : "Choose Confirm the order to see why it could not be confirmed."}
         </p>
       )}
       {(doc.warnings ?? []).map((x) => (
         <p key={x.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{x.message}</p>
       ))}
-      <div className="flex flex-wrap items-start gap-4">
+
+      <DocumentColumns rail={
+        <DocumentRail tabs={tabs} label={`More about this ${noun}`}
+          summary={
+            <DocumentSummary currency={doc.currency}
+              summary={{ open: { label: "Total", amount: doc.total }, rows: [{ label: "Subtotal", amount: doc.subtotal }, { label: "Tax", amount: doc.tax_total }], idle: null }}
+              facts={<>
+                {w.until} <span className="num"><Dt v={doc.due_date} /></span>
+                {doc.versions > 0 && <span className="block">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</span>}
+              </>} />
+          } />
+      }>
         <QuoteBody doc={doc} />
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {(doc.source || doc.made || (doc.invoices && doc.invoices.length > 0)) && (
-            <Card label="Linked documents">
-              {doc.source && <p className="text-sm">Made from quote <Link href={`/quotes/${encodeURIComponent(doc.source.id)}`} className="num font-semibold hover:underline">{doc.source.number}</Link></p>}
-              {doc.invoices && doc.invoices.length > 0 ? (
-                <ul className="text-sm">
-                  {doc.invoices.map((i) => (
-                    <li key={i.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
-                      <span>Invoice <Link href={`/invoices/${encodeURIComponent(i.id)}`} className="num font-semibold hover:underline">{i.number ?? "draft"}</Link>
-                        {i.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
-                      <span className="num">{formatAmount(i.total)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : doc.made && (
-                <p className="text-sm">
-                  {doc.made.type === "invoice" ? "Invoiced as " : "Became sales order "}
-                  <Link href={doc.made.type === "invoice" ? `/invoices/${encodeURIComponent(doc.made.id)}` : `/sales-orders/${encodeURIComponent(doc.made.id)}`} className="num font-semibold hover:underline">
-                    {doc.made.number ?? "a draft"}
-                  </Link>
-                </p>
-              )}
-            </Card>
-          )}
-          {doc.delivery_notes && doc.delivery_notes.length > 0 && (
-            <Card label="Delivery notes">
-              <ul className="text-sm">
-                {doc.delivery_notes.map((n) => (
-                  <li key={n.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
-                    <span><Link href={`/delivery-notes/${encodeURIComponent(n.id)}`} className="num font-semibold hover:underline">{n.number}</Link>
-                      {n.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
-                    <span className="num text-muted"><Dt v={n.delivered_on} /></span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-          <QuoteActions doc={doc} warehouses={warehouses} />
-          {doc.versions > 0 && <p className="text-[13px] text-muted">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</p>}
-        </aside>
-      </div>
-      <RecordHistory kind={kind} id={doc.id} />
-    </>
+      </DocumentColumns>
+
+      {doc.can.email && <ActionDialog name="email" title={`Email the ${quote ? "quote" : "sales order"}`}><QuoteEmail doc={doc} /></ActionDialog>}
+      {canWhatsApp && (
+        <ActionDialog name="whatsapp" title="Send by WhatsApp">
+          <ShareWhatsApp kind="quote" id={doc.id} phone={doc.contact.phone ?? null} draft={doc.status === "draft"} numbered={Boolean(doc.number)} />
+        </ActionDialog>
+      )}
+      {doc.can.convert && <ActionDialog name="convert" title={quote ? "The customer agreed" : "Invoice what goes out"} wide={!quote}><QuoteConvert doc={doc} /></ActionDialog>}
+      {doc.can.deliver && (
+        <ActionDialog name="deliver" title="Record a delivery" wide
+          intro="What goes to the customer, on a delivery note: it leaves stock on that day at its cost. The invoice then bills it without moving it again.">
+          <QuoteDeliver doc={doc} warehouses={warehouses} />
+        </ActionDialog>
+      )}
+      {doc.can.send && (
+        <ActionDialog name="send" title="Mark as sent">
+          <QuoteStepForm doc={doc} step="send" button="Mark as sent" busy="Saving…"
+            intro={`For a ${noun} given to the customer another way: on paper, or by your own email.${doc.number ? "" : " It gets its number now."}`} />
+        </ActionDialog>
+      )}
+      {doc.can.accept && (
+        <ActionDialog name="accept" title={accept}>
+          <QuoteStepForm doc={doc} step="accept" button={accept} busy="Saving…"
+            intro={quote ? "The customer said yes. Then make the sales order or the invoice from it." : "The customer's order stands: its goods are reserved, and it can be delivered and invoiced."} />
+        </ActionDialog>
+      )}
+      {doc.can.extend && (
+        <ActionDialog name="extend" title="Offer it again">
+          <QuoteStepForm doc={doc} step="extend" until button="Extend" busy="Saving…" intro="The same quote, valid until a new date." />
+        </ActionDialog>
+      )}
+      {doc.can.decline && (
+        <ActionDialog name="decline" title="The customer declined">
+          <QuoteStepForm doc={doc} step="decline" note="Why" button="Mark as declined" busy="Saving…" intro="Kept with its lines, marked Declined." />
+        </ActionDialog>
+      )}
+      {doc.can.close && (
+        <ActionDialog name="close" title="Nothing more to deliver?">
+          <QuoteStepForm doc={doc} step="close" note="Reason" button="Close the order" busy="Closing…"
+            intro="Close the order: what is left is no longer owed to the customer, nor reserved in stock." />
+        </ActionDialog>
+      )}
+      {doc.can.cancel && (
+        <ActionDialog name="cancel" title={quote ? "Cancel the quote" : "Cancel the order"}>
+          <QuoteStepForm doc={doc} step="cancel" note="Reason" danger button={quote ? "Cancel the quote" : "Cancel the order"} busy="Cancelling…"
+            intro={`Kept with its number, marked Cancelled. Nothing was posted, so nothing is reversed.`} />
+        </ActionDialog>
+      )}
+      <BarSpace />
+    </PageActions>
+  );
+}
+
+/** Where it came from and what it became: the quote of an order, the order or invoices made from it, its delivery notes. */
+function Linked({ doc }: { doc: QuoteDetail }) {
+  return (
+    <div className="grid gap-3 text-sm">
+      {doc.source && <p>Made from quote <Link href={`/quotes/${encodeURIComponent(doc.source.id)}`} className="num font-semibold hover:underline">{doc.source.number}</Link></p>}
+      {doc.invoices && doc.invoices.length > 0 ? (
+        <ul>
+          {doc.invoices.map((i) => (
+            <li key={i.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
+              <span>Invoice <Link href={`/invoices/${encodeURIComponent(i.id)}`} className="num font-semibold hover:underline">{i.number ?? "draft"}</Link>
+                {i.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
+              <span className="num">{formatAmount(i.total)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : doc.made && (
+        <p>
+          {doc.made.type === "invoice" ? "Invoiced as " : "Became sales order "}
+          <Link href={doc.made.type === "invoice" ? `/invoices/${encodeURIComponent(doc.made.id)}` : `/sales-orders/${encodeURIComponent(doc.made.id)}`} className="num font-semibold hover:underline">
+            {doc.made.number ?? "a draft"}
+          </Link>
+        </p>
+      )}
+      {doc.delivery_notes && doc.delivery_notes.length > 0 && (
+        <div>
+          <h3 className="text-[13px] font-semibold text-muted">Delivery notes</h3>
+          <ul>
+            {doc.delivery_notes.map((n) => (
+              <li key={n.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
+                <span><Link href={`/delivery-notes/${encodeURIComponent(n.id)}`} className="num font-semibold hover:underline">{n.number}</Link>
+                  {n.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
+                <span className="num text-muted"><Dt v={n.delivered_on} /></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -195,7 +308,7 @@ function QuoteBody({ doc }: { doc: QuoteDetail }) {
   const notes = (doc.delivery_notes ?? []).length > 0;   // 071: what left on delivery notes, line by line
   const left = delivery ? Object.values(delivery).some((d) => Number(d.remaining) > 0) : false;
   return (
-    <Card className="min-w-0 flex-[2_1_560px]" label={w.one}>
+    <Card className="min-w-0" label={w.one}>
       <div className="flex flex-wrap justify-between gap-4 text-sm">
         <div>
           <div className="text-[13px] text-muted">Customer</div>

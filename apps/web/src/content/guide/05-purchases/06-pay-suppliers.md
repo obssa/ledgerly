@@ -209,26 +209,28 @@ withholding return.
 
 Click a payment's date in the list. You see the date, method, reference, **Tax withheld**, **Withholding receipt**,
 **Bank fee** and what the payment is **Applied** to: each bill, and each amount owed by journal, with an **Un-apply**
-button (see [Undo an application](guide:purchases/pay-suppliers#undo-an-application)).
+button (see [Undo an application](guide:purchases/pay-suppliers#undo-an-application)). Beside the payment, a panel
+shows the amount, what is not applied yet, and any tax withheld or bank fee, with its **Activity**. The bar at the top
+has **Edit** and the menus **Print** and **More**; each action opens in a pop-up.
 
-- **Print** beside a cheque number lays out the cheque (payee, date, amount in figures and words) to print or copy onto
-  the cheque leaf.
-- **Print it** beside the withholding receipt opens the **Withholding tax certificate** for the supplier: your company
-  and theirs with TINs, the payment before withholding, the part before VAT the tax is on, the rate, the tax withheld
-  and what was paid. Print it, sign and stamp it.
-- **Not allocated**: if part of the payment is an advance, choose a **Bill** and **Amount** and click **Apply to the
-  bill**. Or take the money back with **Record the supplier's refund**.
-- **Fix a mistake**: click **Edit** to change a recorded payment in place. See [Edit a payment](#edit-a-payment).
-- **Reverse this payment**: for a cheque that bounced or a transfer that came back. Give the **Date** and **Reason**
-  and click **Reverse payment**. The entry is reversed and its bills are open again.
+- **Print › Cheque** lays out the cheque (payee, date, amount in figures and words) to print or copy onto the cheque
+  leaf.
+- **Print › Withholding receipt** opens the **Withholding tax certificate** for the supplier: your company and theirs
+  with TINs, the payment before withholding, the part before VAT the tax is on, the rate, the tax withheld and what was
+  paid. Print it, sign and stamp it.
+- **Apply to a bill**: if part of the payment is an advance, the bar offers this button. Choose a **Bill** and
+  **Amount** and click **Apply to the bill**. Or take the money back with **More › Record a refund from the supplier**.
+- **More › Fix a mistake**: click **Edit** to change a recorded payment in place. See [Edit a payment](#edit-a-payment).
+- **More › Reverse**: for a cheque that bounced or a transfer that came back. Give the **Date** and **Reason** and
+  click **Reverse payment**. The entry is reversed and its bills are open again.
 
-![A payment made with the bills it settled](shot:purchases-payment-made-detail)
+![A payment made with the bills it settled, and the panel beside it](shot:purchases-payment-made-detail)
 
 ### Edit a payment
 
 A recorded payment with a wrong date, account, method, reference, amount, withholding or bill is edited in place.
 
-1. Open the payment. Under **Fix a mistake**, click **Edit**.
+1. Open the payment and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. In **Reason for the change**, say why, for example "The transfer was 5,000, on the 13th". Required.
 3. In **Bills to pay**, each bill shows what it would owe without this payment. Change the **Pay** amounts, or move
    the payment to another of the supplier's bills. What you do not allocate is an advance to the supplier.
@@ -249,7 +251,7 @@ reconciliation stays; it is marked as changed only if the bank side (the amount,
 and a statement line stays matched unless it does. In closed books only an owner or admin can go ahead. See
 [Reconcile](guide:banking/reconcile).
 
-Sometimes a payment cannot be edited as it is. The **Fix a mistake** panel then says why instead of offering **Edit**:
+Sometimes a payment cannot be edited as it is. The **Fix a mistake** pop-up then says why instead of offering **Edit**:
 
 | Why | What to do |
 | --- | --- |

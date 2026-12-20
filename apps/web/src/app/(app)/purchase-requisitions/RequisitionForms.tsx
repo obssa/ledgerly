@@ -3,67 +3,64 @@ import { ActionForm } from "@/components/ActionForm";
 
 import { useActionState } from "react";
 import type { PurchaseRequisition } from "@/lib/api";
-import type { FormState } from "@/lib/forms";
 import { formatAmount } from "@/lib/format";
-import { decideRequisition, orderRequisition, submitRequisition, withdrawRequisition } from "./actions";
+import { orderRequisition } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { ActionProblem, CloseDialog } from "@/components/document/ActionDialog";
+import { usePageAction } from "@/components/document/PageActions";
+import { DANGER_BUTTON } from "@/components/document/ReasonForm";
 
-/* The steps on a requisition's page (084, 132); writing and changing one is the purchase form (InvoiceForm). */
+/*
+ * The steps on a requisition's page (084, 132), each in its pop-up; writing and changing one is the purchase form
+ * (InvoiceForm). Submit and Approve are buttons in the page's header.
+ */
 
-function Message({ state }: { state: FormState | undefined }) {
-  if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
-  if (state?.notice) return <p role="status" className="mb-3 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>;
-  return null;
-}
-
-/** A draft sent for approval as it stands. */
-export function SubmitRequisition({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(submitRequisition, undefined);
+/** Rejected, with the reason the person who asked is shown: sent as the page's "decide" action. */
+export function RejectRequisition({ id }: { id: string }) {
+  const { action, state, pending } = usePageAction("decide");
   return (
-    <ActionForm action={action} state={state} pending={pending}>
-      <Message state={state} />
+    <ActionForm action={action} state={state} pending={pending} draft={false} className="grid gap-3">
+      <ActionProblem state={state} />
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="btn btn-primary w-full justify-center" disabled={pending}>{pending ? "Submitting…" : "Submit for approval"}</button>
-    </ActionForm>
-  );
-}
-
-export function DecideRequisition({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(decideRequisition, undefined);
-  return (
-    <ActionForm action={action} state={state} pending={pending} className="grid gap-2">
-      <Message state={state} />
-      <input type="hidden" name="id" value={id} />
-      <div><label className="field-label" htmlFor="note">Note (needed to reject)</label><input className="field" id="note" name="note" maxLength={500} /></div>
-      <div className="flex gap-2">
-        <button type="submit" name="decision" value="approve" className="btn btn-primary flex-1 justify-center" disabled={pending}>Approve</button>
-        <button type="submit" name="decision" value="reject" className="btn flex-1 justify-center" disabled={pending}>Reject</button>
+      <input type="hidden" name="decision" value="reject" />
+      <div>
+        <label className="field-label" htmlFor="reject-note">Reason</label>
+        <input className="field" id="reject-note" name="note" maxLength={500} required />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={DANGER_BUTTON} disabled={pending}>{pending ? "Rejecting…" : "Reject"}</button>
+        <CloseDialog disabled={pending} />
       </div>
     </ActionForm>
   );
 }
 
+/** Taken back by the person who asked: sent as the page's "withdraw" action. */
 export function WithdrawRequisition({ id, draft }: { id: string; draft: boolean }) {
-  const [state, action, pending] = useActionState(withdrawRequisition, undefined);
+  const { action, state, pending } = usePageAction("withdraw");
   return (
-    <ActionForm action={action} state={state} pending={pending}>
-      <Message state={state} />
+    <ActionForm action={action} state={state} pending={pending} draft={false} className="grid gap-3">
+      <ActionProblem state={state} />
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="btn w-full justify-center" disabled={pending}>{pending ? "Withdrawing…" : draft ? "Withdraw the draft" : "Withdraw the request"}</button>
+      <p className="text-sm text-muted">{draft ? "The draft is kept, marked Withdrawn. Nobody is asked to decide on it." : "Nobody is asked to decide on it any more. It is kept, marked Withdrawn."}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={DANGER_BUTTON} disabled={pending}>{pending ? "Withdrawing…" : draft ? "Withdraw the draft" : "Withdraw the request"}</button>
+        <CloseDialog disabled={pending} />
+      </div>
     </ActionForm>
   );
 }
 
 /**
- * Turns an approved requisition into a draft purchase order: to its supplier unless another is chosen, each line as
- * asked; a price typed replaces the estimate. Lines asked for before 132 have no account: one is chosen for them.
+ * Turns an approved requisition into a draft purchase order, which opens: to its supplier unless another is chosen,
+ * each line as asked; a price typed replaces the estimate. Lines asked for before 132 have no account: one is chosen.
  */
 export function OrderRequisition({ r }: { r: PurchaseRequisition }) {
   const [state, action, pending] = useActionState(orderRequisition, undefined);
   const options = r.options ?? { suppliers: [], accounts: [], needs_account: false };
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
-      <Message state={state} />
+      <ActionProblem state={state} />
       <input type="hidden" name="id" value={r.id} />
       <input type="hidden" name="lines" value={r.lines.length} />
       <div>
@@ -85,13 +82,10 @@ export function OrderRequisition({ r }: { r: PurchaseRequisition }) {
           <input className="field num" id={`oprice-${i}`} name={`price.${i}`} inputMode="decimal" placeholder={formatAmount(l.unit_price)} />
         </div>
       ))}
-      <button type="submit" className="btn btn-primary justify-center" disabled={pending || options.suppliers.length === 0}>{pending ? "Ordering…" : "Make the purchase order"}</button>
-      <p className="text-[12px] text-muted">A draft purchase order to check and send; nothing posts.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-primary" disabled={pending || options.suppliers.length === 0}>{pending ? "Ordering…" : "Make the purchase order"}</button>
+        <CloseDialog disabled={pending} />
+      </div>
     </ActionForm>
   );
-}
-
-/** The requisition on paper (or as a PDF from the print dialog), as the page shows it. */
-export function PrintRequisition() {
-  return <button type="button" className="btn print:hidden" onClick={() => window.print()}>Print or save as PDF</button>;
 }

@@ -6,13 +6,9 @@ import { redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getExpenseClaims, getReportPeriod } from "@/lib/data";
 import { formatMoney } from "@/lib/format";
+import { CLAIM_STATUS } from "./status";
 
 export const metadata = { title: "Expense claims" };
-
-const STATUS: Record<string, { label: string; tone: "neutral" | "warn" | "good" }> = {
-  draft: { label: "Draft", tone: "neutral" }, awaiting_approval: { label: "Awaiting approval", tone: "warn" },
-  posted: { label: "Approved, to be paid", tone: "warn" }, part_paid: { label: "Part paid", tone: "warn" }, paid: { label: "Paid", tone: "good" }, void: { label: "Void", tone: "neutral" },
-};
 
 /** Module 3, employee expense claims (083): one's own claims, or everyone's for someone who sees bills. */
 export default async function ExpenseClaimsPage({ searchParams }: PageProps<"/expense-claims">) {
@@ -42,7 +38,7 @@ export default async function ExpenseClaimsPage({ searchParams }: PageProps<"/ex
                   <td className="num"><Link href={`/expense-claims/${encodeURIComponent(c.id)}`} className="font-semibold hover:underline"><Dt v={c.issue_date} /></Link></td>
                   <td>{c.contact.name}</td>
                   <td className="text-muted">{c.notes ?? "—"}</td>
-                  <td><Pill tone={STATUS[c.status]?.tone ?? "neutral"}>{STATUS[c.status]?.label ?? c.status}</Pill></td>
+                  <td><Pill tone={CLAIM_STATUS[c.status]?.tone ?? "neutral"}>{CLAIM_STATUS[c.status]?.label ?? c.status}</Pill></td>
                   <td className="num text-right">{formatMoney(c.total, c.currency)}</td>
                 </tr>
               ))}

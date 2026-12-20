@@ -28,14 +28,14 @@ Anyone who works in the company can make a requisition, whatever their role (vie
 8. Click **Save draft** to finish it later, or **Submit for approval**.
 
 A draft is yours alone: nobody else sees it, and you can open it and click **Edit draft** as often as you like. When it
-is ready, click **Submit for approval** on its page. Once submitted it stays as you asked for it.
+is ready, click **Submit for approval** in the bar at the top of its page. Once submitted it stays as you asked for it.
 
 ![The list of purchase requisitions](shot:purchases-requisitions-list)
 
 On the list you see your own requisitions. Someone who approves or orders sees everyone's once they are submitted. Each
 shows its **Date**, **No.**, **Requested by**, **What it is for**, **Supplier**, **Needed by**, **Total** and **Status**.
 
-Click **Print or save as PDF** on a requisition to print it, or keep it as a PDF.
+Click **Print**, then **Print**, on a requisition to print it, or keep it as a PDF from the print window.
 
 | Status | What it means |
 | --- | --- |
@@ -46,14 +46,15 @@ Click **Print or save as PDF** on a requisition to print it, or keep it as a PDF
 | **Rejected** | Turned down, with the reason given. |
 | **Withdrawn** | The person who asked took it back. |
 
-While a requisition is a draft or waiting for a decision, the person who made it can withdraw it.
+While a requisition is a draft or waiting for a decision, the person who made it can withdraw it: click **More**, then
+**Withdraw the draft** (or **Withdraw the request**), and confirm in the pop-up.
 
 ## Approve or reject a request
 
 1. Open the request from **Purchases › Requisitions**.
-2. In the **Decide** panel, type a **Note (needed to reject)** if you have something to say. A note is required to
-   reject.
-3. Click **Approve** or **Reject**.
+2. To approve it, click **Approve** in the bar at the top.
+3. To reject it, click **More**, then **Reject**. In the pop-up, type the **Reason** (the person who asked sees it) and
+   click **Reject**.
 
 > [!NOTE]
 > You never decide on your own request: it waits for someone else who approves bills. If you made it, the page says
@@ -61,10 +62,10 @@ While a requisition is a draft or waiting for a decision, the person who made it
 
 ## Turn an approved requisition into a purchase order
 
-1. Open the approved requisition.
-2. In the **Order it** panel, check the **Supplier**. It is the one on the requisition; choose another if you like.
+1. Open the approved requisition and click **Make the purchase order** in the bar.
+2. In the pop-up, check the **Supplier**. It is the one on the requisition; choose another if you like.
 3. Check **Price each** for every line. Empty, it takes the price on the requisition.
-4. Click **Make the purchase order**. A draft purchase order opens, for you to check and send. Nothing posts.
+4. Click **Make the purchase order** in the pop-up. A draft purchase order opens, for you to check and send. Nothing posts.
 
 The order keeps what the requisition asked for: each line's account, tax, project, class and location, the currency,
 whether amounts include tax, and the **Needed by** date as its expected date.
@@ -73,7 +74,7 @@ whether amounts include tax, and the **Needed by** date as its expected date.
 > A requisition made before requisitions had accounts on their lines asks for one more thing: in **Bought as**, choose
 > the account its lines go to, for example 6800 Office supplies.
 
-![A purchase requisition with what was asked for and what can be done with it next](shot:purchases-requisition-detail)
+![A purchase requisition with what was asked for, and its estimated total beside it](shot:purchases-requisition-detail)
 
 ## Create a purchase order
 
@@ -103,17 +104,23 @@ in several parts.
 | **Cancelled** | Will not be bought. | Look only. |
 
 Open an issued order to see, line by line, the **Qty** ordered, what was **Received**, what was **Billed** and what is
-**To come**. The panels on the right change with what is possible now:
+**To come**. The bar at the top has the next step as its main button (**Issue to the supplier** on a draft, then
+**Receive goods** or **Make the bill**), **Edit draft** or **Revise**, and the menus **Print** and **More**. Each step
+opens in a pop-up:
 
-- **Goods arrived?** Record a goods received note. See [Goods received](guide:purchases/goods-received).
-- **The supplier's invoice came in?** Type the quantity each line of their invoice covers (0 for a line it does not
-  cover) and click **Make the bill**. A draft bill opens, dated today with the order's prices, to check against their
-  invoice and approve as usual. What is not billed stays on order.
-- **Nothing more coming?** Click **Close the order**, with a reason if you like. What is left is no longer on order.
-  This is possible once something is billed and nothing received is left unbilled.
-- **Cancel the order**: only while nothing has been billed or received on it.
+- **Receive goods**: record a goods received note. See [Goods received](guide:purchases/goods-received).
+- **Make the bill**: when the supplier's invoice came in. Type the quantity each line of their invoice covers (0 for a
+  line it does not cover) and click **Make the bill**. A draft bill opens, dated today with the order's prices, to check
+  against their invoice and approve as usual. What is not billed stays on order.
+- **More › Close the order**: nothing more is coming. Type a reason if you like and click **Close the order**. What is
+  left is no longer on order. This is possible once something is billed and nothing received is left unbilled.
+- **More › Cancel the order**: only while nothing has been billed or received on it.
 
-![A purchase order and what can be done with it next](shot:purchases-purchase-order-detail)
+Beside the order, a panel shows its total and expected date, with the tabs **Activity**, **Linked** (the bills made from
+it and its goods received notes) and **Files**. To keep the supplier's quotation or a signed copy with the order, click
+**Files**, then **Choose files**.
+
+![A purchase order with what was received and billed on each line, and the panel beside it](shot:purchases-purchase-order-detail)
 
 > [!TIP]
 > To change an issued order (a new price, one more line), click **Revise**. The supplier already has the order, so

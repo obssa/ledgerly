@@ -292,26 +292,27 @@ link to the invoice, bill, payment or deposit that made it), who it was
 **Posted by**, and every line with its account, description, customer or supplier, dimensions, debit and credit. For an
 entry in another currency, it shows the exchange rate and the foreign amounts too.
 
-Below the lines you can attach files (a board minute, a loan schedule) and, if your company uses them, put
-[tags](guide:accounting/tags) on it.
+The bar at the top has **Edit** and the menus **Print** and **More** (**Reverse**). Beside the entry, a panel shows its
+total, with the tabs **Activity**, **Files** (a board minute, a loan schedule: click **Choose files**) and, if your
+company uses them, **Tags** (see [tags](guide:accounting/tags)).
 
-![A journal entry's page with its lines, attachments and history](shot:accounting-journal-entry)
+![A journal entry's page with its lines, and the panel beside it](shot:accounting-journal-entry)
 
 ## Edit a journal
 
 You can correct a posted manual journal: an amount, an account, the date, the memo, its number or its currency. You need
 to be an accountant, owner or admin.
 
-1. Open the entry and click **Edit**.
+1. Open the entry and click **Edit** in the bar at the top.
 2. Change what was wrong. The lines open as they were posted, in the journal's own currency.
 3. In **What changed and why**, give the reason, such as "the landlord billed 450, not 400". It is required.
 4. Click **Save changes**.
 
 The journal keeps its number (unless you changed it) and shows the new figures. An edit is not a reversal: the journal
 list, the general ledger, the statements and every other report show the journal once, as it stands. Nothing is
-deleted: the version before stays in its **History**. The entry's page then shows **Edited · version 2**.
+deleted: the version before stays in its **Activity**. The entry's page then shows **Edited · version 2**.
 
-The **History** at the foot of the page lists every edit: who made it, when (to the second), the reason, each field that
+The **Activity** tab beside the entry lists every edit: who made it, when (to the second), the reason, each field that
 changed (date, memo, journal number, currency, rate) and each line removed or added. Click **Show version 1 as it was** to
 see the earlier journal in full. On the journal list, **Show earlier versions of edited entries** lists the versions
 before as well; opening one shows **Replaced by an edit**, cannot be changed, and links to the journal as it stands.
@@ -347,8 +348,8 @@ A manual journal can also be cancelled by reversing it: a mirror entry swaps eve
 out. Use it for a journal that should not count any more. To correct an amount, an account or the date, use **Edit**
 instead: it keeps the journal's number and shows no reversal.
 
-1. Open the entry.
-2. Under **Reverse this entry**, choose **Reverse on**: the entry's own date or later, up to today.
+1. Open the entry and click **More**, then **Reverse**.
+2. In the pop-up **Reverse this entry**, choose **Reverse on**: the entry's own date or later, up to today.
 3. In **Why**, give the reason. It goes in the audit log.
 4. Click **Reverse entry**. If the journal is reconciled or matched to a bank statement line, a box asks first: click
    **Yes, reverse it** to go on, or **Cancel**. The reconciliation is then marked as changed, and the statement line

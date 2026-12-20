@@ -1,20 +1,25 @@
 import { notFound } from "next/navigation";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
-import { Card, PageTitle, Pill } from "@/components/ui";
+import { Card, Pill } from "@/components/ui";
 import { getBankDeposit } from "@/lib/data";
 import { MONEY_KIND } from "@/lib/deposit";
 import { methodLabel } from "@/lib/docStatus";
 import { parse, toString } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
-import { PrintDeposit, VoidDeposit } from "../DepositActions";
-import { ConfirmLink } from "@/components/ConfirmEdit";
+import { menu, menus } from "@/lib/documentActions";
+import { ActionDialog } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { PageActions } from "@/components/document/PageActions";
+import { ReasonForm } from "@/components/document/ReasonForm";
+import { voidDeposit } from "../actions";
 
 export const metadata = { title: "Bank deposit" };
 
 /**
- * One bank deposit: where it went, what was on it, the entry it posted, and every version under its number (who made
- * each, when and why). An earlier version or a voided deposit is shown as it was, marked.
+ * One bank deposit: where it went, what was on it and the entry it posted; beside it the amount and every version under
+ * its number (who made each, when and why). An earlier version or a voided deposit is shown as it was, marked.
  */
 export default async function BankDepositPage({ params }: PageProps<"/banking/deposits/[id]">) {
   const { id } = await params;
@@ -24,18 +29,33 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
   const linesTotal = toString(d.lines.reduce((t, l) => t + parse(l.amount), 0n));
   const dims = d.lines.some((l) => l.location || l.class || l.project);
 
+  const groups = menus(
+    menu("Print", { kind: "print", label: "Print", title: `Deposit ${d.number}` }),
+    menu("More", d.can.void && { kind: "action", label: "Void", name: "void", danger: true }),
+  );
+  const history = (
+    <ol className="grid gap-2 text-sm">
+      {d.versions.map((v) => (
+        <li key={v.id} className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-semibold">{v.id === d.id ? `Version ${v.version}` : <Link href={`/banking/deposits/${encodeURIComponent(v.id)}`} className="text-primary hover:underline">Version {v.version}</Link>}</span>
+          <span className="text-muted">{v.version === 1 ? "made" : "edited"}{v.by ? ` by ${v.by}` : ""} on <Dt v={v.at} seconds /></span>
+          {v.reason && <span>· {v.reason}</span>}
+          {v.status === "voided" && <Pill tone="bad">Voided</Pill>}
+        </li>
+      ))}
+      {d.created_by && d.versions.length === 0 && <li className="text-muted">Made by {d.created_by}.</li>}
+    </ol>
+  );
+
   return (
-    <>
-      <PageTitle
-        title={<>Deposit {d.number}{d.version > 1 && <span className="ml-2 align-middle text-[15px] font-semibold text-muted">version {d.version}</span>}</>}
-        actions={<div className="flex flex-wrap items-center gap-2">
-          {d.status === "voided" && <Pill tone="bad">Voided</Pill>}
-          {d.status === "replaced" && <Pill tone="warn">Replaced by an edit</Pill>}
-          {d.status === "posted" && <Pill tone="good">Posted</Pill>}
-          <PrintDeposit />
-          {d.can.edit && <ConfirmLink href={`/banking/deposits/${encodeURIComponent(d.id)}/edit`} warnings={d.edit_warnings} className="btn print:hidden">Edit</ConfirmLink>}
-          {d.can.void && <VoidDeposit id={d.id} number={d.number} warnings={d.edit_warnings} />}
-        </div>} />
+    <PageActions actions={{ void: voidDeposit }}>
+      <DocumentHeader
+        crumbs={<>Deposit</>}
+        title={<>Deposit <span className="num">{d.number}</span>{d.version > 1 && <span className="ml-2 align-middle text-[15px] font-semibold text-muted">version {d.version}</span>}</>}
+        status={d.status === "voided" ? <Pill tone="bad">Voided</Pill> : d.status === "replaced" ? <Pill tone="warn">Replaced by an edit</Pill> : <Pill tone="good">Posted</Pill>}
+        edit={d.can.edit ? { href: `/banking/deposits/${encodeURIComponent(d.id)}/edit`, label: "Edit", warnings: d.edit_warnings } : null}
+        menus={groups}
+      />
 
       {d.replaced_by && (
         <p className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
@@ -48,7 +68,21 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
         </p>
       )}
 
-      <Card label="Deposit" className="mb-4">
+      <DocumentColumns rail={
+        <DocumentRail label="More about this deposit"
+          tabs={[{ key: "activity", label: "Activity", content: <section aria-label="History">{history}</section> }]}
+          summary={
+            <DocumentSummary currency={d.currency}
+              summary={{
+                open: { label: "Amount deposited", amount: d.total },
+                rows: d.cash_back ? [{ label: "Deposit subtotal", amount: linesTotal }, { label: "Cash back", amount: d.cash_back.amount }] : [],
+                idle: d.status === "voided" ? "void" : null,
+                total: d.total,
+              }}
+              facts={<>Into {account(d.bank_account)}</>} />
+          } />
+      }>
+      <Card label="Deposit">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4 text-sm">
           <div><dt className="text-[13px] text-muted">Deposited to</dt><dd className="font-semibold">{account(d.bank_account)}</dd></div>
           <div><dt className="text-[13px] text-muted">Date</dt><dd className="num"><Dt v={d.date} /></dd></div>
@@ -59,7 +93,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
         {d.memo && <p className="mt-4 whitespace-pre-line text-sm"><span className="text-[13px] text-muted">Memo: </span>{d.memo}</p>}
       </Card>
 
-      <Card label="Lines" className="mb-4 !p-2">
+      <Card label="Lines" className="!p-2">
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr>
@@ -96,20 +130,15 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
         </div>
       </Card>
 
-      <Card label="History" className="print:hidden">
-        <h2 className="mb-2 text-[15px] font-bold">History</h2>
-        <ol className="grid gap-2 text-sm">
-          {d.versions.map((v) => (
-            <li key={v.id} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-semibold">{v.id === d.id ? `Version ${v.version}` : <Link href={`/banking/deposits/${encodeURIComponent(v.id)}`} className="text-primary hover:underline">Version {v.version}</Link>}</span>
-              <span className="text-muted">{v.version === 1 ? "made" : "edited"}{v.by ? ` by ${v.by}` : ""} on <Dt v={v.at} seconds /></span>
-              {v.reason && <span>· {v.reason}</span>}
-              {v.status === "voided" && <Pill tone="bad">Voided</Pill>}
-            </li>
-          ))}
-        </ol>
-        {d.created_by && d.versions.length === 0 && <p className="text-sm text-muted">Made by {d.created_by}.</p>}
-      </Card>
-    </>
+      </DocumentColumns>
+
+      {d.can.void && (
+        <ActionDialog name="void" title={`Void deposit ${d.number}`}>
+          <ReasonForm name="void" id={d.id} verb="void" warnings={d.edit_warnings} button="Void deposit" busy="Voiding…" placeholder="Entered twice"
+            intro="Its entry is reversed on its own date, and its payments wait to be deposited again. The number is kept, marked Voided." />
+        </ActionDialog>
+      )}
+      <BarSpace />
+    </PageActions>
   );
 }

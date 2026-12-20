@@ -58,15 +58,18 @@ every field. The card **A quote posts nothing** on the right reminds you that no
 
 ## Send a quote
 
-Open the quote from **Sales › Quotes**. The panel on the right shows what you can do next.
+Open the quote from **Sales › Quotes**. The bar at the top has the main next step as a button, then **Edit draft** (or
+**Revise**), and the menus **Send**, **Print** and **More**. Each action opens in a pop-up over the page. Beside the
+quote, a panel shows its total and the date it is valid until, with the tabs **Activity**, **Linked** and **Files**.
 
-![A quote's page with its lines and the actions on the right](shot:sales-quote-detail)
+![A quote's page: the bar with its buttons, the quote, and the panel beside it](shot:sales-quote-detail)
 
 ### By email
 
-1. In **Email to the customer**, check the address in **To**.
-2. Type a **Message**.
-3. Click **Send**.
+1. Click **Send**, then **Email**.
+2. In the pop-up, check the address in **To**.
+3. Type a **Message**.
+4. Click **Send**.
 
 **To** starts with the quote's own **Customer email** when it has one, else the email saved on the customer. You can
 type another address, or several separated by commas. When the address is not the one saved on the customer, a note
@@ -78,7 +81,7 @@ marks it as sent.
 
 ### By WhatsApp
 
-1. In **Send by WhatsApp**, click **Write the WhatsApp message**.
+1. Click **Send**, then **WhatsApp**. In the pop-up, click **Write the WhatsApp message**.
 2. Click **Open WhatsApp**. WhatsApp opens with the message written, addressed to the customer's phone when the number
    is in international form (starting with `+`). Otherwise you choose the chat.
 3. Press send in WhatsApp. Nothing goes until you do.
@@ -88,23 +91,26 @@ The message has a link where the customer can see the quote and accept or declin
 
 ### By hand
 
-If you printed the quote or handed it over another way, click **Mark as sent**.
+If you printed the quote or handed it over another way, click **More**, then **Mark as sent**, and confirm in the pop-up.
+To print it, click **Print**, then **Print**.
 
 ## Record the customer's answer
 
-- They agreed: click **The customer accepted**.
-- They said no: under **The customer declined: why**, type the reason and click **Mark as declined**.
-- It expired and they still want it: under **Offer it again until**, choose a new date and click **Extend**. The quote
-  goes back to **Sent**.
+- They agreed: click **More**, then **Mark as accepted**, and confirm in the pop-up.
+- They said no: click **More**, then **Mark as declined**. Type why and click **Mark as declined**.
+- It expired and they still want it: click **More**, then **Offer it again**. Choose a date in **Offer it again until**
+  and click **Extend**. The quote goes back to **Sent**.
 
 ## Turn a quote into a sales order or an invoice
 
-1. Open the quote. The panel **The customer agreed?** is shown while it is a draft, sent or accepted.
-2. Click **Make a sales order** to deliver against an order first, or **Make an invoice** to bill straight away.
+1. Open the quote and click **Convert** in the bar. On a draft, the bar leads with **Send by email**: click **More**,
+   then **Make an invoice or sales order**.
+2. In the pop-up, click **Make a sales order** to deliver against an order first, or **Make an invoice** to bill
+   straight away.
 3. The new document opens as a draft dated today, with the same customer, lines and prices. Check it and save or
    approve it as usual.
 
-The quote becomes **Converted**, and its **Linked documents** card shows the order or invoice made from it. A draft or
+The quote becomes **Converted**, and the **Linked** tab beside it shows the order or invoice made from it. A draft or
 sent quote is marked accepted first.
 
 > [!TIP]
@@ -117,7 +123,12 @@ sent quote is marked accepted first.
 - A sent quote: click **Revise**. Evenbooks keeps the earlier version with what changed, and the number stays. Type
   what changed in **What changed (kept with the earlier version)** and click **Save the revision**. The quote's page
   then says how many times it was revised.
-- To withdraw it: under **Cancel: reason**, type the reason and click **Cancel the quote**.
+- To withdraw it: click **More**, then **Cancel the quote**. Type the reason and click **Cancel the quote**.
+
+## Keep files with a quote
+
+Click the **Files** tab in the panel beside the quote, then **Choose files**, or drop the files on the frame: the
+customer's request, a drawing, a signed copy. PDF, PNG, JPEG or WebP, up to 10 MB each.
 
 An accepted, declined or converted quote can no longer be changed.
 

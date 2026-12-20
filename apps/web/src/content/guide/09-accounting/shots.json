@@ -5,7 +5,7 @@
   { "name": "accounting-journal-list", "path": "/journal" },
   { "name": "accounting-journal-new", "path": "/journal/new" },
   { "name": "accounting-journal-request", "path": "/journal", "steps": [{ "click": "main section[aria-label=\"Waiting for approval\"] tbody tr a >> nth=0" }] },
-  { "name": "accounting-journal-entry", "path": "/journal", "steps": [{ "click": "main section[aria-label=\"Entries\"] tbody tr a >> nth=0" }] },
+  { "name": "accounting-journal-entry", "path": "/journal", "steps": [{ "click": "main section[aria-label=\"Entries\"] tbody tr a >> nth=0" }, { "waitFor": "main section[aria-label='Summary']" }] },
   { "name": "accounting-recurring-list", "path": "/journal/recurring" },
   { "name": "accounting-recurring-detail", "path": "/journal/recurring", "steps": [{ "click": "main table tbody tr a >> nth=0" }] },
   { "name": "accounting-review-queue", "path": "/journal/review" },

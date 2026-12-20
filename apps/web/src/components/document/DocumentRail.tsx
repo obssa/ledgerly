@@ -35,6 +35,12 @@ export function DocumentColumns({ children, rail }: { children: ReactNode; rail:
   );
 }
 
+const IDLE = {
+  draft: "Not posted yet: nothing is in the books.",
+  void: "Void: it no longer counts in the books.",
+  reversed: "Reversed: it no longer counts in the books.",
+} as const;
+
 /**
  * The summary card: what is still owed, large, then the total and what came off it (lib/documentActions summaryOf).
  * `facts` are the lines under the figure (the due date); `children` what else belongs with the money (where a supplier
@@ -46,19 +52,21 @@ export function DocumentSummary({ summary, currency, facts, children }: { summar
       {summary.idle ? (
         <>
           <p className="text-[13px] font-medium text-muted">Total</p>
-          <p className="figure mt-0.5 text-[24px] font-bold leading-tight">{formatMoney(summary.rows[0]?.amount ?? "0", currency)}</p>
-          <p className="mt-1 text-[13px] text-muted">{summary.idle === "void" ? "Void: it no longer counts in the books." : "Not posted yet: nothing is in the books."}</p>
+          <p className="figure mt-0.5 text-[24px] font-bold leading-tight">{formatMoney(summary.total ?? summary.rows[0]?.amount ?? "0", currency)}</p>
+          <p className="mt-1 text-[13px] text-muted">{IDLE[summary.idle]}</p>
         </>
       ) : (
         <>
           <p className="text-[13px] font-medium text-muted">{summary.open.label}</p>
           <p className="figure mt-0.5 text-[24px] font-bold leading-tight">{formatMoney(summary.open.amount, currency)}</p>
           {facts && <div className="mt-1 text-[13px] text-muted">{facts}</div>}
-          <ul className="mt-3 border-t border-line-soft pt-2 text-[13.5px]">
-            {summary.rows.map((r) => (
-              <li key={r.label} className="flex justify-between gap-3 py-0.5"><span className="text-muted">{r.label}</span><span className="num">{formatAmount(r.amount)}</span></li>
-            ))}
-          </ul>
+          {summary.rows.length > 0 && (
+            <ul className="mt-3 border-t border-line-soft pt-2 text-[13.5px]">
+              {summary.rows.map((r) => (
+                <li key={r.label} className="flex justify-between gap-3 py-0.5"><span className="text-muted">{r.label}</span><span className="num">{formatAmount(r.amount)}</span></li>
+              ))}
+            </ul>
+          )}
         </>
       )}
       {children}

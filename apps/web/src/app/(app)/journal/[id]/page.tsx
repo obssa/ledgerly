@@ -1,17 +1,21 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
-import { Card, PageTitle, Pill } from "@/components/ui";
+import { Card, Pill } from "@/components/ui";
 import type { JournalDetail } from "@/lib/api";
-import { getCurrencies, getJournalEntry } from "@/lib/data";
+import { getAttachments, getCurrencies, getJournalEntry, getRecordHistory, getTransactionTags } from "@/lib/data";
 import { foreignSide } from "@/lib/ledgerColumns";
 import { formatAmount } from "@/lib/format";
 import { entryLabel, entryTitle, openItemLabel, sourceHref } from "@/lib/journal";
-import { ReverseJournal } from "../JournalForms";
-import { ConfirmLink } from "@/components/ConfirmEdit";
-import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
-import { TagsPanel } from "../../tags/TagsPanel";
-import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { StampLine } from "@/components/RecordStamp";
+import { menu, menus } from "@/lib/documentActions";
+import { ActionDialog } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { PageActions } from "@/components/document/PageActions";
+import { ReasonForm } from "@/components/document/ReasonForm";
+import { activityTab, filesTab, railTabs, tagsTab } from "@/components/document/tabs";
+import { reverseJournal } from "../actions";
 import { AppliedList } from "@/components/AppliedList";
 
 export const metadata = { title: "Journal entry" };
@@ -24,9 +28,10 @@ export const metadata = { title: "Journal entry" };
  * versions and a replaced deposit ask, it is shown as it was: read-only, with the way to the entry as it stands.
  */
 export default async function JournalEntryPage({ params, searchParams }: PageProps<"/journal/[id]">) {
-  const { id } = await params;
-  const { attachment, as_was: asWas } = await searchParams;
-  const e = await getJournalEntry(id);
+  const [{ id }, { attachment, as_was: asWas }] = await Promise.all([params, searchParams]);
+  const [e, history, files, tags] = await Promise.all([
+    getJournalEntry(id), getRecordHistory("journal_entry", id), getAttachments("journal", id), getTransactionTags("journal", id),
+  ]);
   if (!e) notFound();
   if (e.standing && asWas !== "1") redirect(`/journal/${encodeURIComponent(e.standing.id)}`);
   // An earlier version of an edited entry, or the entry that cancels one underneath: kept, never changed, never reversed.
@@ -43,12 +48,27 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
   const foreign = e.currency !== base;
   const side = (v: string) => (v === "" ? "" : formatAmount(v));
 
+  const reversing = e.can.reverse && !earlier;
+  // An earlier version is read-only: its files and tags are on the entry as it stands.
+  const tabs = railTabs(
+    activityTab(e.id, history),
+    !earlier && filesTab("journal", e.id, files, { flag: attachment }),
+    !earlier && tagsTab("journal", e.id, tags),
+  );
+
   return (
-    <>
-      <PageTitle crumbs={<><Link href="/journal" className="hover:underline">Journal entries</Link> › <span className="num">{entryLabel(e)}</span></>}
-        title={<>{title} {earlier || e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
-          {(e.versions ?? 0) > 1 && !earlier && !e.replaced_by ? <span className="ml-2 align-middle"><Pill>Edited · version {e.versions}</Pill></span> : null}</>}
-        actions={e.can.edit && !earlier ? <ConfirmLink href={`/journal/${encodeURIComponent(e.id)}/edit`} warnings={e.edit_warnings} className="btn btn-primary">Edit</ConfirmLink> : undefined} />
+    <PageActions actions={{ reverse: reverseJournal }}>
+      <DocumentHeader
+        crumbs={<span className="num">{entryLabel(e)}</span>}
+        title={title}
+        status={<>{earlier || e.replaced_by ? <Pill>Replaced by an edit</Pill> : e.status === "reversed" ? <Pill>Reversed</Pill> : <Pill tone="good">Posted</Pill>}
+          {(e.versions ?? 0) > 1 && !earlier && !e.replaced_by ? <span className="ml-2"><Pill>Edited · version {e.versions}</Pill></span> : null}</>}
+        edit={e.can.edit && !earlier ? { href: `/journal/${encodeURIComponent(e.id)}/edit`, label: "Edit", warnings: e.edit_warnings } : null}
+        menus={menus(
+          menu("Print", { kind: "print", label: "Print", title: `Journal entry ${entryLabel(e)}` }),
+          menu("More", reversing && { kind: "action", label: "Reverse", name: "reverse", danger: true }),
+        )}
+      />
       {(earlier || e.replaced_by) && (
         <p role="note" className="mb-3 rounded-lg border border-line bg-brand-tint/40 px-3 py-2 text-[14px]">
           {cancels
@@ -58,8 +78,16 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
         </p>
       )}
       {e.edit_blocked && !earlier && <p role="note" className="mb-3 text-[13px] text-muted">{e.edit_blocked}</p>}
-      <RecordStamp kind="journal_entry" id={id} />
-      <Card className="mb-4" label="Entry">
+      <StampLine history={history} />
+      <DocumentColumns rail={
+        <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label="More about this entry"
+          summary={
+            <DocumentSummary currency={base}
+              summary={{ open: { label: "Total", amount: e.total }, rows: [], idle: e.status === "reversed" ? "reversed" : null, total: e.total }}
+              facts={<><span className="num"><Dt v={e.date} /></span> · {e.lines.length} lines</>} />
+          } />
+      }>
+      <Card label="Entry">
         <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3 text-sm">
           <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={e.date} /></dd></div>
           <div><dt className="text-muted">Journal no.</dt><dd className="num">{entryLabel(e)}</dd></div>
@@ -72,7 +100,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
         </dl>
         {e.memo && <p className="mt-3 whitespace-pre-line text-[14px]">{e.memo}</p>}
       </Card>
-      <Card className="mb-4 !p-2" label="Lines">
+      <Card className="!p-2" label="Lines">
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Name</th><th scope="col">Dimensions</th><th scope="col" className="!text-right">Debit{foreign ? ` (${base})` : ""}</th><th scope="col" className="!text-right">Credit{foreign ? ` (${base})` : ""}</th>
@@ -114,7 +142,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
         const applied = item.applications ?? [];
         if (applied.length === 0 && !(left && may && href)) return null;
         return (
-          <Card key={l.line_no} className="mb-4 max-w-[900px]" label="Open item">
+          <Card key={l.line_no} label="Open item">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[15px] font-bold">{l.contact}: <span className="num">{openItemLabel(item, formatAmount, foreign ? item.currency : undefined)}</span></h2>
               {left && may && href && <Link href={href} className="btn">{item.direction === "credit" ? "Apply" : payable ? "Pay it" : "Receive payment"}</Link>}
@@ -130,21 +158,19 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
           </Card>
         );
       })}
-      {/* 086: the files behind the entry: a board minute, a loan schedule, the bank's letter. */}
-      {/* An earlier version is read-only: its files and tags are on the entry as it stands. */}
-      {!earlier && <div className="mb-4 max-w-[600px]"><AttachmentsPanel kind="journal" documentId={e.id} flag={typeof attachment === "string" ? attachment : undefined} /></div>}
-      {!earlier && <div className="mb-4 max-w-[600px]"><TagsPanel kind="journal" id={e.id} /></div>}
-      {e.can.reverse && !earlier && (
-        <Card className="max-w-[900px]" label="Reverse">
-          <h2 className="mb-1 text-[15px] font-bold">Reverse this entry</h2>
-          <p className="mb-3 text-[13px] text-muted">For a journal that should not count any more. A mirror entry is posted on the day you choose; this one is kept and marked reversed, and both show in the lists and reports. The reason goes in the audit log. To correct an amount, an account or the date, use Edit instead: the journal keeps its number and shows the new figures, with no reversal.</p>
-          <ReverseJournal id={e.id} date={e.date} warnings={e.edit_warnings} />
-        </Card>
-      )}
       {!e.can.reverse && e.status === "posted" && e.source_type !== "manual" && (
         <p className="text-[13px] text-muted">This entry was made by a {e.source_label}: correct it there (void, reverse or credit it), so the document and the books agree.</p>
       )}
-      <RecordHistory kind="journal_entry" id={id} />
-    </>
+      </DocumentColumns>
+
+      {reversing && (
+        <ActionDialog name="reverse" title="Reverse this entry">
+          <ReasonForm name="reverse" id={e.id} verb="reverse" warnings={e.edit_warnings} button="Reverse entry" busy="Reversing…" reasonLabel="Why"
+            date={{ label: "Reverse on", min: e.date, max: "today" }}
+            intro="For a journal that should not count any more. A mirror entry is posted on the day you choose; this one is kept and marked reversed, and both show in the lists and reports. To correct an amount, an account or the date, use Edit instead: the journal keeps its number and shows the new figures, with no reversal." />
+        </ActionDialog>
+      )}
+      <BarSpace />
+    </PageActions>
   );
 }

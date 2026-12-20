@@ -93,7 +93,7 @@ Filter by date, by status (**Posted** or **Voided**), or by number, slip or memo
 
 The deposit and its entry keep their numbers and show the new figures. An edit is not a reversal: the bank register,
 the reconciliation, the ledger and the reports show the deposit once, as it stands. Nothing is deleted: the version
-before stays in the deposit's **History**, which lists every version: who made it, when (to the second) and why.
+before stays in the deposit's **Activity** tab, in the panel beside it, which lists every version: who made it, when (to the second) and why.
 Opening an earlier version shows **Replaced by an edit** and links to the deposit as it stands.
 
 A deposit dated in closed books can be edited by an admin only. The books are reopened for the edit and closed again,
@@ -101,7 +101,7 @@ and both steps are recorded.
 
 ## Void a deposit
 
-Click **Void**, give the reason and click **Void deposit**. Its entry is reversed on its own date and its payments are
+Open the deposit and click **More**, then **Void**. In the pop-up, give the reason and click **Void deposit**. Its entry is reversed on its own date and its payments are
 waiting to be deposited again. A voided deposit stays in the list, marked **Voided**.
 
 A deposit that is part of a completed bank reconciliation, or matched to a bank statement line, is edited or voided
@@ -116,5 +116,5 @@ the deposit to untick it, or void the deposit, then reverse the payment.
 
 ## Print a deposit
 
-Open the deposit and click **Print** for a deposit summary: the account, date, slip number, every line, the cash back
+Open the deposit and click **Print**, then **Print**, for a deposit summary: the account, date, slip number, every line, the cash back
 and the total.

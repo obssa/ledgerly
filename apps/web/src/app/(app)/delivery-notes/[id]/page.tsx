@@ -1,31 +1,46 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getDeliveryNote } from "@/lib/data";
+import { Card, Pill } from "@/components/ui";
+import { getDeliveryNote, getRecordHistory } from "@/lib/data";
+import { StampLine } from "@/components/RecordStamp";
+import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
-import { VoidDeliveryNote } from "./VoidDeliveryNote";
-import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { ActionDialog } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail } from "@/components/document/DocumentRail";
+import { PageActions } from "@/components/document/PageActions";
+import { ReasonForm } from "@/components/document/ReasonForm";
+import { activityTab, railTabs } from "@/components/document/tabs";
+import { voidDeliveryNote } from "../../quotes/actions";
 
 export const metadata = { title: "Delivery note" };
 
-/** One delivery note (071): what left, its cost of goods sold, and its void while its goods are not invoiced. */
+/** One delivery note (071): what left, its cost of goods sold, and its void (from More) while its goods are not invoiced. */
 export default async function DeliveryNotePage({ params }: PageProps<"/delivery-notes/[id]">) {
   const { id } = await params;
-  const n = await getDeliveryNote(id);
+  const [n, history] = await Promise.all([getDeliveryNote(id), getRecordHistory("delivery_note", id)]);
   if (!n) notFound();
+  const pdf = `/delivery-notes/${encodeURIComponent(n.id)}/pdf`;
+
+  const groups = menus(
+    // 153: on paper, to go with the goods and come back signed: no prices or cost; a void note prints marked VOID.
+    menu("Print", { kind: "link", label: "Print", href: pdf, newTab: true }, { kind: "link", label: "Download PDF", href: pdf, download: true }),
+    menu("More", n.can.void && { kind: "action", label: "Void", name: "void", danger: true }),
+  );
 
   return (
-    <>
-      <PageTitle
-        crumbs={<><Link href="/delivery-notes" className="hover:underline">Delivery notes</Link> › {n.number}</>}
-        title={<>Delivery note <span className="num">{n.number}</span> {n.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Delivered</Pill>}</>}
-        // 153: on paper, to go with the goods and come back signed: no prices or cost; a void note prints marked VOID.
-        actions={<a href={`/delivery-notes/${encodeURIComponent(n.id)}/pdf`} target="_blank" rel="noopener" className="btn print:hidden">Print</a>}
+    <PageActions actions={{ void: voidDeliveryNote }}>
+      <DocumentHeader
+        crumbs={<>Delivery note</>}
+        title={<>Delivery note <span className="num">{n.number}</span></>}
+        status={n.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Delivered</Pill>}
+        menus={groups}
       />
-      <RecordStamp kind="delivery_note" id={id} />
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Delivery note">
+      <StampLine history={history} />
+
+      <DocumentColumns rail={<DocumentRail tabs={railTabs(activityTab(n.id, history))} label="More about this delivery note" />}>
+        <Card className="min-w-0" label="Delivery note">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
             <div>
               <div className="text-[13px] text-muted">Customer</div>
@@ -59,12 +74,16 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
           {n.note && <p className="mt-2 whitespace-pre-line text-sm text-muted">{n.note}</p>}
           {n.status === "void" && <p className="mt-2 text-[13px] text-muted">Voided{n.void_reason ? `: ${n.void_reason}` : ""}. Its goods came back into stock.</p>}
         </Card>
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {n.can.void && <VoidDeliveryNote id={n.id} warnings={n.edit_warnings} />}
-          {n.journal_entry_id && <Link href={`/journal/${encodeURIComponent(n.journal_entry_id)}`} className="btn justify-center">See its journal entry</Link>}
-        </aside>
-      </div>
-      <RecordHistory kind="delivery_note" id={id} />
-    </>
+        {n.journal_entry_id && <Link href={`/journal/${encodeURIComponent(n.journal_entry_id)}`} className="btn self-start print:hidden">See its journal entry</Link>}
+      </DocumentColumns>
+
+      <ActionDialog name="void" title="Void this delivery note">
+        {n.can.void ? (
+          <ReasonForm name="void" id={n.id} verb="void" warnings={n.edit_warnings} reasonRequired={false} button="Void the note" busy="Voiding…"
+            intro="Voiding brings its goods back into stock at the cost they left with and reverses its entry. Not possible once its goods are invoiced." />
+        ) : <p className="text-sm text-muted">This delivery note cannot be voided as it is.</p>}
+      </ActionDialog>
+      <BarSpace />
+    </PageActions>
   );
 }
