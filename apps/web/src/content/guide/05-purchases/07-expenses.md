@@ -38,8 +38,10 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 6. Set the **Payment date**. It cannot be in the future.
 7. Check the **Currency** and whether **Amounts are** **Exclusive of tax**, **Inclusive of tax** or **Out of scope of
    tax**.
-8. Under **Category details**, add a line for each thing bought: the **Category** (the account), a **Description**,
-   the **Amount** and the **Tax**.
+8. Under **Category details**, add a line for each cost: the **Category** (the account), a **Description**, the
+   **Amount** and the **Tax**. Under **Item details**, add the products bought: the **Product/service**, the **Qty**, the
+   **Unit**, the **Rate** and the **Tax**. A stock product also needs **Goods arrive in** (the warehouse), and a product
+   tracked by batch its **Batch** and expiry date.
 9. Add **Notes**, tick any **Tags**, and attach a photo of the receipt under **Attachments**.
 10. Click **Save and post**. The expense is posted and its page opens. Or click **Save draft** to keep it without
     posting: see [Save a draft and post it later](#save-a-draft-and-post-it-later).
@@ -58,8 +60,9 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 | **Tax** | The VAT on the line, if the receipt shows VAT. |
 | **Attachments** | PDF, PNG, JPEG or WebP, up to 10 MB each. |
 
-An expense has **Category details** only. To buy stock products, use a bill or a purchase order, so the goods come
-into a warehouse.
+An expense has **Category details** and **Item details**, like a bill. A stock product bought on an expense comes into
+the warehouse at the price paid, as on a bill. Editing the expense moves the stock to the new quantity, and voiding it
+takes the goods out again. A bundle is sold, not bought: buy its parts instead.
 
 > [!TIP]
 > Petty cash works the same way: record each voucher as an expense paid from the petty cash account, with the voucher
@@ -94,6 +97,7 @@ A draft posts nothing. An expense posts when you click **Save and post**, or **P
 | Account | Debit | Credit |
 | --- | --- | --- |
 | The line's expense or asset account | Amount before VAT | |
+| Inventory, for a stock product's line | Amount before VAT | |
 | VAT receivable (input VAT) | VAT | |
 | The **Paid from** account | | Total paid |
 

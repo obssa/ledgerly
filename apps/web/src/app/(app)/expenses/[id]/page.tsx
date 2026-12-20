@@ -104,7 +104,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
                 {(expense.lines ?? []).map((l) => (
                   <tr key={l.line_no}>
                     <td>{l.description}<LineTracking dimensions={dims} line={l} doc={expense} /></td>
-                    <td className="num text-right">{l.quantity}</td>
+                    <td className="num text-right">{l.quantity}{l.unit_name ? ` ${l.unit_name}` : ""}</td>
                     <td className="num text-right">{formatAmount(l.unit_price)}</td>
                     <td className="num text-right">{formatAmount(l.line_tax)}</td>
                     <td className="num text-right font-semibold">{formatAmount(l.line_subtotal)}</td>

@@ -199,6 +199,12 @@ final class ExpenseController extends Controller
                 ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $base)))],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
+            // Step 10: item details, as on a bill. A stock item's line goes to inventory and brings the goods in (DocumentStock).
+            'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
+            'lines.*.unit_id' => ['nullable', 'uuid', Rule::exists('item_units', 'id')->where('is_active', true)],   // 072
+            'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 074: the batch coming in
+            'lines.*.batch_expires_on' => ['nullable', 'date_format:Y-m-d'],
+            'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // where stock lines arrive
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
         ], ['lines.*.account_id.exists' => "Choose an expense account, or a fixed asset or prepayment account, kept in {$base}."]);
         $data['intent'] ??= $draft ? 'draft' : 'post';
