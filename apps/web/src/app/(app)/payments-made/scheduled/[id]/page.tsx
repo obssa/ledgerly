@@ -74,7 +74,7 @@ export default async function ScheduledPaymentPage({ params, searchParams }: Pag
             </dd></div>
             <div><dt className="text-muted">Pay on</dt><dd className="num font-semibold"><Dt v={plan.pay_on} /></dd></div>
             <div><dt className="text-muted">From</dt><dd>{plan.account.code} {plan.account.name}</dd></div>
-            <div><dt className="text-muted">Method</dt><dd>{METHOD_LABEL[plan.method] ?? plan.method}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{METHOD_LABEL[plan.method] ?? plan.method}</dd></div>
             {plan.reference && <div><dt className="text-muted">Reference</dt><dd className="num">{plan.reference}</dd></div>}
             {plan.note && <div><dt className="text-muted">Note</dt><dd>{plan.note}</dd></div>}
             <div><dt className="text-muted">Scheduled by</dt><dd>{plan.created_by ?? "—"}</dd></div>

@@ -97,7 +97,7 @@ export async function quoteStep(_: FormState | undefined, form: FormData): Promi
 export async function emailQuote(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    const { sent_to } = await ledgerly.emailQuote(kindOf(form), text(form, "id") ?? "", text(form, "note") ?? undefined, ctx);
+    const { sent_to } = await ledgerly.emailQuote(kindOf(form), text(form, "id") ?? "", { note: text(form, "note") ?? undefined, to: text(form, "to") ?? undefined }, ctx);
     refresh();
     return { notice: `Sent to ${sent_to}.` };
   } catch (error) {

@@ -39,7 +39,7 @@ export default async function ScheduledPaymentsPage({ searchParams }: PageProps<
           <table className="tbl">
             <thead>
               <tr>
-                <th scope="col">Pay on</th><th scope="col">Supplier</th><th scope="col">From</th><th scope="col">Method</th><th scope="col">Bills</th>
+                <th scope="col">Pay on</th><th scope="col">Supplier</th><th scope="col">From</th><th scope="col">Payment method</th><th scope="col">Bills</th>
                 <th scope="col">Status</th><th scope="col" className="!text-right">Amount</th>
               </tr>
             </thead>

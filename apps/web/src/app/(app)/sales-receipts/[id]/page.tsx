@@ -66,7 +66,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={receipt.issue_date} /></dd></div>
             <div><dt className="text-muted">Slip</dt><dd className="num">{receipt.reference ?? "—"}</dd></div>
             <div><dt className="text-muted">Received into</dt><dd>{receipt.paid_from ? `${receipt.paid_from.code} ${receipt.paid_from.name}` : "—"}</dd></div>
-            <div><dt className="text-muted">Paid by</dt><dd>{METHOD[receipt.payment_method] ?? receipt.payment_method}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{METHOD[receipt.payment_method] ?? receipt.payment_method}</dd></div>
             {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {receipt.currency} = {receipt.fx_rate} {books.baseCurrency}</dd></div>}
           </dl>
           <div className="mt-5 overflow-x-auto">

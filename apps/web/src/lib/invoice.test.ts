@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exemptRateFor, invoiceBody, invoiceRecipients, parseLines } from "./invoice";
+import { exemptRateFor, invoiceBody, invoiceRecipients, parseLines, savedEmailIfOther, splitEmails } from "./invoice";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -134,5 +134,23 @@ describe("invoiceRecipients", () => {
   it("falls back to the customer's email, and is empty without either", () => {
     expect(invoiceRecipients(" ", "info@sheba.et")).toEqual(["info@sheba.et"]);
     expect(invoiceRecipients(null, null)).toEqual([]);
+  });
+});
+
+describe("savedEmailIfOther", () => {
+  it("is nothing when the email goes to the one address saved on the customer, whatever the letter case", () => {
+    expect(savedEmailIfOther("info@sheba.et", "info@sheba.et")).toBeNull();
+    expect(savedEmailIfOther(" INFO@Sheba.et ", "info@sheba.et")).toBeNull();
+  });
+  it("names the saved address when the email goes somewhere else, or to more people", () => {
+    expect(savedEmailIfOther("accounts@sheba.et", "info@sheba.et")).toBe("info@sheba.et");
+    expect(savedEmailIfOther("info@sheba.et, ceo@sheba.et", "info@sheba.et")).toBe("info@sheba.et");
+  });
+  it("says nothing when no address is typed or none is saved", () => {
+    expect(savedEmailIfOther("", "info@sheba.et")).toBeNull();
+    expect(savedEmailIfOther("accounts@sheba.et", null)).toBeNull();
+  });
+  it("splits a To box on commas and semicolons", () => {
+    expect(splitEmails(" a@x.et; b@x.et ,, c@x.et ")).toEqual(["a@x.et", "b@x.et", "c@x.et"]);
   });
 });

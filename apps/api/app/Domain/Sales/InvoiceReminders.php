@@ -47,24 +47,28 @@ final class InvoiceReminders
         if ($invoice->type !== 'invoice' || ! in_array($invoice->status, ['posted', 'part_paid'], true) || bccomp((string) $invoice->amount_due, '0', 2) <= 0) {
             throw ValidationException::withMessages(['invoice' => ['Only a posted invoice with something still owed gets a reminder.']]);
         }
-        $email = trim((string) DB::table('contacts')->where(['id' => $invoice->contact_id, 'company_id' => $company->getKey()])->value('email'));
-        $customer = (string) DB::table('contacts')->where(['id' => $invoice->contact_id, 'company_id' => $company->getKey()])->value('name');
-        if ($email === '') {
+        $contact = DB::table('contacts')->where(['id' => $invoice->contact_id, 'company_id' => $company->getKey()])->first(['name', 'email']);
+        $customer = (string) ($contact->name ?? '');
+        // Where the invoice itself goes (its own Customer email, else the customer's): a reminder follows the invoice.
+        $who = DocumentRecipients::for($invoice, $contact->email ?? null);
+        $email = $who->sentTo();
+        if ($who->to === []) {
             throw ValidationException::withMessages(['invoice' => ['The customer has no email address: add one to send a reminder.']]);
         }
         if ($kind === 'manual' && DB::table('invoice_reminders')->where('document_id', $invoice->getKey())->where('sent_at', '>', now()->subHours(self::MANUAL_GAP_HOURS))->exists()) {
             throw ValidationException::withMessages(['invoice' => ['A reminder for this invoice went out in the last 24 hours.']]);
         }
 
-        DB::transaction(function () use ($company, $invoice, $kind, $step, $userId, $email, $customer) {
+        DB::transaction(function () use ($company, $invoice, $kind, $step, $userId, $email, $customer, $who) {
             DB::table('invoice_reminders')->insert([
                 'company_id' => $company->getKey(), 'document_id' => $invoice->getKey(), 'kind' => $kind, 'step' => $step,
-                'sent_to' => $email, 'sent_by' => $kind === 'manual' ? $userId : null,
+                // The record holds 190 characters (048); a longer list of addresses is kept in full by the audit entry below.
+                'sent_to' => mb_strlen($email) > 190 ? mb_substr($email, 0, 187) . '...' : $email, 'sent_by' => $kind === 'manual' ? $userId : null,
             ]);
             $this->audit->record($company->getKey(), 'invoice_reminder_sent', 'invoice', $invoice->getKey(), null,
                 ['kind' => $kind, 'step' => $step, 'sent_to' => $email, 'amount_due' => (string) $invoice->amount_due], userId: $userId);
 
-            Notification::route('mail', [$email => $customer])->notify(new InvoiceReminder(
+            Notification::route('mail', array_fill_keys($who->to, $customer))->notify(new InvoiceReminder(
                 company: (string) ($company->trading_name ?: $company->legal_name),
                 replyTo: $company->email ? (string) $company->email : null,
                 customer: $customer,

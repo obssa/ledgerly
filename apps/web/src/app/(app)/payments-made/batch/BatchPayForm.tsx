@@ -65,7 +65,7 @@ export function BatchPayForm({ bills, accounts, above, currency, advice = {}, no
         </div>
         <div><label className="field-label" htmlFor="payment_date">Date</label><DateInput className="field num" id="payment_date" name="payment_date" max={today} defaultValue={today} required /></div>
         <div>
-          <label className="field-label" htmlFor="method">Method</label>
+          <label className="field-label" htmlFor="method">Payment method</label>
           <select className="field" id="method" name="method" defaultValue="bank_transfer" required>
             {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>

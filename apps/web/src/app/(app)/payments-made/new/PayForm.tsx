@@ -233,7 +233,7 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required />
           </div>
           <div>
-            <label className="field-label" htmlFor="method">Method</label>
+            <label className="field-label" htmlFor="method">Payment method</label>
             <select className="field" id="method" name="method" value={method} required onChange={(e) => setMethod(e.target.value)}>
               {Object.entries(METHODS).filter(([k]) => !noBank || k !== "cheque").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>

@@ -219,17 +219,17 @@ final class InvoiceController extends Controller
     {
         $this->authorizeCompany('invoices.create');
         abort_unless(in_array($invoice->type, ['invoice', 'credit_note'], true), 404);
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        // "to": an address typed when sending, for this email only (a posted invoice itself stays as it is).
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500'], 'to' => ['nullable', 'string', 'max:500', \App\Http\Requests\Concerns\DocumentFieldRules::emails()]]);
         if (! in_array($invoice->status, ['posted', 'part_paid', 'paid'], true)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => ['Only a posted document is sent: post it first.']]);
         }
         $company = $this->current->get();
         $contact = DB::table('contacts')->where(['company_id' => $company->getKey(), 'id' => $invoice->contact_id])->first(['name', 'email']);
-        // 112: the invoice's own To (else the customer's address), with its Cc and Bcc.
-        $split = [\App\Http\Requests\Concerns\DocumentFieldRules::class, 'split'];
-        $recipients = $split($invoice->email_to) ?: $split($contact->email ?? '');
-        $to = $recipients[0] ?? '';
-        if ($to === '') {
+        // 112: the address typed when sending, else the invoice's own To, else the customer's; with its Cc and Bcc.
+        $who = \App\Domain\Sales\DocumentRecipients::for($invoice, $contact->email ?? null, $data['to'] ?? null);
+        $recipients = $who->to;
+        if ($recipients === []) {
             throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => ['The customer has no email address: add one to send the invoice.']]);
         }
         $key = 'invoice-email:' . $invoice->getKey();
@@ -250,12 +250,12 @@ final class InvoiceController extends Controller
             subtotal: $money($invoice->subtotal), tax: $money($invoice->tax_total), total: $money($invoice->total), amountDue: $money($invoice->amount_due),
             clearance: $clearance ? (string) $clearance : null, note: $data['note'] ?? null,
             pdf: app(\App\Domain\Sales\InvoicePdf::class)->render($company, $invoice),   // the invoice itself, attached
-            cc: $split($invoice->email_cc), bcc: $split($invoice->email_bcc),
+            cc: $who->cc, bcc: $who->bcc,
         ));
         app(\App\Domain\Audit\AuditLogger::class)->record($company->getKey(), 'invoice_emailed', $invoice->type, $invoice->getKey(), null,
-            ['sent_to' => implode(', ', $recipients), 'cc' => $invoice->email_cc, 'bcc' => $invoice->email_bcc, 'number' => $invoice->number], userId: $request->user()->getKey());
+            [...$who->forAudit(), 'number' => $invoice->number], userId: $request->user()->getKey());
 
-        return response()->json(['sent_to' => implode(', ', $recipients)]);
+        return response()->json(['sent_to' => $who->sentTo()]);
     }
 
     /** Module 2: a posted invoice or credit note as a PDF file, as printed (InvoicePdf). */

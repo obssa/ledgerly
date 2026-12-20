@@ -22,7 +22,7 @@ money went into. If you are not ready to post it yet, save it as a draft and pos
 2. In **Customer**, choose the customer.
 3. In **Till slip or transaction number**, enter the card or wallet transaction number if you have one (optional).
 4. In **Received into**, choose the account the money went into, for example the cash box or the bank account.
-5. In **Paid by the customer**, choose how they paid: **Cash**, **Card**, **Bank transfer**, **Mobile money (telebirr,
+5. In **Payment method**, choose how they paid: **Cash**, **Card**, **Bank transfer**, **Mobile money (telebirr,
    M-PESA …)**, **Cheque** or **Other**.
 6. Check the **Sales receipt no.** and the **Sale date**.
 7. Add the lines: **Product/service**, **Qty**, **Unit price** and **Tax** on each. Click **+ Add line** for more.
@@ -74,7 +74,7 @@ you will see a sale to Tomoca Café Bole of five bags of roasted Yirgacheffe cof
 
 ![The cash sale list with the account each sale went into](shot:sales-cash-sales-list)
 
-Click a number to open the cash sale. It shows the customer, **Date**, **Slip**, **Received into** and **Paid by**,
+Click a number to open the cash sale. It shows the customer, **Date**, **Slip**, **Received into** and **Payment method**,
 the lines, the **Total received**, and its **Transaction journal**. A posted one offers **Edit** and **Fix a mistake**
 (see [Correct a cash sale](#correct-a-cash-sale)). A draft offers **Edit draft**, **Post cash sale** and **Void this
 cash sale** instead, and has no journal yet.

@@ -160,7 +160,7 @@ const FIELDS: Record<string, string> = {
   salesperson_id: "Salesperson",
   // An expense edited in place: the account it was paid from (code and name) and how it was paid.
   paid_from: "Paid from",
-  payment_method: "Paid by",
+  payment_method: "Payment method",
   total: "Total",
 };
 
@@ -168,7 +168,7 @@ const FIELDS: Record<string, string> = {
 const PAYMENT_FIELDS: Record<string, string> = {
   payment_date: "Date",
   account: "Account",
-  method: "Method",
+  method: "Payment method",
   reference: "Reference",
   cheque_number: "Cheque number",
   amount: "Amount",
