@@ -56,6 +56,8 @@ final class SaveInvoiceRequest extends FormRequest
             // The version the client read; a save is refused (409) if someone else saved in between.
             'lock_version' => ['nullable', 'integer', 'min:1'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            // The customer's PO number: their own reference for what they ordered, printed on the document.
+            'reference' => ['nullable', 'string', 'max:60'],
             'lines' => ['required', 'array', 'min:1', 'max:500'],
             'lines.*.description' => ['required', 'string', 'max:500'],
             'lines.*.quantity' => ['required', 'decimal:0,2', 'not_in:0'],

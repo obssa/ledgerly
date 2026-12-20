@@ -44,8 +44,10 @@ Go to **Sales › Quotes**. Each quote shows its **Date**, **No.**, **Customer**
    of tax**, or **Out of scope of tax**.
 5. Add the lines: in each, choose a **Product/service** (or type a **Description**), then the **Qty**, **Unit price**
    and **Tax**. Click **+ Add line** for more. For a customer exempt from VAT, new lines start on **VAT exempt**.
-6. Add a **Message on quote** if you want, for example how long prices hold.
-7. Click **Save draft** to keep it as a draft, or **Save and mark as sent** if you are giving it to the customer now.
+6. If the customer gave you their own order or request number, type it in **Customer's PO number**. It is printed on
+   the quote and goes with it to the sales order and the invoice.
+7. Add a **Message on quote** if you want, for example how long prices hold.
+8. Click **Save draft** to keep it as a draft, or **Save and mark as sent** if you are giving it to the customer now.
 
 ![A new quote with the customer, dates and one line filled in](shot:sales-quote-new)
 
@@ -92,7 +94,9 @@ The message has a link where the customer can see the quote and accept or declin
 ### By hand
 
 If you printed the quote or handed it over another way, click **More**, then **Mark as sent**, and confirm in the pop-up.
-To print it, click **Print**, then **Print**.
+To print it, click **Print**, then **Print**: the quote opens as a PDF in a new tab, with a place for the customer to sign
+it as **Accepted by**. **Download PDF** saves the file. The email carries the same PDF. See
+[What every printed document shows](guide:settings/sales-settings#what-every-printed-document-shows).
 
 ## Record the customer's answer
 

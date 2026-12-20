@@ -13,11 +13,13 @@ import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/doc
 import { PageActionButton, PageActions } from "@/components/document/PageActions";
 import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { quoteStep } from "./actions";
+import { pdfHref } from "@/lib/documentPdf";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getAttachments, getInvoiceOptions, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getCompanySettings, getInvoiceOptions, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
+import { parse, toString } from "@/lib/decimal";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { QuoteConvert, QuoteDeliver, QuoteEmail, QuoteStepForm } from "./QuoteActions";
 
@@ -125,7 +127,7 @@ export async function EditQuote({ kind, id }: { kind: QuoteKind; id: string }) {
 }
 
 export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: string; saved?: boolean }) {
-  const [doc, history, files] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id)]);
+  const [doc, history, files, company] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id), getCompanySettings()]);
   if (!doc) notFound();
   const w = WORDS[kind];
   const s = statusOf(kind, doc.status);
@@ -155,7 +157,10 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
     menu("Send",
       doc.can.email && { kind: "action", label: "Email", name: "email" },
       canWhatsApp && { kind: "action", label: "WhatsApp", name: "whatsapp" }),
-    menu("Print", { kind: "print", label: "Print", title: `${w.one} ${doc.number ?? ""}`.trim() }),
+    // Print opens the PDF (the same layout as an invoice, with a place to sign); a draft prints marked DRAFT.
+    menu("Print",
+      { kind: "link", label: "Print", href: pdfHref(base, true), newTab: true },
+      { kind: "link", label: "Download PDF", href: pdfHref(base, false), download: true }),
     menu("More",
       doc.can.send && first !== "send" && { kind: "action", label: "Mark as sent", name: "send" },
       doc.can.accept && first !== "accept" && { kind: "action", label: accept, name: "accept" },
@@ -205,7 +210,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
               </>} />
           } />
       }>
-        <QuoteBody doc={doc} />
+        <QuoteBody doc={doc} terms={company.invoice_template?.[quote ? "terms_quote" : "terms_sales_order"]} />
       </DocumentColumns>
 
       {doc.can.email && <ActionDialog name="email" title={`Email the ${quote ? "quote" : "sales order"}`}><QuoteEmail doc={doc} /></ActionDialog>}
@@ -301,8 +306,14 @@ function Linked({ doc }: { doc: QuoteDetail }) {
   );
 }
 
-function QuoteBody({ doc }: { doc: QuoteDetail }) {
+/**
+ * The quote or order as it prints: Bill to and Ship to, its dates and the customer's PO number, the lines, the totals
+ * with the discount before tax, the notes and the terms for its kind (the company's template).
+ */
+function QuoteBody({ doc, terms }: { doc: QuoteDetail; terms?: string | null }) {
   const w = WORDS[doc.type];
+  const discounted = Number(doc.discount_total ?? 0) > 0;
+  const shipTo = doc.shipping_address || doc.ship_via || doc.tracking_number;
   // 067: a sales order shows, line by line, what its invoices delivered and what is left (its back-order).
   const delivery = doc.type === "sales_order" && doc.status !== "draft" ? doc.delivery : null;
   const notes = (doc.delivery_notes ?? []).length > 0;   // 071: what left on delivery notes, line by line
@@ -310,17 +321,27 @@ function QuoteBody({ doc }: { doc: QuoteDetail }) {
   return (
     <Card className="min-w-0" label={w.one}>
       <div className="flex flex-wrap justify-between gap-4 text-sm">
-        <div>
-          <div className="text-[13px] text-muted">Customer</div>
-          <Link href={`/customers/${encodeURIComponent(doc.contact.id)}`} className="font-bold hover:underline">{doc.contact.name}</Link>
-          {doc.contact.tax_id && <div className="num text-[13px] text-muted">TIN {doc.contact.tax_id}</div>}
+        <div className="flex flex-wrap gap-x-10 gap-y-3">
+          <div>
+            <div className="text-[13px] text-muted">Bill to</div>
+            <Link href={`/customers/${encodeURIComponent(doc.contact.id)}`} className="font-bold hover:underline">{doc.contact.name}</Link>
+            {doc.contact.tax_id && <div className="num text-[13px] text-muted">TIN {doc.contact.tax_id}</div>}
+            {doc.billing_address && <div className="whitespace-pre-line">{doc.billing_address}</div>}
+          </div>
+          {shipTo && (
+            <div>
+              <div className="text-[13px] text-muted">Ship to</div>
+              <div className="whitespace-pre-line">{doc.shipping_address || doc.billing_address}</div>
+            </div>
+          )}
         </div>
         <div className="text-right">
+          {doc.reference && <div><span className="text-muted">Customer&apos;s PO no.</span> <span className="num">{doc.reference}</span></div>}
           <div><span className="text-muted">{w.one} date</span> <span className="num"><Dt v={doc.issue_date} /></span></div>
           <div><span className="text-muted">{w.until}</span> <span className="num"><Dt v={doc.due_date} /></span></div>
           {doc.salesperson && <div><span className="text-muted">Salesperson</span> {doc.salesperson.name}</div>}
           {/* 112: who it is emailed to, its addresses and how it ships, as typed on the form. */}
-          <DocumentFields doc={doc} />
+          <DocumentFields doc={doc} addresses={false} />
           {doc.warehouse && <div><span className="text-muted">Goods leave from</span> {doc.warehouse.name}{doc.warehouse.is_active ? "" : " (archived)"}</div>}
           {Number(doc.fx_rate) !== 1 && <div className="text-muted">Exchange rate <span className="num">{doc.fx_rate}</span></div>}
         </div>
@@ -351,11 +372,18 @@ function QuoteBody({ doc }: { doc: QuoteDetail }) {
         </table>
       </div>
       <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-        <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>
+        {discounted ? (
+          <>
+            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(toString(parse(doc.subtotal) + parse(doc.discount_total ?? "0")))}</dd></div>
+            <div className="flex justify-between py-1"><dt>Discount{doc.discount_type === "percent" && doc.discount_value ? ` (${Number(doc.discount_value)}%)` : ""}</dt><dd className="num">−{formatAmount(doc.discount_total ?? "0")}</dd></div>
+            <div className="flex justify-between py-1"><dt>Taxable subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>
+          </>
+        ) : <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>}
         <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(doc.tax_total)}</dd></div>
         <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(doc.total, doc.currency)}</dd></div>
       </dl>
       {doc.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{doc.notes}</p>}
+      {terms && <div className="mt-4 text-[13px]"><strong>Terms and conditions</strong><p className="whitespace-pre-line text-muted">{terms}</p></div>}
       {delivery && left && doc.status === "converted" && (
         <p className="mt-4 text-[13px] text-muted">Closed before everything was delivered: what is left is no longer owed to the customer.</p>
       )}

@@ -258,14 +258,14 @@ final class InvoiceController extends Controller
         return response()->json(['sent_to' => $who->sentTo()]);
     }
 
-    /** Module 2: a posted invoice or credit note as a PDF file, as printed (InvoicePdf). */
+    /**
+     * Module 2: an invoice or credit note as a PDF file, as printed (InvoicePdf). Print opens it, whatever the state: a
+     * draft or one awaiting approval is marked DRAFT across the page, a void one VOID, so neither reads as live.
+     */
     public function pdf(Document $invoice, \App\Domain\Sales\InvoicePdf $pdf): \Illuminate\Http\Response
     {
         $this->authorizeCompany('invoices.view');
-        if (! in_array($invoice->status, ['posted', 'part_paid', 'paid'], true)) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['invoice' => ['Only a posted document has a PDF: post it first.']]);
-        }
-        $name = preg_replace('/[^A-Za-z0-9._-]+/', '-', (string) $invoice->number) . '.pdf';
+        $name = \App\Domain\Documents\DocumentPdf::fileName($invoice);
 
         return response($pdf->render($this->current->get(), $invoice), 200, [
             'Content-Type' => 'application/pdf',

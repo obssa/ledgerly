@@ -329,8 +329,8 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
   const { editable } = save;
   return (
     <SettingsForm id="settings-sales" settings={settings} save={save} submit="Save sales settings">
-      <h3 className="mb-1 text-[15px] font-bold">Invoices on paper and as PDF files</h3>
-      <p className="mb-3 text-[13px] text-muted">An accent colour for the headings, how customers pay you (printed on invoices), and a line at the foot of the page.</p>
+      <h3 className="mb-1 text-[15px] font-bold">Documents on paper and as PDF files</h3>
+      <p className="mb-3 text-[13px] text-muted">For invoices, credit notes, quotes and sales orders: an accent colour for the headings, how customers pay you (printed on invoices), the terms and conditions for each kind, and a line at the foot of the page.</p>
       <fieldset disabled={!editable} className={GRID}>
         <legend className="sr-only">Invoice template</legend>
         <input type="hidden" name={TEMPLATE_SHOWN} value="1" />
@@ -343,6 +343,15 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
           <label className="field-label" htmlFor="template-footer">Footer line</label>
           <input className="field" id="template-footer" name="invoice_template.footer" maxLength={300} defaultValue={settings.invoice_template?.footer ?? ""} placeholder="Thank you for your business" />
         </div>
+        {([["terms_invoice", "Terms and conditions on invoices", "Goods remain our property until paid in full."],
+          ["terms_quote", "Terms and conditions on quotes", "Prices valid for 30 days. Delivery within 7 days of your order."],
+          ["terms_sales_order", "Terms and conditions on sales orders", "Delivery to your premises within 7 days."]] as const).map(([key, label, example]) => (
+          <div key={key} className="sm:col-span-2">
+            <label className="field-label" htmlFor={`template-${key}`}>{label}</label>
+            <textarea className="field min-h-[72px]" id={`template-${key}`} name={`invoice_template.${key}`} maxLength={2000}
+              defaultValue={settings.invoice_template?.[key] ?? ""} placeholder={example} />
+          </div>
+        ))}
       </fieldset>
 
       {/* 153: stock-moving delivery notes, for orders delivered in parts; off unless switched on. Printing one never needs this. */}

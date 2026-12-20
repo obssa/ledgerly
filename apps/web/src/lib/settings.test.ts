@@ -81,7 +81,8 @@ describe("invoice template", () => {
   it("is sent only when its fields were on the form, a colour only as #RRGGBB", () => {
     expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("invoice_template");
     expect(settingsBody(form([["version", "v1"], [TEMPLATE_SHOWN, "1"], ["invoice_template.accent", "#0C7C59"], ["invoice_template.payment_details", " CBE 1000 "],
-      ["invoice_template.footer", ""]])).invoice_template).toEqual({ accent: "#0C7C59", payment_details: "CBE 1000", footer: null });
+      ["invoice_template.footer", ""], ["invoice_template.terms_quote", " Valid for 30 days. "]])).invoice_template)
+      .toEqual({ accent: "#0C7C59", payment_details: "CBE 1000", footer: null, terms_invoice: null, terms_quote: "Valid for 30 days.", terms_sales_order: null });
     expect((settingsBody(form([["version", "v1"], [TEMPLATE_SHOWN, "1"], ["invoice_template.accent", "red"]])).invoice_template as { accent: unknown }).accent).toBeNull();
   });
 });

@@ -1,10 +1,10 @@
 ---
 title: Sales settings
-summary: How your invoices look, how customers pay you, delivery notes for orders delivered in parts, automatic payment reminders, interest on late payment and payment terms.
+summary: How your invoices, quotes and sales orders look, their terms and conditions, how customers pay you, delivery notes for orders delivered in parts, automatic payment reminders, interest on late payment and payment terms.
 ---
 
-**Settings › Sales** decides what customers see on an invoice and what happens when they pay late: the invoice's accent
-colour, the payment details printed on it, a footer line, whether sales orders are delivered in parts with delivery
+**Settings › Sales** decides what customers see on an invoice, quote or sales order and what happens when they pay late:
+the accent colour, the payment details printed on invoices, the terms and conditions for each kind of document, a footer line, whether sales orders are delivered in parts with delivery
 notes, automatic reminders and interest on late payment. It also holds the **Terms** list (Net 30, Due end of month),
 which sets the due dates of both invoices and bills.
 
@@ -16,17 +16,19 @@ which sets the due dates of both invoices and bills.
 
 ![The Sales settings page with the invoice template, payment reminders and interest on late payment](shot:settings-sales)
 
-## Set up your invoices
+## Set up your documents
 
-Under **Invoices on paper and as PDF files**:
+Invoices, credit notes, quotes and sales orders all print in the same layout. Under **Documents on paper and as PDF files**:
 
 1. **Accent colour**: click the colour box and choose the colour of the headings on your invoices, for example your
    brand's colour.
 2. **How to pay (bank, account, reference)**: type how customers should pay you. Under the box, **Use an account of
    yours** lists your bank and mobile money accounts that have their details; click one to fill the box with its bank,
    branch, account number and your company's name. You can edit the text afterwards.
-3. **Footer line**: a line at the foot of every invoice, for example "Thank you for your business".
-4. Click **Save sales settings**.
+3. **Footer line**: a line at the foot of every document, for example "Thank you for your business".
+4. **Terms and conditions on invoices**, **on quotes** and **on sales orders**: the terms printed under the totals of
+   each kind, for example "Prices valid for 30 days" on quotes. Leave a box empty to print none.
+5. Click **Save sales settings**.
 
 For example, choosing a Commercial Bank of Ethiopia account fills the box with something like: "Commercial Bank of
 Ethiopia, Bole branch, account 1000123456789, Abyssinia Coffee Export. Quote the invoice number."
@@ -36,8 +38,24 @@ Ethiopia, Bole branch, account 1000123456789, Abyssinia Coffee Export. Quote the
 > [your bank statement](guide:banking/bank-statements) much quicker.
 
 Your [logo](guide:settings/company-profile#add-or-change-the-logo) and company details come from **Settings ›
-Company**. A VAT-registered company's invoices print as **Tax invoice** with its VAT registration number, whether you
-download the PDF or print the invoice from its page.
+Company**. A VAT-registered company's invoices print as **Tax invoice** with its VAT registration number.
+
+## What every printed document shows
+
+**Print** on an invoice, credit note, quote or sales order opens its PDF in a new tab, so what you print is exactly the
+file the customer gets by email. The page shows, in order:
+
+- your logo and company details, then the title, number, dates, the **Customer's PO no.** and the currency;
+- **Bill to** and **Ship to**;
+- the lines with their item code, quantity, unit, unit price, discount, tax and amount (a column nothing fills is left
+  out);
+- the subtotal, the discount, the tax for each rate, the total, the total in your own currency when the document is in
+  another, any deposit, the balance due on an invoice, and the total in words;
+- your notes, the terms and conditions, and on an invoice how to pay;
+- on a quote a place for the customer to sign it as **Accepted by**, on a sales order **Authorised by**;
+- **Page 1 of 2** at the foot of each page.
+
+A draft prints with **DRAFT** across the page, and a void or cancelled one with **VOID**, so a copy never reads as live.
 
 ## Delivery notes
 

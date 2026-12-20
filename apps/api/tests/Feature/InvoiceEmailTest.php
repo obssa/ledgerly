@@ -65,7 +65,7 @@ final class InvoiceEmailTest extends TestCase
         $h = ['X-Company-Id' => $c['company']];
         $this->owner()->table('contacts')->where('id', $c['contact'])->update(['name' => '<img src="http://evil.example/x.png"> Kaldi & Sons']);
 
-        $this->get("/api/v1/invoices/{$c['draft']}/pdf", [...$h, 'Accept' => 'application/json'])->assertUnprocessable();   // a draft has none
+        $this->get("/api/v1/invoices/{$c['draft']}/pdf", $h)->assertOk();   // a draft prints too, marked DRAFT (DocumentPdfTest)
         $file = $this->get("/api/v1/invoices/{$c['invoice']}/pdf", $h)->assertOk();
         $this->assertSame('application/pdf', $file->headers->get('Content-Type'));
         $this->assertStringContainsString('attachment; filename=', (string) $file->headers->get('Content-Disposition'));
