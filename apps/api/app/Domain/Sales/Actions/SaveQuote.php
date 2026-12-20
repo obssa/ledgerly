@@ -69,7 +69,8 @@ final class SaveQuote
             $calc['header']['number'] = $document !== null && $document->status !== 'draft'
                 ? $document->number
                 : $this->drafts->draftNumber($data, $document, $type);
-            unset($calc['header']['paid_from_account_id'], $calc['header']['payment_method'], $calc['header']['reference']);
+            // The customer's PO number (reference) stays on a quote or an order: it prints and carries to the invoice (step 6).
+            unset($calc['header']['paid_from_account_id'], $calc['header']['payment_method']);
 
             $revised = $document !== null && $document->status !== 'draft';
             if ($revised) {
