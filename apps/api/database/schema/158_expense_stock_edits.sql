@@ -1,14 +1,15 @@
 -- Evenbooks core schema, part 158: an expense's edit takes back the goods it bought, marked, as a bill's does.
 --
 -- An expense now buys stock items as a bill does (feature step 10): a line with a stock item goes to inventory and brings
--- the goods in. 143 marks an edit's taking-back of a bill's goods bought (stock_moves.undoes_id), so the goods leave at
--- the cost they came in with and the stock's value follows the edit exactly. An expense's goods could not be marked, so
--- its edit took them out at the day's average instead and the value drifted.
+-- the goods in. When a posted bill is edited, 143 marks the move that takes its goods back (stock_moves.undoes_id), so
+-- the stock card lists the edited bill once instead of a purchase, a "return" and a purchase. An expense's goods could
+-- not be marked, so an edited expense still showed as a return of goods to the supplier.
 --
 -- This part changes one condition of stock_moves_undo_valid (copied whole from 155): a move that takes back goods bought
 -- may name a purchase of a posted expense as well as of a posted bill. Every other rule holds: the same company,
 -- document, item, warehouse, batch and date, the exact opposite quantity, a move that is not itself a taking-back, taken
--- back once, and only while the document is posted. Nothing else is loosened; no table, column, policy or grant changes.
+-- back once, and only while the document is posted. As in 143, nothing changes a quantity, a cost or a value; no table,
+-- column, policy or grant changes, and the stock moves stay append-only.
 
 CREATE OR REPLACE FUNCTION stock_moves_undo_valid() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE

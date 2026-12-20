@@ -48,13 +48,23 @@ final class ExpenseItemLinesTest extends TestCase
         // Edited to 5 bags: the stock follows.
         $edited = $this->putJson("/api/v1/expenses/{$first['id']}", $expense('5', ['lock_version' => $first['lock_version'], 'reason' => 'Five bags on the receipt']), $h)
             ->assertOk()->assertJsonPath('total', '315.00')->json();
-        $this->assertSame('25.00', $stock()->q);
-        $this->assertSame(bcadd($before->v, '300', 2), $stock()->v);
+        // As for a bill: the 4 bags go back out at the day's average (the database values every move out), marked as
+        // the edit's taking-back (158), and the 5 come in at what was paid.
+        $back = $this->owner()->table('stock_moves')->where(['company_id' => $c['company'], 'document_id' => $first['id'], 'kind' => 'purchase_return'])
+            ->whereNotNull('undoes_id')->selectRaw('quantity::numeric(18,2)::text AS q, abs(amount)::numeric(20,2)::text AS v')->first();
+        $this->assertNotNull($back, 'the edit takes the goods bought back, marked as an edit');
+        $this->assertSame('-4.00', $back->q);
+        $edit = $stock();
+        $this->assertSame('25.00', $edit->q);
+        $this->assertSame(bcadd(bcsub($now->v, $back->v, 2), '300', 2), $edit->v);
 
         // Voided: the goods go out again.
         $this->postJson("/api/v1/expenses/{$edited['id']}/void", ['reason' => 'Returned to the shop'], $h)->assertOk()->assertJsonPath('status', 'void');
+        $out = $this->owner()->table('stock_moves')->where(['company_id' => $c['company'], 'document_id' => $first['id'], 'kind' => 'purchase_return'])
+            ->whereNull('undoes_id')->selectRaw('quantity::numeric(18,2)::text AS q, abs(amount)::numeric(20,2)::text AS v')->first();
+        $this->assertSame('-5.00', $out->q, 'a void is not an edit: its goods go out unmarked');
         $this->assertSame('20.00', $stock()->q);
-        $this->assertSame($before->v, $stock()->v);
+        $this->assertSame(bcsub($edit->v, $out->v, 2), $stock()->v);
     }
 
     public function test_a_bundle_is_not_bought_on_an_expense(): void
