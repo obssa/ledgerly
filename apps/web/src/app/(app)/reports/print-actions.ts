@@ -25,7 +25,8 @@ export async function recordPrint(report: string, params: Record<string, string 
     rows: word(params.rows), codes: params.codes === "hide" ? "hide" : undefined, subs: params.subs === "1" ? "1" : undefined,
     collapse: params.collapse && /^[A-Za-z0-9._,-]{1,400}$/.test(params.collapse) ? params.collapse : undefined,
     ...Object.fromEntries(COMPARE_FIELDS.map((k) => [k, params[k] && /^[A-Za-z0-9_./-]{1,40}$/.test(params[k]!) ? params[k] : undefined])) }).filter(([, v]) => v !== undefined));
-  const dates = POINT_IN_TIME.includes(report)
+  // The trial balance for a period (mode=period) is recorded with its period, not a date.
+  const dates = POINT_IN_TIME.includes(report) && !(report === "trial-balance" && params.mode === "period")
     ? { as_of: isDate(params.as_of) ? params.as_of : undefined }
     : { from: isDate(params.from) ? params.from : undefined, to: isDate(params.to) ? params.to : undefined };
   await ledgerly.recordExport({ report, format: "pdf", ...dates, options, rows: Math.max(0, Math.min(1_000_000, Math.floor(rows))) }, { token, companyId });

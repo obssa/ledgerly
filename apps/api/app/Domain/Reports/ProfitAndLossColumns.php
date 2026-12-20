@@ -41,6 +41,7 @@ final class ProfitAndLossColumns
                     }
                 }
             })
+            ->when(isset($dims['source']), fn ($w) => \App\Domain\Ledger\JournalSources::narrow($w, $dims['source'], 'e'))   // one kind of entry
             ->where('e.source_type', '<>', 'closing')
             ->whereNotExists(fn ($w) => $w->from('journal_entries as c')->whereColumn('c.company_id', 'e.company_id')->whereColumn('c.id', 'e.source_id')
                 ->where('e.source_type', 'reversal')->where('c.source_type', 'closing'));

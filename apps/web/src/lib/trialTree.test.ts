@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrialBalanceRow } from "./api";
-import { collapseParam, parentCodes, pickCollapse, pickShowCodes, pickTbRows, toggleCollapse, trialBalanceTree } from "./trialTree";
+import { PERIOD_GROSS, balanceSide, collapseParam, parentCodes, periodResults, pickCollapse, pickShowCodes, pickTbMode, pickTbRows, toggleCollapse, trialBalanceTree } from "./trialTree";
 
 const row = (o: Partial<TrialBalanceRow> & { account_id: string; code: string }): TrialBalanceRow => ({
   name: o.code, type: "expense", parent_id: null, debit: "0.00", credit: "0.00", has_activity: true, ...o,
@@ -74,5 +74,52 @@ describe("the options", () => {
     expect(collapseParam(toggleCollapse(pickCollapse(""), "6900", ["6900", "6910"]))).toBe("6900");
     expect(collapseParam(toggleCollapse(pickCollapse("6900"), "6900", ["6900", "6910"]))).toBeUndefined();
     expect(collapseParam(toggleCollapse(pickCollapse("all"), "6900", ["6900", "6910"]))).toBe("6910");
+  });
+});
+
+describe("the trial balance for a period", () => {
+  // Printing 6910 under Office costs 6900: 40.00 brought forward, 30.00 bought and 5.00 given back in the period.
+  // Office costs has 5.00 of its own brought forward and a 2.00 credit in the period.
+  const period = [
+    row({ account_id: "bank", code: "1010", name: "Bank", type: "asset", opening_debit: "0.00", opening_credit: "45.00", period_debit: "7.00", period_credit: "30.00", credit: "68.00" }),
+    row({ account_id: "office", code: "6900", name: "Office costs", opening_debit: "5.00", opening_credit: "0.00", period_debit: "0.00", period_credit: "2.00", debit: "3.00" }),
+    row({ account_id: "print", code: "6910", name: "Printing", parent_id: "office", opening_debit: "40.00", opening_credit: "0.00", period_debit: "30.00", period_credit: "5.00", debit: "65.00" }),
+  ];
+
+  it("lines up the balance brought forward, the period and the balance at the end", () => {
+    const lines = trialBalanceTree(periodResults(period), undefined, PERIOD_GROSS);
+    expect(lines.map((l) => [l.kind, l.name, l.values])).toEqual([
+      ["account", "Bank", ["0.00", "45.00", "7.00", "30.00", "0.00", "68.00"]],
+      ["account", "Office costs", ["5.00", "0.00", "0.00", "2.00", "3.00", "0.00"]],
+      ["account", "Printing", ["40.00", "0.00", "30.00", "5.00", "65.00", "0.00"]],
+      // The parent with its sub-account: balances net, the period's debits and credits each added up as they stand.
+      ["total", "Total Office costs", ["45.00", "0.00", "30.00", "7.00", "68.00", "0.00"]],
+    ]);
+  });
+
+  it("folds a parent into one line with the same figures as its total", () => {
+    const folded = trialBalanceTree(periodResults(period), pickCollapse("6900"), PERIOD_GROSS);
+    expect(folded.map((l) => [l.name, l.folded, l.values])).toEqual([
+      ["Bank", false, ["0.00", "45.00", "7.00", "30.00", "0.00", "68.00"]],
+      ["Office costs", true, ["45.00", "0.00", "30.00", "7.00", "68.00", "0.00"]],
+    ]);
+  });
+
+  it("without the period's flag nets every pair, as at a date", () => {
+    expect(trialBalanceTree(periodResults(period)).at(-1)?.values).toEqual(["45.00", "0.00", "23.00", "0.00", "68.00", "0.00"]);
+  });
+
+  it("shows a balance as one figure with its side", () => {
+    expect(balanceSide("68.00", "0.00")).toEqual({ amount: "68.00", side: "Dr" });
+    expect(balanceSide("0.00", "45.00")).toEqual({ amount: "45.00", side: "Cr" });
+    expect(balanceSide("10.00", "12.50")).toEqual({ amount: "2.50", side: "Cr" });
+    expect(balanceSide("0.00", "0.00")).toBeNull();
+    expect(balanceSide(null, null)).toBeNull();
+  });
+
+  it("is asked for by mode=period, and nothing else", () => {
+    expect(pickTbMode("period")).toBe("period");
+    expect(pickTbMode(undefined)).toBe("date");
+    expect(pickTbMode("anything")).toBe("date");
   });
 });

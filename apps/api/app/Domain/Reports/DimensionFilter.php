@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Dimension;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -36,9 +37,10 @@ final class DimensionFilter
     }
 
     /**
-     * " AND l.class_id = ?::uuid ..." for a ledger alias, with its bindings in order.
+     * " AND l.class_id = ?::uuid ..." for a ledger alias, with its bindings in order. With a `source` (the profit and
+     * loss alone passes one, checked against the list of kinds): only the lines of the entries of that kind.
      *
-     * @param array{class_id?: string, location_id?: string} $dims
+     * @param array{class_id?: string, location_id?: string, source?: string} $dims
      * @return array{0: string, 1: list<string>}
      */
     public static function sql(array $dims, string $alias = 'l'): array
@@ -50,6 +52,11 @@ final class DimensionFilter
                 $sql .= " AND {$alias}.{$column} = ?::uuid";
                 $bind[] = $dims[$column];
             }
+        }
+        if (isset($dims['source'])) {
+            [$kind, $value] = JournalSources::linesSql($dims['source'], $alias);
+            $sql .= $kind;
+            array_push($bind, ...$value);
         }
 
         return [$sql, $bind];

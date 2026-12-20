@@ -2038,6 +2038,13 @@ export async function getTrialBalance(asOf: string, dims: Dims = {}, rows?: "all
   return (await withApi((ctx) => ledgerly.trialBalance(asOf, ctx, dims, rows))).data;
 }
 
+/** The trial balance for a period: opening balance, debits, credits and closing balance of each account. */
+export async function getTrialBalancePeriod(period: { from: string; to: string }, dims: Dims = {}, rows?: "all" | "active" | "non_zero"): Promise<TrialBalanceRow[] | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  return (await withApi((ctx) => ledgerly.trialBalancePeriod(period, ctx, dims, rows))).data;
+}
+
 /**
  * What report periods are worked out from: the company's today (its time zone), its calendar, its fiscal year start
  * and fiscal years. One settings request; a role that may not read the settings gets the fiscal years alone.
@@ -2073,7 +2080,7 @@ export async function getReportPeriod(q: Query, fallback: RangePreset = "this_fi
 
 /** The date a report "as of" shows: the preset or date in its URL, else `fallback` (today). */
 /** A transaction report (TransactionReport in the API); null in the demo, or when the role may not see it. */
-export async function getTransactionReport(q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string } & Dims): Promise<TransactionReportData | null> {
+export async function getTransactionReport(q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string; source?: string } & Dims): Promise<TransactionReportData | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2215,7 +2222,7 @@ export async function getWorksAlone(): Promise<boolean | null> {
 export const getFinancialHealth = (q: { from: string; to: string }): Promise<FinancialHealth | null> => statement((ctx) => ledgerly.financialHealth(q, ctx));
 
 /** The profit and loss in columns (by period, customer or tag); null in the demo or when there would be too many columns. */
-export async function getProfitAndLossColumns(q: { from: string; to: string; by: PnlColumnsBy; starts?: string } & Dims): Promise<ProfitAndLossColumns | null> {
+export async function getProfitAndLossColumns(q: { from: string; to: string; by: PnlColumnsBy; starts?: string; source?: string } & Dims): Promise<ProfitAndLossColumns | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
@@ -2226,7 +2233,7 @@ export async function getProfitAndLossColumns(q: { from: string; to: string; by:
   }
 }
 
-export async function getProfitAndLoss(q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash" } & Dims): Promise<ProfitAndLoss> {
+export async function getProfitAndLoss(q: { from: string; to: string; compare_from?: string; compare_to?: string; basis?: "accrual" | "cash"; source?: string } & Dims): Promise<ProfitAndLoss> {
   await connection();
   if (isDemoMode()) return demoProfitAndLoss;
   return withApi((ctx) => ledgerly.profitAndLoss(q, ctx));
