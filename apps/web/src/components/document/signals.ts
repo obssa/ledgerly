@@ -19,3 +19,10 @@ export function openAction(name: string, from: HTMLElement | null = null): void 
 export function announce(notice: DocumentNoticeDetail): void {
   window.dispatchEvent(new CustomEvent<DocumentNoticeDetail>(DOCUMENT_NOTICE, { detail: notice }));
 }
+
+export const CLOSE_ACTIONS = "eb-close-actions";
+
+/** Closes whichever pop-up of the page is open: what was asked in it is done. */
+export function closeActions(): void {
+  window.dispatchEvent(new CustomEvent(CLOSE_ACTIONS));
+}

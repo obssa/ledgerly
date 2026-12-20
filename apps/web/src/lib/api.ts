@@ -2260,7 +2260,7 @@ export interface Attachment {
   added_by: string;
 }
 
-export type AttachmentKind = "invoice" | "bill" | "expense" | "expense_claim" | "journal";
+export type AttachmentKind = "invoice" | "bill" | "expense" | "expense_claim" | "journal" | "quote" | "sales_order" | "purchase_order" | "sales_receipt";
 
 /** Module 9 (095): a lease, as the lessee. */
 export interface Lease {
@@ -2301,7 +2301,10 @@ export interface TagReport {
   data: { id: string; name: string; is_active: boolean; transactions: number; income: string; expenses: string; profit: string;
     accounts: { account_id: string; code: string; name: string; type: "income" | "expense"; amount: string }[] }[];
 }
-export const attachmentPath = (kind: AttachmentKind) => ({ invoice: "invoices", bill: "bills", expense: "expenses", expense_claim: "expense-claims", journal: "journal-entries" })[kind];
+export const attachmentPath = (kind: AttachmentKind) => ({
+  invoice: "invoices", bill: "bills", expense: "expenses", expense_claim: "expense-claims", journal: "journal-entries",
+  quote: "quotes", sales_order: "sales-orders", purchase_order: "purchase-orders", sales_receipt: "sales-receipts",
+})[kind];
 
 /** GET /expense-claims (083): what a member paid out of their own pocket, claimed back as a bill payable to them. */
 export interface ExpenseClaim {

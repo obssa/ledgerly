@@ -2,15 +2,19 @@ import { ApiError, apiUpload, attachmentPath, type AttachmentKind } from "@/lib/
 import { getSession } from "@/lib/session";
 
 /*
- * A file attached to an invoice, bill or expense (SECURITY.md S7, 063), from a plain form on the document's page. A
- * route rather than a Server Function, so a file of up to 10 MB is passed on as it is; only a form of this site is
- * taken (the session cookie is SameSite=Lax, and the Origin is checked). The API decides the file's type by its content
- * and checks the permission. The page is opened again with a fixed flag, never text from the request.
+ * A file attached to a document (an invoice, a bill, an expense, a quote, an order, a cash sale; SECURITY.md S7, 063),
+ * from a plain form on the document's page. A route rather than a Server Function, so a file of up to 10 MB is passed
+ * on as it is; only a form of this site is taken (the session cookie is SameSite=Lax, and the Origin is checked). The
+ * API decides the file's type by its content and checks the permission. The page is opened again with a fixed flag, never text from the request.
  *
  * The page's own control (components/document/AttachFiles) sends each file as it is chosen and asks for JSON: it is
  * answered with the same fixed flag and, when the file was kept, its id, name and size, so the list shows it at once.
  */
-const PAGE: Record<AttachmentKind, string> = { invoice: "/invoices", bill: "/bills", expense: "/expenses", expense_claim: "/expense-claims", journal: "/journal" };
+const PAGE: Record<AttachmentKind, string> = {
+  invoice: "/invoices", bill: "/bills", expense: "/expenses", expense_claim: "/expense-claims", journal: "/journal",
+  quote: "/quotes", sales_order: "/sales-orders", purchase_order: "/purchase-orders", sales_receipt: "/sales-receipts",
+};
+const isKind = (kind: unknown): kind is AttachmentKind => typeof kind === "string" && Object.hasOwn(PAGE, kind);
 
 export async function POST(request: Request): Promise<Response> {
   const origin = request.headers.get("origin");
@@ -23,7 +27,7 @@ export async function POST(request: Request): Promise<Response> {
   const kind = form.get("kind");
   const id = form.get("document_id");
   const file = form.get("file");
-  if ((kind !== "invoice" && kind !== "bill" && kind !== "expense" && kind !== "expense_claim" && kind !== "journal") || typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) {
+  if (!isKind(kind) || typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) {
     return new Response("Not found.", { status: 404 });
   }
   const json = (request.headers.get("accept") ?? "").includes("application/json");

@@ -392,7 +392,10 @@ try {
     const number = await fillJournal({ memo: `${mark}: fuel entered twice`, lines: [{ account: FUEL, debit: "300" }, { account: BANK, credit: "300" }] });
     await saveJournal();
     const original = pathOf();
-    await $("#reverse_reason").fill("E2E: entered twice");
+    // Reverse is in the More menu, and asks in a pop-up.
+    await $('details[data-menu] > summary:has-text("More")').first().click();
+    await page.getByRole("button", { name: "Reverse", exact: true }).click();
+    await $("#reverse-reason").fill("E2E: entered twice");
     await send(page.getByRole("button", { name: "Reverse entry" }), (u) => at(JOURNAL)(u) && u.pathname !== original);
     const reversal = await figure("Journal no.");
     check((await figure("Reverses")).includes(number), `the reversal does not say it reverses ${number}: "${await figure("Reverses")}"`);

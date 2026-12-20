@@ -19,7 +19,8 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Files attached to invoices, bills and expenses (SECURITY.md S7, schema 063). Seeing them takes the permission that
+ * Files attached to invoices, bills, expenses, quotes, sales and purchase orders and cash sales (SECURITY.md S7, schema
+ * 063). Seeing them takes the permission that
  * sees the document, adding or removing them the one that writes it. A file is sent only by this API after that check,
  * as a download that never runs in the browser; there is no public link to it. Rows are read through row-level
  * security and every query names the company.
@@ -33,6 +34,9 @@ final class AttachmentController extends Controller
         'expense' => ['expenses.view', 'expenses.create'],
         'expense_claim' => ['expenses.claim', 'expenses.claim'],   // 083: the claimant's own claim only (see ownClaim)
         'journal' => ['accounting.view', 'journals.create'],   // 086: a journal entry's files
+        // The customer's signed quote or order, the supplier's confirmation, the till slip: kept as a bill's receipt is.
+        'quote' => ['invoices.view', 'invoices.create'], 'sales_order' => ['invoices.view', 'invoices.create'],
+        'purchase_order' => ['bills.view', 'bills.create'], 'sales_receipt' => ['invoices.view', 'invoices.create'],
     ];
 
     public function __construct(private readonly CurrentCompany $current, private readonly Attachments $files, private readonly AuditLogger $audit)

@@ -23,7 +23,7 @@ import type { AccountOption } from "@/lib/options";
 import { entryLabel } from "@/lib/journal";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { NamedAccount } from "@/lib/accountTree";
-import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reverseJournal, reviewEntry, saveRecurring } from "./actions";
+import { checkJournalReference, decideJournalRequest, editJournal, postDueRecurring, postJournal, reclassify, recurringStep, reviewEntry, saveRecurring } from "./actions";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -538,27 +538,6 @@ export function PostDue({ due }: { due: number }) {
     <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-2">
       <button type="submit" className="btn btn-primary" disabled={pending || due === 0}>{pending ? "Posting…" : `Post what is due (${due})`}</button>
       <Message state={state} />
-    </ActionForm>
-  );
-}
-
-/** `warnings`: what the reversal touches that is confirmed first (the journal's `edit_warnings`); the pop-up opens on the button. */
-export function ReverseJournal({ id, date, warnings }: { id: string; date: string; warnings?: EditWarning[] }) {
-  const [state, action, pending] = useActionState(reverseJournal, undefined);
-  const today = todayIn();
-  return (
-    <ActionForm action={action} state={state} pending={pending} confirmVerb="reverse" className="flex flex-wrap items-end gap-2">
-      <div className="w-full"><Message state={state} /></div>
-      <input type="hidden" name="id" value={id} />
-      <div>
-        <label className="field-label" htmlFor="reverse_date">Reverse on</label>
-        <DateInput className="field" id="reverse_date" name="date" min={date} max={today} defaultValue={today} required />
-      </div>
-      <div className="min-w-[260px] flex-1">
-        <label className="field-label" htmlFor="reverse_reason">Why</label>
-        <input className="field" id="reverse_reason" name="reason" maxLength={500} required />
-      </div>
-      <ConfirmSubmit warnings={warnings} verb="reverse" disabled={pending}>{pending ? "Reversing…" : "Reverse entry"}</ConfirmSubmit>
     </ActionForm>
   );
 }

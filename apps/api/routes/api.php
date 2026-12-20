@@ -206,7 +206,9 @@ Route::prefix('v1')->group(function () {
                 Route::post('invoices/{invoice}/share', [ShareController::class, 'invoice']);   // by WhatsApp: a link and the message (099)
                 Route::post('quotes/{quote}/share', [ShareController::class, 'quote']);
                 // Files attached to documents (063): not stored for the shared demo accounts.
-                foreach (['invoices' => ['invoice', 'invoice'], 'bills' => ['bill', 'bill'], 'expenses' => ['expense', 'expense'], 'expense-claims' => ['expenseClaim', 'expense_claim']] as $path => [$param, $kind]) {
+                foreach (['invoices' => ['invoice', 'invoice'], 'bills' => ['bill', 'bill'], 'expenses' => ['expense', 'expense'], 'expense-claims' => ['expenseClaim', 'expense_claim'],
+                    'quotes' => ['quote', 'quote'], 'sales-orders' => ['salesOrder', 'sales_order'], 'purchase-orders' => ['purchaseOrder', 'purchase_order'],
+                    'sales-receipts' => ['salesReceipt', 'sales_receipt']] as $path => [$param, $kind]) {
                     Route::post("{$path}/{{$param}}/attachments", [AttachmentController::class, 'store'])->defaults('kind', $kind);
                 }
                 Route::post('sales-orders/{salesOrder}/email', [QuoteController::class, 'email']);
@@ -417,7 +419,9 @@ Route::prefix('v1')->group(function () {
             Route::get('delivery-notes/{deliveryNote}/history', [DeliveryNoteController::class, 'history'])->whereUuid('deliveryNote');
             Route::get('delivery-notes/{deliveryNote}/pdf', [DeliveryNoteController::class, 'pdf'])->whereUuid('deliveryNote');   // 153: on paper
             Route::post('delivery-notes/{deliveryNote}/void', [DeliveryNoteController::class, 'void'])->whereUuid('deliveryNote');
-            foreach (['invoices' => ['invoice', 'invoice'], 'bills' => ['bill', 'bill'], 'expenses' => ['expense', 'expense'], 'expense-claims' => ['expenseClaim', 'expense_claim']] as $path => [$param, $kind]) {
+            foreach (['invoices' => ['invoice', 'invoice'], 'bills' => ['bill', 'bill'], 'expenses' => ['expense', 'expense'], 'expense-claims' => ['expenseClaim', 'expense_claim'],
+                'quotes' => ['quote', 'quote'], 'sales-orders' => ['salesOrder', 'sales_order'], 'purchase-orders' => ['purchaseOrder', 'purchase_order'],
+                'sales-receipts' => ['salesReceipt', 'sales_receipt']] as $path => [$param, $kind]) {
                 Route::get("{$path}/{{$param}}/attachments", [AttachmentController::class, 'index'])->defaults('kind', $kind);
             }
             Route::get('journal-entries/{entry}/attachments', [AttachmentController::class, 'indexJournal']);   // 086

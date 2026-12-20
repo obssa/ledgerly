@@ -5,12 +5,19 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { PurchaseOrderStatus } from "@/lib/api";
-import { getBillOptions, getCompanyToday, getPurchaseOrder, getPurchaseOrders, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getBillOptions, getCompanyToday, getPurchaseOrder, getPurchaseOrders, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
-import { PurchaseOrderActions } from "./PurchaseOrderActions";
-import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { BillPurchaseOrder, PurchaseOrderStepForm, ReceiveGoods } from "./PurchaseOrderActions";
+import { StampLine } from "@/components/RecordStamp";
+import { menu, menus } from "@/lib/documentActions";
+import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { PageActionButton, PageActions } from "@/components/document/PageActions";
+import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
+import { purchaseOrderStep } from "./actions";
 
 /* Module 3: the screens of purchase orders (068). An order posts nothing; the bills made from it do. */
 
@@ -98,7 +105,9 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
 }
 
 export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boolean }) {
-  const [doc, today] = await Promise.all([getPurchaseOrder(id), getCompanyToday()]);
+  const [doc, today, history, files] = await Promise.all([
+    getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id),
+  ]);
   if (!doc) notFound();
   // 151: the goods received note names where its goods arrived, starting on the order's warehouse.
   const warehouses = doc.can.receive ? warehouseChoices(await getWarehouses()) : [];
@@ -107,20 +116,91 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
   const receipts = doc.receipts ?? [];
   const byReceipt = receipts.length > 0;
   const left = Object.values(doc.delivery).some((d) => Number(d.remaining) > 0);
+  const base = `/purchase-orders/${encodeURIComponent(doc.id)}`;
+
+  // The one thing to do next: issue it, record what came, bill it.
+  const first = doc.can.issue ? "issue" : doc.can.receive ? "receive" : doc.can.bill ? "bill" : null;
+  const primary = first === "issue" ? <PageActionButton name="step" fields={{ id: doc.id, step: "issue" }} label="Issue to the supplier" busy="Issuing…" />
+    : first === "receive" ? <OpenAction name="receive" className="btn btn-primary">Receive goods</OpenAction>
+    : first === "bill" ? <OpenAction name="bill" className="btn btn-primary">Make the bill</OpenAction>
+    : undefined;
+  const groups = menus(
+    menu("Print", { kind: "print", label: "Print", title: `Purchase order ${doc.number ?? ""}`.trim() }),
+    menu("More",
+      doc.can.receive && first !== "receive" && { kind: "action", label: "Receive goods", name: "receive" },
+      doc.can.bill && first !== "bill" && { kind: "action", label: "Make the bill", name: "bill" },
+      doc.can.close && { kind: "action", label: "Close the order", name: "close" },
+      doc.can.cancel && { kind: "action", label: "Cancel the order", name: "cancel", danger: true }),
+  );
+  const linked = doc.bills.length > 0 || byReceipt;
+  const tabs = railTabs(
+    activityTab(doc.id, history),
+    linked && {
+      key: "linked", label: "Linked", count: doc.bills.length + receipts.length,
+      content: (
+        <div className="grid gap-3 text-sm">
+          {doc.bills.length > 0 && (
+            <div>
+              <h3 className="text-[13px] font-semibold text-muted">Bills made from it</h3>
+              <ul>
+                {doc.bills.map((b) => (
+                  <li key={b.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
+                    <span>Bill <Link href={`/bills/${encodeURIComponent(b.id)}`} className="num font-semibold hover:underline">{b.number ?? "draft"}</Link>
+                      {b.reference && <span className="num ml-1 text-muted">{b.reference}</span>}
+                      {b.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
+                    <span className="num">{formatAmount(b.total)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {byReceipt && (
+            <div>
+              <h3 className="text-[13px] font-semibold text-muted">Goods received</h3>
+              <ul>
+                {receipts.map((r) => (
+                  <li key={r.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
+                    <span><Link href={`/goods-received/${encodeURIComponent(r.id)}`} className="num font-semibold hover:underline">{r.number}</Link>
+                      <span className="num ml-1 text-muted"><Dt v={r.received_on} /></span>
+                      {r.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
+                    <span className="num">{formatAmount(r.value ?? "0")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      ),
+    },
+    filesTab("purchase_order", doc.id, files),
+  );
 
   return (
-    <>
-      <PageTitle
-        crumbs={eyebrow(doc.number ?? "Draft")}
-        title={<>Purchase order {doc.number ? <span className="num">{doc.number}</span> : "(draft)"} <Pill tone={s.tone}>{s.label}</Pill></>}
-        actions={doc.can.edit ? <Link href={`/purchase-orders/${encodeURIComponent(doc.id)}/edit`} className="btn">{doc.status === "draft" ? "Edit draft" : "Revise"}</Link> : undefined}
+    <PageActions actions={{ step: purchaseOrderStep }}>
+      <DocumentHeader
+        crumbs={<>{doc.number ?? "Draft"}</>}
+        title={<>Purchase order {doc.number ? <span className="num">{doc.number}</span> : "(draft)"}</>}
+        status={<Pill tone={s.tone}>{s.label}</Pill>}
+        primary={primary}
+        edit={doc.can.edit ? { href: `${base}/edit`, label: doc.status === "draft" ? "Edit draft" : "Revise" } : null}
+        menus={groups}
       />
-      <RecordStamp kind="purchase_order" id={doc.id} />
+      <StampLine history={history} />
       {saved && doc.status === "draft" && (
-        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Saved as a draft. Issue it below to see why it could not be issued.</p>
+        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">Saved as a draft. Choose Issue to the supplier to see why it could not be issued.</p>
       )}
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Purchase order">
+      <DocumentColumns rail={
+        <DocumentRail tabs={tabs} label="More about this order"
+          summary={
+            <DocumentSummary currency={doc.currency}
+              summary={{ open: { label: "Total", amount: doc.total }, rows: [{ label: "Subtotal", amount: doc.subtotal }, { label: "Tax", amount: doc.tax_total }], idle: null }}
+              facts={<>
+                Expected <span className="num"><Dt v={doc.due_date} /></span>
+                {doc.versions > 0 && <span className="block">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</span>}
+              </>} />
+          } />
+      }>
+        <Card className="min-w-0" label="Purchase order">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
             <div>
               <div className="text-[13px] text-muted">Supplier</div>
@@ -170,40 +250,33 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
           {doc.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{doc.notes}</p>}
           {doc.status === "converted" && left && <p className="mt-4 text-[13px] text-muted">Closed before everything came: what is left is no longer on order.</p>}
         </Card>
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {doc.bills.length > 0 && (
-            <Card label="Bills made from it">
-              <ul className="text-sm">
-                {doc.bills.map((b) => (
-                  <li key={b.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
-                    <span>Bill <Link href={`/bills/${encodeURIComponent(b.id)}`} className="num font-semibold hover:underline">{b.number ?? "draft"}</Link>
-                      {b.reference && <span className="num ml-1 text-muted">{b.reference}</span>}
-                      {b.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
-                    <span className="num">{formatAmount(b.total)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-          {byReceipt && (
-            <Card label="Goods received">
-              <ul className="text-sm">
-                {receipts.map((r) => (
-                  <li key={r.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
-                    <span><Link href={`/goods-received/${encodeURIComponent(r.id)}`} className="num font-semibold hover:underline">{r.number}</Link>
-                      <span className="num ml-1 text-muted"><Dt v={r.received_on} /></span>
-                      {r.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
-                    <span className="num">{formatAmount(r.value ?? "0")}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-          <PurchaseOrderActions doc={doc} today={today} warehouses={warehouses} />
-          {doc.versions > 0 && <p className="text-[13px] text-muted">Revised {doc.versions} {doc.versions === 1 ? "time" : "times"}; every earlier version is kept.</p>}
-        </aside>
-      </div>
-      <RecordHistory kind="purchase_order" id={doc.id} />
-    </>
+      </DocumentColumns>
+
+      {doc.can.receive && (
+        <ActionDialog name="receive" title="Receive goods" wide
+          intro="Record what came: it goes into stock at the order's price, as goods received not yet billed. The supplier's bill then clears it.">
+          <ReceiveGoods doc={doc} today={today} warehouses={warehouses} />
+        </ActionDialog>
+      )}
+      {doc.can.bill && (
+        <ActionDialog name="bill" title="The supplier's invoice came in"
+          intro="Make the bill for what it covers: a draft dated today with the order's prices, to check against their invoice and approve as usual. What is not billed stays on order.">
+          <BillPurchaseOrder doc={doc} />
+        </ActionDialog>
+      )}
+      {doc.can.close && (
+        <ActionDialog name="close" title="Nothing more coming?">
+          <PurchaseOrderStepForm id={doc.id} step="close" button="Close the order" busy="Closing…"
+            intro="Close the order: what is left is no longer on order from the supplier." />
+        </ActionDialog>
+      )}
+      {doc.can.cancel && (
+        <ActionDialog name="cancel" title="Cancel the order">
+          <PurchaseOrderStepForm id={doc.id} step="cancel" danger button="Cancel the order" busy="Cancelling…"
+            intro="Kept with its number, marked Cancelled. Nothing was posted, so nothing is reversed." />
+        </ActionDialog>
+      )}
+      <BarSpace />
+    </PageActions>
   );
 }

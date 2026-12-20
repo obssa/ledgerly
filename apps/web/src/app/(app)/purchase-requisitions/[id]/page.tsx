@@ -1,11 +1,17 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { Card, PageTitle, Pill } from "@/components/ui";
+import { Card, Pill } from "@/components/ui";
 import { getRequisition } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { REQUISITION_STATUS } from "../status";
-import { DecideRequisition, OrderRequisition, PrintRequisition, SubmitRequisition, WithdrawRequisition } from "../RequisitionForms";
+import { OrderRequisition, RejectRequisition, WithdrawRequisition } from "../RequisitionForms";
+import { decideRequisition, submitRequisition, withdrawRequisition } from "../actions";
+import { menu, menus } from "@/lib/documentActions";
+import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { PageActionButton, PageActions } from "@/components/document/PageActions";
 
 export const metadata = { title: "Purchase requisition" };
 
@@ -22,16 +28,43 @@ export default async function RequisitionPage({ params }: PageProps<"/purchase-r
   const status = REQUISITION_STATUS[r.status] ?? { label: r.status, tone: "neutral" as const };
   const dims = r.lines.some((l) => l.project_name || l.class_name || l.location_name);
   const untaxed = r.tax_mode === "out_of_scope";
+  const primary = r.can.submit ? <PageActionButton name="submit" fields={{ id: r.id }} label="Submit for approval" busy="Submitting…" />
+    : r.can.decide ? <PageActionButton name="decide" fields={{ id: r.id, decision: "approve" }} label="Approve" busy="Approving…" />
+    : r.can.order ? <OpenAction name="order" className="btn btn-primary">Make the purchase order</OpenAction>
+    : undefined;
+  const groups = menus(
+    menu("Print", { kind: "print", label: "Print", title: `Purchase requisition ${r.number}` }),
+    menu("More",
+      r.can.decide && { kind: "action", label: "Reject", name: "reject", danger: true },
+      r.can.withdraw && { kind: "action", label: r.status === "draft" ? "Withdraw the draft" : "Withdraw the request", name: "withdraw", danger: true }),
+  );
   return (
-    <>
-      <PageTitle crumbs={r.number}
-        title={<>Purchase requisition <span className="num">{r.number}</span> <Pill tone={status.tone}>{status.label}</Pill></>}
-        actions={<>
-          {r.can.edit && <Link href={`/purchase-requisitions/${encodeURIComponent(r.id)}/edit`} className="btn">Edit draft</Link>}
-          <PrintRequisition />
-        </>} />
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Purchase requisition">
+    <PageActions actions={{ submit: submitRequisition, decide: decideRequisition, withdraw: withdrawRequisition }}>
+      <DocumentHeader
+        crumbs={<>{r.number}</>}
+        title={<>Purchase requisition <span className="num">{r.number}</span></>}
+        status={<Pill tone={status.tone}>{status.label}</Pill>}
+        primary={primary}
+        edit={r.can.edit ? { href: `/purchase-requisitions/${encodeURIComponent(r.id)}/edit`, label: "Edit draft" } : null}
+        menus={groups}
+      />
+      {r.status === "draft" && (
+        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">
+          A draft: only you see it. Submit it when it is ready: then it stays as asked, for someone who approves bills.
+        </p>
+      )}
+      {r.status === "requested" && !r.can.decide && (
+        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">Waiting for someone who approves bills.</p>
+      )}
+      <DocumentColumns rail={
+        <DocumentRail tabs={[]} label="More about this requisition"
+          summary={
+            <DocumentSummary currency={r.currency}
+              summary={{ open: { label: "Estimated total", amount: r.total }, rows: untaxed ? [] : [{ label: "Subtotal", amount: r.subtotal }, { label: "Tax", amount: r.tax_total }], idle: null }}
+              facts={<>Needed by <span className="num">{r.needed_by ? <Dt v={r.needed_by} /> : "—"}</span></>} />
+          } />
+      }>
+        <Card className="min-w-0" label="Purchase requisition">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
             <div className="min-w-0">
               <div className="text-[13px] text-muted">What it is for</div>
@@ -81,20 +114,24 @@ export default async function RequisitionPage({ params }: PageProps<"/purchase-r
             <p className="mt-2 text-sm">Ordered on <Link href={`/purchase-orders/${encodeURIComponent(r.purchase_order_id)}`} className="font-semibold underline">{r.purchase_order_number ?? "the draft purchase order"}</Link>.</p>
           )}
         </Card>
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 print:hidden">
-          {r.can.submit && (
-            <Card label="Submit">
-              <h2 className="mb-2 text-[17px] font-bold">A draft</h2>
-              <p className="mb-3 text-sm text-muted">Only you see it. Submit it when it is ready: then it stays as asked, for someone who approves bills.</p>
-              <SubmitRequisition id={r.id} />
-            </Card>
-          )}
-          {r.can.decide && <Card label="Decide"><h2 className="mb-2 text-[17px] font-bold">Decide</h2><DecideRequisition id={r.id} /></Card>}
-          {r.can.order && <Card label="Order"><h2 className="mb-2 text-[17px] font-bold">Order it</h2><OrderRequisition r={r} /></Card>}
-          {r.can.withdraw && <WithdrawRequisition id={r.id} draft={r.status === "draft"} />}
-          {r.status === "requested" && !r.can.decide && <p className="text-sm text-muted">Waiting for someone who approves bills.</p>}
-        </aside>
-      </div>
-    </>
+      </DocumentColumns>
+
+      {r.can.order && (
+        <ActionDialog name="order" title="Order it" intro="A draft purchase order to check and send; nothing posts.">
+          <OrderRequisition r={r} />
+        </ActionDialog>
+      )}
+      {r.can.decide && (
+        <ActionDialog name="reject" title="Reject this requisition" intro="The person who asked sees the reason.">
+          <RejectRequisition id={r.id} />
+        </ActionDialog>
+      )}
+      {r.can.withdraw && (
+        <ActionDialog name="withdraw" title={r.status === "draft" ? "Withdraw the draft" : "Withdraw the request"}>
+          <WithdrawRequisition id={r.id} draft={r.status === "draft"} />
+        </ActionDialog>
+      )}
+      <BarSpace />
+    </PageActions>
   );
 }

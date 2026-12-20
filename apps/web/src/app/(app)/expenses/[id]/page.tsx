@@ -1,56 +1,91 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { Card, PageTitle, Pill } from "@/components/ui";
-import { getDocumentBooks, getExpense } from "@/lib/data";
+import { Card, Pill } from "@/components/ui";
+import { getAttachments, getDocumentBooks, getExpense, getRecordHistory, getTransactionTags } from "@/lib/data";
 import { TransactionJournal } from "@/components/TransactionJournal";
-import { formatAmount, formatMoney } from "@/lib/format";
-import { VoidExpense } from "./VoidExpense";
-import { PostExpense } from "./PostExpense";
-import { FixExpense } from "./FixExpense";
 import { ConfirmLink } from "@/components/ConfirmEdit";
-import { AttachmentsPanel } from "../../attachments/AttachmentsPanel";
-import { TagsPanel } from "../../tags/TagsPanel";
-import { RecordHistory, RecordStamp } from "@/components/RecordStamp";
+import { StampLine } from "@/components/RecordStamp";
+import { menu, menus } from "@/lib/documentActions";
+import { formatAmount, formatMoney } from "@/lib/format";
+import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
+import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
+import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { ASK_ADMIN, FixOptions } from "@/components/document/FixOptions";
+import { PageActionButton, PageActions } from "@/components/document/PageActions";
+import { ReasonForm } from "@/components/document/ReasonForm";
+import { activityTab, filesTab, railTabs, tagsTab } from "@/components/document/tabs";
+import { postExpense, voidExpense } from "../actions";
 
 export const metadata = { title: "Expense" };
 
 /**
- * One expense: who was paid, from which account, the lines and totals. A draft (E1) offers Edit, Post and Void. A
- * posted one offers Edit (in place, with a reason: it keeps its number, and the version before stays in its History)
- * beside Void.
+ * One expense: who was paid, from which account, the lines and totals, and beside it what was paid and what belongs to
+ * it (activity, files, tags). A draft (E1) is posted from the header, edited or voided. A posted one is edited in place
+ * with a reason (it keeps its number, and the version before stays in its Activity), or voided from More.
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
   const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
-  const expense = await getExpense(id);
+  const [expense, history, files, tags] = await Promise.all([
+    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id),
+  ]);
   if (!expense) notFound();
   const books = await getDocumentBooks(expense);
   const voided = expense.status === "void";
   const draft = expense.status === "draft";
   const posted = !voided && !draft;
-  const editHref = `/expenses/${encodeURIComponent(expense.id)}/edit`;
+  const base = `/expenses/${encodeURIComponent(expense.id)}`;
+  const canVoid = !voided && Boolean(expense.can?.void);
+  const canCorrect = posted && Boolean(expense.can?.correct);
+
+  const groups = menus(
+    menu("More",
+      { kind: "print", label: "Print", title: `Expense ${expense.number ?? ""}`.trim() },
+      posted && { kind: "action", label: "Fix a mistake", name: "fix" },
+      canVoid && { kind: "action", label: "Void", name: "void", danger: true }),
+  );
+  const tabs = railTabs(
+    activityTab(expense.id, history),
+    filesTab("expense", expense.id, files, { flag: attachment }),
+    tagsTab("expense", expense.id, tags),
+  );
 
   return (
-    <>
-      <PageTitle
+    <PageActions actions={{ post: postExpense, void: voidExpense }}>
+      <DocumentHeader
         crumbs={<>Expense</>}
-        title={<>Expense <span className="num">{expense.number}</span> {voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}</>}
-        actions={draft && expense.can?.edit ? <Link href={editHref} className="btn">Edit draft</Link>
-          : posted && expense.can?.correct ? <ConfirmLink href={editHref} warnings={expense.edit_warnings} className="btn">Edit</ConfirmLink> : undefined}
+        title={<>Expense <span className="num">{expense.number}</span></>}
+        status={voided ? <Pill>Void</Pill> : draft ? <Pill>Draft</Pill> : <Pill tone="good">Paid</Pill>}
+        primary={draft && expense.can?.post ? <PageActionButton name="post" fields={{ id: expense.id }} label="Post expense" busy="Posting…" /> : undefined}
+        edit={draft && expense.can?.edit ? { href: `${base}/edit`, label: "Edit draft" } : canCorrect ? { href: `${base}/edit`, label: "Edit", warnings: expense.edit_warnings } : null}
+        menus={groups}
       />
-      <RecordStamp kind="expense" id={id} />
+      <StampLine history={history} />
       {corrected === "1" && (
-        <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
-          Changes saved. The history below shows what changed, and the version before.
+        <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good print:hidden">
+          Changes saved. Activity shows what changed, and the version before.
         </p>
       )}
       {draft && (
-        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
+        <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">
           A draft: nothing is in the books yet. Post it when it is ready, or edit it first.
         </p>
       )}
-      <div className="flex flex-wrap items-start gap-4">
-        <Card className="min-w-0 flex-[2_1_560px]" label="Expense">
+
+      <DocumentColumns rail={
+        <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label="More about this expense"
+          summary={
+            <DocumentSummary currency={expense.currency}
+              summary={{
+                open: { label: "Total paid", amount: expense.total },
+                rows: [{ label: "Subtotal", amount: expense.subtotal }, { label: "Tax", amount: expense.tax_total }],
+                idle: voided ? "void" : draft ? "draft" : null,
+                total: expense.total,
+              }}
+              facts={expense.paid_from ? <>From {expense.paid_from.code} {expense.paid_from.name}</> : undefined} />
+          } />
+      }>
+        <Card className="min-w-0" label="Expense">
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 text-sm">
             <div><dt className="text-muted">Paid to</dt><dd><Link href={`/suppliers/${encodeURIComponent(expense.contact.id)}`} className="font-bold hover:underline">{expense.contact.name}</Link></dd></div>
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={expense.issue_date} /></dd></div>
@@ -85,16 +120,35 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           </dl>
           {expense.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{expense.notes}</p>}
         </Card>
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
-          {draft && expense.can?.post && <PostExpense id={expense.id} />}
-          {posted && <FixExpense id={expense.id} canCorrect={Boolean(expense.can?.correct)} blocked={expense.correct_blocked} canVoid={Boolean(expense.can?.void)} warnings={expense.edit_warnings} />}
-          {!voided && expense.can?.void && <VoidExpense id={expense.id} draft={draft} warnings={expense.edit_warnings} />}
-          <AttachmentsPanel kind="expense" documentId={expense.id} flag={typeof attachment === "string" ? attachment : undefined} />
-          <TagsPanel kind="expense" id={expense.id} />
-        </aside>
-      </div>
-      {books.journal && <div className="mt-4 max-w-[1100px]"><TransactionJournal found={books.journal} /></div>}
-      <RecordHistory kind="expense" id={id} />
-    </>
+        {books.journal && <TransactionJournal found={books.journal} />}
+      </DocumentColumns>
+
+      {posted && (
+        <ActionDialog name="fix" title="Fix a mistake" intro="The ways to put it right. Each of them keeps the history.">
+          <FixOptions options={[
+            canCorrect
+              ? {
+                title: "Edit this expense", action: <ConfirmLink href={`${base}/edit`} warnings={expense.edit_warnings} className="btn btn-primary">Edit</ConfirmLink>,
+                text: "Change the date, who was paid, the account it was paid from, the receipt number, the lines or the amounts, say why, and save. The expense keeps its number and shows the new figures; the version before stays in its Activity.",
+              }
+              : expense.correct_blocked ? { title: "This expense cannot be edited as it is", text: expense.correct_blocked }
+              : { title: "Edit this expense", text: ASK_ADMIN("expense") },
+            canVoid && {
+              title: "Void the whole expense", action: <OpenAction name="void">Void</OpenAction>,
+              text: "When it should never have been recorded: void it with a reason. Its entry is reversed and it no longer counts in the books; its number is kept.",
+            },
+          ]} />
+        </ActionDialog>
+      )}
+      <ActionDialog name="void" title="Void this expense">
+        {canVoid ? (
+          <ReasonForm name="void" id={expense.id} verb="void" warnings={draft ? undefined : expense.edit_warnings} button="Void expense" busy="Voiding…"
+            intro={draft
+              ? "For a draft that should not be posted. Nothing was posted, so nothing is reversed; the number is kept, marked Void."
+              : "For an expense that should never have been recorded. The entry is reversed and the number kept. To correct a figure, a date or an account, edit the expense instead."} />
+        ) : <p className="text-sm text-muted">This expense cannot be voided as it is.</p>}
+      </ActionDialog>
+      <BarSpace />
+    </PageActions>
   );
 }

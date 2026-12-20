@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FormState } from "@/lib/forms";
 import { actionInAddress, withoutAction } from "@/lib/documentActions";
-import { OPEN_ACTION, announce, openAction, type OpenActionDetail } from "./signals";
+import { CLOSE_ACTIONS, OPEN_ACTION, announce, openAction, type OpenActionDetail } from "./signals";
 
 /** The pop-up a form is drawn in, if any: the form closes it when its action went through. */
 const DialogContext = createContext<{ close: () => void } | null>(null);
@@ -54,6 +54,9 @@ export function ActionDialog({ name, title, intro, wide = false, startOpen = fal
       if (detail?.name === name) show(detail.from);
     };
     window.addEventListener(OPEN_ACTION, onOpen);
+    // An action of the page went through (components/document/PageActions): its pop-up has done its work.
+    const onDone = () => { if (d?.open) d.close(); };
+    window.addEventListener(CLOSE_ACTIONS, onDone);
     let tidy = 0;
     if (actionInAddress(window.location.search) === name) {
       show(null);
@@ -62,6 +65,7 @@ export function ActionDialog({ name, title, intro, wide = false, startOpen = fal
     } else if (startOpen) show(null);
     return () => {
       window.removeEventListener(OPEN_ACTION, onOpen);
+      window.removeEventListener(CLOSE_ACTIONS, onDone);
       window.clearTimeout(tidy);
       // The page is being left (a save that opens another page): a pop-up left open would stand over the next one.
       if (d?.open) d.close();
