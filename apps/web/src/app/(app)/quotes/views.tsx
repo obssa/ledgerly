@@ -139,8 +139,10 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
   const accept = quote ? "Mark as accepted" : "Confirm the order";
   const convert = quote ? "Convert" : "Make the invoice";
 
-  // The one thing to do next: deliver what is confirmed, invoice it, accept it, send it.
-  const first = doc.can.deliver ? "deliver" : doc.can.convert ? "convert" : doc.can.accept ? "accept" : doc.can.email && doc.status === "draft" ? "email" : doc.can.send ? "send" : null;
+  // The one thing to do next: a draft quote is sent first; then deliver what is confirmed, invoice it, accept it.
+  const sendFirst = quote && doc.status === "draft" && (doc.can.email || doc.can.send);
+  const first = sendFirst ? (doc.can.email ? "email" : "send")
+    : doc.can.deliver ? "deliver" : doc.can.convert ? "convert" : doc.can.accept ? "accept" : doc.can.email && doc.status === "draft" ? "email" : doc.can.send ? "send" : null;
   const primary = first === "deliver" ? <OpenAction name="deliver" className="btn btn-primary">Record a delivery</OpenAction>
     : first === "convert" ? <OpenAction name="convert" className="btn btn-primary">{convert}</OpenAction>
     : first === "accept" ? step("accept", accept, quote ? "Saving…" : "Confirming…")

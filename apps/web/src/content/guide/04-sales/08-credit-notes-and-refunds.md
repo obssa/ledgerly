@@ -171,13 +171,16 @@ open a refund.
 
 In the demo company, Sheger Grand Hotel paid ETB 5,000.00 twice, and the second payment was refunded by bank transfer.
 
-![A refund's page showing what it gives back and the panel to reverse it](shot:sales-refund-detail)
+A refund's page has **Edit** in the bar at the top, and the menus **Print** and **More** (**Fix a mistake**, **Reverse**).
+Beside it, a panel shows the amount and its **Activity**.
+
+![A refund's page showing what it gives back and the panel beside it](shot:sales-refund-detail)
 
 ### Edit a refund
 
 A recorded refund with a wrong date, account, method, reference or amount is edited in place.
 
-1. Open the refund. Under **Fix a mistake**, click **Edit**.
+1. Open the refund and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. In **Reason for the change**, say why. Required.
 3. Change the **Amount** (at most what the credit or the payment has left, counting this refund), the account, the
    **Payment method**, the **Date**, the **Cheque number** or the **Reference**.
@@ -189,14 +192,14 @@ the version before the change. Who the refund is for, its currency and what it g
 reverse the refund and record it again.
 
 A refund cannot be edited while its account is inactive (make it active again first), or once it is reversed; the
-**Fix a mistake** panel says why. One the bank already agrees with (reconciled, or matched to a bank statement line),
+**Fix a mistake** pop-up says why. One the bank already agrees with (reconciled, or matched to a bank statement line),
 or dated in closed books, is edited or reversed after Evenbooks asks first, in a box that says what the change touches;
 in closed books only an owner or admin can go ahead.
 
 ### Reverse a refund
 
-If a refund did not go through (the transfer came back), open it and, under **Reverse this refund**, enter the
-**Date** and **Reason** and click **Reverse refund**. The credit is back on the customer's account.
+If a refund did not go through (the transfer came back), open it and click **More**, then **Reverse**. In the pop-up,
+enter the **Date** and **Reason** and click **Reverse refund**. The credit is back on the customer's account.
 
 ## The credit note list
 

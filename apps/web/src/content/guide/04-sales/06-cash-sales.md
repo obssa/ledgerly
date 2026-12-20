@@ -55,11 +55,11 @@ during the day and checked before they go into the books.
    recorded and no stock leaves the warehouse.
 3. To change it, click **Edit draft**, make the changes and click **Save draft** again, or **Save and post** to post
    it in the same step.
-4. When it is ready, click **Post cash sale** on its page. It is posted exactly as if you had clicked **Save and post**
+4. When it is ready, click **Post cash sale** in the bar at the top of its page. It is posted exactly as if you had clicked **Save and post**
    on the form, and keeps its number. Where e-invoicing applies, it is registered when it is posted, not before.
 
-A draft that should not be posted at all is voided: type the **Reason** under **Void this cash sale** and click **Void
-cash sale**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
+A draft that should not be posted at all is voided: click **More**, then **Void**, type the **Reason** in the pop-up
+and click **Void cash sale**. Nothing was posted, so nothing is reversed; the number is kept, marked **Void**.
 
 > [!NOTE]
 > If someone else changed the draft after you opened it, saving tells you so. Open it again to see their changes, then
@@ -75,15 +75,18 @@ you will see a sale to Tomoca Café Bole of five bags of roasted Yirgacheffe cof
 ![The cash sale list with the account each sale went into](shot:sales-cash-sales-list)
 
 Click a number to open the cash sale. It shows the customer, **Date**, **Slip**, **Received into** and **Payment method**,
-the lines, the **Total received**, and its **Transaction journal**. A posted one offers **Edit** and **Fix a mistake**
-(see [Correct a cash sale](#correct-a-cash-sale)). A draft offers **Edit draft**, **Post cash sale** and **Void this
-cash sale** instead, and has no journal yet.
+the lines, the **Total received**, and its **Transaction journal**. The bar at the top has **Edit**, then the menus
+**Print** and **More**; **More** has **Fix a mistake**, **Issue a credit note** and **Void** (see
+[Correct a cash sale](#correct-a-cash-sale)). A draft has **Post cash sale** and **Edit draft** instead, and no journal
+yet. Beside the sale, a panel shows the total received, with the tabs **Activity** and **Files** (and **E-invoice**
+once it was sent to the tax authority). To keep the till slip or a photo with the sale, click **Files**, then
+**Choose files**.
 
 ![A cash sale with its lines, the total received and the account it went into](shot:sales-cash-sale-detail)
 
 ### Print a delivery note
 
-When the goods go with someone, click **Print delivery note** at the top of a posted cash sale. The delivery note for its
+When the goods go with someone, click **Print**, then **Delivery note**, on a posted cash sale. The delivery note for its
 goods opens as a PDF in a new tab, without prices, with boxes for **Delivered by** and **Received by** to sign. It posts
 nothing: the cash sale already took the goods out of stock. See
 [Print a delivery note](guide:sales/sales-orders-and-delivery-notes#print-a-delivery-note).
@@ -97,7 +100,7 @@ A posted cash sale is never turned back into a draft (a draft is changed with **
 For a mistake in what was recorded (the quantity, the price, the customer, the date, the account the money went into,
 how it was paid, the slip number):
 
-1. Open the cash sale and click **Edit** (at the top, or under **Fix a mistake**).
+1. Open the cash sale and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. Change what is wrong.
 3. In **Reason for the change**, say why, for example "Three bags were sold, not two".
 4. Click **Save changes**.
@@ -110,7 +113,7 @@ If the account the money went into is reconciled, or the sale is matched to a ba
 first: click **Yes, edit it** to go on. If the books are closed for its date, an owner or admin confirms in the same
 way; anyone else is asked to have an owner or admin do it.
 
-A cash sale cannot be edited, and **Fix a mistake** says why, when:
+A cash sale cannot be edited, and the **Fix a mistake** pop-up says why, when:
 
 - it is registered with the tax authority: correct it with a credit note;
 - a credit note was issued against it: void the credit note first, or correct the sale with another credit note;
@@ -121,8 +124,8 @@ A cash sale cannot be edited, and **Fix a mistake** says why, when:
 For a sale entered by mistake (wrong customer, entered twice):
 
 1. Open the cash sale.
-2. Under **Void this cash sale**, type the **Reason**.
-3. Click **Void cash sale**.
+2. Click **More**, then **Void**.
+3. In the pop-up, type the **Reason** and click **Void cash sale**.
 
 The entry is reversed, any goods come back into stock and the number is kept. Then record it again correctly.
 
@@ -131,7 +134,7 @@ The entry is reversed, any goods come back into stock and the number is kept. Th
 For goods returned or a price taken off afterwards, or when the sale is registered with the tax authority (a registered
 sale is corrected with a credit note, not voided):
 
-1. Open the cash sale and click **Issue a credit note**.
+1. Open the cash sale and click **More**, then **Issue a credit note**.
 2. Fill in the credit note as described in [Credit notes and refunds](guide:sales/credit-notes-and-refunds).
 
 Because the sale was paid on the spot, the credit stays as the customer's credit. Give the money back from the credit

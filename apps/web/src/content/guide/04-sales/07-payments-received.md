@@ -140,25 +140,30 @@ An invoice paid in the meantime is no longer listed when you open the draft.
 
 The page shows the date, method, reference, cheque number, **Tax withheld**, **Bank fee**, and what the payment is
 **Applied** to: each invoice, and each amount owed by journal, with the amount and an **Un-apply** button (see
-[Undo an application](guide:sales/payments-received#undo-an-application)). The panels on the right depend on what is left.
+[Undo an application](guide:sales/payments-received#undo-an-application)). The bar at the top has **Apply to an invoice**
+while part of the payment is not applied, **Edit**, and the menus **Print** and **More**. **More** has **Fix a mistake**,
+**Refund what is left**, **The cheque bounced** (cheques only) and **Reverse**. Each opens in a pop-up. Beside the
+payment, a panel shows the amount, what is not applied yet, and any tax withheld or bank fee, with its **Activity**.
 
-![A payment's page with the invoices it settled and the panels to apply or refund what is left](shot:sales-payment-detail)
+![A payment's page with the invoices it settled and the panel beside it](shot:sales-payment-detail)
 
 ### Apply credit left on a payment
 
-1. Open the payment. The panel **Not allocated** shows what is left.
+1. Open the payment and click **Apply to an invoice**. The pop-up shows what is not applied yet.
 2. Choose the **Invoice** and check the **Amount**.
 3. Click **Apply to the invoice**.
 
 ### Pay an overpayment back
 
-1. Open the payment. Under **Pay the credit back**, check the **Amount** (at most what is left).
+1. Open the payment and click **More**, then **Refund what is left**. In the pop-up, check the **Amount** (at most
+   what is left).
 2. Choose **Paid from**, **Payment method** and **Date**, and add a **Reference** or **Cheque number (cheques only)**.
 3. Click **Record refund**. See [Credit notes and refunds](guide:sales/credit-notes-and-refunds#refund-a-customer).
 
 ### A cheque bounced
 
-1. Open the cheque payment. Under **The cheque bounced**, enter **Returned by the bank on**.
+1. Open the cheque payment and click **More**, then **The cheque bounced**. In the pop-up, enter **Returned by the bank
+   on**.
 2. Enter **The bank's charge**, if any, and a **Reason** such as "Insufficient funds".
 3. Click **Record bounced cheque**.
 
@@ -170,7 +175,7 @@ booked to bank charges. The deposit and the bounce both stay on the bank stateme
 
 A recorded payment with a wrong date, account, method, reference, amount or invoice is edited in place.
 
-1. Open the payment. Under **Fix a mistake**, click **Edit**.
+1. Open the payment and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. In **Reason for the change**, say why, for example "The bank shows 5,000, received on the 13th". Required.
 3. Change the **Amount received**, **Tax withheld by the customer**, **Bank fee kept**, **Date**, **Payment method**,
    **Received into**, **Cheque number** or **Reference**.
@@ -191,7 +196,7 @@ reconciliation stays; it is marked as changed only if the bank side (the amount,
 and a statement line stays matched unless it does. In closed books only an owner or admin can go ahead. See
 [Reconcile](guide:banking/reconcile).
 
-Sometimes a payment cannot be edited as it is. The **Fix a mistake** panel then says why instead of offering **Edit**:
+Sometimes a payment cannot be edited as it is. The **Fix a mistake** pop-up then says why instead of offering **Edit**:
 
 | Why | What to do |
 | --- | --- |
@@ -213,8 +218,8 @@ the change.
 
 For a transfer that came back, or a payment that should never have been recorded:
 
-1. Under **Reverse this payment**, enter the **Date** and the **Reason**.
-2. Click **Reverse payment**.
+1. Open the payment and click **More**, then **Reverse**.
+2. In the pop-up, enter the **Date** and the **Reason**, and click **Reverse payment**.
 
 The entry is reversed and the invoices owe again. A payment that was partly refunded cannot be reversed until the
 refund is reversed.

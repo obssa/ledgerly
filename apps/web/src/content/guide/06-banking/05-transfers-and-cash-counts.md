@@ -82,21 +82,22 @@ Go to **Banking › Transfers**. Every transfer is listed, newest first, with it
 amount and the memo. Narrow the list by date, by account (either side), by status, or by searching for a number or
 a memo. Click a number to open the transfer.
 
-A transfer's page shows both accounts, what was sent and what arrived, the rate and the fee, the **Transaction
-journal** (what it put in the books), and its **History**. Anywhere else a transfer shows, such as a bank register or
+A transfer's page shows both accounts, what was sent and what arrived, the rate and the fee, and the **Transaction
+journal** (what it put in the books). The bar at the top has **Edit** and a **More** menu with **Print**, **Fix a
+mistake** and **Void**. Beside the transfer, a panel shows the amount (and the fee), with its **Activity**. Anywhere else a transfer shows, such as a bank register or
 the journal, its number opens the same page.
 
 ## Edit a transfer
 
 When a transfer has the wrong date, account, amount, rate, fee or memo, edit it. It keeps its number.
 
-1. Open the transfer and click **Edit**.
+1. Open the transfer and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. Change what is wrong.
 3. Type the **Reason for the change**.
 4. Click **Save changes**.
 
 The transfer shows the new figures, and the registers and reports show it once, as it stands. The version before
-stays in its **History**, with who changed it, when and why.
+stays in its **Activity**, with who changed it, when and why.
 
 | What | Can it change? |
 | --- | --- |
@@ -116,8 +117,8 @@ If the books are closed for the transfer's date, only an owner or admin can edit
 When the money never moved, void the transfer.
 
 1. Open the transfer.
-2. Under **Void this transfer**, type the **Reason**.
-3. Click **Void transfer**.
+2. Click **More**, then **Void**.
+3. In the pop-up, type the **Reason** and click **Void transfer**.
 
 Its entry is reversed, so both accounts are back as they were. The transfer stays in the list, marked **Voided**, and
 its number is not used again.

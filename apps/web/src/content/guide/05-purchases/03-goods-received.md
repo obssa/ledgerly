@@ -20,7 +20,7 @@ are simply billed.
 ## Record goods that arrived
 
 1. Go to **Purchases › Purchase orders** and open the order.
-2. In the **Goods arrived?** panel, set **Arrived on**. It can be any day from the order's date to today.
+2. Click **Receive goods** (in the bar at the top, or under **More**). In the pop-up, set **Arrived on**. It can be any day from the order's date to today.
 3. In **Their delivery note**, type the number on the supplier's delivery note, for example APP-DN-3310.
 4. For each line, check the quantity. It starts with everything still to come. Type what actually arrived, or **0**
    for a line that did not come.
@@ -28,7 +28,7 @@ are simply billed.
 6. Add a **Note** if something was damaged or short.
 7. Click **Record the goods received**. The goods received note opens with its number.
 
-The purchase order now shows the quantity under **Received**, and the note is listed in its **Goods received** panel.
+The purchase order now shows the quantity under **Received**, and the note is listed in its **Linked** tab.
 Record as many notes as there are deliveries.
 
 > [!TIP]
@@ -45,7 +45,8 @@ at the order's cost.
 
 Click a note's number to open it. It shows the supplier, the order it belongs to, their delivery note, when the goods
 **Arrived** and which warehouse they went **Into**, and each line with its **Value at the order's cost**. Click
-**See its journal entry** to see exactly what it posted.
+**See its journal entry** to see exactly what it posted. Its history is in the **Activity** tab beside it, and
+**More** has **Print** and **Void**.
 
 ![A goods received note with its lines at the order's cost](shot:purchases-goods-received-detail)
 
@@ -62,7 +63,7 @@ at month end to chase suppliers for invoices you have not received.
 
 ## Bill the goods
 
-When the supplier's invoice arrives, open the purchase order and use **The supplier's invoice came in?** A line that
+When the supplier's invoice arrives, open the purchase order and click **Make the bill**. A line that
 was received shows how much is "received, not billed"; type the quantity on their invoice and click **Make the bill**.
 Check the draft against the invoice and approve it. See [Bills](guide:purchases/bills).
 
@@ -90,8 +91,8 @@ order's date, the VAT is part of the cost.
 ## Void a note recorded by mistake
 
 1. Open the goods received note.
-2. In **Recorded by mistake?**, type a **Reason**.
-3. Click **Void the note**.
+2. Click **More**, then **Void**.
+3. In the pop-up, type a **Reason** if you like, and click **Void the note**.
 
 Voiding takes the goods out of stock again and reverses the entry. If the stock's value has changed since, the
 difference is booked as an inventory adjustment. The note is kept, marked **Void**.
