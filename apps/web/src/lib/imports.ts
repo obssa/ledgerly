@@ -37,7 +37,7 @@ export const IMPORT_KINDS = {
   },
   journals: {
     label: "Journals",
-    required: "Date, Account, and Debit or Credit are required; each entry balances and is dated after the conversion date (the opening balances cover everything up to it). They post as manual journals (above the approval limit they wait for approval), all or none. Receivables, payables and stock are not journalled: they come from their documents.",
+    required: "Journal date, Account (its code or its name), and Debit or Credit are required. Rows with the same Journal number are one journal and keep that number; each journal balances, its tax included, and is dated after the conversion date (the opening balances cover everything up to it). A line on Accounts receivable or payable names the customer or supplier under Name. A Tax code adds the tax on its own line. They post as manual journals (above the approval limit they wait for approval), all or none. Stock is not journalled: it comes from its documents.",
   },
 } as const;
 
@@ -126,13 +126,33 @@ export interface ImportResult {
   fields?: ImportField[];
   /** Step 11: how the file's dates were read. */
   date_format?: string;
+  /** Step 12, journals: what was noticed but does not stop the file (a journal's rows apart). */
+  warnings?: { row: number; name: string | null; messages: string[] }[];
+  /** Step 12, journals: each journal of the file, its rows, totals (the tax included) and whether it is fine. */
+  summary?: JournalImportSummary[];
+}
+
+/** Step 12: one journal of an import file, as Check sums it up. */
+export interface JournalImportSummary {
+  journal: string | null;
+  date: string;
+  rows: [number, number];
+  lines: number;
+  debit: string;
+  credit: string;
+  tax: string;
+  currency: string;
+  balanced: boolean;
+  ok: boolean;
 }
 
 /** Step 11: a field an import reads, for "Match your columns". */
 export interface ImportField { field: string; label: string; required: boolean; heading: string }
 
 /** Step 11: the kinds that can add the customers or suppliers a file names. */
-export const ADDS_CONTACTS: Partial<Record<ImportKind, "customers" | "suppliers">> = { "open-invoices": "customers", "open-bills": "suppliers" };
+export const ADDS_CONTACTS: Partial<Record<ImportKind, "customers" | "suppliers" | "customers and suppliers">> = {
+  "open-invoices": "customers", "open-bills": "suppliers", journals: "customers and suppliers",
+};
 
 /** What the result says, in a sentence. */
 export function importSummary(r: ImportResult): string {
@@ -148,7 +168,10 @@ export function importSummary(r: ImportResult): string {
     return (r.checked ? `All ${r.rows} rows are fine. Import them to bring in the open ${noun}.` : `${r.added} open ${noun} brought in.`) + people;
   }
   if (r.kind === "journals") {
-    return r.checked ? `All ${r.rows} lines are fine. Import them to post the journals.` : `${r.added} journals posted (or sent for approval).`;
+    const n = r.contacts_added?.length ?? 0;
+    const people = n === 0 ? "" : ` ${n} new customer${n === 1 ? " or supplier" : "s or suppliers"} ${r.checked ? "will be" : "were"} added: ${r.contacts_added!.join(", ")}.`;
+    const journals = r.summary?.length ?? 0;
+    return (r.checked ? `All ${journals || r.rows} ${journals ? "journals" : "lines"} are fine. Import them to post the journals.` : `${r.added} journals posted (or sent for approval).`) + people;
   }
   if (r.kind === "opening-balances") {
     return r.checked ? `All ${r.rows} lines are fine. Import them to enter the opening balances.` : `Opening balances entered: ${r.added} accounts.`;

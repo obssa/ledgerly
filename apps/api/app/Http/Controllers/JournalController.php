@@ -503,9 +503,10 @@ final class JournalController extends Controller
         $lines = DB::table('journal_lines as l')->join('accounts as a', 'a.id', '=', 'l.account_id')
             ->leftJoin('contacts as c', 'c.id', '=', 'l.contact_id')
             ->leftJoin('dimensions as dl', 'dl.id', '=', 'l.location_id')->leftJoin('dimensions as dc', 'dc.id', '=', 'l.class_id')->leftJoin('dimensions as dp', 'dp.id', '=', 'l.project_id')
+            ->leftJoin('tax_rates as r', 'r.id', '=', 'l.tax_rate_id')
             ->where(['l.company_id' => $companyId, 'l.journal_entry_id' => $entry->getKey()])->orderBy('l.line_no')
             ->get(['l.id', 'l.line_no', 'l.account_id', 'a.code', 'a.name as account', 'a.type', 'a.system_key', 'l.description', 'l.debit', 'l.credit', 'l.amount_txn', 'l.contact_id', 'c.name as contact',
-                'l.location_id', 'dl.name as location', 'l.class_id', 'dc.name as class', 'l.project_id', 'dp.name as project']);
+                'l.location_id', 'dl.name as location', 'l.class_id', 'dc.name as class', 'l.project_id', 'dp.name as project', 'l.tax_rate_id', 'r.code as tax', 'r.name as tax_name', 'l.tax_line']);
         // 140: the open item of each line on accounts receivable or payable (a reversal's lines have none).
         $items = JournalItems::ofEntry($companyId, (string) $entry->getKey());
         // 141: what each open item is applied to, or what is applied to it.
@@ -553,6 +554,9 @@ final class JournalController extends Controller
                 'description' => $l->description, 'debit' => (string) $l->debit, 'credit' => (string) $l->credit, 'amount_txn' => (string) $l->amount_txn,
                 'contact_id' => $l->contact_id, 'contact' => $l->contact, 'location_id' => $l->location_id, 'location' => $l->location,
                 'class_id' => $l->class_id, 'class' => $l->class, 'project_id' => $l->project_id, 'project' => $l->project,
+                // 158: the line's tax code; tax_line marks the line that is that tax (left out when the journal is edited:
+                // it is worked out again from the line before it).
+                'tax_rate_id' => $l->tax_rate_id, 'tax' => $l->tax, 'tax_name' => $l->tax_name, 'tax_line' => (bool) $l->tax_line,
                 'control' => JournalItems::CONTROL[$l->system_key] ?? null, 'open_item' => $item($l),
             ])->values(),
             'total' => (string) $lines->reduce(fn ($t, $l) => $t->plus((string) $l->debit), \Brick\Math\BigDecimal::zero())->toScale(2),

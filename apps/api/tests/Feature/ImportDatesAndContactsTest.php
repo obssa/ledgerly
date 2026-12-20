@@ -99,7 +99,7 @@ final class ImportDatesAndContactsTest extends TestCase
         $this->assertTrue($fields['contact']['required']);
         $this->assertFalse($fields['due_date']['required']);
         $this->assertSame('contact_email', $this->getJson('/api/v1/imports/open-invoices/columns', $h)->json('columns.email'));
-        $this->getJson('/api/v1/imports/journals/columns', $h)->assertOk()->assertJsonPath('fields.0.field', 'date');
+        $this->getJson('/api/v1/imports/journals/columns', $h)->assertOk()->assertJsonPath('fields.0.field', 'journal_number');
 
         // Another company: none of the customers added here, and none of their documents.
         $this->actingAs($this->createUser('Selam', 'selam-' . Str::random(4) . '@example.test'), 'sanctum');

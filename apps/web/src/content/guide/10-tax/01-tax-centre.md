@@ -25,8 +25,8 @@ From top to bottom, the Tax centre shows:
 | **Report period** | The period of the worksheet. It opens on **Last month**, the month you usually file for. |
 | Overdue or due soon notice | A coloured line, for example "1 return overdue. 1 due within ten days. See the filing calendar below." |
 | **Figures** | The tax for the period: what you owe the tax authority, or the credit you carry forward. |
-| By rate and documents | For VAT: the sales and purchases at each rate, then every document one by one. For withholding: the register of payments with tax withheld. |
-| **Not explained by a current document** | Manual journals, voids and edits that moved a tax account. Shown only when there are any. |
+| By rate and documents | For VAT: the sales and purchases at each rate, then every document one by one, with the journals whose lines carry a tax code. For withholding: the register of payments with tax withheld. |
+| **Not explained by a current document** | Manual journals without a tax code, voids and edits that moved a tax account. Shown only when there are any. |
 | Filed, or **Record the return as filed** | A green line linking to the return if the period is already filed; otherwise the form to record it as filed. |
 | **Filing calendar** | Each month's return, its due date and where it stands. |
 | **Tax audit file** | The documents and ledger lines of the period, as CSV files. |
@@ -57,9 +57,11 @@ Evenbooks reads what the tax accounts moved in the period:
 
 Entries that settled an earlier return are left out, so a payment to the tax authority never appears as tax of the
 period. Under the figures, each document that carried tax is listed and links to the invoice, cash sale, bill or
-expense, so you can check any amount. Anything that moved a tax account without a document behind it (a manual journal,
-a voided document, an edit) is listed under **Not explained by a current document**: it is part of the figures, so
-look at it before you file.
+expense, so you can check any amount. A manual journal whose lines carry a tax code is listed with them as a
+**Journal**, at its rate (see [Tax on a journal line](guide:accounting/journal-entries#tax-on-a-journal-line)); a
+reversed one comes to nothing. Anything else that moved a tax account without a document behind it (a journal without
+a tax code, a voided document, an edit) is listed under **Not explained by a current document**: it is part of the
+figures, so look at it before you file.
 
 Documents marked **Out of scope of tax** never appear on a return.
 

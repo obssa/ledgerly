@@ -82,18 +82,49 @@ You need to be an accountant, owner or admin.
    balance is filled in for you. The account's balance shows small under it, and in the account list each account
    has its balance on the right (for roles that may see the books).
 6. Add a **Description** if the line needs its own words, and a **Name** (a customer or supplier) if it is about one.
-7. If your company uses classes, projects or locations, choose them on the lines that need them.
-8. Typing on the last line opens another. **Add lines** adds four more; **Clear all lines** starts the lines again.
+7. If the line's amount carries tax, choose its rate under **Tax**. See [Tax on a journal line](#tax-on-a-journal-line).
+8. If your company uses classes, projects or locations, choose them on the lines that need them.
+9. Typing on the last line opens another. **Add lines** adds four more; **Clear all lines** starts the lines again.
    The ⧉ button copies a line below it, and × removes it.
-9. In **Memo**, say what the entry is for, such as "November rent accrued". The memo is how it is found again, so it
+10. In **Memo**, say what the entry is for, such as "November rent accrued". The memo is how it is found again, so it
    is required. It can run to several lines: the box grows as you type.
-10. Check the foot of the table: it reads **Balanced** when debits equal credits, or **Out by** and the difference.
-11. Click **Save and close** to open the posted entry, or **Save and new** to post it and start the next one.
+11. Check the foot of the table: it reads **Balanced** when debits equal credits (the tax included), or **Out by** and
+   the difference.
+12. Click **Save and close** to open the posted entry, or **Save and new** to post it and start the next one.
 
 ![The New journal entry form with its date, memo, reverse-on date and two lines](shot:accounting-journal-new)
 
 For example, to accrue Abyssinia Coffee's November warehouse rent of ETB 25,000.00 before the landlord's invoice
 arrives, debit 6100 Rent expense and credit 2100 Accrued expenses.
+
+### Tax on a journal line
+
+The **Tax** column, after **Name**, lists your tax rates in effect on the journal's date (withholding is not among
+them: it is recorded on payments). Choosing one makes the line's amount the amount **before tax**. The tax is worked out
+at once, shown under the rate ("+ tax 150.00 on its own line"), and added to the totals at the foot of the table, so
+the other side of the journal must carry it too.
+
+When you save, Evenbooks adds the tax as a line of its own, right after yours:
+
+| The line | Where its tax goes |
+| --- | --- |
+| On an income account, or a credit to any account that is not an expense or an asset (a sale) | VAT payable (output VAT); Turnover tax payable for a turnover tax rate |
+| On an expense or asset account, or another debit (a purchase), by a company registered for VAT on the journal's date | VAT receivable (input VAT) |
+| A purchase by a company not registered for VAT, or at a rate that is not VAT | The line's own account: the tax is part of the cost |
+
+For example, a market stall's takings of ETB 1,150.00 with VAT at 15% included: debit 1100 Bank account 1,150.00 and
+credit 4000 Sales 1,000.00 with **VAT15**. The journal posts three lines: the bank, sales of 1,000.00 and VAT payable of
+150.00.
+
+The tax is rounded to the cent. A rate of 0% (zero-rated or exempt) adds no line, but the line keeps its rate, so the
+VAT return counts its amount. A tax code cannot go on a tax account itself, or on Accounts receivable or payable: put it
+on the income or expense line.
+
+The entry's page shows a **Tax** column with each line's code; the tax line reads "VAT15 tax". When you edit the
+journal, the tax lines are left out of the form and worked out again from the lines they belong to.
+
+On the VAT return, a journal with a tax code is listed with the invoices and bills, at its rate, as a **Journal**, and
+opens from there. See [VAT](guide:tax/vat).
 
 ### Accruals that reverse themselves
 

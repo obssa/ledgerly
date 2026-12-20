@@ -425,13 +425,15 @@ export async function getDocumentJournal(entryId: string | null | undefined): Pr
 
 /** What the manual journal form needs: the accounts it may use, the active dimensions, and the company's currency. */
 export async function getJournalOptions(): Promise<{ accounts: Account[]; dimensions: Dimension[]; baseCurrency: string; currencies: string[];
-  names: { id: string; name: string; customer?: boolean; supplier?: boolean }[] } | null> {
+  names: { id: string; name: string; customer?: boolean; supplier?: boolean }[]; taxRates: TaxRate[] } | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const [accounts, dimensions, currencies, customers, suppliers] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx), ledgerly.currencies(ctx),
+    const [accounts, dimensions, currencies, customers, suppliers, rates] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx), ledgerly.currencies(ctx),
       ledgerly.customers({}, ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] })),
-      ledgerly.suppliers({}, ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] }))]);
+      ledgerly.suppliers({}, ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] })),
+      // Step 12: the Tax column. Withholding is recorded on payments, never on a journal.
+      ledgerly.taxRates(ctx).catch(() => ({ data: [] as TaxRate[] }))]);
     // The Name column: every active customer and supplier once (a company can be both), by name, with which it is: a
     // line on Accounts receivable names a customer, one on Accounts payable a supplier.
     const names = new Map<string, { name: string; customer?: boolean; supplier?: boolean }>();
@@ -441,6 +443,7 @@ export async function getJournalOptions(): Promise<{ accounts: Account[]; dimens
       accounts: accounts.data, dimensions: dimensions.data.filter((d) => d.is_active), baseCurrency: currencies.base_currency,
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled && c.currency !== currencies.base_currency).map((c) => c.currency)],
       names: [...names].map(([id, n]) => ({ id, ...n })).sort((a, b) => a.name.localeCompare(b.name)),
+      taxRates: rates.data.filter((r) => r.kind !== "withholding"),
     };
   });
 }

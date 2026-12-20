@@ -168,6 +168,8 @@ final class PostingService
                 'location_id' => $line->dimensions['location_id'] ?? null,
                 'class_id' => $line->dimensions['class_id'] ?? null,
                 'project_id' => $line->dimensions['project_id'] ?? null,
+                'tax_rate_id' => $line->taxRateId,
+                'tax_line' => $line->taxLine,
             ];
         }
         DB::table('journal_lines')->insert($rows); // one statement: the balances trigger runs once per entry
@@ -684,9 +686,11 @@ final class PostingService
             $txn = Money::of($line->amount_txn, $entry->currency)->negated();
             $dimensions = array_filter(['location_id' => $line->location_id, 'class_id' => $line->class_id, 'project_id' => $line->project_id]);
 
-            $reversal->add($debit->isZero()
+            // 158: a reversal names the same tax rates, so the VAT return counts the journal and its reversal to nothing.
+            $reversal->add(($debit->isZero()
                 ? JournalLineDraft::debit($line->account_id, Money::of($line->credit, $baseCurrency), $txn, $line->description, $line->contact_id, $dimensions)
-                : JournalLineDraft::credit($line->account_id, $debit, $txn->negated(), $line->description, $line->contact_id, $dimensions));
+                : JournalLineDraft::credit($line->account_id, $debit, $txn->negated(), $line->description, $line->contact_id, $dimensions))
+                ->withTaxRate($line->tax_rate_id ?? null, (bool) ($line->tax_line ?? false)));
         }
 
         return $reversal;

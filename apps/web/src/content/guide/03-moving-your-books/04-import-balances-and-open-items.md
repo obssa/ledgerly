@@ -161,22 +161,47 @@ your accountant prepared.
 
 | Column | Required | What to enter |
 | --- | --- | --- |
-| **Date** | Required | The entry's date, after the conversion date, written `2026-11-30` |
-| **Reference** | Optional | Rows with the same date and reference are one entry |
-| **Memo** | Optional | What the entry is for |
-| **Account** | Required | The account's code |
+| **Journal number** | Optional | Rows with the same number are one journal, which keeps that number. Empty: the next number |
+| **Journal date** | Required | After the conversion date, in your date format or as `2026-11-30`. One date for each journal |
+| **Account** | Required | The account's code or its name (or both, such as `1100 Bank account`) |
 | **Debit** | Optional | A debit or a credit on each row |
 | **Credit** | Optional | |
 | **Description** | Optional | The line's own words |
+| **Name** | Optional | A customer or supplier. Needed on a line on Accounts receivable or payable |
+| **Currency** | Optional | Three letters; empty for your company's own |
+| **Exchange rate** | Optional | Your currency for one unit; empty for the day's rate |
+| **Class**, **Location**, **Project** | Optional | By name or code |
+| **Tax code** | Optional | The rate's code, such as `VAT15`. The amount is then before tax, and the tax is added on its own line |
+| **Memo** | Optional | What the journal is for, on its first row |
 
-Each entry (the rows sharing a date and reference) must balance. A file holds up to 200 entries, all dated after the
-conversion date and no later than today. A row dated on or before the conversion date is refused, with its row number:
-the opening balances already cover everything up to the end of that day, so the entry would be counted twice. Put what
-the old books still lacked into the opening balances instead. The receivable, payable, stock, undeposited funds and retained earnings accounts are kept by their
-documents and cannot be used.
+A file without journal numbers makes one journal of each date. A file holds up to 2,000 rows and 500 journals.
 
-**What it posts:** each entry posts as a manual journal. If your company has an approval limit for journals, an entry
-above it waits for someone else to approve it instead. See [Journal entries](guide:accounting/journal-entries).
+**Check** sums up each journal: its rows, debits, credits and tax, and whether it is fine. Before anything is saved,
+each journal must balance, its tax included; one that does not is named with the difference, for example "Journal
+JV-1101 does not balance: debits 1100.00, credits 1150.00 (the tax included), a difference of 50.00 ETB."
+
+Also checked, row by row:
+
+- **A journal number already in Evenbooks** is refused, so the same file cannot be imported twice. Leave that journal
+  out, or give it another number.
+- **A journal's rows apart in the file** (JV-7, then JV-8, then JV-7 again) are put together as one journal, with a
+  note under **Worth a look**. It does not stop the file.
+- **Accounts receivable and payable** can be used: the line goes on the account of the customer or supplier under
+  **Name**, as an open item. A line on one without a name is refused.
+- **Add customers and suppliers that are not in Evenbooks yet** is ticked at first. A name not found is then added: as
+  a supplier when its line is on Accounts payable, otherwise as a customer, with the **Email**, **Phone** and **TIN**
+  columns of its row. **Check** lists who would be added. Untick it to stop at any name not found.
+- An account, class, location, project or tax code not found, or two accounts of the same name, is refused with its
+  row: use the code.
+
+Every journal is dated after the conversion date and no later than today. A row dated on or before the conversion date
+is refused, with its row number: the opening balances already cover everything up to the end of that day, so the entry
+would be counted twice. Put what the old books still lacked into the opening balances instead. Stock, undeposited funds
+and retained earnings are kept by their documents and cannot be used.
+
+**What it posts:** each journal posts as a manual journal under its number, with its tax lines. If your company has an
+approval limit for journals, a journal above it waits for someone else to approve it instead. See
+[Journal entries](guide:accounting/journal-entries).
 
 ## Related
 

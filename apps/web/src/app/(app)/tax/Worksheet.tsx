@@ -10,7 +10,10 @@ import { documentsAtRate, rateDrillable, type TaxSide } from "@/lib/taxDrill";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
 
-const DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense" };
+const DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", journal: "Journal" };
+
+/** Where a document of the return opens: a journal with a tax code (step 12) on its journal page. */
+const docHref = (d: { type: string; id: string }) => (d.type === "journal" ? `/journal/${encodeURIComponent(d.id)}` : sourceHref({ type: d.type, id: d.id }));
 
 /** `href`: where a rate's amounts open (the documents at that rate, further down the page); none when they cannot be listed. */
 function Rates({ rows, caption, href }: { rows: TaxRateRow[]; caption: string; href?: (code: string) => string | null }) {
@@ -58,13 +61,13 @@ function Documents({ rows, caption, base, id, only }: { rows: TaxDocumentRow[]; 
         {rows.map((d) => (
           <tr key={d.id}>
             <td className="num"><Dt v={d.date} /></td>
-            <td><Link href={sourceHref({ type: d.type, id: d.id }) ?? `/invoices/${encodeURIComponent(d.id)}`} className="hover:underline">{DOC_LABEL[d.type] ?? d.type} {d.number ?? ""}</Link></td>
+            <td><Link href={docHref(d) ?? `/invoices/${encodeURIComponent(d.id)}`} className="hover:underline">{DOC_LABEL[d.type] ?? d.type} {d.number ?? ""}</Link></td>
             {refs && <td>{d.reference ?? ""}</td>}
             <td>{d.contact}</td><td className="num">{d.tax_id ?? "—"}</td>
             {due && <td className="num"><Dt v={d.due_date} empty="" /></td>}
             {foreign && <><td>{d.currency !== base ? d.currency : ""}</td><td className="num text-right">{d.currency !== base ? d.exchange_rate : ""}</td></>}
             <td className="num text-right">{formatAmount(d.taxable)}</td><td className="num text-right">{formatAmount(d.tax)}</td>
-            <td className="num text-right"><DrillAmount value={toString(parse(d.taxable) + parse(d.tax))} what="the transaction of" href={sourceHref({ type: d.type, id: d.id })} /></td>
+            <td className="num text-right"><DrillAmount value={toString(parse(d.taxable) + parse(d.tax))} what="the transaction of" href={docHref(d) ?? undefined} /></td>
           </tr>
         ))}
       </tbody>
