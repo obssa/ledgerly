@@ -244,6 +244,9 @@ final class QuoteWorkflow
                 'prices_include_tax' => (bool) $source->prices_include_tax,
                 'tax_mode' => $source->tax_mode,   // 110
                 'notes' => $source->notes,
+                // The customer's PO number goes on to the order or invoice made from a quote or order (step 6); a
+                // bill's reference is the supplier's own invoice number, so a purchase order's is not carried to it.
+                ...($to !== 'bill' ? ['reference' => $source->reference] : []),
                 'warehouse_id' => $this->warehouses->usable($source->warehouse_id),   // 151: archived since, the main one is taken
                 'salesperson_id' => $source->salesperson_id,
                 'class_id' => $source->class_id,   // 111
