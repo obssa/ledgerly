@@ -141,7 +141,8 @@ final class OrderDepositTest extends TestCase
         $order = $this->postJson('/api/v1/sales-orders', ['contact_id' => $this->c['contact'], 'issue_date' => '2026-11-02', 'currency' => 'ETB',
             'deposit_amount' => '100', 'deposit_account_id' => $this->c['bank'],
             'lines' => [['description' => 'Roasted coffee', 'quantity' => '1', 'unit_price' => '600', 'account_id' => $this->c['sales']]]], $this->h)->assertCreated()->json('id');
-        $this->assertSame([null, null], array_values((array) $this->owner()->table('documents')->where('id', $order)->first(['deposit_amount', 'deposit_account_id'])));
+        // No deposit on the order itself (113's columns, no amount and no account): an order's deposit is a payment.
+        $this->assertSame(['0.00', null], array_values((array) $this->owner()->table('documents')->where('id', $order)->first(['deposit_amount', 'deposit_account_id'])));
     }
 
     public function test_another_company_cannot_take_a_deposit_on_the_order_or_see_it(): void
