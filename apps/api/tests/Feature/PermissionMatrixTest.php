@@ -541,7 +541,8 @@ final class PermissionMatrixTest extends TestCase
     {
         parent::setUp();
         // Every company route as one user per role: more than the API's limit of requests a minute. Not what this test is about.
-        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithRedis::class]);
+        // The general API limit runs as ThrottleApiRequests (its own store); every class that throttles is left out.
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithRedis::class, \App\Http\Middleware\ThrottleApiRequests::class]);
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $this->company = $this->companyWithRecords('owner@example.test', 'Matrix Trading');
     }
