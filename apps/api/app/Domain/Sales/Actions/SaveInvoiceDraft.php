@@ -75,6 +75,7 @@ final class SaveInvoiceDraft
             if ($type !== 'invoice') {
                 unset($data['deposit_amount'], $data['deposit_account_id']);
             }
+            \App\Domain\Tax\ReverseCharge::assertLines($type, $data['lines'] ?? []);   // 164: purchases only, and only once switched on
             \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
             $calc = $this->calculate($data);
             if (in_array($type, ['bill', 'expense'], true)) {   // step 10: an expense buys stock items as a bill does
@@ -318,9 +319,11 @@ final class SaveInvoiceDraft
         $perDocument = fn (string $k) => $form[$k] === 'transaction';
         $inclusive = $mode === 'inclusive';
         $outOfScope = $mode === 'out_of_scope';
+        // 164: a reverse-charge rate charges no tax on the document (the supplier is owed the price); the VAT at its rate
+        // is accounted for when the bill is posted (ApproveInvoice).
         $rates = DB::table('tax_rates')
             ->whereIn('id', array_filter(array_column($data['lines'], 'tax_rate_id')))
-            ->pluck('rate', 'id');
+            ->get(['id', 'rate', 'reverse_charge'])->mapWithKeys(fn ($r) => [$r->id => $r->reverse_charge ? '0' : (string) $r->rate]);
 
         $amounts = [];
         $lineRows = [];

@@ -34,7 +34,7 @@ export default async function TaxRatesPage() {
                     <tr key={r.id}>
                       <td className="num font-semibold">{r.code}</td>
                       <td>{r.name}</td>
-                      <td>{RATE_KINDS[r.kind] ?? r.kind}</td>
+                      <td>{RATE_KINDS[r.kind] ?? r.kind}{r.reverse_charge && <span className="block text-[12px] text-muted">Reverse charge: imported services</span>}</td>
                       <td className="num text-right">{ratePercent(r.rate)}%</td>
                       <td className="num">{r.effective_from <= "1900-01-01" ? "The start" : <Dt v={r.effective_from} />}</td>
                       <td className="num">{r.effective_to ? <Dt v={r.effective_to} /> : "—"}</td>
@@ -51,7 +51,7 @@ export default async function TaxRatesPage() {
                 Have your tax adviser confirm the rate and the day it takes effect. A turnover tax (TOT) rate also opens the{" "}
                 <Link href="/tax?kind=tot" className="underline">Turnover tax return</Link> in the Tax centre.
               </p>
-              <TaxRateForm />
+              <TaxRateForm reverseCharge={data.can.reverse_charge} />
             </Card>
           ) : (
             <p className="mt-4 text-[13px] text-muted">Your role reads the rates. Adding one needs a role that manages tax, such as owner, admin or accountant.</p>

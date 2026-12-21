@@ -68,6 +68,27 @@ Expenses work the same way.
 account ETB 40,000.00, debits VAT receivable (input VAT) ETB 6,000.00 and credits Accounts payable ETB 46,000.00. See
 [Bills](guide:purchases/bills).
 
+## Reverse charge on services bought from abroad
+
+> [!NOTE]
+> Reverse charge is built but switched off. It is turned on for your company once your tax adviser confirms the rule.
+> Until then, nothing about it shows.
+
+When it is on, a VAT rate can be added in **Tax › Tax rates** with **Reverse charge: VAT on services bought from
+abroad** ticked. Use that rate on a bill or expense line for a service from a supplier outside the country (a software
+licence, a consultant abroad). The supplier is owed the price only: the bill charges no VAT. When the bill is approved,
+Evenbooks posts the VAT your company accounts for itself:
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| VAT receivable (input VAT) when registered for VAT on the bill's date, otherwise the line's expense account | VAT at the rate | |
+| VAT payable (output VAT) | | VAT at the rate |
+
+For example, a software licence of ETB 2,000.00 at a 15% reverse-charge rate: Accounts payable ETB 2,000.00, and
+ETB 300.00 both owed and reclaimed. The VAT return worksheet shows it on the sales side as **Reverse charge on imported
+services** and on the purchases side beside the bill. A reverse-charge rate cannot be used on a sale or on a manual
+journal.
+
 ## Check the VAT return worksheet
 
 1. Go to **Tax › Tax centre**. The **VAT** tab opens.

@@ -6371,6 +6371,87 @@ BEGIN
   RAISE NOTICE 'PASS T176 a requisition is a numbered draft its requester completes, then kept as submitted, with its lines';
 END $$;
 
+-- T206: VAT reverse charge (164). Only a VAT rate is a reverse-charge rate; a line with one is a purchase line that
+-- charges no tax (the buyer accounts for it); a manual journal never names one; the rate is never changed afterwards.
+-- One transaction, rolled back. Company A as f1, supplier c7, customer c1, the company's first expense account.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c7   constant uuid := '00000000-0000-0000-0000-0000000000c7';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  rc   constant uuid := '00000000-0000-0000-0000-000000206a01';
+  bad  constant uuid := '00000000-0000-0000-0000-000000206a02';
+  inv  constant uuid := '00000000-0000-0000-0000-000000206d01';
+  bill constant uuid := '00000000-0000-0000-0000-000000206d02';
+  l1   constant uuid := '00000000-0000-0000-0000-000000206d03';
+  x    constant uuid := '00000000-0000-0000-0000-000000206e0f';
+  acc  uuid;
+BEGIN
+  SELECT id INTO acc FROM accounts WHERE company_id = a AND type = 'expense' ORDER BY code LIMIT 1;
+
+  -- a: only a VAT rate is a reverse-charge rate.
+  BEGIN
+    INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from, reverse_charge)
+      VALUES (bad, a, 'ET', 'T206WHT', 'Withholding 2%', 'withholding', 0.02, '2020-01-01', true);
+    RAISE EXCEPTION 'FAIL T206a: a withholding rate was marked reverse charge';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO tax_rates (id, company_id, country_code, code, name, kind, rate, effective_from, reverse_charge)
+    VALUES (rc, a, 'ET', 'T206RC', 'VAT 15% reverse charge', 'vat', 0.15, '2020-01-01', true);
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES
+    (inv, a, 'invoice', c1, '2027-08-01', 'ETB'), (bill, a, 'bill', c7, '2027-08-01', 'ETB');
+
+  -- b: not on a sale.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id)
+      VALUES (a, inv, 1, 'Consulting', 1, 1000, sal, 1000, rc);
+    RAISE EXCEPTION 'FAIL T206b: a reverse-charge rate on an invoice';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: the supplier charges no tax on it.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id, line_tax)
+      VALUES (a, bill, 1, 'Software licence', 1, 1000, acc, 1000, rc, 150);
+    RAISE EXCEPTION 'FAIL T206c: a reverse-charge line charged tax';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: kept on a bill at no tax; adding tax later is refused the same way.
+  INSERT INTO document_lines (id, company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id)
+    VALUES (l1, a, bill, 1, 'Software licence', 1, 1000, acc, 1000, rc);
+  BEGIN
+    UPDATE document_lines SET line_tax = 150 WHERE id = l1;
+    RAISE EXCEPTION 'FAIL T206d: tax added to a reverse-charge line';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- e: never on a manual journal.
+  BEGIN
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (x, a, 92069, '2027-08-10', 'ETB', 'manual');
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, tax_rate_id) VALUES
+      (a, x, 1, acc, 100, 0, 100, rc), (a, x, 2, bank, 0, 100, -100, NULL);
+    RAISE EXCEPTION 'FAIL T206e: a journal named a reverse-charge rate';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- f: the rate stays a reverse-charge rate (rates are never edited).
+  UPDATE tax_rates SET reverse_charge = false WHERE id = rc;
+  IF NOT (SELECT reverse_charge FROM tax_rates WHERE id = rc) THEN
+    RAISE EXCEPTION 'FAIL T206f: a reverse-charge rate was changed';
+  END IF;
+END $;
+-- g: another company sees neither the rate nor the line.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $ BEGIN
+  IF EXISTS (SELECT 1 FROM tax_rates WHERE reverse_charge) THEN
+    RAISE EXCEPTION 'FAIL T206g: another company saw the reverse-charge rate';
+  END IF;
+  RAISE NOTICE 'PASS T206 a reverse-charge rate is VAT, used on purchase lines that charge no tax, never on a journal, never changed';
+END $;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

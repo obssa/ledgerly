@@ -25,12 +25,15 @@ final class TaxRateController extends Controller
     {
         $this->authorizeCompany('company.view');
 
+        $reverse = \App\Domain\Tax\ReverseCharge::enabled();
+
         return response()->json([
             'data' => DB::table('tax_rates')
                 ->where('company_id', $current->id())
+                ->when(! $reverse, fn ($q) => $q->where('reverse_charge', false))   // 164: nothing of it shows while off
                 ->orderBy('code')->orderByDesc('effective_from')
-                ->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to']),
-            'can' => ['manage' => (bool) $current->membership()?->can('tax.manage')],
+                ->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to', 'reverse_charge']),
+            'can' => ['manage' => (bool) $current->membership()?->can('tax.manage'), 'reverse_charge' => $reverse],
         ]);
     }
 
@@ -44,7 +47,16 @@ final class TaxRateController extends Controller
             'kind' => ['required', Rule::in(['vat', 'sales_tax', 'tot', 'withholding', 'excise', 'other'])],
             'rate' => ['required', 'decimal:0,6', 'gte:0', 'lt:1'],   // 0.075 = 7.5%
             'effective_from' => ['required', 'date_format:Y-m-d'],
+            // 164: VAT on services bought from abroad, accounted for by the company itself (switched on by config).
+            'reverse_charge' => ['sometimes', 'boolean'],
         ], ['code.regex' => 'Use capital letters, digits and _ only (for example TOT2).']);
+        $data['reverse_charge'] = (bool) ($data['reverse_charge'] ?? false);
+        if ($data['reverse_charge'] && ! \App\Domain\Tax\ReverseCharge::enabled()) {
+            throw ValidationException::withMessages(['reverse_charge' => ['Reverse charge is not switched on yet: it waits for your tax adviser to confirm the rule.']]);
+        }
+        if ($data['reverse_charge'] && $data['kind'] !== 'vat') {
+            throw ValidationException::withMessages(['reverse_charge' => ['Only a VAT rate can be a reverse-charge rate.']]);
+        }
 
         $company = $current->get();
         // One version of a code per day it takes effect (the database's unique index says the same, less kindly).

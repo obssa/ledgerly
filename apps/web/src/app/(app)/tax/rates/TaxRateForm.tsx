@@ -7,8 +7,11 @@ import { todayIn } from "@/lib/dates";
 import { RATE_KINDS } from "@/lib/tax";
 import { addTaxRate } from "../actions";
 
-/** A new tax rate: its code, name and kind, the rate as a percentage, and the day it takes effect. */
-export function TaxRateForm() {
+/**
+ * A new tax rate: its code, name and kind, the rate as a percentage, and the day it takes effect. 164: once reverse
+ * charge is switched on, a VAT rate can be one for services bought from abroad.
+ */
+export function TaxRateForm({ reverseCharge = false }: { reverseCharge?: boolean }) {
   const [state, action, pending] = useActionState(addTaxRate, undefined);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   return (
@@ -39,6 +42,14 @@ export function TaxRateForm() {
         <label className="field-label" htmlFor="rate-from">Takes effect on</label>
         <DateInput className={`field ${bad("effective_from") ? "!border-bad" : ""}`} id="rate-from" name="effective_from" defaultValue={todayIn()} required />
       </div>
+      {reverseCharge && (
+        <label className="col-span-full flex items-start gap-2.5 text-sm" htmlFor="rate-reverse">
+          <input type="checkbox" id="rate-reverse" name="reverse_charge" className="mt-0.5 size-4" />
+          <span>Reverse charge: VAT on services bought from abroad
+            <span className="block text-[13px] text-muted">VAT kind only. The supplier is owed the price; your company owes the VAT and, when registered, reclaims it. Use it on bills and expenses.</span>
+          </span>
+        </label>
+      )}
       <div className="col-span-full"><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add rate"}</button></div>
     </ActionForm>
   );

@@ -154,6 +154,7 @@ final class EditPostedInvoice
         }
         // A posted credit note keeps its invoice's salesperson; an invoice's or a cash sale's may change to another active member.
         $data['salesperson_id'] = in_array($invoice->type, ['invoice', 'sales_receipt'], true) ? $this->calculator->salesperson($data, $invoice) : $invoice->salesperson_id;
+        \App\Domain\Tax\ReverseCharge::assertLines((string) $invoice->type, $data['lines'] ?? []);   // 164
         \App\Domain\Tax\VatRegistration::assertSale($company, (string) $invoice->type, $data, $invoice->issue_date?->format('Y-m-d'));
         $calc = $this->calculator->calculate($data);
         if (in_array($invoice->type, ['bill', 'expense'], true)) {

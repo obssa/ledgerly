@@ -215,7 +215,18 @@ final class ApproveInvoice
         $registered = \App\Domain\Tax\VatRegistration::on($company, $bill->issue_date->format('Y-m-d'));
 
         $lines = [];
+        // 164: the VAT on imported services the company accounts for itself: owed to the authority, and reclaimed when
+        // registered on the bill's date (otherwise part of the cost of the line).
+        $reverse = \App\Domain\Tax\ReverseCharge::rates($bill->lines->pluck('tax_rate_id')->all());
+        $selfAssessed = [];
         foreach ($bill->lines as $line) {
+            if (isset($reverse[$line->tax_rate_id ?? ''])) {
+                $vat = \App\Domain\Tax\ReverseCharge::vat((string) $line->line_subtotal, $reverse[$line->tax_rate_id], $bill->currency);
+                $selfAssessed[] = ['amount' => $vat, 'credit_account_id' => Account::system('vat_payable')->getKey(),
+                    'debit_account_id' => $registered ? Account::system('vat_receivable')->getKey() : $line->account_id,
+                    'dimensions' => $registered ? [] : array_filter(['project_id' => $line->project_id, 'class_id' => $line->class_id ?? $bill->class_id,
+                        'location_id' => $line->location_id ?? $bill->location_id], fn ($v) => $v !== null && $v !== '')];
+            }
             $subtotal = Money::of($line->line_subtotal, $bill->currency);
             $tax = Money::of($line->line_tax, $bill->currency);
             $reclaimable = ! $tax->isZero() && $registered && ($kinds[$line->tax_rate_id] ?? null) === 'vat';
@@ -247,6 +258,7 @@ final class ApproveInvoice
                 : Account::system('accounts_payable')->getKey(),
             lines: $lines,
             sourceType: $bill->type,
+            selfAssessed: $selfAssessed,
         );
     }
 }
