@@ -1,0 +1,616 @@
+{
+  "inventory/products-and-services": {
+    "": [
+      "add items i sell",
+      "item list",
+      "sku",
+      "where do i keep my goods and services list",
+      "set up my products",
+      "product catalogue",
+      "item master",
+      "things i sell and buy"
+    ],
+    "before-you-start": [
+      "who can add products",
+      "what do i need before adding stock items",
+      "do i need a warehouse before adding a stock product",
+      "can purchasing staff add or change products",
+      "add the supplier before suggested purchase orders",
+      "which roles can see products"
+    ],
+    "the-four-types": [
+      "difference between stock and non-stock item",
+      "which type for a service",
+      "gift box made of several items",
+      "goods i buy but do not count",
+      "product types",
+      "which type should i choose for my item",
+      "does a service have a quantity on hand",
+      "type for office supplies",
+      "inventory item versus non-inventory item",
+      "which type has a quantity and a bin card"
+    ],
+    "the-products-list": [
+      "what do i have in the store",
+      "find a product by barcode",
+      "what is reserved for customers",
+      "stock available after sales orders",
+      "stock on order from suppliers",
+      "value of each item in stock",
+      "customers ordered but not yet delivered",
+      "search for a product by name or sku",
+      "why is available shown in red",
+      "why is the on hand figure highlighted",
+      "show archived products in the list",
+      "what does the available column mean in the products list"
+    ],
+    "add-a-product-or-service": [
+      "add a new item",
+      "create a product with opening quantity",
+      "set reorder level on a product",
+      "sku already exists error",
+      "add an item while writing an invoice",
+      "new service to sell",
+      "add a product",
+      "add a service",
+      "create a new item",
+      "add an item i sell",
+      "which fields are required for a new product",
+      "what is order back up to",
+      "why do i not see on hand now on the form",
+      "income and expense account for a product"
+    ],
+    "choose-a-costing-method": [
+      "fifo or weighted average",
+      "weighted average cost",
+      "inventory valuation method",
+      "how is cost of goods sold worked out",
+      "change costing method after stock moved",
+      "first in first out costing",
+      "which costing method is right for my business",
+      "my purchase prices change a lot",
+      "why is the costing field fixed on my product",
+      "perpetual inventory",
+      "goods must leave in the order they arrived"
+    ],
+    "change-a-product": [
+      "change the price of an item",
+      "edit a product name or accounts",
+      "will a price change affect old invoices",
+      "rename an item",
+      "raise my selling prices",
+      "change the sku or barcode of a product",
+      "modify an existing item",
+      "who changed a product's price",
+      "change the preferred supplier or reorder level"
+    ],
+    "archive-a-product": [
+      "stop selling an item",
+      "delete a product",
+      "cannot archive product with stock on hand",
+      "bring back an archived item",
+      "remove an item we no longer sell",
+      "discontinued product",
+      "hide a product from new invoices and bills",
+      "why are products never deleted",
+      "make an item inactive",
+      "does an archived product keep its history"
+    ],
+    "the-tabs-on-a-product-s-page": [
+      "where do i see stock for one product",
+      "where are cartons and variants on a product",
+      "why is there no stock tab on my service",
+      "what tabs does a product's page have",
+      "what is on the stock tab of a product",
+      "which products have a parts or assembly tab",
+      "where do i find a product's batches and bins",
+      "tabs missing on a product's page"
+    ],
+    "what-happens-in-your-books": [
+      "does adding a product post anything",
+      "entry when selling a stock item",
+      "cost of goods sold entry",
+      "what does a bill for a stock product post",
+      "how do services and non-stock items post",
+      "when does inventory go up in the ledger"
+    ]
+  },
+  "inventory/price-lists": {
+    "": [
+      "wholesale prices",
+      "different price for different customers",
+      "special price for hotels and cafes",
+      "customer price group",
+      "what is a price list",
+      "customer specific pricing",
+      "price levels"
+    ],
+    "before-you-start": [
+      "who can make price lists",
+      "do i need products before a price list",
+      "can purchasing change price lists",
+      "who can put a customer on a price list",
+      "i am not allowed to add a price list"
+    ],
+    "how-a-list-s-price-is-chosen": [
+      "why is the list price not suggested on my invoice",
+      "price list for dollar invoices",
+      "item missing from price list keeps normal price",
+      "when is a price list's price used",
+      "invoice shows the normal price instead of the wholesale one",
+      "which price is picked for a customer on a list",
+      "price list not working",
+      "must the document be in the list's currency"
+    ],
+    "create-a-price-list": [
+      "make a wholesale price list",
+      "new price group in usd",
+      "add a retail and a distributor price",
+      "new price list",
+      "set up special prices for a group of customers",
+      "where do i find price lists",
+      "can two price lists have the same name",
+      "what currency does a new list start in"
+    ],
+    "set-the-prices": [
+      "enter prices per item for a list",
+      "remove an item from a price list",
+      "add a product to a price list",
+      "what does not listed mean on a price list",
+      "update the wholesale price of an item",
+      "what is own price next to price on this list",
+      "how is a carton priced from a list",
+      "where is the save prices button"
+    ],
+    "put-customers-on-a-list": [
+      "give a customer wholesale prices",
+      "move customer to another price list",
+      "which customers are on a list",
+      "take a customer off a price list",
+      "assign a price list to a customer",
+      "can a customer be on two price lists",
+      "archived customer still shows on the list",
+      "price list set to none on a customer"
+    ],
+    "change-a-list": [
+      "rename a price list",
+      "change the currency of a price list",
+      "edit the notes on a price list",
+      "modify a price list's details",
+      "fix a spelling mistake in a list's name",
+      "where do i change a list's name, currency or notes",
+      "wholesale list should be called distributors",
+      "edit the list itself, not its prices"
+    ],
+    "archive-a-list": [
+      "stop using a price list",
+      "cannot archive price list with customers",
+      "restore a price list",
+      "delete a price list",
+      "remove an old price list",
+      "are the prices kept when a list is archived",
+      "can a customer be put on an archived list",
+      "where is archive price list"
+    ],
+    "what-happens-in-your-books": [
+      "does a price list post anything",
+      "can i still type another price on an invoice",
+      "does changing a list's prices change the ledger",
+      "what posts when i sell at a list price",
+      "is a price list only a suggestion"
+    ]
+  },
+  "inventory/warehouses-and-stock-on-hand": {
+    "": [
+      "what do i have in the store",
+      "stock on hand",
+      "inventory valuation",
+      "stock shows negative",
+      "total value of my stock",
+      "what is a warehouse in evenbooks",
+      "places where i keep my stock",
+      "stock in several locations"
+    ],
+    "before-you-start": [
+      "who can move stock between warehouses",
+      "who can issue materials to a project",
+      "who can add, rename or archive a warehouse",
+      "can purchasing staff move stock",
+      "add stock products before setting up stock on hand",
+      "can a bookkeeper issue stock to a project"
+    ],
+    "add-a-warehouse": [
+      "add a new store or shop",
+      "create a van or branch location for stock",
+      "second location for my goods",
+      "new warehouse",
+      "where is the warehouses tab",
+      "we opened a new branch that holds stock",
+      "can two warehouses have the same name",
+      "add a stock location",
+      "is a new warehouse offered on bills and invoices straight away"
+    ],
+    "the-main-warehouse": [
+      "default warehouse on invoices",
+      "change which store is used first",
+      "cannot archive the main warehouse",
+      "what does main mean beside a warehouse",
+      "where is the make main button",
+      "which warehouse is used when i choose none",
+      "what is chosen first in goods leave from",
+      "primary warehouse",
+      "why does every order name a warehouse"
+    ],
+    "see-what-is-on-hand-while-you-sell": [
+      "not enough stock when making an invoice",
+      "invoice refused because stock is missing",
+      "can i quote goods i do not have yet",
+      "see quantity in other warehouses while selling",
+      "what does not enough mean on an invoice line",
+      "check stock while writing a quote or order",
+      "reserved on sales orders shown on the line",
+      "cash sale will not save because stock is short",
+      "take an order for goods that have not arrived"
+    ],
+    "rename-or-archive-a-warehouse": [
+      "rename a store",
+      "close a warehouse",
+      "cannot archive warehouse that still holds stock",
+      "delete a warehouse",
+      "change a warehouse's name",
+      "restore an archived warehouse",
+      "empty an archived warehouse that still has stock",
+      "cannot archive my only warehouse",
+      "does renaming a warehouse keep its history"
+    ],
+    "read-stock-on-hand": [
+      "average cost of my stock",
+      "value of stock in each warehouse",
+      "stock cannot go below zero",
+      "cannot sell more than on hand",
+      "inventory valuation at a past date",
+      "wrong quantity on hand",
+      "where do i see how much stock i have",
+      "quantity of each product per warehouse",
+      "current stock levels",
+      "what is the total at the bottom of stock on hand",
+      "can i sell into negative stock",
+      "inventory on hand"
+    ],
+    "reorder-what-is-running-low": [
+      "which items need reordering",
+      "make purchase orders for low stock",
+      "running low list",
+      "set a supplier so i can reorder",
+      "reorder level",
+      "low stock alert",
+      "why can i not tick a product to order",
+      "how is the suggested order quantity worked out",
+      "we are almost out of an item",
+      "what is the stock position on running low",
+      "arriving in on the running low card"
+    ],
+    "move-stock-between-warehouses": [
+      "transfer goods from store to shop",
+      "stock transfer between locations",
+      "move a batch to another warehouse",
+      "send serial numbered items to another store",
+      "warehouse transfer",
+      "send stock to another branch",
+      "i cannot see the move stock tab",
+      "can a stock move be dated in the future",
+      "what do i put in reference on a stock move",
+      "restock the shop from the main store"
+    ],
+    "issue-materials-to-a-project": [
+      "use stock on a job",
+      "charge materials to a project",
+      "issue goods to a building site",
+      "i cannot see the issue to a project tab",
+      "stock used for a catering event",
+      "which cost account for materials issued",
+      "material issue",
+      "take stock out of a warehouse for a project",
+      "job costing of materials from stock"
+    ],
+    "what-happens-in-your-books": [
+      "does moving stock change inventory value",
+      "entry when issuing stock to a project",
+      "does adding a warehouse post anything",
+      "does making purchase orders from running low post anything",
+      "is inventory one account for all warehouses"
+    ]
+  },
+  "inventory/stock-adjustments-and-counts": {
+    "": [
+      "stock take",
+      "stock count",
+      "wrong quantity on hand",
+      "fix my stock levels",
+      "goods lost or damaged",
+      "books do not match the shelves",
+      "stock moves that do not come from a bill or invoice"
+    ],
+    "before-you-start": [
+      "who can adjust stock",
+      "can i date a stock count in a closed month",
+      "adjust stock form is hidden for my role",
+      "my role cannot record a count",
+      "can a bookkeeper adjust stock",
+      "can i adjust stock for a service or non-stock item"
+    ],
+    "record-opening-stock": [
+      "enter stock i already had when i started",
+      "opening inventory from my old system",
+      "opening stock quantity and cost per item",
+      "inventory does not match old trial balance",
+      "what i had in the store at conversion",
+      "beginning inventory",
+      "what does the opening stock tick box do",
+      "which date do i use for opening stock",
+      "starting quantities for each warehouse",
+      "add starting stock to a product already in the list"
+    ],
+    "adjust-stock": [
+      "write off damaged goods",
+      "stolen or lost items",
+      "remove spoiled stock",
+      "found stock that was never recorded",
+      "give away samples",
+      "write off expired stock",
+      "reduce quantity by 3",
+      "stock adjustment",
+      "inventory adjustment",
+      "increase the quantity of an item",
+      "where is the adjust stock form",
+      "what cost does stock going out leave at",
+      "stock shrinkage",
+      "record wastage or breakage"
+    ],
+    "count-stock": [
+      "do a physical stock count",
+      "count one shelf or bin",
+      "type what i found on the shelves",
+      "counted more than the books",
+      "counted less than the books",
+      "i entered a wrong figure in a count",
+      "count dated yesterday refused",
+      "month end stock take",
+      "do a stock count",
+      "stock take",
+      "count my inventory",
+      "stock count sheet",
+      "how is a count difference valued",
+      "count asks for batch or serial numbers"
+    ],
+    "what-happens-in-your-books": [
+      "what entry does a stock adjustment make",
+      "inventory adjustments account",
+      "stock count shortage entry",
+      "debit and credit for opening stock",
+      "does a count post one entry or one per product",
+      "is each adjustment in the audit log"
+    ]
+  },
+  "inventory/bins-batches-and-expiry": {
+    "": [
+      "track expiry dates",
+      "shelf locations for goods",
+      "lot numbers",
+      "serial numbers for phones",
+      "batch tracking",
+      "trace which delivery an item came from",
+      "lot and serial tracking"
+    ],
+    "before-you-start": [
+      "can i turn on batch tracking later",
+      "who can add bins",
+      "do i need a warehouse before adding bins",
+      "when do i choose serial number tracking on a product",
+      "can purchasing staff change bins"
+    ],
+    "bins": [
+      "where is the item kept in the store",
+      "add a shelf or rack code",
+      "put products in a bin",
+      "count one shelf at a time",
+      "aisle and shelf note for a product",
+      "archive a bin",
+      "what is a bin",
+      "bin locations",
+      "rename a bin",
+      "can a product be in two bins in one warehouse",
+      "cannot archive a bin that has products",
+      "is a location note the same as a bin"
+    ],
+    "batches-and-expiry": [
+      "batch and expiry for food or medicine",
+      "which goods expire soon",
+      "expired stock still on hand",
+      "first expiry first out",
+      "enter batch number on a bill",
+      "choose which batch to sell",
+      "write off expired batch",
+      "turn on batch tracking for a product",
+      "items expiring within 30 or 90 days",
+      "expiry report",
+      "same batch number with a different expiry date",
+      "batch without an expiry date",
+      "best before dates"
+    ],
+    "serial-numbers": [
+      "track each unit by serial number",
+      "serial number already in stock error",
+      "which serial numbers do i hold",
+      "warranty tracking for machines",
+      "imei numbers of phones",
+      "enter serial numbers when goods come in",
+      "which serial number leaves when i sell",
+      "turn on serial number tracking",
+      "can a serialised product move in part units",
+      "how do i type several serial numbers"
+    ],
+    "what-happens-in-your-books": [
+      "do batches change inventory value",
+      "does adding a bin post anything",
+      "do serial numbers post to the ledger",
+      "what posts for a batch coming in on a bill",
+      "is there a journal entry for batches or bins"
+    ]
+  },
+  "inventory/units-and-assemblies": {
+    "": [
+      "buy in cartons sell in pieces",
+      "bom",
+      "make a product from other products",
+      "sizes and colours of one item",
+      "difference between a bundle and an assembly",
+      "kits and sets"
+    ],
+    "before-you-start": [
+      "who can build an assembly",
+      "who can add units or variants",
+      "must the product exist before i add units or parts",
+      "can purchasing build assemblies",
+      "which roles can change a bundle's parts"
+    ],
+    "units": [
+      "sell by the carton or sack",
+      "unit of measure conversion",
+      "carton of 12 pieces",
+      "change the size of a carton",
+      "barcode for a carton",
+      "price of a carton from the single price",
+      "uom for a product",
+      "add a unit to a product",
+      "pack sizes",
+      "choose the unit on an invoice or bill line",
+      "archive a unit",
+      "can a service have units"
+    ],
+    "bundles": [
+      "gift box or package sold as one line",
+      "combo of several products",
+      "bundle parts cannot be changed",
+      "does selling a bundle reduce stock of its parts",
+      "create a bundle",
+      "sell products as a set",
+      "product kit",
+      "where is the parts tab",
+      "how many parts can a bundle have",
+      "can a bundle include a service",
+      "remove a part from a bundle"
+    ],
+    "assemblies": [
+      "bill of materials",
+      "manufacture a finished product from raw materials",
+      "produce roasted coffee from green coffee",
+      "build too many by mistake",
+      "assembly refused not enough parts",
+      "production cost of finished goods",
+      "build an assembly",
+      "set the parts of a finished product",
+      "why is there no assembly tab on my product",
+      "can i undo or delete a build",
+      "recipe for a product",
+      "record production of finished goods"
+    ],
+    "variants": [
+      "same item in several sizes and colours",
+      "create variants of a product",
+      "separate sku for each size",
+      "add a new size later",
+      "product options such as size and roast",
+      "how many variants can be made at once",
+      "how many options can a product have",
+      "does each variant have its own stock and price",
+      "can a bundle have variants",
+      "where is make the variants"
+    ],
+    "what-happens-in-your-books": [
+      "entry when building an assembly",
+      "does a unit or variant post anything",
+      "what does selling a bundle post",
+      "does a build change inventory value",
+      "cost of goods sold for a bundle's parts"
+    ]
+  },
+  "inventory/bin-card-and-stock-reports": {
+    "": [
+      "bin card",
+      "stock ledger for one item",
+      "why did my stock change",
+      "history of every move of a product",
+      "inventory valuation report",
+      "all stock transactions of one item",
+      "a stock on hand figure surprises me"
+    ],
+    "before-you-start": [
+      "who can open a bin card",
+      "is there a bin card for a service or non-stock item",
+      "does a product have a bin card in each warehouse",
+      "which roles can see a bin card",
+      "no bin card for a warehouse the product was never in"
+    ],
+    "open-a-bin-card": [
+      "see moves of an item in a warehouse",
+      "open the bin card from stock on hand",
+      "stock card",
+      "where is the bin card in the menu",
+      "how do i get to a product's bin card",
+      "bin card from a product's stock tab",
+      "choose the product and warehouse then show bin card",
+      "stores ledger card"
+    ],
+    "read-a-bin-card": [
+      "what do received sold and returned mean on the bin card",
+      "running quantity and value after each move",
+      "cost changed by an edit line",
+      "inventory account does not equal stock on hand",
+      "landed cost on stock",
+      "what do the columns on the bin card mean",
+      "what does production mean on a bin card",
+      "why does an edited invoice show only one line",
+      "what is the last value on a bin card",
+      "transfer in and transfer out lines",
+      "when do returned in and returned out appear"
+    ],
+    "choose-the-period": [
+      "bin card for last month",
+      "bin card for a different year",
+      "brought forward quantity",
+      "change the dates on a bin card",
+      "default period of the bin card",
+      "type my own dates for the bin card",
+      "where is report period on the bin card",
+      "see older moves that are not showing"
+    ],
+    "add-or-remove-columns": [
+      "show invoice number on bin card",
+      "who recorded the stock move",
+      "hide columns on the bin card",
+      "customize columns button",
+      "what is the value moved column",
+      "add the created by column to the bin card",
+      "send a colleague the bin card with my columns",
+      "bookmark the bin card with my columns"
+    ],
+    "stock-reports": [
+      "slow moving stock",
+      "dead stock report",
+      "stock ageing",
+      "stock movement report",
+      "inventory valuation at a date",
+      "where are the stock reports",
+      "can i post a manual journal to the inventory account",
+      "do the bin card and stock reports use the same figures"
+    ],
+    "what-happens-in-your-books": [
+      "does the bin card post anything",
+      "does running a stock report change the books",
+      "can i correct a figure on the bin card itself",
+      "when were the moves on a bin card posted",
+      "does viewing a bin card change anything in the ledger"
+    ]
+  }
+}

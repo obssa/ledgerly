@@ -71,6 +71,8 @@ export interface CompanySettings {
   issue_reports?: boolean;
   /** 153: sales orders delivered in parts on delivery notes that take the goods out of stock; off unless switched on. */
   delivery_notes?: boolean;
+  /** The assistant (Help in the top bar, answers from the guide) for everyone in the company: on unless turned off. */
+  assistant?: { enabled: boolean };
   /** 160: the roles that see an account's balance when choosing it (owners and admins always do). */
   balance_roles?: string[];
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
@@ -92,8 +94,10 @@ export interface CompanySettings {
     terms_purchase_order?: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
-  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean; see_balances?: boolean };
-  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean;
+  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean; see_balances?: boolean;
+    /** The assistant is on for this deployment and this company, and the person's role has it. */
+    assistant?: boolean };
+  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean; assistant?: boolean;
     expense_accounts?: ListedAccount[]; expense_accounts_above?: ListedAccount[] };
 }
 

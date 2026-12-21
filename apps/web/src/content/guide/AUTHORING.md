@@ -100,3 +100,30 @@ signed in as its owner, laptop 1440 × 900) and saved as `public/guide/shots/NAM
   submit a form or press a button that saves, approves, posts, deletes or sends: screenshots only look.
 - `clip` (optional): a CSS selector to capture only that element (a form, a card, a menu). Default: the window.
 - `full` (optional): `true` for the whole page height (long reports). Use rarely.
+
+## The assistant: `src/content/assist`
+
+The assistant (Help on every page) answers from this guide. Beside the guide's own text it uses three files, bundled
+by `node scripts/assist-bundle.mjs` into `src/content/assist-bundle.ts` (run it after changing any of them, or a
+`shots.json`):
+
+- `questions/NN-chapter.json`: the ways people ask, by page and by section. `{ "sales/invoices": { "create-an-invoice":
+  ["make an invoice", "bill a customer for work done", …], "": [ … ] } }`. The key is the section's anchor (level-2
+  headings only); `""` is the page as a whole. Write them as people type: lower case, 2 to 12 words, the everyday
+  wording first ("create a journal entry" for **Post a manual journal**), then other verbs, situations, problems,
+  short forms and accountants' terms. Each must be answered by that section's own text.
+- `synonyms.json`: other words for one thing (`["supplier", "vendor", "creditor"]`, the first stands for all), other
+  spellings (`"p&l"`), other forms of a word (`"paid" → "pay"`). A word belongs to one group only.
+- `routes.json`: which part of the guide each page of the app belongs to (`"/invoices/new":
+  "sales/invoices#create-an-invoice"`; a tab is `"/banking?tab=transfer"`). It is how **On this page** and **Take me
+  there** work.
+
+When you add or rename a guide page or a level-2 heading: add or move its ways of asking (at least five for a section
+that says how a thing is done). When you add a page to the app: add it to `routes.json`. `src/lib/assist/*.test.ts`
+fails until both are done.
+
+The search is measured on three sets in `src/lib/assist`: `everyday.json` (the plain way of asking for each main task;
+the task must come first), `practice.json` (200 questions; the search's weights were set on these) and `heldout.json`
+(200 more). **Never read `heldout.json` to write a way of asking, and never copy a question from it or from
+`practice.json` into `questions/`**: a set that has been written towards no longer measures anything. When a measure
+falls, improve the ways of asking in general (what would a person type for this section?) or the search itself.

@@ -1,0 +1,725 @@
+{
+  "banking/bank-and-cash-accounts": {
+    "": [
+      "where do i add my bank account",
+      "set up telebirr wallet and cash box",
+      "list of all my bank and mobile money balances",
+      "how much money do i have in the bank",
+      "cash book",
+      "add cbe account",
+      "what is a money account",
+      "every place the business keeps its money"
+    ],
+    "before-you-start": [
+      "which cash and bank accounts come ready made",
+      "can i keep a dollar bank account",
+      "where do i enter what the bank had when i started",
+      "my own chart has no petty cash or mobile money account",
+      "who can choose a currency the company does not use yet",
+      "rename the ready made bank account to match mine"
+    ],
+    "see-your-accounts": [
+      "see all my bank balances in one place",
+      "what does not yet banked mean",
+      "when did i last reconcile each account",
+      "total cash and bank in birr",
+      "where is the list of my bank and cash accounts",
+      "accounts tab on banking and cash",
+      "what does reconciled through mean on the accounts list",
+      "cash and bank held in etb",
+      "balance of each wallet and cash box",
+      "i cannot see the transfer or new account tab",
+      "go from banking to the chart of accounts"
+    ],
+    "open-a-new-account": [
+      "add a new bank account",
+      "create a telebirr or m-pesa wallet",
+      "open a petty cash tin",
+      "add a usd account for exports",
+      "savings account under my current account",
+      "my bank account is missing from the paid from list",
+      "no account code free when adding a bank account",
+      "add a bank account",
+      "create a bank account",
+      "add a new cash account",
+      "add my bank to evenbooks",
+      "set up a mobile wallet account",
+      "what is sub-account of on the new account form",
+      "which kind do i choose for a shop till"
+    ],
+    "opened-in-the-chart-by-mistake": [
+      "bank account does not show in the paid from list",
+      "i added my bank in the chart of accounts as a normal asset",
+      "turn an existing asset account into a bank account",
+      "bank missing when making a deposit or reconciling",
+      "looks like a bank account note when adding an asset account",
+      "make it a bank account button",
+      "can i change a bank account back to an ordinary asset",
+      "does a converted account keep its balance and entries",
+      "cannot make a liability or system account a bank account",
+      "one account for each real account at the same bank"
+    ],
+    "an-account-s-page": [
+      "see every payment in and out of a bank account",
+      "bank register with running balance",
+      "bank account transactions for last month",
+      "where is the cheque register of an account",
+      "what are the tabs on a bank account's page",
+      "open one account to see its entries",
+      "bank register only shows the last 90 days",
+      "brought forward balance on the register",
+      "rate and birr amount columns on a dollar account",
+      "wallet transaction history",
+      "why is there no cheques tab on my wallet or cash account",
+      "bank book for one account"
+    ],
+    "change-an-account-s-details": [
+      "bank changed my account number",
+      "rename my bank account",
+      "edit branch or wallet number",
+      "edit a bank account",
+      "update the bank details of an account",
+      "where is the details tab of a bank account",
+      "correct the bank name on an account",
+      "change the wallet provider",
+      "i typed the wrong account number",
+      "who changed the bank details and when"
+    ],
+    "archive-an-account-you-no-longer-use": [
+      "i closed my bank account",
+      "stop using an old wallet",
+      "cannot archive account that still has money",
+      "bring back an archived bank account",
+      "delete a bank account",
+      "remove an old account from the payment choices",
+      "hide a bank account i no longer use",
+      "where is the archive account button",
+      "is the history kept after archiving a bank account",
+      "close a cash box we no longer use"
+    ],
+    "what-happens-in-your-books": [
+      "does opening a bank account post anything",
+      "what makes up a bank account balance",
+      "does archiving a bank account make a journal entry",
+      "do journal entries count in a bank account's balance",
+      "which transactions add up to a wallet's balance"
+    ],
+    "who-can-do-this": [
+      "who can add a bank account",
+      "can a viewer see bank balances",
+      "can a bookkeeper open or archive bank accounts",
+      "which roles can change bank account details",
+      "can a bookkeeper turn an asset account into a bank account",
+      "permission to see the bank register"
+    ]
+  },
+  "banking/bank-statements": {
+    "": [
+      "import bank statement",
+      "upload statement from my bank",
+      "check my books against what the bank shows",
+      "statement lines have no match",
+      "do statements work for mobile money wallets too",
+      "bank statement lines"
+    ],
+    "before-you-start": [
+      "what to do before importing a statement",
+      "why do statement lines have nothing to match",
+      "should i record my payments before importing the statement",
+      "download an e-statement from internet banking",
+      "enter expenses first or import the statement first"
+    ],
+    "get-the-statement-file": [
+      "which statement file types can i upload",
+      "can i upload a pdf statement",
+      "statement file too big",
+      "import mt940 or ofx file",
+      "bank statement csv format",
+      "scanned statement or photo cannot be read",
+      "statement has more than 5,000 lines",
+      "my bank names its columns differently",
+      "does the file need separate money in and money out columns",
+      "letterhead and total rows in the statement file",
+      "camt.053 or qfx statement"
+    ],
+    "import-a-statement": [
+      "import bank statement csv",
+      "upload excel statement to bank account",
+      "statement import says rows to correct",
+      "will importing the same statement twice duplicate lines",
+      "paste statement lines from a spreadsheet",
+      "statement date after today error",
+      "import a bank statement",
+      "upload my bank statement file",
+      "where do i choose the statement file",
+      "bring the bank's lines into evenbooks",
+      "nothing was imported from my statement",
+      "statements with overlapping dates",
+      "is the statement file kept after import"
+    ],
+    "the-statement-template": [
+      "my bank gives no export",
+      "telebirr statement comes as sms messages",
+      "wallet statement template to fill in",
+      "excel template for bank lines",
+      "what columns does the statement file need",
+      "download the csv statement template",
+      "type my bank statement in by hand",
+      "how to fill sheet in the statement template",
+      "which template columns are required",
+      "date format for statement rows",
+      "is there a check step before the template is imported"
+    ],
+    "review-the-statement-lines": [
+      "go through my bank lines one by one",
+      "what do matched categorised and excluded mean",
+      "bank line only the bank knew about",
+      "bank charge not in my books",
+      "bank service charge and sms fee",
+      "match a bank line to a payment i recorded",
+      "nothing in the books for this amount within a week",
+      "one bank line covers several expenses",
+      "ignore a duplicate bank line",
+      "undo a categorised bank line",
+      "why can i not categorise a line to accounts receivable",
+      "customer paid by bank transfer and line will not categorise",
+      "record interest the bank paid me",
+      "statement line belongs to another account"
+    ],
+    "what-happens-in-your-books": [
+      "what entry does categorising a bank line make",
+      "does importing a statement change my books",
+      "does matching a line post a new entry",
+      "does an excluded line change the books",
+      "entry for a statement line split over several accounts",
+      "which accounts can a bank line not be categorised to"
+    ],
+    "who-can-do-this": [
+      "who can import a bank statement",
+      "can a viewer match statement lines",
+      "can a bookkeeper categorise bank lines",
+      "which roles review statement lines",
+      "what can a viewer see on statement lines"
+    ]
+  },
+  "banking/bank-rules": {
+    "": [
+      "auto categorise bank charges",
+      "stop choosing the account for the same bank fee every month",
+      "automatic rules for bank lines",
+      "recurring bank lines such as interest",
+      "what is a bank rule",
+      "the same few statement lines come every month",
+      "rules that suggest an account for statement lines"
+    ],
+    "before-you-start": [
+      "what do i need before making a bank rule",
+      "how does the bank write the charge",
+      "do i need to import a statement before adding rules",
+      "where do i find the bank's exact words for a rule",
+      "does a rule match words in the line's description"
+    ],
+    "the-bank-rules-list": [
+      "see all my bank rules",
+      "what is priority on a bank rule",
+      "where do i find the bank rules page",
+      "what do on and goes to mean in the rules list",
+      "which account does each rule post to",
+      "which words does each rule look for",
+      "see the amount range and contact of a rule",
+      "columns in the list of rules"
+    ],
+    "add-a-rule": [
+      "create a rule for monthly bank charges",
+      "rule for telebirr transfer fee",
+      "make a rule from a statement line",
+      "rule only for money out above a certain amount",
+      "always post rent from the bank to the landlord",
+      "rule for interest on savings",
+      "new bank rule",
+      "set up a rule for the sms alert fee",
+      "what do i type in when the description has",
+      "do capital letters matter in a rule",
+      "rule for one bank account only",
+      "does the contact on a rule settle their invoices or bills",
+      "memo and class on a rule"
+    ],
+    "how-evenbooks-picks-a-rule": [
+      "two rules fit the same bank line",
+      "which rule is used first",
+      "wrong rule suggested for a line",
+      "rule for a general fee overrides my specific one",
+      "do lower priority numbers come first",
+      "two rules have the same priority",
+      "what makes a rule fit a statement line",
+      "put a narrow rule ahead of a broad one",
+      "order the rules are tried in"
+    ],
+    "use-rules-on-a-statement": [
+      "categorise all fee lines at once",
+      "apply rules to every statement line",
+      "post suggested lines with one click",
+      "rule did not apply to a line",
+      "where is the apply the rules button",
+      "what does categorise by the rule do",
+      "run my rules on this month's lines",
+      "where does a rule's suggestion show",
+      "bulk categorise bank lines",
+      "some lines stay to review after the rules ran"
+    ],
+    "change-or-stop-using-a-rule": [
+      "edit a bank rule",
+      "turn off a rule without deleting it",
+      "delete a bank rule",
+      "i changed a rule but old lines kept the old account",
+      "archive a bank rule",
+      "restore an archived rule",
+      "my rule posts to the wrong account",
+      "change a rule's priority or words",
+      "does deleting a rule undo the lines it categorised",
+      "what does archived mean beside a rule"
+    ],
+    "what-happens-in-your-books": [
+      "does a bank rule post by itself",
+      "what entry does a rule make",
+      "does adding or deleting a rule change the books",
+      "debit and credit when a rule categorises money out",
+      "is a rule's entry different from categorising by hand",
+      "does the rule's contact show on the entry"
+    ],
+    "who-can-do-this": [
+      "who can create bank rules",
+      "can a viewer see the bank rules",
+      "can a bookkeeper edit or delete rules",
+      "which roles can apply the rules",
+      "do i need to be an admin to manage bank rules"
+    ]
+  },
+  "banking/reconcile": {
+    "": [
+      "how do i match my books to the bank",
+      "bank rec",
+      "month end bank reconciliation",
+      "bank balance does not match",
+      "unpresented cheques and deposits in transit",
+      "reconcile mobile money wallet",
+      "how often should i reconcile"
+    ],
+    "before-you-start": [
+      "what do i need before reconciling",
+      "what to prepare for a bank rec",
+      "should i import the statement before reconciling",
+      "which statement figures do i need to reconcile",
+      "record the period's payments before the bank rec"
+    ],
+    "start-a-reconciliation": [
+      "begin a bank reconciliation",
+      "check my balance against the bank statement",
+      "enter the closing balance from the statement",
+      "reconciliation already in progress",
+      "where do i see all accounts not yet reconciled",
+      "reconcile a bank account",
+      "do a bank reconciliation",
+      "reconcile my bank statement with the books",
+      "what do i put in statement ends on",
+      "where is the reconcile tab",
+      "statement date must be after the last reconciliation",
+      "can i reconcile up to a future date"
+    ],
+    "tick-what-cleared": [
+      "tick payments that appear on the statement",
+      "difference is not zero",
+      "bank rec off by a small amount",
+      "entry on the statement is missing from my books",
+      "payment recorded twice in the bank",
+      "stop halfway and finish reconciling later",
+      "i typed the wrong ending balance",
+      "wrong statement started, throw it away",
+      "when can i click finish reconciliation",
+      "what do ticked in and ticked out mean",
+      "mark entries as cleared",
+      "tick every entry at once",
+      "i ticked an entry that is not on the statement",
+      "download the reconciliation guide with pictures"
+    ],
+    "the-reconciliation-report": [
+      "report to give my auditor",
+      "what is not yet on the statement",
+      "see reconciliation history and status",
+      "open the invoice behind a reconciled line",
+      "bank reconciliation statement",
+      "list of outstanding items after reconciling",
+      "what do cleared in and cleared out mean",
+      "who completed a reconciliation and when",
+      "balance in the books versus statement ending balance",
+      "what do in progress, reconciled and undone mean"
+    ],
+    "find-a-reconciliation-report": [
+      "find an old bank reconciliation",
+      "list of all reconciliations for every account",
+      "when was this account last reconciled",
+      "where are my past reconciliation reports",
+      "open last month's reconciliation again",
+      "filter reconciliations by account or status",
+      "reconciliations in the banking menu",
+      "reconciliation reports on the reports page",
+      "look up a reconciliation by its statement date"
+    ],
+    "print-or-download-a-report": [
+      "print bank reconciliation as pdf",
+      "export reconciliation to excel",
+      "download a reconciliation as csv",
+      "send the reconciliation to my accountant as a file",
+      "where is the print or save as pdf button",
+      "what does the downloaded reconciliation file contain",
+      "export the list of all reconciliations",
+      "hard copy of the bank rec",
+      "is a print or download recorded in the audit log"
+    ],
+    "what-happens-in-your-books": [
+      "does reconciling post any entry",
+      "why can i not post to a reconciled month",
+      "bank account locked after reconciliation",
+      "does reconciling lock only that one account",
+      "cannot add an expense dated before the last statement date",
+      "what does reconciling mark as cleared"
+    ],
+    "changes-after-a-reconciliation": [
+      "i edited a payment that was already reconciled",
+      "this transaction is reconciled warning",
+      "see what changed after a reconciliation was completed",
+      "came off a reconciliation",
+      "what does still reconciled mean",
+      "changes to reconciled transactions report",
+      "changed after it was completed shown on a report",
+      "i voided a payment that was in a finished reconciliation",
+      "changed under the status with a net difference",
+      "next reconciliation after a transaction came off",
+      "who changed a reconciled transaction and why"
+    ],
+    "undo-a-reconciliation": [
+      "i reconciled the wrong month",
+      "reverse a bank rec",
+      "bank sent a corrected statement",
+      "can i undo an older reconciliation",
+      "unreconcile an account",
+      "reopen a finished bank reconciliation",
+      "delete a completed reconciliation",
+      "where is undo this reconciliation",
+      "cannot undo while a reconciliation is in progress",
+      "redo last month's bank reconciliation"
+    ],
+    "who-can-do-this": [
+      "who can reconcile",
+      "can a viewer see reconciliations",
+      "can a bookkeeper undo a reconciliation",
+      "which roles can discard a reconciliation",
+      "do i need to be an accountant to reconcile"
+    ]
+  },
+  "banking/transfers-and-cash-counts": {
+    "": [
+      "move money between my accounts",
+      "petty cash",
+      "count the cash box",
+      "money in the till does not match books",
+      "money moving between bank, wallet and cash box",
+      "contra entry between cash and bank"
+    ],
+    "before-you-start": [
+      "why can i not make a transfer",
+      "do i need two accounts to make a transfer",
+      "i have only one money account, can i transfer",
+      "what do i need before moving money",
+      "open a second account before transferring"
+    ],
+    "move-money-between-accounts": [
+      "how do i move money between two bank accounts",
+      "send money from bank to telebirr wallet",
+      "withdraw cash from the bank into the cash box",
+      "transfer fee charged by the bank",
+      "move dollars into a birr account",
+      "transfer between my own accounts is not an expense",
+      "save a transfer for later",
+      "finish a transfer draft",
+      "bank transfer between my accounts",
+      "transfer money to another of my accounts",
+      "record an internal transfer",
+      "what entry does a transfer post",
+      "should i record a transfer once or on both accounts",
+      "exchange gain or loss on a transfer between currencies"
+    ],
+    "find-a-transfer": [
+      "look up an old transfer",
+      "list of all transfers between accounts",
+      "transfer number trf",
+      "where do i see past transfers",
+      "search transfers by memo or number",
+      "filter transfers by date, account or status",
+      "see the transaction journal of a transfer",
+      "print a transfer",
+      "what does a transfer's page show"
+    ],
+    "edit-a-transfer": [
+      "wrong amount on a transfer",
+      "i picked the wrong account on a transfer",
+      "change the date of a transfer",
+      "transfer already matched to bank statement, can i change it",
+      "correct a transfer after posting",
+      "fix a mistake on a transfer",
+      "change the fee or memo on a transfer",
+      "does an edited transfer keep its number",
+      "see the version before a transfer was edited",
+      "edit a transfer dated in closed books"
+    ],
+    "void-a-transfer": [
+      "the money never moved, cancel the transfer",
+      "delete a transfer",
+      "reverse a transfer",
+      "undo a transfer",
+      "i recorded the same transfer twice",
+      "where is the void button on a transfer",
+      "is a voided transfer's number used again",
+      "why is a voided transfer still in the list",
+      "the bank rejected my transfer"
+    ],
+    "bank-the-cash-and-cheques-you-received": [
+      "take the day's takings to the bank",
+      "bank cash and cheques from customers",
+      "undeposited funds",
+      "is banking the takings a transfer or a deposit",
+      "cash and cheques waiting before they go to the bank"
+    ],
+    "petty-cash": [
+      "set a petty cash float",
+      "top up the petty cash tin",
+      "petty cash imprest",
+      "how to record petty cash spending",
+      "refill petty cash from the bank",
+      "replenish petty cash",
+      "change the float amount",
+      "how much is needed to bring the tin back to its float",
+      "where is the petty cash tab",
+      "is a petty cash top-up a transfer"
+    ],
+    "count-the-cash-box": [
+      "cash is short in the cash box",
+      "cash over and short",
+      "count notes and coins",
+      "cash box count before handover",
+      "till count shows a difference",
+      "i entered a wrong cash count",
+      "record a cash count",
+      "more cash in the box than the books say",
+      "where is the cash counts tab",
+      "can i delete or change a cash count",
+      "what entry does a cash count post",
+      "enter only the total counted"
+    ],
+    "who-can-do-this": [
+      "who can transfer money between accounts",
+      "who can count the cash box",
+      "who can edit or void a posted transfer",
+      "custom role permission for transfers and deposits",
+      "who can set the float or top up petty cash",
+      "can anyone see the list of transfers"
+    ]
+  },
+  "banking/post-dated-cheques": {
+    "": [
+      "post dated cheque",
+      "cheque dated next month",
+      "cheques i am holding for later",
+      "what is a pdc",
+      "is a cheque dated today post-dated",
+      "pdc tracking"
+    ],
+    "before-you-start": [
+      "what do i need to record a post dated cheque",
+      "do i need a bank account before recording a cheque",
+      "must the customer exist before i record their cheque",
+      "can a cheque be banked into a cash account or wallet",
+      "add the supplier first for a cheque i wrote"
+    ],
+    "the-post-dated-cheques-list": [
+      "see cheques i am holding",
+      "which cheques are due today",
+      "held presented and cancelled cheques",
+      "why are held cheques not in my books",
+      "pdc list",
+      "where do i find post-dated cheques",
+      "total of cheques held",
+      "what does due mean on a cheque",
+      "i only see cheques received, not the ones we wrote",
+      "open the payment behind a presented cheque"
+    ],
+    "record-a-post-dated-cheque": [
+      "customer gave me a cheque dated later",
+      "i gave a supplier a future dated cheque",
+      "record a cheque i wrote that cannot be cashed yet",
+      "add a pdc from a customer",
+      "enter a new post-dated cheque",
+      "difference between received on and dated",
+      "what are to be banked in and drawn on",
+      "why must dated be after the day i received it",
+      "where do i type the cheque number and their bank",
+      "held until its date message"
+    ],
+    "present-a-cheque-on-its-date": [
+      "cheque date has come, bank it",
+      "turn a post dated cheque into a payment",
+      "apply a cheque to several invoices",
+      "present a cheque before its date",
+      "a pdc has matured",
+      "where is the present button",
+      "what is apply it to on a due cheque",
+      "the cheque is for more than the open invoices",
+      "customer has nothing open when i present the cheque",
+      "a held cheque i wrote is now due to the supplier",
+      "amount larger than the invoice still owes is refused"
+    ],
+    "cancel-a-cheque": [
+      "customer took back his cheque",
+      "i tore up a cheque i wrote",
+      "returned cheque never cashed",
+      "void a post-dated cheque",
+      "delete a held cheque",
+      "customer replaced the cheque with a new one",
+      "i never handed the cheque over to the supplier",
+      "recorded a post-dated cheque by mistake",
+      "where is cancel on a held cheque"
+    ],
+    "what-happens-in-your-books": [
+      "does a post dated cheque affect my balance",
+      "entry made when a cheque is presented",
+      "does cancelling a held cheque post anything",
+      "debit and credit when a cheque i wrote is presented",
+      "does a pdc reduce accounts receivable before its date"
+    ],
+    "the-cheque-register": [
+      "cheques written from a bank account",
+      "bounced cheque",
+      "next cheque number",
+      "cheque not yet cleared by the bank",
+      "write a cheque to a supplier",
+      "print a cheque",
+      "where is the cheques tab",
+      "cheques received into a bank account",
+      "what do issued and cleared mean on a cheque",
+      "can i use the same cheque number twice",
+      "what does reversed mean on a cheque received",
+      "cheque book register"
+    ],
+    "who-can-do-this": [
+      "who can record cheques",
+      "can sales staff see cheques",
+      "who can present or cancel a cheque written to a supplier",
+      "can a viewer see post-dated cheques",
+      "can a bookkeeper record a cheque we wrote",
+      "who can see the cheque register"
+    ]
+  },
+  "banking/bank-deposits": {
+    "": [
+      "make a bank deposit",
+      "deposit slip",
+      "take cash and cheques to the bank",
+      "bank deposit does not match my statement",
+      "what is a bank deposit in evenbooks",
+      "bank several customer payments as one amount",
+      "payments waiting in undeposited funds",
+      "pay cash into the bank account"
+    ],
+    "before-you-start": [
+      "what must i do before making a deposit",
+      "can a viewer make a deposit",
+      "which roles can make deposits",
+      "record the customer payment into undeposited funds first",
+      "can a bookkeeper make deposits",
+      "a payment i received is not offered on the deposit"
+    ],
+    "make-a-deposit": [
+      "deposit customer cheques and cash together",
+      "add the owner's money to a deposit",
+      "i kept some cash back from the deposit",
+      "bank kept a fee from my deposit",
+      "tick the payments on the deposit slip",
+      "the bank account is missing in the deposit form",
+      "payments still waiting to be deposited from old deposits",
+      "move money from another bank with a deposit",
+      "record a bank deposit",
+      "make a deposit of cash and cheques",
+      "i deposited the day's cash",
+      "loan or supplier refund banked on the same slip",
+      "can i deposit into a dollar account",
+      "what entry does a deposit post"
+    ],
+    "save-a-draft": [
+      "save a deposit and finish later",
+      "open a saved deposit draft",
+      "someone else changed my deposit draft",
+      "where are my deposit drafts",
+      "post a draft deposit",
+      "discard a deposit draft",
+      "is a draft deposit already in the books",
+      "a payment ticked in my draft is no longer ticked",
+      "who else can see my deposit draft",
+      "can an edit to a posted deposit be saved as a draft"
+    ],
+    "the-list-of-deposits": [
+      "list of past deposits",
+      "how many payments are waiting to be deposited",
+      "find a deposit by slip number",
+      "where do i see all my bank deposits",
+      "filter deposits by date or status",
+      "search deposits by memo or number",
+      "show only voided deposits",
+      "total amount still waiting to be banked",
+      "look up a deposit from last week"
+    ],
+    "edit-a-deposit": [
+      "wrong amount on a deposit",
+      "i forgot to tick a payment on the deposit",
+      "change a deposit after saving",
+      "deposit in a closed month",
+      "correct a posted deposit",
+      "i chose the wrong bank account on a deposit",
+      "change the date or cash back of a deposit",
+      "what do i write in what changed and why",
+      "see earlier versions of a deposit",
+      "what does replaced by an edit mean",
+      "does editing a deposit make a reversal entry"
+    ],
+    "void-a-deposit": [
+      "cancel a deposit",
+      "deposit never reached the bank",
+      "delete a deposit",
+      "undo a bank deposit",
+      "reverse a deposit",
+      "i recorded the same deposit twice",
+      "what happens to the payments when a deposit is voided",
+      "void a deposit that is in a completed reconciliation",
+      "where is the void button on a deposit"
+    ],
+    "a-payment-on-a-deposit": [
+      "a cheque bounced after i banked it",
+      "cannot reverse a payment that is on a deposit",
+      "reverse a customer payment that was already deposited",
+      "reversing a payment is refused because it was banked",
+      "take a payment off a deposit so i can reverse it",
+      "bank returned a cheque that was on my deposit slip",
+      "payment is locked by a deposit",
+      "dishonoured cheque that was already deposited"
+    ],
+    "print-a-deposit": [
+      "print deposit summary",
+      "copy of the deposit slip for my records",
+      "printout of a deposit",
+      "where is the print button on a deposit",
+      "what does the deposit summary show",
+      "paper record of what i banked",
+      "print the payments and total of one deposit",
+      "does the printout show the cash back"
+    ]
+  }
+}

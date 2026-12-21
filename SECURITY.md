@@ -53,6 +53,7 @@ exists but has not been executed anywhere (Laravel could not be installed in the
 | Reopening a closed period and changing company settings need an owner or admin | Tested: T30 |
 | Adding a company to an organisation needs its creator, owner or admin | Tested: T31 |
 | The application cannot change its own subscription status or plan | Tested: T22 |
+| The assistant (Help on every page) is built in. Its help text is the user guide, shipped with the web app; the search that answers a question runs in the person's browser. It calls no outside service and no API route of its own, so the page security policy is unchanged (`connect-src 'self'`); a question typed in its panel is not sent to the server and is not stored. It shows the same guide to everyone and reads nothing of a company's books; it never saves, approves, posts, pays, sends or deletes. It is offered when the deployment (`ASSISTANT_ENABLED`), the company (its setting, changed by an owner or admin, audited) and the role (`assistant.use`, which every role has) allow; each route added for it later asks for `assistant.use` first and then for the permission of what it reads | Tested: `AssistantSettingTest`; web `knowledge.test.ts`, `search.test.ts` |
 | Every controller action checks a permission (`authorizeCompany`) | Written; all 21 company routes reviewed by hand (route-by-role test is S4) |
 
 ### Integrity of the books

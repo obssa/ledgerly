@@ -26,6 +26,8 @@ export const TAX_REMINDERS_SHOWN = "tax_reminders_shown";
 export const ISSUE_REPORTS_SHOWN = "issue_reports_shown";
 /** 153: Deliver sales orders in parts with delivery notes (Sales settings). */
 export const DELIVERY_NOTES_SHOWN = "delivery_notes_shown";
+/** The assistant for everyone in the company (Company settings, Assistant). */
+export const ASSISTANT_SHOWN = "assistant_shown";
 /** Marks that the roles that see balances were on the form (so none ticked clears them). */
 export const BALANCE_ROLES_SHOWN = "balance_roles_shown";
 /** Who must use an authenticator app (SECURITY.md S2), as the API names the choices. */
@@ -66,6 +68,7 @@ export function settingsBody(form: FormData): Record<string, unknown> {
   if (form.has(TAX_REMINDERS_SHOWN)) body.tax_reminders = form.get("tax_reminders") === "on";
   if (form.has(ISSUE_REPORTS_SHOWN)) body.issue_reports = form.get("issue_reports") === "on";
   if (form.has(DELIVERY_NOTES_SHOWN)) body.delivery_notes = form.get("delivery_notes") === "on";
+  if (form.has(ASSISTANT_SHOWN)) body.assistant = { enabled: form.get("assistant") === "on" };
   if (form.has(BALANCE_ROLES_SHOWN)) body.balance_roles = form.getAll("balance_roles").map(String);
   if ((AUTHENTICATOR_CHOICES as readonly string[]).includes(value("authenticator"))) body.authenticator = value("authenticator");
   if (form.has(INTEREST_SHOWN)) {

@@ -6,6 +6,8 @@ import { Icon } from "./Icon";
 import { SwitchCompanyRow, SwitchedNotice } from "./SwitchCompany";
 import { InstallMenuItem } from "@/components/InstallApp";
 import { NavSettingsFeed } from "./NavSettings";
+import { HelpButton } from "@/components/assist/HelpButton";
+import { AssistHost } from "@/components/assist/AssistHost";
 
 /** Server parts of the app shell; the layout renders each inside <Suspense>. */
 
@@ -17,6 +19,20 @@ import { NavSettingsFeed } from "./NavSettings";
 export async function MenuSettings() {
   const { deliveryNotes } = await getCompanyDay();
   return <NavSettingsFeed settings={{ delivery_notes: deliveryNotes === true }} />;
+}
+
+/**
+ * The assistant (Help in the top bar, and its panel): drawn only where the company has it on and the person's role
+ * has it (`can.assistant` on the frame's settings, so no extra request).
+ */
+export async function AssistButton() {
+  const { assistant } = await getCompanyDay();
+  return assistant ? <HelpButton /> : null;
+}
+
+export async function Assistant() {
+  const { assistant } = await getCompanyDay();
+  return assistant ? <AssistHost /> : null;
 }
 
 /** On paper only: whose books a printed report is from. */

@@ -66,6 +66,12 @@ to close the box.
 
 ![The search box open with "invoice" typed and the matching pages and forms listed](shot:getting-started-search)
 
+## Get help on any page
+
+Click **Help** in the top bar, or press <kbd>?</kbd>, to open the assistant beside the page you are on. It says what
+the page is for, lists what you can do there, and answers a question typed in your own words from this guide. A
+question typed in the search box also gets its answer there. See [The assistant](guide:help/the-assistant).
+
 ## Create anything with New
 
 The green **New** button in the top bar is a shortcut to every form.

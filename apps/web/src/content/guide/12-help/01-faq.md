@@ -145,6 +145,12 @@ Not yet. **Payroll** appears in the menu marked **Soon**.
 
 ## Getting help
 
+### Where do I find help inside Evenbooks?
+
+Click **Help** at the top of any page, or press <kbd>?</kbd>. The assistant opens beside the page: it says what the
+page is for, and answers a question typed in your own words with the section of this guide that covers it. See
+[The assistant](guide:help/the-assistant).
+
 ### How do I contact support?
 
 Click your name at the top right, then **Help and support**. The page links to this guide and, where the people who run

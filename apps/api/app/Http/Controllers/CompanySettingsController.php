@@ -141,6 +141,9 @@ final class CompanySettingsController extends Controller
             // Reminders of tax returns due (054): on unless turned off.
             'tax_reminders' => ['sometimes', 'boolean'],
             'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
+            // The assistant (Help on every page) for everyone in the company: on unless switched off.
+            'assistant' => ['sometimes', 'array:enabled'],
+            'assistant.enabled' => ['boolean'],
             // 153: sales orders delivered in parts on delivery notes that take the goods out of stock (071); off by default.
             'delivery_notes' => ['sometimes', 'boolean'],
             // 160: the roles that see an account's balance when choosing it (owners and admins always do).
@@ -247,6 +250,10 @@ final class CompanySettingsController extends Controller
         if (array_key_exists('issue_reports', $data)) {
             $company->settings = [...($company->settings ?? []), 'issue_reports' => (bool) $data['issue_reports']];
             unset($data['issue_reports']);
+        }
+        if (array_key_exists('assistant', $data)) {
+            $company->settings = [...($company->settings ?? []), 'assistant' => \App\Domain\Assist\AssistantSetting::merge($company, (array) $data['assistant'])];
+            unset($data['assistant']);
         }
         if (array_key_exists('delivery_notes', $data)) {
             $company->settings = [...($company->settings ?? []), 'delivery_notes' => (bool) $data['delivery_notes']];
@@ -379,6 +386,8 @@ final class CompanySettingsController extends Controller
                 'test_books' => $testCompany && $membership?->role === 'owner' && $membership->status === 'active',
                 // 160: an account's balance is shown when choosing it (forms that read GET /accounts get it anyway).
                 'see_balances' => $membership !== null && \App\Domain\Ledger\BalanceAccess::for($membership, $company),
+                // The assistant is offered: the deployment and the company have it on, and the role may use it.
+                'assistant' => \App\Domain\Assist\AssistantSetting::offered($membership, $company),
             ],
             'options' => [
                 'tax_id_label' => $pack->taxIdLabel,
@@ -386,6 +395,7 @@ final class CompanySettingsController extends Controller
                 'legal_forms' => self::LEGAL_FORMS,
                 'date_formats' => \App\Support\DateFormat::FORMATS,
                 'issue_reports' => (bool) config('issue_reports.enabled'),   // 127: offered at all (the testing phase)
+                'assistant' => (bool) config('assistant.enabled'),   // offered at all (config/assistant.php)
                 // Where interest on late payment may go (079): the company's own income accounts in use, each under the
                 // account it sits under (a heading, in income_accounts_above, when that one is archived).
                 'income_accounts' => $income->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'parent_id' => $a->parent_id])->all(),
@@ -416,6 +426,7 @@ final class CompanySettingsController extends Controller
         $fields['tax_reminders'] = (bool) ($company->settings['tax_reminders'] ?? true);
         $fields['issue_reports'] = (bool) ($company->settings['issue_reports'] ?? true);
         $fields['delivery_notes'] = \App\Domain\Sales\DeliveryNoteSetting::on($company);   // 153
+        $fields['assistant'] = \App\Domain\Assist\AssistantSetting::settingsOf($company);
         $fields['balance_roles'] = \App\Domain\Ledger\BalanceAccess::roles($company);   // 160
         $fields['authenticator'] = \App\Domain\Identity\AuthenticatorPolicy::forCompany($company);
         $fields['date_format'] = \App\Support\DateFormat::of($company);
