@@ -9,9 +9,9 @@ import { AgeingBar, BalanceLine, PairedColumns, type ColumnPoint } from "@/compo
 import { Icon } from "@/components/app-shell/Icon";
 import { demoAccounts, demoKpis } from "@/lib/demo";
 import { ApiError, isDemoMode, type ArAgeing, type BankAccount, type CashForecast, type Kpis } from "@/lib/api";
-import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInvoices, getKpis, getProfitAndLoss, getTransactionDrafts, getWorksAlone } from "@/lib/data";
+import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInvoices, getKpis, getProfitAndLossColumns, getTransactionDrafts, getWorksAlone } from "@/lib/data";
 import { DRAFT_KIND_LABEL, draftsHref } from "@/lib/transactionDrafts";
-import type { DraftKind } from "@/lib/api";
+import type { DraftKind, ProfitAndLossColumns } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import { parse, toString } from "@/lib/decimal";
 import { formatAmount, formatLongDate, formatMoney } from "@/lib/format";
@@ -79,8 +79,11 @@ export default async function OverviewPage() {
     .slice(0, 6);
 
   const months = lastMonths(todayIso, calendar);
+  // The six months in one call, a column each (the profit and loss by period): it was six calls (speed, 21 Dec 2026).
+  const monthly = (): Promise<ProfitAndLossColumns | null> => months.length === 0 ? Promise.resolve(null)
+    : getProfitAndLossColumns({ from: months[0].from, to: months[months.length - 1].to, by: "period", starts: months.map((m) => m.from).join(",") });
   const [[kpis, forecast, ar, ap, banks, alone, drafts], pnl] = firstRound
-    ? await Promise.all([firstRound, Promise.all(months.map((m) => optional(() => getProfitAndLoss({ from: m.from, to: m.to }))))])
+    ? await Promise.all([firstRound, optional(monthly)])
     : [[null, null, null, null, null, null, null], null];
   // The next useful setup steps for a new company, from what is already loaded: its own money accounts, and its team.
   const setup = {
@@ -89,11 +92,12 @@ export default async function OverviewPage() {
   };
 
   const currency = kpis?.currency ?? "ETB";
-  const columns: ColumnPoint[] | null = pnl && pnl.every(Boolean)
+  const columns: ColumnPoint[] | null = pnl && pnl.totals.income.values.length === months.length
     ? months.map((m, i) => {
-        const t = pnl[i]!.totals;
-        const spent = sum(t.cost_of_sales.current, t.expenses.current);
-        return { label: m.label, a: Number(t.income.current), b: Number(spent), aText: formatMoney(t.income.current, currency), bText: formatMoney(spent, currency) };
+        const t = pnl.totals;
+        const income = t.income.values[i];
+        const spent = sum(t.cost_of_sales.values[i], t.expenses.values[i]);
+        return { label: m.label, a: Number(income), b: Number(spent), aText: formatMoney(income, currency), bText: formatMoney(spent, currency) };
       })
     : null;
 
