@@ -107,12 +107,12 @@ final class DeliveryNoteController extends Controller
     public function received(Request $request, string $deliveryNote): JsonResponse
     {
         $this->authorizeCompany('inventory.deliver');
+        $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's, before anything else is said about it
         $data = $request->validate([
             'received_by' => ['required', 'string', 'min:1', 'max:100'],
             'received_at' => ['required', 'date_format:Y-m-d\\TH:i'],
             'received_note' => ['nullable', 'string', 'max:500'],
         ]);
-        $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's
 
         return $this->present($this->delivering->received($deliveryNote, trim($data['received_by']), $data['received_at'],
             isset($data['received_note']) && trim($data['received_note']) !== '' ? trim($data['received_note']) : null, $request->user()->getKey()));
