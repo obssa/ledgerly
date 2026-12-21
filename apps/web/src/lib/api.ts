@@ -2243,6 +2243,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   // Loaded here, not at the top: this module is also imported by tests and for its types.
   const visitor = await import("./visitor").then((m) => m.visitorHeaders()).catch(() => ({}));
 
+  const started = performance.now();
   const res = await fetch(url, {
     method: opts.method ?? "GET",
     headers: {
@@ -2257,8 +2258,22 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   });
 
   const body = res.status === 204 ? null : await res.json().catch(() => null);
+  logSlowCall(opts.method ?? "GET", url.pathname, performance.now() - started, res.headers.get("server-timing"));
   if (!res.ok) throw new ApiError(res.status, (body as { message?: string } | null)?.message ?? res.statusText, body);
   return body as T;
+}
+
+/** Calls slower than this are written to the web app's log. */
+export const SLOW_CALL_MS = 1000;
+
+/**
+ * One line in the web app's log for a slow API call: method, path (no query, no body), the time it took here, and
+ * the API's own account of it (Server-Timing: PHP and database time, number of queries). A slow page can then be
+ * traced to the call, and the call to the network, PHP or the database.
+ */
+export function logSlowCall(method: string, path: string, ms: number, serverTiming: string | null, log: (line: string) => void = console.warn): void {
+  if (ms < SLOW_CALL_MS) return;
+  log(`[api] slow ${method} ${path} ${Math.round(ms)} ms${serverTiming ? `; api: ${serverTiming}` : ""}`);
 }
 
 export type { SignedInSession } from "./sessions";

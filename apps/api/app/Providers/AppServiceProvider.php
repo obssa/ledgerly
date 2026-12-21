@@ -44,7 +44,9 @@ class AppServiceProvider extends ServiceProvider
 
         // A session left unused ends (config/security.php idle_minutes): a token not used for that long is refused and
         // deleted, so a computer left signed in does not stay open to whoever sits down at it. Every request uses the
-        // token again (Sanctum's last_used_at), and the web app keeps an active person's session alive.
+        // token again (Sanctum's last_used_at, written at most once a minute: AccessToken), and the web app keeps an
+        // active person's session alive.
+        \Laravel\Sanctum\Sanctum::usePersonalAccessTokenModel(\App\Domain\Identity\AccessToken::class);
         \Laravel\Sanctum\Sanctum::authenticateAccessTokensUsing(static function ($token, bool $isValid): bool {
             if (! $isValid) {
                 return false;

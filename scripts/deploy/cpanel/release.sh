@@ -82,6 +82,7 @@ echo "== The API's login must be restricted, or this release does not go live"
 echo "== Cache configuration and routes"
 "$PHP" artisan config:cache --no-interaction
 "$PHP" artisan route:cache --no-interaction
+"$PHP" artisan event:cache --no-interaction   # no scan of the listeners folder on every request
 
 echo "== Keep the script files of earlier releases"
 # A browser tab opened before this release still runs the old app, and asks for the old build's script files

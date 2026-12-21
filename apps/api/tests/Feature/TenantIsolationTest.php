@@ -47,7 +47,8 @@ final class TenantIsolationTest extends TestCase
     {
         parent::setUp();
         // Every company route, twice over, as one user: more than the API's limit of requests a minute. Not what this test is about.
-        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithRedis::class]);
+        // The general API limit runs as ThrottleApiRequests (its own store); every class that throttles is left out.
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithRedis::class, \App\Http\Middleware\ThrottleApiRequests::class]);
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
 
         $this->b = $this->companyWithRecords('b@example.test', 'Company B Trading');
