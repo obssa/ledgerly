@@ -260,7 +260,7 @@ final class QuoteController extends Controller
             $billable = $this->workflow->billable($document, $delivery);
             $notes = DB::table('delivery_notes as d')->join('warehouses as w', 'w.id', '=', 'd.warehouse_id')
                 ->where('d.sales_order_id', $document->getKey())->orderBy('d.delivered_on')->orderBy('d.number')
-                ->get(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.status', 'w.name as warehouse']);
+                ->get(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.status', 'w.name as warehouse', 'd.received_by', 'd.received_at']);   // 162
             $kinds = DB::table('items')->whereIn('id', $document->lines->pluck('item_id')->filter())->whereIn('type', ['inventory', 'bundle'])->pluck('type', 'id');
             $parts = app(DeliveredGoods::class)->stockParts($kinds->filter(fn ($t) => $t === 'bundle')->keys()->map(fn ($id) => (string) $id)->values()->all());   // 097
             $invoicedOut = DB::table('stock_moves as m')->join('documents as i', 'i.id', '=', 'm.document_id')

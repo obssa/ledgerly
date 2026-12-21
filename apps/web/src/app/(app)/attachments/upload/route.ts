@@ -13,6 +13,7 @@ import { getSession } from "@/lib/session";
 const PAGE: Record<AttachmentKind, string> = {
   invoice: "/invoices", bill: "/bills", expense: "/expenses", expense_claim: "/expense-claims", journal: "/journal",
   quote: "/quotes", sales_order: "/sales-orders", purchase_order: "/purchase-orders", sales_receipt: "/sales-receipts",
+  delivery_note: "/delivery-notes",
 };
 const isKind = (kind: unknown): kind is AttachmentKind => typeof kind === "string" && Object.hasOwn(PAGE, kind);
 

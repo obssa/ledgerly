@@ -141,6 +141,22 @@ export async function emailDeliveryNote(_: FormState | undefined, form: FormData
   }
 }
 
+/** 162: who received a delivery note's goods, when (the company's local time) and a note; recorded again to correct it. */
+export async function receiveDeliveryNote(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const had = form.get("had") === "1";
+  try {
+    const note = text(form, "received_note");
+    await ledgerly.receiveDeliveryNote(text(form, "id") ?? "", {
+      received_by: text(form, "received_by") ?? "", received_at: (text(form, "received_at") ?? "").slice(0, 16), ...(note ? { received_note: note } : {}),
+    }, ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: had ? "Corrected; the earlier entry stays in its history." : "Receipt recorded." };
+}
+
 /** Voids a delivery note: its goods come back into stock and its entry is reversed (071). */
 export async function voidDeliveryNote(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();

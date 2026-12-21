@@ -109,6 +109,8 @@ const ACTIONS: Record<string, string> = {
   goods_delivered: "Delivered",
   delivery_note_voided: "Delivery voided",
   delivery_note_emailed: "Delivery note emailed to the customer",
+  delivery_received: "Receipt recorded",   // 162: who received the goods
+  delivery_receipt_corrected: "Receipt corrected",
   goods_received: "Goods received",
   goods_receipt_voided: "Receipt voided",
   expense_claimed: "Claimed",

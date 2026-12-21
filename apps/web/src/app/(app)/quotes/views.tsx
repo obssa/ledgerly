@@ -297,7 +297,7 @@ function Linked({ doc }: { doc: QuoteDetail }) {
               <li key={n.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
                 <span><Link href={`/delivery-notes/${encodeURIComponent(n.id)}`} className="num font-semibold hover:underline">{n.number}</Link>
                   {n.status === "void" && <span className="ml-1 text-muted">(void)</span>}</span>
-                <span className="num text-muted"><Dt v={n.delivered_on} /></span>
+                <span className="num text-muted"><Dt v={n.delivered_on} />{n.status === "posted" && (n.received_by ? " · received" : " · awaiting proof")}</span>
               </li>
             ))}
           </ul>

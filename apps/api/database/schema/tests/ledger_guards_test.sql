@@ -11011,6 +11011,97 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T204: proof of delivery (162). Who received the goods and when are given together, by whoever records them; they are
+-- recorded and corrected while the note stands, never on a void note or with its void; the note's other details still
+-- never change. A signed copy belongs to the company's own delivery note and to it alone; another company sees and
+-- changes none of it. One transaction, rolled back. Company A as f1, customer c1, item b1 in warehouse a1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  wh   constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  so   constant uuid := '00000000-0000-0000-0000-000000204d01';
+  d1   constant uuid := '00000000-0000-0000-0000-000000204d02';
+  d2   constant uuid := '00000000-0000-0000-0000-000000204d03';
+  doc  constant uuid := '00000000-0000-0000-0000-000000204d04';
+BEGIN
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total) VALUES (so, a, 'sales_order', c1, '2027-08-01', 'ETB', 1000);
+  UPDATE documents SET status = 'accepted', number = 'SO-T204-1' WHERE id = so;
+  INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by) VALUES
+    (d1, a, so, 'DN-T204-1', '2027-08-02', wh, f1), (d2, a, so, 'DN-T204-2', '2027-08-02', wh, f1);
+
+  -- a: a name with a time and who recorded it, or none of them.
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Almaz Tesfaye' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204a: a receiver was kept without the time';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Almaz Tesfaye', received_at = '2027-08-02 15:30+03' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204a: proof was kept without who recorded it';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE delivery_notes SET received_note = 'Two bags short' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204a: a receipt note was kept with nobody receiving';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: recorded while the note stands, and corrected; the note's own details still never change.
+  UPDATE delivery_notes SET received_by = 'Almaz Tesfaye', received_at = '2027-08-02 15:30+03', received_note = 'Signed by the store keeper', received_recorded_by = f1 WHERE id = d1;
+  UPDATE delivery_notes SET received_by = 'Almaz T.' WHERE id = d1;
+  IF NOT EXISTS (SELECT 1 FROM delivery_notes WHERE id = d1 AND received_by = 'Almaz T.' AND received_recorded_by = f1) THEN
+    RAISE EXCEPTION 'FAIL T204b: proof of delivery was not kept';
+  END IF;
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Almaz', delivered_on = '2027-08-03' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204b: the delivery date changed with the proof';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: never with the void, nor on a void note; the void keeps what was recorded.
+  BEGIN
+    UPDATE delivery_notes SET status = 'void', voided_at = now(), voided_by = f1, received_by = NULL, received_at = NULL, received_note = NULL, received_recorded_by = NULL WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204c: the proof was cleared with the void';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE delivery_notes SET status = 'void', voided_at = now(), voided_by = f1, void_reason = 'T204' WHERE id = d2;
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Late', received_at = now(), received_recorded_by = f1 WHERE id = d2;
+    RAISE EXCEPTION 'FAIL T204c: proof was recorded on a void note';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: the signed copy belongs to the company's own note, and to one thing only.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES (doc, a, 'invoice', c1, '2027-08-02', 'ETB');
+  BEGIN
+    INSERT INTO attachments (company_id, document_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES (a, doc, d1, 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-b') || '00000000', f1);
+    RAISE EXCEPTION 'FAIL T204d: an attachment belonged to a document and a delivery note';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO attachments (company_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES (a, '00000000-0000-0000-0000-000000204dff', 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-b') || '00000000', f1);
+    RAISE EXCEPTION 'FAIL T204d: an attachment named a delivery note the company does not have';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  INSERT INTO attachments (company_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+    VALUES (a, d1, 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-c') || '00000000', f1);
+
+  -- e: another company sees none of it and changes none of it.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+  IF EXISTS (SELECT 1 FROM attachments WHERE delivery_note_id = d1) OR EXISTS (SELECT 1 FROM delivery_notes WHERE id = d1) THEN
+    RAISE EXCEPTION 'FAIL T204e: company B saw company A''s proof of delivery';
+  END IF;
+  UPDATE delivery_notes SET received_by = 'B' WHERE id = d1;
+  IF FOUND THEN RAISE EXCEPTION 'FAIL T204e: company B changed company A''s proof of delivery'; END IF;
+  BEGIN
+    INSERT INTO attachments (company_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES ('00000000-0000-0000-0000-00000000000b', d1, 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-d') || '00000000', '00000000-0000-0000-0000-0000000000f2');
+    RAISE EXCEPTION 'FAIL T204e: company B attached a file to company A''s delivery note';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+  RAISE NOTICE 'PASS T204 proof of delivery is whole, kept while the note stands, and the signed copy belongs to the company''s own note';
+END $$;
+ROLLBACK;
+
 -- T200: a journal line's tax code (159). A line names a rate of its own company or one of the country's, never another
 -- company's and never a withholding rate; the line that is the tax names its rate; the rate is never changed after.
 -- One transaction, rolled back. Company A as f1.
