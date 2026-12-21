@@ -34,6 +34,8 @@ final class AttachmentController extends Controller
         'expense' => ['expenses.view', 'expenses.create'],
         'expense_claim' => ['expenses.claim', 'expenses.claim'],   // 083: the claimant's own claim only (see ownClaim)
         'journal' => ['accounting.view', 'journals.create'],   // 086: a journal entry's files
+        // 162: a delivery note's signed copy: seen with sales, added by whoever records deliveries.
+        'delivery_note' => ['invoices.view', 'inventory.deliver'],
         // The customer's signed quote or order, the supplier's confirmation, the till slip: kept as a bill's receipt is.
         'quote' => ['invoices.view', 'invoices.create'], 'sales_order' => ['invoices.view', 'invoices.create'],
         'purchase_order' => ['bills.view', 'bills.create'], 'sales_receipt' => ['invoices.view', 'invoices.create'],
@@ -71,6 +73,29 @@ final class AttachmentController extends Controller
         RateLimiter::hit($key, 3600);
 
         return response()->json($this->files->store($entry, $request->file('file'), $request->user()->getKey()), 201);
+    }
+
+    /** 162: the files kept with a delivery note (the signed copy, a photo of the goods received). */
+    public function indexDelivery(string $deliveryNote, \App\Domain\Sales\Delivering $delivering): JsonResponse
+    {
+        $this->authorizeCompany(self::PERMISSIONS['delivery_note'][0]);
+        $note = $delivering->find($deliveryNote);   // 404 for an id that is not the company's
+
+        return response()->json([
+            'data' => DB::table('attachments as a')->join('users as u', 'u.id', '=', 'a.created_by')
+                ->where(['a.company_id' => $this->current->id(), 'a.delivery_note_id' => $note['id']])->whereNull('a.removed_at')
+                ->orderBy('a.created_at')->get(['a.id', 'a.file_name', 'a.content_type', 'a.size_bytes', 'a.created_at', 'u.name as added_by']),
+            'can' => ['add' => (bool) $this->current->membership()?->can(self::PERMISSIONS['delivery_note'][1])],
+        ]);
+    }
+
+    public function storeDelivery(Request $request, string $deliveryNote, \App\Domain\Sales\Delivering $delivering): JsonResponse
+    {
+        $this->authorizeCompany(self::PERMISSIONS['delivery_note'][1]);
+        $note = $delivering->find($deliveryNote);   // 404 for an id that is not the company's
+        $this->validFile($request);
+
+        return response()->json($this->files->storeForDeliveryNote($this->current->id(), $note, $request->file('file'), $request->user()->getKey()), 201);
     }
 
     public function index(Request $request, Document $document): JsonResponse
@@ -126,7 +151,8 @@ final class AttachmentController extends Controller
         $a = $this->live($attachment);
         DB::table('attachments')->where(['company_id' => $a->company_id, 'id' => $a->id])->whereNull('removed_at')
             ->update(['removed_at' => now(), 'removed_by' => $request->user()->getKey()]);
-        $this->audit->record($a->company_id, 'attachment_removed', (string) $a->type, $a->document_id, ['attachment' => $a->id, 'file_name' => $a->file_name], null,
+        $this->audit->record($a->company_id, 'attachment_removed', (string) $a->type, $a->document_id,
+            [...($a->delivery_note_id !== null ? ['delivery_note_id' => $a->delivery_note_id] : []), 'attachment' => $a->id, 'file_name' => $a->file_name], null,
             userId: $request->user()->getKey());
 
         return response()->json(['removed' => $a->id]);
@@ -136,9 +162,12 @@ final class AttachmentController extends Controller
     private function permissionFor(string $id, int $which): string
     {
         $doc = Str::isUuid($id) ? DB::table('attachments as a')->leftJoin('documents as d', 'd.id', '=', 'a.document_id')
-            ->where(['a.company_id' => $this->current->id(), 'a.id' => $id])->first(['d.type', 'd.claimed_by', 'a.journal_entry_id']) : null;
+            ->where(['a.company_id' => $this->current->id(), 'a.id' => $id])->first(['d.type', 'd.claimed_by', 'a.journal_entry_id', 'a.delivery_note_id']) : null;
         if ($doc !== null && $doc->journal_entry_id !== null) {
             return self::PERMISSIONS['journal'][$which];   // 086
+        }
+        if ($doc !== null && $doc->delivery_note_id !== null) {
+            return self::PERMISSIONS['delivery_note'][$which];   // 162
         }
         // 083: a receipt on one's own expense claim is the claimant's to see and remove.
         if ($doc !== null && $doc->claimed_by !== null && $doc->claimed_by === auth()->id() && ! $this->current->membership()?->can(self::PERMISSIONS['bill'][$which])) {
@@ -146,6 +175,18 @@ final class AttachmentController extends Controller
         }
 
         return (self::PERMISSIONS[$doc->type ?? null] ?? self::PERMISSIONS['invoice'])[$which];
+    }
+
+    /** A file of the size allowed, within the hourly limit of files a person attaches. */
+    private function validFile(Request $request): void
+    {
+        $request->validate(['file' => ['required', 'file', 'max:' . intdiv((int) config('attachments.max_bytes'), 1024)]],
+            ['file.max' => 'A file of 10 MB at most.', 'file.required' => 'Choose the file to attach.']);
+        $key = 'attachments:' . $request->user()->getKey();
+        if (RateLimiter::tooManyAttempts($key, (int) config('attachments.per_hour'))) {
+            throw ValidationException::withMessages(['file' => ['Many files were attached in the last hour: try again later.']]);
+        }
+        RateLimiter::hit($key, 3600);
     }
 
     /** 083: through the expense-claim routes, only the claimant's own claim is found. */
@@ -160,8 +201,11 @@ final class AttachmentController extends Controller
     {
         $a = Str::isUuid($id) ? DB::table('attachments as a')->leftJoin('documents as d', 'd.id', '=', 'a.document_id')
             ->where(['a.company_id' => $this->current->id(), 'a.id' => $id])->whereNull('a.removed_at')
-            // 086: a journal entry's file names the entry where a document's names the document.
-            ->selectRaw("a.id, a.company_id, coalesce(a.document_id, a.journal_entry_id) AS document_id, a.file_name, a.content_type, a.storage_key, coalesce(d.type, 'journal_entry') AS type")
+            // 086: a journal entry's file names the entry where a document's names the document; 162: a delivery note's,
+            // the note's sales order, as the note's history is kept on it.
+            ->leftJoin('delivery_notes as n', 'n.id', '=', 'a.delivery_note_id')
+            ->selectRaw("a.id, a.company_id, coalesce(a.document_id, a.journal_entry_id, n.sales_order_id) AS document_id, a.delivery_note_id, a.file_name, a.content_type, a.storage_key,"
+                . " coalesce(d.type, CASE WHEN a.delivery_note_id IS NOT NULL THEN 'sales_order' ELSE 'journal_entry' END) AS type")
             ->first() : null;
         if ($a === null) {
             abort(404);

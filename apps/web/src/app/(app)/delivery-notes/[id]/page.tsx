@@ -2,7 +2,7 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getDeliveryNote, getRecordHistory } from "@/lib/data";
+import { getAttachments, getCompanyDay, getDeliveryNote, getRecordHistory } from "@/lib/data";
 import { StampLine } from "@/components/RecordStamp";
 import { menu, menus } from "@/lib/documentActions";
 import { formatAmount } from "@/lib/format";
@@ -11,21 +11,24 @@ import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail } from "@/components/document/DocumentRail";
 import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
-import { activityTab, railTabs } from "@/components/document/tabs";
+import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { EmailDocument } from "@/components/document/EmailDocument";
 import { pdfHref } from "@/lib/documentPdf";
-import { emailDeliveryNote, voidDeliveryNote } from "../../quotes/actions";
+import { emailDeliveryNote, receiveDeliveryNote, voidDeliveryNote } from "../../quotes/actions";
+import { OpenAction } from "@/components/document/ActionDialog";
+import { ReceiveForm } from "./ReceiveForm";
 
 export const metadata = { title: "Delivery note" };
 
 /**
  * One delivery note (071): what left, where to and how (its address, packages, weight, driver and vehicle, kept on the
  * note, 156), its cost of goods sold; printed or emailed to the customer, and voided (from More) while its goods are
- * not invoiced.
+ * not invoiced. 162: who received the goods and when (Delivered once recorded, Awaiting proof until then), and the
+ * signed copy under Files.
  */
 export default async function DeliveryNotePage({ params }: PageProps<"/delivery-notes/[id]">) {
   const { id } = await params;
-  const [n, history] = await Promise.all([getDeliveryNote(id), getRecordHistory("delivery_note", id)]);
+  const [n, history, files, day] = await Promise.all([getDeliveryNote(id), getRecordHistory("delivery_note", id), getAttachments("delivery_note", id), getCompanyDay()]);
   if (!n) notFound();
   const base = `/delivery-notes/${encodeURIComponent(n.id)}`;
   const load = [
@@ -41,20 +44,23 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
     menu("Print",
       { kind: "link", label: "Print", href: pdfHref(base, true), newTab: true },
       { kind: "link", label: "Download PDF", href: pdfHref(base, false), download: true }),
-    menu("More", n.can.void && { kind: "action", label: "Void", name: "void", danger: true }),
+    menu("More",
+      Boolean(n.can.receive && n.received_by) && { kind: "action", label: "Correct the receipt", name: "receive" },
+      n.can.void && { kind: "action", label: "Void", name: "void", danger: true }),
   );
 
   return (
-    <PageActions actions={{ void: voidDeliveryNote }}>
+    <PageActions actions={{ void: voidDeliveryNote, receive: receiveDeliveryNote }}>
       <DocumentHeader
         crumbs={<>Delivery note</>}
         title={<>Delivery note <span className="num">{n.number}</span></>}
-        status={n.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Delivered</Pill>}
+        status={n.status === "void" ? <Pill>Void</Pill> : n.received_by ? <Pill tone="good">Delivered</Pill> : <Pill tone="warn">Awaiting proof</Pill>}
+        primary={n.can.receive && !n.received_by ? <OpenAction name="receive" className="btn btn-primary">Record the receipt</OpenAction> : undefined}
         menus={groups}
       />
       <StampLine history={history} />
 
-      <DocumentColumns rail={<DocumentRail tabs={railTabs(activityTab(n.id, history))} label="More about this delivery note" />}>
+      <DocumentColumns rail={<DocumentRail tabs={railTabs(activityTab(n.id, history), filesTab("delivery_note", n.id, files))} label="More about this delivery note" />}>
         <Card className="min-w-0" label="Delivery note">
           <div className="flex flex-wrap justify-between gap-4 text-sm">
             <div>
@@ -89,6 +95,13 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
           </div>
           <p className="mt-4 text-sm"><span className="text-muted">Out of stock at their cost, as cost of goods sold:</span> <span className="num font-semibold">{formatAmount(n.cost)}</span></p>
           {n.note && <p className="mt-2 whitespace-pre-line text-sm text-muted">{n.note}</p>}
+          {n.received_by && (
+            <p className="mt-3 rounded-lg bg-good-tint px-3 py-2 text-[13px]">
+              <strong>Received by {n.received_by}</strong> on <span className="num"><Dt v={n.received_at} time /></span>
+              {n.received_note ? <>: {n.received_note}</> : null}
+              {n.received_recorded_by && <span className="text-muted"> (recorded by {n.received_recorded_by})</span>}
+            </p>
+          )}
           {n.status === "void" && <p className="mt-2 text-[13px] text-muted">Voided{n.void_reason ? `: ${n.void_reason}` : ""}. Its goods came back into stock.</p>}
         </Card>
         {n.journal_entry_id && <Link href={`/journal/${encodeURIComponent(n.journal_entry_id)}`} className="btn self-start print:hidden">See its journal entry</Link>}
@@ -106,6 +119,12 @@ export default async function DeliveryNotePage({ params }: PageProps<"/delivery-
             intro="Voiding brings its goods back into stock at the cost they left with and reverses its entry. Not possible once its goods are invoiced." />
         ) : <p className="text-sm text-muted">This delivery note cannot be voided as it is.</p>}
       </ActionDialog>
+      {n.can.receive && (
+        <ActionDialog name="receive" title={n.received_by ? "Correct the receipt" : "Record the receipt"}
+          intro="Who signed for the goods and when, from the signed delivery note that came back.">
+          <ReceiveForm note={n} timeZone={day.timezone} />
+        </ActionDialog>
+      )}
       <BarSpace />
     </PageActions>
   );

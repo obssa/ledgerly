@@ -37,6 +37,7 @@ final class DeliveryNoteController extends Controller
         $filters = $request->validate([
             'status' => ['nullable', 'in:posted,void'],
             'sales_order_id' => ['nullable', 'uuid'],
+            'proof' => ['nullable', 'in:received,awaiting'],   // 162: delivered with proof, or awaiting it
         ]);
 
         return response()->json(DB::table('delivery_notes as d')
@@ -45,8 +46,10 @@ final class DeliveryNoteController extends Controller
             ->join('warehouses as w', 'w.id', '=', 'd.warehouse_id')
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('d.status', $status))
             ->when($filters['sales_order_id'] ?? null, fn ($q, $id) => $q->where('d.sales_order_id', $id))
+            ->when($filters['proof'] ?? null, fn ($q, $proof) => $proof === 'received'
+                ? $q->whereNotNull('d.received_at') : $q->whereNull('d.received_at')->where('d.status', 'posted'))
             ->select(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.status', 'd.sales_order_id', 'o.number as order_number',
-                'c.name as customer', 'w.name as warehouse'])
+                'c.name as customer', 'w.name as warehouse', 'd.received_by', 'd.received_at'])
             ->when(true, fn ($q) => $this->withinDates($q, 'd.delivered_on', $range))   // the period asked for (FiltersByDate)
             ->orderByDesc('d.delivered_on')->orderByDesc('d.number')
             ->cursorPaginate(50));
@@ -95,6 +98,24 @@ final class DeliveryNoteController extends Controller
         return $this->present($this->delivering->deliver($document, $quantities, $data['delivered_on'], $data['warehouse_id'] ?? null,
             $data['reference'] ?? null, $data['note'] ?? null, $request->user()->getKey(),
             array_intersect_key($data, array_flip(['delivery_address', 'packages', 'weight_kg', 'driver', 'vehicle']))), 201);
+    }
+
+    /**
+     * 162: proof of delivery: who received the goods, when (the company's local date and time), and a note. Recorded by
+     * whoever records deliveries, on a note that stands; recorded again to correct it, each change audited.
+     */
+    public function received(Request $request, string $deliveryNote): JsonResponse
+    {
+        $this->authorizeCompany('inventory.deliver');
+        $this->delivering->find($deliveryNote);   // 404 for an id that is not the company's, before anything else is said about it
+        $data = $request->validate([
+            'received_by' => ['required', 'string', 'min:1', 'max:100'],
+            'received_at' => ['required', 'date_format:Y-m-d\\TH:i'],
+            'received_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        return $this->present($this->delivering->received($deliveryNote, trim($data['received_by']), $data['received_at'],
+            isset($data['received_note']) && trim($data['received_note']) !== '' ? trim($data['received_note']) : null, $request->user()->getKey()));
     }
 
     /** Voids a note: the goods come back and its entry is reversed. Refused while its goods are invoiced. */
@@ -171,7 +192,10 @@ final class DeliveryNoteController extends Controller
             'email' => ['to' => $ordered ?: $saved, 'saved' => $saved],
             // 150: what a void asks the person to confirm first (closed books, a reconciled account). Not refusals.
             'edit_warnings' => $note['status'] === 'posted' ? $this->editWarnings($note['journal_entry_id'] ?? null) : [],
+            // 162: the signed copy and other files kept with it.
+            'attachments' => DB::table('attachments')->where(['company_id' => $company, 'delivery_note_id' => $note['id']])->whereNull('removed_at')->count(),
             'can' => ['void' => $posted && (bool) $this->current->membership()?->can('inventory.deliver'),
+                'receive' => $posted && (bool) $this->current->membership()?->can('inventory.deliver'),
                 'email' => $posted && (bool) $this->current->membership()?->can('invoices.create')],
         ], $status);
     }

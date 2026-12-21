@@ -64,6 +64,35 @@ final class Attachments
     /** @return array<string, mixed> the attachment as listed */
     public function store(Document|\App\Domain\Ledger\Models\JournalEntry $document, UploadedFile $file, string $userId): array
     {
+        // 086: a journal entry's files are kept as a document's are.
+        $journal = $document instanceof \App\Domain\Ledger\Models\JournalEntry;
+
+        return $this->storeFor((string) $document->company_id, $journal ? 'journal_entry_id' : 'document_id', (string) $document->getKey(),
+            $journal ? 'journal_entry' : (string) $document->type, (string) $document->getKey(), [], $file, $userId);
+    }
+
+    /**
+     * 162: the signed copy of a delivery note. Audited against its sales order, naming the note, as the note's other
+     * changes are (RecordHistory::delivery).
+     *
+     * @param array{id: string, sales_order_id: string, number: string} $note as Delivering::find gives it
+     * @return array<string, mixed>
+     */
+    public function storeForDeliveryNote(string $companyId, array $note, UploadedFile $file, string $userId): array
+    {
+        return $this->storeFor($companyId, 'delivery_note_id', (string) $note['id'], 'sales_order', (string) $note['sales_order_id'],
+            ['delivery_note_id' => (string) $note['id'], 'number' => (string) $note['number']], $file, $userId);
+    }
+
+    /**
+     * Checks, writes and records one file for its owner: the column naming it (document_id, journal_entry_id or
+     * delivery_note_id) and the record its addition is audited against.
+     *
+     * @param array<string, string> $auditExtra
+     * @return array<string, mixed>
+     */
+    private function storeFor(string $companyId, string $column, string $ownerId, string $auditType, string $auditId, array $auditExtra, UploadedFile $file, string $userId): array
+    {
         $max = (int) config('attachments.max_bytes');
         $size = (int) $file->getSize();
         if (! $file->isValid() || $size < 1 || $size > $max) {
@@ -79,7 +108,7 @@ final class Attachments
         }
 
         $key = bin2hex(random_bytes(20));
-        $path = $this->path($document->company_id, $key);
+        $path = $this->path($companyId, $key);
         $folder = dirname($path);
         if (! is_dir($folder) && ! mkdir($folder, 0700, true) && ! is_dir($folder)) {
             throw new RuntimeException('The attachment folder could not be made.');
@@ -91,9 +120,7 @@ final class Attachments
         @chmod($path, 0600);
 
         $id = (string) Str::uuid7();
-        // 086: a journal entry's files are kept as a document's are.
-        $journal = $document instanceof \App\Domain\Ledger\Models\JournalEntry;
-        $row = ['id' => $id, 'company_id' => $document->company_id, ($journal ? 'journal_entry_id' : 'document_id') => $document->getKey(), 'file_name' => self::cleanName($file->getClientOriginalName(), $type),
+        $row = ['id' => $id, 'company_id' => $companyId, $column => $ownerId, 'file_name' => self::cleanName($file->getClientOriginalName(), $type),
             'content_type' => $type, 'size_bytes' => strlen($bytes), 'sha256' => hash('sha256', $bytes), 'storage_key' => $key, 'created_by' => $userId];
         try {
             DB::table('attachments')->insert($row);
@@ -104,8 +131,8 @@ final class Attachments
             }
             throw $e;
         }
-        $this->audit->record($document->company_id, 'attachment_added', $journal ? 'journal_entry' : (string) $document->type, $document->getKey(), null,
-            ['attachment' => $id, 'file_name' => $row['file_name'], 'content_type' => $type, 'size_bytes' => $row['size_bytes'], 'sha256' => $row['sha256']], userId: $userId);
+        $this->audit->record($companyId, 'attachment_added', $auditType, $auditId, null,
+            [...$auditExtra, 'attachment' => $id, 'file_name' => $row['file_name'], 'content_type' => $type, 'size_bytes' => $row['size_bytes'], 'sha256' => $row['sha256']], userId: $userId);
 
         return ['id' => $id, 'file_name' => $row['file_name'], 'content_type' => $type, 'size_bytes' => $row['size_bytes']];
     }

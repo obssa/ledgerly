@@ -171,7 +171,7 @@ left.
 ### Look at a delivery note
 
 Go to **Sales › Delivery notes** to see every note with its **Date**, **No.**, **Customer**, **Sales order**,
-**Waybill no.**, **Warehouse** and **Status** (**Delivered** or **Void**). Click a number to open it. The note shows the
+**Waybill no.**, **Warehouse**, **Received by** and **Status** (**Delivered**, **Awaiting proof** or **Void**). Click a number to open it. The note shows the
 order lines and quantities that left, where they went and, when you filled them in, the packages, weight, driver and
 vehicle, and the line **Out of stock at their cost, as cost of goods sold** with the amount. Click **See its journal entry** to see what it posted. Its history is in the **Activity** tab beside it.
 
@@ -191,6 +191,26 @@ across the page and the reason it was voided, so a copy kept on file is never ta
 ![The delivery note list with each note's customer, sales order, waybill number and warehouse](shot:sales-delivery-notes-list)
 
 ![A delivery note with the products and quantities that left and their cost](shot:sales-delivery-note-detail)
+
+### Record proof of delivery
+
+When the signed delivery note comes back, record who received the goods. Until you do, the note shows **Awaiting
+proof**; after, **Delivered**.
+
+1. Open the delivery note and click **Record the receipt**.
+2. Type the name in **Received by**, and the date and time in **Received on** (from the signed note; not before the
+   goods left, and not later than now).
+3. Add a **Note** if something was said on receipt, for example "Two bags torn".
+4. Click **Record the receipt**.
+5. To keep the signed copy, click **Files** beside the note, then **Choose files**, and choose a photo or scan of it
+   (PDF, PNG, JPEG or WebP, 10 MB at most).
+
+The note then shows **Received by** with the name, the date and time, and who recorded it. The printed note fills in
+the name and date in its **Received by** box. To correct it, click **More**, then **Correct the receipt**: the
+note's **Activity** keeps what it replaced. A void note takes no proof, and keeps the proof it had.
+
+On **Sales › Delivery notes**, the **Received by** column shows who received each note's goods, and the status says
+**Delivered** or **Awaiting proof**. On the sales order, **Linked** says the same beside each note.
 
 ### Void a delivery note
 
@@ -255,7 +275,8 @@ out. When nothing is left, the order becomes **Invoiced**. The invoice shows **M
 
 - Creating, confirming, invoicing, closing and cancelling orders: Owner, Admin, Accountant, Bookkeeper and Sales.
 - Taking a deposit on an order: Owner, Admin, Accountant, Bookkeeper and Sales (the right to record money received).
-- Recording and voiding delivery notes: Owner, Admin, Accountant, Bookkeeper and Sales (the right to deliver goods).
+- Recording and voiding delivery notes, recording who received the goods and attaching the signed copy: Owner, Admin,
+  Accountant, Bookkeeper and Sales (the right to deliver goods). Anyone who can see invoices sees the proof and the files.
 - Printing a delivery note: anyone who can see invoices.
 - Switching delivery notes on or off: Owner and Admin.
 
