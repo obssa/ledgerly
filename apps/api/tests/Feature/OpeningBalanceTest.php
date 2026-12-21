@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\OpeningBalanceController;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
 use Tests\RefreshLedgerDatabase;
@@ -193,6 +194,81 @@ final class OpeningBalanceTest extends TestCase
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'opening_balances_replaced'])->count());
     }
 
+    public function test_open_bills_and_invoices_count_in_the_check_and_only_what_they_do_not_explain_is_left(): void
+    {
+        $this->setConversionDate('2026-07-07');
+        // The old trial balance without its payables: the lines are 14,641,401.27 short on the credit side.
+        $this->enter([
+            ['account_id' => $this->account('bank'), 'debit' => '20000000.00'],
+            ['account_id' => $this->account('retained_earnings'), 'credit' => '5358598.73'],
+        ])->assertOk()->assertJsonPath('difference', '14641401.27')->assertJsonPath('unexplained', '14641401.27')->assertJsonPath('detail_balances', []);
+
+        $supplier = $this->postJson('/api/v1/suppliers', ['name' => 'Eng Co'], $this->h)->assertCreated()->json('id');
+        $bill = fn (string $ref, string $amount, array $over = []) => $this->postJson('/api/v1/opening-balances/bills', [...['contact_id' => $supplier, 'reference' => $ref,
+            'issue_date' => '2026-06-10', 'currency' => 'ETB', 'amount' => $amount], ...$over], $this->h)->assertCreated()->json();
+        // One in dollars counts at its value in the company's currency.
+        $this->putJson('/api/v1/currencies', ['currency' => 'USD', 'enabled' => true], $this->h)->assertOk();
+        $bill('GF678', '100000.00', ['currency' => 'USD', 'fx_rate' => '141.410813']);
+        $bill('GT0001', '500319.97');   // USD 100,000.00 at 141.410813 is 14,141,081.30: the two come to 14,641,401.27
+
+        $payable = $this->account('accounts_payable');
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertOk()
+            ->assertJsonPath('difference', '14641401.27')   // the posted entry is not touched
+            ->assertJsonPath('unexplained', '0.00')
+            ->assertJsonPath('detail_balances', [['account_id' => $payable, 'code' => $this->code($payable), 'name' => 'Accounts payable',
+                'system_key' => 'accounts_payable', 'debit' => '0.00', 'credit' => '14641401.27']]);
+        // The page and the trial balance on the conversion date agree.
+        $tb = collect($this->getJson('/api/v1/reports/trial-balance?as_of=2026-07-07', $this->h)->assertOk()->json('data'))->keyBy('account_id');
+        $this->assertSame('14641401.27', $tb[$payable]['credit']);
+        $this->assertSame('0.00', $tb[$this->account('opening_balance_equity')]['credit'] ?? '0.00');
+
+        // An open invoice the old books did not have is a real difference, shown as one.
+        $customer = $this->postJson('/api/v1/customers', ['name' => 'Grand Toronto'], $this->h)->assertCreated()->json('id');
+        $this->postJson('/api/v1/opening-balances/invoices', ['contact_id' => $customer, 'number' => 'OLD-0042', 'issue_date' => '2026-06-11',
+            'currency' => 'ETB', 'amount' => '500320.00'], $this->h)->assertCreated();
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertJsonPath('unexplained', '500320.00')
+            ->assertJsonPath('detail_balances.0.system_key', 'accounts_receivable')->assertJsonPath('detail_balances.0.debit', '500320.00');
+    }
+
+    public function test_a_voided_open_bill_no_longer_counts_and_another_companys_never_does(): void
+    {
+        $this->setConversionDate('2026-07-07');
+        $this->enter([['account_id' => $this->account('bank'), 'debit' => '4000'], ['account_id' => $this->account('retained_earnings'), 'credit' => '1000']])->assertOk();
+        $supplier = $this->postJson('/api/v1/suppliers', ['name' => 'Addis Packaging'], $this->h)->assertCreated()->json('id');
+        $bill = $this->postJson('/api/v1/opening-balances/bills', ['contact_id' => $supplier, 'reference' => 'AP-1', 'issue_date' => '2026-06-20',
+            'currency' => 'ETB', 'amount' => '3000'], $this->h)->assertCreated()->json();
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertJsonPath('unexplained', '0.00');
+
+        // Another company with its own open bill on the same day: not in this company's figures, and the reverse.
+        $other = $this->createUser('Other', 'other@example.test');
+        $this->actingAs($other, 'sanctum');
+        $otherCompany = $this->postJson('/api/v1/companies', ['tin' => '0012345678', 'phone' => '+251 11 000 0000', 'legal_name' => 'Other', 'country_code' => 'ET', 'fiscal_year_start_month' => 7])->json('id');
+        $oh = ['X-Company-Id' => $otherCompany];
+        $version = $this->getJson('/api/v1/company', $oh)->json('version');
+        $this->putJson('/api/v1/company', ['version' => $version, 'conversion_date' => '2026-07-07'], $oh)->assertOk();
+        $otherSupplier = $this->postJson('/api/v1/suppliers', ['name' => 'Their supplier'], $oh)->assertCreated()->json('id');
+        $this->postJson('/api/v1/opening-balances/bills', ['contact_id' => $otherSupplier, 'reference' => 'X-9', 'issue_date' => '2026-06-20',
+            'currency' => 'ETB', 'amount' => '777'], $oh)->assertCreated();
+        $this->getJson('/api/v1/opening-balances', $oh)->assertJsonPath('unexplained', '-777.00')->assertJsonPath('detail_balances.0.credit', '777.00');
+
+        $this->actingAs($this->hana(), 'sanctum');
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertJsonPath('unexplained', '0.00')->assertJsonPath('detail_balances.0.credit', '3000.00');
+
+        $this->postJson("/api/v1/bills/{$bill['id']}/void", ['reason' => 'Entered twice'], $this->h)->assertOk();
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertJsonPath('detail_balances', [])->assertJsonPath('unexplained', '3000.00');
+    }
+
+    public function test_the_balancing_line_says_the_open_items_are_set_against_it(): void
+    {
+        $this->setConversionDate('2026-07-07');
+        $this->enter([['account_id' => $this->account('bank'), 'debit' => '1000'], ['account_id' => $this->account('retained_earnings'), 'credit' => '900']])->assertOk();
+        $entry = $this->owner()->table('journal_entries')->where(['company_id' => $this->company, 'source_type' => 'opening'])->sole();
+        $this->assertSame(OpeningBalanceController::DIFFERENCE, $this->owner()->table('journal_lines')
+            ->where(['journal_entry_id' => $entry->id, 'account_id' => $this->account('opening_balance_equity')])->value('description'));
+        // Read back as the difference, not as a line of its own; entries posted before carry DIFFERENCE_BEFORE, read the same way.
+        $this->getJson('/api/v1/opening-balances', $this->h)->assertJsonPath('difference', '100.00')->assertJsonPath('unexplained', '100.00')->assertJsonCount(2, 'lines');
+    }
+
     /** @param list<array<string, string>> $lines */
     private function enter(array $lines): TestResponse
     {
@@ -208,6 +284,11 @@ final class OpeningBalanceTest extends TestCase
     private function account(string $key): string
     {
         return $this->owner()->table('accounts')->where(['company_id' => $this->company, 'system_key' => $key])->value('id');
+    }
+
+    private function code(string $accountId): string
+    {
+        return (string) $this->owner()->table('accounts')->where('id', $accountId)->value('code');
     }
 
     private function hana(): User
