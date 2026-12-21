@@ -73,7 +73,8 @@ final class ProofOfDeliveryTest extends TestCase
         $receive(['received_by' => 'Almaz T.', 'received_at' => '2026-11-12T16:00'])->assertOk()->assertJsonPath('received_by', 'Almaz T.')
             ->assertJsonPath('received_note', null);
         $this->getJson('/api/v1/delivery-notes?proof=received', $this->h)->assertOk()->assertJsonPath('data.0.received_by', 'Almaz T.');
-        $this->getJson('/api/v1/delivery-notes?proof=awaiting', $this->h)->assertOk()->assertJsonCount(0, 'data');
+        // No longer awaiting proof (the fixture's own note, never received, still is).
+        $this->assertNotContains($note, collect($this->getJson('/api/v1/delivery-notes?proof=awaiting', $this->h)->assertOk()->json('data'))->pluck('id')->all());
         $this->getJson("/api/v1/sales-orders/{$order}", $this->h)->assertOk()->assertJsonPath('delivery_notes.0.received_by', 'Almaz T.');
 
         // Both changes are in the note's history, the correction with what it replaced.
