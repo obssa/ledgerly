@@ -51,7 +51,7 @@ export async function addTaxRate(_: FormState | undefined, form: FormData): Prom
   const kind = (text(form, "kind") ?? "") as TaxRate["kind"];
   try {
     await ledgerly.createTaxRate({ code: (text(form, "code") ?? "").toUpperCase(), name: text(form, "name") ?? "", kind, rate,
-      effective_from: text(form, "effective_from") ?? "" }, ctx);
+      effective_from: text(form, "effective_from") ?? "", ...(form.get("reverse_charge") === "on" ? { reverse_charge: true } : {}) }, ctx);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) return { error: "Your role cannot add tax rates." };
     return refusal(error);

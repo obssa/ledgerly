@@ -44,6 +44,7 @@ final class PurchaseRequisitions
     {
         SaveInvoiceDraft::refuseBundlesBought('purchase_order', $data['lines']);
         $companyId = $this->current->id();
+        \App\Domain\Tax\ReverseCharge::assertLines('purchase_order', $data['lines'] ?? []);   // 164: what it becomes
         $calc = $this->drafts->calculate([...$data, 'contact_id' => $data['contact_id'] ?? null, 'issue_date' => $this->current->today()]);
         $notes = isset($data['notes']) ? trim((string) $data['notes']) : '';
         $header = [

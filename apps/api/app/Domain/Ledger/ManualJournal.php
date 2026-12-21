@@ -91,7 +91,7 @@ final class ManualJournal
         $rateIds = array_values(array_unique(array_filter(array_map(fn ($l) => is_string($l['tax_rate_id'] ?? null) ? $l['tax_rate_id'] : null, $lines))));
         $rates = $rateIds === [] ? collect() : DB::table('tax_rates')->whereIn('id', $rateIds)
             ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $company->getKey()))
-            ->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to'])->keyBy('id');
+            ->get(['id', 'code', 'name', 'kind', 'rate', 'effective_from', 'effective_to', 'reverse_charge'])->keyBy('id');
         $due = [];
         $errors = [];
         foreach ($lines as $i => $line) {
@@ -119,6 +119,8 @@ final class ManualJournal
                 $taxRate = $rates[$line['tax_rate_id']] ?? null;
                 if ($taxRate === null || $taxRate->kind === 'withholding') {
                     $errors["lines.{$i}.tax_rate_id"] = ['Choose a tax rate of this company. Withholding is recorded on payments, not on journals.'];
+                } elseif ($taxRate->reverse_charge) {   // 164: the database refuses it too
+                    $errors["lines.{$i}.tax_rate_id"] = ["{$taxRate->code} is a reverse-charge rate: it is accounted for from the bill of the service bought, not on a journal."];
                 } elseif ((string) $taxRate->effective_from > $date || ($taxRate->effective_to !== null && (string) $taxRate->effective_to <= $date)) {
                     $errors["lines.{$i}.tax_rate_id"] = ["{$taxRate->code} is not in effect on {$date}: choose the rate of that day."];
                 } elseif ($account !== null && in_array($account->system_key, self::TAX_KEYS, true)) {

@@ -332,12 +332,12 @@ export async function getTaxCentre(q: { kind?: string; from?: string; to?: strin
 }
 
 /** Tax › Tax rates: the company's rates, newest version first, and whether this person may add one (tax.manage). */
-export async function getTaxRates(): Promise<{ rates: TaxRate[]; can: { manage: boolean } } | null> {
+export async function getTaxRates(): Promise<{ rates: TaxRate[]; can: { manage: boolean; reverse_charge: boolean } } | null> {
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
     const r = await shared.taxRates(ctx);
-    return { rates: r.data, can: { manage: r.can?.manage ?? false } };
+    return { rates: r.data, can: { manage: r.can?.manage ?? false, reverse_charge: r.can?.reverse_charge ?? false } };
   });
 }
 
@@ -468,7 +468,7 @@ export async function getJournalOptions(): Promise<{ accounts: Account[]; dimens
       accounts: accounts.data, dimensions: dimensions.data.filter((d) => d.is_active), baseCurrency: currencies.base_currency,
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled && c.currency !== currencies.base_currency).map((c) => c.currency)],
       names: [...names].map(([id, n]) => ({ id, ...n })).sort((a, b) => a.name.localeCompare(b.name)),
-      taxRates: rates.data.filter((r) => r.kind !== "withholding"),
+      taxRates: rates.data.filter((r) => r.kind !== "withholding" && !r.reverse_charge),   // 164: accounted for from the bill
     };
   });
 }
@@ -702,8 +702,8 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       // 113: where a deposit is received.
       moneyAccounts: money,
       accountsAbove: ancestorsOfLists([income, money], accounts.data),
-      taxRates: rates.data
-        .filter((r) => r.kind !== "withholding" && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
+      taxRates: rates.data   // 164: a reverse-charge rate is for purchases only
+        .filter((r) => r.kind !== "withholding" && !r.reverse_charge && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
       vatRegistered,
       canApprove: canApproveInvoices,
@@ -750,7 +750,8 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       accountsAbove: ancestorsOf(cost, accounts.data),
       taxRates: rates.data
         .filter((r) => (r.kind === "vat" || r.kind === "tot") && r.effective_from <= today && (r.effective_to === null || r.effective_to >= today))
-        .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate })),
+        // 164: a reverse-charge rate charges the bill no tax (the company accounts for the VAT when it is posted).
+        .map((r) => ({ id: r.id, code: r.code, name: r.reverse_charge ? `${r.name} (reverse charge)` : r.name, rate: r.reverse_charge ? "0" : r.rate })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country,

@@ -147,6 +147,12 @@
       "without_tin_code": "WHT30",
       "note": "Withhold when one payment is above the threshold; 30% when the supplier has no TIN."
     },
+    "reverse_charge": {
+      "verified": false,
+      "applies_to": "imported_services",
+      "rate_code": "VAT15",
+      "note": "Services bought from a supplier outside Ethiopia: the buyer accounts for VAT at 15% (output VAT) and, if registered, reclaims it (input VAT). Built and switched off (REVERSE_CHARGE_ENABLED) until the tax adviser confirms who accounts for it, the rate, whether an unregistered buyer pays it, and the VAT return line (VAT Proclamation No. 1341/2024)."
+    },
     "cash_payment_limit": "50000.00",
     "cash_payment_limit_note": "Payments above ETB 50,000 must go through a bank or an authorised electronic channel; Evenbooks warns when a cash payment is above the limit.",
     "books_required_note": "Category A taxpayers (annual turnover above ETB 2,000,000), VAT-registered businesses and professional service providers must keep books of account.",

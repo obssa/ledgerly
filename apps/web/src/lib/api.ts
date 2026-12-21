@@ -1029,7 +1029,9 @@ export interface TimeEntry {
 /** tot: turnover tax, where the company has TOT rates (052). */
 export type TaxKind = "vat" | "withholding" | "tot";
 
-export interface TaxRateRow { code: string; name: string; rate: string | null; kind: string | null; taxable: string; tax: string }
+export interface TaxRateRow { code: string; name: string; rate: string | null; kind: string | null; taxable: string; tax: string;
+  /** 164: VAT on imported services the company accounts for itself. */
+  reverse_charge?: boolean }
 export interface TaxDocumentRow { id: string; type: string; number: string | null; date: string; contact: string; tax_id: string | null; taxable: string; tax: string;
   /** The supplier's (or customer's) own reference, due date, currency and rate; absent on returns filed before they were kept. */
   reference?: string | null; due_date?: string | null; currency?: string; exchange_rate?: string;
@@ -1365,6 +1367,8 @@ export interface TaxRate {
   rate: string;
   effective_from: string;
   effective_to: string | null;
+  /** 164: VAT on services bought from abroad, accounted for by the company: no tax on the bill, the VAT posted for it. */
+  reverse_charge?: boolean;
 }
 
 import type { DocumentHistory } from "./history";
@@ -3099,9 +3103,9 @@ export const ledgerly = {
   remindInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/remind`, { ...ctx, method: "POST", body: {} }),
   applyCredit: (creditNoteId: string, body: { invoice_id: string; amount: string }, ctx: RequestOptions) =>
     api<unknown>(`credit-notes/${encodeURIComponent(creditNoteId)}/apply`, { ...ctx, method: "POST", body }),
-  taxRates: (ctx: RequestOptions) => api<{ data: TaxRate[]; can?: { manage: boolean } }>("tax-rates", ctx),
+  taxRates: (ctx: RequestOptions) => api<{ data: TaxRate[]; can?: { manage: boolean; reverse_charge?: boolean } }>("tax-rates", ctx),
   /** A new tax rate, or a new version of one from another day (tax.manage). */
-  createTaxRate: (body: { code: string; name: string; kind: TaxRate["kind"]; rate: string; effective_from: string }, ctx: RequestOptions) =>
+  createTaxRate: (body: { code: string; name: string; kind: TaxRate["kind"]; rate: string; effective_from: string; reverse_charge?: boolean }, ctx: RequestOptions) =>
     api<TaxRate>("tax-rates", { ...ctx, method: "POST", body }),
   revaluations: (ctx: RequestOptions) => api<{ data: RevaluationRun[]; can: { revalue: boolean } }>("revaluations", ctx),
   realizedGains: (q: { from: string; to: string }, ctx: RequestOptions) => api<RealizedGains>("reports/exchange-gains/realized", { ...ctx, query: q }),

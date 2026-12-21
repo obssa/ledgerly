@@ -17,6 +17,8 @@ use DateTimeImmutable;
  *   Bill:         Cr Accounts payable (total)      Dr Expense or asset per account   Dr VAT receivable
  *   Expense:      Cr the bank, cash or wallet it was paid from, with the same debits as a bill
  *   Supplier credit: a bill's lines with sides swapped (Dr Accounts payable, Cr cost and VAT receivable)
+ *   Reverse charge (164): on a bill, Dr VAT receivable (or the cost) and Cr VAT payable for the VAT the buyer accounts
+ *                 for, a pair of its own that leaves the control account untouched; swapped on a supplier credit
  *
  * Foreign-currency documents: each credit group is converted to the base currency first and the receivable
  * is the sum of the converted credits, so rounding can never unbalance the entry.
@@ -25,6 +27,8 @@ final class InvoicePostingBuilder
 {
     /**
      * @param list<array{income_account_id: string, subtotal: Money, tax: Money, tax_account_id: ?string, location_id?: ?string, class_id?: ?string, project_id?: ?string}> $lines
+     * @param list<array{debit_account_id: string, credit_account_id: string, amount: Money, dimensions?: array<string, string>}> $selfAssessed
+     *        164: tax the buyer accounts for itself, each converted on its own so the return can add it up line by line
      */
     public function build(
         string $companyId,
@@ -39,6 +43,7 @@ final class InvoicePostingBuilder
         array $lines,
         bool $isCreditNote = false,
         ?string $sourceType = null,
+        array $selfAssessed = [],
     ): JournalDraft {
         $sourceType ??= $isCreditNote ? 'credit_note' : 'invoice';
         // The control account (receivable or payable) is debited for an invoice, credited for a credit note or a bill.
@@ -95,6 +100,19 @@ final class InvoicePostingBuilder
             $draft->add($onCredit
                 ? JournalLineDraft::debit($accountId, $base, $txn, $documentNumber, $customerId, $dimensions)
                 : JournalLineDraft::credit($accountId, $base, $txn, $documentNumber, $customerId, $dimensions));
+        }
+
+        foreach ($selfAssessed as $pair) {
+            if ($pair['amount']->isZero()) {
+                continue;
+            }
+            $txn = $pair['amount'];
+            $base = $currency === $baseCurrency ? $txn : $txn->convertTo($baseCurrency, $fxRate)->roundToCurrency();
+            // On a bill or an expense the cost side is debited; a supplier credit takes it back, sides swapped.
+            [$debit, $credit] = $controlOnCredit ? [$pair['debit_account_id'], $pair['credit_account_id']] : [$pair['credit_account_id'], $pair['debit_account_id']];
+            $dimensions = $pair['dimensions'] ?? [];
+            $draft->add(JournalLineDraft::debit($debit, $base, $txn, $documentNumber, $customerId, $debit === $pair['debit_account_id'] ? $dimensions : []));
+            $draft->add(JournalLineDraft::credit($credit, $base, $txn, $documentNumber, $customerId, $credit === $pair['debit_account_id'] ? $dimensions : []));
         }
 
         $draft->assertBalanced();

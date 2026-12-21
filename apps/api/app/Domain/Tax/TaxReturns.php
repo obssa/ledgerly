@@ -85,6 +85,13 @@ final class TaxReturns
             $reclaimFrom = $since !== null && $since > $from ? $since : $from;
             $purchases = $this->withJournals($this->vatSide($id, self::PURCHASES, $reclaimFrom <= $to ? $reclaimFrom : $from, $to,
                 $since !== null && $reclaimFrom <= $to ? "r.kind = 'vat'" : 'false'), $id, $journals, 'purchases', 'vat');
+            // 164: VAT on imported services the company accounts for itself: owed on the sales side, reclaimed on the
+            // purchases side when registered on the bill's date (as ApproveInvoice posted it).
+            $reverse = $this->reverseCharge($id, $from, $to);
+            if ($reverse->isNotEmpty()) {
+                $sales = $this->withReverseCharge($sales, $reverse);
+                $purchases = $this->reclaimingReverseCharge($purchases, $reverse->filter(fn ($r) => VatRegistration::on($company, substr((string) $r->issue_date, 0, 10))));
+            }
             $explained = [...$sales['entries'], ...$purchases['entries']];
             $sides = ['sales' => $sales, 'purchases' => $purchases];
             $documentsOutput = Money::of($sales['tax'], $base);
@@ -293,6 +300,94 @@ final class TaxReturns
             'taxable' => $sum($rates, 'taxable'), 'tax' => $sum($rates, 'tax'),
             'entries' => $documents->pluck('journal_entry_id')->filter()->values()->all(),
         ];
+    }
+
+    /**
+     * 164: the purchase lines in the period at a reverse-charge rate, by document and rate: the amount before tax and the
+     * VAT the company accounts for, each line's VAT rounded and converted as it was posted (company's currency).
+     */
+    private function reverseCharge(string $companyId, string $from, string $to): \Illuminate\Support\Collection
+    {
+        $sign = 'CASE d.type ' . implode(' ', array_map(fn ($t, $s) => "WHEN '{$t}' THEN {$s}", array_keys(self::PURCHASES), self::PURCHASES)) . ' END';   // fixed names, not input
+
+        return DB::table('document_lines as dl')
+            ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'dl.company_id')->on('d.id', '=', 'dl.document_id'))
+            ->join('tax_rates as r', 'r.id', '=', 'dl.tax_rate_id')
+            ->join('contacts as c', 'c.id', '=', 'd.contact_id')
+            ->where('dl.company_id', $companyId)->where('r.reverse_charge', true)
+            ->whereIn('d.type', array_keys(self::PURCHASES))->whereIn('d.status', self::POSTED)->where('d.out_of_scope', false)
+            ->whereBetween('d.issue_date', [$from, $to])
+            ->groupBy('d.id', 'd.type', 'd.number', 'd.reference', 'd.issue_date', 'd.due_date', 'd.currency', 'd.fx_rate', 'c.name', 'c.tax_id', 'd.journal_entry_id', 'r.code', 'r.name', 'r.rate')
+            ->orderBy('d.issue_date')->orderBy('d.number')->limit(2000)
+            ->select('d.id', 'd.type', 'd.number', 'd.reference', 'd.issue_date', 'd.due_date', 'd.currency', 'd.fx_rate', 'c.name as contact', 'c.tax_id', 'd.journal_entry_id', 'r.code', 'r.name', 'r.rate')
+            ->selectRaw("sum(({$sign}) * round(dl.line_subtotal * d.fx_rate, 2))::numeric(20,2)::text AS taxable")
+            ->selectRaw("sum(({$sign}) * round(round(dl.line_subtotal * r.rate, 2) * d.fx_rate, 2))::numeric(20,2)::text AS tax")
+            ->get();
+    }
+
+    /**
+     * 164: the sales side with the VAT owed on imported services: one row per reverse-charge rate, and each bill behind it.
+     *
+     * @param array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>} $side
+     * @return array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>}
+     */
+    private function withReverseCharge(array $side, \Illuminate\Support\Collection $reverse): array
+    {
+        $rates = [];
+        $documents = [];
+        foreach ($reverse as $r) {
+            $rates[$r->code] ??= ['code' => $r->code, 'name' => "Reverse charge on imported services ({$r->name})", 'rate' => (string) $r->rate, 'kind' => 'vat',
+                'reverse_charge' => true, 'taxable' => '0.00', 'tax' => '0.00'];
+            $rates[$r->code]['taxable'] = (string) BigDecimal::of($rates[$r->code]['taxable'])->plus((string) $r->taxable)->toScale(2);
+            $rates[$r->code]['tax'] = (string) BigDecimal::of($rates[$r->code]['tax'])->plus((string) $r->tax)->toScale(2);
+            $documents[$r->id] ??= ['id' => $r->id, 'type' => $r->type, 'number' => $r->number, 'reference' => $r->reference, 'date' => $r->issue_date,
+                'due_date' => $r->due_date, 'currency' => $r->currency, 'exchange_rate' => (string) $r->fx_rate, 'contact' => $r->contact, 'tax_id' => $r->tax_id,
+                'taxable' => '0.00', 'tax' => '0.00', 'by_rate' => [], 'journal_entry_id' => $r->journal_entry_id];
+            $documents[$r->id]['taxable'] = (string) BigDecimal::of($documents[$r->id]['taxable'])->plus((string) $r->taxable)->toScale(2);
+            $documents[$r->id]['tax'] = (string) BigDecimal::of($documents[$r->id]['tax'])->plus((string) $r->tax)->toScale(2);
+            $documents[$r->id]['by_rate'][$r->code] = ['taxable' => (string) $r->taxable, 'tax' => (string) $r->tax];
+        }
+        foreach ($documents as $d) {
+            if ($d['journal_entry_id'] !== null) {
+                $side['entries'][] = $d['journal_entry_id'];
+            }
+            unset($d['journal_entry_id']);
+            $side['documents'][] = $d;
+        }
+        $side['rates'] = [...$side['rates'], ...array_values($rates)];
+        $side['taxable'] = (string) array_reduce($side['rates'], fn ($t, $r) => $t->plus((string) $r['taxable']), BigDecimal::zero())->toScale(2);
+        $side['tax'] = (string) array_reduce($side['rates'], fn ($t, $r) => $t->plus((string) $r['tax']), BigDecimal::zero())->toScale(2);
+
+        return $side;
+    }
+
+    /**
+     * 164: the purchases side with the VAT reclaimed on imported services, on the rows and documents the reverse-charge
+     * lines are already in (at no tax, as the supplier charged none).
+     *
+     * @param array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>} $side
+     * @return array{rates: list<array<string, mixed>>, documents: list<array<string, mixed>>, taxable: string, tax: string, entries: list<string>}
+     */
+    private function reclaimingReverseCharge(array $side, \Illuminate\Support\Collection $reverse): array
+    {
+        foreach ($reverse as $r) {
+            foreach ($side['rates'] as $i => $rate) {
+                if ($rate['code'] === $r->code) {
+                    $side['rates'][$i]['tax'] = (string) BigDecimal::of((string) $rate['tax'])->plus((string) $r->tax)->toScale(2);
+                    $side['rates'][$i]['reverse_charge'] = true;
+                }
+            }
+            foreach ($side['documents'] as $i => $d) {
+                if ($d['id'] === $r->id) {
+                    $side['documents'][$i]['tax'] = (string) BigDecimal::of((string) $d['tax'])->plus((string) $r->tax)->toScale(2);
+                    $was = $d['by_rate'][$r->code] ?? ['taxable' => '0.00', 'tax' => '0.00'];
+                    $side['documents'][$i]['by_rate'][$r->code] = ['taxable' => $was['taxable'], 'tax' => (string) BigDecimal::of((string) $was['tax'])->plus((string) $r->tax)->toScale(2)];
+                }
+            }
+        }
+        $side['tax'] = (string) array_reduce($side['rates'], fn ($t, $r) => $t->plus((string) $r['tax']), BigDecimal::zero())->toScale(2);
+
+        return $side;
     }
 
     /**

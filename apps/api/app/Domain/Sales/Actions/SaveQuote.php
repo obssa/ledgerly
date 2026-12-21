@@ -63,6 +63,7 @@ final class SaveQuote
 
             $data['salesperson_id'] = $type === 'purchase_order' ? null : $this->drafts->salesperson($data, $document);
             SaveInvoiceDraft::refuseBundlesBought($type, $data['lines'] ?? []);   // 073
+            \App\Domain\Tax\ReverseCharge::assertLines($type, $data['lines'] ?? []);   // 164: a purchase order may carry one
             \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
             // 151: a quote or an order with stock lines names its warehouse from the start, the main one when none is chosen.
             $data['warehouse_id'] = $this->warehouses->resolve($data['lines'], $data['warehouse_id'] ?? null);
