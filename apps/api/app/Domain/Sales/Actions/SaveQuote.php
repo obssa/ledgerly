@@ -56,7 +56,9 @@ final class SaveQuote
                     throw new LedgerException("Purchase order {$document->number} has goods received against it; it can no longer be changed. Close it and make a new order for the rest.");
                 }
             }
-            // A quote's or an order's own lines deliver nothing.
+            // A quote's or an order's own lines deliver nothing. A deposit is an invoice's (113); an order's is taken as a
+            // payment (161), never stored on it.
+            unset($data['deposit_amount'], $data['deposit_account_id']);
             $data['lines'] = array_map(fn (array $l) => array_diff_key($l, ['source_line_id' => true]), $data['lines']);
 
             $data['salesperson_id'] = $type === 'purchase_order' ? null : $this->drafts->salesperson($data, $document);

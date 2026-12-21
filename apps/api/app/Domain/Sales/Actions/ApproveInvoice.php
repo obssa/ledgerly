@@ -136,6 +136,11 @@ final class ApproveInvoice
                 ], (string) $userId);
             }
 
+            // 161: an invoice made from a sales order uses what the order's deposits have not yet used.
+            if ($invoice->type === 'invoice' && $invoice->source_document_id !== null) {
+                app(\App\Domain\Sales\OrderDeposits::class)->applyTo($invoice, (string) $userId);
+            }
+
             // A cash sale is registered like an invoice (082).
             if (in_array($invoice->type, ['invoice', 'credit_note', 'sales_receipt'], true) && ($connector = $this->connectors->forCountry($company->country_code))) {
                 $submission = EInvoiceSubmission::query()->create([

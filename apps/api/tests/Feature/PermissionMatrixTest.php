@@ -251,6 +251,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/sales-orders/back-orders' => 'invoices.view',
         'GET api/v1/sales-orders/{salesOrder}' => 'invoices.view',
         'POST api/v1/sales-orders/{salesOrder}/close' => 'invoices.create',
+        'POST api/v1/sales-orders/{salesOrder}/deposit' => 'payments.receive',   // 161
         'PUT api/v1/sales-orders/{salesOrder}' => 'invoices.create',
         'POST api/v1/sales-orders/{salesOrder}/accept' => 'invoices.create',
         'POST api/v1/sales-orders/{salesOrder}/cancel' => 'invoices.create',

@@ -17,12 +17,12 @@ import { quoteStep } from "./actions";
 import { pdfHref } from "@/lib/documentPdf";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { Dimension, QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { parse, toString } from "@/lib/decimal";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
-import { QuoteConvert, QuoteDeliver, QuoteEmail, QuoteStepForm } from "./QuoteActions";
+import { QuoteConvert, QuoteDeliver, QuoteDeposit, QuoteEmail, QuoteStepForm } from "./QuoteActions";
 
 /*
  * Module 2: the screens of quotes and sales orders (056), shared by /quotes and /sales-orders. Both are sales
@@ -135,7 +135,11 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
   const quote = kind === "quote";
   const noun = quote ? "quote" : "order";
   // 151: the delivery note names where its goods leave from, starting on the order's warehouse.
-  const warehouses = doc.can.deliver ? warehouseChoices(await getWarehouses()) : [];
+  // 151, 161: loaded only for the dialogs this member can open, together.
+  const [warehouses, moneyAccounts] = await Promise.all([
+    doc.can.deliver ? getWarehouses().then(warehouseChoices) : Promise.resolve([]),
+    doc.can.take_deposit ? getMoneyAccounts(doc.currency) : Promise.resolve([]),
+  ]);
   const base = `${w.path}/${encodeURIComponent(doc.id)}`;
   const step = (name: string, label: string, busy: string) =>
     <PageActionButton name="step" fields={{ id: doc.id, doc_kind: kind, step: name }} label={label} busy={busy} />;
@@ -166,6 +170,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
       doc.can.send && first !== "send" && { kind: "action", label: "Mark as sent", name: "send" },
       doc.can.accept && first !== "accept" && { kind: "action", label: accept, name: "accept" },
       doc.can.deliver && first !== "deliver" && { kind: "action", label: "Record a delivery", name: "deliver" },
+      doc.can.take_deposit && { kind: "action", label: "Take a deposit", name: "deposit" },
       doc.can.convert && first !== "convert" && { kind: "action", label: quote ? "Make an invoice or sales order" : convert, name: "convert" },
       doc.can.extend && { kind: "action", label: "Offer it again", name: "extend" },
       doc.can.decline && { kind: "action", label: "Mark as declined", name: "decline" },
@@ -173,7 +178,8 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
       doc.can.cancel && { kind: "action", label: quote ? "Cancel the quote" : "Cancel the order", name: "cancel", danger: true }),
   );
 
-  const linked = Boolean(doc.source || doc.made || (doc.invoices && doc.invoices.length > 0) || (doc.delivery_notes && doc.delivery_notes.length > 0));
+  const linked = Boolean(doc.source || doc.made || (doc.invoices && doc.invoices.length > 0) || (doc.delivery_notes && doc.delivery_notes.length > 0)
+    || (doc.deposits && doc.deposits.deposits.length > 0));
   const tabs = railTabs(
     activityTab(doc.id, history),
     linked && { key: "linked", label: "Linked", content: <Linked doc={doc} /> },
@@ -227,6 +233,9 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
           <QuoteDeliver doc={doc} warehouses={warehouses} />
         </ActionDialog>
       )}
+      {doc.can.take_deposit && (
+        <ActionDialog name="deposit" title="Take a deposit"><QuoteDeposit doc={doc} accounts={moneyAccounts} /></ActionDialog>
+      )}
       {doc.can.send && (
         <ActionDialog name="send" title="Mark as sent">
           <QuoteStepForm doc={doc} step="send" button="Mark as sent" busy="Saving…"
@@ -258,7 +267,9 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
       {doc.can.cancel && (
         <ActionDialog name="cancel" title={quote ? "Cancel the quote" : "Cancel the order"}>
           <QuoteStepForm doc={doc} step="cancel" note="Reason" danger button={quote ? "Cancel the quote" : "Cancel the order"} busy="Cancelling…"
-            intro={`Kept with its number, marked Cancelled. Nothing was posted, so nothing is reversed.`} />
+            intro={Number(doc.deposits?.received ?? 0) > 0
+              ? `Kept with its number, marked Cancelled. Its deposits stay as the customer's credit: apply them to another invoice or refund them.`
+              : `Kept with its number, marked Cancelled. Nothing was posted, so nothing is reversed.`} />
         </ActionDialog>
       )}
       <BarSpace />
@@ -288,6 +299,20 @@ function Linked({ doc }: { doc: QuoteDetail }) {
             {doc.made.number ?? "a draft"}
           </Link>
         </p>
+      )}
+      {doc.deposits && doc.deposits.deposits.length > 0 && (
+        <div>
+          <h3 className="text-[13px] font-semibold text-muted">Deposits</h3>
+          <ul>
+            {doc.deposits.deposits.map((p) => (
+              <li key={p.id} className="flex justify-between gap-2 border-t border-line py-1.5 first:border-t-0">
+                <span><Link href={`/payments/${encodeURIComponent(p.id)}`} className="num font-semibold hover:underline"><Dt v={p.payment_date} /></Link>
+                  <span className="ml-1 text-muted">{p.status === "reversed" ? "(reversed)" : Number(p.used) > 0 ? `(${formatAmount(p.used)} used)` : "(not used yet)"}</span></span>
+                <span className="num">{formatAmount(p.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {doc.delivery_notes && doc.delivery_notes.length > 0 && (
         <div>
@@ -382,6 +407,11 @@ function QuoteBody({ doc, dims, terms }: { doc: QuoteDetail; dims: Dimension[]; 
         ) : <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>}
         <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(doc.tax_total)}</dd></div>
         <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(doc.total, doc.currency)}</dd></div>
+        {/* 161: what the customer paid ahead, and what is still to be paid. */}
+        {Number(doc.deposits?.received ?? 0) > 0 && <>
+          <div className="flex justify-between py-1"><dt>Deposit received</dt><dd className="num">−{formatAmount(doc.deposits?.received ?? "0")}</dd></div>
+          <div className="flex justify-between border-t border-line pt-1 font-semibold"><dt>Still to pay</dt><dd className="num">{formatMoney(doc.deposits?.still_to_pay ?? "0", doc.currency)}</dd></div>
+        </>}
       </dl>
       {doc.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{doc.notes}</p>}
       {terms && <div className="mt-4 text-[13px]"><strong>Terms and conditions</strong><p className="whitespace-pre-line text-muted">{terms}</p></div>}

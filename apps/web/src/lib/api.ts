@@ -1458,6 +1458,8 @@ export interface InvoiceDetail extends Invoice {
   salesperson?: { id: string; name: string } | null;
   /** The quote or sales order it was made from (056). */
   source?: { id: string; type: string; number: string | null } | null;
+  /** 161: a draft made from a sales order: what of the order's deposits it uses when approved. */
+  order_deposit?: { order_id: string; order: string | null; amount: string } | null;
   /** A credit note whose goods came back into stock (058). */
   restock?: boolean;
   fx_rate: string;
@@ -1579,7 +1581,18 @@ export interface QuoteDetail extends Omit<InvoiceDetail, "type" | "status" | "ca
   warehouse?: { id: string; name: string; is_active: boolean } | null;
   delivery_notes?: { id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void"; warehouse: string; received_by?: string | null; received_at?: string | null }[] | null;
   leaving?: Record<string, string> | null;
-  can: { edit: boolean; send: boolean; accept: boolean; decline: boolean; extend: boolean; cancel: boolean; convert: boolean; email: boolean; close?: boolean; deliver?: boolean };
+  /** 161: a sales order's deposits (none on a quote). */
+  deposits?: OrderDeposits | null;
+  can: { edit: boolean; send: boolean; accept: boolean; decline: boolean; extend: boolean; cancel: boolean; convert: boolean; email: boolean; close?: boolean; deliver?: boolean; take_deposit?: boolean };
+}
+
+/**
+ * 161: money received on a sales order before it is invoiced: each deposit is a payment received, held as the customer's
+ * credit; used: what the order's approved invoices took of it. still_to_pay: the order's total less what was received.
+ */
+export interface OrderDeposits {
+  deposits: { id: string; payment_date: string; method: string; reference: string | null; account: string; amount: string; status: "posted" | "reversed"; used: string }[];
+  received: string; used: string; still_to_pay: string;
 }
 
 /** A delivery note (071): what of a confirmed sales order left, out of stock at its cost, the cost of goods sold recorded then. */
@@ -2747,6 +2760,9 @@ export const ledgerly = {
     api<BillDetail>(`bills/${encodeURIComponent(id)}/reject`, { ...ctx, method: "POST", body: { reason } }),
   voidBill: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
     api<BillDetail>(`bills/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
+  /** 161: a deposit on a confirmed sales order; answers with the order. */
+  takeOrderDeposit: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<QuoteDetail>(`sales-orders/${encodeURIComponent(id)}/deposit`, { ...ctx, method: "POST", body }),
   deliverSalesOrder: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<DeliveryNote>(`sales-orders/${encodeURIComponent(id)}/deliver`, { ...ctx, method: "POST", body }),
   deliveryNotes: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: DeliveryNoteSummary[] } & ListCursor>("delivery-notes", { ...ctx, query }),

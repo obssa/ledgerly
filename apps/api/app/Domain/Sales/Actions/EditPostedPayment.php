@@ -96,9 +96,12 @@ final class EditPostedPayment
         }
         // The deposit taken with an invoice (113): the invoice says its amount.
         if ($payment->deposit_document_id !== null) {
-            $number = Document::query()->where('id', $payment->deposit_document_id)->value('number');
+            $on = Document::query()->where('id', $payment->deposit_document_id)->first(['number', 'type']);
+            if ($on?->type === 'sales_order') {   // 161
+                return "This payment is the deposit taken on sales order {$on->number}: reverse the payment and take the deposit again to change it.";
+            }
 
-            return "This payment is the deposit taken with invoice {$number}, which says its amount: reverse the payment to change it.";
+            return "This payment is the deposit taken with invoice {$on?->number}, which says its amount: reverse the payment to change it.";
         }
         if (! $refund) {
             // 141: an amount owed by journal that it pays is un-applied on a day of its own, never rewritten.
