@@ -21,20 +21,52 @@ function refusal(error: unknown): FormState {
   return formStateFromError(error);
 }
 
-/** Receipts are rows `desc.N`, `amount.N`, `account.N`, `tax.N`; a row without a description or an amount is left out. */
+/**
+ * The claim from its form. Rows are `kind.N` (receipt, mileage or per_diem; receipt when absent), `desc.N`, and for a
+ * receipt `amount.N`, `account.N`, `tax.N`; for mileage or allowance `quantity.N` (km or days), which the API prices at
+ * the company's rate. A row with nothing typed in it is left out.
+ */
+function claimBody(form: FormData): Record<string, unknown> | null {
+  const lines: Record<string, string>[] = [];
+  const number = (name: string) => (text(form, name) ?? "").replace(/[,\s]/g, "");
+  for (let i = 0; i < 20; i++) {
+    const kind = text(form, `kind.${i}`) ?? "receipt";
+    const description = text(form, `desc.${i}`);
+    if (kind === "receipt") {
+      const amount = number(`amount.${i}`);
+      if (!description && !amount) continue;
+      lines.push({ kind, description: description ?? "", amount, account_id: text(form, `account.${i}`) ?? "", ...(text(form, `tax.${i}`) ? { tax_rate_id: text(form, `tax.${i}`) ?? "" } : {}) });
+    } else {
+      const quantity = number(`quantity.${i}`);
+      if (!description && !quantity) continue;
+      lines.push({ kind, description: description ?? "", quantity });
+    }
+  }
+  if (lines.length === 0) return null;
+  return { issue_date: text(form, "issue_date") ?? "", notes: text(form, "notes") || null, lines };
+}
+
 export async function createExpenseClaim(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
-  const lines: Record<string, string>[] = [];
-  for (let i = 0; i < 20; i++) {
-    const description = text(form, `desc.${i}`);
-    const amount = (text(form, `amount.${i}`) ?? "").replace(/[,\s]/g, "");
-    if (!description && !amount) continue;
-    lines.push({ description: description ?? "", amount, account_id: text(form, `account.${i}`) ?? "", ...(text(form, `tax.${i}`) ? { tax_rate_id: text(form, `tax.${i}`) ?? "" } : {}) });
-  }
-  if (lines.length === 0) return { error: "Add at least one receipt." };
+  const body = claimBody(form);
+  if (!body) return { error: "Add at least one line." };
   let id: string;
   try {
-    id = (await ledgerly.createExpenseClaim({ issue_date: text(form, "issue_date") ?? "", notes: text(form, "notes") || null, lines }, ctx)).id;
+    id = (await ledgerly.createExpenseClaim(body, ctx)).id;
+  } catch (error) {
+    return refusal(error);
+  }
+  redirect(`/expense-claims/${encodeURIComponent(id)}`);
+}
+
+/** 163: the claimant changes their own draft before sending it; the API refuses once it is sent. */
+export async function updateExpenseClaim(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const id = text(form, "id") ?? "";
+  const body = claimBody(form);
+  if (!body) return { error: "Add at least one line." };
+  try {
+    await ledgerly.updateExpenseClaim(id, body, ctx);
   } catch (error) {
     return refusal(error);
   }

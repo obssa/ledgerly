@@ -22,6 +22,10 @@ return [
     // inactivity); the web app warns five minutes before. The token's absolute life is sanctum.expiration (12 hours).
     // 0 turns it off.
     'idle_minutes' => (int) env('SESSION_IDLE_MINUTES', 60),
+    // Where the general API limit (300 a minute) is counted: App\Http\Middleware\ThrottleApiRequests. Where the cache
+    // is the database (no Redis), in files, so a call does not open a second connection and wait on a counter row.
+    // Empty: the cache's own store, like the sign-in limits.
+    'api_limiter_store' => env('API_LIMITER_STORE', env('CACHE_STORE') === 'database' ? 'file' : ''),
     'email' => ['verify_minutes' => 24 * 60],
     'password' => ['reset_minutes' => 60],
 

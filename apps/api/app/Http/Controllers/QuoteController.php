@@ -11,6 +11,7 @@ use App\Domain\Sales\Actions\QuoteWorkflow;
 use App\Domain\Sales\Actions\SaveQuote;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\DocumentVersion;
+use App\Domain\Sales\OrderDeposits;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Requests\SaveInvoiceRequest;
 use App\Notifications\InvoiceSent;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -142,6 +144,27 @@ final class QuoteController extends Controller
         return response()->json(['id' => $made->getKey(), 'type' => $made->type, 'number' => $made->number, 'status' => $made->status], 201);
     }
 
+    /**
+     * 161: a deposit received on a confirmed sales order: an ordinary payment received, held as the customer's credit
+     * and applied to the order's invoices as they are approved. Receiving money is its own permission.
+     */
+    public function deposit(Request $request, Document $document, OrderDeposits $deposits): JsonResponse
+    {
+        $this->authorizeCompany('payments.receive');
+        $data = $request->validate([
+            'account_id' => ['required', 'uuid'],
+            'payment_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
+            'method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            'amount' => ['required', 'decimal:0,2', 'gt:0', 'max:999999999999999999'],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'fx_rate' => ['nullable', 'decimal:0,6', 'gt:0'],
+            'account_amount' => ['nullable', 'decimal:0,2', 'gt:0'],
+        ]);
+        $deposits->take($document, $data, $request->user()->getKey());
+
+        return $this->present($document->refresh(), 201);
+    }
+
     /** A sales order partly delivered is closed: the rest is dropped from its back-order. */
     public function close(Request $request, Document $document): JsonResponse
     {
@@ -260,7 +283,7 @@ final class QuoteController extends Controller
             $billable = $this->workflow->billable($document, $delivery);
             $notes = DB::table('delivery_notes as d')->join('warehouses as w', 'w.id', '=', 'd.warehouse_id')
                 ->where('d.sales_order_id', $document->getKey())->orderBy('d.delivered_on')->orderBy('d.number')
-                ->get(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.status', 'w.name as warehouse']);
+                ->get(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.status', 'w.name as warehouse', 'd.received_by', 'd.received_at']);   // 162
             $kinds = DB::table('items')->whereIn('id', $document->lines->pluck('item_id')->filter())->whereIn('type', ['inventory', 'bundle'])->pluck('type', 'id');
             $parts = app(DeliveredGoods::class)->stockParts($kinds->filter(fn ($t) => $t === 'bundle')->keys()->map(fn ($id) => (string) $id)->values()->all());   // 097
             $invoicedOut = DB::table('stock_moves as m')->join('documents as i', 'i.id', '=', 'm.document_id')
@@ -283,6 +306,9 @@ final class QuoteController extends Controller
             $left = collect($billable)->contains(fn (array $r) => bccomp($r['remaining'], '0', 2) > 0);
         }
         $source = $document->source_document_id ? Document::query()->find($document->source_document_id, ['id', 'type', 'number']) : null;
+        // 161: the deposits taken on the order, what they used on its invoices, and what is still to be paid.
+        $paid = $order ? app(OrderDeposits::class)->of($document) : null;
+        $receive = (bool) $this->current->membership()?->can('payments.receive');
 
         return response()->json([
             ...$document->toArray(),
@@ -297,6 +323,7 @@ final class QuoteController extends Controller
             'invoices' => $invoices,
             // 071: the order's delivery notes, and its stock lines that can still leave (by line id).
             'delivery_notes' => $order ? $notes : null,
+            'deposits' => $paid,
             'leaving' => $order ? (object) $leaving : null,
             // Wanting more than its warehouse holds is said and never refused; an order counts what is still to leave.
             'warnings' => in_array($s, ['draft', 'sent', 'accepted'], true) && (bool) $this->current->membership()?->can('inventory.view')
@@ -314,6 +341,7 @@ final class QuoteController extends Controller
                 'convert' => $write && in_array($s, $quote ? ['draft', 'sent', 'accepted'] : ['draft', 'accepted'], true) && ($quote || $left),
                 'close' => $write && $order && $s === 'accepted' && $made !== null && ! $uninvoiced,
                 'email' => $write && ($quote ? in_array($s, ['draft', 'sent', 'accepted'], true) : $s === 'accepted'),
+                'take_deposit' => $order && $receive && $s === 'accepted' && bccomp((string) $paid['still_to_pay'], '0', 2) > 0,
             ],
         ], $status);
     }

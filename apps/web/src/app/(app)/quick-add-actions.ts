@@ -179,7 +179,7 @@ export async function quickAddDimension(kind: DimensionKind, form: FormData): Pr
  * A bank, wallet or cash account added from a "+ Add new" (a deposit, a payment's Paid from or Received into): the account,
  * the kind, the one it sits under (when chosen), and its currency (null: the company's).
  */
-export type BankAccountOption = { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string; currency?: string | null };
+export type BankAccountOption = { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance?: string; currency?: string | null };
 
 /** Where a new bank account can go: the company's active money accounts (never Undeposited funds), with the code a sub-account under each takes, and the currencies in use. */
 export type BankPlaces = { banks: (BankAccountOption & { next_sub_code?: string | null })[]; nextCodes: Record<string, string | null>; base: string; currencies: string[];

@@ -6026,6 +6026,45 @@ BEGIN
   RAISE NOTICE 'PASS T138 a discount is whole, a deposit goes into a money account and belongs to its invoice';
 END $$;
 
+-- T203: a deposit taken against a sales order (161) is received from the order's own customer, and only once the order
+-- is accepted, in the order's currency; an invoice's deposit is unchanged (T138). Company A as f1: bank a10, customers c1 and c4. Rolled back.
+DO $$
+DECLARE so uuid; draft_so uuid;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, subtotal, total, amount_due)
+      VALUES (app_company_id(), 'sales_order', '00000000-0000-0000-0000-0000000000c1', '2027-11-10', 'ETB', 1000, 1000, 0) RETURNING id INTO so;
+    UPDATE documents SET status = 'accepted' WHERE id = so;
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, subtotal, total, amount_due)
+      VALUES (app_company_id(), 'sales_order', '00000000-0000-0000-0000-0000000000c1', '2027-11-10', 'ETB', 500, 500, 0) RETURNING id INTO draft_so;
+    BEGIN
+      INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, amount, deposit_document_id)
+        VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'cash', 'ETB', 200, so);
+      RAISE EXCEPTION 'FAIL T203a: a deposit on an order came from someone else';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, amount, deposit_document_id)
+        VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'cash', 'ETB', 200, draft_so);
+      RAISE EXCEPTION 'FAIL T203b: a deposit on an order not yet accepted';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, account_amount, deposit_document_id)
+        VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'bank_transfer', 'USD', 155, 200, 31000, so);
+      RAISE EXCEPTION 'FAIL T203d: a deposit on an order in another currency';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, amount, deposit_document_id)
+      VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'cash', 'ETB', 200, so);
+    IF NOT EXISTS (SELECT 1 FROM payments WHERE deposit_document_id = so) THEN
+      RAISE EXCEPTION 'FAIL T203c: the deposit on an accepted order was not kept';
+    END IF;
+    RAISE EXCEPTION 'T203 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T203 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T203 a deposit on a sales order comes from its customer once the order is accepted';
+END $$;
+
 -- T144: a bank rule's class, and a recurring invoice's class and location, are the company's own dimensions of the
 -- right kind (114). Company A as f1: location d41, class d42 (T41); company B's location d43. Rolled back.
 DO $$
@@ -10937,6 +10976,82 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T198 a posted cash sale stays posted and is edited again and again, its goods taken back marked; one left paid is edited too';
 END $$;
 
+-- T205: mileage and daily allowance (163). A line of either kind belongs to an expense claim, carries no tax, and is more
+-- than nothing at a rate more than nothing; a receipt's line, and every other document's, has no kind. One transaction,
+-- rolled back. Company A as f1 (the claimant), supplier c7, the company's first expense account.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a     constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1    constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c7    constant uuid := '00000000-0000-0000-0000-0000000000c7';
+  claim constant uuid := '00000000-0000-0000-0000-000000205c01';
+  bill  constant uuid := '00000000-0000-0000-0000-000000205c02';
+  l1    constant uuid := '00000000-0000-0000-0000-000000205c03';
+  acc   uuid;
+  vat   uuid;
+  payee uuid;
+BEGIN
+  -- The claim is payable to f1's own payee record (083), made here if an earlier test made none.
+  SELECT id INTO payee FROM contacts WHERE company_id = a AND employee_user_id = f1;
+  IF payee IS NULL THEN
+    payee := '00000000-0000-0000-0000-000000205c0e';
+    INSERT INTO contacts (id, company_id, name, is_vendor, employee_user_id) VALUES (payee, a, 'F1 (staff)', true, f1);
+  END IF;
+  SELECT id INTO acc FROM accounts WHERE company_id = a AND type = 'expense' ORDER BY code LIMIT 1;
+  SELECT id INTO vat FROM tax_rates WHERE kind = 'vat' AND (company_id IS NULL OR company_id = a) ORDER BY code LIMIT 1;
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, claimed_by) VALUES (claim, a, 'bill', payee, '2027-08-01', 'ETB', f1);
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES (bill, a, 'bill', c7, '2027-08-01', 'ETB');
+
+  -- a: only on an expense claim.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, bill, 1, 'Mileage', 120, 12.50, acc, 1500, 'mileage');
+    RAISE EXCEPTION 'FAIL T205a: mileage on a supplier''s bill';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, claim, 1, 'Taxi', 1, 300, acc, 300, 'receipt');
+    RAISE EXCEPTION 'FAIL T205a: a kind of line that does not exist';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: no tax.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id, line_tax, claim_kind)
+      VALUES (a, claim, 1, 'Allowance', 2, 1500, acc, 3000, vat, 450, 'per_diem');
+    RAISE EXCEPTION 'FAIL T205b: a daily allowance with VAT';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: more than nothing, at a rate more than nothing.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, claim, 1, 'Mileage back', -10, 12.50, acc, -125, 'mileage');
+    RAISE EXCEPTION 'FAIL T205c: negative kilometres';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, claim, 1, 'Mileage', 120, 0, acc, 0, 'mileage');
+    RAISE EXCEPTION 'FAIL T205c: mileage at no rate';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: kept on a claim; a receipt's line beside it has no kind; marking it later is checked the same way.
+  INSERT INTO document_lines (id, company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+    VALUES (l1, a, claim, 1, 'Adama and back', 200, 12.50, acc, 2500, 'mileage');
+  INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal)
+    VALUES (a, claim, 2, 'Fuel receipt', 1, 800, acc, 800);
+  BEGIN
+    UPDATE document_lines SET tax_rate_id = vat, line_tax = 120 WHERE id = l1;
+    RAISE EXCEPTION 'FAIL T205d: VAT added to a mileage line';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT count(*) FROM document_lines WHERE document_id = claim AND claim_kind = 'mileage') <> 1 THEN
+    RAISE EXCEPTION 'FAIL T205d: the mileage line was not kept';
+  END IF;
+  RAISE NOTICE 'PASS T205 mileage and daily allowance are lines of an expense claim, without tax, more than nothing';
+END $$;
+ROLLBACK;
+
 -- T201: an expense's edit takes back the goods it bought, marked, as a bill's does (158). The whole move, on its day, once,
 -- and only while the expense is posted: a draft expense's goods are not taken back as an edit. One transaction, rolled
 -- back. Company A as f1, supplier c8, warehouse a1.
@@ -11092,6 +11207,97 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T204: proof of delivery (162). Who received the goods and when are given together, by whoever records them; they are
+-- recorded and corrected while the note stands, never on a void note or with its void; the note's other details still
+-- never change. A signed copy belongs to the company's own delivery note and to it alone; another company sees and
+-- changes none of it. One transaction, rolled back. Company A as f1, customer c1, item b1 in warehouse a1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  wh   constant uuid := '00000000-0000-0000-0000-0000000000a1';
+  so   constant uuid := '00000000-0000-0000-0000-000000204d01';
+  d1   constant uuid := '00000000-0000-0000-0000-000000204d02';
+  d2   constant uuid := '00000000-0000-0000-0000-000000204d03';
+  doc  constant uuid := '00000000-0000-0000-0000-000000204d04';
+BEGIN
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total) VALUES (so, a, 'sales_order', c1, '2027-08-01', 'ETB', 1000);
+  UPDATE documents SET status = 'accepted', number = 'SO-T204-1' WHERE id = so;
+  INSERT INTO delivery_notes (id, company_id, sales_order_id, number, delivered_on, warehouse_id, created_by) VALUES
+    (d1, a, so, 'DN-T204-1', '2027-08-02', wh, f1), (d2, a, so, 'DN-T204-2', '2027-08-02', wh, f1);
+
+  -- a: a name with a time and who recorded it, or none of them.
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Almaz Tesfaye' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204a: a receiver was kept without the time';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Almaz Tesfaye', received_at = '2027-08-02 15:30+03' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204a: proof was kept without who recorded it';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE delivery_notes SET received_note = 'Two bags short' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204a: a receipt note was kept with nobody receiving';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: recorded while the note stands, and corrected; the note's own details still never change.
+  UPDATE delivery_notes SET received_by = 'Almaz Tesfaye', received_at = '2027-08-02 15:30+03', received_note = 'Signed by the store keeper', received_recorded_by = f1 WHERE id = d1;
+  UPDATE delivery_notes SET received_by = 'Almaz T.' WHERE id = d1;
+  IF NOT EXISTS (SELECT 1 FROM delivery_notes WHERE id = d1 AND received_by = 'Almaz T.' AND received_recorded_by = f1) THEN
+    RAISE EXCEPTION 'FAIL T204b: proof of delivery was not kept';
+  END IF;
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Almaz', delivered_on = '2027-08-03' WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204b: the delivery date changed with the proof';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: never with the void, nor on a void note; the void keeps what was recorded.
+  BEGIN
+    UPDATE delivery_notes SET status = 'void', voided_at = now(), voided_by = f1, received_by = NULL, received_at = NULL, received_note = NULL, received_recorded_by = NULL WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T204c: the proof was cleared with the void';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE delivery_notes SET status = 'void', voided_at = now(), voided_by = f1, void_reason = 'T204' WHERE id = d2;
+  BEGIN
+    UPDATE delivery_notes SET received_by = 'Late', received_at = now(), received_recorded_by = f1 WHERE id = d2;
+    RAISE EXCEPTION 'FAIL T204c: proof was recorded on a void note';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: the signed copy belongs to the company's own note, and to one thing only.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES (doc, a, 'invoice', c1, '2027-08-02', 'ETB');
+  BEGIN
+    INSERT INTO attachments (company_id, document_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES (a, doc, d1, 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-b') || '00000000', f1);
+    RAISE EXCEPTION 'FAIL T204d: an attachment belonged to a document and a delivery note';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO attachments (company_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES (a, '00000000-0000-0000-0000-000000204dff', 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-b') || '00000000', f1);
+    RAISE EXCEPTION 'FAIL T204d: an attachment named a delivery note the company does not have';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  INSERT INTO attachments (company_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+    VALUES (a, d1, 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-c') || '00000000', f1);
+
+  -- e: another company sees none of it and changes none of it.
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true);
+  IF EXISTS (SELECT 1 FROM attachments WHERE delivery_note_id = d1) OR EXISTS (SELECT 1 FROM delivery_notes WHERE id = d1) THEN
+    RAISE EXCEPTION 'FAIL T204e: company B saw company A''s proof of delivery';
+  END IF;
+  UPDATE delivery_notes SET received_by = 'B' WHERE id = d1;
+  IF FOUND THEN RAISE EXCEPTION 'FAIL T204e: company B changed company A''s proof of delivery'; END IF;
+  BEGIN
+    INSERT INTO attachments (company_id, delivery_note_id, file_name, content_type, size_bytes, sha256, storage_key, created_by)
+      VALUES ('00000000-0000-0000-0000-00000000000b', d1, 'signed.jpg', 'image/jpeg', 10, repeat('a', 64), md5('T204-d') || '00000000', '00000000-0000-0000-0000-0000000000f2');
+    RAISE EXCEPTION 'FAIL T204e: company B attached a file to company A''s delivery note';
+  EXCEPTION WHEN check_violation OR foreign_key_violation THEN NULL; END;
+  PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+  RAISE NOTICE 'PASS T204 proof of delivery is whole, kept while the note stands, and the signed copy belongs to the company''s own note';
+END $$;
+ROLLBACK;
+
 -- T200: a journal line's tax code (159). A line names a rate of its own company or one of the country's, never another
 -- company's and never a withholding rate; the line that is the tax names its rate; the rate is never changed after.
 -- One transaction, rolled back. Company A as f1.
@@ -11167,6 +11373,59 @@ DO $$ BEGIN
     RAISE EXCEPTION 'FAIL T200e: another company saw a journal line''s tax rate';
   END IF;
   RAISE NOTICE 'PASS T200 a journal line names its own company''s or the country''s tax rate, its tax line names it too, and neither changes';
+END $$;
+ROLLBACK;
+
+-- T202: who sees balances (160). Only an owner or admin ticks it for someone; nobody ticks it for themselves, not even
+-- while accepting their own invitation; another company cannot touch it. One transaction, rolled back. Company C.
+BEGIN;
+RESET ROLE;
+INSERT INTO users (id, name, email, password) VALUES ('00000000-0000-0000-0000-000000202c01', 'T202 Invited', 't202@access.test', 'hash-t202');
+INSERT INTO memberships (company_id, user_id, role, status) VALUES
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000202c01', 'bookkeeper', 'invited');
+SET ROLE ledgerly_web;
+-- a: accepting an invitation and ticking it at the same time is refused; accepting alone goes through.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-000000202c01', true),
+       set_config('app.company_id', '', true) \gset ignore_
+DO $$ BEGIN
+  BEGIN
+    UPDATE memberships SET status = 'active', sees_balances = true WHERE user_id = app_user_id();
+    RAISE EXCEPTION 'FAIL T202a: someone accepting their invitation ticked balances for themselves';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE memberships SET status = 'active' WHERE user_id = app_user_id();
+  IF (SELECT status FROM memberships WHERE user_id = app_user_id()) <> 'active' THEN
+    RAISE EXCEPTION 'FAIL T202a: the invitation could not be accepted';
+  END IF;
+END $$;
+-- b: a member cannot tick it for themselves.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000c3', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000c', true) \gset ignore_
+DO $$ BEGIN
+  BEGIN
+    UPDATE memberships SET sees_balances = true WHERE user_id = app_user_id() AND company_id = app_company_id();
+    RAISE EXCEPTION 'FAIL T202b: a member ticked balances for themselves';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+-- c: an admin ticks it for them.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000c2', true) \gset ignore_
+DO $$ BEGIN
+  UPDATE memberships SET sees_balances = true WHERE user_id = '00000000-0000-0000-0000-0000000000c3' AND company_id = app_company_id();
+  IF NOT (SELECT sees_balances FROM memberships WHERE user_id = '00000000-0000-0000-0000-0000000000c3' AND company_id = app_company_id()) THEN
+    RAISE EXCEPTION 'FAIL T202c: an admin could not tick balances for a member';
+  END IF;
+END $$;
+-- d: another company's owner cannot see or untick it.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$ BEGIN
+  UPDATE memberships SET sees_balances = false WHERE user_id = '00000000-0000-0000-0000-0000000000c3';
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT (SELECT sees_balances FROM memberships WHERE user_id = '00000000-0000-0000-0000-0000000000c3' AND company_id = '00000000-0000-0000-0000-00000000000c') THEN
+    RAISE EXCEPTION 'FAIL T202d: another company changed who sees balances';
+  END IF;
+  RAISE NOTICE 'PASS T202 only an owner or admin ticks who sees balances, and only in their own company';
 END $$;
 ROLLBACK;
 

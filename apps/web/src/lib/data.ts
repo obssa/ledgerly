@@ -45,6 +45,31 @@ const settingsOf = cache((token: string, companyId: string) => ledgerly.companyS
 const fiscalYearsOf = cache((token: string, companyId: string) => ledgerly.fiscalYears({ token, companyId }));
 const subscriptionOf = cache((token: string, companyId: string) => ledgerly.subscription({ token, companyId }));
 
+/**
+ * The lists every form and many pages read (accounts, currencies, taxes, names, items ...): asked of the API once per
+ * page, however many parts of it need them. A form asked for the accounts twice and a detail page for the dimensions
+ * twice, each an API call of its own (speed, 21 Dec 2026). Like the lookups above, this lasts one server request: a
+ * change shows on the next page, and nothing is kept between people, companies or requests.
+ */
+const lookup = <T,>(get: (ctx: { token: string; companyId: string }) => Promise<T>) => {
+  const once = cache((token: string, companyId: string) => get({ token, companyId }));
+  return (ctx: { token: string; companyId: string }) => once(ctx.token, ctx.companyId);
+};
+const shared = {
+  accounts: lookup((c) => ledgerly.accounts(c)),
+  currencies: lookup((c) => ledgerly.currencies(c)),
+  dimensions: lookup((c) => ledgerly.dimensions(c)),
+  taxRates: lookup((c) => ledgerly.taxRates(c)),
+  numbering: lookup((c) => ledgerly.numbering(c)),
+  warehouses: lookup((c) => ledgerly.warehouses(c)),
+  paymentTerms: lookup((c) => ledgerly.paymentTerms(c)),
+  people: lookup((c) => ledgerly.people(c)),
+  tags: lookup((c) => ledgerly.tags(c)),
+  items: lookup((c) => ledgerly.items({}, c)),
+  customers: lookup((c) => ledgerly.customers({}, c)),
+  suppliers: lookup((c) => ledgerly.suppliers({}, c)),
+};
+
 /** The API's answer for an owner or admin who has not set up an authenticator app yet (SECURITY.md S2). */
 export function isMfaEnrolment(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403 && (error.body as { type?: string } | null)?.type === "MfaEnrolmentRequired";
@@ -149,7 +174,7 @@ export async function getCompanySettings(): Promise<CompanySettings & { demo: bo
 export async function getCurrencies(): Promise<Currencies> {
   await connection();
   if (isDemoMode()) return demoCurrencies;
-  return withApi((ctx) => ledgerly.currencies(ctx));
+  return withApi((ctx) => shared.currencies(ctx));
 }
 
 /** Entries of the books, newest first, 50 a page. */
@@ -201,7 +226,7 @@ export async function getAssetOptions(): Promise<{ assetAccounts: Account[]; dep
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const [accounts, dimensions, currencies] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx), ledgerly.currencies(ctx)]);
+    const [accounts, dimensions, currencies] = await Promise.all([shared.accounts(ctx), shared.dimensions(ctx), shared.currencies(ctx)]);
     // 137: an asset is kept at its cost in the company's currency, so are its accounts.
     const active = accounts.data.filter((a) => a.is_active && keptInBase(a, currencies.base_currency));
     const lists = {
@@ -249,7 +274,7 @@ export async function getIssueOptions(): Promise<{ projects: { id: string; code:
   if (isDemoMode()) return null;
   try {
     return await withApi(async (ctx) => {
-      const [dimensions, accounts] = await Promise.all([ledgerly.dimensions(ctx), ledgerly.accounts(ctx)]);
+      const [dimensions, accounts] = await Promise.all([shared.dimensions(ctx), shared.accounts(ctx)]);
       const costAccounts = accounts.data.filter((a) => a.is_active && a.type === "expense").map(accountLine);
       return {
         projects: dimensions.data.filter((d) => d.kind === "project" && d.is_active).map((d) => ({ id: d.id, code: d.code, name: d.name })),
@@ -266,7 +291,7 @@ export async function getTimeOptions(): Promise<{ projects: { id: string; code: 
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const [dimensions, accounts] = await Promise.all([ledgerly.dimensions(ctx), ledgerly.accounts(ctx)]);
+    const [dimensions, accounts] = await Promise.all([shared.dimensions(ctx), shared.accounts(ctx)]);
     const incomeAccounts = accounts.data.filter((a) => a.type === "income" && a.is_active).map(accountLine);
     return {
       projects: dimensions.data.filter((d) => d.kind === "project" && d.is_active).map((d) => ({ id: d.id, code: d.code, name: d.name })),
@@ -311,7 +336,7 @@ export async function getTaxRates(): Promise<{ rates: TaxRate[]; can: { manage: 
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const r = await ledgerly.taxRates(ctx);
+    const r = await shared.taxRates(ctx);
     return { rates: r.data, can: { manage: r.can?.manage ?? false, reverse_charge: r.can?.reverse_charge ?? false } };
   });
 }
@@ -415,7 +440,7 @@ export async function getDocumentJournal(entryId: string | null | undefined): Pr
   await connection();
   if (!entryId || isDemoMode()) return null;
   try {
-    const [entry, currencies] = await withApi((ctx) => Promise.all([ledgerly.journalEntry(entryId, ctx), ledgerly.currencies(ctx)]));
+    const [entry, currencies] = await withApi((ctx) => Promise.all([ledgerly.journalEntry(entryId, ctx), shared.currencies(ctx)]));
     return { entry, baseCurrency: currencies.base_currency };
   } catch (error) {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
@@ -429,11 +454,11 @@ export async function getJournalOptions(): Promise<{ accounts: Account[]; dimens
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const [accounts, dimensions, currencies, customers, suppliers, rates] = await Promise.all([ledgerly.accounts(ctx), ledgerly.dimensions(ctx), ledgerly.currencies(ctx),
-      ledgerly.customers({}, ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] })),
-      ledgerly.suppliers({}, ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] })),
+    const [accounts, dimensions, currencies, customers, suppliers, rates] = await Promise.all([shared.accounts(ctx), shared.dimensions(ctx), shared.currencies(ctx),
+      shared.customers(ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] })),
+      shared.suppliers(ctx).catch(() => ({ data: [] as { id: string; name: string; is_active?: boolean }[] })),
       // Step 12: the Tax column. Withholding is recorded on payments, never on a journal.
-      ledgerly.taxRates(ctx).catch(() => ({ data: [] as TaxRate[] }))]);
+      shared.taxRates(ctx).catch(() => ({ data: [] as TaxRate[] }))]);
     // The Name column: every active customer and supplier once (a company can be both), by name, with which it is: a
     // line on Accounts receivable names a customer, one on Accounts payable a supplier.
     const names = new Map<string, { name: string; customer?: boolean; supplier?: boolean }>();
@@ -466,7 +491,7 @@ export async function getMoveOffer(id: string): Promise<{ offer: MoveOffer; peop
     return await withApi(async (ctx) => {
       const offer = await ledgerly.moveOffer(id, ctx);
       const [people, settings] = await Promise.all([
-        offer.side === "payable" ? ledgerly.suppliers({}, ctx) : ledgerly.customers({}, ctx),
+        offer.side === "payable" ? shared.suppliers(ctx) : shared.customers(ctx),
         getCompanyDay(),
       ]);
       return { offer, people: people.data.map((p) => ({ id: p.id, name: p.name })), today: settings.today };
@@ -501,7 +526,7 @@ export async function getOpeningBalances(): Promise<{
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
     const [opening, accounts, customers, suppliers, currencies] = await Promise.all([
-      ledgerly.openingBalances(ctx), ledgerly.accounts(ctx), ledgerly.customers({}, ctx), ledgerly.suppliers({}, ctx), ledgerly.currencies(ctx),
+      ledgerly.openingBalances(ctx), shared.accounts(ctx), shared.customers(ctx), shared.suppliers(ctx), shared.currencies(ctx),
     ]);
     return {
       opening, accounts: accounts.data,
@@ -525,7 +550,7 @@ export async function getLineDimensions(): Promise<Dimension[]> {
 export async function getDimensions(): Promise<Dimension[]> {
   await connection();
   if (isDemoMode()) return demoDimensions;
-  return (await withApi((ctx) => ledgerly.dimensions(ctx))).data;
+  return (await withApi((ctx) => shared.dimensions(ctx))).data;
 }
 
 /** Numbering of the document types in use so far (invoices, credit notes, bills, expenses). */
@@ -540,7 +565,7 @@ export async function getNumbering(): Promise<Numbering[]> {
   await connection();
   const types = ["invoice", "credit_note", "sales_receipt", "quote", "sales_order", "bill", "vendor_credit", "purchase_order", "expense"];
   if (isDemoMode()) return demoNumbering;
-  return (await withApi((ctx) => ledgerly.numbering(ctx))).data.filter((n) => types.includes(n.doc_type));
+  return (await withApi((ctx) => shared.numbering(ctx))).data.filter((n) => types.includes(n.doc_type));
 }
 
 export async function getCustomers(q: { search?: string; archived?: boolean }): Promise<{ data: Customer[]; can: { create: boolean; edit: boolean }; demo: boolean }> {
@@ -620,14 +645,14 @@ export interface InvoiceOptions {
 
 /** The company's tags in use (112); none for a role that cannot read them. */
 const activeTags = async (ctx: { token: string; companyId: string }) =>
-  ledgerly.tags(ctx).then((r) => r.data.filter((t) => t.is_active).map((t) => ({ id: t.id, name: t.name })), (error) => {
+  shared.tags(ctx).then((r) => r.data.filter((t) => t.is_active).map((t) => ({ id: t.id, name: t.name })), (error) => {
     if (error instanceof ApiError && error.status === 403) return [];
     throw error;
   });
 
 /** Active projects, classes and locations, for tagging documents and their lines. */
 const activeDimensions = async (ctx: { token: string; companyId: string }) => {
-  const all = (await ledgerly.dimensions(ctx)).data.filter((d) => d.is_active);
+  const all = (await shared.dimensions(ctx)).data.filter((d) => d.is_active);
   const of = (kind: string) => all.filter((d) => d.kind === kind).map((d) => ({ id: d.id, code: d.code, name: d.name }));
   return { projects: of("project"), classes: of("class"), locations: of("location") };
 };
@@ -649,12 +674,18 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       demo: true,
     };
   }
-  const { today, calendar, amountsAre, formContent, vatRegistered, canApproveInvoices, canAdjustStock } = await getCompanyDay();
   return withApi(async (ctx) => {
-    const [customers, accounts, rates, currencies, numbering, items, warehouses, people, terms] = await Promise.all([
-      ledgerly.customers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
-      ledgerly.items({}, ctx), ledgerly.warehouses(ctx), ledgerly.people(ctx), ledgerly.paymentTerms(ctx),
+    // Every call at once: one round, not five (speed, 21 Dec 2026).
+    const [day, customers, accounts, rates, currencies, numbering, items, warehouses, people, terms, tags, priceLists, dimensions, country] = await Promise.all([
+      getCompanyDay(), shared.customers(ctx), shared.accounts(ctx), shared.taxRates(ctx), shared.currencies(ctx), shared.numbering(ctx),
+      shared.items(ctx), shared.warehouses(ctx), shared.people(ctx), shared.paymentTerms(ctx), activeTags(ctx),
+      ledgerly.priceListPrices(ctx).then((r) => r.data, (error) => {
+        if (error instanceof ApiError && error.status === 403) return [];
+        throw error;
+      }),
+      activeDimensions(ctx), getCompanyCountry(),
     ]);
+    const { today, calendar, amountsAre, formContent, vatRegistered, canApproveInvoices, canAdjustStock } = day;
     const income = accounts.data.filter((a) => a.type === "income" && a.is_active).map(accountLine);
     const money = accounts.data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? ""))
       .map((a) => ({ ...accountLine(a), currency: a.currency }));
@@ -664,12 +695,9 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       calendar,
       amountsAre,
       formContent,
-      tags: await activeTags(ctx),
+      tags,
       customers: customers.data.map(customerOption),
-      priceLists: await ledgerly.priceListPrices(ctx).then((r) => r.data, (error) => {
-        if (error instanceof ApiError && error.status === 403) return [];
-        throw error;
-      }),
+      priceLists,
       accounts: income,
       // 113: where a deposit is received.
       moneyAccounts: money,
@@ -682,12 +710,12 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
       openingStock: canAdjustStock ? { today, warehouses: warehouseChoices(warehouses.data) } : undefined,
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
-      country: await getCompanyCountry(),
+      country,
       manualNumbers: numbering.data.find((n) => n.doc_type === numberedAs)?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(saleItemOption),
       warehouses: warehouseChoices(warehouses.data),
-      ...(await activeDimensions(ctx)),
+      ...dimensions,
       demo: false,
     };
   });
@@ -699,12 +727,13 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
   if (isDemoMode()) {
     return { customers: [], accounts: [], taxRates: demoTaxRates, currencies: ["ETB"], baseCurrency: "ETB", manualNumbers: false, demo: true };
   }
-  const { today, calendar, amountsAre, formContent, canApproveBills } = await getCompanyDay();
   return withApi(async (ctx) => {
-    const [suppliers, accounts, rates, currencies, numbering, items, warehouses, terms] = await Promise.all([
-      ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.taxRates(ctx), ledgerly.currencies(ctx), ledgerly.numbering(ctx),
-      ledgerly.items({}, ctx), ledgerly.warehouses(ctx), ledgerly.paymentTerms(ctx),
+    // Every call at once: one round, not four (speed, 21 Dec 2026).
+    const [day, suppliers, accounts, rates, currencies, numbering, items, warehouses, terms, tags, dimensions, country] = await Promise.all([
+      getCompanyDay(), shared.suppliers(ctx), shared.accounts(ctx), shared.taxRates(ctx), shared.currencies(ctx), shared.numbering(ctx),
+      shared.items(ctx), shared.warehouses(ctx), shared.paymentTerms(ctx), activeTags(ctx), activeDimensions(ctx), getCompanyCountry(),
     ]);
+    const { today, calendar, amountsAre, formContent, canApproveBills } = day;
     // 137: only accounts kept in the company's currency; a bill line on a foreign account would put birr into its foreign balance.
     const cost = accounts.data
       .filter((a) => a.is_active && keptInBase(a, currencies.base_currency) && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
@@ -714,7 +743,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       calendar,
       amountsAre,
       formContent,
-      tags: await activeTags(ctx),
+      tags,
       customers: suppliers.data.map(supplierOption),
       canApprove: canApproveBills,
       accounts: cost,
@@ -725,12 +754,12 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
         .map((r) => ({ id: r.id, code: r.code, name: r.reverse_charge ? `${r.name} (reverse charge)` : r.name, rate: r.reverse_charge ? "0" : r.rate })),
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
-      country: await getCompanyCountry(),
+      country,
       manualNumbers: numbering.data.find((n) => n.doc_type === "bill")?.mode === "manual",
       numbers: numbering.data,
       items: items.data.map(purchaseItemOption),
       warehouses: warehouseChoices(warehouses.data),
-      ...(await activeDimensions(ctx)),
+      ...dimensions,
       demo: false,
     };
   });
@@ -740,7 +769,7 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
 export async function getExpenseOptions(): Promise<InvoiceOptions> {
   const options = await getBillOptions();
   if (options.demo) return options;
-  const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
+  const { data } = await withApi((ctx) => shared.accounts(ctx));
   const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
   return { ...options, moneyAccounts: money, accountsAbove: ancestorsOfLists([options.accounts, money], data) };
 }
@@ -775,7 +804,7 @@ export async function getUninvoicedGoods(): Promise<UninvoicedGoods | null> {
 export async function getSalesReceiptOptions(): Promise<InvoiceOptions> {
   const options = await getInvoiceOptions();
   if (options.demo) return options;
-  const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
+  const { data } = await withApi((ctx) => shared.accounts(ctx));
   const money = data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "")).map((a) => ({ ...accountLine(a), currency: a.currency }));
   return { ...options, moneyAccounts: money, accountsAbove: ancestorsOfLists([options.accounts, money], data) };
 }
@@ -944,14 +973,14 @@ export async function getBankRules(): Promise<{ rules: BankRule[]; can: { manage
   await connection();
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
-    const [rules, accounts] = await Promise.all([ledgerly.bankRules(ctx), ledgerly.accounts(ctx)]);
+    const [rules, accounts] = await Promise.all([ledgerly.bankRules(ctx), shared.accounts(ctx)]);
     // A role that cannot see contacts still keeps the rules, without naming one.
     const list = <T,>(call: Promise<{ data: T[] }>) => call.then((r) => r.data).catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 403) return [] as T[];
       throw error;
     });
     const [customers, suppliers] = rules.can.manage
-      ? await Promise.all([list(ledgerly.customers({}, ctx)), list(ledgerly.suppliers({}, ctx))])
+      ? await Promise.all([list(shared.customers(ctx)), list(shared.suppliers(ctx))])
       : [[], []];
     const contacts = new Map<string, string>();
     for (const c of [...customers, ...suppliers]) contacts.set(c.id, c.name);
@@ -968,7 +997,7 @@ export async function getStatement(id: string, status: string): Promise<{ lines:
   try {
     return await withApi(async (ctx) => {
       const lines = await ledgerly.statementLines(id, status, ctx);
-      return { lines, accounts: lines.can.review ? (await ledgerly.accounts(ctx)).data : [] };
+      return { lines, accounts: lines.can.review ? (await shared.accounts(ctx)).data : [] };
     });
   } catch (error) {
     if (error instanceof ApiError && (error.status === 404 || error.status === 422)) return null;
@@ -1073,7 +1102,7 @@ export async function getOpeningStockChoices(): Promise<OpeningStockChoices | un
 export async function getWarehouses(): Promise<Warehouse[]> {
   await connection();
   if (isDemoMode()) return [];
-  return (await withApi((ctx) => ledgerly.warehouses(ctx))).data;
+  return (await withApi((ctx) => shared.warehouses(ctx))).data;
 }
 
 export async function getStock(): Promise<StockOnHand | null> {
@@ -1267,7 +1296,7 @@ export async function getCustomerChoices(): Promise<{ id: string; name: string }
   if (isDemoMode()) return [];
   return withApi(async (ctx) => {
     try {
-      return (await ledgerly.customers({}, ctx)).data.map((c) => ({ id: c.id, name: c.name }));
+      return (await shared.customers(ctx)).data.map((c) => ({ id: c.id, name: c.name }));
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) return [];
       throw error;
@@ -1280,7 +1309,7 @@ export async function getSupplierChoices(): Promise<{ id: string; name: string }
   if (isDemoMode()) return [];
   return withApi(async (ctx) => {
     try {
-      return (await ledgerly.suppliers({}, ctx)).data.map((s) => ({ id: s.id, name: s.name }));
+      return (await shared.suppliers(ctx)).data.map((s) => ({ id: s.id, name: s.name }));
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) return [];
       throw error;
@@ -1311,7 +1340,7 @@ export async function getSupplier(id: string): Promise<(Supplier & { demo: boole
 export async function getExpenseAccounts(): Promise<{ accounts: AccountLine[]; above: AccountLine[] }> {
   await connection();
   if (isDemoMode()) return { accounts: [], above: [] };
-  const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
+  const { data } = await withApi((ctx) => shared.accounts(ctx));
   const accounts = data.filter((a) => a.is_active && a.type === "expense").map(accountLine);
   return { accounts, above: ancestorsOf(accounts, data) };
 }
@@ -1336,7 +1365,7 @@ export async function getDonorReport(id: string, q: { from?: string; to?: string
 export async function getCostAccounts(keep?: string | null): Promise<{ accounts: AccountLine[]; above: AccountLine[] }> {
   await connection();
   if (isDemoMode()) return { accounts: [], above: [] };
-  const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
+  const { data } = await withApi((ctx) => shared.accounts(ctx));
   const accounts = data.filter((a) => a.id === keep || (a.is_active && isBillAccount(a))).map(accountLine);
   return { accounts, above: ancestorsOf(accounts, data) };
 }
@@ -1351,7 +1380,7 @@ export async function getItemAccounts(keep: (string | null | undefined)[] = []):
 }> {
   await connection();
   if (isDemoMode()) return { income: [], cost: [], above: [], canAdd: false };
-  const [{ data }, currencies] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]));
+  const [{ data }, currencies] = await withApi((ctx) => Promise.all([shared.accounts(ctx), shared.currencies(ctx)]));
   const listed = data.filter((a) => a.is_active || keep.includes(a.id));
   const income = listed.filter((a) => a.type === "income").map(accountLine);
   const cost = listed.filter((a) => (keptInBase(a, currencies.base_currency) || keep.includes(a.id))
@@ -1411,7 +1440,7 @@ type Choice = AccountLine;
 export async function getLeaseOptions(): Promise<{ liability: Choice[]; expense: Choice[]; fixedAsset: Choice[]; accumulated: Choice[]; banks: Choice[]; above: Choice[]; lessors: { id: string; name: string }[] }> {
   await connection();
   if (isDemoMode()) return { liability: [], expense: [], fixedAsset: [], accumulated: [], banks: [], above: [], lessors: [] };
-  const [{ data }, currencies, suppliers] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx), ledgerly.suppliers({}, ctx)]));
+  const [{ data }, currencies, suppliers] = await withApi((ctx) => Promise.all([shared.accounts(ctx), shared.currencies(ctx), shared.suppliers(ctx)]));
   // 137: a lease is in the company's currency, and so are its accounts.
   const live = data.filter((a) => a.is_active && keptInBase(a, currencies.base_currency));
   const pick = (f: (a: (typeof live)[number]) => boolean) => live.filter(f).map(accountLine);
@@ -1434,7 +1463,7 @@ export async function getBins(): Promise<{ data: Bin[]; can: { manage: boolean }
 export async function getTags(): Promise<{ data: Tag[]; can: { manage: boolean } } | null> {
   await connection();
   if (isDemoMode()) return null;
-  return withApi((ctx) => ledgerly.tags(ctx));
+  return withApi((ctx) => shared.tags(ctx));
 }
 
 /** 094: a transaction's tags and the ones it can have; null in the demo, or when the role cannot see them. */
@@ -1482,7 +1511,7 @@ export async function getPostDatedCheques(): Promise<{
   if (isDemoMode()) return null;
   return withApi(async (ctx) => {
     const [cheques, customers, suppliers, accounts, currencies] = await Promise.all([
-      ledgerly.postDatedCheques(ctx), ledgerly.customers({}, ctx), ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.currencies(ctx),
+      ledgerly.postDatedCheques(ctx), shared.customers(ctx), shared.suppliers(ctx), shared.accounts(ctx), shared.currencies(ctx),
     ]);
     return {
       cheques,
@@ -1609,7 +1638,7 @@ export async function getReceiveOptions(customerId: string | null): Promise<Rece
     return { customers: demoCustomers.map((c) => ({ id: c.id, name: c.name })), customer: null, invoices: [], accounts: [], currencies: ["ETB"], baseCurrency: "ETB", demo: true };
   }
   return withApi(async (ctx) => {
-    const [customers, accounts, currencies] = await Promise.all([ledgerly.customers({}, ctx), ledgerly.accounts(ctx), ledgerly.currencies(ctx)]);
+    const [customers, accounts, currencies] = await Promise.all([shared.customers(ctx), shared.accounts(ctx), shared.currencies(ctx)]);
     const customer = customers.data.find((c) => c.id === customerId) ?? null;
     const [invoices, openItems] = customer
       ? await Promise.all([everyPage((cursor) => ledgerly.openInvoices(customer.id, ctx, cursor)), partyOpenItems("customer", customer.id, ctx)])
@@ -1654,7 +1683,7 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
     return { suppliers: [], supplier: null, bills: [], accounts: [], currencies: ["ETB"], baseCurrency: "ETB", advice: null, demo: true };
   }
   return withApi(async (ctx) => {
-    const [suppliers, accounts, currencies] = await Promise.all([ledgerly.suppliers({}, ctx), ledgerly.accounts(ctx), ledgerly.currencies(ctx)]);
+    const [suppliers, accounts, currencies] = await Promise.all([shared.suppliers(ctx), shared.accounts(ctx), shared.currencies(ctx)]);
     const supplier = suppliers.data.find((s) => s.id === supplierId) ?? null;
     const paying = payingAccounts(accounts.data);
     const [bills, advice, openItems] = supplier
@@ -1680,7 +1709,7 @@ export async function getPayOptions(supplierId: string | null): Promise<PayOptio
 export async function getMoneyAccounts(currency: string): Promise<(AccountLine & { currency: string; base: string; subtype: string })[]> {
   await connection();
   if (isDemoMode()) return [];
-  const [{ data }, currencies] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]));
+  const [{ data }, currencies] = await withApi((ctx) => Promise.all([shared.accounts(ctx), shared.currencies(ctx)]));
   const base = currencies.base_currency;
   // In the currency asked for, or the company's (a dollar refund through a birr account), the first ones first.
   return data.filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.subtype ?? "") && [currency, base].includes(a.currency ?? base))
@@ -1692,7 +1721,7 @@ export async function getMoneyAccounts(currency: string): Promise<(AccountLine &
 export async function getPayingAccounts(currency: string): Promise<{ accounts: (AccountLine & { subtype?: string; bank: boolean })[]; above: AccountLine[] }> {
   await connection();
   if (isDemoMode()) return { accounts: [], above: [] };
-  const [{ data }, currencies] = await withApi((ctx) => Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]));
+  const [{ data }, currencies] = await withApi((ctx) => Promise.all([shared.accounts(ctx), shared.currencies(ctx)]));
   const paying = payingAccounts(data).filter((a) => (a.currency ?? currencies.base_currency) === currency);
   return { accounts: paying.map((a) => ({ ...accountLine(a), subtype: a.subtype ?? undefined, bank: isMoneyAccount(a) })), above: ancestorsOf(paying, data) };
 }
@@ -1732,7 +1761,7 @@ export async function getConfirmContext(supplierId: string): Promise<{ advice: W
   await connection();
   if (isDemoMode()) return { advice: null, baseCurrency: "ETB" };
   return withApi(async (ctx) => {
-    const [advice, currencies] = await Promise.all([ledgerly.withholdingAdvice(supplierId, ctx).catch(() => null), ledgerly.currencies(ctx)]);
+    const [advice, currencies] = await Promise.all([ledgerly.withholdingAdvice(supplierId, ctx).catch(() => null), shared.currencies(ctx)]);
     return { advice, baseCurrency: currencies.base_currency };
   });
 }
@@ -1811,7 +1840,7 @@ export async function getPaymentsReceived(q: ListQuery = {}): Promise<Paged<Paym
 export async function getPaymentAccount(id: string): Promise<{ id: string; code: string; name: string; currency: string | null; parent_id: null; is_active: boolean; bank: boolean } | null> {
   await connection();
   if (isDemoMode()) return null;
-  const a = (await withApi((ctx) => ledgerly.accounts(ctx))).data.find((x) => x.id === id);
+  const a = (await withApi((ctx) => shared.accounts(ctx))).data.find((x) => x.id === id);
   return a ? { id: a.id, code: a.code, name: a.name, currency: a.currency, parent_id: null, is_active: a.is_active, bank: isMoneyAccount(a) } : null;
 }
 
@@ -2293,7 +2322,7 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean; deliveryNotes?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean; deliveryNotes?: boolean; canSeeBalances?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered };
   try {
@@ -2301,6 +2330,7 @@ export async function getCompanyDay(): Promise<{ today: string; calendar: Compan
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content, baseCurrency: settings.base_currency, vatRegistered: settings.vat_registered,
       canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills, canAdjustStock: settings.can?.adjust_stock,
+      canSeeBalances: settings.can?.see_balances === true,   // 160: who sees an account's balance when choosing it
       deliveryNotes: settings.delivery_notes === true,   // 153: Sales › Delivery notes in the menu
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
@@ -2393,7 +2423,7 @@ export async function getBudget(id: string): Promise<Budget | null> {
 export async function getBudgetAccounts(): Promise<Account[]> {
   await connection();
   if (isDemoMode()) return [];
-  const { data } = await withApi((ctx) => ledgerly.accounts(ctx));
+  const { data } = await withApi((ctx) => shared.accounts(ctx));
   return data.filter((a) => a.type === "income" || a.type === "expense").sort((a, b) => a.code.localeCompare(b.code));
 }
 

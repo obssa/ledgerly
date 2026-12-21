@@ -19,7 +19,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
-import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN } from "@/lib/settings";
+import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
@@ -412,6 +412,44 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
 }
 
 /**
+ * 163: the rates expense claims pay mileage and daily allowance at, in the company's own currency, and the expense
+ * account each goes to. A claimant enters only the kilometres or the days; a kind with no rate is not offered. A changed
+ * rate applies to claims made after it: a claim keeps the rate it was made at.
+ */
+export function ClaimRatesForm({ settings }: { settings: Settings }) {
+  const save = useSettingsSave(settings);
+  const accounts = settings.options.expense_accounts ?? [];
+  const kinds = [
+    { key: "mileage", label: "Mileage", rate: `Rate per km, ${settings.base_currency}`, example: "12.50" },
+    { key: "per_diem", label: "Daily allowance", rate: `Rate per day, ${settings.base_currency}`, example: "1,500.00" },
+  ] as const;
+  return (
+    <SettingsForm id="settings-claims" settings={settings} save={save} submit="Save the claim rates">
+      <input type="hidden" name={CLAIMS_SHOWN} value="1" />
+      {kinds.map((k) => (
+        <fieldset key={k.key} disabled={!save.editable} className={`${GRID} mb-4`}>
+          <legend className="mb-2 text-[15px] font-bold">{k.label}</legend>
+          <div>
+            <label className="field-label" htmlFor={`claims-${k.key}-rate`}>{k.rate}</label>
+            <input className="field num" id={`claims-${k.key}-rate`} name={`claims.${k.key}.rate`} inputMode="decimal"
+              defaultValue={settings.claims?.[k.key]?.rate ?? ""} placeholder={`None, e.g. ${k.example}`} aria-invalid={Boolean(save.state?.fields?.[`claims.${k.key}.rate`]) || undefined} />
+          </div>
+          <div>
+            <label className="field-label" htmlFor={`claims-${k.key}-account`}>Expense account</label>
+            <select className="field" id={`claims-${k.key}-account`} name={`claims.${k.key}.account_id`} defaultValue={settings.claims?.[k.key]?.account_id ?? ""}
+              aria-invalid={Boolean(save.state?.fields?.[`claims.${k.key}.account_id`]) || undefined}>
+              <option value="">Choose…</option>
+              <AccountOptions accounts={accounts} all={settings.options.expense_accounts_above} />
+            </select>
+            {save.state?.fields?.[`claims.${k.key}.account_id`] && <p className="mt-1 text-[12px] font-semibold text-bad">{save.state.fields[`claims.${k.key}.account_id`]?.[0]}</p>}
+          </div>
+        </fieldset>
+      ))}
+    </SettingsForm>
+  );
+}
+
+/**
  * Team tab: who must sign in with an authenticator app (SECURITY.md S2). Whoever is not required chooses for
  * themselves. Before saving, it says who the choice would send to set one up, so nobody is shut out by surprise:
  * until they have, the books stay closed to them.
@@ -447,6 +485,31 @@ export function AuthenticatorPolicyForm({ settings, without }: { settings: Setti
           </p>
         )}
       </div>
+    </SettingsForm>
+  );
+}
+
+/**
+ * 160: the roles that see an account's balance when choosing it on a form. Owners and admins always do; anyone else
+ * only when their role is ticked here, or they are ticked by name in the list of people.
+ */
+export function BalanceRolesForm({ settings, choices }: { settings: Settings; choices: string[] }) {
+  const save = useSettingsSave(settings);
+  const chosen = settings.balance_roles ?? [];
+  return (
+    <SettingsForm id="settings-balance-roles" settings={settings} save={save} submit="Save who sees balances">
+      <input type="hidden" name={BALANCE_ROLES_SHOWN} value="1" />
+      <fieldset disabled={!save.editable}>
+        <legend className="field-label">Roles that also see them</legend>
+        <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+          {choices.map((r) => (
+            <label key={r} className="flex items-center gap-2 text-[14px] capitalize" htmlFor={`balance-role-${r}`}>
+              <input type="checkbox" id={`balance-role-${r}`} name="balance_roles" value={r} defaultChecked={chosen.includes(r)} className="size-4" />
+              {r}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </SettingsForm>
   );
 }

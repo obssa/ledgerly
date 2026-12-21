@@ -43,6 +43,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',
+        'PUT api/v1/members/{membership}/balances' => 'users.manage',
         'POST api/v1/members/{membership}/resend' => 'users.manage',
         'POST api/v1/members/{membership}/deactivate' => 'users.manage',
         'POST api/v1/members/{membership}/reactivate' => 'users.manage',
@@ -251,6 +252,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/sales-orders/back-orders' => 'invoices.view',
         'GET api/v1/sales-orders/{salesOrder}' => 'invoices.view',
         'POST api/v1/sales-orders/{salesOrder}/close' => 'invoices.create',
+        'POST api/v1/sales-orders/{salesOrder}/deposit' => 'payments.receive',   // 161
         'PUT api/v1/sales-orders/{salesOrder}' => 'invoices.create',
         'POST api/v1/sales-orders/{salesOrder}/accept' => 'invoices.create',
         'POST api/v1/sales-orders/{salesOrder}/cancel' => 'invoices.create',
@@ -329,6 +331,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/expense-claims/{expenseClaim}' => 'expenses.claim',
         'GET api/v1/expense-claims/{expenseClaim}/history' => 'expenses.claim',
         'POST api/v1/expense-claims/{expenseClaim}/submit' => 'expenses.claim',
+        'PUT api/v1/expense-claims/{expenseClaim}' => 'expenses.claim',   // 163
         'GET api/v1/expense-claims/{expenseClaim}/attachments' => 'expenses.claim',
         'POST api/v1/expense-claims/{expenseClaim}/attachments' => 'expenses.claim',
         'GET api/v1/price-lists' => 'inventory.view',
@@ -356,6 +359,9 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/delivery-notes/{deliveryNote}/pdf' => 'invoices.view',   // 153
         'POST api/v1/delivery-notes/{deliveryNote}/email' => 'invoices.create',   // step 7
         'POST api/v1/delivery-notes/{deliveryNote}/void' => 'inventory.deliver',
+        'POST api/v1/delivery-notes/{deliveryNote}/received' => 'inventory.deliver',   // 162
+        'POST api/v1/delivery-notes/{deliveryNote}/attachments' => 'inventory.deliver',
+        'GET api/v1/delivery-notes/{deliveryNote}/attachments' => 'invoices.view',
         'POST api/v1/sales-receipts' => 'invoices.create',
         'GET api/v1/sales-receipts/{salesReceipt}' => 'invoices.view',
         'PUT api/v1/sales-receipts/{salesReceipt}' => 'invoices.create',   // a draft, as here; payments.receive too, as recording one. Posted: transactions.edit
@@ -541,7 +547,8 @@ final class PermissionMatrixTest extends TestCase
     {
         parent::setUp();
         // Every company route as one user per role: more than the API's limit of requests a minute. Not what this test is about.
-        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithRedis::class]);
+        // The general API limit runs as ThrottleApiRequests (its own store); every class that throttles is left out.
+        $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithRedis::class, \App\Http\Middleware\ThrottleApiRequests::class]);
         config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
         $this->company = $this->companyWithRecords('owner@example.test', 'Matrix Trading');
     }

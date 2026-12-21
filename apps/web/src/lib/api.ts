@@ -71,6 +71,8 @@ export interface CompanySettings {
   issue_reports?: boolean;
   /** 153: sales orders delivered in parts on delivery notes that take the goods out of stock; off unless switched on. */
   delivery_notes?: boolean;
+  /** 160: the roles that see an account's balance when choosing it (owners and admins always do). */
+  balance_roles?: string[];
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
   authenticator?: AuthenticatorPolicy;
   /** 110: the default Amounts are of new documents. */
@@ -81,6 +83,8 @@ export interface CompanySettings {
   form_content?: FormContent;
   /** Interest on late payment (079): an annual rate and the income account it goes to. */
   late_interest?: { rate: string | null; account_id: string | null };
+  /** 163: the rates expense claims pay mileage (a km) and daily allowance (a day) at, each with its expense account; null rate = not offered. */
+  claims?: Record<ClaimKind, { rate: string | null; account_id: string | null }>;
   /** How invoices look on paper and as PDF files. */
   invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null;
     /** The terms and conditions printed on each kind of document. */
@@ -88,8 +92,9 @@ export interface CompanySettings {
     terms_purchase_order?: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
-  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean };
-  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean };
+  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean; see_balances?: boolean };
+  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean;
+    expense_accounts?: ListedAccount[]; expense_accounts_above?: ListedAccount[] };
 }
 
 /** GET /currencies: the base currency and the foreign currencies a company works in, with each one's latest rate. */
@@ -484,8 +489,9 @@ export interface BankDepositDetail {
 export interface BankDepositOptions {
   base_currency: string;
   next_number: number;
-  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string }[];
-  undeposited_balance: string;
+  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance?: string }[];
+  /** Only for whoever may see balances (160). */
+  undeposited_balance?: string;
   waiting: WaitingPayment[];
   accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null }[];
   /** The main accounts above those of accounts that a deposit may not use (archived, kept by documents): headings. */
@@ -1462,6 +1468,8 @@ export interface InvoiceDetail extends Invoice {
   salesperson?: { id: string; name: string } | null;
   /** The quote or sales order it was made from (056). */
   source?: { id: string; type: string; number: string | null } | null;
+  /** 161: a draft made from a sales order: what of the order's deposits it uses when approved. */
+  order_deposit?: { order_id: string; order: string | null; amount: string } | null;
   /** A credit note whose goods came back into stock (058). */
   restock?: boolean;
   fx_rate: string;
@@ -1581,9 +1589,20 @@ export interface QuoteDetail extends Omit<InvoiceDetail, "type" | "status" | "ca
   warnings?: { type: string; message: string }[];
   /** 151: where its stock lines leave from, by name (none without stock lines). */
   warehouse?: { id: string; name: string; is_active: boolean } | null;
-  delivery_notes?: { id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void"; warehouse: string }[] | null;
+  delivery_notes?: { id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void"; warehouse: string; received_by?: string | null; received_at?: string | null }[] | null;
   leaving?: Record<string, string> | null;
-  can: { edit: boolean; send: boolean; accept: boolean; decline: boolean; extend: boolean; cancel: boolean; convert: boolean; email: boolean; close?: boolean; deliver?: boolean };
+  /** 161: a sales order's deposits (none on a quote). */
+  deposits?: OrderDeposits | null;
+  can: { edit: boolean; send: boolean; accept: boolean; decline: boolean; extend: boolean; cancel: boolean; convert: boolean; email: boolean; close?: boolean; deliver?: boolean; take_deposit?: boolean };
+}
+
+/**
+ * 161: money received on a sales order before it is invoiced: each deposit is a payment received, held as the customer's
+ * credit; used: what the order's approved invoices took of it. still_to_pay: the order's total less what was received.
+ */
+export interface OrderDeposits {
+  deposits: { id: string; payment_date: string; method: string; reference: string | null; account: string; amount: string; status: "posted" | "reversed"; used: string }[];
+  received: string; used: string; still_to_pay: string;
 }
 
 /** A delivery note (071): what of a confirmed sales order left, out of stock at its cost, the cost of goods sold recorded then. */
@@ -1593,15 +1612,20 @@ export interface DeliveryNote {
   delivery_address?: string | null; packages?: number | null; weight_kg?: string | null; driver?: string | null; vehicle?: string | null;
   journal_entry_id: string | null; void_reason: string | null; voided_at: string | null; created_at: string;
   sales_order_id: string; order_number: string | null; contact_id: string; customer: string; warehouse_id: string; warehouse: string; cost: string;
+  /** 162: proof of delivery: who received the goods, when, a note, and who recorded it (by name). */
+  received_by?: string | null; received_at?: string | null; received_note?: string | null; received_recorded_by?: string | null;
+  /** 162: files kept with it (the signed copy). */
+  attachments?: number;
   lines: { id: string; order_line_id: string; line_no: number; description: string; item_id: string; item_name: string; unit: string | null; quantity: string }[];
   /** Where its email goes unless another address is typed, and the address saved on the customer. */
   email?: { to: string | null; saved: string | null };
-  can: { void: boolean; email?: boolean };  /** 150: what voiding would ask to confirm first (closed books, a reconciled account). */
+  can: { void: boolean; email?: boolean; receive?: boolean };  /** 150: what voiding would ask to confirm first (closed books, a reconciled account). */
   edit_warnings?: EditWarning[];
 }
 export interface DeliveryNoteSummary {
   id: string; number: string; delivered_on: string; reference: string | null; status: "posted" | "void";
   sales_order_id: string; order_number: string | null; customer: string; warehouse: string;
+  received_by?: string | null; received_at?: string | null;   // 162
 }
 /** GET /delivery-notes/uninvoiced: goods that left and are not yet on an invoice, line by line. */
 export interface UninvoicedGoods {
@@ -2152,6 +2176,10 @@ export interface Member {
   can_correct?: boolean;
   /** Signs in with an authenticator app. */
   authenticator?: boolean;
+  /** 160: ticked by name to see an account's balance when choosing it. */
+  sees_balances?: boolean;
+  /** Why they see balances or not: always (owner, admin), their role is ticked, ticked by name, or not at all. */
+  balances?: "always" | "role" | "person" | "none";
 }
 
 export type AuthenticatorPolicy = "owners_admins" | "everyone" | "optional";
@@ -2219,6 +2247,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   // Loaded here, not at the top: this module is also imported by tests and for its types.
   const visitor = await import("./visitor").then((m) => m.visitorHeaders()).catch(() => ({}));
 
+  const started = performance.now();
   const res = await fetch(url, {
     method: opts.method ?? "GET",
     headers: {
@@ -2233,8 +2262,22 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   });
 
   const body = res.status === 204 ? null : await res.json().catch(() => null);
+  logSlowCall(opts.method ?? "GET", url.pathname, performance.now() - started, res.headers.get("server-timing"));
   if (!res.ok) throw new ApiError(res.status, (body as { message?: string } | null)?.message ?? res.statusText, body);
   return body as T;
+}
+
+/** Calls slower than this are written to the web app's log. */
+export const SLOW_CALL_MS = 1000;
+
+/**
+ * One line in the web app's log for a slow API call: method, path (no query, no body), the time it took here, and
+ * the API's own account of it (Server-Timing: PHP and database time, number of queries). A slow page can then be
+ * traced to the call, and the call to the network, PHP or the database.
+ */
+export function logSlowCall(method: string, path: string, ms: number, serverTiming: string | null, log: (line: string) => void = console.warn): void {
+  if (ms < SLOW_CALL_MS) return;
+  log(`[api] slow ${method} ${path} ${Math.round(ms)} ms${serverTiming ? `; api: ${serverTiming}` : ""}`);
 }
 
 export type { SignedInSession } from "./sessions";
@@ -2288,7 +2331,7 @@ export interface Attachment {
   added_by: string;
 }
 
-export type AttachmentKind = "invoice" | "bill" | "expense" | "expense_claim" | "journal" | "quote" | "sales_order" | "purchase_order" | "sales_receipt";
+export type AttachmentKind = "invoice" | "bill" | "expense" | "expense_claim" | "journal" | "quote" | "sales_order" | "purchase_order" | "sales_receipt" | "delivery_note";
 
 /** Module 9 (095): a lease, as the lessee. */
 export interface Lease {
@@ -2332,15 +2375,21 @@ export interface TagReport {
 export const attachmentPath = (kind: AttachmentKind) => ({
   invoice: "invoices", bill: "bills", expense: "expenses", expense_claim: "expense-claims", journal: "journal-entries",
   quote: "quotes", sales_order: "sales-orders", purchase_order: "purchase-orders", sales_receipt: "sales-receipts",
+  delivery_note: "delivery-notes",   // 162: the signed copy
 })[kind];
 
 /** GET /expense-claims (083): what a member paid out of their own pocket, claimed back as a bill payable to them. */
 export interface ExpenseClaim {
   id: string; number: string | null; status: Invoice["status"]; issue_date: string; currency: string; total: string; amount_due: string;
   claimed_by: string; notes: string | null; contact: { id: string; name: string };
-  lines?: InvoiceLine[];
-  can?: { submit: boolean; approve: boolean; attach: boolean };
+  /** 163: a mileage or daily allowance line is quantity (km or days) × the company's rate, with no tax; a receipt has none. */
+  lines?: (InvoiceLine & { claim_kind?: ClaimKind | null })[];
+  can?: { submit: boolean; approve: boolean; attach: boolean; edit?: boolean };
 }
+/** 163: the kinds of claim line paid at a rate set in Settings. */
+export type ClaimKind = "mileage" | "per_diem";
+/** A kind the company has set a rate for, as the claim form offers it. */
+export interface ClaimKindOption { kind: ClaimKind; label: string; unit: string; rate: string; currency: string }
 /** A line of a purchase requisition (132): a purchase line, with what it names. Lines asked for before 132 have no account. */
 export interface PurchaseRequisitionLine {
   line_no: number; description: string; quantity: string; unit_price: string; line_subtotal: string; line_tax: string;
@@ -2389,7 +2438,9 @@ export interface ItemAssembly {
 }
 export interface ExpenseClaimList {
   data: ExpenseClaim[]; can: { see_all: boolean; approve: boolean };
-  options: { accounts: ListedAccount[]; accounts_above?: ListedAccount[]; tax_rates: { id: string; code: string; name: string; rate?: string }[] };
+  options: { accounts: ListedAccount[]; accounts_above?: ListedAccount[]; tax_rates: { id: string; code: string; name: string; rate?: string }[];
+    /** 163: mileage and daily allowance, once their rate is set. */
+    kinds?: ClaimKindOption[] };
 }
 
 /** GET public/quote (065): a quote as its customer sees it through the emailed link. */
@@ -2653,6 +2704,7 @@ export const ledgerly = {
   expenseClaims: (ctx: RequestOptions, query: ListQuery = {}) => api<ExpenseClaimList>("expense-claims", { ...ctx, query }),
   expenseClaim: (id: string, ctx: RequestOptions) => api<ExpenseClaim>(`expense-claims/${encodeURIComponent(id)}`, ctx),
   createExpenseClaim: (body: Record<string, unknown>, ctx: RequestOptions) => api<ExpenseClaim>("expense-claims", { ...ctx, method: "POST", body }),
+  updateExpenseClaim: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<ExpenseClaim>(`expense-claims/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   submitExpenseClaim: (id: string, ctx: RequestOptions) => api<ExpenseClaim>(`expense-claims/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST", body: {} }),
   payBatch: (body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ batch_id: string; payments: { id: string; supplier: string; amount: string; withholding: string; bills: number }[] }>("payments-made/batch", { ...ctx, method: "POST", body }),
@@ -2745,6 +2797,9 @@ export const ledgerly = {
     api<BillDetail>(`bills/${encodeURIComponent(id)}/reject`, { ...ctx, method: "POST", body: { reason } }),
   voidBill: (id: string, reason: string, ctx: RequestOptions, confirmed: { acknowledge?: string[] } = {}) =>
     api<BillDetail>(`bills/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body: { reason, ...confirmed } }),
+  /** 161: a deposit on a confirmed sales order; answers with the order. */
+  takeOrderDeposit: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<QuoteDetail>(`sales-orders/${encodeURIComponent(id)}/deposit`, { ...ctx, method: "POST", body }),
   deliverSalesOrder: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<DeliveryNote>(`sales-orders/${encodeURIComponent(id)}/deliver`, { ...ctx, method: "POST", body }),
   deliveryNotes: (ctx: RequestOptions, query: ListQuery = {}) => api<{ data: DeliveryNoteSummary[] } & ListCursor>("delivery-notes", { ...ctx, query }),
@@ -2753,6 +2808,9 @@ export const ledgerly = {
   emailDeliveryNote: (id: string, send: { note?: string; to?: string }, ctx: RequestOptions) =>
     api<{ sent_to: string }>(`delivery-notes/${encodeURIComponent(id)}/email`,
       { ...ctx, method: "POST", body: { ...(send.note ? { note: send.note } : {}), ...(send.to ? { to: send.to } : {}) } }),
+  /** 162: who received the goods and when (the company's local date and time, YYYY-MM-DDTHH:MM), and a note. */
+  receiveDeliveryNote: (id: string, body: { received_by: string; received_at: string; received_note?: string }, ctx: RequestOptions) =>
+    api<DeliveryNote>(`delivery-notes/${encodeURIComponent(id)}/received`, { ...ctx, method: "POST", body }),
   voidDeliveryNote: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<DeliveryNote>(`delivery-notes/${encodeURIComponent(id)}/void`, { ...ctx, method: "POST", body }),
   uninvoicedGoods: (ctx: RequestOptions) => api<UninvoicedGoods>("delivery-notes/uninvoiced", ctx),
@@ -2802,7 +2860,10 @@ export const ledgerly = {
     api<Item>(`items/${encodeURIComponent(id)}/units/${encodeURIComponent(unitId)}/archive`, { ...ctx, method: "POST", body: {} }),
   warehouses: (ctx: RequestOptions) => api<{ data: Warehouse[] }>("warehouses", ctx),
   people: (ctx: RequestOptions) => api<{ data: { id: string; name: string }[] }>("people", ctx),
-  members: (ctx: RequestOptions) => api<{ data: Member[]; roles: string[]; grantable: Grantable[] }>("members", ctx),
+  members: (ctx: RequestOptions) => api<{ data: Member[]; roles: string[]; grantable: Grantable[]; balance_roles?: { choices: string[]; chosen: string[] } }>("members", ctx),
+  /** 160: tick or untick one person to see an account's balance when choosing it. */
+  setMemberBalances: (id: string, sees: boolean, ctx: RequestOptions) =>
+    api<Member>(`members/${encodeURIComponent(id)}/balances`, { ...ctx, method: "PUT", body: { sees_balances: sees } }),
   inviteMember: (body: { email: string; name?: string; role: string; permissions?: string[] }, ctx: RequestOptions) =>
     api<Member>("members/invitations", { ...ctx, method: "POST", body }),
   changeMember: (id: string, action: "role" | "resend" | "deactivate" | "reactivate", role: string | undefined, ctx: RequestOptions, permissions?: string[]) =>

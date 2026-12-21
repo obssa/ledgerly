@@ -4,6 +4,19 @@ import { parse, toString } from "./decimal";
 /** An account as the pickers have it (step 9): its balance, in its own currency with the natural sign, when the role may see it. */
 export type Balanced = { balance?: string; balance_currency?: string; money?: boolean };
 
+/**
+ * The accounts without their balances, for a form shown to someone who may not see them (160). Done on the server,
+ * before the list reaches the browser: a balance hidden only on screen would still be in the page.
+ */
+export function withoutBalances<T extends { balance?: unknown }>(accounts: T[]): (Omit<T, "balance" | "balance_base"> & { balance?: undefined })[] {
+  return accounts.map((a) => {
+    const rest: Record<string, unknown> = { ...a };
+    delete rest.balance;
+    delete rest.balance_base;
+    return rest as Omit<T, "balance" | "balance_base"> & { balance?: undefined };
+  });
+}
+
 /** "ETB 1,250,000.00": the words beside an account in a list; none when the role may not see balances. */
 export function balanceNote(a: Balanced): string | undefined {
   return a.balance === undefined ? undefined : `${a.balance_currency ?? ""} ${formatAmount(a.balance)}`.trim();

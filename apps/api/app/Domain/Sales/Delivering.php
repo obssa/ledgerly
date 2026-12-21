@@ -231,13 +231,56 @@ final class Delivering
     }
 
     /** @return array<string, mixed> a note with its lines and the order it delivered */
+    /**
+     * 162: proof of delivery: who received the goods, when, and a note. Recorded while the note stands, and corrected
+     * the same way, every change audited against the order with what it was before. Not before the goods left, nor
+     * later than now.
+     *
+     * @return array<string, mixed> the note as find() gives it
+     */
+    public function received(string $id, string $by, string $at, ?string $note, string $userId): array
+    {
+        $company = $this->current->get();
+
+        return DB::transaction(function () use ($id, $by, $at, $note, $userId, $company) {
+            $row = DB::table('delivery_notes')->where('id', $id)->lockForUpdate()->first();
+            if ($row === null) {
+                abort(404);
+            }
+            if ($row->status !== 'posted') {
+                throw ValidationException::withMessages(['received_by' => ["Delivery note {$row->number} is void: record the proof on the note that replaced it."]]);
+            }
+            // Typed as the company's local time (a date and a time, no zone); kept as an instant.
+            $when = \Carbon\CarbonImmutable::createFromFormat('Y-m-d\\TH:i', $at, $company->timezone ?: 'UTC');
+            if ($when->toDateString() < (string) $row->delivered_on) {
+                throw ValidationException::withMessages(['received_at' => ['The goods were received on or after the day they left (' . $row->delivered_on . ').']]);
+            }
+            if ($when->isFuture()) {
+                throw ValidationException::withMessages(['received_at' => ['Not later than now.']]);
+            }
+            $before = $row->received_by === null ? null
+                : ['received_by' => $row->received_by, 'received_at' => (string) $row->received_at, 'received_note' => $row->received_note];
+            DB::table('delivery_notes')->where('id', $id)->update([
+                'received_by' => $by, 'received_at' => $when->utc()->format('Y-m-d H:i:sP'), 'received_note' => $note, 'received_recorded_by' => $userId,
+            ]);
+            $this->audit->record($company->getKey(), $before === null ? 'delivery_received' : 'delivery_receipt_corrected', 'sales_order', (string) $row->sales_order_id,
+                $before === null ? null : ['delivery_note_id' => $id, ...$before],
+                ['delivery_note_id' => $id, 'number' => $row->number, 'received_by' => $by, 'received_at' => $when->toIso8601String(), 'received_note' => $note],
+                userId: $userId);
+
+            return $this->find($id);
+        });
+    }
+
     public function find(string $id): array
     {
         $note = DB::table('delivery_notes as d')->join('documents as o', 'o.id', '=', 'd.sales_order_id')
             ->join('contacts as c', 'c.id', '=', 'o.contact_id')->join('warehouses as w', 'w.id', '=', 'd.warehouse_id')
+            ->leftJoin('users as r', 'r.id', '=', 'd.received_recorded_by')   // 162: who recorded the proof, by name
             ->where('d.id', $id)
             ->first(['d.id', 'd.number', 'd.delivered_on', 'd.reference', 'd.note', 'd.delivery_address', 'd.packages', 'd.weight_kg', 'd.driver', 'd.vehicle', 'd.status', 'd.journal_entry_id', 'd.void_reason', 'd.voided_at', 'd.created_at',
-                'd.sales_order_id', 'o.number as order_number', 'o.contact_id', 'c.name as customer', 'd.warehouse_id', 'w.name as warehouse']);
+                'd.sales_order_id', 'o.number as order_number', 'o.contact_id', 'c.name as customer', 'd.warehouse_id', 'w.name as warehouse',
+                'd.received_by', 'd.received_at', 'd.received_note', 'r.name as received_recorded_by']);
         if ($note === null) {
             abort(404);
         }

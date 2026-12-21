@@ -50,19 +50,28 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
     getInvoice(id), getCompanySettings(), getDocumentHistory("invoice", id), getAttachments("invoice", id), getTransactionTags("invoice", id), getLineDimensions(),
   ]);
   if (!invoice) notFound();
-  // Multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal.
-  const books = await getDocumentBooks(invoice);
   const live = !invoice.demo;
   const creditNote = invoice.type === "credit_note";
   const booked = ["posted", "part_paid", "paid"].includes(invoice.status);
   const owed = ["posted", "part_paid"].includes(invoice.status);
-  const writeOffs = !creditNote && live && booked ? await getWriteOffs(invoice.id) : null;
   const batchable = !creditNote && live && invoice.can.credit && invoice.status !== "void";
-  const customers = batchable ? await getCustomerChoices() : [];
-  const interest = !creditNote && live && booked ? await getLateInterest(invoice.id) : null;
+  const canApply = creditNote && invoice.can.apply && owed && Number(invoice.amount_due) > 0 && live;
+  const canRefund = creditNote && Boolean(invoice.can.refund) && owed && invoice.amount_due !== "0.00" && live;
+  // Everything else the page needs, asked for at once once the invoice is known: one round, not seven (speed, 21 Dec 2026).
+  const [books, writeOffs, customers, interest, today, openInvoices, moneyAccounts, refundDraft] = await Promise.all([
+    getDocumentBooks(invoice),   // multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal
+    !creditNote && live && booked ? getWriteOffs(invoice.id) : null,
+    batchable ? getCustomerChoices() : [],
+    !creditNote && live && booked ? getLateInterest(invoice.id) : null,
+    creditNote ? null : getCompanyToday(),
+    canApply ? getOpenInvoices(invoice.contact.id, invoice.currency) : [],
+    canRefund ? getMoneyAccounts(invoice.currency) : [],
+    // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
+    canRefund ? getRefundDraft(draft, "customer", { credit_id: invoice.id }) : null,
+  ]);
   await connection();
   // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a credit note "Unapplied" or "Applied".
-  const status = creditNote ? creditStatus(invoice) : paymentStatus(invoice, await getCompanyToday());
+  const status = creditNote || today === null ? creditStatus(invoice) : paymentStatus(invoice, today);
   const submission = invoice.einvoice_submissions?.[0];
   const kind = creditNote ? "Credit note" : "Invoice";
   const noun = kind.toLowerCase();
@@ -70,12 +79,6 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const printed = invoice.title ?? kind;
   const taxInvoice = printed === "Tax invoice";
   const discounted = Number(invoice.discount_total ?? 0) > 0;
-  const canApply = creditNote && invoice.can.apply && owed && Number(invoice.amount_due) > 0 && live;
-  const openInvoices = canApply ? await getOpenInvoices(invoice.contact.id, invoice.currency) : [];
-  const canRefund = creditNote && Boolean(invoice.can.refund) && owed && invoice.amount_due !== "0.00" && live;
-  const moneyAccounts = canRefund ? await getMoneyAccounts(invoice.currency) : [];
-  // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
-  const refundDraft = canRefund ? await getRefundDraft(draft, "customer", { credit_id: invoice.id }) : null;
 
   // ---------- what can be done with it now ----------
   const base = `/invoices/${encodeURIComponent(invoice.id)}`;
@@ -228,6 +231,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                 <div className="mt-1 text-[13px]">
                   Made from {invoice.source.type === "quote" ? "quote" : "sales order"}{" "}
                   <Link href={`/${invoice.source.type === "quote" ? "quotes" : "sales-orders"}/${encodeURIComponent(invoice.source.id)}`} className="num font-semibold hover:underline">{invoice.source.number}</Link>
+                </div>
+              )}
+              {invoice.order_deposit && (
+                <div className="mt-1 text-[13px] font-semibold text-brand">
+                  {formatMoney(invoice.order_deposit.amount, invoice.currency)} deposit from sales order {invoice.order_deposit.order} is used when this is approved.
                 </div>
               )}
               {creditNote && invoice.original && (

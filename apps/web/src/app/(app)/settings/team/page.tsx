@@ -2,8 +2,8 @@ import { Dt } from "@/components/Dt";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getCompanySettings, getMembers } from "@/lib/data";
 import { roleSummary } from "@/lib/team";
-import { InviteForm, MemberControls } from "./TeamForms";
-import { AuthenticatorPolicyForm } from "../SettingsForms";
+import { BalanceAccessControl, InviteForm, MemberControls } from "./TeamForms";
+import { AuthenticatorPolicyForm, BalanceRolesForm } from "../SettingsForms";
 
 export const metadata = { title: "Team" };
 
@@ -36,7 +36,7 @@ export default async function TeamPage() {
           <Card className="!p-2" label="People">
             <div className="overflow-x-auto">
               <table className="tbl">
-                <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Can edit posted documents</th><th scope="col">Authenticator app</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+                <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Can edit posted documents</th><th scope="col">Sees balances</th><th scope="col">Authenticator app</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
                 <tbody>
                   {team.data.map((m) => (
                     <tr key={m.id} className="align-top">
@@ -44,6 +44,7 @@ export default async function TeamPage() {
                         <span className="block text-[12px] text-muted">{m.user.email}</span></td>
                       <td className="text-[13px]">{roleSummary(m.role, m.permissions)}</td>
                       <td className="text-[13px]">{m.can_correct ? <Pill tone="good">Yes</Pill> : <span className="text-muted">No</span>}</td>
+                      <td><BalanceAccessControl member={m} /></td>
                       <td className="text-[13px]">{m.status === "invited" ? <span className="text-muted">Not signed in yet</span> : m.authenticator ? <Pill tone="good">On</Pill> : <span className="text-muted">Off</span>}</td>
                       <td><Pill tone={TONE[m.status]}>{m.status}</Pill>
                         {m.status === "invited" && m.invited_at && <span className="block text-[11px] text-muted">since <Dt v={m.invited_at} /></span>}</td>
@@ -57,6 +58,17 @@ export default async function TeamPage() {
           <p className="mt-3 text-[13px] text-muted">
             Someone deactivated keeps everything they did in the books and the audit log, and can be reactivated. Only an owner grants the owner role, and a company always keeps one.
           </p>
+          {team.balance_roles && (
+            <Card className="mt-4 max-w-[760px]" label="Who sees account balances">
+              <h2 id="balances" className="scroll-mt-20 text-[19px] font-bold">Who sees account balances</h2>
+              <p className="mb-4 mt-1.5 text-sm text-muted">
+                Forms show the balance of the account being chosen, for example under Paid from. Owners and admins always see it. Tick a role
+                below to show it to everyone with that role, or turn it on for one person in the list above. Nobody can turn it on for themselves,
+                and every change is in the audit log. The Banking pages, the chart of accounts and the reports follow each role&apos;s own access.
+              </p>
+              <BalanceRolesForm settings={settings} choices={team.balance_roles.choices} />
+            </Card>
+          )}
           <Card className="mt-4 max-w-[760px]" label="Authenticator app">
             <h2 id="authenticator-rule" className="scroll-mt-20 text-[19px] font-bold">Authenticator app</h2>
             <p className="mb-4 mt-1.5 text-sm text-muted">

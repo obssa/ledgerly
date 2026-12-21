@@ -124,6 +124,11 @@ final class CompanySettingsController extends Controller
             // The one optional approval step: above these amounts (base currency), someone other than the creator approves.
             'approval' => ['sometimes', 'array:' . implode(',', self::APPROVAL_LIMITS)],
             'approval.*' => ['nullable', 'decimal:0,2', 'gt:0'],
+            // 163: expense claims pay mileage and daily allowance at these rates (the company's currency), each to its account.
+            'claims' => ['sometimes', 'array:mileage,per_diem'],
+            'claims.*' => ['array:rate,account_id'],
+            'claims.*.rate' => ['nullable', 'decimal:0,2', 'gt:0', 'max:1000000'],
+            'claims.*.account_id' => ['nullable', 'uuid'],
             // Payment reminders (048): an email to the customer so many days after an invoice falls due, while owed.
             'reminders' => ['sometimes', 'array:enabled,days'],
             'reminders.enabled' => ['required_with:reminders', 'boolean'],
@@ -138,6 +143,9 @@ final class CompanySettingsController extends Controller
             'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
             // 153: sales orders delivered in parts on delivery notes that take the goods out of stock (071); off by default.
             'delivery_notes' => ['sometimes', 'boolean'],
+            // 160: the roles that see an account's balance when choosing it (owners and admins always do).
+            'balance_roles' => ['sometimes', 'array', 'max:' . count(\App\Domain\Ledger\BalanceAccess::ROLES)],
+            'balance_roles.*' => ['string', 'distinct', Rule::in(\App\Domain\Ledger\BalanceAccess::ROLES)],
             // Who must use an authenticator app to work here (SECURITY.md S2): owners and admins, everyone, or nobody.
             'authenticator' => ['sometimes', 'required', Rule::in(\App\Domain\Identity\AuthenticatorPolicy::POLICIES)],
             // How dates are written everywhere (Date format); day first unless chosen otherwise.
@@ -244,6 +252,15 @@ final class CompanySettingsController extends Controller
             $company->settings = [...($company->settings ?? []), 'delivery_notes' => (bool) $data['delivery_notes']];
             unset($data['delivery_notes']);
         }
+        if (array_key_exists('balance_roles', $data)) {
+            // Kept in the order of BalanceAccess::ROLES, so the same choice is never recorded as a change.
+            $company->settings = [...($company->settings ?? []), 'balance_roles' => array_values(array_intersect(\App\Domain\Ledger\BalanceAccess::ROLES, (array) $data['balance_roles']))];
+            unset($data['balance_roles']);
+        }
+        if (array_key_exists('claims', $data)) {   // 163
+            $company->settings = [...($company->settings ?? []), 'claims' => \App\Domain\Purchases\ClaimRates::merge($company, (array) $data['claims'])];
+            unset($data['claims']);
+        }
         $company->fill($data);
         $changes = AuditLogger::diff($before, $this->editable($company));
         if ($changes === []) {
@@ -330,6 +347,7 @@ final class CompanySettingsController extends Controller
         $membership = app(CurrentCompany::class)->membership();
         $testCompany = DB::table('test_companies')->where('company_id', $company->getKey())->exists();
         $income = \App\Domain\Ledger\Models\Account::query()->where(['type' => 'income', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
+        $expense = \App\Domain\Ledger\Models\Account::query()->where(['type' => 'expense', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
 
         return [
             'id' => $company->getKey(),
@@ -359,6 +377,8 @@ final class CompanySettingsController extends Controller
                 'adjust_stock' => (bool) $membership?->can('inventory.adjust'),
                 // Start fresh / Fill with sample data: an active owner of a test company (DemoBooksController).
                 'test_books' => $testCompany && $membership?->role === 'owner' && $membership->status === 'active',
+                // 160: an account's balance is shown when choosing it (forms that read GET /accounts get it anyway).
+                'see_balances' => $membership !== null && \App\Domain\Ledger\BalanceAccess::for($membership, $company),
             ],
             'options' => [
                 'tax_id_label' => $pack->taxIdLabel,
@@ -370,6 +390,9 @@ final class CompanySettingsController extends Controller
                 // account it sits under (a heading, in income_accounts_above, when that one is archived).
                 'income_accounts' => $income->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'parent_id' => $a->parent_id])->all(),
                 'income_accounts_above' => \App\Domain\Ledger\Models\Account::above($income),
+                // 163: where mileage and daily allowance on expense claims go, the same way.
+                'expense_accounts' => $expense->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'parent_id' => $a->parent_id])->all(),
+                'expense_accounts_above' => \App\Domain\Ledger\Models\Account::above($expense),
             ],
         ];
     }
@@ -393,12 +416,14 @@ final class CompanySettingsController extends Controller
         $fields['tax_reminders'] = (bool) ($company->settings['tax_reminders'] ?? true);
         $fields['issue_reports'] = (bool) ($company->settings['issue_reports'] ?? true);
         $fields['delivery_notes'] = \App\Domain\Sales\DeliveryNoteSetting::on($company);   // 153
+        $fields['balance_roles'] = \App\Domain\Ledger\BalanceAccess::roles($company);   // 160
         $fields['authenticator'] = \App\Domain\Identity\AuthenticatorPolicy::forCompany($company);
         $fields['date_format'] = \App\Support\DateFormat::of($company);
         $fields['amounts_are'] = (string) ($company->settings['amounts_are'] ?? 'exclusive');
         $fields['rates'] = \App\Domain\Rates\PublishedRates::settingsOf($company);
         $fields['form_content'] = \App\Domain\Sales\FormContent::of($company);
         $fields['late_interest'] = \App\Domain\Sales\LateInterest::settingsOf($company);
+        $fields['claims'] = \App\Domain\Purchases\ClaimRates::settingsOf($company);   // 163
         $fields['invoice_template'] = self::template($company->settings['invoice_template'] ?? []);
 
         return $fields;

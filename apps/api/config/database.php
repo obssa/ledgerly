@@ -20,6 +20,10 @@
 |   DB_ALLOW_OWNER_ROLE_MEMBERSHIP=true   (App\Support\DatabaseRoleCheck; SECURITY.md finding 23)
 */
 
+// On this machine (localhost) the connection is not encrypted unless DB_SSLMODE says so: the traffic never leaves the
+// server, and a TLS handshake on every new connection cost each API call time for nothing. Anywhere else: prefer.
+$sslmode = static fn (string $host): string => (string) env('DB_SSLMODE', in_array($host, ['localhost', '127.0.0.1', '::1'], true) ? 'disable' : 'prefer');
+
 return [
     'ledgerly' => [
         'app_role' => env('DB_APP_ROLE', 'ledgerly_app'),
@@ -42,7 +46,7 @@ return [
             // Query errors must not copy amounts, emails or tokens into logs (SECURITY.md S10).
             'mask_bindings_in_exception_messages' => env('DB_MASK_BINDINGS', true),
             'search_path' => env('DB_SCHEMA', 'public'),
-            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslmode' => $sslmode((string) env('DB_HOST', '127.0.0.1')),
         ],
 
         // The same login on its own session, for the database cache store (DB_CACHE_CONNECTION=cache where
@@ -61,7 +65,7 @@ return [
             'prefix_indexes' => true,
             'mask_bindings_in_exception_messages' => env('DB_MASK_BINDINGS', true),
             'search_path' => env('DB_SCHEMA', 'public'),
-            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslmode' => $sslmode((string) env('DB_HOST', '127.0.0.1')),
         ],
 
         'owner' => [
@@ -76,7 +80,7 @@ return [
             'prefix_indexes' => true,
             'mask_bindings_in_exception_messages' => env('DB_MASK_BINDINGS', true),
             'search_path' => env('DB_SCHEMA', 'public'),
-            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslmode' => $sslmode((string) env('DB_OWNER_HOST', env('DB_HOST', '127.0.0.1'))),
         ],
     ],
 ];

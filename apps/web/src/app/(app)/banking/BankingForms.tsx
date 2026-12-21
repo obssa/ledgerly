@@ -168,7 +168,8 @@ export function ArchiveBankAccount({ account }: { account: BankAccount }) {
  * posted transfer is edited (148): the form opens as the transfer stands, asks why, and saves it under its number.
  */
 export function TransferMoney({ accounts, base, draft, editing, acknowledged = [] }: {
-  accounts: BankAccount[]; base: string; draft?: TransactionDraftDetail | null; editing?: TransferDetail | null;
+  /** Without balances for someone who may not see them (160): the lines under From and To then say nothing. */
+  accounts: (Omit<BankAccount, "balance" | "balance_base"> & { balance?: string; balance_base?: string })[]; base: string; draft?: TransactionDraftDetail | null; editing?: TransferDetail | null;
   /** What the person confirmed in the pop-up on the transfer's page before coming to edit it (sent with the save). */
   acknowledged?: AckKind[];
 }) {
@@ -186,7 +187,7 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
   const foreign = [from?.currency, to?.currency].find((c) => c && c !== base);
   // Dollars to euros: each currency at its own rate, in an entry of its own.
   const twoForeign = Boolean(from && to && from.currency !== base && to.currency !== base && from.currency !== to.currency);
-  const label = (a: BankAccount & { depth?: number }) => `${treeLabel(a)}${a.currency !== base ? ` (${a.currency})` : ""}`;
+  const label = (a: Pick<BankAccount, "currency"> & Parameters<typeof treeLabel>[0]) => `${treeLabel(a)}${a.currency !== base ? ` (${a.currency})` : ""}`;
   return (
     // A reopened draft shows what was saved, not what this browser kept of an unfinished transfer.
     <ActionForm action={action} state={state} pending={pending} draft={!draft && !editing} className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3">

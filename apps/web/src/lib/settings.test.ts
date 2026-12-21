@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN } from "./settings";
+import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN, CLAIMS_SHOWN } from "./settings";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -121,6 +121,15 @@ describe("interest on late payment", () => {
     expect(settingsBody(form([["version", "v1"], [INTEREST_SHOWN, "1"], ["late_interest.rate", ""], ["late_interest.account_id", "acc-1"]])).late_interest)
       .toEqual({ rate: null, account_id: null });
     expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("late_interest");
+  });
+});
+
+describe("expense claim rates", () => {
+  it("sends both kinds when the form showed them, an emptied rate as not offered", () => {
+    const body = settingsBody(form([["version", "v1"], [CLAIMS_SHOWN, "1"], ["claims.mileage.rate", " 12.50 "], ["claims.mileage.account_id", "acc-2"],
+      ["claims.per_diem.rate", ""], ["claims.per_diem.account_id", "acc-3"]]));
+    expect(body.claims).toEqual({ mileage: { rate: "12.50", account_id: "acc-2" }, per_diem: { rate: null, account_id: null } });
+    expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("claims");
   });
 });
 

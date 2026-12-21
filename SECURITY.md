@@ -49,6 +49,7 @@ exists but has not been executed anywhere (Laravel could not be installed in the
 | Only an owner can grant, change or remove the owner role | Tested: T27 |
 | A company always keeps one active owner | Tested: T28 |
 | An invited user can accept the invitation and change nothing else | Tested: T29 |
+| An account's balance is shown on forms only to owners, admins and whoever an owner or admin ticks by name (`memberships.sees_balances`) or by role (`settings.balance_roles`); nobody ticks themselves, not even while accepting an invitation; for anyone else the balances are left out of the API's answer, and the web leaves them out of the page (`BalanceAccess`, 160) | Tested: T202, `AccountBalancesTest` |
 | Reopening a closed period and changing company settings need an owner or admin | Tested: T30 |
 | Adding a company to an organisation needs its creator, owner or admin | Tested: T31 |
 | The application cannot change its own subscription status or plan | Tested: T22 |
@@ -192,8 +193,11 @@ The published rates are a convenience, not advice: the person can always type th
 |---|---|
 | All input validated; no string-built SQL anywhere (`grep` clean on 14 Nov) | Reviewed by hand |
 | Idempotency keys belong to one user and one request body | Written |
-| Rate limit 300 requests a minute per signed-in session (`ApiRateLimitTest`; 120 ran out in normal use: the overview alone makes 17); 10 a minute on sign-in and registration | Written |
+| Rate limit 300 requests a minute per signed-in session (`ApiRateLimitTest`; 120 ran out in normal use: the overview alone makes 17); 10 a minute on sign-in and registration. Where the cache is the database, the general limit is counted in files (`ThrottleApiRequests`, `security.api_limiter_store`): it guards against runaway clients, and in the database it cost every call a second connection and a wait on a locked counter row. The sign-in limits stay in the database (`RequestCostTest`) | Written |
 | API responses: no caching, no framing, no sniffing, HTTPS only; errors always JSON, plain 404s | Tested: `ApiResponsesTest` |
+| Time taken (`Server-Timing`: PHP time, database time, number of queries) is sent only to the web server (its key), never to a browser or a stranger, who could otherwise compare query counts to learn whether an email has an account; the web app logs calls over a second with method and path only | Tested: `RequestCostTest` |
+| A token's "last used" time is written at most once a minute (`AccessToken`): the one-hour idle limit and the sessions page are unchanged | Tested: `RequestCostTest`, `SessionIdleTest` |
+| Database connections to the same machine (`localhost`) are not encrypted unless `DB_SSLMODE` says so: the traffic never leaves the server. Any other host: `prefer`, as before | Written |
 | Web app: no framing, no sniffing, HTTPS only; no tokens in `localStorage` (none found) | Build passes |
 | Amounts are decimal strings end to end, never floating point | Tested (unit tests) |
 | Dependency vulnerability scan in CI (`composer audit`, `npm audit`); npm scan clean on 14 Nov | In CI |
@@ -231,7 +235,7 @@ Found on 14 Nov 2026 by running the Laravel layer for the first time:
 | 22 | On the cPanel host, "grant all privileges" made the app login a member of the database-owner role: it could drop or alter the database. And `public` is writable by every login there, which the owner-rights functions searched | High | Tables in their own schema, functions search only it; `ledgerly:check-database-roles` stops any deploy whose app login could bypass row-level security. The membership itself could not stay revoked: see 23 |
 | 23 | cPanel's PostgreSQL lets a login connect only as a member of the role named after the database (pg_hba `samerole`), and that role owns the database. Revoking the membership (22) left the API unable to connect at all | Medium, accepted on the cPanel host | `DB_ALLOW_OWNER_ROLE_MEMBERSHIP=true` there only: the role check reports the membership as a warning and still refuses superuser, RLS bypass, table ownership and CREATE in the schema. The tables and the `ledgerly` schema belong to the owner login, so row-level security still applies; the CI job `api-shared-host` runs every feature test with this membership in place. What remains is CREATE SCHEMA and ALTER DATABASE, reachable only through SQL injection; both connections set `search_path` themselves, so a planted database default does not reach the migrations. Goes away with S12 (on PostgreSQL 16+, `GRANT ... WITH INHERIT FALSE, SET FALSE`) |
 | 24 | Two unnamed `throttle:n,1` middlewares on one route share one counter: every sign-in request was counted twice, so the limit of 10 a minute was 5, shared by register, sign-in and every other caller behind the same address | Medium | Named limiters with their own counters (`api`, `auth`), keyed by signed-in user or visitor address |
-| 25 | On a host without Redis the cache (and so every rate-limit counter) lived on the request's own database connection: a failed request rolled back its own failed-attempt count | Medium | The database cache store uses its own connection (`DB_CACHE_CONNECTION=cache`) |
+| 25 | On a host without Redis the cache (and so every rate-limit counter) lived on the request's own database connection: a failed request rolled back its own failed-attempt count | Medium | The database cache store uses its own connection (`DB_CACHE_CONNECTION=cache`). Since 21 Dec 2026 only the sign-in limits are counted there; the general limit is counted in files |
 | 26 | Saving an invoice validated the request before checking the role: a member without `invoices.create` got a validation answer (422) instead of a refusal (403), and could probe the rules | Low | `SaveInvoiceRequest::authorize()` checks the permission first; found by `PermissionMatrixTest` |
 
 ## 4. Honest limits
