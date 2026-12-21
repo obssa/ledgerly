@@ -6026,6 +6026,45 @@ BEGIN
   RAISE NOTICE 'PASS T138 a discount is whole, a deposit goes into a money account and belongs to its invoice';
 END $$;
 
+-- T203: a deposit taken against a sales order (161) is received from the order's own customer, and only once the order
+-- is accepted, in the order's currency; an invoice's deposit is unchanged (T138). Company A as f1: bank a10, customers c1 and c4. Rolled back.
+DO $$
+DECLARE so uuid; draft_so uuid;
+BEGIN
+  BEGIN
+    PERFORM set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true), set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, subtotal, total, amount_due)
+      VALUES (app_company_id(), 'sales_order', '00000000-0000-0000-0000-0000000000c1', '2027-11-10', 'ETB', 1000, 1000, 0) RETURNING id INTO so;
+    UPDATE documents SET status = 'accepted' WHERE id = so;
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, subtotal, total, amount_due)
+      VALUES (app_company_id(), 'sales_order', '00000000-0000-0000-0000-0000000000c1', '2027-11-10', 'ETB', 500, 500, 0) RETURNING id INTO draft_so;
+    BEGIN
+      INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, amount, deposit_document_id)
+        VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'cash', 'ETB', 200, so);
+      RAISE EXCEPTION 'FAIL T203a: a deposit on an order came from someone else';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, amount, deposit_document_id)
+        VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'cash', 'ETB', 200, draft_so);
+      RAISE EXCEPTION 'FAIL T203b: a deposit on an order not yet accepted';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    BEGIN
+      INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, account_amount, deposit_document_id)
+        VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'bank_transfer', 'USD', 155, 200, 31000, so);
+      RAISE EXCEPTION 'FAIL T203d: a deposit on an order in another currency';
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    INSERT INTO payments (company_id, direction, contact_id, account_id, payment_date, method, currency, amount, deposit_document_id)
+      VALUES (app_company_id(), 'in', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000a10', '2027-11-10', 'cash', 'ETB', 200, so);
+    IF NOT EXISTS (SELECT 1 FROM payments WHERE deposit_document_id = so) THEN
+      RAISE EXCEPTION 'FAIL T203c: the deposit on an accepted order was not kept';
+    END IF;
+    RAISE EXCEPTION 'T203 done';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'T203 done' THEN RAISE; END IF;
+  END;
+  RAISE NOTICE 'PASS T203 a deposit on a sales order comes from its customer once the order is accepted';
+END $$;
+
 -- T144: a bank rule's class, and a recurring invoice's class and location, are the company's own dimensions of the
 -- right kind (114). Company A as f1: location d41, class d42 (T41); company B's location d43. Rolled back.
 DO $$

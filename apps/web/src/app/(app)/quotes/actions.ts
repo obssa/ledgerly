@@ -105,6 +105,26 @@ export async function emailQuote(_: FormState | undefined, form: FormData): Prom
   }
 }
 
+/**
+ * 161: a deposit received on a confirmed sales order: a payment held as the customer's credit, used by the order's
+ * invoices as each is approved. The API never takes more than the order still has to be paid.
+ */
+export async function takeOrderDeposit(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const money = (name: string) => (text(form, name) ?? "").replace(/[,\s]/g, "");
+  try {
+    const reference = text(form, "reference");
+    await ledgerly.takeOrderDeposit(text(form, "id") ?? "", {
+      account_id: text(form, "account_id") ?? "", payment_date: text(form, "payment_date") ?? "", method: text(form, "method") ?? "bank_transfer",
+      amount: money("amount"), ...(reference ? { reference } : {}), ...(money("account_amount") ? { account_amount: money("account_amount") } : {}),
+    }, ctx);
+  } catch (error) {
+    return refusal(error);
+  }
+  refresh();
+  return { notice: "Deposit recorded. Each invoice made from this order uses it when it is approved." };
+}
+
 /** Records the goods that left (receive_<line id>, the delivery fields of the note form) on a delivery note, and opens it (071). */
 export async function deliverGoods(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();

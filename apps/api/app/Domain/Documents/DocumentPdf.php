@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  *     column nothing fills is left out; a line without its own class or location shows the document's); the money
  *     columns name the currency, "Unit price (USD)";
  *  4. the totals: subtotal, the document's discount, tax for each rate, the total in its currency, the total in the
- *     company's own currency when it is foreign, the deposit, what is still due (a sales receipt: what was paid, and
+ *     company's own currency when it is foreign, the deposit (161: a sales order's deposits received), what is still due (a sales receipt: what was paid, and
  *     how), and the total in words;
  *  5. notes, the terms and conditions for that kind of document, how to pay;
  *  6. a place to sign: a quote "Accepted by", a sales order and a purchase order "Authorised by", a sales receipt
@@ -296,6 +296,14 @@ final class DocumentPdf
         // 113: the deposit taken with it, above what is still due.
         if (bccomp((string) $document->deposit_amount, '0', 2) > 0) {
             $totals .= '<tr><td>Deposit</td><td class="n">-' . $money($document->deposit_amount) . '</td></tr>';
+        }
+        // 161: a sales order's deposits received (not reversed), and what is still to be paid.
+        if ($document->type === 'sales_order') {
+            $paid = app(\App\Domain\Sales\OrderDeposits::class)->of($document);
+            if (bccomp($paid['received'], '0', 2) > 0) {
+                $totals .= '<tr><td>Deposit received</td><td class="n">-' . $money($paid['received']) . '</td></tr>'
+                    . '<tr><td><strong>Still to pay</strong></td><td class="n"><strong>' . $e($document->currency) . ' ' . $money($paid['still_to_pay']) . '</strong></td></tr>';
+            }
         }
         if ($invoice && in_array($document->status, ['posted', 'part_paid', 'paid'], true)) {
             $totals .= '<tr><td><strong>Balance due</strong></td><td class="n"><strong>' . $e($document->currency) . ' ' . $money($document->amount_due) . '</strong></td></tr>';

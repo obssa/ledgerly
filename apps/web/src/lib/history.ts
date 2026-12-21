@@ -106,6 +106,7 @@ const ACTIONS: Record<string, string> = {
   transfer_edited: "Edited",
   transfer_voided: "Voided",
   journal_edit_requested: "Edit sent for approval",
+  sales_order_deposit_taken: "Deposit taken",   // 161
   goods_delivered: "Delivered",
   delivery_note_voided: "Delivery voided",
   delivery_note_emailed: "Delivery note emailed to the customer",
