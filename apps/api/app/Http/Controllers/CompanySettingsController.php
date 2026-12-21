@@ -124,6 +124,11 @@ final class CompanySettingsController extends Controller
             // The one optional approval step: above these amounts (base currency), someone other than the creator approves.
             'approval' => ['sometimes', 'array:' . implode(',', self::APPROVAL_LIMITS)],
             'approval.*' => ['nullable', 'decimal:0,2', 'gt:0'],
+            // 163: expense claims pay mileage and daily allowance at these rates (the company's currency), each to its account.
+            'claims' => ['sometimes', 'array:mileage,per_diem'],
+            'claims.*' => ['array:rate,account_id'],
+            'claims.*.rate' => ['nullable', 'decimal:0,2', 'gt:0', 'max:1000000'],
+            'claims.*.account_id' => ['nullable', 'uuid'],
             // Payment reminders (048): an email to the customer so many days after an invoice falls due, while owed.
             'reminders' => ['sometimes', 'array:enabled,days'],
             'reminders.enabled' => ['required_with:reminders', 'boolean'],
@@ -252,6 +257,10 @@ final class CompanySettingsController extends Controller
             $company->settings = [...($company->settings ?? []), 'balance_roles' => array_values(array_intersect(\App\Domain\Ledger\BalanceAccess::ROLES, (array) $data['balance_roles']))];
             unset($data['balance_roles']);
         }
+        if (array_key_exists('claims', $data)) {   // 163
+            $company->settings = [...($company->settings ?? []), 'claims' => \App\Domain\Purchases\ClaimRates::merge($company, (array) $data['claims'])];
+            unset($data['claims']);
+        }
         $company->fill($data);
         $changes = AuditLogger::diff($before, $this->editable($company));
         if ($changes === []) {
@@ -338,6 +347,7 @@ final class CompanySettingsController extends Controller
         $membership = app(CurrentCompany::class)->membership();
         $testCompany = DB::table('test_companies')->where('company_id', $company->getKey())->exists();
         $income = \App\Domain\Ledger\Models\Account::query()->where(['type' => 'income', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
+        $expense = \App\Domain\Ledger\Models\Account::query()->where(['type' => 'expense', 'is_active' => true])->orderBy('code')->get(['id', 'code', 'name', 'parent_id']);
 
         return [
             'id' => $company->getKey(),
@@ -380,6 +390,9 @@ final class CompanySettingsController extends Controller
                 // account it sits under (a heading, in income_accounts_above, when that one is archived).
                 'income_accounts' => $income->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'parent_id' => $a->parent_id])->all(),
                 'income_accounts_above' => \App\Domain\Ledger\Models\Account::above($income),
+                // 163: where mileage and daily allowance on expense claims go, the same way.
+                'expense_accounts' => $expense->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'parent_id' => $a->parent_id])->all(),
+                'expense_accounts_above' => \App\Domain\Ledger\Models\Account::above($expense),
             ],
         ];
     }
@@ -410,6 +423,7 @@ final class CompanySettingsController extends Controller
         $fields['rates'] = \App\Domain\Rates\PublishedRates::settingsOf($company);
         $fields['form_content'] = \App\Domain\Sales\FormContent::of($company);
         $fields['late_interest'] = \App\Domain\Sales\LateInterest::settingsOf($company);
+        $fields['claims'] = \App\Domain\Purchases\ClaimRates::settingsOf($company);   // 163
         $fields['invoice_template'] = self::template($company->settings['invoice_template'] ?? []);
 
         return $fields;

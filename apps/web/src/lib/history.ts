@@ -115,6 +115,7 @@ const ACTIONS: Record<string, string> = {
   goods_received: "Goods received",
   goods_receipt_voided: "Receipt voided",
   expense_claimed: "Claimed",
+  expense_claim_edited: "Changed",
   quote_saved: "Saved",
   quote_revised: "Revised",
   quote_sent: "Sent to the customer",

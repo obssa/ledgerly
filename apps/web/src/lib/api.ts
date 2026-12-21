@@ -83,6 +83,8 @@ export interface CompanySettings {
   form_content?: FormContent;
   /** Interest on late payment (079): an annual rate and the income account it goes to. */
   late_interest?: { rate: string | null; account_id: string | null };
+  /** 163: the rates expense claims pay mileage (a km) and daily allowance (a day) at, each with its expense account; null rate = not offered. */
+  claims?: Record<ClaimKind, { rate: string | null; account_id: string | null }>;
   /** How invoices look on paper and as PDF files. */
   invoice_template?: { accent: string | null; payment_details: string | null; footer: string | null;
     /** The terms and conditions printed on each kind of document. */
@@ -91,7 +93,8 @@ export interface CompanySettings {
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
   can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean; see_balances?: boolean };
-  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean };
+  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean;
+    expense_accounts?: ListedAccount[]; expense_accounts_above?: ListedAccount[] };
 }
 
 /** GET /currencies: the base currency and the foreign currencies a company works in, with each one's latest rate. */
@@ -2375,9 +2378,14 @@ export const attachmentPath = (kind: AttachmentKind) => ({
 export interface ExpenseClaim {
   id: string; number: string | null; status: Invoice["status"]; issue_date: string; currency: string; total: string; amount_due: string;
   claimed_by: string; notes: string | null; contact: { id: string; name: string };
-  lines?: InvoiceLine[];
-  can?: { submit: boolean; approve: boolean; attach: boolean };
+  /** 163: a mileage or daily allowance line is quantity (km or days) × the company's rate, with no tax; a receipt has none. */
+  lines?: (InvoiceLine & { claim_kind?: ClaimKind | null })[];
+  can?: { submit: boolean; approve: boolean; attach: boolean; edit?: boolean };
 }
+/** 163: the kinds of claim line paid at a rate set in Settings. */
+export type ClaimKind = "mileage" | "per_diem";
+/** A kind the company has set a rate for, as the claim form offers it. */
+export interface ClaimKindOption { kind: ClaimKind; label: string; unit: string; rate: string; currency: string }
 /** A line of a purchase requisition (132): a purchase line, with what it names. Lines asked for before 132 have no account. */
 export interface PurchaseRequisitionLine {
   line_no: number; description: string; quantity: string; unit_price: string; line_subtotal: string; line_tax: string;
@@ -2426,7 +2434,9 @@ export interface ItemAssembly {
 }
 export interface ExpenseClaimList {
   data: ExpenseClaim[]; can: { see_all: boolean; approve: boolean };
-  options: { accounts: ListedAccount[]; accounts_above?: ListedAccount[]; tax_rates: { id: string; code: string; name: string; rate?: string }[] };
+  options: { accounts: ListedAccount[]; accounts_above?: ListedAccount[]; tax_rates: { id: string; code: string; name: string; rate?: string }[];
+    /** 163: mileage and daily allowance, once their rate is set. */
+    kinds?: ClaimKindOption[] };
 }
 
 /** GET public/quote (065): a quote as its customer sees it through the emailed link. */
@@ -2690,6 +2700,7 @@ export const ledgerly = {
   expenseClaims: (ctx: RequestOptions, query: ListQuery = {}) => api<ExpenseClaimList>("expense-claims", { ...ctx, query }),
   expenseClaim: (id: string, ctx: RequestOptions) => api<ExpenseClaim>(`expense-claims/${encodeURIComponent(id)}`, ctx),
   createExpenseClaim: (body: Record<string, unknown>, ctx: RequestOptions) => api<ExpenseClaim>("expense-claims", { ...ctx, method: "POST", body }),
+  updateExpenseClaim: (id: string, body: Record<string, unknown>, ctx: RequestOptions) => api<ExpenseClaim>(`expense-claims/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   submitExpenseClaim: (id: string, ctx: RequestOptions) => api<ExpenseClaim>(`expense-claims/${encodeURIComponent(id)}/submit`, { ...ctx, method: "POST", body: {} }),
   payBatch: (body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ batch_id: string; payments: { id: string; supplier: string; amount: string; withholding: string; bills: number }[] }>("payments-made/batch", { ...ctx, method: "POST", body }),

@@ -19,7 +19,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
-import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN } from "@/lib/settings";
+import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
@@ -407,6 +407,44 @@ export function SalesSettingsForm({ settings, ways = [] }: { settings: Settings;
           </select>
         </div>
       </fieldset>
+    </SettingsForm>
+  );
+}
+
+/**
+ * 163: the rates expense claims pay mileage and daily allowance at, in the company's own currency, and the expense
+ * account each goes to. A claimant enters only the kilometres or the days; a kind with no rate is not offered. A changed
+ * rate applies to claims made after it: a claim keeps the rate it was made at.
+ */
+export function ClaimRatesForm({ settings }: { settings: Settings }) {
+  const save = useSettingsSave(settings);
+  const accounts = settings.options.expense_accounts ?? [];
+  const kinds = [
+    { key: "mileage", label: "Mileage", rate: `Rate per km, ${settings.base_currency}`, example: "12.50" },
+    { key: "per_diem", label: "Daily allowance", rate: `Rate per day, ${settings.base_currency}`, example: "1,500.00" },
+  ] as const;
+  return (
+    <SettingsForm id="settings-claims" settings={settings} save={save} submit="Save the claim rates">
+      <input type="hidden" name={CLAIMS_SHOWN} value="1" />
+      {kinds.map((k) => (
+        <fieldset key={k.key} disabled={!save.editable} className={`${GRID} mb-4`}>
+          <legend className="mb-2 text-[15px] font-bold">{k.label}</legend>
+          <div>
+            <label className="field-label" htmlFor={`claims-${k.key}-rate`}>{k.rate}</label>
+            <input className="field num" id={`claims-${k.key}-rate`} name={`claims.${k.key}.rate`} inputMode="decimal"
+              defaultValue={settings.claims?.[k.key]?.rate ?? ""} placeholder={`None, e.g. ${k.example}`} aria-invalid={Boolean(save.state?.fields?.[`claims.${k.key}.rate`]) || undefined} />
+          </div>
+          <div>
+            <label className="field-label" htmlFor={`claims-${k.key}-account`}>Expense account</label>
+            <select className="field" id={`claims-${k.key}-account`} name={`claims.${k.key}.account_id`} defaultValue={settings.claims?.[k.key]?.account_id ?? ""}
+              aria-invalid={Boolean(save.state?.fields?.[`claims.${k.key}.account_id`]) || undefined}>
+              <option value="">Choose…</option>
+              <AccountOptions accounts={accounts} all={settings.options.expense_accounts_above} />
+            </select>
+            {save.state?.fields?.[`claims.${k.key}.account_id`] && <p className="mt-1 text-[12px] font-semibold text-bad">{save.state.fields[`claims.${k.key}.account_id`]?.[0]}</p>}
+          </div>
+        </fieldset>
+      ))}
     </SettingsForm>
   );
 }

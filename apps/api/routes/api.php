@@ -528,6 +528,7 @@ Route::prefix('v1')->group(function () {
             Route::get('expense-claims/{expenseClaim}', [ExpenseClaimController::class, 'show'])->whereUuid('expenseClaim');
             Route::get('expense-claims/{expenseClaim}/history', [ExpenseClaimController::class, 'history'])->whereUuid('expenseClaim');
             Route::post('expense-claims/{expenseClaim}/submit', [ExpenseClaimController::class, 'submit'])->whereUuid('expenseClaim');
+            Route::put('expense-claims/{expenseClaim}', [ExpenseClaimController::class, 'update'])->whereUuid('expenseClaim');   // 163: a draft, by its claimant
             Route::get('payments-made/withholding/{supplier}', [PaymentMadeController::class, 'withholding']);
             Route::get('payments-made/{paymentMade}', [PaymentMadeController::class, 'show']);
             Route::put('payments-made/{paymentMade}', [PaymentMadeController::class, 'update']);   // 147: a posted payment edited in place, with a reason

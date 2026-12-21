@@ -31,6 +31,8 @@ export const BALANCE_ROLES_SHOWN = "balance_roles_shown";
 /** Who must use an authenticator app (SECURITY.md S2), as the API names the choices. */
 export const AUTHENTICATOR_CHOICES = ["owners_admins", "everyone", "optional"] as const;
 export const INTEREST_SHOWN = "late_interest_shown";
+/** 163: the mileage and daily allowance rates of expense claims (Accounting settings). */
+export const CLAIMS_SHOWN = "claims_shown";
 /** Marks that the invoice template fields were on the form (so empty texts clear them). */
 export const TEMPLATE_SHOWN = "invoice_template_shown";
 
@@ -69,6 +71,13 @@ export function settingsBody(form: FormData): Record<string, unknown> {
   if (form.has(INTEREST_SHOWN)) {
     const rate = value("late_interest.rate").replace(/[%,\s]/g, "");
     body.late_interest = rate === "" ? { rate: null, account_id: null } : { rate, account_id: value("late_interest.account_id") || null };
+  }
+  if (form.has(CLAIMS_SHOWN)) {
+    // An emptied rate stops offering the kind (the account goes with it); claims already made keep the rate they used.
+    body.claims = Object.fromEntries(["mileage", "per_diem"].map((k) => {
+      const rate = value(`claims.${k}.rate`).replace(/[,\s]/g, "");
+      return [k, rate === "" ? { rate: null, account_id: null } : { rate, account_id: value(`claims.${k}.account_id`) || null }];
+    }));
   }
   if (form.has(TEMPLATE_SHOWN)) {
     const value = (n: string) => (typeof form.get(n) === "string" ? String(form.get(n)).trim() : "");

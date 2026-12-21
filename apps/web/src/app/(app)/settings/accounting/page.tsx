@@ -4,7 +4,7 @@ import { ETHIOPIAN_MONTHS } from "@/lib/ethiopian";
 import { fiscalYearWords } from "@/lib/fiscalYear";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getCompanySettings, getCurrencies } from "@/lib/data";
-import { BooksForm, CurrenciesPanel, PeriodLockForm } from "../SettingsForms";
+import { BooksForm, ClaimRatesForm, CurrenciesPanel, PeriodLockForm } from "../SettingsForms";
 
 export const metadata = { title: "Accounting settings" };
 
@@ -91,6 +91,15 @@ export default async function AccountingSettingsPage() {
             <CurrenciesPanel settings={settings} currencies={currencies} />
           </Card>
         </div>
+
+        <Card className="min-w-0 flex-[2_1_560px]" label="Expense claims">
+          <h2 id="claims" className="scroll-mt-20 text-[19px] font-bold">Mileage and daily allowance</h2>
+          <p className="mb-5 mt-1.5 max-w-[640px] text-sm text-muted">
+            What an expense claim pays for each kilometre driven on company business and for each day away, in {settings.base_currency}. The claimant
+            enters only the kilometres or the days; each claim keeps the rate it was made at. Leave a rate empty to not offer it.
+          </p>
+          <ClaimRatesForm settings={settings} />
+        </Card>
       </div>
     </>
   );

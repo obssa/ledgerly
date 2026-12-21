@@ -29,6 +29,10 @@ export default async function ExpenseClaimPage({ params, searchParams }: PagePro
   const taxed = (claim.lines ?? []).some((l) => Number(l.line_tax) !== 0);
   const tax = toString((claim.lines ?? []).reduce((t, l) => t + parse(l.line_tax), 0n));
 
+  // 163: mileage and allowance lines read as what they count times the rate, e.g. "120 km × 12.50".
+  const counted = (l: NonNullable<typeof claim.lines>[number]) => l.claim_kind
+    ? `${formatAmount(l.quantity).replace(/\.00$/, "")} ${l.claim_kind === "mileage" ? "km" : Number(l.quantity) === 1 ? "day" : "days"} × ${formatAmount(l.unit_price)}`
+    : null;
   const primary = claim.can?.submit
     ? <PageActionButton name="submit" fields={{ id: claim.id }} label="Send for approval" busy="Sending…" />
     : claim.can?.approve ? <Link href={`/bills/${encodeURIComponent(claim.id)}`} className="btn btn-primary">Review and approve it as a bill</Link>
@@ -45,7 +49,10 @@ export default async function ExpenseClaimPage({ params, searchParams }: PagePro
         title={<>Expense claim of <span className="num"><Dt v={claim.issue_date} /></span></>}
         status={<Pill tone={status.tone}>{status.label}</Pill>}
         primary={primary}
-        menus={menus(menu("Print", { kind: "print", label: "Print", title: `Expense claim ${claim.contact.name}` }))}
+        menus={menus(
+          menu("Change", Boolean(claim.can?.edit) && { kind: "link", label: "Change the claim", href: `/expense-claims/${encodeURIComponent(claim.id)}/edit` }),
+          menu("Print", { kind: "print", label: "Print", title: `Expense claim ${claim.contact.name}` }),
+        )}
       />
       <StampLine history={history} />
       {claim.status === "awaiting_approval" && !claim.can?.approve && (
@@ -65,15 +72,19 @@ export default async function ExpenseClaimPage({ params, searchParams }: PagePro
               facts={approved ? <>To {claim.contact.name}</> : claim.status === "draft" ? <>Not sent for approval yet</> : undefined} />
           } />
       }>
-        <Card className="min-w-0" label="Receipts">
+        <Card className="min-w-0" label="What is claimed">
           {claim.notes && <p className="mb-3 text-sm">{claim.notes}</p>}
           <div className="overflow-x-auto">
             <table className="tbl">
               {/* Each receipt's amount includes its tax: the tax taken out of it, and what is left before tax. */}
-              <thead><tr><th scope="col">Receipt</th><th scope="col" className="!text-right">Net</th><th scope="col" className="!text-right">Tax included</th><th scope="col" className="!text-right">Paid</th></tr></thead>
+              <thead><tr><th scope="col">What it was</th><th scope="col" className="!text-right">Net</th><th scope="col" className="!text-right">Tax included</th><th scope="col" className="!text-right">Paid</th></tr></thead>
               <tbody>
                 {(claim.lines ?? []).map((l) => (
-                  <tr key={l.line_no}><td>{l.description}</td><td className="num text-right">{formatAmount(l.line_subtotal)}</td><td className="num text-right">{formatAmount(l.line_tax)}</td><td className="num text-right">{formatAmount(l.unit_price)}</td></tr>
+                  <tr key={l.line_no}>
+                    <td>{l.description}{counted(l) && <span className="num block text-[12px] text-muted">{l.claim_kind === "mileage" ? "Mileage" : "Daily allowance"}: {counted(l)}</span>}</td>
+                    <td className="num text-right">{formatAmount(l.line_subtotal)}</td><td className="num text-right">{formatAmount(l.line_tax)}</td>
+                    <td className="num text-right">{formatAmount(toString(parse(l.line_subtotal) + parse(l.line_tax)))}</td>
+                  </tr>
                 ))}
               </tbody>
             </table>
