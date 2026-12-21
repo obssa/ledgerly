@@ -1,6 +1,6 @@
 ---
 title: Sales orders and delivery notes
-summary: Record what a customer ordered, print a delivery note for the goods, deliver in parts if you need to, and invoice what went out.
+summary: Record what a customer ordered, take a deposit on it, print a delivery note for the goods, deliver in parts if you need to, and invoice what went out.
 ---
 
 A sales order records what a customer has agreed to buy before you deliver it. It posts nothing. When the goods go out,
@@ -108,6 +108,31 @@ signed copy), click **Files**, then **Choose files**.
 A confirmed order can still be revised while nothing has been delivered or invoiced: click **Revise**. Saving keeps the
 earlier version with what changed, and the number stays.
 
+## Take a deposit on the order
+
+When the customer pays part of a confirmed order before it is delivered or invoiced, record the money on the order.
+
+1. Open the confirmed order and click **More**, then **Take a deposit**.
+2. The pop-up says what is **Still to be paid on this order**. Type the **Amount** received (no more than that), and
+   the day it was **Received on**.
+3. Choose where the money went in **Received into**: a bank, cash or mobile-money account. For a foreign-currency order
+   paid into a birr account, also type what the account received.
+4. Choose the **Payment method**, and type a **Reference** if you like (it starts as "Deposit on" and the order number).
+5. Click **Record the deposit**.
+
+The deposit is recorded as a payment received from the customer and held as the customer's credit. Under the order's
+**Total** you now see **Deposit received** and **Still to pay**; the printed order shows them too. The **Linked** tab
+lists each deposit with how much of it was used.
+
+When you approve an invoice made from the order, it uses the deposit at once: the invoice shows only the rest as due.
+A draft invoice made from the order says how much of the deposit it will use. If you invoice the order in parts, each
+invoice uses what is left of the deposit, oldest deposit first, until it is used up. A deposit taken after an invoice
+was approved is used by that invoice straight away.
+
+- To correct a deposit, open it from **Linked** and reverse it, then take it again. A deposit is never edited in place.
+- If the order is cancelled, the deposit stays as the customer's credit. Apply it to another invoice from the payment,
+  or refund it.
+
 ## Record a delivery note
 
 With delivery notes switched on (see above), record goods on a delivery note from the order when they leave.
@@ -146,7 +171,7 @@ left.
 ### Look at a delivery note
 
 Go to **Sales › Delivery notes** to see every note with its **Date**, **No.**, **Customer**, **Sales order**,
-**Waybill no.**, **Warehouse** and **Status** (**Delivered** or **Void**). Click a number to open it. The note shows the
+**Waybill no.**, **Warehouse**, **Received by** and **Status** (**Delivered**, **Awaiting proof** or **Void**). Click a number to open it. The note shows the
 order lines and quantities that left, where they went and, when you filled them in, the packages, weight, driver and
 vehicle, and the line **Out of stock at their cost, as cost of goods sold** with the amount. Click **See its journal entry** to see what it posted. Its history is in the **Activity** tab beside it.
 
@@ -166,6 +191,26 @@ across the page and the reason it was voided, so a copy kept on file is never ta
 ![The delivery note list with each note's customer, sales order, waybill number and warehouse](shot:sales-delivery-notes-list)
 
 ![A delivery note with the products and quantities that left and their cost](shot:sales-delivery-note-detail)
+
+### Record proof of delivery
+
+When the signed delivery note comes back, record who received the goods. Until you do, the note shows **Awaiting
+proof**; after, **Delivered**.
+
+1. Open the delivery note and click **Record the receipt**.
+2. Type the name in **Received by**, and the date and time in **Received on** (from the signed note; not before the
+   goods left, and not later than now).
+3. Add a **Note** if something was said on receipt, for example "Two bags torn".
+4. Click **Record the receipt**.
+5. To keep the signed copy, click **Files** beside the note, then **Choose files**, and choose a photo or scan of it
+   (PDF, PNG, JPEG or WebP, 10 MB at most).
+
+The note then shows **Received by** with the name, the date and time, and who recorded it. The printed note fills in
+the name and date in its **Received by** box. To correct it, click **More**, then **Correct the receipt**: the
+note's **Activity** keeps what it replaced. A void note takes no proof, and keeps the proof it had.
+
+On **Sales › Delivery notes**, the **Received by** column shows who received each note's goods, and the status says
+**Delivered** or **Awaiting proof**. On the sales order, **Linked** says the same beside each note.
 
 ### Void a delivery note
 
@@ -220,15 +265,18 @@ out. When nothing is left, the order becomes **Invoiced**. The invoice shows **M
 | Step | What it posts |
 | --- | --- |
 | Save or confirm a sales order | Nothing. |
+| Take a deposit on the order | Debit the bank, cash or mobile-money account; credit Accounts receivable (the customer's credit). |
 | Print a delivery note (from an invoice, a cash sale or a note) | Nothing. |
 | Record a delivery note | Debit Cost of goods sold, credit Inventory, at the goods' cost. |
 | Void a delivery note | The reverse: the goods come back into stock. |
-| Approve the invoice | Debit Accounts receivable; credit Sales (or the line's income account) and VAT payable. Goods already delivered on a note are not taken out of stock again. |
+| Approve the invoice | Debit Accounts receivable; credit Sales (or the line's income account) and VAT payable. Goods already delivered on a note are not taken out of stock again. The order's deposit then settles part of the invoice. |
 
 ## Who can do what
 
 - Creating, confirming, invoicing, closing and cancelling orders: Owner, Admin, Accountant, Bookkeeper and Sales.
-- Recording and voiding delivery notes: Owner, Admin, Accountant, Bookkeeper and Sales (the right to deliver goods).
+- Taking a deposit on an order: Owner, Admin, Accountant, Bookkeeper and Sales (the right to record money received).
+- Recording and voiding delivery notes, recording who received the goods and attaching the signed copy: Owner, Admin,
+  Accountant, Bookkeeper and Sales (the right to deliver goods). Anyone who can see invoices sees the proof and the files.
 - Printing a delivery note: anyone who can see invoices.
 - Switching delivery notes on or off: Owner and Admin.
 

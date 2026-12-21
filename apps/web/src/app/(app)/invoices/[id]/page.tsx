@@ -230,6 +230,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
                   <Link href={`/${invoice.source.type === "quote" ? "quotes" : "sales-orders"}/${encodeURIComponent(invoice.source.id)}`} className="num font-semibold hover:underline">{invoice.source.number}</Link>
                 </div>
               )}
+              {invoice.order_deposit && (
+                <div className="mt-1 text-[13px] font-semibold text-brand">
+                  {formatMoney(invoice.order_deposit.amount, invoice.currency)} deposit from sales order {invoice.order_deposit.order} is used when this is approved.
+                </div>
+              )}
               {creditNote && invoice.original && (
                 <div className="mt-1 text-[13px]">Original invoice <Link href={`/invoices/${encodeURIComponent(invoice.original.id)}`} className="num font-semibold hover:underline">{invoice.original.number}</Link></div>
               )}

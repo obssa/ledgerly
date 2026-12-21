@@ -41,7 +41,7 @@ export default async function DeliveryNotesPage({ searchParams }: PageProps<"/de
             <table className="tbl">
               <thead>
                 <tr><th scope="col">Date</th><th scope="col">No.</th><th scope="col">Customer</th><th scope="col">Sales order</th>
-                  <th scope="col">Waybill no.</th><th scope="col">Warehouse</th><th scope="col">Status</th></tr>
+                  <th scope="col">Waybill no.</th><th scope="col">Warehouse</th><th scope="col">Received by</th><th scope="col">Status</th></tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
@@ -52,7 +52,9 @@ export default async function DeliveryNotesPage({ searchParams }: PageProps<"/de
                     <td className="num"><Link href={`/sales-orders/${encodeURIComponent(r.sales_order_id)}`} className="hover:underline">{r.order_number ?? "—"}</Link></td>
                     <td className="num">{r.reference ?? "—"}</td>
                     <td>{r.warehouse}</td>
-                    <td>{r.status === "void" ? <Pill>Void</Pill> : <Pill tone="good">Delivered</Pill>}</td>
+                    <td>{r.received_by ?? <span className="text-muted">—</span>}</td>
+                    {/* 162: delivered once who received it is recorded; until then the signed note is awaited. */}
+                    <td>{r.status === "void" ? <Pill>Void</Pill> : r.received_by ? <Pill tone="good">Delivered</Pill> : <Pill tone="warn">Awaiting proof</Pill>}</td>
                   </tr>
                 ))}
               </tbody>

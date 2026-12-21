@@ -215,6 +215,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('purchase-orders/{purchaseOrder}/email', [PurchaseOrderController::class, 'email']);   // to the supplier, the PDF attached
                 Route::post('delivery-notes/{deliveryNote}/email', [DeliveryNoteController::class, 'email'])->whereUuid('deliveryNote');
                 Route::post('journal-entries/{entry}/attachments', [AttachmentController::class, 'storeJournal']);   // 086
+                Route::post('delivery-notes/{deliveryNote}/attachments', [AttachmentController::class, 'storeDelivery'])->whereUuid('deliveryNote');   // 162
                 // 127: a report and the reporter's answers carry files; not from the shared demo accounts.
                 Route::post('issue-reports', [IssueReportController::class, 'store']);
                 Route::post('issue-reports/{report}/answer', [IssueReportController::class, 'answer'])->whereUuid('report');
@@ -420,12 +421,16 @@ Route::prefix('v1')->group(function () {
             Route::post('quotes/{quote}/send', [QuoteController::class, 'send']);
             Route::post('sales-orders/{salesOrder}/close', [QuoteController::class, 'close']);
             Route::post('sales-orders/{salesOrder}/deliver', [DeliveryNoteController::class, 'deliver']);
+            Route::post('sales-orders/{salesOrder}/deposit', [QuoteController::class, 'deposit']);   // 161: money received before invoicing
             Route::get('delivery-notes', [DeliveryNoteController::class, 'index']);
             Route::get('delivery-notes/uninvoiced', [DeliveryNoteController::class, 'uninvoiced']);   // before {deliveryNote}
             Route::get('delivery-notes/{deliveryNote}', [DeliveryNoteController::class, 'show'])->whereUuid('deliveryNote');
             Route::get('delivery-notes/{deliveryNote}/history', [DeliveryNoteController::class, 'history'])->whereUuid('deliveryNote');
             Route::get('delivery-notes/{deliveryNote}/pdf', [DeliveryNoteController::class, 'pdf'])->whereUuid('deliveryNote');   // 153: on paper
             Route::post('delivery-notes/{deliveryNote}/void', [DeliveryNoteController::class, 'void'])->whereUuid('deliveryNote');
+            // 162: proof of delivery, and the files kept with the note (the signed copy).
+            Route::post('delivery-notes/{deliveryNote}/received', [DeliveryNoteController::class, 'received'])->whereUuid('deliveryNote');
+            Route::get('delivery-notes/{deliveryNote}/attachments', [AttachmentController::class, 'indexDelivery'])->whereUuid('deliveryNote');
             foreach (['invoices' => ['invoice', 'invoice'], 'bills' => ['bill', 'bill'], 'expenses' => ['expense', 'expense'], 'expense-claims' => ['expenseClaim', 'expense_claim'],
                 'quotes' => ['quote', 'quote'], 'sales-orders' => ['salesOrder', 'sales_order'], 'purchase-orders' => ['purchaseOrder', 'purchase_order'],
                 'sales-receipts' => ['salesReceipt', 'sales_receipt']] as $path => [$param, $kind]) {

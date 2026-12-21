@@ -148,6 +148,12 @@ final class DeliveryNotePdf
                 ($note['driver'] ?? null) ? ['Driver', (string) $note['driver']] : null,
                 ($note['vehicle'] ?? null) ? ['Vehicle', (string) $note['vehicle']] : null,
             ])),
+            // 162: who received the goods and when, as recorded: printed in the Received by box.
+            'received' => ($note['received_by'] ?? null) ? [
+                'name' => (string) $note['received_by'],
+                'at' => \Carbon\CarbonImmutable::parse((string) $note['received_at'])->setTimezone($company->timezone ?: 'UTC'),
+                'note' => $note['received_note'] ?? null,
+            ] : null,
             'ordered' => true,
             'lines' => array_map(function (array $l) use ($lines, $codes, $upTo, $void) {
                 $ordered = (string) ($lines[$l['order_line_id']]->quantity ?? $l['quantity']);
@@ -207,8 +213,14 @@ final class DeliveryNotePdf
         $foot = '<tr class="total"><td colspan="' . $before . '">Total quantity</td><td class="n">' . $qty($total) . '</td><td colspan="' . ($ordered ? 2 : 1) . '"></td></tr>';
 
         $blank = '<td class="blank"></td>';
-        $signature = fn (string $who, string $extra) => '<td class="sig"><strong>' . $who . '</strong>' . $extra
-            . '<table class="fill"><tr><td class="lbl">Name</td>' . $blank . '</tr><tr><td class="lbl">Signature</td>' . $blank . '</tr><tr><td class="lbl">Date</td>' . $blank . '</tr></table></td>';
+        $signature = fn (string $who, string $extra, ?string $name = null, ?string $date = null) => '<td class="sig"><strong>' . $who . '</strong>' . $extra
+            . '<table class="fill"><tr><td class="lbl">Name</td>' . ($name !== null ? '<td class="blank">' . $e($name) . '</td>' : $blank) . '</tr><tr><td class="lbl">Signature</td>' . $blank . '</tr>'
+            . '<tr><td class="lbl">Date</td>' . ($date !== null ? '<td class="blank">' . $e($date) . '</td>' : $blank) . '</tr></table></td>';
+        // 162: a note whose receipt is recorded prints who received it and when; the signature stays the customer's own.
+        $got = $page['received'] ?? null;
+        $receivedBy = $got === null ? $signature('Received by', '<div>Received in good condition.</div>')
+            : $signature('Received by', '<div>Received in good condition.</div>' . ($got['note'] ? '<div class="muted">' . $e((string) $got['note']) . '</div>' : ''),
+                (string) $got['name'], DateFormat::format($got['at']->format('Y-m-d'), $company) . ' ' . $got['at']->format('H:i'));
 
         return '<!doctype html><html><head><meta charset="utf-8"><style>' . DocumentPdf::styles(DocumentPdf::accent($company))
             . '.sig{border:none;vertical-align:top;width:50%;padding-right:18pt}.fill{margin-top:4pt}.fill td{border:none;padding:10pt 3pt 2pt}'
@@ -228,7 +240,7 @@ final class DeliveryNotePdf
             . '<table><thead>' . $head . '</thead><tbody>' . $rows . $foot . '</tbody></table>'
             . ($page['services_only'] ? '<p class="muted">Only services are on it, so they are listed.</p>' : '')
             . '<p style="margin-bottom:0"><strong>Notes</strong></p><div class="notes">' . ($page['notes'] ? nl2br($e((string) $page['notes'])) : '') . '</div>'
-            . '<table style="margin-top:18pt"><tr>' . $signature('Delivered by', '') . $signature('Received by', '<div>Received in good condition.</div>') . '</tr></table>'
+            . '<table style="margin-top:18pt"><tr>' . $signature('Delivered by', '') . $receivedBy . '</tr></table>'
             . ($template['footer'] ? '<p class="footer">' . $e($template['footer']) . '</p>' : '')
             . '</body></html>';
     }
