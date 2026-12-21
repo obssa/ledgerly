@@ -48,6 +48,8 @@ final class InvoiceController extends Controller
             'salesperson' => $invoice->salesperson_id ? DB::table('users')->where('id', $invoice->salesperson_id)->first(['id', 'name']) : null,
             // The quote or sales order it was made from (056), through the company-scoped model.
             'source' => $invoice->source_document_id ? Document::query()->find($invoice->source_document_id, ['id', 'type', 'number'])?->only(['id', 'type', 'number']) : null,
+            // 161: a draft made from a sales order: what of the order's deposits it will use when approved.
+            'order_deposit' => app(\App\Domain\Sales\OrderDeposits::class)->waitingFor($invoice),
             'warnings' => $invoice->type !== 'invoice' || in_array($invoice->status, ['void', 'paid'], true) ? [] : [
                 ...$this->credit->warnings($this->current->get(), $invoice),
                 // Not yet posted and wanting more than its warehouse holds: said before its approval is refused.

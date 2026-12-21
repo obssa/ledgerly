@@ -420,6 +420,7 @@ Route::prefix('v1')->group(function () {
             Route::post('quotes/{quote}/send', [QuoteController::class, 'send']);
             Route::post('sales-orders/{salesOrder}/close', [QuoteController::class, 'close']);
             Route::post('sales-orders/{salesOrder}/deliver', [DeliveryNoteController::class, 'deliver']);
+            Route::post('sales-orders/{salesOrder}/deposit', [QuoteController::class, 'deposit']);   // 161: money received before invoicing
             Route::get('delivery-notes', [DeliveryNoteController::class, 'index']);
             Route::get('delivery-notes/uninvoiced', [DeliveryNoteController::class, 'uninvoiced']);   // before {deliveryNote}
             Route::get('delivery-notes/{deliveryNote}', [DeliveryNoteController::class, 'show'])->whereUuid('deliveryNote');

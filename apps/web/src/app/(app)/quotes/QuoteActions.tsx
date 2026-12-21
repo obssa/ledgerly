@@ -7,7 +7,11 @@ import { useActionState, useState, type ReactNode } from "react";
 import type { QuoteDetail } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { invoiceRecipients } from "@/lib/invoice";
-import { convertQuote, deliverGoods, emailQuote } from "./actions";
+import { convertQuote, deliverGoods, emailQuote, takeOrderDeposit } from "./actions";
+import { treeLabel } from "@/lib/accountTree";
+import { formatMoney } from "@/lib/format";
+import { AccountBalanceHint } from "@/components/AccountBalanceHint";
+import { AccountOptions } from "@/components/AccountOptions";
 import { GoodsWarehouse } from "@/components/GoodsWarehouse";
 import { stockNeeds } from "@/lib/onHand";
 import { pickWarehouse, type WarehouseChoice } from "@/lib/warehouses";
@@ -152,6 +156,79 @@ export function QuoteConvert({ doc }: { doc: QuoteDetail }) {
       <div className="flex flex-wrap gap-2">
         <button type="submit" name="to" value="invoice" className="btn btn-primary" disabled={pending}>{pending ? "Making…" : quote ? "Make an invoice" : "Make the invoice"}</button>
         {quote && <button type="submit" name="to" value="sales_order" className="btn" disabled={pending}>Make a sales order</button>}
+        <CloseDialog disabled={pending} />
+      </div>
+    </ActionForm>
+  );
+}
+
+const METHODS: Record<string, string> = {
+  bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
+};
+
+/** A bank, cash or wallet account the deposit can go into (getMoneyAccounts); its balance only when the member may see it. */
+export type DepositAccount = { id: string; code: string; name: string; currency?: string; base?: string; parent_id?: string | null; balance?: string };
+
+/**
+ * 161: money the customer pays on a confirmed order before it is invoiced. It is recorded as a payment received, held as
+ * the customer's credit, and each invoice made from the order uses it when approved. At most what is still to be paid.
+ */
+export function QuoteDeposit({ doc, accounts }: { doc: QuoteDetail; accounts: DepositAccount[] }) {
+  const [state, action, pending] = useActionState(takeOrderDeposit, undefined);
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const account = accounts.find((a) => a.id === accountId) ?? accounts[0];
+  const cross = Boolean(account?.currency && account.currency !== doc.currency);
+  const left = doc.deposits?.still_to_pay ?? doc.total;
+  if (accounts.length === 0) {
+    return <p className="text-sm text-muted">Add a bank, cash or mobile-money account in {doc.currency} first (Banking), then take the deposit here.</p>;
+  }
+  return (
+    <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
+      <ActionMessages state={state} />
+      <Ids doc={doc} />
+      <p className="text-sm text-muted">
+        Still to be paid on this order: <span className="num font-semibold text-ink">{formatMoney(left, doc.currency)}</span>. The deposit is held as
+        the customer&apos;s credit; each invoice made from the order uses it when it is approved.
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="field-label" htmlFor="deposit-amount">Amount ({doc.currency})</label>
+          <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="deposit-amount" name="amount" inputMode="decimal" defaultValue={left}
+            pattern="[\d,]+(\.\d{1,2})?" required />
+        </div>
+        <div>
+          <label className="field-label" htmlFor="deposit-date">Received on</label>
+          <DateInput className="field num" id="deposit-date" name="payment_date" defaultValue={todayIn()} max={todayIn()} required />
+        </div>
+      </div>
+      <div>
+        <label className="field-label" htmlFor="deposit-account">Received into</label>
+        <select className="field" id="deposit-account" name="account_id" value={account?.id ?? ""} required onChange={(e) => setAccountId(e.target.value)}>
+          <AccountOptions accounts={accounts} label={(a) => `${treeLabel(a)}${a.currency && a.currency !== doc.currency ? ` (${a.currency})` : ""}`} />
+        </select>
+        <AccountBalanceHint accounts={accounts} selectId="deposit-account" amountName="amount" currency={doc.currency} direction="in" />
+      </div>
+      {cross && (
+        <div>
+          <label className="field-label" htmlFor="deposit-account-amount">Amount received in {account?.currency}</label>
+          <input className={`field num ${state?.fields?.account_amount ? "!border-bad" : ""}`} id="deposit-account-amount" name="account_amount" inputMode="decimal" required />
+          <p className="mt-1.5 text-[13px] text-muted">What {account?.name} received for the {doc.currency} deposit.</p>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="field-label" htmlFor="deposit-method">Payment method</label>
+          <select className="field" id="deposit-method" name="method" defaultValue="bank_transfer" required>
+            {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="field-label" htmlFor="deposit-reference">Reference</label>
+          <input className="field" id="deposit-reference" name="reference" maxLength={100} placeholder={`Deposit on ${doc.number ?? "the order"}`} />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the deposit"}</button>
         <CloseDialog disabled={pending} />
       </div>
     </ActionForm>
