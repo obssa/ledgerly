@@ -174,7 +174,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
               <AccountOptions accounts={banks} label={(b) => `${treeLabel(b)} (${MONEY_KIND[b.kind]})`} />
             </select>
             <p id="bank_balance" className="mt-1.5 text-[13px] text-muted">
-              {fields.bank_account_id ? <span className="text-bad">{fields.bank_account_id[0]}</span> : bank ? <>Balance <span className="num">{formatAmount(bank.balance)}</span> {base}</> : "Where the money is banked."}
+              {fields.bank_account_id ? <span className="text-bad">{fields.bank_account_id[0]}</span> : bank?.balance !== undefined ? <>Balance <span className="num">{formatAmount(bank.balance)}</span> {base}</> : "Where the money is banked."}
             </p>
           </div>
           <div>

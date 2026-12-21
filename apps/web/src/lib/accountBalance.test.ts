@@ -28,3 +28,12 @@ describe("balanceHint", () => {
     expect(balanceHint({}, "100", "out")).toBeNull();
   });
 });
+
+describe("withoutBalances", () => {
+  it("drops the balance and the home-currency balance and keeps the rest", async () => {
+    const { withoutBalances } = await import("./accountBalance");
+    const list = [{ id: "a", name: "CBE", currency: "ETB", balance: "790490.00", balance_base: "790490.00" }];
+    expect(withoutBalances(list)).toEqual([{ id: "a", name: "CBE", currency: "ETB" }]);
+    expect(list[0].balance).toBe("790490.00");   // the list it was given is left as it was
+  });
+});

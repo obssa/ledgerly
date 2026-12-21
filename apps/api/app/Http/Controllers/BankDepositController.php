@@ -87,14 +87,16 @@ final class BankDepositController extends Controller
             ->where(fn ($w) => $w->whereNull('system_key')->orWhereNotIn('system_key', ['accounts_receivable', 'accounts_payable', 'inventory', 'grni', 'retained_earnings']))
             ->where(fn ($w) => $w->whereNull('currency')->orWhere('currency', $base))
             ->orderBy('code')->get(['id', 'code', 'name', 'type', 'subtype', 'system_key', 'parent_id']);
+        // A bank account's balance only for whoever may see balances (BalanceAccess, 160).
+        $balancesShown = \App\Domain\Ledger\BalanceAccess::allows($this->current);
         $next = DB::table('company_sequences')->where(['company_id' => $company->getKey(), 'key' => 'bank_deposit'])->value('next_value');
 
         return response()->json([
             'base_currency' => $base,
             'next_number' => $editing?->number ?? (int) ($next ?? 1),
             'bank_accounts' => $banks->map(fn (Account $a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'kind' => $a->subtype,
-                'parent_id' => $a->parent_id, 'balance' => $balances[$a->getKey()] ?? '0.00']),
-            'undeposited_balance' => $balances[$undeposited->getKey()] ?? '0.00',
+                'parent_id' => $a->parent_id, ...($balancesShown ? ['balance' => $balances[$a->getKey()] ?? '0.00'] : [])]),
+            ...($balancesShown ? ['undeposited_balance' => $balances[$undeposited->getKey()] ?? '0.00'] : []),
             'waiting' => $this->deposits->waiting($editing?->getKey())->values(),
             'accounts' => $accounts->map(fn (Account $a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'type' => $a->type,
                 'subtype' => $a->subtype, 'system_key' => $a->system_key, 'parent_id' => $a->parent_id]),

@@ -1,14 +1,16 @@
 import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
-import { getBankAccounts, getCurrencies } from "@/lib/data";
+import { getBankAccounts, getCompanyDay, getCurrencies } from "@/lib/data";
+import { withoutBalances } from "@/lib/accountBalance";
 import { TransferMoney } from "../../BankingForms";
 
 export const metadata = { title: "New transfer" };
 
 /** A new transfer between two of the company's bank, wallet or cash accounts; once posted, its own page opens. */
 export default async function NewTransferPage() {
-  const [{ data, can, demo }, currencies] = await Promise.all([getBankAccounts(), getCurrencies()]);
-  const money = data.filter((a) => a.kind !== "undeposited_funds" && a.is_active);
+  const [{ data, can, demo }, currencies, day] = await Promise.all([getBankAccounts(), getCurrencies(), getCompanyDay()]);
+  const active = data.filter((a) => a.kind !== "undeposited_funds" && a.is_active);
+  const money = day.canSeeBalances ? active : withoutBalances(active);   // 160: balances only for whoever may see them
 
   return (
     <>

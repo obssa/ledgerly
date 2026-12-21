@@ -71,6 +71,8 @@ export interface CompanySettings {
   issue_reports?: boolean;
   /** 153: sales orders delivered in parts on delivery notes that take the goods out of stock; off unless switched on. */
   delivery_notes?: boolean;
+  /** 160: the roles that see an account's balance when choosing it (owners and admins always do). */
+  balance_roles?: string[];
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
   authenticator?: AuthenticatorPolicy;
   /** 110: the default Amounts are of new documents. */
@@ -88,7 +90,7 @@ export interface CompanySettings {
     terms_purchase_order?: string | null };
   /** 104: real books its owners may empty and fill with the sample (can.test_books). */
   test_company?: boolean;
-  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean };
+  can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean; see_balances?: boolean };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean };
 }
 
@@ -484,8 +486,9 @@ export interface BankDepositDetail {
 export interface BankDepositOptions {
   base_currency: string;
   next_number: number;
-  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance: string }[];
-  undeposited_balance: string;
+  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance?: string }[];
+  /** Only for whoever may see balances (160). */
+  undeposited_balance?: string;
   waiting: WaitingPayment[];
   accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null }[];
   /** The main accounts above those of accounts that a deposit may not use (archived, kept by documents): headings. */
@@ -2148,6 +2151,10 @@ export interface Member {
   can_correct?: boolean;
   /** Signs in with an authenticator app. */
   authenticator?: boolean;
+  /** 160: ticked by name to see an account's balance when choosing it. */
+  sees_balances?: boolean;
+  /** Why they see balances or not: always (owner, admin), their role is ticked, ticked by name, or not at all. */
+  balances?: "always" | "role" | "person" | "none";
 }
 
 export type AuthenticatorPolicy = "owners_admins" | "everyone" | "optional";
@@ -2813,7 +2820,10 @@ export const ledgerly = {
     api<Item>(`items/${encodeURIComponent(id)}/units/${encodeURIComponent(unitId)}/archive`, { ...ctx, method: "POST", body: {} }),
   warehouses: (ctx: RequestOptions) => api<{ data: Warehouse[] }>("warehouses", ctx),
   people: (ctx: RequestOptions) => api<{ data: { id: string; name: string }[] }>("people", ctx),
-  members: (ctx: RequestOptions) => api<{ data: Member[]; roles: string[]; grantable: Grantable[] }>("members", ctx),
+  members: (ctx: RequestOptions) => api<{ data: Member[]; roles: string[]; grantable: Grantable[]; balance_roles?: { choices: string[]; chosen: string[] } }>("members", ctx),
+  /** 160: tick or untick one person to see an account's balance when choosing it. */
+  setMemberBalances: (id: string, sees: boolean, ctx: RequestOptions) =>
+    api<Member>(`members/${encodeURIComponent(id)}/balances`, { ...ctx, method: "PUT", body: { sees_balances: sees } }),
   inviteMember: (body: { email: string; name?: string; role: string; permissions?: string[] }, ctx: RequestOptions) =>
     api<Member>("members/invitations", { ...ctx, method: "POST", body }),
   changeMember: (id: string, action: "role" | "resend" | "deactivate" | "reactivate", role: string | undefined, ctx: RequestOptions, permissions?: string[]) =>

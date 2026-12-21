@@ -41,6 +41,19 @@ export async function inviteMember(_: FormState | undefined, form: FormData): Pr
   }
 }
 
+/** 160: tick or untick one person to see an account's balance when choosing it. */
+export async function setMemberBalances(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const ctx = await context();
+  const sees = text(form, "sees_balances") === "1";
+  try {
+    const m = await ledgerly.setMemberBalances(text(form, "id") ?? "", sees, ctx);
+    refresh();
+    return { notice: sees ? `${m.user.name} now sees balances.` : `${m.user.name} no longer sees balances.` };
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
 export async function changeMember(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   const action = text(form, "action");

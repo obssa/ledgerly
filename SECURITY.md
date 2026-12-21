@@ -49,6 +49,7 @@ exists but has not been executed anywhere (Laravel could not be installed in the
 | Only an owner can grant, change or remove the owner role | Tested: T27 |
 | A company always keeps one active owner | Tested: T28 |
 | An invited user can accept the invitation and change nothing else | Tested: T29 |
+| An account's balance is shown on forms only to owners, admins and whoever an owner or admin ticks by name (`memberships.sees_balances`) or by role (`settings.balance_roles`); nobody ticks themselves, not even while accepting an invitation; for anyone else the balances are left out of the API's answer, and the web leaves them out of the page (`BalanceAccess`, 160) | Tested: T202, `AccountBalancesTest` |
 | Reopening a closed period and changing company settings need an owner or admin | Tested: T30 |
 | Adding a company to an organisation needs its creator, owner or admin | Tested: T31 |
 | The application cannot change its own subscription status or plan | Tested: T22 |

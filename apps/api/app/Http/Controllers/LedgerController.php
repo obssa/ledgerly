@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Ledger\AccountBalances;
+use App\Domain\Ledger\BalanceAccess;
 use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
@@ -27,8 +28,8 @@ final class LedgerController extends Controller
 
     /**
      * The chart of accounts: every role reads it, because every document form names accounts. A member who may see
-     * the books or the bank (accounting.view, banking.view) also gets each account's balance, so a picker can say what
-     * is in "Paid from" (step 9): `balance` in the account's own currency with the natural sign (an asset's or cost's
+     * balances (owners and admins, and whoever an owner or admin ticked by name or role: BalanceAccess, 160) also gets
+     * each account's balance, so a picker can say what is in "Paid from" (step 9): `balance` in the account's own currency with the natural sign (an asset's or cost's
      * debit balance, a liability's, equity's or income's credit balance, positive), `balance_currency`, and
      * `balance_base` (debits less credits in the company's currency). Other roles get the list without them.
      */
@@ -37,8 +38,7 @@ final class LedgerController extends Controller
         $this->authorizeCompany('company.view');
 
         $accounts = Account::query()->orderBy('code')->get();
-        $member = $this->current->membership();
-        if (! $member?->can('accounting.view') && ! $member?->can('banking.view')) {
+        if (! BalanceAccess::allows($this->current)) {
             return response()->json(['data' => $accounts]);
         }
         $base = (string) $this->current->get()->base_currency;

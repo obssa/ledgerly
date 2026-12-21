@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ledger\BalanceAccess;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Models\User;
 use App\Notifications\InvitationToJoin;
@@ -37,7 +38,8 @@ final class TeamController extends Controller
         $this->authorizeCompany('users.manage');
         $rows = DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.company_id', $this->current->id())
             ->orderByRaw("CASE m.status WHEN 'active' THEN 0 WHEN 'invited' THEN 1 ELSE 2 END")->orderBy('u.name')->limit(500)
-            ->get(['m.id', 'm.role', 'm.permissions', 'm.status', 'm.invited_at', 'm.created_at', 'u.id as user_id', 'u.name', 'u.email', 'u.mfa_confirmed_at']);
+            ->get(['m.id', 'm.role', 'm.permissions', 'm.status', 'm.invited_at', 'm.created_at', 'm.sees_balances', 'u.id as user_id', 'u.name', 'u.email', 'u.mfa_confirmed_at']);
+        $balanceRoles = BalanceAccess::roles($this->current->get());
 
         return response()->json([
             'data' => $rows->map(fn ($r) => ['id' => $r->id, 'user' => ['id' => $r->user_id, 'name' => $r->name, 'email' => $r->email], 'role' => $r->role,
@@ -46,8 +48,11 @@ final class TeamController extends Controller
                 // Whether they sign in with an authenticator app (yes or no only; nothing about it is shown).
                 'authenticator' => $r->mfa_confirmed_at !== null,
                 // Whether this person may correct posted invoices and bills (transactions.edit), from their role.
-                'can_correct' => (new \App\Domain\Tenancy\Models\Membership(['role' => $r->role, 'permissions' => self::permissionsOf($r)]))->can('transactions.edit')]),
+                'can_correct' => (new \App\Domain\Tenancy\Models\Membership(['role' => $r->role, 'permissions' => self::permissionsOf($r)]))->can('transactions.edit'),
+                ...self::balanceAccess($r, $balanceRoles)]),
             'roles' => $this->rolesICanGive(),
+            // 160: the roles that may be ticked to see balances, and those ticked now (owners and admins always see them).
+            'balance_roles' => ['choices' => BalanceAccess::ROLES, 'chosen' => $balanceRoles],
             'grantable' => collect(config('permissions.grantable'))->map(fn ($label, $permission) => ['permission' => $permission, 'label' => $label])->values(),
         ]);
     }
@@ -130,6 +135,25 @@ final class TeamController extends Controller
         $permissions = self::grants($data);
         if ($data['role'] !== $m->role || $permissions !== self::permissionsOf($m)) {
             $this->change($m, ['role' => $data['role'], 'permissions' => $permissions], 'member_role_changed', $request);
+        }
+
+        return response()->json($this->member($m->id));
+    }
+
+    /**
+     * Whether this person sees an account's balance when choosing it (160), ticked by an owner or admin. Owners and
+     * admins always do; ticking them changes nothing, so it is refused.
+     */
+    public function balances(Request $request, string $membership): JsonResponse
+    {
+        $this->authorizeCompany('users.manage');
+        $m = $this->find($membership);
+        $data = $request->validate(['sees_balances' => ['required', 'boolean']]);
+        if (in_array($m->role, BalanceAccess::ALWAYS, true)) {
+            throw ValidationException::withMessages(['sees_balances' => ['Owners and admins always see balances.']]);
+        }
+        if ((bool) $data['sees_balances'] !== (bool) $m->sees_balances) {
+            $this->change($m, ['sees_balances' => (bool) $data['sees_balances']], 'member_balance_access_changed', $request);
         }
 
         return response()->json($this->member($m->id));
@@ -248,10 +272,28 @@ final class TeamController extends Controller
     private function member(string $id): array
     {
         $r = DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.id', $id)
-            ->first(['m.id', 'm.role', 'm.permissions', 'm.status', 'm.invited_at', 'm.created_at', 'u.id as user_id', 'u.name', 'u.email']);
+            ->first(['m.id', 'm.role', 'm.permissions', 'm.status', 'm.invited_at', 'm.created_at', 'm.sees_balances', 'u.id as user_id', 'u.name', 'u.email']);
 
         return ['id' => $r->id, 'user' => ['id' => $r->user_id, 'name' => $r->name, 'email' => $r->email], 'role' => $r->role,
-            'permissions' => self::permissionsOf($r), 'status' => $r->status, 'invited_at' => $r->invited_at, 'joined_at' => $r->created_at];
+            'permissions' => self::permissionsOf($r), 'status' => $r->status, 'invited_at' => $r->invited_at, 'joined_at' => $r->created_at,
+            ...self::balanceAccess($r, BalanceAccess::roles($this->current->get()))];
+    }
+
+    /**
+     * @param list<string> $balanceRoles
+     * @return array{sees_balances: bool, balances: string} ticked by name, and why they see balances or not:
+     *         always (owner, admin), role (their role is ticked), person (ticked by name), none
+     */
+    private static function balanceAccess(object $r, array $balanceRoles): array
+    {
+        $ticked = (bool) $r->sees_balances;
+
+        return ['sees_balances' => $ticked, 'balances' => match (true) {
+            in_array($r->role, BalanceAccess::ALWAYS, true) => 'always',
+            in_array($r->role, $balanceRoles, true) => 'role',
+            $ticked => 'person',
+            default => 'none',
+        }];
     }
 
     /** @return array<string, list<mixed>> a custom role names at least one permission it may be given, one by one */
