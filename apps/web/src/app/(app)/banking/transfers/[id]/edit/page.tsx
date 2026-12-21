@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "@/components/Link";
 import { Card, PageTitle } from "@/components/ui";
-import { getBankAccounts, getCurrencies, getTransfer } from "@/lib/data";
+import { getBankAccounts, getCompanyDay, getCurrencies, getTransfer } from "@/lib/data";
+import { withoutBalances } from "@/lib/accountBalance";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { TransferMoney } from "../../../BankingForms";
 
@@ -16,11 +17,12 @@ export default async function EditTransferPage({ params, searchParams }: PagePro
   const { id } = await params;
   const { ack } = await searchParams;
   const acknowledged = parseAcknowledged(typeof ack === "string" ? ack : undefined);   // confirmed in the pop-up on the page before; only the fixed kinds
-  const [transfer, { data }, currencies] = await Promise.all([getTransfer(id), getBankAccounts(), getCurrencies()]);
+  const [transfer, { data }, currencies, day] = await Promise.all([getTransfer(id), getBankAccounts(), getCurrencies(), getCompanyDay()]);
   if (!transfer) notFound();
   if (!transfer.can.correct) redirect(`/banking/transfers/${encodeURIComponent(id)}`);
   // The accounts a transfer may use today, and the two it uses now, so the form opens as the transfer stands.
-  const money = data.filter((a) => a.kind !== "undeposited_funds" && (a.is_active || a.id === transfer.from_account.id || a.id === transfer.to_account.id));
+  const usable = data.filter((a) => a.kind !== "undeposited_funds" && (a.is_active || a.id === transfer.from_account.id || a.id === transfer.to_account.id));
+  const money = day.canSeeBalances ? usable : withoutBalances(usable);   // 160: balances only for whoever may see them
 
   return (
     <>

@@ -143,6 +143,9 @@ final class CompanySettingsController extends Controller
             'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
             // 153: sales orders delivered in parts on delivery notes that take the goods out of stock (071); off by default.
             'delivery_notes' => ['sometimes', 'boolean'],
+            // 160: the roles that see an account's balance when choosing it (owners and admins always do).
+            'balance_roles' => ['sometimes', 'array', 'max:' . count(\App\Domain\Ledger\BalanceAccess::ROLES)],
+            'balance_roles.*' => ['string', 'distinct', Rule::in(\App\Domain\Ledger\BalanceAccess::ROLES)],
             // Who must use an authenticator app to work here (SECURITY.md S2): owners and admins, everyone, or nobody.
             'authenticator' => ['sometimes', 'required', Rule::in(\App\Domain\Identity\AuthenticatorPolicy::POLICIES)],
             // How dates are written everywhere (Date format); day first unless chosen otherwise.
@@ -248,6 +251,11 @@ final class CompanySettingsController extends Controller
         if (array_key_exists('delivery_notes', $data)) {
             $company->settings = [...($company->settings ?? []), 'delivery_notes' => (bool) $data['delivery_notes']];
             unset($data['delivery_notes']);
+        }
+        if (array_key_exists('balance_roles', $data)) {
+            // Kept in the order of BalanceAccess::ROLES, so the same choice is never recorded as a change.
+            $company->settings = [...($company->settings ?? []), 'balance_roles' => array_values(array_intersect(\App\Domain\Ledger\BalanceAccess::ROLES, (array) $data['balance_roles']))];
+            unset($data['balance_roles']);
         }
         if (array_key_exists('claims', $data)) {   // 163
             $company->settings = [...($company->settings ?? []), 'claims' => \App\Domain\Purchases\ClaimRates::merge($company, (array) $data['claims'])];
@@ -369,6 +377,8 @@ final class CompanySettingsController extends Controller
                 'adjust_stock' => (bool) $membership?->can('inventory.adjust'),
                 // Start fresh / Fill with sample data: an active owner of a test company (DemoBooksController).
                 'test_books' => $testCompany && $membership?->role === 'owner' && $membership->status === 'active',
+                // 160: an account's balance is shown when choosing it (forms that read GET /accounts get it anyway).
+                'see_balances' => $membership !== null && \App\Domain\Ledger\BalanceAccess::for($membership, $company),
             ],
             'options' => [
                 'tax_id_label' => $pack->taxIdLabel,
@@ -406,6 +416,7 @@ final class CompanySettingsController extends Controller
         $fields['tax_reminders'] = (bool) ($company->settings['tax_reminders'] ?? true);
         $fields['issue_reports'] = (bool) ($company->settings['issue_reports'] ?? true);
         $fields['delivery_notes'] = \App\Domain\Sales\DeliveryNoteSetting::on($company);   // 153
+        $fields['balance_roles'] = \App\Domain\Ledger\BalanceAccess::roles($company);   // 160
         $fields['authenticator'] = \App\Domain\Identity\AuthenticatorPolicy::forCompany($company);
         $fields['date_format'] = \App\Support\DateFormat::of($company);
         $fields['amounts_are'] = (string) ($company->settings['amounts_are'] ?? 'exclusive');

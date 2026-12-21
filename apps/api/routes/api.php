@@ -193,6 +193,7 @@ Route::prefix('v1')->group(function () {
             Route::middleware('not.demo')->group(function () {
                 Route::post('members/invitations', [TeamController::class, 'invite']);
                 Route::put('members/{membership}', [TeamController::class, 'update']);
+                Route::put('members/{membership}/balances', [TeamController::class, 'balances']);   // 160
                 Route::post('members/{membership}/resend', [TeamController::class, 'resend']);
                 Route::post('members/{membership}/deactivate', [TeamController::class, 'deactivate']);
                 Route::post('members/{membership}/reactivate', [TeamController::class, 'reactivate']);

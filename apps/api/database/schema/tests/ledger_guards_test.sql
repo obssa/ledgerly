@@ -11295,6 +11295,59 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T202: who sees balances (160). Only an owner or admin ticks it for someone; nobody ticks it for themselves, not even
+-- while accepting their own invitation; another company cannot touch it. One transaction, rolled back. Company C.
+BEGIN;
+RESET ROLE;
+INSERT INTO users (id, name, email, password) VALUES ('00000000-0000-0000-0000-000000202c01', 'T202 Invited', 't202@access.test', 'hash-t202');
+INSERT INTO memberships (company_id, user_id, role, status) VALUES
+  ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-000000202c01', 'bookkeeper', 'invited');
+SET ROLE ledgerly_web;
+-- a: accepting an invitation and ticking it at the same time is refused; accepting alone goes through.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-000000202c01', true),
+       set_config('app.company_id', '', true) \gset ignore_
+DO $$ BEGIN
+  BEGIN
+    UPDATE memberships SET status = 'active', sees_balances = true WHERE user_id = app_user_id();
+    RAISE EXCEPTION 'FAIL T202a: someone accepting their invitation ticked balances for themselves';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  UPDATE memberships SET status = 'active' WHERE user_id = app_user_id();
+  IF (SELECT status FROM memberships WHERE user_id = app_user_id()) <> 'active' THEN
+    RAISE EXCEPTION 'FAIL T202a: the invitation could not be accepted';
+  END IF;
+END $$;
+-- b: a member cannot tick it for themselves.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000c3', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000c', true) \gset ignore_
+DO $$ BEGIN
+  BEGIN
+    UPDATE memberships SET sees_balances = true WHERE user_id = app_user_id() AND company_id = app_company_id();
+    RAISE EXCEPTION 'FAIL T202b: a member ticked balances for themselves';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+-- c: an admin ticks it for them.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000c2', true) \gset ignore_
+DO $$ BEGIN
+  UPDATE memberships SET sees_balances = true WHERE user_id = '00000000-0000-0000-0000-0000000000c3' AND company_id = app_company_id();
+  IF NOT (SELECT sees_balances FROM memberships WHERE user_id = '00000000-0000-0000-0000-0000000000c3' AND company_id = app_company_id()) THEN
+    RAISE EXCEPTION 'FAIL T202c: an admin could not tick balances for a member';
+  END IF;
+END $$;
+-- d: another company's owner cannot see or untick it.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$ BEGIN
+  UPDATE memberships SET sees_balances = false WHERE user_id = '00000000-0000-0000-0000-0000000000c3';
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT (SELECT sees_balances FROM memberships WHERE user_id = '00000000-0000-0000-0000-0000000000c3' AND company_id = '00000000-0000-0000-0000-00000000000c') THEN
+    RAISE EXCEPTION 'FAIL T202d: another company changed who sees balances';
+  END IF;
+  RAISE NOTICE 'PASS T202 only an owner or admin ticks who sees balances, and only in their own company';
+END $$;
+ROLLBACK;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

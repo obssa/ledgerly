@@ -19,7 +19,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
-import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, CLAIMS_SHOWN } from "@/lib/settings";
+import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
@@ -485,6 +485,31 @@ export function AuthenticatorPolicyForm({ settings, without }: { settings: Setti
           </p>
         )}
       </div>
+    </SettingsForm>
+  );
+}
+
+/**
+ * 160: the roles that see an account's balance when choosing it on a form. Owners and admins always do; anyone else
+ * only when their role is ticked here, or they are ticked by name in the list of people.
+ */
+export function BalanceRolesForm({ settings, choices }: { settings: Settings; choices: string[] }) {
+  const save = useSettingsSave(settings);
+  const chosen = settings.balance_roles ?? [];
+  return (
+    <SettingsForm id="settings-balance-roles" settings={settings} save={save} submit="Save who sees balances">
+      <input type="hidden" name={BALANCE_ROLES_SHOWN} value="1" />
+      <fieldset disabled={!save.editable}>
+        <legend className="field-label">Roles that also see them</legend>
+        <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2">
+          {choices.map((r) => (
+            <label key={r} className="flex items-center gap-2 text-[14px] capitalize" htmlFor={`balance-role-${r}`}>
+              <input type="checkbox" id={`balance-role-${r}`} name="balance_roles" value={r} defaultChecked={chosen.includes(r)} className="size-4" />
+              {r}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </SettingsForm>
   );
 }

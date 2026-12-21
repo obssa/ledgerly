@@ -43,6 +43,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',
+        'PUT api/v1/members/{membership}/balances' => 'users.manage',
         'POST api/v1/members/{membership}/resend' => 'users.manage',
         'POST api/v1/members/{membership}/deactivate' => 'users.manage',
         'POST api/v1/members/{membership}/reactivate' => 'users.manage',
