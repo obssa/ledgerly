@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Ledger\Currency;
+use App\Domain\Purchases\ClaimRates;
 use App\Domain\Purchases\ExpenseClaims;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
@@ -50,6 +51,10 @@ final class ExpenseClaimController extends Controller
                 'accounts_above' => \App\Domain\Ledger\Models\Account::above($accounts),
                 'tax_rates' => DB::table('tax_rates')->whereIn('kind', ['vat', 'tot'])->where('effective_from', '<=', $today)
                     ->where(fn ($q) => $q->whereNull('effective_to')->orWhere('effective_to', '>=', $today))->orderBy('code')->get(['id', 'code', 'name', 'rate']),   // the rate: the form shows the tax in each receipt
+                // 163: mileage and daily allowance, each offered only once its rate is set (in the company's currency).
+                'kinds' => collect(ClaimRates::settingsOf($this->current->get()))->filter(fn (array $k) => $k['rate'] !== null)
+                    ->map(fn (array $k, string $kind) => ['kind' => $kind, 'label' => ClaimRates::KINDS[$kind]['label'], 'unit' => ClaimRates::KINDS[$kind]['unit'],
+                        'rate' => $k['rate'], 'currency' => $this->current->get()->base_currency])->values(),
             ]]);
     }
 
@@ -73,21 +78,43 @@ final class ExpenseClaimController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorizeCompany('expenses.claim');
+        $data = $this->validated($request);
+
+        return response()->json($this->present($request, $this->claims->claim($data, $request->user())->load(['lines', 'contact:id,name'])), 201);
+    }
+
+    /** 163: the claimant's own draft, changed before it is submitted. */
+    public function update(Request $request, Document $expenseClaim): JsonResponse
+    {
+        $this->authorizeCompany('expenses.claim');
+        $this->mine($request, $expenseClaim, allowViewers: false);
+        $data = $this->validated($request);
+
+        return response()->json($this->present($request, $this->claims->update($expenseClaim, $data, $request->user())->load(['lines', 'contact:id,name'])));
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request): array
+    {
         $data = $request->validate([
             'issue_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'currency' => ['nullable', Rule::in(Currency::all())],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.description' => ['required', 'string', 'max:500'],
-            'lines.*.amount' => ['required', 'decimal:0,2', 'gt:0', 'max:999999999999'],
-            // What it was for: an expense account of the company's own (row-level security), in use.
-            'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where(['type' => 'expense', 'is_active' => true]))],
+            // 163: a receipt (what was paid), mileage (kilometres) or a daily allowance (days), at the company's rate.
+            'lines.*.kind' => ['nullable', Rule::in(['receipt', ...array_keys(ClaimRates::KINDS)])],
+            'lines.*.amount' => ['nullable', 'decimal:0,2', 'gt:0', 'max:999999999999'],   // a receipt's; ExpenseClaims asks for it
+            'lines.*.quantity' => ['nullable', 'decimal:0,2', 'gt:0', 'max:100000'],
+            // What it was for: an expense account of the company's own (row-level security), in use. Mileage and
+            // allowance go to the account set with their rate.
+            'lines.*.account_id' => ['nullable', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where(['type' => 'expense', 'is_active' => true]))],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
         ]);
         $data['currency'] ??= $this->current->get()->base_currency;
 
-        return response()->json($this->present($request, $this->claims->claim($data, $request->user())->load(['lines', 'contact:id,name'])), 201);
+        return $data;
     }
 
     public function submit(Request $request, Document $expenseClaim): JsonResponse
@@ -115,6 +142,7 @@ final class ExpenseClaimController extends Controller
 
         return [...$claim->toArray(), 'can' => [
             'submit' => $own && $claim->status === 'draft',
+            'edit' => $own && $claim->status === 'draft',   // 163
             'approve' => ! $own && $claim->status === 'awaiting_approval' && (bool) $this->current->membership()?->can('bills.approve'),
             'attach' => $own && in_array($claim->status, ['draft', 'awaiting_approval'], true),
         ]];

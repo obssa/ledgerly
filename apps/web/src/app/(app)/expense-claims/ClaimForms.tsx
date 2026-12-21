@@ -7,64 +7,147 @@ import { useActionState, useState } from "react";
 import { todayIn } from "@/lib/dates";
 import { lineAmounts } from "@/lib/decimal";
 import { formatAmount } from "@/lib/format";
-import { createExpenseClaim } from "./actions";
+import { createExpenseClaim, updateExpenseClaim } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
-import type { ListedAccount } from "@/lib/api";
+import type { ClaimKind, ClaimKindOption, ExpenseClaim, ListedAccount } from "@/lib/api";
+
+type Kind = "receipt" | ClaimKind;
+type Row = { kind: Kind; description: string; amount: string; quantity: string; account: string; tax: string };
+
+const UNIT_WORDS: Record<ClaimKind, { one: string; many: string; label: string }> = {
+  mileage: { one: "km", many: "km", label: "Kilometres" },
+  per_diem: { one: "day", many: "days", label: "Days" },
+};
+
+/** The claim's lines as the form's rows: a receipt's amount is what was paid (tax included), a rate line's count is its quantity. */
+function rowsOf(claim: ExpenseClaim | undefined): Row[] {
+  const lines = claim?.lines ?? [];
+  if (lines.length === 0) return [blank(), blank()];
+  return lines.map((l) => l.claim_kind
+    ? { kind: l.claim_kind, description: l.description, amount: "", quantity: l.quantity, account: "", tax: "" }
+    : { kind: "receipt", description: l.description, amount: l.unit_price, quantity: "", account: l.account_id ?? "", tax: l.tax_rate_id ?? "" });
+}
+function blank(): Row {
+  return { kind: "receipt", description: "", amount: "", quantity: "", account: "", tax: "" };
+}
 
 /**
- * A new claim: one row per receipt, the amount paid (tax included) and what it was for. Under each amount, the tax in it
- * and what is left before tax, worked out as the API does (the amount includes the tax).
+ * A claim, new or a draft being changed (163): one row per receipt, the amount paid (tax included) and what it was for;
+ * or, once their rates are set in Settings, a row of mileage (kilometres) or daily allowance (days), worked out at the
+ * company's rate with no tax. Under each amount, the tax in it and what is left before tax, worked out as the API does.
  */
-export function NewClaimForm({ accounts, above, taxRates }: {
+export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
   accounts: ListedAccount[]; taxRates: { id: string; name: string; rate?: string }[];
   /** The main accounts above the expense accounts that are not offered themselves: headings. */
   above?: ListedAccount[];
+  /** Mileage and daily allowance, offered once their rate is set. */
+  kinds?: ClaimKindOption[];
+  /** A draft claim to change; without it, a new claim. */
+  claim?: ExpenseClaim;
 }) {
-  const [state, action, pending] = useActionState(createExpenseClaim, undefined);
-  const [rows, setRows] = useState(2);
-  const [typed, setTyped] = useState<Record<number, { amount?: string; tax?: string }>>({});
-  const set = (i: number, v: { amount?: string; tax?: string }) => setTyped((t) => ({ ...t, [i]: { ...t[i], ...v } }));
-  const split = (i: number) => {
-    const amount = (typed[i]?.amount ?? "").replace(/,/g, "").trim();
-    const rate = taxRates.find((t) => t.id === typed[i]?.tax)?.rate;
+  const [state, action, pending] = useActionState(claim ? updateExpenseClaim : createExpenseClaim, undefined);
+  const [rows, setRows] = useState<Row[]>(() => rowsOf(claim));
+  const set = (i: number, v: Partial<Row>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...v } : row)));
+  const clean = (v: string) => v.replace(/,/g, "").trim();
+  const split = (row: Row) => {
+    const amount = clean(row.amount);
+    const rate = taxRates.find((t) => t.id === row.tax)?.rate;
     return /^\d+(\.\d+)?$/.test(amount) && rate ? lineAmounts({ quantity: "1", unitPrice: amount, taxRate: rate }, undefined, true) : null;
   };
+  const priced = (row: Row) => {
+    const option = kinds.find((k) => k.kind === row.kind);
+    const count = clean(row.quantity);
+    return option && /^\d+(\.\d+)?$/.test(count) ? lineAmounts({ quantity: count, unitPrice: option.rate }).subtotal : null;
+  };
   const today = todayIn();
+  const kindOf = (k: Kind) => kinds.find((o) => o.kind === k);
+  // A draft line of a kind whose rate was since removed stays on the form, so it is not dropped without a word.
+  const offered = (row: Row) => [...kinds.map((k) => k.kind), ...(row.kind !== "receipt" && !kindOf(row.kind) ? [row.kind] : [])];
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-4">
       {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
+      {claim && <input type="hidden" name="id" value={claim.id} />}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[18px]">
-        <div><label className="field-label" htmlFor="issue_date">Date</label><DateInput className="field num" id="issue_date" name="issue_date" max={today} defaultValue={today} required /></div>
-        <div className="sm:col-span-2"><label className="field-label" htmlFor="notes">What it was for</label><input className="field" id="notes" name="notes" maxLength={2000} placeholder="Visit to Hawassa" /></div>
+        <div><label className="field-label" htmlFor="issue_date">Date</label><DateInput className="field num" id="issue_date" name="issue_date" max={today} defaultValue={claim?.issue_date ?? today} required /></div>
+        <div className="sm:col-span-2"><label className="field-label" htmlFor="notes">What it was for</label><input className="field" id="notes" name="notes" maxLength={2000} defaultValue={claim?.notes ?? ""} placeholder="Visit to Hawassa" /></div>
       </div>
+      {kinds.length > 0 && (
+        <p className="text-[13px] text-muted">
+          {kinds.map((k, n) => <span key={k.kind}>{n > 0 && " · "}{k.label}: <span className="num">{formatAmount(k.rate)}</span> {k.currency} a {UNIT_WORDS[k.kind].one}</span>)}
+          {" "}(set in Settings). Mileage and allowance are claimed in {kinds[0].currency}, without receipts or tax.
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-[12px] text-muted"><th className="py-1 pr-2">Receipt</th><th className="py-1 pr-2">Amount paid</th><th className="py-1 pr-2">Expense</th><th className="py-1">Tax</th></tr></thead>
+          <thead><tr className="text-left text-[12px] text-muted">
+            {kinds.length > 0 && <th className="py-1 pr-2">Kind</th>}
+            <th className="py-1 pr-2">What it was</th><th className="py-1 pr-2">Amount</th><th className="py-1 pr-2">Expense</th><th className="py-1">Tax</th>
+          </tr></thead>
           <tbody>
-            {Array.from({ length: rows }, (_, i) => (
-              <tr key={i}>
-                <td className="py-1 pr-2"><label className="sr-only" htmlFor={`desc-${i}`}>Receipt {i + 1}</label><LineText id={`desc-${i}`} name={`desc.${i}`} maxLength={500} placeholder={i === 0 ? "Taxi to the airport" : ""} /></td>
-                <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label><input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal"
-                  onChange={(e) => set(i, { amount: e.target.value })} />
-                  {(() => { const a = split(i); return a && a.tax !== 0n ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">Includes tax {formatAmount(a.tax)} · Net {formatAmount(a.subtotal)}</span> : null; })()}</td>
-                <td className="py-1 pr-2">
-                  <label className="sr-only" htmlFor={`account-${i}`}>Expense for receipt {i + 1}</label>
-                  <select className="field min-w-[220px]" id={`account-${i}`} name={`account.${i}`} defaultValue=""><option value="">Choose an expense</option><AccountOptions accounts={accounts} all={above} /></select>
-                </td>
-                <td className="py-1">
-                  <label className="sr-only" htmlFor={`tax-${i}`}>Tax on receipt {i + 1}</label>
-                  <select className="field min-w-[136px]" id={`tax-${i}`} name={`tax.${i}`} defaultValue="" onChange={(e) => set(i, { tax: e.target.value })}><option value="">None</option>{taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-                </td>
-              </tr>
-            ))}
+            {rows.map((row, i) => {
+              const option = row.kind === "receipt" ? undefined : kindOf(row.kind);
+              return (
+                <tr key={i} className="align-top">
+                  {kinds.length > 0 && (
+                    <td className="py-1 pr-2">
+                      <label className="sr-only" htmlFor={`kind-${i}`}>Kind of line {i + 1}</label>
+                      <select className="field min-w-[150px]" id={`kind-${i}`} name={`kind.${i}`} value={row.kind} onChange={(e) => set(i, { kind: e.target.value as Kind })}>
+                        <option value="receipt">Receipt</option>
+                        {offered(row).map((k) => <option key={k} value={k}>{kindOf(k)?.label ?? (k === "mileage" ? "Mileage" : "Daily allowance")}</option>)}
+                      </select>
+                    </td>
+                  )}
+                  <td className="py-1 pr-2">{kinds.length === 0 && row.kind !== "receipt" && <input type="hidden" name={`kind.${i}`} value={row.kind} />}
+                    <label className="sr-only" htmlFor={`desc-${i}`}>What line {i + 1} was</label>
+                    <LineText id={`desc-${i}`} name={`desc.${i}`} maxLength={500} defaultValue={row.description} onChange={(e) => set(i, { description: e.target.value })}
+                      placeholder={i === 0 ? (row.kind === "mileage" ? "Addis Ababa to Adama and back" : row.kind === "per_diem" ? "Two days in Hawassa" : "Taxi to the airport") : ""} /></td>
+                  {row.kind === "receipt" ? (
+                    <>
+                      <td className="py-1 pr-2"><label className="sr-only" htmlFor={`amount-${i}`}>Amount of receipt {i + 1}</label>
+                        <input className="field num w-[120px]" id={`amount-${i}`} name={`amount.${i}`} inputMode="decimal" defaultValue={row.amount} onChange={(e) => set(i, { amount: e.target.value })} />
+                        {(() => { const a = split(row); return a && a.tax !== 0n ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">Includes tax {formatAmount(a.tax)} · Net {formatAmount(a.subtotal)}</span> : null; })()}</td>
+                      <td className="py-1 pr-2">
+                        <label className="sr-only" htmlFor={`account-${i}`}>Expense for receipt {i + 1}</label>
+                        <select className="field min-w-[220px]" id={`account-${i}`} name={`account.${i}`} defaultValue={row.account} onChange={(e) => set(i, { account: e.target.value })}>
+                          <option value="">Choose an expense</option><AccountOptions accounts={accounts} all={above} />
+                        </select>
+                      </td>
+                      <td className="py-1">
+                        <label className="sr-only" htmlFor={`tax-${i}`}>Tax on receipt {i + 1}</label>
+                        <select className="field min-w-[136px]" id={`tax-${i}`} name={`tax.${i}`} defaultValue={row.tax} onChange={(e) => set(i, { tax: e.target.value })}><option value="">None</option>{taxRates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="py-1 pr-2">
+                        <label className="sr-only" htmlFor={`quantity-${i}`}>{UNIT_WORDS[row.kind].label} on line {i + 1}</label>
+                        <span className="flex items-center gap-1.5">
+                          <input className="field num w-[96px]" id={`quantity-${i}`} name={`quantity.${i}`} inputMode="decimal" defaultValue={row.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
+                          <span className="text-[13px] text-muted">{UNIT_WORDS[row.kind].many}</span>
+                        </span>
+                        {option
+                          ? <span className="mt-0.5 block whitespace-nowrap text-[12px] text-muted">× {formatAmount(option.rate)}{(() => { const p = priced(row); return p ? <> = <span className="num font-semibold text-ink">{formatAmount(p)}</span></> : null; })()}</span>
+                          : <span className="mt-0.5 block text-[12px] font-semibold text-bad">No rate is set for this any more: change it to a receipt or remove it.</span>}
+                      </td>
+                      <td className="py-1 pr-2 text-[13px] text-muted" colSpan={2}>The account set with the rate · no tax</td>
+                    </>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
       <div className="flex flex-wrap gap-2">
-        {rows < 20 && <button type="button" className="btn" onClick={() => setRows((r) => r + 1)}>+ Another receipt</button>}
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save claim"}</button>
+        {rows.length < 20 && <button type="button" className="btn" onClick={() => setRows((r) => [...r, blank()])}>+ Another line</button>}
+        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : claim ? "Save changes" : "Save claim"}</button>
       </div>
-      <p className="text-[13px] text-muted">Saved as a draft: add photos of the receipts on the next page, then send it for approval.</p>
+      <p className="text-[13px] text-muted">
+        {claim ? "Still a draft: send it for approval from the claim when it is right." : "Saved as a draft: add photos of the receipts on the next page, then send it for approval."}
+      </p>
     </ActionForm>
   );
 }
+
+/** A new claim (kept for the page that makes one). */
+export const NewClaimForm = ClaimForm;

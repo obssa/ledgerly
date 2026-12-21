@@ -39,15 +39,35 @@ Go to **Purchases › Expense claims**. Each claim shows its **Date**, **Employe
 2. Set the **Date**. It cannot be in the future.
 3. In **What it was for**, describe the trip or purpose, for example "Visit to the Sidama washing stations".
 4. Add one row per receipt:
-   - **Receipt**: what it was, for example "Bus to Hawassa and back".
-   - **Amount paid**: the amount on the receipt, tax included.
+   - **What it was**: for example "Bus to Hawassa and back".
+   - **Amount**: the amount on the receipt, tax included.
    - **Expense**: the account it belongs to, for example 6400 Vehicle and fuel.
    - **Tax**: the VAT on the receipt, if it shows VAT; otherwise leave **None**. The tax in the amount and the net
      amount show under it as you type.
-5. Click **+ Another receipt** for more rows (up to 20). Rows left empty are ignored.
+5. Click **+ Another line** for more rows (up to 20). Rows left empty are ignored.
 6. Click **Save claim**. The claim is saved as a draft and opens.
 
 ![A new expense claim with two receipts](shot:purchases-expense-claim-new)
+
+## Claim mileage and daily allowance
+
+Once an owner or admin sets the rates under **Settings › Accounting › Mileage and daily allowance**, each row of a claim
+has a **Kind**: **Receipt**, **Mileage** or **Daily allowance**. The rates show above the rows.
+
+1. Choose **Mileage** for driving your own vehicle on company business, or **Daily allowance** for each day away.
+2. In **What it was**, describe it, for example "Addis Ababa to Adama and back" or "Two days in Hawassa".
+3. Enter the **km** driven or the number of **days**. The amount shows under it: for example 120 km × 12.50 = 1,500.00.
+
+You do not enter an amount, an expense account or a tax: the amount comes from the company's rate, it goes to the
+account set with the rate, and no VAT is reclaimed on it. Mileage and allowance are claimed in your company's own
+currency. On the claim's page the line reads, for example, "Mileage: 120 km × 12.50". A claim keeps the rate it was
+made at, even if the rate changes later.
+
+## Change a draft claim
+
+Until you send it, you can change your own claim: on its page, open **Change** › **Change the claim**, correct the
+rows and click **Save changes**. Each change is kept in the **Activity** tab. Once the claim is sent for approval it can
+no longer be changed by you; whoever approves bills reviews it as a bill.
 
 ## Add the receipts and send the claim
 
@@ -98,6 +118,7 @@ Saving and sending a claim posts nothing. Approving it posts it as a bill:
 | Account | Debit | Credit |
 | --- | --- | --- |
 | Each receipt's expense account | Amount before VAT | |
+| The account set for mileage or daily allowance | km or days × the rate | |
 | VAT receivable (input VAT) | VAT, when your company is registered for VAT | |
 | Accounts payable (the claimant) | | Total claimed |
 
@@ -113,3 +134,4 @@ for a claim of ETB 1,540.00.
 - [Bills](guide:purchases/bills)
 - [Pay suppliers](guide:purchases/pay-suppliers)
 - [Team and roles](guide:settings/team-and-roles)
+- [Accounting settings](guide:settings/accounting-settings#mileage-and-daily-allowance)

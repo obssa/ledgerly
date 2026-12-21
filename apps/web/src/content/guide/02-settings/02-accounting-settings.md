@@ -155,6 +155,20 @@ company, and click **Save**. See
 **Turn USD off** (or any currency) stops it being offered on new documents; its rates and documents are kept. See
 [Currencies and revaluation](guide:accounting/currencies-and-revaluation).
 
+## Mileage and daily allowance
+
+The **Mileage and daily allowance** card sets what an expense claim pays for each kilometre driven on company business
+and for each day away, in your company's currency. Owners and admins change it.
+
+1. Enter the **Rate per km**, for example 12.50, and choose the **Expense account** it goes to, for example
+   6400 Vehicle and fuel.
+2. Enter the **Rate per day**, for example 1,500.00, and choose its **Expense account**, for example 6500 Travel.
+3. Click **Save the claim rates**.
+
+A rate needs an expense account. Leave a rate empty to stop offering it on claims. A new rate applies to claims made
+after it: a claim keeps the rate it was made at. Each change is kept in the audit log. See
+[Expense claims](guide:purchases/expense-claims#claim-mileage-and-daily-allowance).
+
 ## Related
 
 - [Close the books](guide:accounting/close-the-books)

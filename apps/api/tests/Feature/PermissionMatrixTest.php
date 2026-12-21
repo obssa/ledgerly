@@ -329,6 +329,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/expense-claims/{expenseClaim}' => 'expenses.claim',
         'GET api/v1/expense-claims/{expenseClaim}/history' => 'expenses.claim',
         'POST api/v1/expense-claims/{expenseClaim}/submit' => 'expenses.claim',
+        'PUT api/v1/expense-claims/{expenseClaim}' => 'expenses.claim',   // 163
         'GET api/v1/expense-claims/{expenseClaim}/attachments' => 'expenses.claim',
         'POST api/v1/expense-claims/{expenseClaim}/attachments' => 'expenses.claim',
         'GET api/v1/price-lists' => 'inventory.view',

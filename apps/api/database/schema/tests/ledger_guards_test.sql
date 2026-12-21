@@ -10856,6 +10856,82 @@ DO $$ BEGIN
   RAISE NOTICE 'PASS T198 a posted cash sale stays posted and is edited again and again, its goods taken back marked; one left paid is edited too';
 END $$;
 
+-- T205: mileage and daily allowance (163). A line of either kind belongs to an expense claim, carries no tax, and is more
+-- than nothing at a rate more than nothing; a receipt's line, and every other document's, has no kind. One transaction,
+-- rolled back. Company A as f1 (the claimant), supplier c7, the company's first expense account.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a     constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1    constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c7    constant uuid := '00000000-0000-0000-0000-0000000000c7';
+  claim constant uuid := '00000000-0000-0000-0000-000000205c01';
+  bill  constant uuid := '00000000-0000-0000-0000-000000205c02';
+  l1    constant uuid := '00000000-0000-0000-0000-000000205c03';
+  acc   uuid;
+  vat   uuid;
+  payee uuid;
+BEGIN
+  -- The claim is payable to f1's own payee record (083), made here if an earlier test made none.
+  SELECT id INTO payee FROM contacts WHERE company_id = a AND employee_user_id = f1;
+  IF payee IS NULL THEN
+    payee := '00000000-0000-0000-0000-000000205c0e';
+    INSERT INTO contacts (id, company_id, name, is_vendor, employee_user_id) VALUES (payee, a, 'F1 (staff)', true, f1);
+  END IF;
+  SELECT id INTO acc FROM accounts WHERE company_id = a AND type = 'expense' ORDER BY code LIMIT 1;
+  SELECT id INTO vat FROM tax_rates WHERE kind = 'vat' AND (company_id IS NULL OR company_id = a) ORDER BY code LIMIT 1;
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, claimed_by) VALUES (claim, a, 'bill', payee, '2027-08-01', 'ETB', f1);
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency) VALUES (bill, a, 'bill', c7, '2027-08-01', 'ETB');
+
+  -- a: only on an expense claim.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, bill, 1, 'Mileage', 120, 12.50, acc, 1500, 'mileage');
+    RAISE EXCEPTION 'FAIL T205a: mileage on a supplier''s bill';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, claim, 1, 'Taxi', 1, 300, acc, 300, 'receipt');
+    RAISE EXCEPTION 'FAIL T205a: a kind of line that does not exist';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: no tax.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, tax_rate_id, line_tax, claim_kind)
+      VALUES (a, claim, 1, 'Allowance', 2, 1500, acc, 3000, vat, 450, 'per_diem');
+    RAISE EXCEPTION 'FAIL T205b: a daily allowance with VAT';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: more than nothing, at a rate more than nothing.
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, claim, 1, 'Mileage back', -10, 12.50, acc, -125, 'mileage');
+    RAISE EXCEPTION 'FAIL T205c: negative kilometres';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+      VALUES (a, claim, 1, 'Mileage', 120, 0, acc, 0, 'mileage');
+    RAISE EXCEPTION 'FAIL T205c: mileage at no rate';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: kept on a claim; a receipt's line beside it has no kind; marking it later is checked the same way.
+  INSERT INTO document_lines (id, company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal, claim_kind)
+    VALUES (l1, a, claim, 1, 'Adama and back', 200, 12.50, acc, 2500, 'mileage');
+  INSERT INTO document_lines (company_id, document_id, line_no, description, quantity, unit_price, account_id, line_subtotal)
+    VALUES (a, claim, 2, 'Fuel receipt', 1, 800, acc, 800);
+  BEGIN
+    UPDATE document_lines SET tax_rate_id = vat, line_tax = 120 WHERE id = l1;
+    RAISE EXCEPTION 'FAIL T205d: VAT added to a mileage line';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT count(*) FROM document_lines WHERE document_id = claim AND claim_kind = 'mileage') <> 1 THEN
+    RAISE EXCEPTION 'FAIL T205d: the mileage line was not kept';
+  END IF;
+  RAISE NOTICE 'PASS T205 mileage and daily allowance are lines of an expense claim, without tax, more than nothing';
+END $$;
+ROLLBACK;
+
 -- T201: an expense's edit takes back the goods it bought, marked, as a bill's does (158). The whole move, on its day, once,
 -- and only while the expense is posted: a draft expense's goods are not taken back as an edit. One transaction, rolled
 -- back. Company A as f1, supplier c8, warehouse a1.
