@@ -6416,7 +6416,7 @@ END $$;
 BEGIN;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
-DO $
+DO $$
 DECLARE
   a    constant uuid := '00000000-0000-0000-0000-00000000000a';
   c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
@@ -6479,16 +6479,16 @@ BEGIN
   IF NOT (SELECT reverse_charge FROM tax_rates WHERE id = rc) THEN
     RAISE EXCEPTION 'FAIL T206f: a reverse-charge rate was changed';
   END IF;
-END $;
+END $$;
 -- g: another company sees neither the rate nor the line.
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
-DO $ BEGIN
+DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM tax_rates WHERE reverse_charge) THEN
     RAISE EXCEPTION 'FAIL T206g: another company saw the reverse-charge rate';
   END IF;
   RAISE NOTICE 'PASS T206 a reverse-charge rate is VAT, used on purchase lines that charge no tax, never on a journal, never changed';
-END $;
+END $$;
 ROLLBACK;
 
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
