@@ -303,6 +303,11 @@ posted invoice, the form shows the files already kept, and each file you add is 
 Saving a draft, sending and printing (the invoice or its delivery note) post nothing. Where e-invoicing applies, posting also sends the invoice to the tax
 authority; see [E-invoicing](guide:tax/e-invoicing).
 
+On a draft invoice or credit note, **What will this do to my books?** shows the entry that approving it would post
+today, in plain words ("Customers owe you 2,645.00 more") and as debits and credits, without saving anything. The cost
+of stock products is marked **Estimate**: it is worked out at the average cost when the goods leave. See
+[See what a draft will post](guide:help/the-assistant#see-what-a-draft-will-post).
+
 ## Who can do what
 
 | Role | Invoices |

@@ -137,6 +137,10 @@ line. Stock products come into the warehouse at their cost, including any VAT yo
 A bill made from a purchase order whose goods arrived on a goods received note clears **Goods received not invoiced**
 for those goods instead of adding them to stock again. See [Goods received](guide:purchases/goods-received).
 
+On a draft bill or supplier credit, **What will this do to my books?** shows the entry that approving it would post
+today, in plain words ("You owe suppliers 3,680.00 more") and as debits and credits, without saving anything. See
+[See what a draft will post](guide:help/the-assistant#see-what-a-draft-will-post).
+
 ## A bill's page
 
 Open any bill to see the supplier, the lines and the totals. Everything you can do with the bill is in the bar at the

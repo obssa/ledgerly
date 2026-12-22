@@ -35,6 +35,7 @@ import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
 import type { RailTab } from "@/components/document/RailTabs";
 import { pdfHref } from "@/lib/documentPdf";
+import { PostingPreview } from "@/components/assist/PostingPreview";
 
 export const metadata = { title: "Invoice" };
 
@@ -207,6 +208,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       {invoice.warnings.map((w) => (
         <p key={w.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">{w.message}</p>
       ))}
+      {live && invoice.can.approve && ["draft", "awaiting_approval"].includes(invoice.status) && <PostingPreview kind="invoices" id={invoice.id} action="approve" />}
 
       <DocumentColumns rail={
         <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label={`More about this ${noun}`}

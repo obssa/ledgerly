@@ -16,6 +16,7 @@ import { ASK_ADMIN, FixOptions } from "@/components/document/FixOptions";
 import { PageActionButton, PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, filesTab, railTabs, tagsTab } from "@/components/document/tabs";
+import { PostingPreview } from "@/components/assist/PostingPreview";
 import { postExpense, voidExpense } from "../actions";
 
 export const metadata = { title: "Expense" };
@@ -72,6 +73,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
           A draft: nothing is in the books yet. Post it when it is ready, or edit it first.
         </p>
       )}
+      {draft && expense.can?.post && <PostingPreview kind="expenses" id={expense.id} action="post" />}
 
       <DocumentColumns rail={
         <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label="More about this expense"

@@ -291,6 +291,22 @@ call. A reminder's words follow how late the invoice is: friendly, firm or final
 button, or open WhatsApp and send from there. See
 [Who to chase first](guide:reports/receivables-and-payables#who-to-chase-first).
 
+## See what a draft will post
+
+On a saved draft invoice, credit note, bill, supplier credit, expense or cash sale, click **What will this do to my
+books?** above the document. The assistant works out the entry with the same steps as **Approve and post** (or
+**Post**), then throws it away, and shows it two ways:
+
+- **In plain words**, for example "Customers owe you 2,645.00 more. Income goes up by 2,300.00, in Sales. VAT you owe
+  goes up by 345.00. Stock on hand goes down by 100.00."
+- **The entry, in debits and credits**: each account with its debit or credit, and the totals, in your company's
+  currency. A document in another currency says the rate it uses.
+
+Nothing is saved, numbered or posted, and no stock moves. The cost of stock products sold is marked **Estimate**: it is
+the average cost today, and is fixed when the goods leave on approval. If the draft could not be approved now, for
+example because no warehouse is chosen for its stock products, it says why instead. A locked period or a filed tax return is
+checked when you approve. The button shows only to people who may approve or post that document.
+
 ## Follow a guided tour
 
 For the tasks people do most, the assistant can show you on the real page. It draws a ring round one field or button

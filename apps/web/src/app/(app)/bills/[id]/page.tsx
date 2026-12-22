@@ -24,6 +24,7 @@ import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { AttachFiles } from "@/components/document/AttachFiles";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
+import { PostingPreview } from "@/components/assist/PostingPreview";
 import type { RailTab } from "@/components/document/RailTabs";
 
 export const metadata = { title: "Bill" };
@@ -155,6 +156,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
       {bill.match && bill.match.warnings.map((w) => (
         <p key={w} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Check against the order: {w}</p>
       ))}
+      {live && bill.can.approve && ["draft", "awaiting_approval"].includes(bill.status) && <PostingPreview kind="bills" id={bill.id} action="approve" />}
 
       <DocumentColumns rail={
         <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label={`More about this ${noun}`}

@@ -9409,6 +9409,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "assistant collections",
    "smart reminders for late payers",
    "does the assistant send reminders by itself"
+  ],
+  "see-what-a-draft-will-post": [
+   "what will this invoice do to my books",
+   "preview the journal entry before approving",
+   "see the debits and credits before I post a bill",
+   "which accounts will this expense hit",
+   "show me the entry a draft will make",
+   "what does approving this do to my accounts",
+   "check the posting before approval"
   ]
  }
 };

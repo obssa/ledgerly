@@ -165,6 +165,10 @@ note with a refund, or apply it to one of their invoices.
 Nothing goes through Accounts receivable: the money is already in. Where e-invoicing applies, a cash sale is registered
 with the tax authority like an invoice.
 
+On a draft cash sale, **What will this do to my books?** shows the entry that posting it would make today, without
+saving anything; the cost of stock products is marked **Estimate**. See
+[See what a draft will post](guide:help/the-assistant#see-what-a-draft-will-post).
+
 ## Who can do what
 
 - Recording a cash sale, and saving, changing and posting a draft, needs the right to write invoices and to receive
