@@ -19,14 +19,15 @@ them on the **Opening balances** page, which is easier for a short trial balance
 ## Enter the opening trial balance
 
 1. Go to **Accounting › Opening balances**. The badge at the top right says **Not entered yet**, or **Posted as journal**
-   with its journal number once balances are in.
+   with its journal number once balances are in. Beside it, **Balanced** means the balances and the open items below
+   agree; **Difference … to check** shows what neither explains.
 2. In the **Opening trial balance** card, find each account. They are grouped under **Assets**, **Liabilities**,
    **Equity**, **Income (year to date)** and **Expenses (year to date)**, each with its code.
 3. Type each balance in **Debit** or **Credit**, as on your old trial balance, in your company's currency. Leave
    accounts with no balance empty. Thousands separators are fine. For a bank or wallet account kept in another
    currency, see [Accounts in another currency](#accounts-in-another-currency) below.
 4. Watch the **Total, in ETB** row (in your company's currency) and the line under it. It reads **Debits equal credits.** when they agree, or shows the
-   difference.
+   difference. The open invoices, bills and stock already entered count in it too (see below).
 5. Click **Post opening balances**. If balances were entered before, the button reads **Replace opening balances**.
 
 ![The Opening balances page with the opening trial balance grouped by type and the totals at the foot](shot:moving-your-books-opening-balances)
@@ -40,13 +41,21 @@ against ETB 435,000.00 of share capital.
 > the months before Evenbooks. If the conversion date is the end of a fiscal year, these are empty: last year's profit
 > is already in retained earnings.
 
-### Accounts that are not listed
+### Accounts that come from the open items
 
-Some accounts are not on this page, because their balance does not come from one figure:
+Three accounts are not typed in, because their balance does not come from one figure:
 
-- **Accounts receivable** comes from the open invoices.
-- **Accounts payable** comes from the open bills.
+- **Accounts receivable** comes from the open invoices and customer credits.
+- **Accounts payable** comes from the open bills and supplier advances.
 - **Inventory** comes from the stock on hand.
+
+As soon as you enter or import them further down the page, the account shows in the table with its balance on the
+conversion date, such as **2000 Accounts payable · from 2 open bills**, and counts in the totals. You cannot type over
+it: change the open items instead. The figure is the one the trial balance shows for that date.
+
+So if your old trial balance had ETB 14,641,401.27 of payables, the typed lines are that much short on the credit
+side until the bills are in. Once the two bills for that amount are imported, Accounts payable shows ETB 14,641,401.27,
+the totals agree, and the page reads **Debits equal credits, counting the open invoices, bills and stock below.**
 
 ### Accounts in another currency
 
@@ -76,13 +85,13 @@ account kept in another currency is booked at its value in your currency and kee
 
 - **If debits equal credits**, the entry posts exactly as typed. The message says "Opening balances posted. They
   balance."
-- **If they differ**, the difference goes to **Opening balance equity**, so the books balance and the difference stays
-  visible. The message tells you the amount: check it before closing the first period.
+- **If they differ**, the difference goes to **Opening balance equity** on a balancing line, so the books balance.
 
-Opening balance equity also takes the other side of every open invoice, open bill and opening stock line. That is why
-a trial balance without the receivable, the payable and inventory shows a difference at first: it is filled as the
-open invoices, bills and stock come in. Once everything is in, **Opening balance equity should be zero**. An amount
-left on it usually means a figure was missed, entered twice, or differs from the old books.
+Opening balance equity also takes the other side of every open invoice, open bill and opening stock line, so those
+cancel the balancing line as they come in. The page does this sum for you: the badge at the top reads **Balanced** when
+nothing is left, or **Difference … to check** with what is still unexplained. Find that amount before closing the first
+period. It usually means a figure was missed, entered twice, or differs from the old books, such as an open invoice
+your old trial balance did not have.
 
 > [!NOTE]
 > Entering the balances again replaces them: the opening entry keeps its number and its date (the conversion date) and

@@ -61,10 +61,18 @@ export function inBase(amount: string, rate: string): string | null {
   return v === null ? null : toString(v);
 }
 
-/** Totals while typing, in the company's currency. Fields that are not numbers yet count as zero. difference = debits − credits. */
-export function openingTotals(values: OpeningValue[]): { debit: string; credit: string; difference: string } {
+/**
+ * Totals while typing, in the company's currency. Fields that are not numbers yet count as zero. difference = debits −
+ * credits. `detail`: the receivables, payables and stock already entered from their open invoices, bills and stock
+ * (read-only rows); they count too, so the difference is only what neither explains.
+ */
+export function openingTotals(values: OpeningValue[], detail: { debit: string; credit: string }[] = []): { debit: string; credit: string; difference: string } {
   let debit = 0n;
   let credit = 0n;
+  for (const d of detail) {
+    debit += safe(d.debit);
+    credit += safe(d.credit);
+  }
   for (const v of values) {
     if (v.foreignDebit !== undefined || v.foreignCredit !== undefined) {
       debit += safe(inBase(v.foreignDebit ?? "", v.rate ?? "") ?? "");
