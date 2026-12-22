@@ -235,6 +235,7 @@ Route::prefix('v1')->group(function () {
             Route::put('company', [CompanySettingsController::class, 'update']);
             // 165: a record saved from a form the assistant filled in is logged as prepared with it, once.
             Route::post('assist/events', [AssistEventController::class, 'store']);
+            Route::post('assist/on-device', [AssistEventController::class, 'onDevice']);
             // The assistant's lookup of a document by its number: read-only, the kinds the role may open.
             Route::get('assist/documents', [AssistLookupController::class, 'documents']);
             // Suggestions for a form from the company's own books, asked for when its customer or supplier is chosen;

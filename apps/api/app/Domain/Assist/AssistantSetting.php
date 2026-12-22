@@ -91,6 +91,12 @@ final class AssistantSetting
         return $membership !== null && self::on($company) && $membership->can('assistant.use');
     }
 
+    /** Whether the panel may offer the AI built into the person's browser: the assistant is offered and the deployment allows it. */
+    public static function onDevice(?Membership $membership, Company $company): bool
+    {
+        return (bool) config('assistant.on_device') && self::offered($membership, $company);
+    }
+
     /**
      * What the person's own role lets them do, as permission names (those a role can be given, and the two only owners
      * and admins hold that a tour is about), so the assistant offers a guided tour only for a task they can carry out. It opens nothing: every page and route still checks for itself. Empty when the person

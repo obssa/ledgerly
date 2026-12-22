@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Day } from "@/lib/assist/when";
-import { allowAssist, placeAssist } from "./store";
+import { allowAssist, permitOnDevice, placeAssist } from "./store";
 import { FROM_HERE, startTour, stopTour, useTourAt } from "./tour";
 
 /** The player and the tours themselves: fetched from our own site only when a tour is started or goes on. */
@@ -15,7 +15,7 @@ const TourPlayer = dynamic(() => import("./TourPlayer").then((m) => m.TourPlayer
  * fetches nothing until a tour is running. A link with ?tour=<name> starts that tour on the page it opens, at the first
  * step that is on that page (the guide and the browser tests use it). Signing out ends a tour, so the next person at this computer does not find it.
  */
-export function TourHost({ may, day, scope }: { may: string[]; day: Day; scope: string | null }) {
+export function TourHost({ may, day, scope, onDevice = false }: { may: string[]; day: Day; scope: string | null; /** The deployment lets the panel offer the AI built into the browser. */ onDevice?: boolean }) {
   const at = useTourAt();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -25,6 +25,9 @@ export function TourHost({ may, day, scope }: { may: string[]; day: Day; scope: 
   useEffect(() => {
     allowAssist(held ? held.split(" ") : []);
   }, [held]);
+  useEffect(() => {
+    permitOnDevice(onDevice);
+  }, [onDevice]);
 
   const { today, calendar, dateFormat } = day;
   useEffect(() => {

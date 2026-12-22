@@ -46,6 +46,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/issue-reports/{report}/answer' => 'company.view',
         // 165: prepared with the assistant, for every role; the record's own view permission is asked for next.
         'POST api/v1/assist/events' => 'assistant.use',
+        'POST api/v1/assist/on-device' => 'assistant.use',
         // The assistant's lookup of a document by number, for every role; each kind's own view permission is asked for next.
         'GET api/v1/assist/documents' => 'assistant.use',
         // Suggestions for a form, and the answer to one, for every role; the form's own create permission is asked for next.
@@ -574,7 +575,8 @@ final class PermissionMatrixTest extends TestCase
         // Every company route as one user per role: more than the API's limit of requests a minute. Not what this test is about.
         // The general API limit runs as ThrottleApiRequests (its own store); every class that throttles is left out.
         $this->withoutMiddleware([ThrottleRequests::class, ThrottleRequestsWithRedis::class, \App\Http\Middleware\ThrottleApiRequests::class]);
-        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync']);
+        // The browser's own AI is off by default for the deployment; on here so its route is tested like the rest.
+        config(['einvoicing.force_sandbox' => true, 'queue.default' => 'sync', 'assistant.on_device' => true]);
         $this->company = $this->companyWithRecords('owner@example.test', 'Matrix Trading');
     }
 

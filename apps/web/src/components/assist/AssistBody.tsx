@@ -14,6 +14,7 @@ import { pathOfStart, startHolds, stepFor, type Tour } from "@/lib/assist/tours"
 import { formOf } from "@/lib/assist/intents";
 import { understand } from "@/lib/assist/parse";
 import { ActionCard } from "./ActionCard";
+import { OnDeviceAnswer, OnDeviceOffer, OnDeviceSwitch, SaySimpler, useReworded } from "./OnDevice";
 import { backAssist, closeAssist, showAssist, useAssist } from "./store";
 import { startTour } from "./tour";
 
@@ -160,6 +161,8 @@ function OnThisPage({ here }: { here: Section | null }) {
       <p className="mt-6 border-t border-line-soft pt-3 text-[13px] text-muted">
         Not what you need? Type your question above, or open the <Link href="/guide" target="_blank" className="font-semibold text-brand">user guide</Link>.
       </p>
+      <OnDeviceOffer />
+      <OnDeviceSwitch />
     </section>
   );
 }
@@ -174,9 +177,22 @@ function Answers({ question, here }: { question: string; here: string | null }) 
   // Asked to be walked through something: the guide's answer on it, with its Show me. Asked for a new record: the
   // guide's section on that form, not whatever else the names and figures typed happen to match.
   const asked = understood?.kind === "tour" ? understood.about : understood?.kind === "create" ? `create ${formOf(understood.form).label}` : question;
-  const hits = useMemo(() => answers(asked, { limit: 3, here }), [asked, here]);
+  const found = useMemo(() => answers(asked, { limit: 3, here }), [asked, here]);
   const [at, setAt] = useState(0);
-  const action = understood && day && understood.kind !== "guide" && understood.kind !== "tour" ? <ActionCard understood={understood} day={day} /> : null;
+  // Not understood, and the guide has nothing close: the AI in the browser, where the person has it on, rewords what
+  // was typed. Its words go through the same reader and search as anything typed, and are used only when they pass.
+  const unsure = found.length === 0 || !found[0].sure;
+  const reworded = useReworded(question, day, understood?.kind === "guide" && unsure);
+  const better = useMemo(() => (reworded && unsure ? answers(reworded.request, { limit: 3, here }) : null), [reworded, unsure, here]);
+  const hits = better && better.length > 0 && better[0].sure ? better : found;
+  const doing = understood && understood.kind !== "guide" && understood.kind !== "tour" ? understood
+    : reworded && reworded.understood.kind !== "guide" ? reworded.understood : null;
+  const action = doing && day ? (
+    <>
+      {doing !== understood && reworded && <p className="mb-1.5 text-[12px] text-muted">Read with the AI in this browser as “{reworded.request}”. Check it before you go on.</p>}
+      <ActionCard understood={doing} day={day} />
+    </>
+  ) : null;
   if (hits.length === 0 && action) {
     return (
       <section aria-labelledby="assist-title">
@@ -194,6 +210,7 @@ function Answers({ question, here }: { question: string; here: string | null }) 
         <p role="status" className="mt-3 rounded-lg bg-canvas px-3 py-2.5 text-sm leading-relaxed">
           The guide has nothing on this. Try other words, or fewer: “record a payment”, “VAT return”, “add a user”.
         </p>
+        <OnDeviceOffer />
         <p className="mt-3 text-[13px] text-muted">
           Still stuck? See <Link href="/help" onClick={closeOnPhone} className="font-semibold text-brand">Help and support</Link>.
         </p>
@@ -226,6 +243,7 @@ function Answers({ question, here }: { question: string; here: string | null }) 
           </li>
         ))}
       </ol>
+      {!action && <OnDeviceAnswer question={question} sections={hits.map((h) => h.section)} />}
       <div className="mt-5 border-t border-line-soft pt-4">
         <h4 className="text-[17px] font-bold leading-snug">{nameOf(chosen.section)}</h4>
         <PieceBody section={chosen.section} />
@@ -296,6 +314,7 @@ function PieceBody({ section }: { section: Section }) {
         {onIt && <span className="rounded-full bg-brand-tint px-2.5 py-1 text-[12.5px] font-semibold text-brand-dark">You are on this page</span>}
         <a href={guideHref(section)} target="_blank" rel="noopener" className="btn no-underline">Open in the guide</a>
       </div>
+      <SaySimpler section={section} />
       {/* The guide's own text (src/content/guide, rendered by lib/guide.ts as the guide's pages are): nothing typed by a person. */}
       <div className="assist-prose mt-4" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
     </>

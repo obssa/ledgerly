@@ -9418,6 +9418,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "show me the entry a draft will make",
    "what does approving this do to my accounts",
    "check the posting before approval"
+  ],
+  "the-ai-built-into-your-browser": [
+   "does the assistant use ai",
+   "use chrome built in ai",
+   "turn on the browser ai",
+   "is my data sent to an ai service",
+   "turn off the ai in the assistant",
+   "why does the assistant ask to download a model",
+   "can the assistant understand loose wording"
   ]
  }
 };

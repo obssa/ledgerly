@@ -34,12 +34,12 @@ export async function AssistButton() {
 }
 
 export async function Assistant() {
-  const [{ assistant, assistantMay, today, calendar, dateFormat }, { companyId, name }] = await Promise.all([getCompanyDay(), getSession()]);
+  const [{ assistant, assistantMay, assistantOnDevice, today, calendar, dateFormat }, { companyId, name }] = await Promise.all([getCompanyDay(), getSession()]);
   if (!assistant) return null;
   // The company's day and calendar (to read "last month" and "yesterday" its way), and whose unfinished forms are
   // whose (as DatePrefsBoundary names them), so the assistant can ask before replacing one.
   const scope = companyId ? `${companyId}:${scopeHash(name ?? "")}` : null;
-  return <><AssistHost /><TourHost may={assistantMay ?? []} day={{ today, calendar, dateFormat }} scope={scope} /></>;
+  return <><AssistHost /><TourHost may={assistantMay ?? []} day={{ today, calendar, dateFormat }} scope={scope} onDevice={assistantOnDevice === true} /></>;
 }
 
 /** On paper only: whose books a printed report is from. */
