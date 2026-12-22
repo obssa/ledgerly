@@ -178,7 +178,7 @@ final class AssistCheckTest extends TestCase
         $bank = $this->system('bank');
         $receivable = $this->system('accounts_receivable');
 
-        $found = $this->post(self::ROUTE, ['form' => 'journal', 'date' => now()->format('Y-m-d'), 'lines' => [
+        $found = $this->asked(['form' => 'journal', 'date' => now()->format('Y-m-d'), 'lines' => [
             ['account_id' => $bank, 'debit' => '100.00'],
             ['account_id' => $receivable, 'credit' => '100.00', 'contact_id' => $customer],
         ]])->json('data');
@@ -186,7 +186,7 @@ final class AssistCheckTest extends TestCase
         $this->assertStringContainsString('is a money account', $found[0]['message']);
         $this->assertSame('This changes what Tomoca Cafe Bole owes. That is usually an invoice, a credit note or a payment.', $found[1]['message']);
 
-        $this->assertSame([], $this->post(self::ROUTE, ['form' => 'journal', 'date' => now()->format('Y-m-d'), 'lines' => [
+        $this->assertSame([], $this->asked(['form' => 'journal', 'date' => now()->format('Y-m-d'), 'lines' => [
             ['account_id' => $this->account('6100'), 'debit' => '100.00'], ['account_id' => $this->account('6200'), 'credit' => '100.00'],
         ]])->json('data'));
     }
@@ -194,13 +194,13 @@ final class AssistCheckTest extends TestCase
     public function test_each_check_can_be_switched_off_for_the_company(): void
     {
         $old = ['form' => 'journal', 'date' => now()->subDays(200)->format('Y-m-d')];
-        $this->assertSame(['old_date'], array_column($this->post(self::ROUTE, $old)->json('data'), 'check'));
+        $this->assertSame(['old_date'], array_column($this->asked($old)->json('data'), 'check'));
         $company = $this->getJson('/api/v1/company', $this->h)->assertOk();
         $this->assertSame(array_keys(Checks::LABELS), array_keys($company->json('options.assistant_checks')));
         $this->assertSame([], $company->json('assistant.checks_off'));
 
         $this->putJson('/api/v1/company', ['version' => $company->json('version'), 'assistant' => ['checks_off' => ['old_date']]], $this->h)->assertOk();
-        $this->assertSame([], $this->post(self::ROUTE, $old)->json('data'));
+        $this->assertSame([], $this->asked($old)->json('data'));
         $this->assertSame(['old_date'], $this->getJson('/api/v1/company', $this->h)->json('assistant.checks_off'));
         $this->assertTrue($this->getJson('/api/v1/company', $this->h)->json('assistant.enabled'), 'the rest stays as it was');
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'subject_type' => 'company', 'action' => 'updated'])->orderByDesc('id')->first();
@@ -240,7 +240,7 @@ final class AssistCheckTest extends TestCase
             $this->postJson(self::ROUTE, $body, $this->h)->assertUnprocessable()->assertJsonValidationErrors($field);
         }
         // A document id that is not found is only not left out.
-        $this->post(self::ROUTE, ['form' => 'bill', 'date' => $date, 'contact_id' => $supplier, 'document_id' => (string) Str::uuid()]);
+        $this->asked(['form' => 'bill', 'date' => $date, 'contact_id' => $supplier, 'document_id' => (string) Str::uuid()]);
     }
 
     public function test_only_within_the_forms_own_permission_and_while_switched_on(): void
@@ -251,10 +251,10 @@ final class AssistCheckTest extends TestCase
         $bill = ['form' => 'bill', 'date' => $date, 'contact_id' => $supplier];
 
         $this->actingAs($this->member('purchasing'), 'sanctum');
-        $this->post(self::ROUTE, $bill);
+        $this->asked($bill);
         $this->postJson(self::ROUTE, ['form' => 'invoice', 'date' => $date, 'contact_id' => $customer], $this->h)->assertForbidden();
         $this->actingAs($this->member('sales'), 'sanctum');
-        $this->post(self::ROUTE, ['form' => 'invoice', 'date' => $date, 'contact_id' => $customer]);
+        $this->asked(['form' => 'invoice', 'date' => $date, 'contact_id' => $customer]);
         $this->postJson(self::ROUTE, $bill, $this->h)->assertForbidden();
         $this->actingAs($this->member('custom'), 'sanctum');
         foreach (['bill', 'invoice', 'expense', 'journal', 'payment_received', 'payment_made'] as $form) {
@@ -268,7 +268,7 @@ final class AssistCheckTest extends TestCase
         config(['assistant.enabled' => false]);
         $this->postJson(self::ROUTE, $bill, $this->h)->assertForbidden()->assertJsonPath('type', 'AssistantOff');
         config(['assistant.enabled' => true]);
-        $this->post(self::ROUTE, $bill);
+        $this->asked($bill);
     }
 
     public function test_another_companys_records_are_never_read(): void
@@ -299,14 +299,14 @@ final class AssistCheckTest extends TestCase
     /** The findings of one check for what a form holds (today, unless a date is given). */
     private function found(string $form, array $values, string $check): array
     {
-        $all = $this->post(self::ROUTE, ['form' => $form, 'date' => now()->format('Y-m-d'), ...$values])->json('data');
+        $all = $this->asked(['form' => $form, 'date' => now()->format('Y-m-d'), ...$values])->json('data');
 
         return array_values(array_filter($all, fn (array $f) => $f['check'] === $check));
     }
 
-    private function post(string $route, array $body): TestResponse
+    private function asked(array $body): TestResponse
     {
-        return $this->postJson($route, $body, $this->h)->assertOk()->assertJsonStructure(['data']);
+        return $this->postJson(self::ROUTE, $body, $this->h)->assertOk()->assertJsonStructure(['data']);
     }
 
     private function supplier(string $name): string
