@@ -1,5 +1,7 @@
 "use client";
-import { useStateDraft } from "@/components/FormDrafts";
+import { apply, AssistNotice, useAssistFill, useStateDraft } from "@/components/FormDrafts";
+import { useDates } from "@/components/DatePrefs";
+import type { Fill } from "@/lib/assist/handoff";
 import { ActionForm } from "@/components/ActionForm";
 import { AcknowledgedFields, ConfirmSubmit } from "@/components/ConfirmEdit";
 import type { AckKind, EditWarning } from "@/lib/editWarnings";
@@ -16,7 +18,7 @@ import { Fragment, useActionState, useEffect, useRef, useState } from "react";
 import type { Account, Dimension, JournalDetail, RecurringJournal, TransactionDraftDetail } from "@/lib/api";
 import { field, rows } from "@/lib/transactionDrafts";
 import type { NewAccountChoice } from "@/lib/chart";
-import { todayIn } from "@/lib/dates";
+import { formatDate, todayIn, TYPED } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { balancingAmount, blankLine, controlSide, emptyLine, FREQUENCIES, journalAccounts, journalTotals, lineTax, namesFor, openItemNote, ratesOn, type JournalLineInput, type JournalName, type JournalTaxRate } from "@/lib/journal";
 import { toString as decimalString } from "@/lib/decimal";
@@ -52,8 +54,12 @@ const blankRows = (n: number) => Array.from({ length: n }, emptyLine);
  * customer's or supplier's account as an open item: its Name is needed and lists only customers or only suppliers, a
  * Due date field appears, and a note under the line says what it does and that nothing is applied yet.
  */
-export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, date, taxRates, grow = false, canAddAccount = false }: {
+export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, names, currency, date, taxRates, grow = false, canAddAccount = false, fill = null, onNote }: {
   lines: JournalLineInput[]; setLines: (lines: JournalLineInput[]) => void; accounts: Account[]; dimensions: Dimension[]; bad: (name: string) => boolean;
+  /** What the assistant prepared for a new journal: each line's account, then its amount on its side, as a person would choose and type them. */
+  fill?: Fill | null;
+  /** Something of it that could not be put in, said above the form. */
+  onNote?: (text: string) => void;
   /** Where the main accounts a journal may not use are found, to show them above their sub-accounts. */
   all?: NamedAccount[];
   names?: JournalName[]; currency?: string; grow?: boolean; canAddAccount?: boolean;
@@ -92,6 +98,31 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
     })));
   };
   const columns = 6 + used.length + (names ? 1 : 0) + (showTax ? 1 : 0);
+
+  // Filled in by the assistant: line by line, the account through chooseAccount (which brings a due date and a name
+  // where the account needs them), then the amount said on its side. One step a render, on the lines the step before left.
+  const [fillAt, setFillAt] = useState(0);
+  useEffect(() => {
+    const entries = fill?.said.entries ?? [];
+    if (!fill || fillAt >= entries.length * 2) return;
+    let live = true;
+    queueMicrotask(() => {
+      if (!live) return;
+      const i = Math.floor(fillAt / 2);
+      const entry = entries[i];
+      if (i >= lines.length) { setLines([...lines, emptyLine()]); return; }   // room for it first
+      if (fillAt % 2 === 0) {
+        const chosen = fill.accounts[i];
+        if (chosen && list.some((a) => a.id === chosen.id)) chooseAccount(i, chosen.id);
+        else onNote?.(`Line ${i + 1}: no account was chosen for “${entry.account}”. Choose it on the line.`);
+      } else {
+        set(i, entry.side === "debit" ? { debit: groupAmount(entry.amount), credit: "" } : { credit: groupAmount(entry.amount), debit: "" });
+      }
+      setFillAt(fillAt + 1);
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fill, fillAt, lines.length]);
 
   return (
     <>
@@ -343,14 +374,33 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
   });
   // A new journal's lines, kept in this browser with the rest until posted; a reopened draft shows what was saved instead.
   const keptLines = useStateDraft("lines", lines, setLines, !editing && !draft);
+  // A new journal filled in by the assistant: kept as typed from the start; its date and memo go in as typing would.
+  const fill = useAssistFill("journal", !editing && !draft);
+  const [fillNotes, setFillNotes] = useState<string[]>([]);
+  const formEl = useRef<HTMLFormElement>(null);
+  const { prefs } = useDates();
+  useEffect(() => {
+    if (!fill) return;
+    keptLines.touch();
+    const t = setTimeout(() => {
+      if (!formEl.current) return;
+      apply(formEl.current, [
+        ...(fill.said.date ? [[`date${TYPED}`, formatDate(fill.said.date, prefs, "")] as [string, string]] : []),
+        ...(fill.said.memo ? [["memo", fill.said.memo] as [string, string]] : []),
+      ]);
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fill]);
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   // Accounts receivable and payable are offered here: a line on one names its customer or supplier.
   const accounts = journalAccounts(options.accounts, base, currency, true);
   const then = useRef<HTMLInputElement>(null);
 
   return (
-    <ActionForm action={action} state={state} pending={pending} draft={!draft} drafts={editing || draft ? [] : [keptLines]} className="grid gap-4">
+    <ActionForm ref={formEl} action={action} state={state} pending={pending} draft={!draft} drafts={editing || draft ? [] : [keptLines]} className="grid gap-4">
       <Message state={state} />
+      <AssistNotice fill={fill} notes={fillNotes} />
       {saved && !state && (
         <p role="status" className="rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">
           {saved === "request" ? "Saved: the journal waits for approval." : `Saved as journal ${saved}. Enter the next journal.`}
@@ -381,7 +431,8 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
         )}
       </div>
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={options.accounts} dimensions={options.dimensions} bad={bad} names={options.names} date={date} taxRates={options.taxRates}
-        currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount />
+        currency={options.currencies.length > 1 ? currency : undefined} grow canAddAccount
+        fill={fill} onNote={(text) => setFillNotes((n) => (n.includes(text) ? n : [...n, text]))} />
       <div className="grid gap-3 md:grid-cols-2">
         <div className="min-w-0">
           <label className="field-label" htmlFor="memo">Memo</label>

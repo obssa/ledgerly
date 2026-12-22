@@ -11,6 +11,7 @@ import { invoiceBody } from "@/lib/invoice";
 import { creditNoteEditBody, creditNoteEditProblem } from "@/lib/creditNote";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
+import { preparedWithAssistant } from "@/lib/assist/logged";
 
 /*
  * Server Functions behind the invoice screens. The API recalculates every amount and decides who may save
@@ -67,6 +68,8 @@ export async function createInvoice(_: FormState | undefined, form: FormData): P
     return refusal(error);
   }
   if (form.get("intent") === "correct") redirect(`/invoices/${encodeURIComponent(id)}?corrected=1`);
+  // A new one saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
+  if (!draft) await preparedWithAssistant(form, "invoice", id, ctx);
   // 112: its tags now; files chosen on the form go up from the browser before the page opens.
   const pending = await afterSave("invoice", id, form, ctx, `/invoices/${encodeURIComponent(id)}`);
   if (form.get("intent") === "approve") {

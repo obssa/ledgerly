@@ -1,11 +1,12 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, and go straight to where the work is done.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
-guide, takes you to the page where a task is done, and can point at each field of a form in turn while you fill it
-in. It never changes your books: it shows you how, and you do the work.
+guide, takes you to the page where a task is done, can point at each field of a form in turn while you fill it in,
+and fills a form in for you from what you type ("new invoice for Sheger Grand Hotel 5 bags at 1,100"). It never
+changes your books: you check what it filled in and you save it.
 
 ## Open the assistant
 
@@ -68,6 +69,67 @@ When you are already on that page, the assistant shows **You are on this page** 
 
 **Take me there** only opens the page. It does not fill anything in and it does not save anything. What you may do
 on the page depends on your role, as always. A link inside an answer opens that part of the guide in the assistant.
+
+## Say what you want done
+
+You can also type what you want done, the way you would say it. Above the guide's answers the assistant then shows a
+card with what it understood and a button to start it:
+
+| You type | The card offers |
+| --- | --- |
+| "new invoice for Sheger Grand Hotel 5 bags of roasted coffee at 1,100" | **Open New invoice filled in** |
+| "bill from Ethio Telecom 2,300 for internet due 15 January" | **Open New bill filled in** |
+| "spent 450 on taxi yesterday", "pay rent 20,000" | **Open New expense filled in** |
+| "quote Addis Conference Centre 3 coffee ceremony catering valid until 31 January" | **Open New quote filled in** |
+| "journal debit rent 3,000 credit petty cash 3,000 memo December rent" | **Open New journal entry filled in** |
+| "add customer Lucy Mart, email lucy@mart.example, tin 0012345670" | **Open New customer filled in** |
+| "new product Espresso cups sku ESP-6 price 250 cost 120" | **Open New product filled in** |
+| "received 8,000 from Tomoca Café Bole" | **Open New payment received**, for that customer |
+| "profit and loss last month", "who owes me" | The report, for that period |
+| "bills from Ethio Telecom last month" | The bills list, searched for them |
+| "INV-0012", "open bill 45" | That document |
+
+A sales order, supplier, sales receipt and payment to a supplier work the same way. A cash sale, purchase order,
+expense claim, transfer, fixed asset or project is opened empty: the card lists what you typed so you can fill it in.
+
+### What it reads
+
+- **Who:** the customer or supplier, looked up in your own lists. When a name fits more than one ("Abebe"), the card
+  shows each and you choose; the assistant never picks for you. A name that is not in the list is said on the card:
+  choose it on the form, or add it there.
+- **Dates:** "dated 3 December", "yesterday", "last Friday", "15/12/2026". In your company's calendar, Ethiopian or
+  Gregorian.
+- **When it is due:** a date, "due in 30 days", "net 30", "due on receipt"; for a quote "valid until"; for a sales
+  order "deliver by".
+- **Lines:** what for, how many, the unit and the price: "5 bags of coffee at 1,200", "consulting 5,000",
+  "2 laptops at 45,000 and 1 mouse at 800". A product is looked up in **Products and services**; on a bill or an
+  expense, words that are no product are looked up among your expense accounts.
+- **Currency**, when you name one: "USD 1,200".
+- **A journal entry's lines:** the account and the amount on each side, by name or by code ("debit 6100").
+- **A customer, supplier or product:** its name, email, phone, tax ID, code, sale and purchase price, unit.
+
+Words the assistant could not use are listed on the card under **Not used**, so you can type them on the form. For a
+payment, the card says the amount you typed: type it on the payment form, which shows what the customer or supplier
+owes.
+
+### The form fills itself in
+
+Click the card's button. The form opens and fills itself in the order a person would: the customer or supplier first,
+which brings their payment terms, due date, currency and address; then the date; then each line: the product, which
+brings its price, account and tax; the unit; how many; and the price you said. The form works out the totals, as it
+always does. So the form holds exactly what it would if you had typed the same things yourself.
+
+At the top, the form says **Filled in by the assistant. Check each field, then save.** If something you said could not
+be placed (a unit the product does not have, a currency the form does not offer), it is listed there.
+
+![A new invoice filled in by the assistant, with its notice above the form](shot:help-assistant-filled)
+
+Nothing is saved until you click **Save draft** or **Save and approve**. When you do, the record's history shows
+**Filled in by the assistant, then saved**, and the same line goes to the [audit log](guide:settings/audit-log).
+
+> [!NOTE]
+> If you have an unfinished form of the same kind, the assistant asks **Continue it, or start a new one?** first.
+> Starting a new one throws the unfinished one away; nothing is thrown away without asking.
 
 ## Follow a guided tour
 
@@ -174,14 +236,16 @@ assistant.
 
 ## What the assistant does not do
 
-- It never saves, approves, posts, pays, sends or deletes anything.
-- It answers from this guide. It does not read your books, so it cannot tell you a balance or what a customer owes:
-  for figures, open the report.
+- It never saves, approves, posts, pays, sends or deletes anything. It fills a form in; you check it and save it.
+- It answers from this guide. It reads from your books only the names it needs (customers, suppliers, products,
+  accounts, document numbers) and only those your role may see. It does not tell you a balance or what a customer
+  owes: it opens the report, and the figures come from the report.
 - It does not give tax or legal advice beyond what the guide says.
 - It works in English.
 
 > [!NOTE]
 > The assistant runs inside Evenbooks. What you type into it is not sent to any other service, and it is not kept.
+> Names are matched in your browser against your own lists; a document number is looked up in Evenbooks itself.
 
 ## Turn the assistant on or off
 
@@ -202,6 +266,10 @@ Under the same heading, **Show Getting started on the Overview** shows or hides 
 Everyone in the company, whatever their role, a custom role included. The assistant shows the same guide to everyone.
 It does not open a page your role cannot open: if you follow **Take me there** to a page you have no access to,
 Evenbooks tells you so, as it does from the menu. **Show me** is offered only for the tasks your role can do.
+
+A form your role cannot create is not offered: the card says so. A customer, supplier, product or account list your
+role cannot see is not looked up: choose the name on the form instead. A document number finds only the kinds of
+document your role can open.
 
 ## Related
 

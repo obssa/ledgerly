@@ -6491,6 +6491,174 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T207: assist events (165). An event is its company's, logged in the name of the person signed in; its kind and the
+-- kind of record it names are from the lists; a prepared event names its record, once; its detail is a small JSON
+-- object; and it is add-only: the application role reads and adds, and nobody changes, removes or empties it.
+-- One transaction, rolled back. Company A as f1, company B as f2; d1 to d4 stand for records of company A, d5 for one
+-- of company B (an event's record is loaded by the application, not by the database).
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2  constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  d1  constant uuid := '00000000-0000-0000-0000-000000207d01';
+  d2  constant uuid := '00000000-0000-0000-0000-000000207d02';
+  d3  constant uuid := '00000000-0000-0000-0000-000000207d03';
+  d4  constant uuid := '00000000-0000-0000-0000-000000207d04';
+  ev  constant uuid := '00000000-0000-0000-0000-000000207e01';
+  made assist_events;
+BEGIN
+  -- e: a valid event of each kind is accepted; a prepared event keeps an empty detail unless one is given.
+  INSERT INTO assist_events (id, company_id, user_id, kind, subject_type, subject_id) VALUES (ev, a, f1, 'prepared', 'invoice', d1);
+  INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id, detail) VALUES
+    (a, f1, 'suggestion_used',      'bill',    d2,   '{"field": "account_id"}'),
+    (a, f1, 'suggestion_dismissed', 'expense', d3,   '{"field": "tax_rate_id"}'),
+    (a, f1, 'insight_dismissed',    'insight', NULL, '{"insight": "overdue_invoices"}'),
+    (a, f1, 'on_device_on',         NULL,      NULL, '{}');
+  SELECT * INTO made FROM assist_events WHERE id = ev;
+  IF made.detail <> '{}'::jsonb OR made.created_at IS NULL OR (SELECT count(*) FROM assist_events) <> 5 THEN
+    RAISE EXCEPTION 'FAIL T207e: a valid event of each kind was not kept as logged';
+  END IF;
+  -- Every kind of record an event may name.
+  INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id)
+    SELECT a, f1, 'suggestion_used', t, d4
+      FROM unnest(ARRAY['invoice', 'bill', 'expense', 'quote', 'sales_order', 'journal_entry', 'customer', 'supplier', 'product', 'contact', 'insight']) AS t;
+
+  -- c: what is not an event.
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES (a, f1, 'typed', 'invoice', d2);
+    RAISE EXCEPTION 'FAIL T207c: an event of an unknown kind';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES (a, f1, 'prepared', 'payment', d2);
+    RAISE EXCEPTION 'FAIL T207c: an event about an unknown kind of record';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind) VALUES (a, f1, 'prepared');
+    RAISE EXCEPTION 'FAIL T207c: a prepared event that names no record';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_type) VALUES (a, f1, 'prepared', 'invoice');
+    RAISE EXCEPTION 'FAIL T207c: a prepared event with a kind of record and no id';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_id) VALUES (a, f1, 'prepared', d2);
+    RAISE EXCEPTION 'FAIL T207c: a prepared event with an id and no kind of record';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, detail) VALUES (a, f1, 'on_device_on', '["a list"]');
+    RAISE EXCEPTION 'FAIL T207c: a detail that is a list';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, detail) VALUES (a, f1, 'on_device_on', '"what the person typed"');
+    RAISE EXCEPTION 'FAIL T207c: a detail that is text';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, detail) VALUES (a, f1, 'on_device_on', jsonb_build_object('note', repeat('x', 1000)));
+    RAISE EXCEPTION 'FAIL T207c: a detail of more than 1000 bytes';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO assist_events (company_id, user_id, kind, detail) VALUES (a, f1, 'on_device_on', jsonb_build_object('note', repeat('x', 900)));
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES (a, f2, 'prepared', 'invoice', d2);
+    RAISE EXCEPTION 'FAIL T207c: an event was logged in another person''s name';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: one record is logged as prepared once; another record, or the same one under another kind, is a different event.
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES (a, f1, 'prepared', 'invoice', d1);
+    RAISE EXCEPTION 'FAIL T207d: one record was logged as prepared twice';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES
+    (a, f1, 'prepared', 'invoice', d2), (a, f1, 'suggestion_used', 'invoice', d1), (a, f1, 'suggestion_used', 'invoice', d1);
+
+  -- b: the application role neither changes nor removes an event.
+  BEGIN
+    UPDATE assist_events SET detail = '{"rewritten": true}' WHERE id = ev;
+    RAISE EXCEPTION 'FAIL T207b: an event was changed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM assist_events WHERE id = ev;
+    RAISE EXCEPTION 'FAIL T207b: an event was removed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF has_table_privilege('ledgerly_app', 'assist_events', 'UPDATE') OR has_table_privilege('ledgerly_app', 'assist_events', 'DELETE')
+     OR has_table_privilege('ledgerly_app', 'assist_events', 'TRUNCATE') OR has_table_privilege('ledgerly_app', 'assist_events', 'TRIGGER')
+     OR NOT has_table_privilege('ledgerly_app', 'assist_events', 'SELECT') OR NOT has_table_privilege('ledgerly_app', 'assist_events', 'INSERT') THEN
+    RAISE EXCEPTION 'FAIL T207b: the application role''s rights on assist events are not select and insert only';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'assist_events' AND tableowner IN ('ledgerly_app', 'ledgerly_web')) THEN
+    RAISE EXCEPTION 'FAIL T207b: the application role owns the assist events';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'assist_events'::regclass) THEN
+    RAISE EXCEPTION 'FAIL T207b: assist events are not under row-level security';
+  END IF;
+END $$;
+-- b: nor does the role that owns the table, which no grant stops: the events are kept by their own rule.
+RESET ROLE;
+DO $$
+DECLARE
+  ev constant uuid := '00000000-0000-0000-0000-000000207e01';
+BEGIN
+  BEGIN
+    UPDATE assist_events SET detail = '{"rewritten": true}' WHERE id = ev;
+    RAISE EXCEPTION 'FAIL T207b: the owner changed an event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM assist_events WHERE id = ev;
+    RAISE EXCEPTION 'FAIL T207b: the owner removed an event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    TRUNCATE assist_events;
+    RAISE EXCEPTION 'FAIL T207b: the events were emptied';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SET ROLE ledgerly_web;
+-- a: company B, as f2, sees none of company A's events and logs none for it; its own event is its own.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE
+  a  constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b  constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f2 constant uuid := '00000000-0000-0000-0000-0000000000f2';
+  d1 constant uuid := '00000000-0000-0000-0000-000000207d01';
+  d5 constant uuid := '00000000-0000-0000-0000-000000207d05';
+BEGIN
+  IF EXISTS (SELECT 1 FROM assist_events) THEN
+    RAISE EXCEPTION 'FAIL T207a: company B saw company A''s events';
+  END IF;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES (a, f2, 'prepared', 'bill', d5);
+    RAISE EXCEPTION 'FAIL T207a: company B logged an event for company A';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- The same record id in another company is another company's record: not the event company A logged.
+  INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES (b, f2, 'prepared', 'invoice', d1), (b, f2, 'prepared', 'bill', d5);
+END $$;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  b  constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1 constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  d5 constant uuid := '00000000-0000-0000-0000-000000207d05';
+BEGIN
+  IF EXISTS (SELECT 1 FROM assist_events WHERE company_id = b OR subject_id = d5) THEN
+    RAISE EXCEPTION 'FAIL T207a: company A saw company B''s events';
+  END IF;
+  BEGIN
+    INSERT INTO assist_events (company_id, user_id, kind, subject_type, subject_id) VALUES (b, f1, 'prepared', 'bill', d5);
+    RAISE EXCEPTION 'FAIL T207a: company A logged an event for company B';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- 5 of each kind, 11 kinds of record, 1 large detail, 3 more of d: all company A's own, none changed.
+  IF (SELECT count(*) FROM assist_events) <> 20 OR (SELECT count(*) FROM assist_events WHERE kind = 'prepared') <> 2 THEN
+    RAISE EXCEPTION 'FAIL T207a: company A''s events are not the ones it logged';
+  END IF;
+  RAISE NOTICE 'PASS T207 an assist event is its company''s and its person''s, of a known kind, names a prepared record once, and is add-only';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

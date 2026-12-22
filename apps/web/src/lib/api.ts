@@ -2226,6 +2226,9 @@ export interface InvoiceReminderSent { kind: "manual" | "scheduled"; step: numbe
 
 export interface Invitation { company_name: string; role: string; email: string; name: string; new_account: boolean; expires_at: string }
 
+/** A document the assistant's lookup found by its number: enough to tell two apart and to open its page. */
+export interface AssistDocument { id: string; type: string; number: string; reference: string | null; issue_date: string | null; status: string; contact: string | null }
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) {
     super(message);
@@ -2677,6 +2680,11 @@ export const ledgerly = {
   createPaymentTerm: (body: Omit<PaymentTerm, "id" | "is_active">, ctx: RequestOptions) => api<PaymentTerm>("payment-terms", { ...ctx, method: "POST", body }),
   updatePaymentTerm: (id: string, body: Omit<PaymentTerm, "id">, ctx: RequestOptions) => api<PaymentTerm>(`payment-terms/${encodeURIComponent(id)}`, { ...ctx, method: "PUT", body }),
   saveNumbering: (body: Omit<Numbering, "next_number" | "include_year">, ctx: RequestOptions) => api<Numbering>("numbering", { ...ctx, method: "PUT", body }),
+  /** The assistant: the documents that carry a number, of the kinds the role may open (read only). */
+  assistDocuments: (q: { number: string; type?: string }, ctx: RequestOptions) => api<{ data: AssistDocument[]; more: boolean }>("assist/documents", { ...ctx, query: q }),
+  /** The assistant: a record just saved from a form it filled in is logged as prepared with it (its kind and id, nothing typed). */
+  assistPrepared: (subject_type: string, subject_id: string, ctx: RequestOptions) =>
+    api<{ data: { id: string } }>("assist/events", { ...ctx, method: "POST", body: { kind: "prepared", subject_type, subject_id } }),
   customers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
     api<{ data: Customer[]; can: { create: boolean; edit: boolean } }>("customers", { ...ctx, query: q }),
   customer: (id: string, ctx: RequestOptions) => api<Customer>(`customers/${encodeURIComponent(id)}`, ctx),

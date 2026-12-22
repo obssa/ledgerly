@@ -8,6 +8,7 @@ import { afterSave } from "@/lib/afterSave";
 import { invoiceBody } from "@/lib/invoice";
 import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
+import { preparedWithAssistant } from "@/lib/assist/logged";
 
 /*
  * Server Functions behind the bill screens. The API recalculates every amount and decides who may save (bills.create),
@@ -76,6 +77,8 @@ export async function createBill(_: FormState | undefined, form: FormData): Prom
     return refusal(error);
   }
   if (correcting) redirect(`/bills/${encodeURIComponent(id)}?corrected=1`);
+  // A new one saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
+  if (!existing) await preparedWithAssistant(form, "bill", id, ctx);
   // 112: its tags now; files chosen on the form go up from the browser before the page opens.
   const pending = await afterSave("bill", id, form, ctx, `/bills/${encodeURIComponent(id)}`);
   if (form.get("intent") === "approve") {

@@ -3,6 +3,9 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { usePathname } from "next/navigation";
 import { draftKey, forgetAll, forgetOld, keepable, keptAgo, readDraft, sameFields, type DraftEntry } from "@/lib/formDraft";
+import { clearHandoff, fieldsFor, take, type Fill } from "@/lib/assist/handoff";
+import type { FormId } from "@/lib/assist/intents";
+import { PREPARED_FIELD } from "@/lib/assist/prepared";
 
 /**
  * Unfinished forms, kept in this browser until they are saved (lib/formDraft.ts says what is kept and for how long).
@@ -45,6 +48,9 @@ export function DraftScopeProvider({ scope, children }: { scope: string | null; 
       if (e.target instanceof HTMLFormElement && e.target.hasAttribute("data-signout")) {
         const st = draftStorage();
         if (st) try { forgetAll(st); } catch { /* blocked */ }
+        // And whatever the assistant was handing to a form that has not opened yet.
+        const tab = handoffStorage();
+        if (tab) try { clearHandoff(tab); } catch { /* blocked */ }
       }
     };
     document.addEventListener("submit", onSubmit, true);
@@ -108,6 +114,8 @@ export interface Draft {
   forget: () => void;
   /** The form was sent; if the page then moves on before an answer (a redirect), the draft goes. */
   sending: (on: boolean) => void;
+  /** Kept from now on as if the person had typed: what the assistant fills in is theirs to finish later. */
+  touch: () => void;
 }
 
 /**
@@ -169,6 +177,7 @@ export function useFormDraft(form: RefObject<HTMLFormElement | null>, { id, enab
       setRestoredAt(null);
     },
     sending: (on) => { sent.current = on; },
+    touch: () => undefined,   // fields are kept as their input events come, the assistant's included
   };
 }
 
@@ -234,6 +243,7 @@ export function useStateDraft<T>(id: string, value: T, restore: (value: T) => vo
       setRestoredAt(null);
     },
     sending: (on) => { sent.current = on; },
+    touch: () => { touched.current = true; },
   };
 }
 
@@ -246,4 +256,64 @@ export function DraftNotice({ at, onDiscard }: { at: number | null; onDiscard: (
       <button type="button" className="font-semibold text-brand underline-offset-2 hover:underline" onClick={onDiscard}>Discard it</button>
     </p>
   );
+}
+
+// ---- Filled in by the assistant -----------------------------------------------------------------------------------
+
+/** This tab's own storage, where the assistant leaves what it prepared for the form it opens (lib/assist/handoff.ts). */
+export function handoffStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the assistant prepared for this form, taken once as the form opens (and gone from the tab whether it is for
+ * this form or not). Null when there is none, or for a form that is not a new one (`enabled` false).
+ */
+export function useAssistFill(form: FormId, enabled = true): Fill | null {
+  const [fill, setFill] = useState<Fill | null>(null);
+  const took = useRef(false);
+  useEffect(() => {
+    if (!enabled || took.current) return;
+    took.current = true;
+    const tab = handoffStorage();
+    const found = tab ? take(tab, form) : null;
+    if (found) queueMicrotask(() => setFill(found));
+  }, [enabled, form]);
+  return fill;
+}
+
+/**
+ * Says the form was filled in by the assistant, and what it could not put in, until the form is saved. Carries the
+ * field that has the save logged as prepared with the assistant (lib/assist/logged.ts).
+ */
+export function AssistNotice({ fill, notes = [] }: { fill: Fill | null; notes?: string[] }) {
+  if (!fill) return null;
+  return (
+    <div role="status" data-assist="filled" className="col-span-full mb-4 w-full basis-full rounded-lg border border-[#cfe3dc] bg-[#f0faf7] px-3 py-2 text-[13px] text-ink">
+      <input type="hidden" name={PREPARED_FIELD} value="1" />
+      <p><b>Filled in by the assistant.</b> Check each field, then save.</p>
+      {notes.length > 0 && <ul className="mt-1 list-disc pl-5 text-muted">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+    </div>
+  );
+}
+
+/**
+ * A new customer's, supplier's or product's form filled in from what was said: each field takes its value as typing
+ * would, so the form's own checks and its kept draft follow. Put inside the form.
+ */
+export function AssistFields({ form }: { form: FormId }) {
+  const fill = useAssistFill(form);
+  const anchor = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = anchor.current?.closest("form");
+    if (!fill || !el) return;
+    // After the form's own first effects (its kept draft reads the fields as they open), as a person would type.
+    const t = setTimeout(() => apply(el, fieldsFor(form, fill.said)), 0);
+    return () => clearTimeout(t);
+  }, [fill, form]);
+  return <><span ref={anchor} hidden /><AssistNotice fill={fill} /></>;
 }

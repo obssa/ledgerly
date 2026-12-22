@@ -3,5 +3,6 @@
   { "name": "help-new-menu", "path": "/", "steps": [{ "press": "n" }] },
   { "name": "help-assistant-page", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "waitFor": "#assist-panel h3" }] },
   { "name": "help-assistant-answer", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "fill": ["#assist-ask", "how do I record a payment from a customer"] }, { "press": "Enter" }, { "waitFor": "#assist-panel .assist-prose" }] },
+  { "name": "help-assistant-filled", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "fill": ["#assist-ask", "new invoice for Sheger Grand Hotel 5 bags of roasted coffee at 1,100"] }, { "press": "Enter" }, { "waitFor": "section[aria-label=\"What the assistant can do\"] button.btn-primary:not([disabled])" }, { "click": "section[aria-label=\"What the assistant can do\"] button.btn-primary:not([disabled])" }, { "waitFor": "[data-assist=\"filled\"]" }, { "click": "#assist-panel button[aria-label=\"Close help\"]" }, { "wait": 1500 }] },
   { "name": "help-assistant-tour", "path": "/invoices/new?tour=new-invoice", "steps": [{ "waitFor": "[data-tour=\"new-invoice\"][data-tour-standing=\"found\"]" }, { "click": "[data-tour-next]" }, { "waitFor": "[data-tour-step=\"1\"][data-tour-standing=\"found\"]" }, { "wait": 500 }] }
 ]

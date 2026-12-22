@@ -77,6 +77,7 @@ const ACTIONS: Record<string, string> = {
   invoice_emailed: "Emailed to the customer",
   invoice_shared: "Shared by WhatsApp",
   invoice_reminder_sent: "Reminder sent",
+  prepared_with_assistant: "Filled in by the assistant, then saved",
   payment_allocated: "Payment applied",
   credit_applied: "Credit applied",
   credit_unapplied: "Credit taken off (supplier credit voided)",

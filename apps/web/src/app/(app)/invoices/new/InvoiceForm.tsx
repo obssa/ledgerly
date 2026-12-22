@@ -8,7 +8,10 @@ import { EmailNotSaved } from "@/components/EmailNotSaved";
 
 import Link from "@/components/Link";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { DraftNotice, useFormDraft, useStateDraft } from "@/components/FormDrafts";
+import { apply, AssistNotice, DraftNotice, useAssistFill, useFormDraft, useStateDraft } from "@/components/FormDrafts";
+import type { Fill } from "@/lib/assist/handoff";
+import type { FormId } from "@/lib/assist/intents";
+import { unitFor } from "@/lib/assist/match";
 import { useRouter } from "next/navigation";
 import { addressText } from "@/lib/address";
 import { Card } from "@/components/ui";
@@ -144,6 +147,21 @@ const addDays = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
+
+/** The forms of this file the assistant fills in (new ones only). */
+const ASSIST_FORMS: Partial<Record<string, FormId>> = { invoice: "invoice", bill: "bill", expense: "expense", quote: "quote", sales_order: "sales_order" };
+
+/**
+ * What the assistant fills in, in the order a person would: who it is for (which brings their terms, currency,
+ * addresses and usual account), the date, a due date said, a currency said, then each line: a line to put it on,
+ * its product or what it was for, its unit, then its quantity and price as said. One step a render, so each step
+ * works from what the one before it left. A total is never written: the form works it out as it always does.
+ */
+type FillStep = { do: "touch" | "party" | "date" | "due" | "currency" } | { do: "room" | "pick" | "unit" | "amounts"; line: number };
+function fillPlan(fill: Fill): FillStep[] {
+  const lines = (fill.said.lines ?? []).flatMap((_, line): FillStep[] => [{ do: "room", line }, { do: "pick", line }, { do: "unit", line }, { do: "amounts", line }]);
+  return [{ do: "touch" }, { do: "party" }, { do: "date" }, { do: "due" }, { do: "currency" }, ...lines];
+}
 
 /**
  * A new invoice on the company's own customers, income accounts, tax rates and currencies. Totals are previewed with
@@ -476,6 +494,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
       setLines((ls) => ls.map((l) => (l.accountId === firstAccount ? { ...l, accountId: usual } : l)));
     }
   };
+  /** The date changes (typed, picked, or said to the assistant): on a termed document the due date follows from it. */
+  const changeDate = (v: string) => {
+    setIssueDate(v);
+    if (termed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(v)) setDue(dueBy(v, termId, customerId));
+  };
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const blankLine = (key: number, section: Line["section"]): Line => ({ key, section, itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: startRate(customer), accountId: lastAccount.current || firstAccount });
   // A supplier's usual account is where new category lines start (it replaced the first account on the lines there).
@@ -551,6 +574,75 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     : [{ key: "lines", mode: "sale", title: "Line items", noun: "" }];
   const bad = (name: string) => Boolean(state?.fields?.[name]);
 
+  // Filled in by the assistant (lib/assist/handoff.ts): a new document only, through the form's own handlers, so its
+  // prices, tax, terms and accounts follow the rules they follow when typed. What it could not put in is said.
+  const assistForm = ASSIST_FORMS[kind];
+  const fill = useAssistFill(assistForm ?? "invoice", !draft && assistForm !== undefined);
+  const plan = useMemo(() => (fill ? fillPlan(fill) : []), [fill]);
+  const [fillAt, setFillAt] = useState(0);
+  const [fillNotes, setFillNotes] = useState<string[]>([]);
+  const fillKeys = useRef<number[]>([]);
+  useEffect(() => {
+    if (!fill || fillAt >= plan.length) return;
+    // After the effect, as the form's other reads of kept state are (components/FormDrafts.tsx); never after its cleanup.
+    let live = true;
+    queueMicrotask(() => {
+      if (!live) return;
+      const step = plan[fillAt];
+      const note = (text: string) => setFillNotes((n) => (n.includes(text) ? n : [...n, text]));
+      const said = fill.said;
+      if (step.do === "touch") keptState.touch();
+      else if (step.do === "party" && fill.party) {
+        const c = contacts.find((x) => x.id === fill.party!.id);
+        if (c) chooseContact(c);
+        else note(`${fill.party.name} is not among the ${words.parties} this form offers: choose the ${words.who}.`);
+      } else if (step.do === "date" && said.date) changeDate(said.date);
+      else if (step.do === "due" && said.due) {
+        if (termed) setDue(said.due);
+        else if (!onTheSpot && formRef.current) apply(formRef.current, [["due_date", said.due]]);
+      } else if (step.do === "currency" && said.currency && said.currency !== currency) {
+        if (options.currencies.includes(said.currency)) changeCurrency(said.currency);
+        else note(`${said.currency} is not one of the company's currencies: the ${words.noun} is in ${currency}.`);
+      } else if ("line" in step) {
+        const said_ = said.lines?.[step.line];
+        if (!said_) { setFillAt(fillAt + 1); return; }
+        const chosen = fill.items[step.line];
+        const item = chosen ? items.find((it) => it.id === chosen.id) : undefined;
+        const section = sections ? (item ? "item" : "category") : sectionOf(null);
+        const open = (l: Line) => l.section === section && !filled(l) && !fillKeys.current.includes(l.key);
+        const key = fillKeys.current[step.line];
+        const line = lines.find((l) => l.key === key);
+        if (step.do === "room") {
+          if (!lines.some(open)) addLine(section);
+        } else if (step.do === "pick") {
+          const free = lines.find(open);
+          if (free) {
+            fillKeys.current[step.line] = free.key;
+            const category = fill.categories?.[step.line];
+            if (item) pickItem(free.key, item.id);
+            else if (category && accounts.some((a) => a.id === category.id)) update(free.key, { accountId: category.id, description: said_.item ?? "" });
+            else update(free.key, { description: said_.item ?? "" });
+            if (chosen && !item) note(`${chosen.name} is not offered on this form: the line has its words instead.`);
+          }
+        } else if (step.do === "unit" && line && item && said_.unit && withUnits) {
+          const unit = unitFor(said_.unit, item.unit, item.units ?? []);
+          if (unit === null) note(`${item.name} is not sold in "${said_.unit}": the line is in ${item.unit}.`);
+          else if (unit !== "") pickUnit(line.key, unit);
+        } else if (step.do === "amounts" && line) {
+          // A category line has an amount and no quantity: the price of one times the quantity, worked out exactly.
+          const patch: Partial<Line> = line.section === "category"
+            ? (said_.price ? { unitPrice: groupAmount((said_.quantity ? timesFactor(said_.price, said_.quantity) : said_.price) ?? said_.price), quantity: "1", auto: false } : {})
+            : { ...(said_.quantity ? { quantity: said_.quantity } : {}), ...(said_.price ? { unitPrice: groupAmount(said_.price), auto: false } : {}) };
+          if (Object.keys(patch).length > 0) update(line.key, patch);
+        }
+      }
+      setFillAt(fillAt + 1);
+    });
+    return () => { live = false; };
+    // One step a render, each with the state the step before it left.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fill, fillAt, plan]);
+
   // Only the demo, which cannot add one, stops here; anywhere else the first one is added from the form.
   if (contacts.length === 0 && options.demo) {
     return (
@@ -625,6 +717,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
       <div className="flex min-w-0 flex-col gap-4">
         {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
         <DraftNotice at={keptAt} onDiscard={() => { keptState.discard(); keptFields.discard(); }} />
+        <AssistNotice fill={fill} notes={fillNotes} />
         {correcting && (
           <Card label="Editing a posted document" className="border-brand/40 bg-brand-tint/40">
             <h2 className="text-[17px] font-bold">Editing a posted {words.noun}</h2>
@@ -767,10 +860,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             {!requisition && <div>
               <label className="field-label" htmlFor="issue_date">{({ invoice: "Invoice date", bill: "Bill date", expense: "Payment date", sales_receipt: "Sale date", quote: "Quote date",
                 sales_order: "Order date", purchase_order: "Order date" } as Record<string, string>)[kind] ?? "Date"}</label>
-              <DateInput className={`field ${bad("issue_date") ? "!border-bad" : ""}`} id="issue_date" name="issue_date" value={issueDate} required onValue={(v) => {
-                setIssueDate(v);
-                if (termed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(v)) setDue(dueBy(v, termId, customerId));
-              }} />
+              <DateInput className={`field ${bad("issue_date") ? "!border-bad" : ""}`} id="issue_date" name="issue_date" value={issueDate} required onValue={changeDate} />
             </div>}
             {termed && (
               <div>

@@ -30,6 +30,8 @@ use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffIssueController;
 use App\Http\Controllers\IssueReportController;
+use App\Http\Controllers\AssistEventController;
+use App\Http\Controllers\AssistLookupController;
 use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\QuoteLinkController;
 use App\Http\Controllers\ShareController;
@@ -225,6 +227,10 @@ Route::prefix('v1')->group(function () {
                 Route::post('company/archive', [CompanySettingsController::class, 'archive']);
             });
             Route::put('company', [CompanySettingsController::class, 'update']);
+            // 165: a record saved from a form the assistant filled in is logged as prepared with it, once.
+            Route::post('assist/events', [AssistEventController::class, 'store']);
+            // The assistant's lookup of a document by its number: read-only, the kinds the role may open.
+            Route::get('assist/documents', [AssistLookupController::class, 'documents']);
             Route::post('demo/start-fresh', [\App\Http\Controllers\DemoBooksController::class, 'startFresh']);   // 101: the demo's owner only
             Route::post('demo/fill', [\App\Http\Controllers\DemoBooksController::class, 'fill']);
             Route::put('company/period-lock', [CompanySettingsController::class, 'periodLock']);

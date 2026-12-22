@@ -147,6 +147,15 @@ export function shiftDay(iso: string, k: number, cal: Calendar): string {
 }
 
 const span = (first: Month, months: number, cal: Calendar): Range => ({ from: monthStart(first, cal), to: monthEnd(shiftMonth(first, months - 1), cal) });
+
+/** Whole months of the company's calendar as dates: November 2026 (2026, 11, 1), or the three months from Meskerem 2019. */
+export const monthsFrom = (year: number, month: number, months: number, cal: Calendar): Range => span(shiftMonth({ y: year, m: month }, 0), months, cal);
+
+/** The year and month (1-12, Pagume counted with Nehase) a date falls in, in the company's calendar. */
+export const calendarMonthOf = (iso: string, cal: Calendar): { year: number; month: number } => {
+  const { y, m } = monthOf(iso, cal);
+  return { year: y, month: m };
+};
 const quarterFirst = (mo: Month): Month => ({ y: mo.y, m: Math.floor((mo.m - 1) / 3) * 3 + 1 });
 
 // ---- Fiscal years ------------------------------------------------------------------------------------------------

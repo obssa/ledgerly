@@ -40,6 +40,10 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/issue-reports/{report}/files/{file}' => 'company.view',
         'POST api/v1/issue-reports' => 'company.view',
         'POST api/v1/issue-reports/{report}/answer' => 'company.view',
+        // 165: prepared with the assistant, for every role; the record's own view permission is asked for next.
+        'POST api/v1/assist/events' => 'assistant.use',
+        // The assistant's lookup of a document by number, for every role; each kind's own view permission is asked for next.
+        'GET api/v1/assist/documents' => 'assistant.use',
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',

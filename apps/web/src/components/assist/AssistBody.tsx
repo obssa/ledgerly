@@ -11,6 +11,9 @@ import { leadOf, type Section } from "@/lib/assist/sections";
 import { locate, pathOf, settingAllows } from "@/lib/navigation";
 import { tourForSection, toursOnPage } from "@/content/assist/tours";
 import { pathOfStart, startHolds, stepFor, type Tour } from "@/lib/assist/tours";
+import { formOf } from "@/lib/assist/intents";
+import { understand } from "@/lib/assist/parse";
+import { ActionCard } from "./ActionCard";
 import { backAssist, closeAssist, showAssist, useAssist } from "./store";
 import { startTour } from "./tour";
 
@@ -161,10 +164,28 @@ function OnThisPage({ here }: { here: Section | null }) {
   );
 }
 
-/** The answers to a question: the best piece of the guide, with up to two more to choose from. */
+/**
+ * The answers to a question: what the assistant can do for it, when it is something to do (a form to open filled in,
+ * a report, a list, a document), then the best piece of the guide, with up to two more to choose from.
+ */
 function Answers({ question, here }: { question: string; here: string | null }) {
-  const hits = useMemo(() => answers(question, { limit: 3, here }), [question, here]);
+  const { day } = useAssist();
+  const understood = useMemo(() => (day ? understand(question, day) : null), [question, day]);
+  // Asked to be walked through something: the guide's answer on it, with its Show me. Asked for a new record: the
+  // guide's section on that form, not whatever else the names and figures typed happen to match.
+  const asked = understood?.kind === "tour" ? understood.about : understood?.kind === "create" ? `create ${formOf(understood.form).label}` : question;
+  const hits = useMemo(() => answers(asked, { limit: 3, here }), [asked, here]);
   const [at, setAt] = useState(0);
+  const action = understood && day && understood.kind !== "guide" && understood.kind !== "tour" ? <ActionCard understood={understood} day={day} /> : null;
+  if (hits.length === 0 && action) {
+    return (
+      <section aria-labelledby="assist-title">
+        <p className={eyebrow}>You asked</p>
+        <h3 id="assist-title" className="mb-3 mt-1 text-[15px] font-bold leading-snug">“{question}”</h3>
+        {action}
+      </section>
+    );
+  }
   if (hits.length === 0) {
     return (
       <section aria-labelledby="assist-title">
@@ -184,7 +205,9 @@ function Answers({ question, here }: { question: string; here: string | null }) 
     <section aria-labelledby="assist-title">
       <p className={eyebrow}>You asked</p>
       <h3 id="assist-title" className="mt-1 text-[15px] font-bold leading-snug">“{question}”</h3>
-      {!hits[0].sure && (
+      {action && <div className="mt-3">{action}</div>}
+      {action && <p className={`mb-1 ${eyebrow}`}>From the guide</p>}
+      {!action && !hits[0].sure && (
         <p role="status" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] leading-relaxed text-warn">
           Nothing in the guide matches this closely. These are the nearest.
         </p>
