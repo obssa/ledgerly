@@ -136,9 +136,11 @@ final class AssistInsightTest extends TestCase
         $got = $this->notices();
         $bank = $this->system('bank');
         $this->assertSame(['It has never been reconciled.', "/banking/{$bank}/reconcile"], [$got->firstWhere('key', "reconcile:{$bank}")['reason'] ?? null, $got->firstWhere('key', "reconcile:{$bank}")['href'] ?? null]);
-        $queue = $this->getJson('/api/v1/journal-entries/review', $this->h)->assertOk()->json('data');
-        $this->assertCount(1, $queue);
-        $this->assertSame('An unusual entry to review', $got->firstWhere('key', 'review')['title'] ?? null);
+        // The journal is the one unusual entry. Run between 22:00 and 05:00 company time (the database's own clock, which
+        // the test does not set), every entry it posts is also flagged as posted at night: those count as well then.
+        $queue = collect($this->getJson('/api/v1/journal-entries/review', $this->h)->assertOk()->json('data'));
+        $this->assertCount(1, $queue->reject(fn (array $e) => $e['flags'] === ['out_of_hours']));
+        $this->assertSame($queue->count() === 1 ? 'An unusual entry to review' : "{$queue->count()} unusual entries to review", $got->firstWhere('key', 'review')['title'] ?? null);
         $this->assertSame('At or below their reorder point: Coffee beans.', $got->firstWhere('key', 'stock_low')['reason'] ?? null);
         // Every tax return the calendar shows overdue or due soon, and no other.
         $calendar = $this->getJson('/api/v1/tax/calendar', $this->h)->assertOk()->json('kinds');
