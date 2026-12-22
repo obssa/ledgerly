@@ -150,6 +150,12 @@ final class TenantIsolationTest extends TestCase
         }
     }
 
+    /**
+     * Routes that read one record named in the query string, not a list: called as company A with B's id they find
+     * nothing (404), as a URL with B's id does; with A's own id they answer (the permission matrix calls them so).
+     */
+    private const LOOKS_UP_ONE = ['api/v1/assist/suggestions'];
+
     public function test_lists_and_reports_never_contain_another_companys_records(): void
     {
         $routes = array_filter($this->companyRoutes(), fn (Route $r) => in_array('GET', $r->methods(), true) && $r->parameterNames() === []);
@@ -157,7 +163,7 @@ final class TenantIsolationTest extends TestCase
 
         foreach ($routes as $route) {
             $response = $this->callRoute($route, $this->b, ['X-Company-Id' => $this->a['company']]);
-            $this->assertSame(200, $response->getStatusCode(), $this->describe($route, 'company A', $response));
+            $this->assertSame(in_array($route->uri(), self::LOOKS_UP_ONE, true) ? 404 : 200, $response->getStatusCode(), $this->describe($route, 'company A', $response));
             $this->assertNoDataOf($this->b, $response, $route);
         }
 

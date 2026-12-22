@@ -55,6 +55,7 @@ final class AssistCheckTest extends TestCase
         $few = $this->supplier('Addis Packaging PLC');
         $this->bill($few, '2026-10-01', [['6800', '400']]);
         $this->bill($few, '2026-11-01', [['6800', '400']]);
+        $before = $this->written();
         $this->assertSame([], $this->found('bill', ['contact_id' => $few, 'total' => '9000.00'], 'unusual_amount'));
 
         // It only read.
@@ -144,6 +145,7 @@ final class AssistCheckTest extends TestCase
     public function test_a_rate_far_from_the_days_rate_is_pointed_out(): void
     {
         $date = now()->format('Y-m-d');
+        $this->putJson('/api/v1/currencies', ['currency' => 'USD', 'enabled' => true], $this->h)->assertOk();
         $this->postJson('/api/v1/exchange-rates', ['currency' => 'USD', 'rate_date' => $date, 'rate' => '150'], $this->h)->assertCreated();
         $supplier = $this->supplier('Global Shipping LLC');
 
