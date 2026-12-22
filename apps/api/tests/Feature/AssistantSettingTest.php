@@ -56,8 +56,8 @@ final class AssistantSettingTest extends TestCase
         $this->putJson('/api/v1/company', ['version' => $version(), 'assistant' => ['enabled' => false]], $h)->assertOk()
             ->assertJsonPath('assistant.enabled', false)->assertJsonPath('can.assistant', false);
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $company, 'subject_type' => 'company', 'action' => 'updated'])->orderByDesc('id')->first();
-        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->before, true));
-        $this->assertSame(['assistant' => ['enabled' => false, 'skipped' => [], 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->after, true));
+        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'questions' => true, 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->before, true));
+        $this->assertSame(['assistant' => ['enabled' => false, 'skipped' => [], 'questions' => true, 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->after, true));
         $this->assertSame((string) $owner->getKey(), (string) $audit->user_id);
         $this->actingAs($members['viewer'], 'sanctum');
         $this->getJson('/api/v1/company', $h)->assertOk()->assertJsonPath('can.assistant', false);
@@ -149,8 +149,8 @@ final class AssistantSettingTest extends TestCase
             ->assertJsonPath('assistant.skipped', ['opening', 'team'])->assertJsonPath('assistant.enabled', true)->assertJsonPath('assistant.getting_started', true)
             ->assertJsonPath('can.assistant', true);
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $a, 'subject_type' => 'company', 'action' => 'updated'])->orderByDesc('id')->first();
-        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->before, true));
-        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => ['opening', 'team'], 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->after, true));
+        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'questions' => true, 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->before, true));
+        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => ['opening', 'team'], 'questions' => true, 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->after, true));
         $this->assertSame((string) $owner->getKey(), (string) $audit->user_id);
         $this->assertSame(['enabled' => true, 'skipped' => ['opening', 'team']], $kept($a), 'shown or hidden was not chosen, so it is not written down');
         $put(['skipped' => ['team']])->assertOk()->assertJsonPath('assistant.skipped', ['team']);
@@ -170,8 +170,8 @@ final class AssistantSettingTest extends TestCase
         $put(['getting_started' => false])->assertOk()->assertJsonPath('assistant.getting_started', false)->assertJsonPath('assistant.enabled', true);
         $this->getJson('/api/v1/company', $h)->assertOk()->assertJsonPath('assistant.getting_started', false)->assertJsonPath('can.assistant', true);
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $a, 'subject_type' => 'company', 'action' => 'updated'])->orderByDesc('id')->first();
-        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->before, true));
-        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'checks_off' => [], 'getting_started' => false]], json_decode((string) $audit->after, true));
+        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'questions' => true, 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->before, true));
+        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'questions' => true, 'checks_off' => [], 'getting_started' => false]], json_decode((string) $audit->after, true));
 
         // Switching the assistant off and on again leaves the list as it was.
         $put(['enabled' => false])->assertOk()->assertJsonPath('assistant.getting_started', false);
