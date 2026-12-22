@@ -9,6 +9,9 @@ import { EmailNotSaved } from "@/components/EmailNotSaved";
 import Link from "@/components/Link";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apply, AssistNotice, DraftNotice, useAssistFill, useFormDraft, useStateDraft } from "@/components/FormDrafts";
+import { FormSuggestions, type SuggestionUses } from "@/components/assist/FormSuggestions";
+import type { SuggestingForm } from "../../assist/actions";
+import type { AssistSuggestions } from "@/lib/api";
 import type { Fill } from "@/lib/assist/handoff";
 import type { FormId } from "@/lib/assist/intents";
 import { unitFor } from "@/lib/assist/match";
@@ -147,6 +150,13 @@ const addDays = (date: string, days: number) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
+
+/** The forms of this file that ask for suggestions from the books when their customer or supplier is chosen. */
+const SUGGESTING: Partial<Record<string, SuggestingForm>> = { invoice: "invoice", sales_receipt: "sales_receipt", quote: "quote", sales_order: "sales_order",
+  bill: "bill", purchase_order: "purchase_order", expense: "expense" };
+
+/** A quantity or price as the API sends it (1.00, 1150.50) the way a person types it: 1, 1,150.5. */
+const asTyped = (v: string) => groupAmount(v.includes(".") ? v.replace(/\.?0+$/, "") : v);
 
 /** The forms of this file the assistant fills in (new ones only). */
 const ASSIST_FORMS: Partial<Record<string, FormId>> = { invoice: "invoice", bill: "bill", expense: "expense", quote: "quote", sales_order: "sales_order" };
@@ -474,6 +484,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
 
   /** Choosing a customer (or supplier) fills the form from them: email, addresses, terms, currency, usual account. */
   const chooseContact = (c: ContactOption | undefined) => {
+    suggestedTax.current = null;
+    setSuggestFor(c?.id ?? null);
     // Lines still on the rate the last customer started them on move to this one's (exempt from VAT, or not).
     const [from, to] = [startRate(customer), startRate(c)];
     if (from !== to) setLines((ls) => ls.map((l) => (!l.taxTyped && l.taxRateId === from ? { ...l, taxRateId: to } : l)));
@@ -500,9 +512,56 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     if (termed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(v)) setDue(dueBy(v, termId, customerId));
   };
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const blankLine = (key: number, section: Line["section"]): Line => ({ key, section, itemId: "", description: "", quantity: "1", unitPrice: "", taxRateId: startRate(customer), accountId: lastAccount.current || firstAccount });
+  const blankLine = (key: number, section: Line["section"]): Line => ({ key, section, itemId: "", description: "", quantity: "1", unitPrice: "",
+    taxRateId: suggestedTax.current ?? startRate(customer), ...(suggestedTax.current !== null ? { taxTyped: true } : {}), accountId: lastAccount.current || firstAccount });
   // A supplier's usual account is where new category lines start (it replaced the first account on the lines there).
   const lastAccount = useRef("");
+  // Suggestions from the books (components/assist/FormSuggestions.tsx): asked for when a customer or supplier is chosen,
+  // never when the form opens. A tax taken from them is where new lines start too.
+  const [suggestFor, setSuggestFor] = useState<string | null>(null);
+  const suggestedTax = useRef<string | null>(null);
+  const suggesting = SUGGESTING[kind];
+  /**
+   * "Fill like last time": the lines of the contact's last document, as they were, each as a line picked by hand
+   * would be: a product's account from the product, a unit only if the product still has it, a tax rate only if this
+   * form still offers it (else the line starts where any new line does). Its quantity and price are last time's.
+   */
+  const fillLike = (last: NonNullable<AssistSuggestions["last"]>) => setLines((ls) => {
+    let key = Math.max(0, ...ls.map((l) => l.key));
+    const made = last.lines.map((was): Line => {
+      const item = was.item_id ? items.find((i) => i.id === was.item_id) : undefined;
+      const account = item?.account_id && accounts.some((a) => a.id === item.account_id) ? item.account_id
+        : accounts.some((a) => a.id === was.account_id) ? was.account_id : lastAccount.current || firstAccount;
+      const tax = was.tax_rate_id === null ? "" : offeredRates.some((r) => r.id === was.tax_rate_id) ? was.tax_rate_id : startRate(customer);
+      const unit = item && was.unit_id && (item.units ?? []).some((u) => u.id === was.unit_id) ? was.unit_id : "";
+      return { ...blankLine(++key, sectionOf(item?.id ?? null)), itemId: item?.id ?? "", unitId: unit, description: was.description,
+        quantity: asTyped(was.quantity), unitPrice: asTyped(was.unit_price), accountId: account, taxRateId: tax, taxTyped: true, auto: false };
+    });
+    // Each table keeps a line, as it does when its last line is removed.
+    const tables = sections ? (["category", "item"] as const) : [undefined];
+    const empty = tables.filter((t) => !made.some((l) => l.section === t)).map((t) => blankLine(++key, t));
+    return [...made, ...empty];
+  });
+  const suggestionUses: SuggestionUses = {
+    ...(purchase_ ? { account: (id: string) => {
+      if (!accounts.some((a) => a.id === id)) return;
+      lastAccount.current = id;
+      setLines((ls) => ls.map((l) => (!l.itemId && l.section !== "item" ? { ...l, accountId: id } : l)));
+    } } : {}),
+    ...(!untaxed ? { tax: (id: string | null) => {
+      if (id !== null && !offeredRates.some((r) => r.id === id)) return;
+      suggestedTax.current = id ?? "";
+      setLines((ls) => ls.map((l) => ({ ...l, taxRateId: id ?? "", taxTyped: true })));
+    } } : {}),
+    ...(termed ? { terms: (id: string) => {
+      if (!terms.some((t) => t.id === id)) return;
+      setTermId(id);
+      if (customerId) setDue(dueBy(issueDate, id, customerId));
+    } } : {}),
+    ...(classesBy === "transaction" ? { class: (id: string) => { if (formRef.current) apply(formRef.current, [["class_id", id]]); } } : {}),
+    ...(locationsBy === "transaction" ? { location: (id: string) => { if (formRef.current) apply(formRef.current, [["location_id", id]]); } } : {}),
+    last: fillLike,
+  };
   const addLine = (section: Line["section"] = sectionOf(null)) => setLines((ls) => [...ls, blankLine(Math.max(0, ...ls.map((l) => l.key)) + 1, section)]);
   /** A line removed; a table keeps one empty line when its last goes. */
   const removeLine = (key: number) => setLines((ls) => {
@@ -770,6 +829,11 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               {requisition && !customer && <p className="mt-1.5 text-[13px] text-muted">If you know one. Whoever orders it chooses otherwise.</p>}
+              {suggesting && (
+                <FormSuggestions form={suggesting} contactId={suggestFor && suggestFor === customerId ? suggestFor : null} supplier={purchase_} uses={suggestionUses}
+                  now={{ account: lines.find((l) => !l.itemId && l.section !== "item")?.accountId, tax: lines[0] ? lines[0].taxRateId || null : undefined,
+                    terms: termId, linesFilled: lines.some(filled) }} />
+              )}
               {customer && <p className="mt-1.5 text-[13px] text-muted">{customer.tax_id ? <>TIN <span className="num">{customer.tax_id}</span> · </> : "No TIN · "}Usual terms: {terms.find((t) => t.id === customer.payment_terms_id)?.name ?? `${customer.payment_terms_days} days`}</p>}
               {customer && taxedSale && customer.tax_exempt && (
                 <p id="exempt-why" className="mt-1 text-[13px] font-semibold text-muted">

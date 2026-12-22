@@ -845,6 +845,24 @@
       "will the assistant post or approve",
       "what does filled in by the assistant mean",
       "history says filled in by the assistant"
+    ],
+    "suggestions-from-your-books": [
+      "why does the bill suggest an account",
+      "suggested account on a bill",
+      "fill like last time",
+      "copy the last bill from this supplier",
+      "same lines as the last invoice",
+      "what does usually mean under the supplier",
+      "stop showing a suggestion",
+      "remember the supplier's usual account",
+      "where do the suggestions come from",
+      "suggested tax rate for a customer",
+      "learn the account from past bills",
+      "the statement line says lines like this went to",
+      "make a rule from a suggested account",
+      "suggest category for bank line",
+      "from your books box",
+      "hide not this suggestion"
     ]
   }
 }

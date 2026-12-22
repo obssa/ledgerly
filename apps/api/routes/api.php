@@ -32,6 +32,7 @@ use App\Http\Controllers\StaffIssueController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\AssistEventController;
 use App\Http\Controllers\AssistLookupController;
+use App\Http\Controllers\AssistSuggestionController;
 use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\QuoteLinkController;
 use App\Http\Controllers\ShareController;
@@ -231,6 +232,10 @@ Route::prefix('v1')->group(function () {
             Route::post('assist/events', [AssistEventController::class, 'store']);
             // The assistant's lookup of a document by its number: read-only, the kinds the role may open.
             Route::get('assist/documents', [AssistLookupController::class, 'documents']);
+            // Suggestions for a form from the company's own books, asked for when its customer or supplier is chosen;
+            // and the person's answer to one (used or dismissed), kept for them.
+            Route::get('assist/suggestions', [AssistSuggestionController::class, 'show']);
+            Route::post('assist/suggestions/answer', [AssistSuggestionController::class, 'answer']);
             Route::post('demo/start-fresh', [\App\Http\Controllers\DemoBooksController::class, 'startFresh']);   // 101: the demo's owner only
             Route::post('demo/fill', [\App\Http\Controllers\DemoBooksController::class, 'fill']);
             Route::put('company/period-lock', [CompanySettingsController::class, 'periodLock']);

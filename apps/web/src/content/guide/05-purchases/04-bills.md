@@ -41,7 +41,9 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
 ## Enter a bill
 
 1. Go to **Purchases › Bills** and click **+ New bill** (or press <kbd>Ctrl</kbd> <kbd>K</kbd> and type "new bill").
-2. Choose the **Supplier**. Their address fills **Mailing address**.
+2. Choose the **Supplier**. Their address fills **Mailing address**. When you have posted bills from them before, a
+   box **From your books** under their name may offer their usual account and tax, or **Fill like last time** (see
+   [Suggestions from your books](guide:help/the-assistant#suggestions-from-your-books)).
 3. Type the **Bill no.** exactly as printed on the supplier's invoice.
 4. Set the **Bill date**: the date on their invoice. **Terms** and **Due date** follow from the supplier's terms; change
    them if this invoice says otherwise.

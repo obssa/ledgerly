@@ -1,15 +1,16 @@
 "use server";
 
-import { ApiError, isDemoMode, ledgerly } from "@/lib/api";
+import { ApiError, isDemoMode, ledgerly, type AssistSuggestions, type SuggestionPart } from "@/lib/api";
 import type { Named } from "@/lib/assist/match";
 import { isDocumentKind, lookupNumber, type DocumentKind } from "@/lib/assist/offer";
 import { getSession } from "@/lib/session";
 
 /*
- * What the assistant's panel asks our own server for. Both read only, through the API's existing lists and its
- * lookup by number, as the person signed in: the API's permission and company checks decide what comes back, so a
- * role sees here exactly what its own pages show it. What the person typed to the assistant is not sent for a name:
- * the list comes to the browser and the name is found there (lib/assist/match.ts).
+ * What the assistant asks our own server for, always as the person signed in: the API's permission and company checks
+ * decide what comes back, so a role sees here exactly what its own pages show it. The panel's two lookups read only,
+ * through the API's existing lists and its lookup by number. What the person typed to the assistant is not sent for a
+ * name: the list comes to the browser and the name is found there (lib/assist/match.ts). A form's suggestions are
+ * asked for when its customer or supplier is chosen, and read only too.
  */
 
 /** The lists a name is looked up in. `categories`: the expense accounts, for what a bill or an expense was spent on. */
@@ -57,6 +58,59 @@ export async function documentsNumbered(number: string, kind: string | null): Pr
     return { state: "found", documents, more: found.more === true };
   } catch (error) {
     if (error instanceof ApiError) return error.status === 403 && kind !== null && !/switched off/i.test(error.message) ? { state: "refused" } : { state: "off" };
+    throw error;
+  }
+}
+
+/** The forms that ask for suggestions when their customer or supplier is chosen. */
+const SUGGESTING = ["invoice", "sales_receipt", "quote", "sales_order", "bill", "purchase_order", "expense"] as const;
+export type SuggestingForm = (typeof SUGGESTING)[number];
+const PARTS: readonly SuggestionPart[] = ["account", "tax", "terms", "class", "location", "last"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * What a form is likely to need for the customer or supplier just chosen, from their posted documents. Null when
+ * nothing could be asked (the assistant switched off, the role may not write this form, signed out, the API away): the
+ * form then simply shows no suggestions.
+ */
+export async function suggestionsFor(form: SuggestingForm, contactId: string): Promise<AssistSuggestions | null> {
+  if (isDemoMode() || !SUGGESTING.includes(form) || !UUID.test(contactId)) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return (await ledgerly.assistSuggestions({ form, contact_id: contactId }, { token, companyId })).data;
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
+/** A suggestion used or dismissed. Never in the way: if it cannot be kept, nothing else happens. */
+export async function answerSuggestion(form: SuggestingForm, contactId: string, part: SuggestionPart, answer: "used" | "dismissed"): Promise<void> {
+  if (isDemoMode() || !SUGGESTING.includes(form) || !UUID.test(contactId) || !PARTS.includes(part) || (answer !== "used" && answer !== "dismissed")) return;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return;
+  try {
+    await ledgerly.answerSuggestion({ form, contact_id: contactId, part, answer }, { token, companyId });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+  }
+}
+
+/**
+ * "Remember this": the account becomes the supplier's own, through the supplier's own route (its permission, its
+ * checks and its history). The person pressed the button; the form they are on is not saved by it.
+ */
+export async function rememberSupplierAccount(supplierId: string, accountId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (isDemoMode()) return { ok: false, message: "Not in the demo." };
+  if (!UUID.test(supplierId) || !UUID.test(accountId)) return { ok: false, message: "That supplier or account could not be found." };
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return { ok: false, message: "Sign in again to do this." };
+  try {
+    await ledgerly.updateSupplier(supplierId, { default_expense_account_id: accountId }, { token, companyId });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, message: error.status === 403 ? "Your role may not change suppliers." : error.message };
     throw error;
   }
 }

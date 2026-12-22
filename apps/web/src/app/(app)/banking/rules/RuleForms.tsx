@@ -29,8 +29,10 @@ const accountOption = (a: Option) => (
  * 076: a bank rule, new or saved (rule given). From a statement line, its words, account and direction come filled
  * in. The contact goes on the entry a line categorised by the rule posts.
  */
-export function BankRuleForm({ money, targets, contacts = [], contains, account, direction, classes = [], rule, onSaved }: {
+export function BankRuleForm({ money, targets, contacts = [], contains, account, direction, target, classes = [], rule, onSaved }: {
   money: Option[]; targets: Option[]; contains?: string; account?: string; direction?: string;
+  /** Where a new rule's lines go, when it was suggested (from a statement line the assistant learned the account of). */
+  target?: string;
   /** The company's customers and suppliers. */
   contacts?: Option[];
   /** 114: The class on the lines the rule categorises, when the company has classes. */
@@ -87,7 +89,7 @@ export function BankRuleForm({ money, targets, contacts = [], contains, account,
       </div>
       <div>
         <label className="field-label" htmlFor={`${p}-target`}>Categorise to *</label>
-        <select className={`field ${bad("target_account_id") ? "!border-bad" : ""}`} id={`${p}-target`} name="target_account_id" defaultValue={rule?.target_account_id ?? ""} required>
+        <select className={`field ${bad("target_account_id") ? "!border-bad" : ""}`} id={`${p}-target`} name="target_account_id" defaultValue={rule?.target_account_id ?? (target && targets.some((t) => t.id === target) ? target : "")} required>
           <option value="" disabled>Choose…</option>
           {targetOptions.map(accountOption)}
         </select>
