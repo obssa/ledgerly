@@ -15,7 +15,7 @@ import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type Recur
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
 import { keptInBase } from "./moneyPair";
-import type { MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail } from "./api";
+import type { MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { api } from "./api";
@@ -2155,6 +2155,9 @@ async function statement<T>(call: (ctx: { token: string; companyId: string }) =>
   }
 }
 
+/** What needs attention, for the Overview (null: the assistant is off for this person, or their role has no reports). */
+export const getInsights = (): Promise<Insight[] | null> => statement((ctx) => ledgerly.assistInsights(ctx)).then((r) => r?.data ?? null);
+
 export const getBalanceSheet = (asOf: string, dims: Dims = {}, rows?: "all" | "active" | "non_zero"): Promise<BalanceSheet | null> =>
   statement((ctx) => ledgerly.balanceSheet(asOf, ctx, dims, rows));
 export const getCashFlow = (q: { from: string; to: string } & Dims): Promise<CashFlowStatement | null> => statement((ctx) => ledgerly.cashFlow(q, ctx));
@@ -2322,9 +2325,9 @@ export async function getCompanyCountry(): Promise<string | undefined> {
  * on for the company), the steps marked as not needed, and what the steps read from the settings. From the settings
  * request every page already makes, so it costs nothing more.
  */
-export async function getStartSettings(): Promise<{ shown: boolean; skipped: string[]; canManage: boolean; taxOnFile: boolean; may: string[] }> {
+export async function getStartSettings(): Promise<{ shown: boolean; skipped: string[]; canManage: boolean; taxOnFile: boolean; may: string[]; assistant: boolean }> {
   await connection();
-  const none = { shown: false, skipped: [], canManage: false, taxOnFile: false, may: [] };
+  const none = { shown: false, skipped: [], canManage: false, taxOnFile: false, may: [], assistant: false };
   if (isDemoMode()) return none;
   try {
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
@@ -2335,6 +2338,7 @@ export async function getStartSettings(): Promise<{ shown: boolean; skipped: str
       // The tax number every invoice carries, and the VAT number of a company registered for VAT.
       taxOnFile: Boolean(settings.tin) && (!settings.vat_registered || Boolean(settings.vat_number)),
       may: settings.can?.assistant_may ?? [],
+      assistant: settings.can?.assistant === true,
     };
   } catch (error) {
     if (error instanceof ApiError) return none;

@@ -1,6 +1,6 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, see what to check before saving, and have a report explained.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, see what to check before saving, have a report explained, and see what needs your attention.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
@@ -232,6 +232,44 @@ customers or suppliers whose amounts moved it most (the rest added up as one lin
 period, each opening its document or journal. It reads the same lines the report does, with the same location, class
 or kind of entry, so the parts add up to the report's figure. It needs a role that can see reports.
 
+## What needs attention
+
+On [the overview](guide:getting-started/the-overview), **Needs attention** also lists what the assistant finds in your
+books, the most urgent first. Each says why it is shown, and clicking it opens the page where it is dealt with.
+
+| Notice | When it is shown |
+| --- | --- |
+| A tax return overdue or due soon | A monthly return of the filing calendar is not filed and its due date has passed, or is within ten days |
+| A customer paying later than usual | Their oldest unpaid invoice is at least 15 days later than they usually pay. "Usually" is the middle of how late their last year's invoices were paid, from at least three paid invoices |
+| A cost that rose | An expense or cost of sales last month was more than half as much again as its average over the three months before, and at least 1,000.00 |
+| Gross margin fell | Last month's gross margin was five points or more below its average over the three months before |
+| Sales rest on one customer | One customer bought half or more of the last three months' sales, with at least three customers buying |
+| Over budget | An expense in this fiscal year's budget is more than 10% over what was budgeted so far this year |
+| Reconcile an account | A bank or mobile money account with entries in the last 45 days has not been reconciled in that time |
+| Unusual entries to review | Entries of the last 90 days in the [review queue](guide:accounting/review-queue) not yet marked as reviewed |
+| Products running low | Products whose stock, with what is on order and less what is reserved, is at or below their reorder point |
+
+Months follow your company's calendar, Gregorian or Ethiopian. To put a notice aside, click the **✕** beside it: it
+goes for 30 days, for you alone. Everyone else in the company still sees it.
+
+Each notice is built only from what your role can see. Someone who cannot see banking is not told about a bank account
+to reconcile, and someone without the tax pages is not told about a return. The list needs a role that can see reports.
+
+### Before closing the month
+
+The [month-end checklist](guide:accounting/close-the-books) also asks whether credits are applied, whether any bank,
+cash, income or expense account has a balance on its unusual side, whether a suspense or clearing account still holds
+money, whether the unusual entries of the month are reviewed, whether foreign balances are revalued at the date, and
+whether the month's tax returns are prepared. **Guide me through it** on that page starts the month-end tour.
+
+### Before filing a tax return
+
+In the [tax centre](guide:tax/tax-centre), **Before you file** sits above the worksheet when something in the period
+is worth a look: VAT claimed on a bill or expense from a supplier with no tax number recorded, sales at 0% or at an
+exempt rate, documents dated in the period that are not posted, and payments to suppliers above the withholding
+threshold with nothing withheld. A finding that rests on a rule of the country pack says that your tax adviser is to
+confirm the rule. Nothing there stops you filing.
+
 ## Follow a guided tour
 
 For the tasks people do most, the assistant can show you on the real page. It draws a ring round one field or button
@@ -342,7 +380,8 @@ assistant.
   accounts, document numbers), and for a suggestion the posted documents of the customer or supplier you chose: only
   those your role may see; for the checks before saving, what the form holds against those same documents. It does
   not tell you a balance or what a customer owes: it opens the report, and the
-  figures come from the report. **Explain** only puts into words the figures of the report you are looking at.
+  figures come from the report. **Explain** only puts into words the figures of the report you are looking at, and
+  **Needs attention** only names what to look at; the figures are on the page it opens.
 - It does not give tax or legal advice beyond what the guide says.
 - It works in English.
 
@@ -350,7 +389,8 @@ assistant.
 > The assistant runs inside Evenbooks. What you type into it is not sent to any other service, and it is not kept.
 > Names are matched in your browser against your own lists; a document number is looked up in Evenbooks itself.
 > Suggestions are counted in Evenbooks from your own books. Which suggestions you used or put away is kept, for you
-> alone, so one you keep putting away stops coming back. What a form sends to be checked is not kept.
+> alone, so one you keep putting away stops coming back, as is a notice you put aside, for 30 days. What a form sends
+> to be checked is not kept.
 
 ## Turn the assistant on or off
 
@@ -377,6 +417,7 @@ role cannot see is not looked up: choose the name on the form instead. A documen
 document your role can open. Suggestions come only on forms your role can create, and only from the kinds of document
 your role can see: someone who sees bills but not expenses gets suggestions from bills alone. The same holds for the
 checks before saving. **Explain** is on the reports your role can open, and **Why?** needs a role that can see reports.
+So do the notices under **Needs attention**, each only from what your role can see.
 
 ## Related
 

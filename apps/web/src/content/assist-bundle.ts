@@ -9343,6 +9343,24 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what do the ratios mean",
    "why did this account change",
    "put the report in words"
+  ],
+  "what-needs-attention": [
+   "what needs my attention",
+   "what should I look at today in the books",
+   "why is this notice on my overview",
+   "how do I hide a notice on the overview",
+   "put a needs attention item aside",
+   "the overview says a customer is paying later than usual",
+   "why does it say my fuel cost rose last month",
+   "gross margin fell last month what does that mean",
+   "sales rest on one customer warning",
+   "it says an expense is over budget",
+   "why does it tell me to reconcile my bank account",
+   "products running low notice",
+   "how does the assistant decide what is urgent",
+   "can my team see the notices I put aside",
+   "pre check before filing the vat return",
+   "month end checklist new items suspense and credits"
   ]
  }
 };

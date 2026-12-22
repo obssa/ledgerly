@@ -10,11 +10,13 @@ import { AgeingBar, BalanceLine, PairedColumns, type ColumnPoint } from "@/compo
 import { Icon } from "@/components/app-shell/Icon";
 import { demoAccounts, demoKpis } from "@/lib/demo";
 import { ApiError, isDemoMode, type ArAgeing, type BankAccount, type CashForecast, type Kpis } from "@/lib/api";
-import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInvoices, getKpis, getProfitAndLossColumns, getStartSettings, getTransactionDrafts, getWorksAlone } from "@/lib/data";
+import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInsights, getInvoices, getKpis, getProfitAndLossColumns, getStartSettings, getTransactionDrafts, getWorksAlone } from "@/lib/data";
+import { AttentionList, type AttentionItem } from "@/components/assist/AttentionList";
+import { readable } from "@/lib/assist/wording";
 import { GettingStarted, GettingStartedLoading, GettingStartedWithOpening } from "./GettingStarted";
 import { madeOwn } from "@/lib/assist/gettingStarted";
 import { DRAFT_KIND_LABEL, draftsHref } from "@/lib/transactionDrafts";
-import type { DraftKind, ProfitAndLossColumns } from "@/lib/api";
+import type { DraftKind, Insight, ProfitAndLossColumns } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import { parse, toString } from "@/lib/decimal";
 import { formatAmount, formatLongDate, formatMoney } from "@/lib/format";
@@ -111,6 +113,9 @@ export default async function OverviewPage() {
   };
 
   const currency = kpis?.currency ?? "ETB";
+  const attention = { k: kpis, forecast, overdueCount: kpis?.receivable.overdue_count ?? overdue.length, prefs: { calendar, dateFormat }, missingContact, setup,
+    drafts: (drafts ?? []).map((d) => d.kind) };
+  const asksInsights = start.assistant && holds("reports.view");
   const columns: ColumnPoint[] | null = pnl && pnl.totals.income.values.length === months.length
     ? months.map((m, i) => {
         const t = pnl.totals;
@@ -155,8 +160,10 @@ export default async function OverviewPage() {
               <Empty text="Profit and loss appears here for roles that can see reports." />
             )}
           </Card>
-          <Attention k={kpis} forecast={forecast} overdueCount={kpis?.receivable.overdue_count ?? overdue.length} prefs={{ calendar, dateFormat }} missingContact={missingContact} setup={setup}
-            drafts={(drafts ?? []).map((d) => d.kind)} />
+          {/* What the assistant reads from the books joins the list in its own boundary: the page does not wait for it. */}
+          <Suspense fallback={<Attention {...attention} insights={asksInsights ? [] : null} />}>
+            <AttentionWithInsights {...attention} asks={asksInsights} />
+          </Suspense>
         </div>
       )}
 
@@ -276,15 +283,27 @@ function KeyFigures({ k }: { k: Kpis }) {
   );
 }
 
+type AttentionProps = {
+  k: Kpis | null; forecast: CashForecast | null; overdueCount: number; prefs: DatePrefs; missingContact?: boolean; setup: { banks: boolean; team: boolean }; drafts: DraftKind[];
+};
+
+/** Needs attention with what the assistant reads from the books; a failure there leaves the list as it was. */
+async function AttentionWithInsights({ asks, ...props }: AttentionProps & { asks: boolean }) {
+  const insights = asks ? await getInsights().catch(() => null) : null;
+  return <Attention {...props} insights={insights} />;
+}
+
 /**
  * What needs doing, from what is already loaded. A new company finds its set-up in the Getting started list above;
  * where that list is not shown (hidden, no longer new, or the assistant is off) the two steps that matter for good
  * stay here: its bank accounts, then its team, each offered only to those who can do it.
+ *
+ * With the assistant (insights not null), the notices it reads from the books join the list, worst first, each saying
+ * why it is shown and each can be put aside; a bank account to reconcile is then named by it, so the fixed reminder
+ * goes. Without it the list is as before.
  */
-function Attention({ k, forecast, overdueCount, prefs, missingContact, setup, drafts }: {
-  k: Kpis | null; forecast: CashForecast | null; overdueCount: number; prefs: DatePrefs; missingContact?: boolean; setup: { banks: boolean; team: boolean }; drafts: DraftKind[];
-}) {
-  const items: { tone: "bad" | "warn" | "good"; title: string; note: string; href: string }[] = [];
+function Attention({ k, forecast, overdueCount, prefs, missingContact, setup, drafts, insights }: AttentionProps & { insights: Insight[] | null }) {
+  const items: AttentionItem[] = [];
   if (missingContact) items.push({ tone: "bad", title: "Add the company's tax number and phone", note: "Required, and printed on every invoice", href: "/settings" });
   const cur = k?.currency ?? "ETB";
   if (forecast?.goes_below_zero && forecast.lowest) {
@@ -302,26 +321,18 @@ function Attention({ k, forecast, overdueCount, prefs, missingContact, setup, dr
   }
   if (setup.banks) items.push({ tone: "warn", title: "Add your bank accounts", note: "Bank, mobile money and cash, then their opening balances", href: "/banking" });
   if (setup.team) items.push({ tone: "warn", title: "Invite your team", note: "Your accountant and staff, each with their own role", href: "/settings/team" });
-  items.push({ tone: "warn", title: "Reconcile the bank", note: "Match statement lines to the books", href: "/banking/reconciliations" });
-  items.push({ tone: "warn", title: "Close the month", note: "Work through the period-end checklist", href: "/close" });
-  const dot = { bad: "bg-bad", warn: "bg-[#d97706]", good: "bg-good" } as const;
+  if (insights === null) {
+    items.push({ tone: "warn", title: "Reconcile the bank", note: "Match statement lines to the books", href: "/banking/reconciliations" });
+  } else {
+    for (const n of insights) items.push({ tone: n.tone, title: n.title, note: readable(n.reason, (iso) => formatDate(iso, prefs)), href: n.href, aside: n.key });
+  }
+  // The worst first, otherwise in the order above; closing the month always comes last.
+  const ranked = items.map((i, n) => ({ i, n })).sort((a, b) => (a.i.tone === "bad" ? 0 : 1) - (b.i.tone === "bad" ? 0 : 1) || a.n - b.n).map((x) => x.i);
+  ranked.push({ tone: "warn", title: "Close the month", note: "Work through the period-end checklist", href: "/close" });
   return (
     <Card className="min-w-0" label="Needs attention">
       <CardHead title="Needs attention" note="From the books as they stand" />
-      <ul className="grid gap-1.5">
-        {items.slice(0, 5).map((i) => (
-          <li key={i.title}>
-            <Link href={i.href} className="group flex items-center gap-3 rounded-xl border border-line-soft px-3 py-2.5 text-ink no-underline hover:border-line hover:bg-[#fafcfb]">
-              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot[i.tone]}`} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13.5px] font-semibold">{i.title}</span>
-                <span className="block truncate text-[12.5px] text-muted">{i.note}</span>
-              </span>
-              <Icon name="chevron" className="size-4 text-faint group-hover:text-brand" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <AttentionList items={ranked} max={insights === null ? 5 : 6} />
     </Card>
   );
 }

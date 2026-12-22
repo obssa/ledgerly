@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Ledger;
 
+use App\Domain\Reports\Budgets;
+use App\Domain\Tax\TaxCalendar;
 use App\Domain\Tenancy\Models\Company;
 use App\Support\DateFormat;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +21,9 @@ final class CloseChecklist
     /** The company the checklist is for: its dates are written its way (Settings, Date format). */
     private ?Company $company = null;
 
+    /** The most of one item's records listed; the detail counts them all. */
+    private const LISTED = 10;
+
     public function run(Company $company, string $periodEnd): array
     {
         $this->company = $company;
@@ -29,10 +34,16 @@ final class CloseChecklist
             $this->statementLines($id, $periodEnd),
             $this->stockValued($id, $base, $periodEnd),
             $this->receivablesPayables($id, $base, $periodEnd),
+            $this->unappliedCredits($id, $periodEnd),
+            $this->wrongSide($company, $periodEnd),
+            $this->suspense($id, $base, $periodEnd),
             $this->openDocuments($id, $periodEnd),
             $this->journalRequests($id, $periodEnd),
+            $this->unusualEntries($company, $periodEnd),
             $this->depreciation($id, $periodEnd),
             $this->undeposited($id, $base, $periodEnd),
+            $this->foreignRevalued($id, $base, $periodEnd),
+            $this->taxReturn($company, $periodEnd),
             $this->balanced($id, $base, $periodEnd),
         ];
 
@@ -178,6 +189,129 @@ final class CloseChecklist
         return ['key' => 'undeposited', 'label' => 'Receipts banked', 'status' => $balance->isZero() ? 'ok' : 'warn',
             'detail' => $balance->isZero() ? 'Nothing is waiting to be banked.' : self::amount($balance->toDecimalString()) . " of receipts was not yet banked at {$this->day($end)}.",
             'items' => [], 'link' => '/banking'];
+    }
+
+    /** Credit notes and supplier credits posted by the date and not yet set against an invoice or bill (step 8). */
+    private function unappliedCredits(string $company, string $end): array
+    {
+        $rows = DB::table('documents as d')->join('contacts as c', 'c.id', '=', 'd.contact_id')->where('d.company_id', $company)
+            ->whereIn('d.type', ['credit_note', 'vendor_credit'])->whereIn('d.status', ['posted', 'part_paid'])->where('d.amount_due', '>', 0)->where('d.issue_date', '<=', $end)
+            ->orderBy('d.issue_date')->limit(self::LISTED + 1)->get(['d.id', 'd.type', 'd.number', 'd.currency', 'd.amount_due', 'c.name']);
+        $n = DB::table('documents')->where('company_id', $company)->whereIn('type', ['credit_note', 'vendor_credit'])->whereIn('status', ['posted', 'part_paid'])
+            ->where('amount_due', '>', 0)->where('issue_date', '<=', $end)->count();
+
+        return ['key' => 'unapplied_credits', 'label' => 'Credits applied', 'status' => $n === 0 ? 'ok' : 'warn',
+            'detail' => $n === 0 ? 'Every credit note and supplier credit is set against an invoice or bill, or refunded.'
+                : "{$n} credit" . ($n === 1 ? ' is' : 's are') . ' not yet set against an invoice or bill, or refunded.',
+            'items' => $rows->take(self::LISTED)->map(fn ($r) => ['id' => $r->id, 'label' => ($r->type === 'credit_note' ? 'Credit note ' : 'Supplier credit ') . "{$r->number}, {$r->name}",
+                'note' => self::amount((string) $r->amount_due) . " {$r->currency} left", 'link' => ($r->type === 'credit_note' ? '/invoices/' : '/bills/') . $r->id])->all()];
+    }
+
+    /**
+     * Balances on the side they are not usually on: a bank, wallet or cash account in credit at the date (overdrawn, or
+     * a payment recorded twice), an income account in debit or an expense account in credit for the fiscal year so far
+     * (a reversal on the wrong account, a refund posted as income...). Each may be right; each is worth a look (step 8).
+     */
+    private function wrongSide(Company $company, string $end): array
+    {
+        $id = (string) $company->getKey();
+        $calendar = app(Budgets::class)->calendar($company);
+        $yearStart = $calendar->yearContaining(new \DateTimeImmutable($end, new \DateTimeZone('UTC')))['start']->format('Y-m-d');
+        $money = DB::table('accounts as a')->join('journal_lines as l', fn ($j) => $j->on('l.company_id', '=', 'a.company_id')->on('l.account_id', '=', 'a.id'))
+            ->where('a.company_id', $id)->whereIn('a.subtype', ['bank', 'cash', 'mobile_money'])->where('l.entry_date', '<=', $end)
+            ->groupBy('a.id', 'a.code', 'a.name')->havingRaw('sum(l.debit - l.credit) < 0')
+            ->select(['a.id', 'a.code', 'a.name'])->selectRaw("'money' AS kind, sum(l.debit - l.credit)::numeric(20,2)::text AS balance")->get();
+        $results = DB::table('accounts as a')->join('journal_lines as l', fn ($j) => $j->on('l.company_id', '=', 'a.company_id')->on('l.account_id', '=', 'a.id'))
+            ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
+            ->where('a.company_id', $id)->whereIn('a.type', ['income', 'expense'])->whereBetween('l.entry_date', [$yearStart, $end])->where('e.source_type', '<>', 'closing')
+            ->groupBy('a.id', 'a.code', 'a.name', 'a.type')
+            ->havingRaw("(a.type = 'income' AND sum(l.credit - l.debit) < 0) OR (a.type = 'expense' AND sum(l.debit - l.credit) < 0)")
+            ->select(['a.id', 'a.code', 'a.name'])->selectRaw("a.type AS kind, sum(l.debit - l.credit)::numeric(20,2)::text AS balance")->get();
+        $all = $money->concat($results)->sortBy('code')->values();
+        $note = fn ($r) => match ($r->kind) {
+            'money' => 'in credit by ' . self::amount(ltrim((string) $r->balance, '-')) . " at {$this->day($end)}",
+            'income' => 'in debit by ' . self::amount((string) $r->balance) . ' this fiscal year',
+            default => 'in credit by ' . self::amount(ltrim((string) $r->balance, '-')) . ' this fiscal year',
+        };
+
+        return ['key' => 'wrong_side', 'label' => 'Balances on their usual side', 'status' => $all->isEmpty() ? 'ok' : 'warn',
+            'detail' => $all->isEmpty() ? 'No bank, cash, income or expense account has a balance on its unusual side.'
+                : "{$all->count()} account" . ($all->count() === 1 ? ' has' : 's have') . ' a balance on the side it is not usually on. It may be right; check it.',
+            'items' => $all->take(self::LISTED)->map(fn ($r) => ['id' => $r->id, 'label' => "{$r->code} {$r->name}", 'note' => $note($r),
+                'link' => "/reports/general-ledger?account_code={$r->code}&range=custom&from=" . ($r->kind === 'money' ? '2000-01-01' : $yearStart) . "&to={$end}"])->all()];
+    }
+
+    /** A suspense or clearing account, for what is not yet known, holding a balance at the date (step 8). */
+    private function suspense(string $company, string $base, string $end): array
+    {
+        $rows = DB::table('accounts as a')->join('journal_lines as l', fn ($j) => $j->on('l.company_id', '=', 'a.company_id')->on('l.account_id', '=', 'a.id'))
+            ->where('a.company_id', $company)->where(fn ($q) => $q->where('a.name', 'ilike', '%suspense%')->orWhere('a.name', 'ilike', '%clearing%'))
+            ->where('l.entry_date', '<=', $end)->groupBy('a.id', 'a.code', 'a.name')->havingRaw('sum(l.debit - l.credit) <> 0')
+            ->select(['a.id', 'a.code', 'a.name'])->selectRaw('sum(l.debit - l.credit)::numeric(20,2)::text AS balance')->orderBy('a.code')->get();
+
+        return ['key' => 'suspense', 'label' => 'Suspense accounts cleared', 'status' => $rows->isEmpty() ? 'ok' : 'warn',
+            'detail' => $rows->isEmpty() ? 'No suspense or clearing account holds a balance.' : "{$rows->count()} suspense or clearing account" . ($rows->count() === 1 ? ' holds' : 's hold') . ' a balance: move each amount to where it belongs.',
+            'items' => $rows->map(fn ($r) => ['id' => $r->id, 'label' => "{$r->code} {$r->name}", 'note' => self::amount((string) $r->balance) . " {$base}",
+                'link' => "/reports/general-ledger?account_code={$r->code}&range=custom&from=2000-01-01&to={$end}"])->all()];
+    }
+
+    /** The manual journals of the period that look unusual (the review queue) and are not yet marked as reviewed (step 8). */
+    private function unusualEntries(Company $company, string $end): array
+    {
+        $from = (new \DateTimeImmutable($end))->modify('first day of this month')->format('Y-m-d');
+        $rows = app(ReviewQueue::class)->entries($company, $from, $end, false)['data'];
+        $n = count($rows);
+
+        return ['key' => 'unusual_entries', 'label' => 'Unusual entries reviewed', 'status' => $n === 0 ? 'ok' : 'warn',
+            'detail' => $n === 0 ? "Every unusual entry from {$this->day($from)} is reviewed." : "{$n} unusual entr" . ($n === 1 ? 'y' : 'ies') . " from {$this->day($from)} not yet reviewed.",
+            'items' => array_map(fn (array $r) => ['id' => $r['id'], 'label' => 'Journal ' . ($r['display_number'] ?? $r['number']) . ($r['memo'] ? ", {$r['memo']}" : ''),
+                'note' => implode(' ', array_map(fn (string $f) => ReviewQueue::FLAGS[$f], $r['flags'])), 'link' => "/journal/{$r['id']}"], array_slice($rows, 0, self::LISTED)),
+            'link' => "/journal/review?range=custom&from={$from}&to={$end}"];
+    }
+
+    /**
+     * Balances in another currency at the date with no revaluation at that date (IAS 21: monetary items at the closing
+     * rate): accounts kept in another currency, and open invoices, bills and credits in one (step 8).
+     */
+    private function foreignRevalued(string $company, string $base, string $end): array
+    {
+        $accounts = DB::table('accounts as a')->join('journal_lines as l', fn ($j) => $j->on('l.company_id', '=', 'a.company_id')->on('l.account_id', '=', 'a.id'))
+            ->where('a.company_id', $company)->whereNotNull('a.currency')->where('a.currency', '<>', $base)->where('l.entry_date', '<=', $end)
+            ->groupBy('a.id')->havingRaw('sum(l.amount_txn) <> 0')->select('a.id')->get()->count();
+        $documents = DB::table('documents')->where('company_id', $company)->where('currency', '<>', $base)->whereIn('status', ['posted', 'part_paid'])
+            ->where('amount_due', '>', 0)->where('issue_date', '<=', $end)->count();
+        $done = DB::table('fx_revaluations')->where(['company_id' => $company, 'as_of' => $end])->exists();
+        $n = $accounts + $documents;
+        $ok = $n === 0 || $done;
+
+        return ['key' => 'foreign_revalued', 'label' => 'Foreign balances revalued', 'status' => $ok ? 'ok' : 'warn',
+            'detail' => $n === 0 ? 'Nothing is held or owed in another currency.' : ($done ? "Revalued at {$this->day($end)}."
+                : "{$n} balance" . ($n === 1 ? ' is' : 's are') . " in another currency and not revalued at {$this->day($end)}."),
+            'items' => [], 'link' => '/revaluation'];
+    }
+
+    /** The tax returns of the month the period ends in, where the country's rules file them monthly (step 8). */
+    private function taxReturn(Company $company, string $end): array
+    {
+        $names = ['vat' => 'VAT', 'withholding' => 'Withholding tax', 'tot' => 'Turnover tax'];
+        $left = [];
+        $any = false;
+        foreach (app(TaxCalendar::class)->for($company, $end)['kinds'] as $kind => $k) {
+            foreach ($k['periods'] as $p) {
+                if ($p['period_start'] <= $end && $p['period_end'] >= $end) {
+                    $any = true;
+                    if ($p['return'] === null) {
+                        $left[] = ['id' => null, 'label' => ($names[$kind] ?? $kind) . ' return', 'note' => "due on {$this->day($p['due_on'])}",
+                            'link' => '/tax?' . http_build_query([...($kind === 'vat' ? [] : ['kind' => $kind]), 'range' => 'custom', 'from' => $p['period_start'], 'to' => $p['period_end']])];
+                    }
+                }
+            }
+        }
+
+        return ['key' => 'tax_return', 'label' => 'Tax returns of the period prepared', 'status' => $left === [] ? 'ok' : 'warn',
+            'detail' => ! $any ? 'No monthly tax return covers the period.' : ($left === [] ? 'Every monthly return of the period is prepared.'
+                : count($left) . ' return' . (count($left) === 1 ? ' is' : 's are') . ' not prepared yet.'),
+            'items' => $left, 'link' => '/tax'];
     }
 
     /** Debits equal credits in the books up to the date (the database keeps them so; checked here for the record). */

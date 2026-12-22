@@ -159,3 +159,23 @@ export async function whyChanged(q: ExplainQuery): Promise<AssistExplained | nul
     throw error;
   }
 }
+
+/** A notice's key, as the API writes it: its kind and what it is about. */
+const INSIGHT_KEY = /^[a-z_]{2,20}(:[A-Za-z0-9._-]{1,40}){0,3}$/;
+
+/**
+ * A notice of what needs attention put aside for this person for 30 days (Put aside on the Overview). Nothing in the
+ * books changes; false when it could not be kept (the notice then shows again next time).
+ */
+export async function putAside(key: string): Promise<boolean> {
+  if (isDemoMode() || key.length > 120 || !INSIGHT_KEY.test(key)) return false;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return false;
+  try {
+    await ledgerly.dismissInsight(key, { token, companyId });
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError) return false;
+    throw error;
+  }
+}

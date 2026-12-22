@@ -31,6 +31,8 @@ Everyone else sees **Ask an owner or admin** in the box, or "Books are closed un
 1. Go to **Accounting › Close the books**.
 2. In **Period ends on**, enter the last day of the period, such as `30 Nov 2026`. It starts on the end of last month.
 3. Click **Check**. Beside the button, the page says how far the books are closed already.
+   With the [assistant](guide:help/the-assistant) on, **Guide me through it** at the top of the page points at each
+   part in turn.
 4. Work down the checklist under **Before closing through**. Each item is marked **Done** or **To do**, with a line
    saying what is left. Click **Open** beside an item to go where it is fixed.
 
@@ -42,10 +44,16 @@ Everyone else sees **Ask an owner or admin** in the box, or "Books are closed un
 | **Statement lines reviewed** | No imported bank statement line is still waiting to be matched or categorised |
 | **Stock valued** | Stock on hand agrees with the inventory account |
 | **Receivables and payables agree with open items** | Accounts receivable and payable equal their open invoices, bills and credits at the period end, with no line missing a customer or supplier. Click **Open** for the payables and receivables check |
+| **Credits applied** | Every credit note and supplier credit is set against an invoice or bill, or refunded. Up to ten are listed |
+| **Balances on their usual side** | No bank, cash or mobile money account is in credit at the period end, and no income account is in debit or expense account in credit for the fiscal year so far. Such a balance may be right (an overdraft, a refund); it is worth a look |
+| **Suspense accounts cleared** | No account named suspense or clearing holds a balance |
 | **Documents of the period posted** | No draft or unapproved document is dated in the period |
 | **Manual journals decided** | No manual journal of the period is waiting for approval |
+| **Unusual entries reviewed** | Every entry of the month in the [review queue](guide:accounting/review-queue) is marked as reviewed |
 | **Depreciation posted** | Depreciation is posted through the period end |
 | **Receipts banked** | Nothing received is left waiting to be banked |
+| **Foreign balances revalued** | Nothing is held or owed in another currency, or a revaluation is dated on the period end |
+| **Tax returns of the period prepared** | Each monthly return covering the period end is prepared (recorded in the Tax centre) |
 | **Books balance** | Debits and credits agree on the trial balance |
 
 When **Receivables and payables agree with open items** needs attention, the check names what is behind it and how to
