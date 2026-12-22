@@ -34,6 +34,7 @@ use App\Http\Controllers\AssistEventController;
 use App\Http\Controllers\AssistLookupController;
 use App\Http\Controllers\AssistCheckController;
 use App\Http\Controllers\AssistExplainController;
+use App\Http\Controllers\AssistInsightController;
 use App\Http\Controllers\AssistSuggestionController;
 use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\QuoteLinkController;
@@ -241,6 +242,8 @@ Route::prefix('v1')->group(function () {
             // Checks before saving: what a form holds, and what looks out of the ordinary in it. Read only.
             Route::post('assist/check', [AssistCheckController::class, 'store']);
             Route::get('assist/explain', [AssistExplainController::class, 'show']);
+            Route::get('assist/insights', [AssistInsightController::class, 'index']);
+            Route::post('assist/insights/dismiss', [AssistInsightController::class, 'dismiss']);
             Route::post('demo/start-fresh', [\App\Http\Controllers\DemoBooksController::class, 'startFresh']);   // 101: the demo's owner only
             Route::post('demo/fill', [\App\Http\Controllers\DemoBooksController::class, 'fill']);
             Route::put('company/period-lock', [CompanySettingsController::class, 'periodLock']);

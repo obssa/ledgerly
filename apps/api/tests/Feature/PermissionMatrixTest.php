@@ -51,6 +51,9 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/assist/check' => 'assistant.use',
         // Why a profit and loss row changed, for every role; reports.view is asked for next.
         'GET api/v1/assist/explain' => 'assistant.use',
+        // What needs attention, and putting a notice aside, for every role; reports.view is asked for next, then each notice's module.
+        'GET api/v1/assist/insights' => 'assistant.use',
+        'POST api/v1/assist/insights/dismiss' => 'assistant.use',
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',

@@ -1,3 +1,4 @@
+import { TaxPreCheck } from "@/components/assist/TaxPreCheck";
 import { periodQuery } from "@/lib/periodParams";
 import { Dt } from "@/components/Dt";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
@@ -67,6 +68,7 @@ export default async function TaxCentrePage({ searchParams }: PageProps<"/tax">)
               {centre.calendar.due_soon > 0 && <>{centre.calendar.due_soon} due within ten days.</>} See the filing calendar below.
             </p>
           )}
+          {centre.sheet.pre_check && <TaxPreCheck check={centre.sheet.pre_check} />}
           <Worksheet sheet={centre.sheet} drill={{ here: `/tax?${new URLSearchParams({ ...(kind === "vat" ? {} : { kind }), ...periodQuery(period.picked) })}`,
             side: typeof q.side === "string" ? q.side : undefined, rate: typeof q.rate === "string" ? q.rate : undefined }} />
           {(centre.sheet.filed ?? []).length > 0 ? (

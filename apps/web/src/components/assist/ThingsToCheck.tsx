@@ -5,7 +5,7 @@ import { checkBeforeSaving, type CheckedForm } from "@/app/(app)/assist/actions"
 import { useDates } from "@/components/DatePrefs";
 import type { CheckFinding, CheckValues } from "@/lib/api";
 import { useAssist } from "./store";
-import { groupAmount } from "@/lib/amountFormat";
+import { readable } from "@/lib/assist/wording";
 
 /*
  * Things to check, above a form's save buttons: what the company's own books say looks out of the ordinary in it (the
@@ -15,9 +15,6 @@ import { groupAmount } from "@/lib/amountFormat";
  */
 
 const WAIT = 900;
-const ISO = /\b(\d{4}-\d{2}-\d{2})\b/g;
-/** An amount the API writes plainly ("45000.00"), shown grouped as the forms show it ("45,000.00"). */
-const AMOUNT = /(?<![\d.,])\d{4,}\.\d{2}(?!\d)/g;
 
 export function ThingsToCheck({ form, values }: {
   form: CheckedForm;
@@ -43,7 +40,7 @@ export function ThingsToCheck({ form, values }: {
   // What was found for the form as it stood a moment ago stays shown until the new answer comes, so it does not flicker.
   const found = got?.found ?? [];
   if (!offered || key === "" || found.length === 0) return null;
-  const dated = (text: string) => text.replace(ISO, (iso) => written(iso)).replace(AMOUNT, (n) => groupAmount(n));
+  const dated = (text: string) => readable(text, written);
 
   return (
     <section aria-label="Things to check" data-assist="checks" aria-live="polite" className="mb-3 rounded-lg border border-warn/40 bg-warn-tint/40 p-3 text-[13px]">

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Assist\AssistantSetting;
+use App\Domain\Assist\TaxPreCheck;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Tax\TaxAuditFile;
 use App\Domain\Tax\TaxCalendar;
@@ -49,7 +51,7 @@ final class TaxReturnController extends Controller
     }
 
     /** The worksheet of a period: last month by default. */
-    public function worksheet(Request $request): JsonResponse
+    public function worksheet(Request $request, TaxPreCheck $precheck): JsonResponse
     {
         $this->authorizeCompany('tax.view');
         [$kind, $from, $to] = $this->period($request, false);
@@ -58,6 +60,9 @@ final class TaxReturnController extends Controller
             ...$this->returns->worksheet($this->current->get(), $kind, $from, $to),
             'filed' => $this->filedOver($kind, $from, $to),
             'can' => ['file' => (bool) $this->current->membership()?->can('tax.file') && $to < $this->current->today()],
+            // The assistant's look over the period before filing (step 8): only while it is offered to this person.
+            'pre_check' => AssistantSetting::offered($this->current->membership(), $this->current->get())
+                ? ['findings' => $precheck->for($this->current->get(), $kind, $from, $to), 'adviser' => TaxPreCheck::adviserNote()] : null,
         ]);
     }
 

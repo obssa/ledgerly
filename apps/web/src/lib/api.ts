@@ -1052,6 +1052,8 @@ export interface TaxDocumentRow { id: string; type: string; number: string | nul
   /** Its taxable amount and tax at each rate (by the rate's code; NONE for lines with no rate); absent on returns filed before it was kept. */
   by_rate?: Record<string, { taxable: string; tax: string }> }
 
+/** A finding of the assistant's look over a tax period: what, why, whether it rests on a rule the tax adviser is to confirm. */
+export interface TaxPreFinding { key: string; message: string; reason: string; adviser: boolean; items: { label: string; note: string; link: string }[] }
 export interface TaxWorksheet {
   kind: TaxKind;
   from: string;
@@ -1073,6 +1075,8 @@ export interface TaxWorksheet {
   withheld_by_customers?: TaxWithholdingRegister;
   other: { output: string; input: string; entries: { id: string; number: number; display_number?: string | null; date: string; memo: string | null; source_type: string; output: string; input: string }[] };
   filed?: { id: string; period_start: string; period_end: string; filed_on: string }[];
+  /** The assistant's look over the period before filing (step 8); null while the assistant is not offered. */
+  pre_check?: { findings: TaxPreFinding[]; adviser: string } | null;
   can?: { file: boolean };
 }
 
@@ -2257,6 +2261,8 @@ export interface CheckValues {
   contact_id?: string | null; date: string; total?: string | null; currency?: string | null; fx_rate?: string | null; reference?: string | null; document_id?: string | null;
   lines?: { account_id?: string | null; tax_rate_id?: string | null; item_id?: string | null; debit?: string | null; credit?: string | null; contact_id?: string | null }[];
 }
+/** A notice of what needs attention (GET assist/insights): its key (what it is about), why it is shown, where to act. */
+export interface Insight { key: string; tone: "bad" | "warn"; title: string; reason: string; href: string }
 /** Why a profit and loss row changed (GET assist/explain): who and which entries are behind its amount. */
 export interface ExplainQuery { account_code: string; from: string; to: string; compare_from?: string; compare_to?: string; location_id?: string; class_id?: string; project_id?: string; source?: string }
 export interface AssistExplained {
@@ -2728,8 +2734,13 @@ export const ledgerly = {
   /** The assistant: a suggestion used or dismissed, kept for the person (nothing in the books changes). */
   answerSuggestion: (body: { form: string; contact_id: string; part: SuggestionPart; answer: "used" | "dismissed" }, ctx: RequestOptions) =>
     api<{ data: { part: string; answer: string } }>("assist/suggestions/answer", { ...ctx, method: "POST", body }),
-  /** The assistant: checks before saving (read only; a save is never stopped by them). */
+  /** The assistant: why a profit and loss row changed (read only). */
   assistExplain: (q: ExplainQuery, ctx: RequestOptions) => api<{ data: AssistExplained }>("assist/explain", { ...ctx, query: { ...q } }),
+  /** The assistant: what needs attention, read from the books, each notice only from what the role may view (read only). */
+  assistInsights: (ctx: RequestOptions) => api<{ data: Insight[] }>("assist/insights", ctx),
+  /** The assistant: a notice put aside for this person for 30 days (nothing in the books changes). */
+  dismissInsight: (key: string, ctx: RequestOptions) => api<{ data: { key: string; days: number } }>("assist/insights/dismiss", { ...ctx, method: "POST", body: { key } }),
+  /** The assistant: checks before saving (read only; a save is never stopped by them). */
   assistCheck: (form: string, values: CheckValues, ctx: RequestOptions) => api<{ data: CheckFinding[] }>("assist/check", { ...ctx, method: "POST", body: { form, ...values } }),
   /** The assistant: a record just saved from a form it filled in is logged as prepared with it (its kind and id, nothing typed). */
   assistPrepared: (subject_type: string, subject_id: string, ctx: RequestOptions) =>

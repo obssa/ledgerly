@@ -6,6 +6,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getCloseChecklist, getYearEnd, getDatePrefs } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
 import { CloseForm, CloseYear, ReopenYear } from "./CloseForm";
+import { GuideMe } from "@/components/assist/GuideMe";
 
 export const metadata = { title: "Close the books" };
 
@@ -19,7 +20,7 @@ export default async function ClosePage({ searchParams }: PageProps<"/close">) {
 
   return (
     <>
-      <PageTitle title="Close the books" />
+      <PageTitle title="Close the books" actions={<GuideMe tour="month-end-close" may="periods.close" />} />
       {!checklist ? <p className="text-[14px] text-muted">Closing the books is for accountants, owners and admins (and not available in the demo).</p> : (
         <>
           <form data-assist="close-check" className="mb-4 flex flex-wrap items-end gap-2.5">

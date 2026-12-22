@@ -24,6 +24,7 @@ From top to bottom, the Tax centre shows:
 | --- | --- |
 | **Report period** | The period of the worksheet. It opens on **Last month**, the month you usually file for. |
 | Overdue or due soon notice | A coloured line, for example "1 return overdue. 1 due within ten days. See the filing calendar below." |
+| **Before you file** | With the [assistant](guide:help/the-assistant#before-filing-a-tax-return) on, what in the period is worth a look before filing: VAT claimed without the supplier's tax number, sales at 0% or exempt, documents not posted, payments with nothing withheld. Shown only when there is something. |
 | **Figures** | The tax for the period: what you owe the tax authority, or the credit you carry forward. |
 | By rate and documents | For VAT: the sales and purchases at each rate, then every document one by one, with the journals whose lines carry a tax code. For withholding: the register of payments with tax withheld. |
 | **Not explained by a current document** | Manual journals without a tax code, voids and edits that moved a tax account. Shown only when there are any. |
