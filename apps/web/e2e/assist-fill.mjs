@@ -134,13 +134,29 @@ async function settle(page) {
   await page.waitForTimeout(400);
 }
 
-async function signedIn(browser) {
-  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+const viewport = { width: 1366, height: 768 };
+
+/** Signs in once, as the demo company's owner, and keeps the session: signing in for every browser would be refused. */
+async function session(browser) {
+  const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
   await page.goto(`${base}/sign-in`, { waitUntil: "networkidle" });
   await page.locator('button[name="role"][value="owner"]').click();
   await page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 90_000 });
+  await settle(page);
+  // Taken before any form is opened, so a new browser starts with no unfinished form and nothing in its tab.
+  const state = await context.storageState();
+  await context.close();
+  return state;
+}
+
+/** A new browser, signed in: nothing in it from another one but the session. */
+async function signedIn(browser, state) {
+  const context = await browser.newContext({ viewport, storageState: state });
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  await page.goto(`${base}/`, { waitUntil: "networkidle" });
   await settle(page);
   return { context, page };
 }
@@ -181,6 +197,7 @@ function differences(a, b, path = "") {
 }
 
 const browser = await chromium.launch();
+const state = await session(browser);
 const rows = [];
 let failed = 0;
 for (const c of CASES) {
@@ -188,7 +205,7 @@ for (const c of CASES) {
   let differ = [];
   try {
     // 1. Asked of the assistant.
-    const asked = await signedIn(browser);
+    const asked = await signedIn(browser, state);
     const page = asked.page;
     await page.locator("[data-assist-button]").first().click();
     await page.locator("#assist-ask").fill(c.say);
@@ -210,7 +227,7 @@ for (const c of CASES) {
     await asked.context.close();
 
     // 2. By hand, in a browser that has never seen the request.
-    const typed = await signedIn(browser);
+    const typed = await signedIn(browser, state);
     await typed.page.goto(`${base}${c.path}`, { waitUntil: "networkidle" });
     await settle(typed.page);
     const empty = await held(typed.page, c.form);
