@@ -68,13 +68,14 @@ cd apps/web && npm test && npm run lint && npm run build
 ```
 
 In CI two browser runs check the app against the real API and production build. The journey
-(`apps/web/e2e/new-owner.mjs`) signs up a new owner and goes to the overview. The walkthrough
+(`apps/web/e2e/new-owner.mjs`) signs up a new owner, goes to the overview and uses its Getting started list. The walkthrough
 (`apps/web/e2e/walkthrough.mjs`) opens every page of the demo company as its owner on a laptop and a phone, as its
 viewer, and signed out. It fails on page errors, error pages, HTTP errors, pages that do not open or say "not found",
 pages wider than the screen, and serious or critical WCAG 2.2 problems (axe-core). Slow pages, raw dates and ids are
 reported only. The same job then plays every guided tour of the assistant from its first step to its last
 (`apps/web/e2e/tours.mjs`), on a laptop and a phone, and fails when a field or button a tour points at is no longer on
-the page. The reports and screenshots are the run's artifact `walkthrough`.
+the page; a tour that goes on to one record (from the invoice list to an invoice) is tried with the records of the
+list until one lets it through. The reports and screenshots are the run's artifact `walkthrough`.
 
 ## One country first, every country possible
 

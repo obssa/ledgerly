@@ -12,7 +12,7 @@ export function CompareFilter({ slots, diff, asOf = false, open }: { slots: Slot
   const groups = [...new Set(presets.map((p) => ("group" in p ? (p.group as string) : "")))];
   const set = slots.filter((s) => s.kind && s.kind !== "none").length;
   return (
-    <details className="w-full rounded-xl border border-line bg-surface px-3 py-2" open={open ?? set > 0}>
+    <details data-assist="compare-with" className="w-full rounded-xl border border-line bg-surface px-3 py-2" open={open ?? set > 0}>
       <summary className="cursor-pointer text-[13.5px] font-semibold">Compare with{set > 0 ? ` · ${set} period${set === 1 ? "" : "s"}` : ""}</summary>
       <div className="mt-3 flex flex-col gap-2.5">
         {slots.map((s, i) => {

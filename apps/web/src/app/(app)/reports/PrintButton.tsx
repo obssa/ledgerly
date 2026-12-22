@@ -11,7 +11,7 @@ import { liveCollapse } from "@/components/Fold";
 export function PrintButton({ report, params }: { report: string; params: Record<string, string | undefined> }) {
   const [busy, setBusy] = useState(false);
   return (
-    <button type="button" className="btn print:hidden" disabled={busy} onClick={async () => {
+    <button type="button" data-assist="print-or-pdf" className="btn print:hidden" disabled={busy} onClick={async () => {
       setBusy(true);
       try {
         // A report that folds records what is folded now, and counts only the rows shown.

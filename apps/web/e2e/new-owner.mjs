@@ -1,6 +1,7 @@
 // The first minutes of a new customer, in a real browser against the real API (CI job "journey"):
 // sign up → step 2 of onboarding → "confirm your email" → the link from the email → create the company →
-// Sign-in security (owners need an authenticator app) → set it up → the overview → a walk through the menu.
+// Sign-in security (owners need an authenticator app) → set it up → the overview and its Getting started list → a
+// walk through the menu.
 //
 // On 30 Nov 2026 a new owner was stuck here: the security page sent itself to itself without end (a flickering page,
 // then "This page didn't load"). This fails on that and on any page error, error page or redirect loop.
@@ -115,6 +116,33 @@ try {
   await page.waitForURL((u) => new URL(u).pathname === "/");
   await settled("overview");
   step("authenticator on, the overview opens");
+
+  // Getting started: a new company finds its first steps on the overview. Its owner is shown all five, can say one is
+  // not needed, can put the list away, and brings it back in Settings.
+  const list = page.locator('section[aria-label="Getting started"] >> visible=true').first();
+  await list.waitFor();
+  const listed = await list.locator("ol > li").count();
+  if (listed !== 5) problems.push(`Getting started lists ${listed} steps for a new owner, not 5`);
+  // The bank, wallet and cash accounts a chart starts with are placeholders: they do not tick the first step.
+  if ((await list.getByRole("button", { name: "Add your bank accounts: not needed" }).count()) !== 1) {
+    problems.push("Getting started ticks the bank accounts of a company that has only the accounts its chart came with");
+  }
+  for (const name of ["Show me: Create your first invoice", "Open: Create your first invoice"]) {
+    if ((await list.getByRole("link", { name }).count()) !== 1) problems.push(`Getting started has no "${name}"`);
+  }
+  await list.getByRole("button", { name: "Invite your team: not needed" }).click();
+  await list.getByRole("button", { name: "Invite your team: needed after all" }).waitFor();
+  await list.getByRole("button", { name: "Hide this list" }).click();
+  await list.waitFor({ state: "hidden" });
+  await page.goto(`${base}/settings`);
+  await settled("/settings");
+  await page.check("#getting-started");
+  await page.getByRole("button", { name: "Save company details" }).click();
+  await page.getByText("Company settings saved.").waitFor();
+  await page.goto(`${base}/`);
+  await settled("overview");
+  await list.getByRole("button", { name: "Invite your team: needed after all" }).waitFor();
+  step("Getting started lists the first steps; the owner marks one as not needed, hides the list and brings it back");
 
   for (const to of ["/invoices", "/customers", "/bills", "/banking", "/products", "/accounts", "/reports", "/settings", "/settings/accounting", "/settings/sales", "/settings/forms", "/settings/tracking", "/settings/billing", "/settings/team", "/security"]) {
     await page.goto(`${base}${to}`);

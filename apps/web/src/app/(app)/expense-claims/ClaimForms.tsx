@@ -77,7 +77,7 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
           {" "}(set in Settings). Mileage and allowance are claimed in {kinds[0].currency}, without receipts or tax.
         </p>
       )}
-      <div className="overflow-x-auto">
+      <div data-assist="claim-lines" className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-[12px] text-muted">
             {kinds.length > 0 && <th className="py-1 pr-2">Kind</th>}
@@ -139,7 +139,7 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
         </table>
       </div>
       <div className="flex flex-wrap gap-2">
-        {rows.length < 20 && <button type="button" className="btn" onClick={() => setRows((r) => [...r, blank()])}>+ Another line</button>}
+        {rows.length < 20 && <button type="button" data-assist="claim-add-line" className="btn" onClick={() => setRows((r) => [...r, blank()])}>+ Another line</button>}
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : claim ? "Save changes" : "Save claim"}</button>
       </div>
       <p className="text-[13px] text-muted">

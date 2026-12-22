@@ -4,15 +4,15 @@ import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import { allowAssist } from "./store";
-import { startTour, stopTour, useTourAt } from "./tour";
+import { FROM_HERE, startTour, stopTour, useTourAt } from "./tour";
 
 /** The player and the tours themselves: fetched from our own site only when a tour is started or goes on. */
 const TourPlayer = dynamic(() => import("./TourPlayer").then((m) => m.TourPlayer), { ssr: false });
 
 /**
  * Keeps a guided tour going from page to page. In the app's frame, so it is there on every page; it draws nothing and
- * fetches nothing until a tour is running. A link with ?tour=<name> starts that tour on the page it opens (the guide
- * and the browser tests use it). Signing out ends a tour, so the next person at this computer does not find it.
+ * fetches nothing until a tour is running. A link with ?tour=<name> starts that tour on the page it opens, at the first
+ * step that is on that page (the guide and the browser tests use it). Signing out ends a tour, so the next person at this computer does not find it.
  */
 export function TourHost({ may }: { may: string[] }) {
   const at = useTourAt();
@@ -27,7 +27,7 @@ export function TourHost({ may }: { may: string[] }) {
 
   useEffect(() => {
     if (!asked) return;
-    startTour(asked);
+    startTour(asked, FROM_HERE);
     const rest = new URLSearchParams(window.location.search);
     rest.delete("tour");
     window.history.replaceState(null, "", `${pathname}${rest.size ? `?${rest}` : ""}${window.location.hash}`);

@@ -31,7 +31,8 @@ jobs:
     # and a phone, its viewer, and the pages before signing in. Notes page errors, error pages, HTTP errors, slow pages,
     # pages wider than the screen and WCAG 2.2 A/AA problems (axe-core); report and screenshots are an artifact.
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Every page takes about 20 minutes; every tour (46 of them, each at two widths) about as long again.
+    timeout-minutes: 120
     services:
       postgres:
         image: postgres:18

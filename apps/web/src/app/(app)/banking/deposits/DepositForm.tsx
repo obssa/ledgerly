@@ -376,7 +376,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
             </div>
           </div>
         </div>
-        <dl className="ml-auto mt-4 grid w-full max-w-[360px] grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
+        <dl data-assist="deposit-totals" className="ml-auto mt-4 grid w-full max-w-[360px] grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
           <dt className="text-muted">Payments</dt><dd className="num text-right">{formatAmount(totals.payments)}</dd>
           <dt className="text-muted">Other funds</dt><dd className="num text-right">{formatAmount(totals.other)}</dd>
           <dt className="text-muted">Cash back</dt><dd className="num text-right">{totals.cashBack === "0.00" ? "0.00" : `−${formatAmount(totals.cashBack)}`}</dd>

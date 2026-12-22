@@ -1,6 +1,6 @@
 import type { IconName } from "@/lib/navigation";
 
-type Name = IconName | "search" | "plus" | "menu" | "close" | "chevron" | "signout" | "arrowUp" | "arrowDown" | "alert" | "calendar" | "wallet" | "receivable" | "payable" | "profit" | "arrowRight" | "install" | "help" | "play";
+type Name = IconName | "search" | "plus" | "menu" | "close" | "chevron" | "signout" | "arrowUp" | "arrowDown" | "alert" | "calendar" | "wallet" | "receivable" | "payable" | "profit" | "arrowRight" | "install" | "help" | "play" | "check";
 
 /** 1.75px line icons on a 24px grid, drawn here so nothing is fetched. Decorative: the text beside each names it. */
 const PATHS: Record<Name, string> = {
@@ -33,6 +33,7 @@ const PATHS: Record<Name, string> = {
   install: "M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.3a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 1.9M12 16.7h.01",
   play: "M8 5.5v13l10.5-6.5z",
+  check: "m5 12.5 4.5 4.5L19 7.5",
 };
 
 export function Icon({ name, className = "size-[18px]" }: { name: Name; className?: string }) {

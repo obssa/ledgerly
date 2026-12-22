@@ -10,7 +10,7 @@ import { answers, guideHref, pageForSection, sectionById, sectionForGuideLink, s
 import { leadOf, type Section } from "@/lib/assist/sections";
 import { locate, pathOf, settingAllows } from "@/lib/navigation";
 import { tourForSection, toursOnPage } from "@/content/assist/tours";
-import { pathOfStart, type Tour } from "@/lib/assist/tours";
+import { pathOfStart, startHolds, stepFor, type Tour } from "@/lib/assist/tours";
 import { backAssist, closeAssist, showAssist, useAssist } from "./store";
 import { startTour } from "./tour";
 
@@ -78,7 +78,8 @@ export function AssistBody() {
 
 /**
  * Show me: starts a guided tour on the real page. The panel closes so the page is seen whole, and the tour's first
- * words are shown there. The page is opened first when the person is somewhere else.
+ * words are shown there. The page is opened first when the person is somewhere else; on a page the tour comes to
+ * later (an invoice's own page, for a tour that begins on the list) it begins with what is there.
  */
 function ShowMe({ tour, label = "Show me", primary = true }: { tour: Tour; label?: string; primary?: boolean }) {
   const router = useRouter();
@@ -86,9 +87,11 @@ function ShowMe({ tour, label = "Show me", primary = true }: { tour: Tour; label
   return (
     <button type="button" data-show-me={tour.id} className={primary ? "btn btn-primary" : "btn"}
       onClick={() => {
-        startTour(tour.id);
+        const here = stepFor(tour, pathname);
+        startTour(tour.id, Math.max(0, here));
         closeAssist();
-        if (pathname !== pathOfStart(tour.start)) router.push(tour.start);
+        // Also when the page is the right one but not its tab (New account on Banking).
+        if (here < 0 || (here === 0 && !startHolds(tour.start, window.location.search))) router.push(tour.start);
       }}>
       <Icon name="play" className="size-4" /> {label}
     </button>

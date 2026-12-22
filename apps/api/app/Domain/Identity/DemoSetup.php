@@ -63,6 +63,7 @@ final class DemoSetup
         if (! $owner->table('demo_fresh_starts')->where('company_id', $company)->exists()) {
             $this->addSamples($owner, $company, $say);
         }
+        $this->putAwayGettingStarted($owner, $company, $say);
 
         foreach ($roles as $role) {
             if ($owner->table('demo_accounts')->where('role', $role)->exists()) {
@@ -74,6 +75,28 @@ final class DemoSetup
             $say("Added the demo {$role}.");
         }
         $say('Demo sign-in is ready: ' . implode(', ', $roles) . '.');
+    }
+
+    /**
+     * The demo company is a business long under way, so its owner has put the Getting started list of the Overview
+     * away (Settings, Company brings it back). Chosen once: a visitor's own choice is left as it is.
+     */
+    private function putAwayGettingStarted(ConnectionInterface $owner, string $company, callable $say): void
+    {
+        $settings = (array) json_decode((string) $owner->table('companies')->where('id', $company)->value('settings'), true);
+        if (array_key_exists('getting_started', (array) ($settings['assistant'] ?? []))) {
+            return;
+        }
+        $user = $this->sampleUser($owner);
+        $this->token = $user->createToken('demo-setup', ['*'], now()->addMinutes(30))->plainTextToken;
+        $this->company = $company;
+
+        try {
+            $this->call('PUT', 'company', ['version' => $this->call('GET', 'company')['version'], 'assistant' => ['getting_started' => false]]);
+        } finally {
+            $user->tokens()->where('name', 'demo-setup')->delete();
+        }
+        $say('Put the demo company\'s Getting started list away.');
     }
 
     /** Every part of the sample books a demo company is missing. */

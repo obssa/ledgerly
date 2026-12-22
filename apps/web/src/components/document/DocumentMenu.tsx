@@ -45,12 +45,13 @@ export function MenuItems({ items }: { items: MenuItem[] }) {
 /**
  * A drop-down menu: a button that opens a short list. A <details>, as the top bar's menus are, so it opens without
  * the page's JavaScript; a click anywhere else or Escape closes it (components/app-shell/DismissMenus). `up` for a
- * menu in a bar at the foot of the screen: its list opens over the bar, never below the screen.
+ * menu in a bar at the foot of the screen: its list opens over the bar, never below the screen. `assist` names its
+ * button for the assistant's guided tours (data-assist="menu-more").
  */
-export function Menu({ label, up = false, align = "right", children }: { label: ReactNode; up?: boolean; align?: "left" | "right"; children: ReactNode }) {
+export function Menu({ label, up = false, align = "right", assist, children }: { label: ReactNode; up?: boolean; align?: "left" | "right"; assist?: string; children: ReactNode }) {
   return (
     <details data-menu="" className="group relative">
-      <summary className="btn cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+      <summary data-assist={assist} className="btn cursor-pointer list-none [&::-webkit-details-marker]:hidden">
         {label}
         <Icon name="chevron" className={`size-3.5 text-muted ${up ? "-rotate-90 group-open:rotate-90" : "rotate-90 group-open:-rotate-90"}`} />
       </summary>
@@ -63,13 +64,13 @@ export function Menu({ label, up = false, align = "right", children }: { label: 
 
 /** Each menu as its own button (Send, Print, More): from a tablet's width up. */
 export function Menus({ groups }: { groups: MenuGroup[] }) {
-  return <>{groups.map((g) => <Menu key={g.label} label={g.label}><MenuItems items={g.items} /></Menu>)}</>;
+  return <>{groups.map((g) => <Menu key={g.label} label={g.label} assist={`menu-${g.label.toLowerCase().replace(/[^a-z]+/g, "-")}`}><MenuItems items={g.items} /></Menu>)}</>;
 }
 
 /** Every menu in one, under its own heading: the single Actions button of a phone. `first` is drawn above them (Edit). */
 export function AllInOne({ groups, first }: { groups: MenuGroup[]; first?: ReactNode }) {
   return (
-    <Menu label="Actions" up align="left">
+    <Menu label="Actions" up align="left" assist="menu-actions">
       {first}
       {groups.map((g, i) => (
         <Fragment key={g.label}>

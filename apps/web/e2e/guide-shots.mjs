@@ -84,6 +84,9 @@ async function take(page, s) {
   await page.evaluate(() => document.querySelectorAll('p[role="status"]').forEach((p) => { if (p.textContent?.trim().startsWith("Demo ·")) p.remove(); }));
   // So is the sign-in page's "Try the demo" section: the live site has demo sign-in off, and readers never see it.
   await page.evaluate(() => document.querySelector('section[aria-labelledby="demo_heading"]')?.remove());
+  // Taking the badge away moves the page up under a guided tour's ring, which finds its field again within a quarter
+  // of a second: given that long, so the ring is round the field in the picture and not where the field was.
+  if (await page.locator("[data-tour-ring]").count()) await page.waitForTimeout(500);
   // An error screen is never a screenshot of the guide (the API's rate limit, a page that did not load).
   if (await page.getByText(/This page didn.t load|Too many requests/i).count()) throw new Error(`${s.path} showed an error screen`);
   const png = s.clip

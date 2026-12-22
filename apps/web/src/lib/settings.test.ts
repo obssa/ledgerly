@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN } from "./settings";
+import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS } from "./settings";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -101,6 +101,13 @@ describe("the assistant", () => {
   it("sends the switch only when the company form showed it, unticked as off", () => {
     expect(settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"]])).assistant).toEqual({ enabled: false });
     expect(settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"], ["assistant", "on"]])).assistant).toEqual({ enabled: true });
+    // Getting started is sent only when its box was changed: left as it stood, the company has still not chosen.
+    const started = (was: string, ticked: boolean) => settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"], ["assistant", "on"], [GETTING_STARTED_WAS, was],
+      ...(ticked ? [["getting_started", "on"] as [string, string]] : [])])).assistant;
+    expect(started("1", true)).toEqual({ enabled: true });
+    expect(started("0", false)).toEqual({ enabled: true });
+    expect(started("1", false)).toEqual({ enabled: true, getting_started: false });
+    expect(started("0", true)).toEqual({ enabled: true, getting_started: true });
     expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("assistant");
   });
 });

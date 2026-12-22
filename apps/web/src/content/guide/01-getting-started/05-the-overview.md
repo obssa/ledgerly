@@ -1,6 +1,6 @@
 ---
 title: The overview
-summary: The first page you see: cash, who owes whom, income and spending, the cash outlook and what needs attention.
+summary: The first page you see: cash, who owes whom, income and spending, the cash outlook, what needs attention, and a new company's first steps.
 ---
 
 The overview is where the business stands today, on one page: how much cash you hold, what customers owe you, what you
@@ -17,6 +17,47 @@ not counted. Click any figure, card heading link or row to open the page behind 
 - Today's date, written in your company's calendar and date format, and a greeting by the time of day where the
   company is (its time zone is set under **Settings › Accounting**).
 - Three buttons for the most common tasks: **Receive a payment**, **Pay bills** and **New invoice**.
+
+## Getting started
+
+A new company finds a **Getting started** list above the key figures: its first steps, in the order they are best
+done.
+
+| Step | Ticked when |
+| --- | --- |
+| **Add your bank accounts** | One of the company's bank, mobile money or cash accounts is its own: added, renamed, or given its bank's details or a float. |
+| **Enter your opening balances** | The opening trial balance is posted, or an open invoice, bill or credit has been brought in. |
+| **Check your tax set-up** | The company's tax number is on file, and its VAT number if it is registered for VAT. |
+| **Invite your team** | Somebody else is in the company, or has been invited. |
+| **Create your first invoice** | The company has an invoice. |
+
+Nobody ticks a step by hand: each is ticked when the books show it done, and the list says how many are done. The
+next step to do is highlighted.
+
+Every chart of accounts starts with **Bank account**, **Mobile money**, **Cash on hand** and **Petty cash**. They
+are there to rename or add to, so they do not tick the first step by themselves.
+
+- **Open** takes you to the page where the step is done.
+- **Show me** opens that page and starts a [guided tour](guide:help/the-assistant#follow-a-guided-tour) of it.
+- **Not needed** is on **Add your bank accounts**, **Enter your opening balances** and **Invite your team**, for a
+  business that keeps the accounts its chart came with, starts fresh, or is one person working alone. The step then
+  counts as settled. **Needed after all** takes that back.
+- **Hide this list** takes the list off the overview for everyone in the company.
+
+**Not needed**, **Needed after all** and **Hide this list** are for owners and admins, and each use is written to
+the [audit log](guide:settings/audit-log). Everyone else sees the list and only the steps their own role can do.
+
+When every step is settled, the list says **You are set up** and an owner or admin can hide it. It also goes away by
+itself 90 days after the company was created.
+
+To bring the list back later, or to hide it from Settings:
+
+1. Go to **Settings › Company**.
+2. Under **Assistant**, tick or untick **Show Getting started on the Overview**.
+3. Click **Save company details**.
+
+The list is part of [the assistant](guide:help/the-assistant): it is not shown while **Help** is turned off for the
+company.
 
 ## Key figures
 
@@ -39,8 +80,7 @@ role that cannot see reports, the card says **Profit and loss appears here for r
 
 ## Needs attention
 
-A short list of what to do next, worked out from the books. For a new company it also lists the setup still to do.
-It shows up to five of these, the most urgent first:
+A short list of what to do next, worked out from the books. It shows up to five of these, the most urgent first:
 
 - **Add the company's tax number and phone**: one of them is missing. Both are required and printed on every invoice.
 - **Cash runs short**: the cash forecast goes below zero in the coming weeks, with the lowest balance and its week.
@@ -48,13 +88,17 @@ It shows up to five of these, the most urgent first:
 - ***n* bills due this week**: how much there is to pay.
 - ***n* drafts not posted**: journals, deposits, payments, refunds or transfers saved as drafts, and how many of
   each. It opens the drafts of the kind with the most.
-- **Add your bank accounts**: the company has no bank, mobile money or cash account yet. Shown to those who manage
-  banking. See [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
-- **Invite your team**: nobody else works in the company yet. Shown to owners and admins. See
-  [Team and roles](guide:settings/team-and-roles).
+- **Add your bank accounts**: the company has no bank, mobile money or cash account. Shown to those who manage
+  banking, unless the step was marked **Not needed**. See
+  [Bank and cash accounts](guide:banking/bank-and-cash-accounts).
+- **Invite your team**: nobody else works in the company yet. Shown to owners and admins, unless the step was marked
+  **Not needed**. See [Team and roles](guide:settings/team-and-roles).
 - **Reconcile the bank** and **Close the month**: reminders of the regular work.
 
 Click an item to go straight to the page where you deal with it.
+
+**Add your bank accounts** and **Invite your team** are listed here only when the
+[Getting started](#getting-started) list is not on the page, because that list holds them.
 
 ![The Needs attention card with overdue invoices, bills due and the regular reminders](shot:getting-started-overview-attention)
 

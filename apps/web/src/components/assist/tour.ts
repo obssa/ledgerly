@@ -10,8 +10,12 @@ import { useSyncExternalStore } from "react";
 
 export interface TourAt {
   id: string;
+  /** Which step, from 0. FROM_HERE while the tour has only just been asked for by a link: the player finds the step. */
   step: number;
 }
+
+/** In place of a step: "begin at the first step that is on the page the person is on". */
+export const FROM_HERE = -1;
 
 const KEY = "eb-tour";
 /** A tour left standing is forgotten after this long, so it does not come back the next morning. */
@@ -24,7 +28,7 @@ function read(): TourAt | null {
   try {
     const kept = JSON.parse(window.sessionStorage.getItem(KEY) ?? "null") as { id?: unknown; step?: unknown; at?: unknown } | null;
     if (!kept || typeof kept.id !== "string" || typeof kept.step !== "number" || typeof kept.at !== "number") return null;
-    if (Date.now() - kept.at > KEPT_MS || kept.step < 0) return null;
+    if (Date.now() - kept.at > KEPT_MS || kept.step < FROM_HERE) return null;
     return { id: kept.id, step: Math.floor(kept.step) };
   } catch {
     return null;   // storage switched off, or something else's value under the key
@@ -59,8 +63,9 @@ export function useTourAt(): TourAt | null {
   return useSyncExternalStore(subscribe, now, () => null);
 }
 
-export function startTour(id: string): void {
-  set({ id, step: 0 });
+/** Begins a tour: at its first step, at a step given, or (FROM_HERE) at the first one on the page the person is on. */
+export function startTour(id: string, step = 0): void {
+  set({ id, step });
 }
 
 export function moveTour(step: number): void {

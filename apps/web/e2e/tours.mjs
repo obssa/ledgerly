@@ -4,12 +4,19 @@
 // longer on the page, the ring is not round it, the bubble is off the screen or lies over what it points at, the tour
 // does not go on by itself where it says it will, or the bubble breaks an accessibility rule (WCAG 2.2 A and AA).
 //
-// It saves nothing: like a tour, it only looks. The two things it does are what a tour waits for a person to do:
-// choose in a list, and press a button that shows more of the page. A button that could save anything is refused.
+// It saves nothing: like a tour, it only looks. The three things it does are what a tour waits for a person to do:
+// choose in a list, press a button that shows more of the page (a search form's button, a menu, a pop-up window, a tab),
+// and open a page from a link (a record from a list). A button that could save anything is refused.
+//
+// A tour that goes on to one record's page (from the invoice list to an invoice) needs a record the task can be done
+// with: a posted invoice, an order with goods still to come. The records of the list are tried in turn, up to six, and
+// one that lets the tour through is enough; the report says which one it was. Where the demo company has no such
+// record at all, the tour is named in NO_RECORD with the reason: it is played as far as the record's page, the report
+// says so, and it fails the day the demo company does have one, so the list cannot outlive its reason.
 //
 //   BASE    the web app, e.g. http://localhost:3000
 //   OUT     where the report and screenshots go (default ./walkthrough)
-//   ONLY    a part of a tour's name to keep (e.g. "invoice"), for a quicker run
+//   ONLY    parts of tours' names to keep, with commas between (e.g. "invoice,refund"), for a quicker run
 //   SHOTS   all: a screenshot of every step (default: of the first field and the last)
 //   STRICT  1: exit 1 when a tour fails
 //
@@ -28,7 +35,7 @@ const AxeBuilder = axeModule.AxeBuilder ?? axeModule.default?.default ?? axeModu
 
 const base = process.env.BASE ?? "http://localhost:3000";
 const out = process.env.OUT ?? "walkthrough";
-const only = process.env.ONLY ?? "";
+const only = (process.env.ONLY ?? "").split(",").filter(Boolean);
 const strict = process.env.STRICT === "1";
 const everyShot = process.env.SHOTS === "all";
 mkdirSync(join(out, "shots"), { recursive: true });
@@ -51,7 +58,19 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "in
 if (tours.length === 0) throw new Error(`no tours found in ${dir}`);
 
 const failures = [];
-const lines = [];
+
+// The page a step is on, as the player works it out (src/lib/assist/tours.ts: pageOf, onPage).
+const pathOfStart = (start) => start.split(/[?#]/)[0];
+function pageOf(tour, index) {
+  for (let i = Math.min(index, tour.steps.length - 1); i > 0; i--) if (tour.steps[i].on) return tour.steps[i].on;
+  return pathOfStart(tour.start);
+}
+function onPage(page, pathname) {
+  if (pathname === "/" || page === "/") return page === pathname;
+  const want = page.split("/");
+  const have = pathname.replace(/\/+$/, "").split("/");
+  return want.length === have.length && want.every((part, i) => (part === "*" ? /\d/.test(have[i]) : part === have[i]));
+}
 
 async function settle(page) {
   await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
@@ -94,10 +113,21 @@ async function standing(page, id) {
 /** The first match on the screen, as the player takes it, with what the test needs to know of it. */
 const seen = (page, selector) => page.evaluate((sel) => {
   for (const el of document.querySelectorAll(sel)) {
-    if (el.getClientRects().length === 0 || el.closest("[hidden], [inert]") || getComputedStyle(el).visibility === "hidden") continue;
+    if (el.getClientRects().length === 0 || el.closest("[hidden], [inert]") || !el.checkVisibility() || getComputedStyle(el).visibility === "hidden") continue;
     const r = el.getBoundingClientRect();
     el.setAttribute("data-tour-test", "");
+    // The pages it leads to: itself when it is a link, else the links in it that are on the screen, each page once.
+    const links = [];
+    for (const a of el.matches("a[href]") ? [el] : el.querySelectorAll("a[href]")) {
+      if (a.getClientRects().length === 0 || !a.checkVisibility() || a.target === "_blank" || a.hasAttribute("download")) continue;
+      const path = new URL(a.href, window.location.href).pathname;
+      if (links.some((l) => l.path === path)) continue;
+      a.setAttribute("data-tour-link", String(links.length));
+      links.push({ n: links.length, path });
+    }
     return {
+      links,
+      samePage: el.matches("a[href]") && new URL(el.href, window.location.href).pathname === window.location.pathname,
       box: { x: r.left, y: r.top, width: r.width, height: r.height },
       tag: el.tagName.toLowerCase(),
       type: el.getAttribute("type") ?? "",
@@ -113,12 +143,14 @@ const seen = (page, selector) => page.evaluate((sel) => {
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
 
 /**
- * Plays one tour once. `pick` is which choice to make in a list (0: the first), and `shown` is filled with the steps
- * that were shown. Returns null when it went through, `{ none }` when the list has no such choice, else what was wrong.
+ * Plays one tour once. `pick` is which choice to make in a list, or which record to open from one (0: the first), and
+ * `shown` is filled with the steps that were shown. Returns null when it went through, `{ none }` when the list has
+ * no such choice or record, else what was wrong.
  */
 async function play(page, tour, width, pick, shown) {
   const viewport = page.viewportSize();
   shown.length = 0;
+  let opened = 0;
   await page.goto(`${base}${tour.start}${tour.start.includes("?") ? "&" : "?"}tour=${tour.id}`, { waitUntil: "domcontentloaded" });
   await settle(page);
   let before = -1;
@@ -129,7 +161,7 @@ async function play(page, tour, width, pick, shown) {
     const step = tour.steps[index];
     const at = `step ${index + 1} (${step.title})`;
     shown.push(index);
-    if (how !== "found") return { what: `${at}: ${step.target} is not on the page (${how})` };
+    if (how !== "found") return { what: `${at}: ${step.target} is not on the page (${how})`, absent: index };
 
     const bubble = await page.locator(`[data-tour="${tour.id}"] >> visible=true`).first().boundingBox();
     if (!bubble) return { what: `${at}: no bubble` };
@@ -181,58 +213,119 @@ async function play(page, tour, width, pick, shown) {
       if (target.choices.length <= pick) return pick ? { none: true } : { what: `${at}: nothing to choose in ${step.target}` };
       await page.locator("[data-tour-test]").first().selectOption(target.choices[pick]);
     } else if (step.needs === "press") {
-      // Only a button that shows more of the page: one of a form that only asks (GET, to the page itself), never one that saves.
-      const safe = target && target.tag === "button" && target.name !== "intent" && (target.type === "button" || (target.method === "get" && !target.action));
+      // Only what shows more of the page: a menu's button, a button that opens a pop-up window or is of a form that
+      // only asks (GET, to the page itself), a tab of the page itself. Never one that saves.
+      const safe = target && (target.tag === "summary"
+        || (target.tag === "button" && target.name !== "intent" && (target.type === "button" || (target.method === "get" && !target.action)))
+        || (target.tag === "a" && target.samePage));
       if (!safe) return { what: `${at}: ${step.target} is not a button a tour may wait for (it could save something)` };
       await page.locator("[data-tour-test]").first().click();
       await page.waitForLoadState("domcontentloaded").catch(() => {});
       await settle(page);
+    } else if (step.needs === "open") {
+      // A link to the page the next step is on. Of a list, the record asked for; of anything after it, the first.
+      const want = pageOf(tour, index + 1);
+      const links = (target?.links ?? []).filter((l) => onPage(want, l.path));
+      const which = opened === 0 ? pick : 0;
+      if (links.length <= which) return which ? { none: true } : { what: `${at}: nothing in ${step.target} opens ${want}` };
+      opened++;
+      await page.locator(`[data-tour-link="${links[which].n}"]`).first().click();
+      await page.waitForURL((u) => onPage(want, u.pathname), { timeout: 30_000 }).catch(() => {});
+      await settle(page);
     } else {
       await page.locator("[data-tour-next] >> visible=true").first().click();
     }
-    await page.evaluate(() => document.querySelectorAll("[data-tour-test]").forEach((el) => el.removeAttribute("data-tour-test"))).catch(() => {});
+    await page.evaluate(() => {
+      document.querySelectorAll("[data-tour-test]").forEach((el) => el.removeAttribute("data-tour-test"));
+      document.querySelectorAll("[data-tour-link]").forEach((el) => el.removeAttribute("data-tour-link"));
+    }).catch(() => {});
   }
   return { what: "the tour went round in circles" };
 }
 
+const RECORDS = 6;
+
+// Tours whose task needs a record the demo company does not hold, each with why. Such a tour is played up to the
+// record's page, where what it points at is rightly not offered; nothing else is forgiven.
+const NO_RECORD = {
+  "customer-refund": "the demo company has no credit note with credit left",
+};
+const playing = tours.filter((t) => only.length === 0 || only.some((part) => t.id.includes(part)));
 const browser = await chromium.launch();
-for (const [width, viewport] of [[1366, { width: 1366, height: 768 }], [390, { width: 390, height: 844 }]]) {
+
+/** Every tour at one width, in a browser window of its own: the widths are played side by side. */
+async function atWidth(width, viewport) {
+  const rows = [];
   const { context, page } = await signedInAs(browser, "owner", viewport);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message ?? e)));
-  for (const tour of tours.filter((t) => !only || t.id.includes(only))) {
+  for (const tour of playing) {
     errors.length = 0;
     let result = null;
+    let note = "";
+    let stopped = false;   // played only as far as the record's page (NO_RECORD)
     const shown = [];
-    // Where a tour waits for a choice in a list, what follows depends on who is chosen (a supplier who is owed nothing
-    // has no bills to pay): on the laptop it is played with each of the first three, and each has to go through.
-    const picks = width === 1366 && tour.steps.some((s) => s.needs === "choice") ? 3 : 1;
-    for (let pick = 0; pick < picks && !result; pick++) {
-      const now = [];
-      result = await play(page, tour, width, pick, now).catch((e) => ({ what: `the test itself failed: ${String(e.message ?? e).split("\n")[0]}` }));
-      if (result?.none) {
-        result = null;
-        break;
+    if (tour.steps.some((s) => s.needs === "open")) {
+      // The first record of the list that lets the tour through; what was wrong with the first one, when none does.
+      let first = null;
+      let tried = 0;
+      let through = false;
+      for (let pick = 0; pick < RECORDS && !through; pick++) {
+        const now = [];
+        const one = await play(page, tour, width, pick, now).catch((e) => ({ what: `the test itself failed: ${String(e.message ?? e).split("\n")[0]}` }));
+        if (one?.none) break;
+        tried++;
+        if (!one) {
+          through = true;
+          shown.push(...now);
+          if (pick) note = `record ${pick + 1} of the list`;
+        } else {
+          first ??= { ...one, shown: now };
+        }
       }
-      if (result && pick) result.what = `choice ${pick + 1}: ${result.what}`;
-      for (const i of now) if (!shown.includes(i)) shown.push(i);
+      const why = NO_RECORD[tour.id];
+      // Forgiven only where the record's page rightly does not offer the thing: past the step that opens the record.
+      const opens = tour.steps.findIndex((s) => s.needs === "open");
+      if (through && why) result = { what: `a record lets the tour through, so it is no longer true that ${why}: take the tour off NO_RECORD` };
+      else if (!through && why && first?.absent > opens) {
+        shown.push(...first.shown.slice(0, -1));
+        note = `played as far as the record: ${why}`;
+        stopped = true;
+      } else if (!through) result = { what: tried > 1 ? `none of the first ${tried} records lets the tour through; with the first: ${first.what}` : first?.what ?? "nothing to open" };
+    } else {
+      // Where a tour waits for a choice in a list, what follows depends on who is chosen (a supplier who is owed nothing
+      // has no bills to pay): on the laptop it is played with each of the first three, and each has to go through.
+      const picks = width === 1366 && tour.steps.some((s) => s.needs === "choice") ? 3 : 1;
+      for (let pick = 0; pick < picks && !result; pick++) {
+        const now = [];
+        result = await play(page, tour, width, pick, now).catch((e) => ({ what: `the test itself failed: ${String(e.message ?? e).split("\n")[0]}` }));
+        if (result?.none) {
+          result = null;
+          break;
+        }
+        if (result && pick) result.what = `choice ${pick + 1}: ${result.what}`;
+        for (const i of now) if (!shown.includes(i)) shown.push(i);
+      }
     }
     if (!result && errors.length > 0) result = { what: `page error: ${errors[0]}` };
     if (result) {
       failures.push({ tour: tour.id, width, what: result.what });
       await page.screenshot({ path: join(out, "shots", `tour-${tour.id}-${width}-failed.png`) }).catch(() => {});
-      await page.evaluate(() => window.sessionStorage.removeItem("eb-tour")).catch(() => {});
     }
-    const leftOut = result ? [] : tour.steps.filter((_, i) => !shown.includes(i)).map((s) => s.title);
-    lines.push(`| ${tour.id} | ${width} | ${shown.length} of ${tour.steps.length} | ${leftOut.join(", ")} | ${result ? `**failed**: ${result.what.replaceAll("|", "\\|")}` : "ok"} |`);
-    console.log(`${result ? "FAILED" : "ok    "} ${tour.id} at ${width}${result ? `: ${result.what}` : ""}${leftOut.length ? ` (left out: ${leftOut.join(", ")})` : ""}`);
+    await page.evaluate(() => window.sessionStorage.removeItem("eb-tour")).catch(() => {});
+    const leftOut = result || stopped ? [] : tour.steps.filter((_, i) => !shown.includes(i)).map((s) => s.title);
+    rows.push(`| ${tour.id} | ${width} | ${shown.length} of ${tour.steps.length} | ${leftOut.join(", ")} | ${result ? `**failed**: ${result.what.replaceAll("|", "\\|")}` : note ? `ok (${note})` : "ok"} |`);
+    console.log(`${result ? "FAILED" : "ok    "} ${tour.id} at ${width}${result ? `: ${result.what}` : ""}${note ? ` (${note})` : ""}${leftOut.length ? ` (left out: ${leftOut.join(", ")})` : ""}`);
   }
   await context.close();
+  return rows;
 }
+
+const lines = (await Promise.all([atWidth(1366, { width: 1366, height: 768 }), atWidth(390, { width: 390, height: 844 })])).flat();
 await browser.close();
 
-const report = ["## Every tour", "", `${tours.length} tours, each played at 1366 and 390 wide. ${failures.length === 0 ? "All went through." : `${failures.length} failed.`}`, "",
+const report = ["## Every tour", "", `${playing.length} tours, each played at 1366 and 390 wide. ${failures.length === 0 ? "None failed." : `${failures.length} failed.`}`, "",
   "| Tour | Width | Steps shown | Left out (optional, not on the page) | Result |", "|---|---|---|---|---|", ...lines, ""].join("\n");
 writeFileSync(join(out, "tours.md"), report);
-writeFileSync(join(out, "tours.json"), JSON.stringify({ tours: tours.length, failures }, null, 1));
+writeFileSync(join(out, "tours.json"), JSON.stringify({ tours: playing.length, failures }, null, 1));
 if (strict && failures.length > 0) process.exit(1);

@@ -4,12 +4,15 @@ import { shiftDay, splitRange, type Calendar } from "@/lib/periods";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import { Card, PageTitle, Pill, Stat } from "@/components/ui";
 import { AgeingBar, BalanceLine, PairedColumns, type ColumnPoint } from "@/components/charts";
 import { Icon } from "@/components/app-shell/Icon";
 import { demoAccounts, demoKpis } from "@/lib/demo";
 import { ApiError, isDemoMode, type ArAgeing, type BankAccount, type CashForecast, type Kpis } from "@/lib/api";
-import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInvoices, getKpis, getProfitAndLossColumns, getTransactionDrafts, getWorksAlone } from "@/lib/data";
+import { getApAgeing, getArAgeing, getBankAccounts, getCashForecast, getCompanyDay, getInvoices, getKpis, getProfitAndLossColumns, getStartSettings, getTransactionDrafts, getWorksAlone } from "@/lib/data";
+import { GettingStarted, GettingStartedLoading, GettingStartedWithOpening } from "./GettingStarted";
+import { madeOwn } from "@/lib/assist/gettingStarted";
 import { DRAFT_KIND_LABEL, draftsHref } from "@/lib/transactionDrafts";
 import type { DraftKind, ProfitAndLossColumns } from "@/lib/api";
 import { getSession } from "@/lib/session";
@@ -62,9 +65,10 @@ export default async function OverviewPage() {
   ]);
   firstRound?.catch(() => {}); // awaited below; a failure is reported there, not as an unhandled rejection
   // Today, written in the calendar chosen in Settings (Gregorian or Ethiopian), never both.
-  const [invoices, { today: todayIso, calendar, dateFormat, timezone, missingContact }] = await Promise.all([
+  const [invoices, { today: todayIso, calendar, dateFormat, timezone, missingContact }, start] = await Promise.all([
     getInvoices(),
     demo ? { today: "2026-11-02", calendar: "gregorian" as const, dateFormat: "DD/MM/YYYY" as const, timezone: "Africa/Addis_Ababa", missingContact: false } : getCompanyDay(),
+    getStartSettings(),   // from the settings request the frame already made
   ]);
   const today = new Date(`${todayIso}T00:00:00Z`);
   // The greeting by the hour where the company is (Settings, Time zone).
@@ -85,10 +89,25 @@ export default async function OverviewPage() {
   const [[kpis, forecast, ar, ap, banks, alone, drafts], pnl] = firstRound
     ? await Promise.all([firstRound, optional(monthly)])
     : [[null, null, null, null, null, null, null], null];
-  // The next useful setup steps for a new company, from what is already loaded: its own money accounts, and its team.
+  // The first steps of a new company, from what is already loaded: its own money accounts, its tax number, its team,
+  // its first invoice. Each is for those whose role can do it (null: not theirs). A new company sees them as the
+  // Getting started list; any other finds the two that matter for good under Needs attention, as before.
+  // A chart starts with a bank, a wallet and two cash accounts, so having one says nothing: the step is done once one
+  // of them is the company's own (added, renamed, or given its bank's details).
+  const moneyAccounts = (banks?.data ?? []).filter((b) => b.is_active && b.kind !== "undeposited_funds");
+  const holds = (permission: string) => start.may.includes(permission) || start.may.includes("*");
+  const firstSteps = {
+    banks: banks?.can.manage ? moneyAccounts.some(madeOwn) : null,
+    tax: holds("tax.manage") ? start.taxOnFile : null,
+    team: alone === null ? null : !alone,
+    invoice: holds("invoices.create") ? invoices.length > 0 : null,
+  };
+  // Whether the opening balances are in is the one thing not loaded yet: asked for by the list itself, and only for
+  // someone who enters them, in a company that has not said it has none.
+  const asksOpening = holds("accounting.opening") && !start.skipped.includes("opening");
   const setup = {
-    banks: Boolean(banks?.can.manage) && !(banks?.data ?? []).some((b) => b.is_active && b.kind !== "undeposited_funds"),
-    team: alone === true,
+    banks: !start.shown && banks?.can.manage === true && moneyAccounts.length === 0 && !start.skipped.includes("banks"),
+    team: !start.shown && alone === true && !start.skipped.includes("team"),
   };
 
   const currency = kpis?.currency ?? "ETB";
@@ -115,6 +134,14 @@ export default async function OverviewPage() {
           </>
         }
       />
+
+      {start.shown && (asksOpening ? (
+        <Suspense fallback={<GettingStartedLoading />}>
+          <GettingStartedWithOpening facts={{ ...firstSteps, opening: null }} skipped={start.skipped} canManage={start.canManage} may={start.may} />
+        </Suspense>
+      ) : (
+        <GettingStarted facts={{ ...firstSteps, opening: holds("accounting.opening") ? false : null }} skipped={start.skipped} canManage={start.canManage} may={start.may} />
+      ))}
 
       {kpis ? <KeyFigures k={kpis} /> : demo ? <DemoFigures /> : null}
 
@@ -250,8 +277,9 @@ function KeyFigures({ k }: { k: Kpis }) {
 }
 
 /**
- * What needs doing, from what is already loaded. For a new company it begins with the setup still to do (the company
- * setup page points here): its bank accounts, then its team, each offered only to those who can do it.
+ * What needs doing, from what is already loaded. A new company finds its set-up in the Getting started list above;
+ * where that list is not shown (hidden, no longer new, or the assistant is off) the two steps that matter for good
+ * stay here: its bank accounts, then its team, each offered only to those who can do it.
  */
 function Attention({ k, forecast, overdueCount, prefs, missingContact, setup, drafts }: {
   k: Kpis | null; forecast: CashForecast | null; overdueCount: number; prefs: DatePrefs; missingContact?: boolean; setup: { banks: boolean; team: boolean }; drafts: DraftKind[];

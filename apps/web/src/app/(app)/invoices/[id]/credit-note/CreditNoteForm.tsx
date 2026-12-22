@@ -240,7 +240,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
             </tbody>
           </table>
         </div>
-        <dl className="ml-auto max-w-[320px] px-3 pb-2 pt-3 text-sm">
+        <dl data-assist="credit-totals" className="ml-auto max-w-[320px] px-3 pb-2 pt-3 text-sm">
           <div className="flex justify-between py-1"><dt>{inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(totals.subtotal)}</dd></div>
           {byRate.length > 0 ? byRate.map((g) => (
             <div key={g.taxRateId} className="flex justify-between gap-3 py-1">
@@ -251,7 +251,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           {inclusive && totals.tax !== 0n && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(totals.tax)}</dd></div>}
         </dl>
       </Card>
-      <div><button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button></div>
+      <div><button type="submit" data-assist="save-credit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button></div>
     </ActionForm>
   );
 }
