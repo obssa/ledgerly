@@ -28,8 +28,11 @@ final class RecordHistory
     public const SUBJECT_TYPES = ['invoice', 'credit_note', 'quote', 'sales_order', 'purchase_order', 'bill', 'vendor_credit',
         'sales_receipt', 'expense', 'document', 'payment', 'journal_entry'];
 
-    /** Actions that tell about a record without changing it (sending, sharing, reminding): never its last change. */
-    private const NOT_CHANGES = ['_emailed', '_shared', '_reminder_sent', '_viewed', '_printed', '_exported'];
+    /**
+     * Actions that tell about a record without changing it (sending, sharing, reminding, and that it was prepared with
+     * the assistant): never its last change.
+     */
+    private const NOT_CHANGES = ['_emailed', '_shared', '_reminder_sent', '_viewed', '_printed', '_exported', '_with_assistant'];
 
     /** The actions a payment writes when it is made, and which documents it names (by number) in them. */
     private const PAYMENT_MADE = ['payment_received', 'payment_made', 'payment_allocated', 'refund_paid', 'refund_received'];

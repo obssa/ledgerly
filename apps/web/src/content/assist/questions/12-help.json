@@ -823,6 +823,28 @@
       "take me there to a page i cannot open",
       "does my role limit the assistant",
       "can employees use help"
+    ],
+    "say-what-you-want-done": [
+      "can the assistant fill in an invoice for me",
+      "fill in a bill for me",
+      "type what i want and have the form filled",
+      "can i tell it to create an invoice",
+      "make an invoice from a sentence",
+      "does the assistant create records",
+      "can the assistant do it for me",
+      "create an invoice by typing a sentence",
+      "what can i type to the assistant",
+      "how do i say the due date to the assistant",
+      "can it read net 30",
+      "which words does the assistant understand",
+      "how do i give quantities and prices to the assistant",
+      "why does it say not used",
+      "does the assistant save the invoice",
+      "filled in by the assistant check each field",
+      "why was my form filled in",
+      "will the assistant post or approve",
+      "what does filled in by the assistant mean",
+      "history says filled in by the assistant"
     ]
   }
 }

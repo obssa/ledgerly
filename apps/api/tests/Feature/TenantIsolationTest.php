@@ -55,6 +55,7 @@ final class TenantIsolationTest extends TestCase
         $this->b['bank_deposit'] = $this->depositIn($this->b);
         $this->b['transfer'] = $this->transferIn($this->b);
         $this->b['transaction_draft'] = $this->draftIn($this->b);
+        $this->b['assist_event'] = $this->preparedIn($this->b);
         $this->a = $this->companyWithRecords('a@example.test', 'Company A Trading');
         $this->a['bank_deposit'] = $this->depositIn($this->a);
         $this->a['transfer'] = $this->transferIn($this->a);
@@ -101,6 +102,18 @@ final class TenantIsolationTest extends TestCase
         return $this->postJson('/api/v1/transaction-drafts', ['kind' => 'journal', 'payload' => ['date' => '2026-11-10', 'memo' => 'Owner money, to post',
             'lines' => [['account_id' => $ids['bank'], 'debit' => '5'], ['account_id' => $ids['equity'], 'credit' => '5']]]], ['X-Company-Id' => $ids['company']])
             ->assertCreated()->json('id');
+    }
+
+    /**
+     * The company's draft invoice logged as prepared with the assistant (165), by its owner who has just saved it: an
+     * event of company B for the two walls to hide. It posts nothing.
+     *
+     * @param  array<string, string>  $ids
+     */
+    private function preparedIn(array $ids): string
+    {
+        return $this->postJson('/api/v1/assist/events', ['kind' => 'prepared', 'subject_type' => 'invoice', 'subject_id' => $ids['draft']],
+            ['X-Company-Id' => $ids['company']])->assertCreated()->json('data.id');
     }
 
     public function test_another_companys_id_in_the_header_is_refused_on_every_company_route(): void
@@ -257,6 +270,8 @@ final class TenantIsolationTest extends TestCase
             'invoice on B\'s term' => ['POST', '/api/v1/invoices', [...$invoice(), 'payment_terms_id' => $this->b['payment_term']]],
             'customer on B\'s term' => ['PUT', "/api/v1/customers/{$this->a['contact']}", ['payment_terms_id' => $this->b['payment_term']]],
             'B\'s term changed' => ['PUT', "/api/v1/payment-terms/{$this->b['payment_term']}", ['name' => 'Planted', 'kind' => 'days', 'days' => 1]],
+            'B\'s invoice logged as prepared with the assistant' => ['POST', '/api/v1/assist/events', ['kind' => 'prepared', 'subject_type' => 'invoice', 'subject_id' => $this->b['draft']]],
+            'B\'s customer logged as prepared with the assistant' => ['POST', '/api/v1/assist/events', ['kind' => 'prepared', 'subject_type' => 'customer', 'subject_id' => $this->b['contact']]],
             'project for B\'s customer' => ['POST', '/api/v1/projects', ['code' => 'P-X', 'name' => 'Planted', 'status' => 'active', 'billing' => 'fixed_fee', 'customer_id' => $this->b['contact']]],
             'asset on B\'s expense account' => ['POST', '/api/v1/fixed-assets', ['code' => 'X-B', 'name' => 'Planted', 'asset_account_id' => $this->a['rent'],
                 'depreciation_account_id' => $this->a['rent'], 'expense_account_id' => $this->b['rent'], 'acquired_on' => '2026-11-03', 'cost' => '10', 'method' => 'straight_line', 'useful_life_months' => 12]],
@@ -309,7 +324,8 @@ final class TenantIsolationTest extends TestCase
 
         // Fixtures are real: B has rows in the tables that matter (otherwise the check below proves nothing).
         foreach (['companies', 'organisations', 'users', 'user_recovery_codes', 'user_email_tokens', 'memberships', 'accounts', 'journal_entries', 'journal_lines', 'account_balances',
-            'documents', 'document_lines', 'contacts', 'tax_rates', 'audit_log', 'einvoice_submissions', 'fiscal_years', 'bank_transactions', 'reconciliations', 'cash_counts'] as $table) {
+            'documents', 'document_lines', 'contacts', 'tax_rates', 'audit_log', 'einvoice_submissions', 'fiscal_years', 'bank_transactions', 'reconciliations', 'cash_counts',
+            'assist_events'] as $table) {
             $row = $tables->firstWhere('name', $table);
             $this->assertNotNull($row, "{$table} has no row-level security");
             $this->assertGreaterThan(0, $bRows($table, (bool) $row->has_company, $this->owner()), "fixture: company B has no {$table} rows");
@@ -341,7 +357,8 @@ final class TenantIsolationTest extends TestCase
                 $unscoped = $model::on('owner')->withoutGlobalScope('company')->where('company_id', $this->b['company'])->count();
                 $scoped = $model::on('owner')->where('company_id', $this->b['company'])->count();
                 $this->assertSame(0, $scoped, "{$model} returns company B's rows while company A is selected");
-                if (in_array($model, [\App\Domain\Sales\Models\Document::class, \App\Domain\Ledger\Models\JournalEntry::class, \App\Domain\Ledger\Models\Account::class], true)) {
+                if (in_array($model, [\App\Domain\Sales\Models\Document::class, \App\Domain\Ledger\Models\JournalEntry::class, \App\Domain\Ledger\Models\Account::class,
+                    \App\Domain\Assist\AssistEvent::class], true)) {
                     $this->assertGreaterThan(0, $unscoped, "fixture: company B has no {$model} rows");
                 }
             }
@@ -391,7 +408,7 @@ final class TenantIsolationTest extends TestCase
     /** @return array<string, int> */
     private function ledgerCounts(): array
     {
-        return collect(['journal_entries', 'journal_lines', 'documents', 'document_lines', 'payments', 'payment_allocations', 'audit_log', 'idempotency_keys', 'bank_transactions', 'reconciliations', 'reconciliation_lines', 'recurring_journals', 'tax_returns', 'projects', 'fixed_assets'])
+        return collect(['journal_entries', 'journal_lines', 'documents', 'document_lines', 'payments', 'payment_allocations', 'audit_log', 'idempotency_keys', 'bank_transactions', 'reconciliations', 'reconciliation_lines', 'recurring_journals', 'tax_returns', 'projects', 'fixed_assets', 'assist_events'])
             ->mapWithKeys(fn ($t) => [$t => $this->owner()->table($t)->count()])->all();
     }
 

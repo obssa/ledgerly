@@ -9,6 +9,7 @@ import { getSession } from "@/lib/session";
 import { acknowledgeOf } from "@/lib/editWarnings";
 import { draftStep } from "@/lib/draftStep";
 import { savedDraftHref } from "@/lib/transactionDrafts";
+import { preparedWithAssistant } from "@/lib/assist/logged";
 
 /* Server Functions behind manual journals. The API checks who may post (journals.create) and every rule. */
 
@@ -37,6 +38,8 @@ export async function postJournal(_: FormState | undefined, form: FormData): Pro
     const step = await draftStep("journal", form, body, ctx);
     const result = step && "posted" in step ? (step.posted.document as Awaited<ReturnType<typeof ledgerly.postJournal>>)
       : step ? null : await ledgerly.postJournal(body, ctx);
+    // Posted now, from a form the assistant filled in: logged as prepared with it (never in the way of the save).
+    if (result !== null && !("request" in result)) await preparedWithAssistant(form, "journal_entry", result.id, ctx);
     // Above the company's approval limit the journal waits for someone else instead of posting.
     if (result === null) {
       to = savedDraftHref("journal");

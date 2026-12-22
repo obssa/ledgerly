@@ -197,6 +197,26 @@ A tour for something only owners and admins do (the team, the company's settings
 changes. Its report names each optional step it never saw; check that the demo company really has no such field.
 When you add a tour, add it to the table in `12-help/06-the-assistant.md`.
 
+### Saying what to do: `src/lib/assist/parse.ts`
+
+What a person types is read in the browser by `understand` (`parse.ts`), into one of: a form to open filled in, a
+report for a period, a list searched, a document by number, a tour, or the guide. The forms, reports and lists it
+knows are in `intents.ts`; dates and periods are read by `when.ts`, in the company's calendar.
+
+- Every way of saying a thing that the reader handles is a case in `parse.cases.json`: what was typed, the calendar,
+  and what it must produce. When you teach the reader a new way of saying something, add its cases there.
+- `said.heldout.json` is sealed: 160 things people say, written apart from the reader. Never open it and never write a
+  case or a rule from it. `said.heldout.test.ts` gives only the score and counts by kind; it must stay at 80% read
+  right or more, and at most 5% offering a wrong action. When it falls, write new sentences of your own in the same
+  spirit, find what the reader gets wrong in them, and fix that.
+- A form is filled through its own handlers, in the order a person fills it (`useAssistFill` in
+  `components/FormDrafts.tsx`; the steps in `InvoiceForm.tsx` and `JournalForms.tsx`). Never set a form's state
+  directly, and never write a total. `e2e/assist-fill.mjs` (CI job "walkthrough") compares forms filled by the
+  assistant with the same forms filled by hand; when you change a form, it says whether the two still agree.
+- A new form the assistant may fill needs: its entry in `intents.ts` (its permission, its page), its fields in
+  `fieldsFor` (`handoff.ts`) or its own steps, `<AssistNotice>` on the form, and `preparedWithAssistant` after it is
+  saved (`lib/assist/logged.ts`), with the kind added to `AssistEventController::SUBJECTS` on the API.
+
 ### Getting started: `src/lib/assist/gettingStarted.ts`
 
 The list of first steps on a new company's Overview. Each step has a page, a tour and a fact read from the books

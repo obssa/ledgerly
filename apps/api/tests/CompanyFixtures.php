@@ -332,6 +332,7 @@ trait CompanyFixtures
             'api/v1/payments-received/{payment}/reverse', 'api/v1/payments-made/{paymentMade}/reverse', 'api/v1/refunds/{refund}/reverse' => [],
             'api/v1/reports/transactions' => ['report' => 'transactions'],   // every posted entry: the widest of the transaction reports
             'api/v1/stock/on-hand' => ['warehouse_id' => $ids['store'], 'item_ids' => [$ids['stock_item']]],
+            'api/v1/assist/documents' => ['number' => '1'],   // the figure every first document of a kind ends in, in either company
             'api/v1/reports/bin-card' => ['item_id' => $ids['item'], 'warehouse_id' => $ids['warehouse'], 'from' => '2026-07-08', 'to' => '2027-07-07'],
             default => [],
         };

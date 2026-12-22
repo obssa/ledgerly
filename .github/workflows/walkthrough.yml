@@ -9,11 +9,13 @@ name: walkthrough
 # unlinked not-found pages are reported, not failed. A pull request it fails is not merged.
 # Then every guided tour of the assistant is played from its first step to its last (apps/web/e2e/tours.mjs): it fails
 # when a field or button a tour points at is no longer on the page, so a tour cannot go stale unnoticed.
+# Then forms the assistant fills are compared with the same forms filled by hand (apps/web/e2e/assist-fill.mjs): every
+# field and the totals must be the same, so the assistant cannot fill a price, a tax or a term its own way.
 # The reports are in the run's summary; the reports and screenshots are its artifact "walkthrough".
 
 on:
   pull_request:
-    paths: ['apps/web/src/**', 'apps/web/e2e/walkthrough.mjs', 'apps/web/e2e/tours.mjs', '.github/workflows/walkthrough.yml', 'apps/api/app/Domain/Identity/DemoSetup.php']
+    paths: ['apps/web/src/**', 'apps/web/e2e/walkthrough.mjs', 'apps/web/e2e/tours.mjs', 'apps/web/e2e/assist-fill.mjs', '.github/workflows/walkthrough.yml', 'apps/api/app/Domain/Identity/DemoSetup.php']
   schedule:
     - cron: '30 1 * * *'   # 04:30 in Addis Ababa
   workflow_dispatch:
@@ -98,9 +100,14 @@ jobs:
         if: ${{ !cancelled() && (steps.pages.outcome == 'success' || steps.pages.outcome == 'failure') }}
         working-directory: apps/web
         run: BASE=http://localhost:3000 OUT=walkthrough STRICT=1 node e2e/tours.mjs
+      - name: Filled by the assistant
+        # The same forms, filled by the assistant and by hand: they must hold the same values. Saves nothing.
+        if: ${{ !cancelled() && (steps.pages.outcome == 'success' || steps.pages.outcome == 'failure') }}
+        working-directory: apps/web
+        run: BASE=http://localhost:3000 OUT=walkthrough STRICT=1 node e2e/assist-fill.mjs
       - name: Report
         if: always()
-        run: cat apps/web/walkthrough/report.md apps/web/walkthrough/tours.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: cat apps/web/walkthrough/report.md apps/web/walkthrough/tours.md apps/web/walkthrough/assist-fill.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: Server logs, when it failed
         if: failure()
         run: tail -n 80 /tmp/api.log /tmp/web.log apps/api/storage/logs/laravel.log

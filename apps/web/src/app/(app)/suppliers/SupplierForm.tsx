@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { AssistFields } from "@/components/FormDrafts";
 import { useActionState, useId, useState } from "react";
 import { CountrySelect } from "@/components/CountrySelect";
 import { FormSection, OptionalSection } from "@/components/FormSection";
@@ -46,6 +47,7 @@ export function SupplierForm({ supplier, accounts, above, readOnly = false, term
     <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
+      {!supplier && !readOnly && <AssistFields form="supplier" />}
 
       <FormSection title="Name and contact" first>
         <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">

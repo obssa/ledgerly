@@ -8,6 +8,7 @@ import { confirmStateFromError, formStateFromError, text, type FormState } from 
 import { invoiceBody } from "@/lib/invoice";
 import { deliveries } from "@/lib/orders";
 import { getSession } from "@/lib/session";
+import { preparedWithAssistant } from "@/lib/assist/logged";
 
 /*
  * Server Functions behind the quote and sales order screens (056). They are sales documents: the API checks
@@ -60,6 +61,8 @@ export async function saveQuote(_: FormState | undefined, form: FormData): Promi
   } catch (error) {
     return refusal(error);
   }
+  // A new one saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
+  if (!existing) await preparedWithAssistant(form, kind, id, ctx);
   const intent = form.get("intent");
   if (intent === "send" || intent === "accept") {
     try {

@@ -6,6 +6,7 @@ import { ApiError, ledgerly } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { getSession } from "@/lib/session";
 import { supplierBody } from "@/lib/suppliers";
+import { preparedWithAssistant } from "@/lib/assist/logged";
 
 /* Server Functions behind the supplier screens. The API decides who may add (contacts.create) and edit (contacts.edit). */
 
@@ -30,6 +31,8 @@ export async function createSupplier(_: FormState | undefined, form: FormData): 
   } catch (error) {
     return refusal(error);
   }
+  // Saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
+  await preparedWithAssistant(form, "supplier", id, ctx);
   redirect(`/suppliers/${encodeURIComponent(id)}`);
 }
 

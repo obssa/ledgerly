@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { Day } from "@/lib/assist/when";
 
 /*
  * The assistant's panel: whether it is open and what it shows, shared by the Help button in the top bar, the `?`
@@ -24,9 +25,13 @@ export interface AssistState {
   trail: AssistView[];
   /** What the person's role lets them do (permission names, from the server): a guided tour is offered only for those. */
   may: readonly string[];
+  /** The company's day and how it writes dates, to read "last month" its way; null until the page has said. */
+  day: Day | null;
+  /** Whose unfinished forms in this browser are this person's in this company (components/FormDrafts.tsx). */
+  scope: string | null;
 }
 
-const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }], may: [] };
+const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }], may: [], day: null, scope: null };
 let state: AssistState = CLOSED;
 const listeners = new Set<() => void>();
 
@@ -47,7 +52,14 @@ export function useAssist(): AssistState {
 }
 
 export function offerAssist(offered: boolean): void {
-  if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may });
+  if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may, day: state.day, scope: state.scope });
+}
+
+/** The company's day and the draft scope, as the server gave them with the page. */
+export function placeAssist(day: Day, scope: string | null): void {
+  const d = state.day;
+  if (d && d.today === day.today && d.calendar === day.calendar && d.dateFormat === day.dateFormat && state.scope === scope) return;
+  set({ ...state, day, scope });
 }
 
 /** What the person's role lets them do, as the server gave it with the page. */

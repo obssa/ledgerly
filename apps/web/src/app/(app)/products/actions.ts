@@ -7,6 +7,7 @@ import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { openingStock } from "@/lib/openingStock";
 import { getSession } from "@/lib/session";
 import { countedLines } from "@/lib/stock";
+import { preparedWithAssistant } from "@/lib/assist/logged";
 
 /* Server Functions behind items and stock. The API checks who may change items (inventory.items) and adjust stock (inventory.adjust). */
 
@@ -45,6 +46,8 @@ export async function createItem(_: FormState | undefined, form: FormData): Prom
   } catch (error) {
     return refusal(error);
   }
+  // Saved from a form the assistant filled in is logged as prepared with it (never in the way of the save).
+  await preparedWithAssistant(form, "product", id, ctx);
   redirect(`/products/${encodeURIComponent(id)}`);
 }
 

@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { AssistFields } from "@/components/FormDrafts";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -43,6 +44,7 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts, sto
     <ActionForm action={action} state={state} pending={pending}>
       <Message state={state} />
       {item && <input type="hidden" name="id" value={item.id} />}
+      {!item && !readOnly && <AssistFields form="product" />}
       <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[18px]">
         <legend className="sr-only">Product or service</legend>
         <Field name="name" label="Name" defaultValue={item?.name} required invalid={bad("name")} />

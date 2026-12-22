@@ -1,6 +1,8 @@
 import Link from "@/components/Link";
 import { signOut } from "@/app/(auth)/actions";
 import { getCompanyDay, getShellContext } from "@/lib/data";
+import { scopeHash } from "@/lib/formDraft";
+import { getSession } from "@/lib/session";
 import { companyInitials } from "@/lib/companySwitch";
 import { Icon } from "./Icon";
 import { SwitchCompanyRow, SwitchedNotice } from "./SwitchCompany";
@@ -32,8 +34,12 @@ export async function AssistButton() {
 }
 
 export async function Assistant() {
-  const { assistant, assistantMay } = await getCompanyDay();
-  return assistant ? <><AssistHost /><TourHost may={assistantMay ?? []} /></> : null;
+  const [{ assistant, assistantMay, today, calendar, dateFormat }, { companyId, name }] = await Promise.all([getCompanyDay(), getSession()]);
+  if (!assistant) return null;
+  // The company's day and calendar (to read "last month" and "yesterday" its way), and whose unfinished forms are
+  // whose (as DatePrefsBoundary names them), so the assistant can ask before replacing one.
+  const scope = companyId ? `${companyId}:${scopeHash(name ?? "")}` : null;
+  return <><AssistHost /><TourHost may={assistantMay ?? []} day={{ today, calendar, dateFormat }} scope={scope} /></>;
 }
 
 /** On paper only: whose books a printed report is from. */
