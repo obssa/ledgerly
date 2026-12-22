@@ -27,7 +27,11 @@ final class PermissionMatrixTest extends TestCase
     use CompanyFixtures;
     use RefreshLedgerDatabase;
 
-    /** "METHOD uri" => the permission its controller asks for first ("a|b": any one of them; refused, it names the first). */
+    /**
+     * "METHOD uri" => the permission its controller asks for first ("a|b": any one of them; refused, it names the first).
+     * "a&b": it asks for a, then for b (the assistant's routes: assistant.use, then the permission of what they read);
+     * a role needs both, and refused it names the first it lacks.
+     */
     private const ROUTES = [
         'GET api/v1/company' => 'company.view',
         'GET api/v1/people' => 'company.view',
@@ -45,7 +49,7 @@ final class PermissionMatrixTest extends TestCase
         // The assistant's lookup of a document by number, for every role; each kind's own view permission is asked for next.
         'GET api/v1/assist/documents' => 'assistant.use',
         // Suggestions for a form, and the answer to one, for every role; the form's own create permission is asked for next.
-        'GET api/v1/assist/suggestions' => 'assistant.use',
+        'GET api/v1/assist/suggestions' => 'assistant.use&bills.create',   // the fixture asks for a bill's
         'POST api/v1/assist/suggestions/answer' => 'assistant.use',
         // Checks before saving, for every role; the form's own create permission is asked for next.
         'POST api/v1/assist/check' => 'assistant.use',
@@ -584,8 +588,16 @@ final class PermissionMatrixTest extends TestCase
             $this->actingAs($this->member($role), 'sanctum');
 
             foreach (self::ROUTES as $name => $permission) {
-                $alternatives = explode('|', $permission);
-                $allowed = array_filter($alternatives, fn (string $p) => self::grants(config("permissions.roles.{$role}"), $p)) !== [];
+                // Each step the controller takes, in order; a step is passed with any one of its alternatives.
+                $missing = null;
+                foreach (explode('&', $permission) as $step) {
+                    $alternatives = explode('|', $step);
+                    if (array_filter($alternatives, fn (string $p) => self::grants(config("permissions.roles.{$role}"), $p)) === []) {
+                        $missing = $alternatives[0];
+                        break;
+                    }
+                }
+                $allowed = $missing === null;
 
                 // Rolled back, so a role that may approve or void does not change what the next role meets.
                 DB::beginTransaction();
@@ -600,7 +612,7 @@ final class PermissionMatrixTest extends TestCase
                     $this->assertLessThan(500, $response->getStatusCode(), "{$name} as {$role}: " . substr((string) $response->getContent(), 0, 300));
                 } else {
                     $this->assertSame(403, $response->getStatusCode(), "{$role} lacks {$permission} but got {$response->getStatusCode()} on {$name}");
-                    $this->assertStringContainsString($alternatives[0], (string) $response->json('message'));
+                    $this->assertStringContainsString($missing, (string) $response->json('message'));
                 }
                 $checked++;
             }
