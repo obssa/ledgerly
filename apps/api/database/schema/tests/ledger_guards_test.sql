@@ -6656,7 +6656,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL T207a: company A''s events are not the ones it logged';
   END IF;
   RAISE NOTICE 'PASS T207 an assist event is its company''s and its person''s, of a known kind, names a prepared record once, and is add-only';
-END $;
+END $$;
 ROLLBACK;
 
 -- T208: questions the assistant could not answer (166). A question is its company's, kept in the name of the person
@@ -6667,7 +6667,7 @@ ROLLBACK;
 BEGIN;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
-DO $
+DO $$
 DECLARE
   a  constant uuid := '00000000-0000-0000-0000-00000000000a';
   b  constant uuid := '00000000-0000-0000-0000-00000000000b';
@@ -6733,7 +6733,7 @@ BEGIN
     INSERT INTO assist_questions (company_id, user_id, question) VALUES (b, f1, 'How do I pay?');
     RAISE EXCEPTION 'FAIL T208a: company A kept a question for company B';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END $;
+END $$;
 -- Company B asks the same question once.
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
@@ -6741,7 +6741,7 @@ INSERT INTO assist_questions (company_id, user_id, question, page_path)
   VALUES ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000f2', 'How do I void a cheque?', '/banking');
 -- d: dated by the database, trimmed; then one of company A's questions is made 91 days old, as the owner can.
 RESET ROLE;
-DO $
+DO $$
 DECLARE
   a constant uuid := '00000000-0000-0000-0000-00000000000a';
 BEGIN
@@ -6751,11 +6751,11 @@ BEGIN
     RAISE EXCEPTION 'FAIL T208d: the questions were not kept as checked, trimmed and dated now';
   END IF;
   UPDATE assist_questions SET created_at = now() - interval '91 days' WHERE question = 'Where is the petty cash book?';
-END $;
+END $$;
 SET ROLE ledgerly_web;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
-DO $
+DO $$
 DECLARE
   tok constant text := repeat('7d', 32);
   r   record;
@@ -6790,7 +6790,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL T208g: questions were removed with no company signed in';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   RAISE NOTICE 'PASS T208 a question the assistant could not answer is its company''s, added only, checked, read by staff with a token and counted, kept 90 days, and removed when the company says so';
-END $;
+END $$;
 ROLLBACK;
 
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
