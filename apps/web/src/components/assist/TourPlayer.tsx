@@ -1,0 +1,259 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePathname, useRouter } from "next/navigation";
+import { Icon } from "@/components/app-shell/Icon";
+import { tourById } from "@/content/assist/tours";
+import { bubbleAt, nextStep, pathOfStart, type Tour, type TourStep } from "@/lib/assist/tours";
+import { moveTour, stopTour, type TourAt } from "./tour";
+
+/*
+ * Plays a guided tour on the real page: a ring round the field or button a step is about, and beside it a bubble
+ * that says what it is for, with Back, Next and Stop. The person does the typing; the player presses nothing and
+ * changes nothing. Ours, not a library's, because the app's pop-up windows are the browser's own modal dialogs: what
+ * is drawn outside an open one lies under it and cannot be clicked, so the ring and the bubble are drawn inside it.
+ */
+
+/** The first match that is on the screen: the app keeps the page before this one in the document, hidden. */
+function seen(selector: string): HTMLElement | null {
+  let found: NodeListOf<HTMLElement>;
+  try {
+    found = document.querySelectorAll<HTMLElement>(selector);
+  } catch {
+    return null;   // a selector this browser does not read: the step waits, and the browser test says so
+  }
+  for (const el of found) {
+    if (el.getClientRects().length === 0 || el.closest("[hidden], [inert]")) continue;
+    if (getComputedStyle(el).visibility === "hidden") continue;
+    return el;
+  }
+  return null;
+}
+
+const missing = (step: TourStep) => !step.target || seen(step.target) === null;
+
+type Standing =
+  | "found"     // what the step points at is on the screen (or it points at nothing)
+  | "looking"   // not on the screen yet: the page may still be arriving
+  | "late"      // still not there after a moment
+  | "covered";  // there, but a pop-up window is open over the page
+
+export function TourPlayer({ at, may }: { at: TourAt; may: readonly string[] }) {
+  const tour = tourById(at.id);
+  // A tour that is not there, or of a task the person's role cannot do (a link written by hand), is not played.
+  const gone = !tour || at.step >= tour.steps.length || !(may.includes(tour.may) || may.includes("*"));
+  useEffect(() => {
+    if (gone) stopTour();
+  }, [gone]);
+  return gone ? null : <Playing tour={tour} index={at.step} />;
+}
+
+function Playing({ tour, index }: { tour: Tour; index: number }) {
+  const step = tour.steps[index];
+  const last = index === tour.steps.length - 1;
+  const router = useRouter();
+  const pathname = usePathname();
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const [standing, setStanding] = useState<Standing>("looking");
+  const ring = useRef<HTMLDivElement>(null);
+  const bubble = useRef<HTMLElement>(null);
+  const probe = useRef<HTMLDivElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const direction = useRef<1 | -1>(1);
+  const focusedOn = useRef<string | null>(null);
+  const wantsCursor = useRef(false);
+  const look = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const began = performance.now();
+    let brought = false;
+    let bound: HTMLElement | null = null;
+    let onward = 0;
+
+    const done = () => moveTour(nextStep(tour, index, 1, missing));
+    const onPress = () => done();
+    const onChoice = (e: Event) => {
+      const value = (e.target as HTMLSelectElement).value;
+      // "+ Add new" opens a window to add one: the choice is made when that is saved.
+      if (value && !value.startsWith("__")) onward = window.setTimeout(done, 400);
+    };
+    const bind = (el: HTMLElement | null) => {
+      if (el === bound) return;
+      bound?.removeEventListener("click", onPress);
+      bound?.removeEventListener("change", onChoice);
+      bound = el;
+      if (step.needs === "press") el?.addEventListener("click", onPress);
+      if (step.needs === "choice") el?.addEventListener("change", onChoice);
+    };
+
+    const measure = () => {
+      const dialog = document.querySelector<HTMLElement>("dialog[open]");
+      setHost(dialog ?? document.body);
+      const el = step.target ? seen(step.target) : null;
+      bind(el);
+      let now: Standing = "found";
+      if (step.target && !el) {
+        if (step.optional) {
+          // Left out once the page is plainly there: the next thing the tour always shows is on the screen.
+          const ahead = direction.current === 1 ? tour.steps.slice(index + 1) : tour.steps.slice(0, index).reverse();
+          const sure = ahead.find((s) => s.target && !s.optional);
+          if (sure?.target ? seen(sure.target) !== null : performance.now() - began > 600) {
+            moveTour(nextStep(tour, index, direction.current, missing));
+            return;
+          }
+        }
+        now = performance.now() - began > 1200 ? "late" : "looking";
+      } else if (el && dialog && !dialog.contains(el)) {
+        now = "covered";
+      }
+      setStanding(now);
+
+      // The bar at the top of the window stays in place from a tablet up, and the page moves under it: how far down
+      // it reaches. Not under a pop-up window, which lies over the bar.
+      const bar = dialog ? null : document.querySelector<HTMLElement>("[data-topbar]");
+      const under = bar && getComputedStyle(bar).position === "sticky" ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+
+      const shown = now === "found" && el ? el : null;
+      if (shown && !brought) {
+        brought = true;
+        const r = shown.getBoundingClientRect();
+        if (r.top < under + 12 || r.bottom > window.innerHeight - 96) {
+          const margin = shown.style.scrollMarginTop;
+          shown.style.scrollMarginTop = `${Math.round(under) + 20}px`;
+          shown.scrollIntoView({
+            block: r.height > window.innerHeight * 0.6 ? "start" : "center", inline: "nearest",
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          });
+          shown.style.scrollMarginTop = margin;
+        }
+      }
+
+      // Inside a pop-up window "fixed" may be measured from the window's own corner: the probe says from where.
+      const from = probe.current?.getBoundingClientRect();
+      const [dx, dy] = [from?.left ?? 0, from?.top ?? 0];
+      const box = shown?.getBoundingClientRect() ?? null;
+      if (ring.current) {
+        // Never drawn over the bar at the top: of something that reaches under it, the part below it is ringed.
+        const top = box ? Math.max(box.top - 5, under ? under + 4 : -Infinity) : 0;
+        const height = box ? box.top + box.height + 5 - top : 0;
+        ring.current.style.display = box && height >= 14 ? "block" : "none";
+        if (box) {
+          ring.current.style.top = `${top - dy}px`;
+          ring.current.style.left = `${box.left - 5 - dx}px`;
+          ring.current.style.width = `${box.width + 10}px`;
+          ring.current.style.height = `${height}px`;
+        }
+      }
+      if (bubble.current) {
+        const phone = window.innerWidth < 640;
+        // The Help panel, when open on a wider window, takes the right 400 px: the bubble stays clear of it.
+        const panel = !phone && document.documentElement.hasAttribute("data-assist-open") ? 400 : 0;
+        const at = bubbleAt(box, { width: bubble.current.offsetWidth, height: bubble.current.offsetHeight },
+          { width: document.documentElement.clientWidth - panel, height: window.innerHeight }, { phone, alone: !step.target });
+        bubble.current.style.top = `${at.top - dy}px`;
+        bubble.current.style.left = `${at.left - dx}px`;
+        bubble.current.style.visibility = "visible";
+        // Only now can the cursor be put on Next: a button that is not shown yet does not take it.
+        if (wantsCursor.current && !dialog) {
+          wantsCursor.current = false;
+          next.current?.focus({ preventScroll: true });
+        }
+      }
+    };
+    look.current = measure;
+
+    let queued = false;
+    const soon = () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        measure();
+      });
+    };
+    const first = window.setTimeout(measure, 0);
+    const again = window.setInterval(measure, 250);
+    window.addEventListener("scroll", soon, true);
+    window.addEventListener("resize", soon);
+    return () => {
+      look.current = () => {};
+      window.clearTimeout(first);
+      window.clearTimeout(onward);
+      window.clearInterval(again);
+      window.removeEventListener("scroll", soon, true);
+      window.removeEventListener("resize", soon);
+      bind(null);
+    };
+  }, [tour, index, step]);
+
+  // The cursor starts on Next, so Enter walks through the tour; after that it stays wherever the person puts it.
+  // Again on each page the tour comes to, where the app has just moved the cursor to the top of the new page; never
+  // inside a pop-up window, whose first field the cursor belongs in.
+  useEffect(() => {
+    if (!host) return;
+    if (host === document.body && focusedOn.current !== pathname) {
+      focusedOn.current = pathname;
+      wantsCursor.current = true;
+    }
+    // The bubble has just been drawn into the page (or into a pop-up window): placed and shown at once.
+    look.current();
+  }, [host, pathname]);
+
+  const stop = () => {
+    stopTour();
+    document.querySelector<HTMLElement>("[data-assist-button]")?.focus();
+  };
+  const go = (way: 1 | -1) => {
+    direction.current = way;
+    if (way === 1 && last) stop();
+    else moveTour(nextStep(tour, index, way, missing));
+  };
+
+  if (!host) return null;
+  const elsewhere = pathname !== pathOfStart(tour.start);
+  return createPortal(
+    <div data-tour-layer="" className="print:hidden">
+      <div ref={probe} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 size-0" />
+      <div ref={ring} data-tour-ring="" aria-hidden="true" style={{ display: "none" }}
+        className="pointer-events-none fixed z-[57] rounded-[10px] shadow-[0_0_0_3px_var(--color-brand),0_0_0_9px_color-mix(in_srgb,var(--color-brand)_22%,transparent)] motion-safe:transition-[top,left,width,height] motion-safe:duration-150" />
+      <section ref={bubble} role="region" aria-label={`Guided tour: ${tour.title}`} data-tour={tour.id} data-tour-step={index}
+        data-tour-standing={standing} style={{ visibility: "hidden" }}
+        // Esc stops the tour, except inside a pop-up window, where Esc is the window's own way to close.
+        onKeyDown={(e) => { if (e.key === "Escape" && host === document.body) { e.stopPropagation(); stop(); } }}
+        className="fixed z-[58] w-[calc(100vw-16px)] rounded-xl border border-line bg-surface p-4 shadow-[0_18px_50px_-18px_rgba(12,36,32,0.55)] sm:w-[340px]">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-[11px] font-bold uppercase tracking-[0.08em] text-muted">{tour.title}</p>
+          <button type="button" data-tour-stop="" onClick={stop} aria-label="Stop the tour" title="Stop the tour (Esc)"
+            className="-mr-1.5 -mt-1 grid size-8 place-items-center rounded-lg text-muted hover:bg-canvas hover:text-ink">
+            <Icon name="close" className="size-4" />
+          </button>
+        </div>
+        <div role="progressbar" aria-label="How far through the tour" aria-valuemin={1} aria-valuemax={tour.steps.length} aria-valuenow={index + 1}
+          className="mt-1 h-1 overflow-hidden rounded-full bg-line-soft">
+          <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round(((index + 1) / tour.steps.length) * 100)}%` }} />
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <p className="mt-3 text-[15px] font-bold leading-snug">{step.title}</p>
+          <p className="mt-1 text-sm leading-relaxed">{step.text}</p>
+          {standing === "covered" && (
+            <p className="mt-2 rounded-lg bg-canvas px-2.5 py-2 text-[13px] leading-relaxed">A window is open over the page. Finish or close it, and the tour goes on.</p>
+          )}
+          {standing === "late" && (
+            <p className="mt-2 rounded-lg bg-canvas px-2.5 py-2 text-[13px] leading-relaxed">
+              {elsewhere ? "This is on another page." : "This is not on the page yet. It shows once the step before is done."}
+            </p>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" data-tour-back="" className="btn" disabled={index === 0} onClick={() => go(-1)}>Back</button>
+          <button ref={next} type="button" data-tour-next="" className="btn btn-primary" onClick={() => go(1)}>{last ? "Done" : "Next"}</button>
+          {standing === "late" && elsewhere && (
+            <button type="button" className="btn" onClick={() => router.push(tour.start)}>Go to the page</button>
+          )}
+        </div>
+      </section>
+    </div>,
+    host,
+  );
+}

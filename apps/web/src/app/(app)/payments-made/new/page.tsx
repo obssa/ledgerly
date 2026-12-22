@@ -33,7 +33,7 @@ export default async function PayBillsPage({ searchParams }: PageProps<"/payment
               {options.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
-          <button type="submit" className="btn">Show open bills</button>
+          <button type="submit" data-assist="show-open" className="btn">Show open bills</button>
         </form>
       </Card>
       {/* 141: credits held with the supplier, used on the bills before any money is paid. */}

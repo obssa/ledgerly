@@ -1044,7 +1044,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               </table>
             </div>
             <div className="flex flex-wrap gap-2 px-3 pb-2 pt-3">
-              <button type="button" className="btn" onClick={() => addLine(t.mode === "sale" ? undefined : t.mode)}>+ Add line</button>
+              <button type="button" data-assist="add-line" className="btn" onClick={() => addLine(t.mode === "sale" ? undefined : t.mode)}>+ Add line</button>
               {t.mode !== "sale" && <button type="button" className="btn" onClick={() => clearLines(t.mode as Line["section"])}>Clear all lines</button>}
             </div>
           </Card>
@@ -1082,7 +1082,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             </fieldset>
           )}
           {attachable && show.attachments !== false && !sending && (
-            <div className="mt-3">
+            <div className="mt-3" data-assist="attachments">
               <label className="field-label" htmlFor="new_files">Attachments</label>
               <FilePicker id="new_files" name="new_files" multiple accept={ATTACH_ACCEPT} hint={`${ATTACH_HINT} Sent once the ${words.noun} is saved.`} />
             </div>

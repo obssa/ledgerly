@@ -388,6 +388,8 @@ final class CompanySettingsController extends Controller
                 'see_balances' => $membership !== null && \App\Domain\Ledger\BalanceAccess::for($membership, $company),
                 // The assistant is offered: the deployment and the company have it on, and the role may use it.
                 'assistant' => \App\Domain\Assist\AssistantSetting::offered($membership, $company),
+                // What their role lets them do, for the assistant to offer only the guided tours they can follow through.
+                'assistant_may' => \App\Domain\Assist\AssistantSetting::may($membership, $company),
             ],
             'options' => [
                 'tax_id_label' => $pack->taxIdLabel,

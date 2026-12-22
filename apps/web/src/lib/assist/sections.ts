@@ -89,12 +89,16 @@ export function wordsOf(markdown: string): string {
     .replace(/[#>*_`|]/g, " ");
 }
 
-/** The first plain sentence or two of a piece, for a result's second line. */
+/**
+ * The first plain sentence or two of a piece, for a result's second line. Of a piece that opens with its steps, the
+ * first step: what comes after the steps is a remark on them, and would read as if it were what the piece is about.
+ */
 export function leadOf(section: Section, max = 160): string {
   const body = section.depth === 1 ? section.markdown : section.markdown.replace(/^#{2,3}\s.*$/m, "");
-  for (const block of body.split(/\n\s*\n/)) {
-    const first = block.trim();
-    if (!first || /^(#{2,3}\s|!\[|\||>|[-*]\s|\d+\.\s|```)/.test(first)) continue;
+  for (const block of body.split(/\r?\n\s*\r?\n/)) {
+    let first = block.trim();
+    if (!first || /^(#{2,3}\s|!\[|\||>|```)/.test(first)) continue;
+    if (/^([-*]|\d+\.)\s/.test(first)) first = first.replace(/^([-*]|\d+\.)\s+/, "").split(/\r?\n\s*(?:[-*]|\d+\.)\s/)[0];
     // Bold, italic and code marks go without leaving a gap, so "**More**," reads "More," and not "More ,".
     const text = wordsOf(first.replace(/\*\*|`|(?<![A-Za-z0-9])[*_]|[*_](?![A-Za-z0-9])/g, "")).replace(/\s+/g, " ").trim();
     if (text.length < 20) continue;

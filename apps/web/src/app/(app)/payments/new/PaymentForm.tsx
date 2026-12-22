@@ -211,7 +211,7 @@ export function PaymentForm({ options, draft, editing }: { options: ReceiveOptio
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-2 pt-3 text-sm">
           {owedCount > 0 && (
-            <button type="button" className="btn" onClick={spread}>
+            <button type="button" data-assist="settle-oldest" className="btn" onClick={spread}>
               Settle oldest first
             </button>
           )}

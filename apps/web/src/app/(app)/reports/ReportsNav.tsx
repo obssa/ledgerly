@@ -71,7 +71,7 @@ export function ExportLink({ report, params }: { report: string; params: Record<
   // A report that folds in place (components/Fold.tsx) names `collapse`: its links follow what is folded now.
   const folds = "collapse" in params;
   return (
-    <span className="flex flex-wrap gap-2 print:hidden">
+    <span data-assist="report-export" className="flex flex-wrap gap-2 print:hidden">
       {SAVEABLE[report] && (folds
         ? <FoldLink where="self" className="btn" href={save}>Save</FoldLink>
         : <Link className="btn" href={save}>Save</Link>)}

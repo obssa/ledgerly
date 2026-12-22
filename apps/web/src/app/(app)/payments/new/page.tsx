@@ -31,7 +31,7 @@ export default async function ReceivePaymentPage({ searchParams }: PageProps<"/p
               {options.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
-          <button type="submit" className="btn">Show open invoices</button>
+          <button type="submit" data-assist="show-open" className="btn">Show open invoices</button>
         </form>
       </Card>
       {/* 141: the customer's credits, used on the invoices before any money is received. */}
