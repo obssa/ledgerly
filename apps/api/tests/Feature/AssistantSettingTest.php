@@ -171,7 +171,7 @@ final class AssistantSettingTest extends TestCase
         $this->getJson('/api/v1/company', $h)->assertOk()->assertJsonPath('assistant.getting_started', false)->assertJsonPath('can.assistant', true);
         $audit = $this->owner()->table('audit_log')->where(['company_id' => $a, 'subject_type' => 'company', 'action' => 'updated'])->orderByDesc('id')->first();
         $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'checks_off' => [], 'getting_started' => true]], json_decode((string) $audit->before, true));
-        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'getting_started' => false]], json_decode((string) $audit->after, true));
+        $this->assertSame(['assistant' => ['enabled' => true, 'skipped' => [], 'checks_off' => [], 'getting_started' => false]], json_decode((string) $audit->after, true));
 
         // Switching the assistant off and on again leaves the list as it was.
         $put(['enabled' => false])->assertOk()->assertJsonPath('assistant.getting_started', false);
