@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Assist\AssistantSetting;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
@@ -60,9 +61,14 @@ final class BudgetController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'fiscal_year_start' => ['required', 'date_format:Y-m-d'],
             'subdivide' => ['sometimes', Rule::in(Budgets::SUBDIVIDE)],
-            // The "Pre-fill data": nothing, the actual figures of the year before, or another budget's amounts.
-            'prefill' => ['sometimes', Rule::in(['none', 'actuals', 'budget'])],
+            // The "Pre-fill data": nothing, the actual figures of the year before, or another budget's amounts; and while
+            // the assistant is offered, "Draft it for me": the year before plus a percentage, the last twelve months'
+            // average, or the year before's shape scaled to an income target (Budgets::draft).
+            'prefill' => ['sometimes', Rule::in(['none', 'actuals', 'budget',
+                ...(AssistantSetting::offered($this->current->membership(), $this->current->get()) ? Budgets::DRAFTS : [])])],
             'from_budget_id' => ['required_if:prefill,budget', 'nullable', 'uuid'],
+            'change_percent' => ['required_if:prefill,grow', 'nullable', 'numeric', 'decimal:0,2', 'min:-100', 'max:1000'],
+            'target_income' => ['required_if:prefill,target', 'nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999999999999'],
         ]);
         $name = $this->name($data['name']);
         $subdivide = $data['subdivide'] ?? 'none';
@@ -84,6 +90,7 @@ final class BudgetController extends Controller
         $id = (string) Str::uuid7();
         $companyId = $this->current->id();
         $lines = [];
+        $draft = null;
         if ($prefill === 'actuals') {
             // The year before, period for period (the first period's actual figures go to the first period, and so on).
             $before = $this->budgets->periods($calendar, (new \DateTimeImmutable($start))->modify('-1 day')->format('Y-m-d'));
@@ -92,6 +99,13 @@ final class BudgetController extends Controller
                     $lines[] = ['account_id' => $row->account_id, 'dimension_id' => $subdivide === 'none' ? null : $row->dimension_id, 'period' => (int) $row->period, 'amount' => $row->amount];
                 }
             }
+        } elseif (in_array($prefill, Budgets::DRAFTS, true)) {
+            $draft = $this->budgets->draft($companyId, $calendar, $start, $this->current->today(), $subdivide, $prefill,
+                isset($data['change_percent']) ? (string) $data['change_percent'] : null, isset($data['target_income']) ? (string) $data['target_income'] : null);
+            if ($draft === null) {
+                throw ValidationException::withMessages(['target_income' => ['The year before has no income to scale from. Start from last year plus a percentage, or enter the amounts.']]);
+            }
+            $lines = $draft['lines'];
         } elseif ($source !== null) {
             $lines = DB::table('budget_lines')->where('budget_id', $source->id)->get(['account_id', 'dimension_id', 'period', 'amount'])
                 ->map(fn ($l) => (array) $l)->all();
@@ -109,7 +123,9 @@ final class BudgetController extends Controller
             throw ValidationException::withMessages(['name' => [self::NAME_TAKEN]]);
         }
         $this->audit->record($companyId, 'budget_created', 'budget', $id, null, ['name' => $name, 'fiscal_year_start' => $start, 'subdivide' => $subdivide,
-            'prefill' => $prefill, 'from_budget_id' => $source?->id, 'lines' => count($lines)], userId: $request->user()->getKey());
+            'prefill' => $prefill, 'from_budget_id' => $source?->id, 'lines' => count($lines),
+            ...($draft === null ? [] : ['drafted_from' => $draft['from'], 'drafted_to' => $draft['to'], 'change_percent' => $prefill === 'grow' ? (string) $data['change_percent'] : null,
+                'target_income' => $prefill === 'target' ? (string) $data['target_income'] : null])], userId: $request->user()->getKey());
 
         return response()->json($this->payload($this->find($id)), 201);
     }
@@ -276,6 +292,10 @@ final class BudgetController extends Controller
             'dimension' => $dimension ? ['id' => (string) $dimension->getKey(), 'code' => $dimension->code, 'name' => $dimension->name] : null,
             'currency' => $company->base_currency,
             ...$this->budgets->vsActuals($this->current->id(), $b, $periods, $from, $to, $dimension ? (string) $dimension->getKey() : null, $months),
+            // The assistant's estimate of where the whole year ends (step 9), only while it is offered to this person.
+            'pace' => AssistantSetting::offered($this->current->membership(), $company)
+                ? $this->budgets->pace($this->current->id(), $b, $periods, $this->current->today(), $dimension ? (string) $dimension->getKey() : null)
+                : null,
         ]);
     }
 

@@ -6969,7 +6969,12 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "set a budget beside what really happened",
    "how is the year going against the plan",
    "budget comparison for one location or project",
-   "difference between budget and actual per account"
+   "difference between budget and actual per account",
+   "at this pace where will the year end",
+   "projected year end profit against budget",
+   "will we hit the budget this year",
+   "forecast full year from months so far",
+   "what does estimate mean on budget vs actuals"
   ],
   "rename-or-delete-a-budget": [
    "delete a budget",
@@ -6988,6 +6993,20 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "are budget changes kept in the audit log",
    "is a budget only a plan",
    "effect of a budget on my accounts"
+  ],
+  "draft-it-for-me": [
+   "draft a budget for me",
+   "make next year budget from last year plus 10 percent",
+   "budget based on last year with a growth rate",
+   "average of the last 12 months as a budget",
+   "spread last year evenly across the months",
+   "scale last year to a sales target",
+   "set an income goal and fill the budget",
+   "automatic budget from my figures",
+   "can the system suggest a budget",
+   "increase every account by a percentage",
+   "budget with costs reduced by 5%",
+   "why does the draft say no income to scale from"
   ]
  },
  "accounting/close-the-books": {
@@ -9361,6 +9380,14 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "can my team see the notices I put aside",
    "pre check before filing the vat return",
    "month end checklist new items suspense and credits"
+  ],
+  "budgets-draft-it-watch-it": [
+   "can the assistant make a budget",
+   "does the assistant help with budgeting",
+   "assistant budget estimate",
+   "smart budget draft",
+   "ai budget forecast",
+   "how does the assistant watch my budget"
   ]
  }
 };

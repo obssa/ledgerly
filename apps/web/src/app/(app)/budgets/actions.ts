@@ -2,12 +2,13 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly, type BudgetSubdivide } from "@/lib/api";
+import { ApiError, ledgerly, type BudgetPrefill, type BudgetSubdivide } from "@/lib/api";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { getSession } from "@/lib/session";
 
 /* Server Functions behind budgets (119). The API checks who may keep budgets (accounting.budgets) and every rule. */
 
+const PREFILLS: BudgetPrefill[] = ["none", "actuals", "budget", "grow", "average", "target"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function context(): Promise<{ token: string; companyId: string }> {
@@ -35,8 +36,11 @@ export async function createBudget(_: FormState | undefined, form: FormData): Pr
       name: text(form, "name") ?? "",
       fiscal_year_start: text(form, "fiscal_year_start") ?? "",
       subdivide: (text(form, "subdivide") ?? "none") as BudgetSubdivide,
-      prefill: prefill === "actuals" || prefill === "budget" ? prefill : "none",
+      prefill: PREFILLS.find((p) => p === prefill) ?? "none",
       ...(prefill === "budget" && from && UUID.test(from) ? { from_budget_id: from } : {}),
+      // The assistant's drafts: the API checks each figure (a percentage from -100 to 1000, an income above zero).
+      ...(prefill === "grow" ? { change_percent: (text(form, "change_percent") ?? "").replace(/[,\s%]/g, "") } : {}),
+      ...(prefill === "target" ? { target_income: (text(form, "target_income") ?? "").replace(/[,\s]/g, "") } : {}),
     }, ctx)).id;
   } catch (error) {
     return refusal(error, "make budgets");

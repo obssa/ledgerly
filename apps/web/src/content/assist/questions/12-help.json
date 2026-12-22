@@ -917,6 +917,14 @@
       "can my team see the notices I put aside",
       "pre check before filing the vat return",
       "month end checklist new items suspense and credits"
+    ],
+    "budgets-draft-it-watch-it": [
+      "can the assistant make a budget",
+      "does the assistant help with budgeting",
+      "assistant budget estimate",
+      "smart budget draft",
+      "ai budget forecast",
+      "how does the assistant watch my budget"
     ]
   }
 }

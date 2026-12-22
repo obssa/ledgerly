@@ -42,8 +42,28 @@ ETB 12,000.00, cost of goods sold of ETB 70,000.00, rent of ETB 25,000.00 and te
 4. In **Start from**, choose:
    - **Nothing (enter the amounts)**, to type every amount yourself;
    - **Actual figures of** last year, to start from what really happened, period for period;
-   - **A copy of another budget**, then choose the **Budget to copy**. It must be subdivided the same way.
+   - **A copy of another budget**, then choose the **Budget to copy**. It must be subdivided the same way;
+   - one of the assistant's drafts, under **Draft it for me** (see below).
 5. Click **Create budget**. The budget opens, ready for its amounts.
+
+## Draft it for me
+
+While [the assistant](guide:help/the-assistant) is on, **Start from** also offers three drafts made from your own
+books. Each fills in the grid for you to check and change before you save.
+
+| Choice | What it fills in |
+| --- | --- |
+| **Last year plus a percentage** | Each amount of the year before, period for period, changed by the **Change, %** you type. Type a minus for less, such as -5. The same percentage goes on every account |
+| **The average of the last twelve months** | Each account's total for the twelve months that have ended, spread evenly over the year. Any cent left over from the rounding goes in the last period |
+| **Last year's shape, scaled to an income target** | The year before, period for period, scaled so that income comes to the **Income for the year** you type. Costs move by the same factor, so the margin stays as it was |
+
+Amounts are rounded to the cent. A subdivided budget is drafted for each location, class or project from its own
+figures. When the year before had no income, there is nothing to scale to a target; start from last year plus a
+percentage instead, or enter the amounts.
+
+> [!NOTE]
+> A draft is a starting point, not a forecast. It knows only what your books show: a new contract, a price change or a
+> cost still to come is yours to add.
 
 ## Enter the amounts
 
@@ -84,6 +104,17 @@ Click **Budget vs actuals** on the budget's page or beside it in the list. The r
 the period beside its actual figure and the difference, so you can see where you are ahead or behind. For a subdivided
 budget, it opens for the location, class or project you were looking at. See
 [Running reports](guide:reports/running-reports).
+
+While the assistant is on, the report also has:
+
+- **Explain**, which puts the report in plain words: how far income, costs and net income are from the budget, and
+  the accounts furthest from it.
+- **At this pace the year ends at…**, marked **Estimate**, once at least one period of the budget's year has ended and
+  until the year is over. It takes income and costs of the periods that have ended and carries them on in a straight
+  line to the end of the year, beside the year's budget. It does not know about seasons, one-off sales or costs still
+  to come, and it is left out of the printed report.
+
+An account well over its budget this year also shows under **What needs attention** on the Overview.
 
 ## Rename or delete a budget
 

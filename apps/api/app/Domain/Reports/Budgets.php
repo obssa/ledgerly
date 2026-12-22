@@ -24,6 +24,9 @@ final class Budgets
 {
     public const SUBDIVIDE = ['none', 'location', 'class', 'project'];
 
+    /** The assistant's ways of drafting a new budget (see draft()). */
+    public const DRAFTS = ['grow', 'average', 'target'];
+
     public function calendar(Company $company): FiscalCalendar
     {
         return new FiscalCalendar($company->calendar ?: 'gregorian', (int) ($company->fiscal_year_start_month ?: 1));
@@ -108,6 +111,103 @@ final class Budgets
     }
 
     /**
+     * The twelve periods before $cutoff that have ended (the last twelve months), from the company's calendar: the
+     * window "the average of the last twelve months" drafts from.
+     *
+     * @return list<array{number: int, start: string, end: string, label: string}>
+     */
+    public function lastTwelve(FiscalCalendar $calendar, string $cutoff): array
+    {
+        $year = $calendar->yearContaining((new DateTimeImmutable($cutoff, new DateTimeZone('UTC')))->modify('-1 day'));
+        $before = $calendar->yearContaining($year['start']->modify('-1 day'));
+        $all = [...$this->periods($calendar, $before['start']->format('Y-m-d')), ...$this->periods($calendar, $year['start']->format('Y-m-d'))];
+
+        return array_slice(array_values(array_filter($all, fn (array $p) => $p['end'] < $cutoff)), -12);
+    }
+
+    /**
+     * "Draft it for me" (the assistant, step 9): a new budget's amounts drafted from the books, for the person to
+     * check in the grid. Nothing is posted; the person saves what they keep.
+     *  - grow: the year before, period for period, plus $percent (minus when negative), on every account;
+     *  - average: the last twelve months' total of each account, spread evenly (the rounding goes to the last period);
+     *  - target: the year before's shape, scaled so income comes to $target; costs by the same factor, so the
+     *    margin stays as it was (the rounding goes to the largest income amount, so income is exactly the target).
+     * Each amount is rounded half up to two decimals. A subdivided budget is drafted for each location, class or
+     * project from its own lines. Null for target when the year before had no income to scale from.
+     *
+     * @return array{lines: list<array{account_id: string, dimension_id: ?string, period: int, amount: string}>, from: string, to: string}|null
+     */
+    public function draft(string $companyId, FiscalCalendar $calendar, string $start, string $today, string $subdivide, string $how, ?string $percent = null, ?string $target = null): ?array
+    {
+        $by = $subdivide !== 'none';
+        $window = $how === 'average'
+            ? $this->lastTwelve($calendar, min($today, $start))
+            : $this->periods($calendar, (new DateTimeImmutable($start, new DateTimeZone('UTC')))->modify('-1 day')->format('Y-m-d'));
+        $rows = array_values(array_filter($this->actuals($companyId, $window, 1, 12, $subdivide, null, $by),
+            fn ($r) => ! $by || $r->dimension_id !== null));
+        $range = ['from' => $window[0]['start'], 'to' => $window[11]['end']];
+        $line = fn ($r, BigDecimal $amount, ?int $period = null) => ['account_id' => $r->account_id, 'dimension_id' => $by ? $r->dimension_id : null,
+            'period' => $period ?? (int) $r->period, 'amount' => (string) $amount];
+        $kept = fn (array $lines) => array_values(array_filter($lines, fn (array $l) => ! BigDecimal::of($l['amount'])->isZero()));
+
+        if ($how === 'average') {
+            $sums = [];
+            foreach ($rows as $r) {
+                $key = $r->account_id . '|' . ($by ? $r->dimension_id : '');
+                $sums[$key] ??= ['row' => $r, 'sum' => BigDecimal::zero()];
+                $sums[$key]['sum'] = $sums[$key]['sum']->plus($r->amount);
+            }
+            $lines = [];
+            foreach ($sums as ['row' => $r, 'sum' => $sum]) {
+                $each = $sum->dividedBy(12, 2, Rounding::halfUp());
+                for ($n = 1; $n <= 11; $n++) {
+                    $lines[] = $line($r, $each, $n);
+                }
+                $lines[] = $line($r, $sum->minus($each->multipliedBy(11)), 12);
+            }
+
+            return ['lines' => $kept($lines), ...$range];
+        }
+
+        if ($how === 'grow') {
+            $factor = BigDecimal::one()->plus(BigDecimal::of((string) $percent)->dividedBy(100, 4, Rounding::halfUp()));
+
+            return ['lines' => $kept(array_map(fn ($r) => $line($r, BigDecimal::of($r->amount)->multipliedBy($factor)->toScale(2, Rounding::halfUp())), $rows)), ...$range];
+        }
+
+        // target
+        $income = array_flip(DB::table('accounts')->where('company_id', $companyId)->where('type', 'income')
+            ->whereIn('id', array_values(array_unique(array_column($rows, 'account_id'))))->pluck('id')->map(fn ($id) => (string) $id)->all());
+        $before = BigDecimal::zero();
+        foreach ($rows as $r) {
+            if (isset($income[$r->account_id])) {
+                $before = $before->plus($r->amount);
+            }
+        }
+        if ($before->isLessThanOrEqualTo(0)) {
+            return null;
+        }
+        $goal = BigDecimal::of((string) $target);
+        $factor = $goal->dividedBy($before, 10, Rounding::halfUp());
+        $lines = [];
+        $reached = BigDecimal::zero();
+        $largest = null;
+        foreach ($rows as $r) {
+            $amount = BigDecimal::of($r->amount)->multipliedBy($factor)->toScale(2, Rounding::halfUp());
+            $lines[] = $line($r, $amount);
+            if (isset($income[$r->account_id])) {
+                $reached = $reached->plus($amount);
+                if ($largest === null || $amount->isGreaterThan(BigDecimal::of($lines[$largest]['amount']))) {
+                    $largest = array_key_last($lines);
+                }
+            }
+        }
+        $lines[$largest]['amount'] = (string) BigDecimal::of($lines[$largest]['amount'])->plus($goal->minus($reached));
+
+        return ['lines' => $kept($lines), ...$range];
+    }
+
+    /**
      * Budget vs actuals for periods $from to $to: each account's actual, budget, the amount over budget and the actual
      * as a percentage of budget, for each period when $months, and in total; with the totals of income, cost of sales,
      * expenses, gross profit and net income.
@@ -177,6 +277,46 @@ final class Budgets
             'sections' => $sections,
             'totals' => ['income' => $this->cells($sums['income'], $keys), 'cost_of_sales' => $this->cells($sums['cost_of_sales'], $keys),
                 'gross_profit' => $this->cells($gross, $keys), 'expenses' => $this->cells($sums['expenses'], $keys), 'net_income' => $this->cells($net, $keys)],
+        ];
+    }
+
+    /**
+     * "At this pace the year ends at…" (the assistant, step 9): an estimate, on a straight line, of where income, costs
+     * (cost of sales and expenses) and net income end the budget's year if the periods still to come are like the
+     * average of those that have ended, beside the year's budget. Null before the year's first period ends and once
+     * the year is over (the actuals then say it all).
+     *
+     * @param  list<array{number: int, start: string, end: string, label: string}>  $periods  the budget year's twelve
+     * @return array{done: int, through: string, income: array<string, string>, costs: array<string, string>, net_income: array<string, string>}|null
+     */
+    public function pace(string $companyId, object $budget, array $periods, string $today, ?string $dimensionId): ?array
+    {
+        $done = count(array_filter($periods, fn (array $p) => $p['end'] < $today));
+        if ($done === 0 || $done === 12) {
+            return null;
+        }
+        $t = $this->vsActuals($companyId, $budget, $periods, 1, 12, $dimensionId, true)['totals'];
+        $sum = function (array $row) use ($done): BigDecimal {
+            $s = BigDecimal::zero();
+            foreach (array_slice($row['cells'], 0, $done) as $c) {
+                $s = $s->plus($c['actual']);
+            }
+
+            return $s;
+        };
+        $figures = fn (BigDecimal $soFar, BigDecimal $end, string $budgeted) => ['so_far' => (string) $soFar->toScale(2), 'year_end' => (string) $end->toScale(2),
+            'budget' => $budgeted, 'over' => (string) $end->minus($budgeted)->toScale(2)];
+        $ahead = fn (BigDecimal $soFar) => $soFar->multipliedBy(12)->dividedBy($done, 2, Rounding::halfUp());
+        $income = $sum($t['income']);
+        $costs = $sum($t['cost_of_sales'])->plus($sum($t['expenses']));
+        $costsBudget = BigDecimal::of($t['cost_of_sales']['total']['budget'])->plus($t['expenses']['total']['budget']);
+
+        return [
+            'done' => $done, 'through' => $periods[$done - 1]['label'],
+            'income' => $figures($income, $ahead($income), $t['income']['total']['budget']),
+            'costs' => $figures($costs, $ahead($costs), (string) $costsBudget->toScale(2)),
+            // Income less costs, each estimated, so the three figures add up.
+            'net_income' => $figures($income->minus($costs), $ahead($income)->minus($ahead($costs)), $t['net_income']['total']['budget']),
         ];
     }
 

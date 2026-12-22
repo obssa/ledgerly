@@ -3248,7 +3248,8 @@ export const ledgerly = {
   /** Budgeting (119): the budgets, the fiscal years one may be made for, and whether this person keeps them. */
   budgets: (ctx: RequestOptions) => api<{ data: BudgetSummary[]; years: FiscalYearOption[]; can: { manage: boolean } }>("budgets", ctx),
   budget: (id: string, ctx: RequestOptions) => api<Budget>(`budgets/${encodeURIComponent(id)}`, ctx),
-  createBudget: (body: { name: string; fiscal_year_start: string; subdivide?: BudgetSubdivide; prefill?: "none" | "actuals" | "budget"; from_budget_id?: string }, ctx: RequestOptions) =>
+  /** prefill grow, average and target are the assistant's "Draft it for me" (offered only while the assistant is). */
+  createBudget: (body: { name: string; fiscal_year_start: string; subdivide?: BudgetSubdivide; prefill?: BudgetPrefill; from_budget_id?: string; change_percent?: string; target_income?: string }, ctx: RequestOptions) =>
     api<Budget>("budgets", { ...ctx, method: "POST", body }),
   /** Renames, and/or replaces every account's twelve amounts (of one location, class or project of a subdivided budget). */
   updateBudget: (id: string, body: { name?: string; dimension_id?: string | null; lines?: { account_id: string; amounts: (string | null)[] }[] }, ctx: RequestOptions) =>
@@ -3310,4 +3311,11 @@ export type BudgetVsActuals = {
   columns?: { period: number; label: string }[];
   sections?: Record<"income" | "cost_of_sales" | "expenses", ({ account_id: string; code: string; name: string } & BudgetRow)[]>;
   totals?: Record<"income" | "cost_of_sales" | "gross_profit" | "expenses" | "net_income", BudgetRow>;
+  /** The assistant's straight-line estimate of the year's end, from the periods ended so far; null when not offered or not useful. */
+  pace?: BudgetPace | null;
 };
+
+export type BudgetPrefill = "none" | "actuals" | "budget" | "grow" | "average" | "target";
+
+export type BudgetPaceFigures = { so_far: string; year_end: string; budget: string; over: string };
+export type BudgetPace = { done: number; through: string; income: BudgetPaceFigures; costs: BudgetPaceFigures; net_income: BudgetPaceFigures };
