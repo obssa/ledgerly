@@ -1,6 +1,8 @@
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { Card, PageTitle } from "@/components/ui";
 import { getFinancialHealth, getReportPeriod } from "@/lib/data";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainFinancialHealth } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
 import { showRatio } from "@/lib/reports";
 import { rangeLabel } from "@/lib/periods";
@@ -26,6 +28,7 @@ export default async function FinancialHealthPage({ searchParams }: PageProps<"/
         {!h ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <div className="min-w-0 flex-[4_1_560px]">
             <ReportHeader title="Financial health" period={rangeLabel(period.picked, period.ctx)} filters={[`Balances at the end; margins, DSO and DPO over ${h.days} days`]} />
+            <ExplainReport explanation={explainFinancialHealth({ health: h })} />
             <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
               {[
                 ["Current ratio", showRatio(h.ratios.current_ratio), `Current assets ${formatAmount(h.figures.current_assets)} ÷ current liabilities ${formatAmount(h.figures.current_liabilities)}`],

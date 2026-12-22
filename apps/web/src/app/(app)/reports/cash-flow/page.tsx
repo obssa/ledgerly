@@ -12,6 +12,8 @@ import { ExportLink, ReportsNav } from "../ReportsNav";
 import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { cashFlowHref } from "@/lib/reportDrills";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainCashFlow } from "@/lib/assist/narrative/statements";
 
 export const metadata = { title: "Cash flow statement" };
 
@@ -67,6 +69,7 @@ export default async function CashFlowPage({ searchParams }: PageProps<"/reports
               {!direct && <FilteredNote dims={dims} />}
               {first.balanced ? <Pill tone="good">Agrees with the cash accounts</Pill> : <Pill tone="bad">Does not agree with the cash accounts</Pill>}
             </div>
+            {!direct && <ExplainReport explanation={explainCashFlow({ flow: first as NonNullable<Awaited<ReturnType<typeof getCashFlow>>> })} />}
             <CompareTable lines={lines} headers={headers} diff={diff}
               href={(l, i) => cashFlowHref(l, { direct, range: ranges[i], dims: direct ? {} : dims, back: here,
                 accounts: direct ? (results[i] as Awaited<ReturnType<typeof getDirectCashFlow>>)?.lines.find((x) => x.key === l.key)?.accounts.map((a) => a.code) : undefined })} />

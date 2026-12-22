@@ -2274,6 +2274,16 @@ export interface CheckValues {
   contact_id?: string | null; date: string; total?: string | null; currency?: string | null; fx_rate?: string | null; reference?: string | null; document_id?: string | null;
   lines?: { account_id?: string | null; tax_rate_id?: string | null; item_id?: string | null; debit?: string | null; credit?: string | null; contact_id?: string | null }[];
 }
+/** Why a profit and loss row changed (GET assist/explain): who and which entries are behind its amount. */
+export interface ExplainQuery { account_code: string; from: string; to: string; compare_from?: string; compare_to?: string; location_id?: string; class_id?: string; project_id?: string; source?: string }
+export interface AssistExplained {
+  currency: string; from: string; to: string; compare_from: string | null; compare_to: string | null;
+  account: { code: string; name: string; type: string };
+  current: string; previous: string | null; change: string | null;
+  contacts: { id: string | null; name: string | null; current: string; previous: string | null; change: string | null }[];
+  others: { count: number; current: string; previous: string | null; change: string | null } | null;
+  entries: { entry_id: string; label: string; date: string; memo: string | null; contact: string | null; amount: string; source: EntrySource | null }[];
+}
 /** One thing to check: what was found, and why it is said. */
 export interface CheckFinding { check: string; message: string; reason: string }
 
@@ -2736,6 +2746,7 @@ export const ledgerly = {
   answerSuggestion: (body: { form: string; contact_id: string; part: SuggestionPart; answer: "used" | "dismissed" }, ctx: RequestOptions) =>
     api<{ data: { part: string; answer: string } }>("assist/suggestions/answer", { ...ctx, method: "POST", body }),
   /** The assistant: checks before saving (read only; a save is never stopped by them). */
+  assistExplain: (q: ExplainQuery, ctx: RequestOptions) => api<{ data: AssistExplained }>("assist/explain", { ...ctx, query: { ...q } }),
   assistCheck: (form: string, values: CheckValues, ctx: RequestOptions) => api<{ data: CheckFinding[] }>("assist/check", { ...ctx, method: "POST", body: { form, ...values } }),
   /** The assistant: a record just saved from a form it filled in is logged as prepared with it (its kind and id, nothing typed). */
   assistPrepared: (subject_type: string, subject_id: string, ctx: RequestOptions) =>

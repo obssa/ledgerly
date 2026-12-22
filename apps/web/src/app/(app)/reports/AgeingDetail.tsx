@@ -16,6 +16,8 @@ import {
 } from "@/lib/ageing";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
 import { getApAgeing, getArAgeing, getReportAsOf, getReportDimensions } from "@/lib/data";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainAgeing } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
 import { asOfLabel } from "@/lib/periods";
 import { sourceHref } from "@/lib/journal";
@@ -130,6 +132,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
           )}
           <ReportHeader title={title} period={asOfLabel(at.asOf, at.ctx)}
             filters={[only.contactId ? `${k.partyWord}: ${onlyName}` : null, only.age ? `Only: ${columnWord(only.age)}` : null, periodsNote, detail ? `Grouped by ${group === "age" ? "ageing period" : k.partyWord.toLowerCase()}` : null, lines ? (kind === "bill" ? "What we owe" : "What each owes") : null, comparedWith, ...dimLabels]} />
+          {!detail && <ExplainReport explanation={explainAgeing({ ageing, kind, drill: (contactId) => drill(contactId, "total") })} />}
           {detail ? <Detail kind={kind} rows={rows} cols={cols} group={group} ageing={ageing} />
             : lines ? <Card className="!p-2" label={`${k.short} ageing compared`}><CompareTable first={k.partyWord} lines={lines} headers={headers} diff={diff}
               // What a customer (or supplier) owed at each date: their detail at that date.

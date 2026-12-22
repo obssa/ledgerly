@@ -7,6 +7,8 @@ import { formatAmount } from "@/lib/format";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 import { DrillAmount } from "@/components/DrillAmount";
 import { budgetActualHref } from "@/lib/reportDrills";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainBudget } from "@/lib/assist/narrative/operations";
 
 export const metadata = { title: "Budget vs actuals" };
 
@@ -124,6 +126,7 @@ function Report({ r, back }: { r: BudgetVsActuals; back: string }) {
       <div className="px-3 pt-3">
         <ReportHeader title="Budget vs actuals" period={first === last ? first : `${first} – ${last}`}
           filters={[named(b), words ? (r.dimension ? `${words[0]}: ${r.dimension.name}` : `All ${words[1]}`) : null]} />
+        <ExplainReport explanation={explainBudget({ report: r, href: (code) => actual(code, r.from_period ?? 1, r.to_period ?? 12) })} />
       </div>
       <div className="relative overflow-x-auto">
         <table className="tbl text-[13px]">

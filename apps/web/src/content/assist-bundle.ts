@@ -7762,6 +7762,16 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "does the export follow the basis shown",
    "expenses counted when billed or when paid"
   ],
+  "have-a-report-explained": [
+   "explain button on a report",
+   "read the report in plain words",
+   "what is the profit and loss telling me",
+   "why did net profit change",
+   "why button next to an account",
+   "which customers made sales go up",
+   "tell me what the balance sheet shows",
+   "explain the ageing summary"
+  ],
   "open-the-transactions-behind-a-figure": [
    "drill down into a number on a report",
    "what makes up this amount",
@@ -9315,6 +9325,24 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "can I still save with a warning",
    "is a money account journal",
    "check before posting"
+  ],
+  "explain-a-report": [
+   "explain this report",
+   "explain the profit and loss",
+   "what does this report mean",
+   "why did profit go down",
+   "why did my profit drop this month",
+   "why did fuel costs go up",
+   "which suppliers made the costs rise",
+   "explain the balance sheet in plain words",
+   "summarise the report",
+   "what does the ageing say",
+   "who owes the most",
+   "is the budget on track",
+   "explain my cash forecast",
+   "what do the ratios mean",
+   "why did this account change",
+   "put the report in words"
   ]
  }
 };

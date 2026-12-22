@@ -281,6 +281,7 @@ final class TenantIsolationTest extends TestCase
             'suggestions from B\'s supplier\'s bills' => ['GET', '/api/v1/assist/suggestions?' . http_build_query(['form' => 'bill', 'contact_id' => $this->b['supplier']]), []],
             'checks on a bill from B\'s supplier' => ['POST', '/api/v1/assist/check', ['form' => 'bill', 'contact_id' => $this->b['supplier'], 'date' => '2026-11-10', 'total' => '100.00']],
             'checks on a journal to B\'s bank' => ['POST', '/api/v1/assist/check', ['form' => 'journal', 'date' => '2026-11-10', 'lines' => [['account_id' => $this->b['bank'], 'debit' => '10.00']]]],
+            'why a row changed, at B\'s location' => ['GET', '/api/v1/assist/explain?' . http_build_query(['account_code' => '6100', 'from' => '2026-07-01', 'to' => '2026-12-31', 'location_id' => $this->b['dimension']]), []],
             'a suggestion for B\'s supplier dismissed' => ['POST', '/api/v1/assist/suggestions/answer', ['form' => 'bill', 'contact_id' => $this->b['supplier'], 'part' => 'account', 'answer' => 'dismissed']],
             'project for B\'s customer' => ['POST', '/api/v1/projects', ['code' => 'P-X', 'name' => 'Planted', 'status' => 'active', 'billing' => 'fixed_fee', 'customer_id' => $this->b['contact']]],
             'asset on B\'s expense account' => ['POST', '/api/v1/fixed-assets', ['code' => 'X-B', 'name' => 'Planted', 'asset_account_id' => $this->a['rent'],

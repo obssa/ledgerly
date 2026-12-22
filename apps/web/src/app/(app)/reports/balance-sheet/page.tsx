@@ -18,6 +18,8 @@ import { sheetForeign } from "@/lib/moneyPair";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
 import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainBalanceSheet } from "@/lib/assist/narrative/statements";
 
 export const metadata = { title: "Balance sheet" };
 
@@ -96,6 +98,9 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
               {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference, cur)}</Pill>}
               {folds.length > 0 && <FoldAll />}
             </div>
+            <ExplainReport explanation={explainBalanceSheet({ sheet: bs, asOf, previous: shown[1] ?? null,
+              previousLabel: cmp.dates[0] ? asOfLabel(cmp.dates[0].asOf, at.ctx).replace(/^As of /, "") : null,
+              href: (code) => ledgerHref({ code, to: asOf, dims, back: here }) })} />
             <CompareTable lines={lines} headers={headers} diff={diff} codes={codes} folding={{ lines: folding, collapse }}
               href={(l, i) => l.code ? ledgerHref({ code: l.code, to: i === 0 ? asOf : cmp.dates[i - 1]?.asOf, dims, back: here, subs: l.subs }) : null}
               extra={fx ? { header: "Foreign balance", value: (l) => { const f = sheetForeign(foreign, l); return f ? <MoneyPair amount={f.amount} currency={f.currency} base={cur} /> : ""; } } : undefined} />
