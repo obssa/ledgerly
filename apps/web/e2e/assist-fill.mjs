@@ -200,7 +200,17 @@ const browser = await chromium.launch();
 const state = await session(browser);
 const rows = [];
 let failed = 0;
+/*
+ * Every case signs in as the same demo owner, whose requests share one counter of the API's limit (300 a minute,
+ * AppServiceProvider). Opening the Overview and a form twice, with suggestions and checks asked for as the form is
+ * filled, comes close to it, so each case is given at least PACE before the next begins.
+ */
+const PACE = 45_000;
+let began = 0;
 for (const c of CASES) {
+  const wait = began + PACE - Date.now();
+  if (began && wait > 0) await new Promise((r) => setTimeout(r, wait));
+  began = Date.now();
   let problem = null;
   let differ = [];
   try {
