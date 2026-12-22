@@ -184,6 +184,23 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
           <button type="submit" className="btn !py-1" disabled={pending}>Categorise by the rule</button>
         </ActionForm>
       )}
+      {line.learned && !line.rule && (
+        // The assistant: the account most lines like this went to before. One press posts it there, as Categorise would.
+        <ActionForm action={action} state={state} pending={pending} data-assist="learned"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-brand-tint/30 px-2 py-1.5 text-[13px]">
+          {hidden("categorise")}
+          <input type="hidden" name="account_id" value={line.learned.account.id} />
+          <span className="min-w-0 flex-1">
+            Lines like this went to <span className="num">{line.learned.account.code}</span> {line.learned.account.name}
+            {" "}· {line.learned.uses === line.learned.of ? `all ${line.learned.of}` : `${line.learned.uses} of ${line.learned.of}`} before
+          </span>
+          <button type="submit" className="btn !py-1" disabled={pending}>Use {line.learned.account.code}</button>
+          {line.learned.words && (
+            <Link href={`/banking/rules?contains=${encodeURIComponent(line.learned.words)}&account=${encodeURIComponent(line.account_id)}&direction=${line.amount.startsWith("-") ? "out" : "in"}&target=${encodeURIComponent(line.learned.account.id)}`}
+              className="text-[13px] font-semibold text-brand underline">Make this a rule</Link>
+          )}
+        </ActionForm>
+      )}
       {(line.suggestions ?? []).length > 0 ? (
         <ActionForm action={action} state={state} pending={pending} className="grid gap-1.5">
           {hidden("match")}

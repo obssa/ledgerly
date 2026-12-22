@@ -1,12 +1,13 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, and use what your books show a customer or supplier usually needs.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
 guide, takes you to the page where a task is done, can point at each field of a form in turn while you fill it in,
-and fills a form in for you from what you type ("new invoice for Sheger Grand Hotel 5 bags at 1,100"). It never
-changes your books: you check what it filled in and you save it.
+fills a form in for you from what you type ("new invoice for Sheger Grand Hotel 5 bags at 1,100"), and suggests what a
+customer or supplier usually needs, from your own books. It never changes your books: you check what it filled in and
+you save it.
 
 ## Open the assistant
 
@@ -131,6 +132,52 @@ Nothing is saved until you click **Save draft** or **Save and approve**. When yo
 > If you have an unfinished form of the same kind, the assistant asks **Continue it, or start a new one?** first.
 > Starting a new one throws the unfinished one away; nothing is thrown away without asking.
 
+## Suggestions from your books
+
+When you choose the customer or supplier on an invoice, bill, expense, quote, sales order, purchase order or cash
+sale, a box **From your books** may open under their name. It shows what their posted documents of the last two years
+usually had:
+
+| It may say | What **Use** does |
+| --- | --- |
+| "Usually 6300 Telephone and internet · 14 of the last 17" | Puts that account on the lines that have no product (bills, expenses and purchase orders) |
+| "Usually VAT 15% · all 9 of the last 9", "Usually no tax" | Puts that tax on every line, and on lines you add after |
+| "Usually on Net 30 · 5 of the last 6" | Chooses those terms; the due date follows |
+| "Usually class Retail", "Usually Bole branch" | Chooses that class or location, when you track them per document |
+| **Fill like last time** | Fills the lines of their last document, as they were |
+
+It also says how big their documents usually are: "Their 17 bills in the last two years: usually 2,300, from 900 to
+5,000."
+
+Click **Use** to take a suggestion, or **Not this** to put it away. Nothing changes on the form until you click
+**Use**, and nothing is saved until you save the form, as always. A suggestion you put away three times more than you
+use it, for that customer or supplier, is no longer shown to you. Others in your company still see it.
+
+How it decides:
+
+- Each posted document has one say, by its largest line, so a bill with one big line and two small ones counts as the
+  big one. Drafts and voided documents are not counted.
+- A suggestion is shown only when more than half of their documents agree, and at least two do.
+- A supplier's own account (on the supplier, as **Default account for their bills**) comes first: the form already uses it,
+  so no other account is suggested.
+- An account, tax or terms the form already has is not suggested.
+- **Fill like last time** is shown while the form has no lines yet. A product line takes its account from the product,
+  as when you pick it; a tax rate this form no longer offers starts where a new line does.
+
+After you use a supplier's usual account, **Remember this** can make it the supplier's own, so their next bills start
+on it. It changes the supplier, as editing the supplier would, and needs a role that can change suppliers.
+
+### On a bank statement
+
+When you review a [bank statement](guide:banking/bank-statements), a line that no bank rule fits may say **Lines like
+this went to 6300 Telephone and internet · all 3 before**. Lines are alike when their words are, after the words every
+bank line carries ("transfer", "payment", "ref", the month) are set aside, and the money went the same way. Click
+**Use 6300** to post the line there, as **Categorise** would. **Make this a rule** opens a new
+[bank rule](guide:banking/bank-rules) filled in with the words the lines have in common and that account; you check
+it and save it.
+
+A line split over several accounts, or one whose categorising was undone, teaches nothing.
+
 ## Follow a guided tour
 
 For the tasks people do most, the assistant can show you on the real page. It draws a ring round one field or button
@@ -238,14 +285,17 @@ assistant.
 
 - It never saves, approves, posts, pays, sends or deletes anything. It fills a form in; you check it and save it.
 - It answers from this guide. It reads from your books only the names it needs (customers, suppliers, products,
-  accounts, document numbers) and only those your role may see. It does not tell you a balance or what a customer
-  owes: it opens the report, and the figures come from the report.
+  accounts, document numbers), and for a suggestion the posted documents of the customer or supplier you chose: only
+  those your role may see. It does not tell you a balance or what a customer owes: it opens the report, and the
+  figures come from the report.
 - It does not give tax or legal advice beyond what the guide says.
 - It works in English.
 
 > [!NOTE]
 > The assistant runs inside Evenbooks. What you type into it is not sent to any other service, and it is not kept.
 > Names are matched in your browser against your own lists; a document number is looked up in Evenbooks itself.
+> Suggestions are counted in Evenbooks from your own books. Which suggestions you used or put away is kept, for you
+> alone, so one you keep putting away stops coming back.
 
 ## Turn the assistant on or off
 
@@ -269,7 +319,8 @@ Evenbooks tells you so, as it does from the menu. **Show me** is offered only fo
 
 A form your role cannot create is not offered: the card says so. A customer, supplier, product or account list your
 role cannot see is not looked up: choose the name on the form instead. A document number finds only the kinds of
-document your role can open.
+document your role can open. Suggestions come only on forms your role can create, and only from the kinds of document
+your role can see: someone who sees bills but not expenses gets suggestions from bills alone.
 
 ## Related
 

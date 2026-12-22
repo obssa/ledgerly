@@ -49,7 +49,7 @@ export default async function BankRulesPage({ searchParams }: PageProps<"/bankin
         <Card className="mt-4 max-w-[900px]" label="New rule">
           <h2 className="mb-2 text-[15px] font-bold">New rule</h2>
           <BankRuleForm classes={classes} money={money} targets={targets} contacts={contacts}
-            contains={one(q.contains)} account={one(q.account)} direction={one(q.direction)} />
+            contains={one(q.contains)} account={one(q.account)} direction={one(q.direction)} target={one(q.target)} />
         </Card>
       )}
     </>

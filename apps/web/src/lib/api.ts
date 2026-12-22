@@ -577,6 +577,8 @@ export interface StatementLine {
   suggestions?: { journal_line_id: string; entry: number; date: string; memo: string | null; description: string | null; contact: string | null; source_type: string; type?: string; number?: string | null; days_apart: number }[];
   /** 076: the bank rule that fits a line to review: where it would categorise it. */
   rule?: { rule_id: string; name: string; account: { id: string; code: string; name: string }; contact: { id: string; name: string } | null; memo: string | null; class_id?: string | null } | null;
+  /** The assistant: for a line no rule fits, the account most lines like it went to before (`words`: what they have in common, for a rule). */
+  learned?: { account: { id: string; code: string; name: string }; uses: number; of: number; words: string | null } | null;
 }
 
 /** GET /reports/cash-forecast: from the cash held today, what is due in and out week by week. */
@@ -2246,6 +2248,25 @@ export interface Invitation { company_name: string; role: string; email: string;
 /** A document the assistant's lookup found by its number: enough to tell two apart and to open its page. */
 export interface AssistDocument { id: string; type: string; number: string; reference: string | null; issue_date: string | null; status: string; contact: string | null }
 
+/** How many of the documents read agreed on a suggestion. */
+export interface AssistAgreed { uses: number; of: number }
+/** GET /assist/suggestions: what a form is likely to need for one customer or supplier, from their posted documents. */
+export interface AssistSuggestions {
+  contact: { id: string; name: string };
+  documents: number;
+  saved: { account: { id: string; code: string; name: string } | null };
+  account: (AssistAgreed & { id: string; code: string; name: string }) | null;
+  /** `id` null: their documents usually carry no tax. */
+  tax: (AssistAgreed & { id: string | null; name: string }) | null;
+  terms: (AssistAgreed & { id: string; name: string }) | null;
+  class: (AssistAgreed & { id: string; name: string }) | null;
+  location: (AssistAgreed & { id: string; name: string }) | null;
+  amounts: { currency: string; low: string; typical: string; high: string; of: number } | null;
+  last: { id: string; type: string; number: string; date: string | null; currency: string; total: string;
+    lines: { item_id: string | null; unit_id: string | null; description: string; quantity: string; unit_price: string; account_id: string; tax_rate_id: string | null }[] } | null;
+}
+export type SuggestionPart = "account" | "tax" | "terms" | "class" | "location" | "last";
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) {
     super(message);
@@ -2699,6 +2720,11 @@ export const ledgerly = {
   saveNumbering: (body: Omit<Numbering, "next_number" | "include_year">, ctx: RequestOptions) => api<Numbering>("numbering", { ...ctx, method: "PUT", body }),
   /** The assistant: the documents that carry a number, of the kinds the role may open (read only). */
   assistDocuments: (q: { number: string; type?: string }, ctx: RequestOptions) => api<{ data: AssistDocument[]; more: boolean }>("assist/documents", { ...ctx, query: q }),
+  /** The assistant: suggestions for a form from the contact's posted documents (read only). */
+  assistSuggestions: (q: { form: string; contact_id: string }, ctx: RequestOptions) => api<{ data: AssistSuggestions }>("assist/suggestions", { ...ctx, query: q }),
+  /** The assistant: a suggestion used or dismissed, kept for the person (nothing in the books changes). */
+  answerSuggestion: (body: { form: string; contact_id: string; part: SuggestionPart; answer: "used" | "dismissed" }, ctx: RequestOptions) =>
+    api<{ data: { part: string; answer: string } }>("assist/suggestions/answer", { ...ctx, method: "POST", body }),
   /** The assistant: a record just saved from a form it filled in is logged as prepared with it (its kind and id, nothing typed). */
   assistPrepared: (subject_type: string, subject_id: string, ctx: RequestOptions) =>
     api<{ data: { id: string } }>("assist/events", { ...ctx, method: "POST", body: { kind: "prepared", subject_type, subject_id } }),

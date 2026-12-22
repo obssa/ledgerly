@@ -150,6 +150,12 @@ final class TenantIsolationTest extends TestCase
         }
     }
 
+    /**
+     * Routes that read one record named in the query string, not a list: called as company A with B's id they find
+     * nothing (404), as a URL with B's id does; with A's own id they answer (the permission matrix calls them so).
+     */
+    private const LOOKS_UP_ONE = ['api/v1/assist/suggestions'];
+
     public function test_lists_and_reports_never_contain_another_companys_records(): void
     {
         $routes = array_filter($this->companyRoutes(), fn (Route $r) => in_array('GET', $r->methods(), true) && $r->parameterNames() === []);
@@ -157,7 +163,7 @@ final class TenantIsolationTest extends TestCase
 
         foreach ($routes as $route) {
             $response = $this->callRoute($route, $this->b, ['X-Company-Id' => $this->a['company']]);
-            $this->assertSame(200, $response->getStatusCode(), $this->describe($route, 'company A', $response));
+            $this->assertSame(in_array($route->uri(), self::LOOKS_UP_ONE, true) ? 404 : 200, $response->getStatusCode(), $this->describe($route, 'company A', $response));
             $this->assertNoDataOf($this->b, $response, $route);
         }
 
@@ -272,6 +278,8 @@ final class TenantIsolationTest extends TestCase
             'B\'s term changed' => ['PUT', "/api/v1/payment-terms/{$this->b['payment_term']}", ['name' => 'Planted', 'kind' => 'days', 'days' => 1]],
             'B\'s invoice logged as prepared with the assistant' => ['POST', '/api/v1/assist/events', ['kind' => 'prepared', 'subject_type' => 'invoice', 'subject_id' => $this->b['draft']]],
             'B\'s customer logged as prepared with the assistant' => ['POST', '/api/v1/assist/events', ['kind' => 'prepared', 'subject_type' => 'customer', 'subject_id' => $this->b['contact']]],
+            'suggestions from B\'s supplier\'s bills' => ['GET', '/api/v1/assist/suggestions?' . http_build_query(['form' => 'bill', 'contact_id' => $this->b['supplier']]), []],
+            'a suggestion for B\'s supplier dismissed' => ['POST', '/api/v1/assist/suggestions/answer', ['form' => 'bill', 'contact_id' => $this->b['supplier'], 'part' => 'account', 'answer' => 'dismissed']],
             'project for B\'s customer' => ['POST', '/api/v1/projects', ['code' => 'P-X', 'name' => 'Planted', 'status' => 'active', 'billing' => 'fixed_fee', 'customer_id' => $this->b['contact']]],
             'asset on B\'s expense account' => ['POST', '/api/v1/fixed-assets', ['code' => 'X-B', 'name' => 'Planted', 'asset_account_id' => $this->a['rent'],
                 'depreciation_account_id' => $this->a['rent'], 'expense_account_id' => $this->b['rent'], 'acquired_on' => '2026-11-03', 'cost' => '10', 'method' => 'straight_line', 'useful_life_months' => 12]],

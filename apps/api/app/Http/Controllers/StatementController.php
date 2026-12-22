@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Assist\AssistantSetting;
+use App\Domain\Assist\BankLearning;
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\BankRules;
 use App\Domain\Banking\Models\BankTransaction;
@@ -54,6 +56,7 @@ final class StatementController extends Controller
         private readonly ExchangeRates $rates,
         private readonly BankRules $rules,
         private readonly EditGuard $guard,
+        private readonly BankLearning $learning,
     ) {
     }
 
@@ -73,6 +76,10 @@ final class StatementController extends Controller
         $explained = $this->entriesFor($lines->pluck('journal_line_id')->filter()->values()->all());
         $suggestions = $this->suggestions($bankAccount, $lines->where('status', 'imported'));
         $rules = $this->rules->active();   // 076: the bank rule that fits each line to review
+        $fits = $lines->where('status', 'imported')->mapWithKeys(fn (BankTransaction $t) => [$t->getKey() => $this->rules->fit($t, $rules)]);
+        // The assistant: for a line no rule fits, the account lines like it went to before (Domain/Assist/BankLearning).
+        $learned = AssistantSetting::offered($this->current->membership(), $this->current->get())
+            ? $this->learning->for($lines->where('status', 'imported')->filter(fn (BankTransaction $t) => $fits[$t->getKey()] === null)) : [];
 
         return response()->json([
             'account' => ['id' => $bankAccount->getKey(), 'code' => $bankAccount->code, 'name' => $bankAccount->name, 'currency' => $this->currencyOf($bankAccount),
@@ -83,7 +90,8 @@ final class StatementController extends Controller
                 ...$this->present($t),
                 'entry' => $t->journal_line_id ? ($explained[$t->journal_line_id] ?? null) : null,
                 'suggestions' => $suggestions[$t->getKey()] ?? [],
-                'rule' => $t->status === 'imported' && ($r = $this->rules->fit($t, $rules)) !== null ? BankRules::present($r) : null,
+                'rule' => ($r = $fits[$t->getKey()] ?? null) !== null ? BankRules::present($r) : null,
+                'learned' => $learned[$t->getKey()] ?? null,
             ])->values(),
             'can' => ['review' => (bool) $this->current->membership()?->can('banking.review')],
         ]);

@@ -104,6 +104,10 @@ Click **Make a rule for lines like this** to have Evenbooks suggest the same acc
 [Bank rules](guide:banking/bank-rules). When a rule fits a line, it is shown at the top with **Categorise by the
 rule**, and **Apply the rules** above the list categorises every line a rule fits in one go.
 
+When no rule fits but you have categorised lines like it before, the line may say **Lines like this went to 6300
+Telephone and internet · all 3 before**. Click **Use 6300** to post it there, or **Make this a rule** to start a rule
+from it. See [Suggestions from your books](guide:help/the-assistant#on-a-bank-statement).
+
 ### Split it over several accounts
 
 When one line covers several things, open **Split over several accounts**. Choose an **Account**, **Amount** and
