@@ -1,6 +1,6 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, see what to check before saving, have a report explained, and see what needs your attention.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, see what to check before saving, have a report explained, see what needs your attention, and have a budget drafted from your books.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
@@ -270,6 +270,18 @@ exempt rate, documents dated in the period that are not posted, and payments to 
 threshold with nothing withheld. A finding that rests on a rule of the country pack says that your tax adviser is to
 confirm the rule. Nothing there stops you filing.
 
+## Budgets: draft it, watch it
+
+On a new [budget](guide:accounting/budgets), **Start from** offers three drafts under **Draft it for me**: last
+year plus a percentage, the average of the last twelve months, or last year's shape scaled to an income target. The
+draft fills in the budget's grid from your own books; check it, change any amount and save. Creating a budget still
+needs an accountant, owner or admin, and the audit log records which draft it started from.
+
+On **Budget vs actuals**, besides **Explain**, **At this pace the year ends at…** carries income and costs of the
+periods that have ended on in a straight line to the end of the year, beside the budget. It is marked **Estimate**: it
+does not know about seasons or one-off amounts. An expense running more than 10% over its budget so far shows under
+**What needs attention**, above.
+
 ## Follow a guided tour
 
 For the tasks people do most, the assistant can show you on the real page. It draws a ring round one field or button
@@ -381,7 +393,8 @@ assistant.
   those your role may see; for the checks before saving, what the form holds against those same documents. It does
   not tell you a balance or what a customer owes: it opens the report, and the
   figures come from the report. **Explain** only puts into words the figures of the report you are looking at, and
-  **Needs attention** only names what to look at; the figures are on the page it opens.
+  **Needs attention** only names what to look at; the figures are on the page it opens. A budget draft and the
+  estimate on Budget vs actuals are worked out in Evenbooks from the profit and loss of your own books.
 - It does not give tax or legal advice beyond what the guide says.
 - It works in English.
 
@@ -401,7 +414,8 @@ The assistant is on for a new company. An owner or admin can turn it off for eve
 3. Click **Save company details**.
 
 The **Help** button and the **Answer:** rows in the search go away for everyone in the company, and come back when
-you turn it on again. The change is written to the [audit log](guide:settings/audit-log).
+you turn it on again, as do the budget drafts, the estimate on Budget vs actuals and the other help on the pages.
+The change is written to the [audit log](guide:settings/audit-log).
 
 Under the same heading, **Show Getting started on the Overview** shows or hides a new company's list of first steps
 (see [Getting started](guide:getting-started/the-overview#getting-started)). That list needs **Help** turned on.

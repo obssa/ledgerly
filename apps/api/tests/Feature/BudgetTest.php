@@ -133,4 +133,88 @@ final class BudgetTest extends TestCase
         $this->deleteJson("/api/v1/budgets/{$own[0]['id']}", [], $hb)->assertOk();
         $this->getJson('/api/v1/reports/budget-vs-actuals', $hb)->assertOk()->assertJsonPath('budget', null)->assertJsonPath('budgets', []);
     }
+
+    /**
+     * "Draft it for me" (the assistant, step 9): next year from this year plus 10%, from the last twelve months' average
+     * (December 2025 to November 2026, the months ended before today), and from this year's shape scaled to an income
+     * target of 50,000.00, which income then comes to exactly. A year with no income before it has nothing to scale. The
+     * person still saves what they keep; each draft is audited with how it was made. Budget vs actuals estimates where
+     * the year ends at the pace of the five periods ended (July to November). With the assistant switched off neither
+     * is offered; another company's draft is made from its own books only.
+     */
+    public function test_the_assistant_drafts_a_budget_from_the_books_and_says_where_the_year_ends(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-02 09:00:00', 'UTC'));
+        $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
+        $h = ['X-Company-Id' => $c['company']];
+        $halfUp = fn (string $x) => bcadd($x, str_starts_with($x, '-') ? '-0.005' : '0.005', 2);
+        $all = fn (array $lines) => collect($lines)->flatMap(fn ($l) => collect($l['amounts'])->filter()->map(fn ($a, $p) => [$l['account_id'], $p, $a]))->values();
+        $sum = fn (array $lines, array $ids) => $all($lines)->filter(fn ($x) => in_array($x[0], $ids, true))->reduce(fn ($s, $x) => bcadd($s, $x[2], 2), '0.00');
+        $accounts = collect($this->getJson('/api/v1/accounts', $h)->assertOk()->json('data'));
+        $incomeIds = $accounts->where('type', 'income')->pluck('id')->all();
+        $costIds = $accounts->where('type', 'expense')->pluck('id')->all();
+
+        $before = $this->postJson('/api/v1/budgets', ['name' => 'As this year', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'actuals'], $h)->assertCreated()->json('lines');
+        $this->assertNotSame('0.00', $sum($before, $incomeIds));
+
+        // This year plus 10%, amount for amount.
+        $this->postJson('/api/v1/budgets', ['name' => 'Grow', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'grow'], $h)
+            ->assertUnprocessable()->assertJsonValidationErrors('change_percent');
+        $this->postJson('/api/v1/budgets', ['name' => 'Grow', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'grow', 'change_percent' => '-101'], $h)
+            ->assertUnprocessable()->assertJsonValidationErrors('change_percent');
+        $grow = $this->postJson('/api/v1/budgets', ['name' => 'Grow', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'grow', 'change_percent' => '10'], $h)->assertCreated()->json();
+        $this->assertSame($all($before)->map(fn ($x) => [$x[0], $x[1], $halfUp(bcmul($x[2], '1.1', 4))])->sortBy(fn ($x) => $x[0] . $x[1])->values()->all(),
+            $all($grow['lines'])->sortBy(fn ($x) => $x[0] . $x[1])->values()->all());
+
+        // The last twelve months, spread evenly: the same in each period, adding up to the profit and loss of those months.
+        $average = $this->postJson('/api/v1/budgets', ['name' => 'Average', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'average'], $h)->assertCreated()->json();
+        $pl = $this->getJson('/api/v1/reports/profit-and-loss?from=2025-12-01&to=2026-11-30', $h)->assertOk()->json('totals');
+        $this->assertSame($pl['income']['current'], $sum($average['lines'], $incomeIds));
+        $this->assertSame(bcadd($pl['cost_of_sales']['current'], $pl['expenses']['current'], 2), $sum($average['lines'], $costIds));
+        foreach ($average['lines'] as $l) {
+            $this->assertCount(1, array_unique(array_slice($l['amounts'], 0, 11)), 'one amount for periods one to eleven');
+        }
+
+        // This year's shape scaled to 50,000.00 of income: income is exactly that, costs move by the same factor.
+        $this->postJson('/api/v1/budgets', ['name' => 'Target', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'target', 'target_income' => '0'], $h)
+            ->assertUnprocessable()->assertJsonValidationErrors('target_income');
+        $target = $this->postJson('/api/v1/budgets', ['name' => 'Target', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'target', 'target_income' => '50000'], $h)->assertCreated()->json();
+        $this->assertSame('50000.00', $sum($target['lines'], $incomeIds));
+        $factor = bcdiv('50000', $sum($before, $incomeIds), 10);
+        $rentBefore = collect($before)->firstWhere('account_id', $c['rent'])['amounts'][4];
+        $this->assertSame($halfUp(bcmul($rentBefore, $factor, 4)), collect($target['lines'])->firstWhere('account_id', $c['rent'])['amounts'][4]);
+        // 2025/26 had no income to scale from.
+        $this->postJson('/api/v1/budgets', ['name' => 'Target early', 'fiscal_year_start' => '2026-07-01', 'prefill' => 'target', 'target_income' => '50000'], $h)
+            ->assertUnprocessable()->assertJsonValidationErrors('target_income');
+
+        $audit = fn (string $id) => json_decode((string) $this->owner()->table('audit_log')->where(['company_id' => $c['company'], 'subject_id' => $id, 'action' => 'budget_created'])->value('after'), true);
+        $this->assertSame(['grow', '2026-07-01', '2027-06-30', '10'], [$audit($grow['id'])['prefill'], $audit($grow['id'])['drafted_from'], $audit($grow['id'])['drafted_to'], $audit($grow['id'])['change_percent']]);
+        $this->assertSame(['2025-12-01', '2026-11-30'], [$audit($average['id'])['drafted_from'], $audit($average['id'])['drafted_to']]);
+        $this->assertSame('50000', $audit($target['id'])['target_income']);
+
+        // At this pace: July to November have ended; the year ends at twelve fifths of them.
+        $plan = $this->postJson('/api/v1/budgets', ['name' => 'This year', 'fiscal_year_start' => '2026-07-01', 'prefill' => 'actuals'], $h)->assertCreated()->json('id');
+        $pace = $this->getJson("/api/v1/reports/budget-vs-actuals?budget_id={$plan}", $h)->assertOk()->json('pace');
+        $soFar = $this->getJson('/api/v1/reports/profit-and-loss?from=2026-07-01&to=2026-11-30', $h)->assertOk()->json('totals');
+        $this->assertSame([5, 'November 2026', $soFar['income']['current']], [$pace['done'], $pace['through'], $pace['income']['so_far']]);
+        $this->assertSame($halfUp(bcdiv(bcmul($soFar['income']['current'], '12', 4), '5', 4)), $pace['income']['year_end']);
+        $this->assertSame(bcsub($pace['income']['year_end'], $pace['costs']['year_end'], 2), $pace['net_income']['year_end']);
+        $this->assertSame($soFar['net_profit']['current'], $pace['net_income']['so_far']);
+        $this->assertNull($this->getJson("/api/v1/reports/budget-vs-actuals?budget_id={$grow['id']}", $h)->assertOk()->json('pace'));   // its year has not begun
+
+        // Switched off: no drafting, no estimate.
+        $this->putJson('/api/v1/company', ['version' => $this->getJson('/api/v1/company', $h)->json('version'), 'assistant' => ['enabled' => false]], $h)->assertOk();
+        $this->postJson('/api/v1/budgets', ['name' => 'Off', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'grow', 'change_percent' => '5'], $h)
+            ->assertUnprocessable()->assertJsonValidationErrors('prefill');
+        $this->assertNull($this->getJson("/api/v1/reports/budget-vs-actuals?budget_id={$plan}", $h)->assertOk()->json('pace'));
+        $this->postJson('/api/v1/budgets', ['name' => 'Still fine', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'actuals'], $h)->assertCreated();
+
+        // Another company drafts from its own books only.
+        $this->actingAs(User::query()->findOrFail($b['user']), 'sanctum');
+        $hb = ['X-Company-Id' => $b['company']];
+        $theirs = $this->postJson('/api/v1/budgets', ['name' => 'Grow', 'fiscal_year_start' => '2027-07-01', 'prefill' => 'grow', 'change_percent' => '10'], $hb)->assertCreated()->json('lines');
+        $this->assertNotEmpty($theirs);
+        $this->assertSame([], array_values(array_intersect(array_column($theirs, 'account_id'), array_column($grow['lines'], 'account_id'))));
+    }
 }

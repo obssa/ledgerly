@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { useAssist } from "@/components/assist/store";
 import { useStateDraft } from "@/components/FormDrafts";
 import { useActionState, useMemo, useState } from "react";
 import { groupAmount } from "@/lib/amountFormat";
@@ -15,6 +16,14 @@ function Message({ state }: { state: FormState | undefined }) {
   return null;
 }
 
+/** The assistant's drafts (step 9): the API makes the amounts from the books; the person checks them in the grid. */
+const DRAFTS = ["grow", "average", "target"];
+const DRAFT_HINT: Record<string, string> = {
+  grow: "Each amount of the year before, period for period, plus the percentage.",
+  average: "Each account's total of the twelve months that have ended, spread evenly over the year.",
+  target: "The year before, period for period, scaled so income comes to your target.",
+};
+
 const SUBDIVIDE: [string, string][] = [["none", "Not subdivided"], ["location", "Location"], ["class", "Class"], ["project", "Project"]];
 
 /**
@@ -24,6 +33,7 @@ const SUBDIVIDE: [string, string][] = [["none", "Not subdivided"], ["location", 
 export function NewBudget({ years, budgets }: { years: FiscalYearOption[]; budgets: BudgetSummary[] }) {
   const [state, action, pending] = useActionState(createBudget, undefined);
   const [prefill, setPrefill] = useState("none");
+  const { offered } = useAssist();
   const [year, setYear] = useState(years[1]?.start ?? years[0]?.start ?? "");
   const bad = (n: string) => Boolean(state?.fields?.[n]);
   const before = years[years.findIndex((y) => y.start === year) - 1]?.label;
@@ -55,8 +65,32 @@ export function NewBudget({ years, budgets }: { years: FiscalYearOption[]; budge
             <option value="none">Nothing (enter the amounts)</option>
             <option value="actuals">{before ? `Actual figures of ${before}` : "Last year's actual figures"}</option>
             {budgets.length > 0 && <option value="budget">A copy of another budget</option>}
+            {offered && (
+              <optgroup label="Draft it for me">
+                <option value="grow">{before ? `${before} plus a percentage` : "Last year plus a percentage"}</option>
+                <option value="average">The average of the last twelve months</option>
+                <option value="target">{before ? `${before}'s shape, scaled to an income target` : "Last year's shape, scaled to an income target"}</option>
+              </optgroup>
+            )}
           </select>
+          {DRAFTS.includes(prefill) && <p id="budget-draft-hint" className="mt-1 text-[12px] text-muted">{DRAFT_HINT[prefill]} Check the amounts on the next page and change any of them.</p>}
         </div>
+        {prefill === "grow" && (
+          <div>
+            <label className="field-label" htmlFor="budget-change">Change, %</label>
+            <input className={`field ${bad("change_percent") ? "!border-bad" : ""}`} id="budget-change" name="change_percent" inputMode="decimal" required
+              pattern="-?\d{1,4}([.]\d{1,2})?%?" placeholder="10" aria-describedby="budget-change-hint" />
+            <p id="budget-change-hint" className="mt-1 text-[12px] text-muted">On every account; a minus for less, such as -5.</p>
+          </div>
+        )}
+        {prefill === "target" && (
+          <div>
+            <label className="field-label" htmlFor="budget-target">Income for the year</label>
+            <input className={`field ${bad("target_income") ? "!border-bad" : ""}`} id="budget-target" name="target_income" inputMode="decimal" required
+              pattern="[\d,]{1,19}([.]\d{1,2})?" aria-describedby="budget-target-hint" />
+            <p id="budget-target-hint" className="mt-1 text-[12px] text-muted">Costs move by the same factor, so the margin stays as it was.</p>
+          </div>
+        )}
         {prefill === "budget" && (
           <div>
             <label className="field-label" htmlFor="budget-from">Budget to copy</label>
