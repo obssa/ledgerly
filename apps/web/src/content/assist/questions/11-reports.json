@@ -81,6 +81,16 @@
       "does the export follow the basis shown",
       "expenses counted when billed or when paid"
     ],
+    "have-a-report-explained": [
+      "explain button on a report",
+      "read the report in plain words",
+      "what is the profit and loss telling me",
+      "why did net profit change",
+      "why button next to an account",
+      "which customers made sales go up",
+      "tell me what the balance sheet shows",
+      "explain the ageing summary"
+    ],
     "open-the-transactions-behind-a-figure": [
       "drill down into a number on a report",
       "what makes up this amount",

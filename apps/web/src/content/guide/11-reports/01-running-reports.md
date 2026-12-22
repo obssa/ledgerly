@@ -97,6 +97,15 @@ ageing summary, the ageing detail for the customer or supplier; on a stock repor
 reports, click a number to open the document. See
 [An amount opens the lines behind it](guide:reports/ledger-reports).
 
+## Have a report explained
+
+On the profit and loss, balance sheet, cash flow statement, trial balance, AR and AP ageing summaries, budget vs
+actuals, cash forecast, financial health and the sales and purchases analyses, click **Explain** under the report's
+heading. A few sentences say what the figures show, such as "Net profit was 84,200.00, down 12,400.00 (12.8%) on Nov
+2026". Each amount in them opens the lines behind it. On the profit and loss, click **Why?** beside an account that
+moved the profit to see the customers or suppliers behind the change and the largest entries. See
+[Explain a report](guide:help/the-assistant#explain-a-report).
+
 ## Export, print and save
 
 Most reports have these buttons at the top right:

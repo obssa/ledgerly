@@ -1,6 +1,6 @@
 "use server";
 
-import { ApiError, isDemoMode, ledgerly, type AssistSuggestions, type CheckFinding, type CheckValues, type SuggestionPart } from "@/lib/api";
+import { ApiError, isDemoMode, ledgerly, type AssistExplained, type AssistSuggestions, type CheckFinding, type CheckValues, type ExplainQuery, type SuggestionPart } from "@/lib/api";
 import type { Named } from "@/lib/assist/match";
 import { isDocumentKind, lookupNumber, type DocumentKind } from "@/lib/assist/offer";
 import { getSession } from "@/lib/session";
@@ -130,6 +130,30 @@ export async function checkBeforeSaving(form: CheckedForm, values: CheckValues):
   if (!token || !companyId) return null;
   try {
     return (await ledgerly.assistCheck(form, values, { token, companyId })).data;
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const CODE = /^[A-Za-z0-9._-]{1,20}$/;
+
+/**
+ * Why a profit and loss row changed: the customers, suppliers and entries behind its amount (Explain on the report).
+ * Asked only when the person presses Why?; null when it cannot be asked (switched off, no reports.view, a value the
+ * API would not take).
+ */
+export async function whyChanged(q: ExplainQuery): Promise<AssistExplained | null> {
+  if (isDemoMode() || !CODE.test(q.account_code) || !ISO_DAY.test(q.from) || !ISO_DAY.test(q.to)) return null;
+  if ((q.compare_from === undefined) !== (q.compare_to === undefined)) return null;
+  const sent: ExplainQuery = { account_code: q.account_code, from: q.from, to: q.to };
+  for (const k of ["compare_from", "compare_to"] as const) if (q[k] !== undefined) { if (!ISO_DAY.test(q[k]!)) return null; sent[k] = q[k]; }
+  for (const k of ["location_id", "class_id", "project_id", "source"] as const) if (q[k]) sent[k] = q[k];
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return (await ledgerly.assistExplain(sent, { token, companyId })).data;
   } catch (error) {
     if (error instanceof ApiError) return null;
     throw error;

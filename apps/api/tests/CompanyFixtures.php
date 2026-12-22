@@ -334,6 +334,7 @@ trait CompanyFixtures
             'api/v1/stock/on-hand' => ['warehouse_id' => $ids['store'], 'item_ids' => [$ids['stock_item']]],
             'api/v1/assist/documents' => ['number' => '1'],   // the figure every first document of a kind ends in, in either company
             'api/v1/assist/suggestions' => ['form' => 'bill', 'contact_id' => $ids['supplier']],   // the supplier with a posted bill
+            'api/v1/assist/explain' => ['account_code' => '6100', 'from' => '2026-07-08', 'to' => '2027-07-07'],
             'api/v1/reports/bin-card' => ['item_id' => $ids['item'], 'warehouse_id' => $ids['warehouse'], 'from' => '2026-07-08', 'to' => '2027-07-07'],
             default => [],
         };

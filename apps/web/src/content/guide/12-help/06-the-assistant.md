@@ -1,6 +1,6 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, and see what to check before saving.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, see what to check before saving, and have a report explained.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
@@ -207,6 +207,31 @@ An owner or admin can switch any of the checks off for the whole company: **Sett
 **Things to check before saving**. Untick the ones you do not want and click **Save company details**. The change is
 written to the [audit log](guide:settings/audit-log).
 
+## Explain a report
+
+On a report, **Explain** under its heading puts what the report shows into a few plain sentences. Nothing is looked up
+to write them: they are worked out from the figures already on the page, so every amount in them is the report's own,
+and clicking an amount opens the lines behind it, as clicking it in the report does.
+
+| Report | What it says |
+| --- | --- |
+| Profit and loss | The net profit, and with a period compared how it moved; how income and costs moved; the three accounts that moved it most. With nothing compared: the margins, where most income came from and the largest costs |
+| Balance sheet | What the company owned and owed on the date, the equity left, the profit not yet closed, the largest assets and liabilities |
+| Cash flow statement | How cash moved, what operating, investing and financing activities brought in or used, and why operating cash differs from the profit |
+| Trial balance | Whether debits equal credits, and how many accounts have a balance |
+| AR and AP ageing | The total owed, how much is past due and how much is in the oldest period, who owes (or is owed) the most, credits not applied |
+| Budget vs actuals | Income, costs and net income against the budget; the costs furthest over and the income furthest below |
+| Cash forecast | Where cash is expected to go, its lowest week (and whether it goes below zero), what is overdue. It is an estimate |
+| Financial health | Each ratio in words: current and quick ratio, how long cash lasts, how fast customers pay and suppliers are paid, the margins |
+| Sales and purchases analysis | The total, and how much rests on the largest customer, supplier, item or month |
+
+### Why did this change?
+
+On the profit and loss (accrual basis), **Why?** beside an account that moved the profit shows, for that account, the
+customers or suppliers whose amounts moved it most (the rest added up as one line) and the five largest entries in the
+period, each opening its document or journal. It reads the same lines the report does, with the same location, class
+or kind of entry, so the parts add up to the report's figure. It needs a role that can see reports.
+
 ## Follow a guided tour
 
 For the tasks people do most, the assistant can show you on the real page. It draws a ring round one field or button
@@ -317,7 +342,7 @@ assistant.
   accounts, document numbers), and for a suggestion the posted documents of the customer or supplier you chose: only
   those your role may see; for the checks before saving, what the form holds against those same documents. It does
   not tell you a balance or what a customer owes: it opens the report, and the
-  figures come from the report.
+  figures come from the report. **Explain** only puts into words the figures of the report you are looking at.
 - It does not give tax or legal advice beyond what the guide says.
 - It works in English.
 
@@ -351,7 +376,7 @@ A form your role cannot create is not offered: the card says so. A customer, sup
 role cannot see is not looked up: choose the name on the form instead. A document number finds only the kinds of
 document your role can open. Suggestions come only on forms your role can create, and only from the kinds of document
 your role can see: someone who sees bills but not expenses gets suggestions from bills alone. The same holds for the
-checks before saving.
+checks before saving. **Explain** is on the reports your role can open, and **Why?** needs a role that can see reports.
 
 ## Related
 

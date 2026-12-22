@@ -17,6 +17,8 @@ import { DIM_FIELDS, pickDims } from "@/lib/dims";
 import { pickSource, sourceFilterLabel } from "@/lib/journalSources";
 import { SourceSelect } from "@/components/SourceSelect";
 import { ExportLink, ReportsNav } from "./ReportsNav";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainProfitAndLoss } from "@/lib/assist/narrative/profitAndLoss";
 
 export const metadata = { title: "Profit and loss" };
 
@@ -69,6 +71,15 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     return `${tenths < 0n ? "−" : ""}${abs / 10n}.${abs % 10n}%`;
   };
 
+  // Explain (the assistant): the figures above in words, with the first period compared; an account's figure opens its
+  // lines for the period shown, and on the accrual basis Why? asks what is behind its change.
+  const explanation = by === "total" ? explainProfitAndLoss({
+    current: results[0], previous: results[1] ?? null, previousLabel: compared[0]?.label ?? null,
+    href: cash ? undefined : (code) => ledgerHref({ code, from: period.picked.from, to: period.picked.to, dims, leaveOut: ["closing"], source, back: link({}) }),
+    why: !cash,
+  }) : null;
+  const why = !cash ? { from: period.from, to: period.to, ...(compared[0] ? { compare_from: compared[0].from, compare_to: compared[0].to } : {}), ...dims, ...only } : undefined;
+
   return (
     <>
       <PageTitle title="Profit and loss"
@@ -98,6 +109,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             href={(code, column) => ledgerHref({ ...columnDrill({ by: columns.by, keys: columns.columns.map((c) => c.key), starts: split?.starts?.split(",") ?? [], from: period.from, to: period.to, dims }, column), code, leaveOut: ["closing"], source, back: link({}) })} />
             : <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">More than 60 columns: choose a shorter period or longer columns.</p>)}
           {by === "total" && <>
+            {explanation && <ExplainReport explanation={explanation} why={why} />}
             {cash && <p className="mb-3 text-center text-[12px] text-muted">Income and expenses when the money moved: invoices and bills as they are paid, cash sales and expenses on their day.</p>}
             <CompareTable lines={lines} headers={headers} diff={diff}
               // Accrual: an amount is its account's lines of the period, year-end closing left out as the statement leaves

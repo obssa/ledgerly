@@ -2,6 +2,8 @@ import { Dt } from "@/components/Dt";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import { Card, PageTitle, Pill, Segmented } from "@/components/ui";
 import { getCashForecast, getDateFormatter } from "@/lib/data";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainCashForecast } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
 import { ExportLink, ReportsNav } from "../ReportsNav";
 
@@ -37,6 +39,7 @@ export default async function CashForecastPage({ searchParams }: PageProps<"/rep
         {!f ? <p className="text-[14px] text-muted">Not available in the demo or for your role.</p> : (
           <Card className="min-w-0 flex-[4_1_560px]" label="Cash forecast">
             <ReportHeader title="Cash forecast" period={`The next ${span} weeks, from ${fmtDate(f.as_of)}`} />
+            <ExplainReport explanation={explainCashForecast({ forecast: f })} />
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="text-[13px] text-muted">From <Dt v={f.as_of} /> · cash held now <span className="num font-semibold">{formatAmount(f.opening)}</span></div>
               {f.goes_below_zero && f.lowest

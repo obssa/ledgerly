@@ -881,6 +881,24 @@
       "can I still save with a warning",
       "is a money account journal",
       "check before posting"
+    ],
+    "explain-a-report": [
+      "explain this report",
+      "explain the profit and loss",
+      "what does this report mean",
+      "why did profit go down",
+      "why did my profit drop this month",
+      "why did fuel costs go up",
+      "which suppliers made the costs rise",
+      "explain the balance sheet in plain words",
+      "summarise the report",
+      "what does the ageing say",
+      "who owes the most",
+      "is the budget on track",
+      "explain my cash forecast",
+      "what do the ratios mean",
+      "why did this account change",
+      "put the report in words"
     ]
   }
 }

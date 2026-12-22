@@ -10,6 +10,8 @@ import { asOfLabel, resolveRange } from "@/lib/periods";
 import { COMPARE_FIELDS, compareQuery, pickAsOfComparisons } from "@/lib/compare";
 import { formatDate } from "@/lib/dates";
 import { getCompanySettings, getTrialBalance, getReportAsOf, getReportDimensions } from "@/lib/data";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainTrialBalance } from "@/lib/assist/narrative/statements";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
 import { trialForeign } from "@/lib/moneyPair";
@@ -102,6 +104,7 @@ export default async function TrialBalancePage({ searchParams }: PageProps<"/rep
           <div className="px-3 pt-3"><ReportHeader title="Trial balance" period={asOfLabel(asOf, at.ctx)}
             filters={[show === "active" ? "Accounts with activity" : show === "non_zero" ? "Accounts with a balance" : null,
               compared ? `Compared with ${cmp.dates.map((d) => d.label).join(", ")}` : null, ...dimLabels]} /><FilteredNote dims={dims} /></div>
+          {rows && <div className="px-3"><ExplainReport explanation={explainTrialBalance({ rows, asOf })} /></div>}
           {parents.length > 0 && <FoldAll className="px-3 pb-2" />}
           <div className="overflow-x-auto">
             <table className="tbl">

@@ -9,6 +9,8 @@ import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { rangeLabel } from "@/lib/periods";
 import { Card, PageTitle } from "@/components/ui";
 import { getDocumentAnalysis, getReportPeriod, getReportDimensions } from "@/lib/data";
+import { ExplainReport } from "@/components/assist/ExplainReport";
+import { explainAnalysis } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
 import { perUnit } from "@/lib/decimal";
 import { ExportLink, ReportsNav } from "./ReportsNav";
@@ -65,7 +67,8 @@ export async function DocumentAnalysisView({ side, q }: { side: "sales" | "purch
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label={side === "sales" ? "Sales" : "Purchases"}>
             <div className="px-3 pt-3"><ReportHeader title={`${side === "sales" ? "Sales" : "Purchases"} by ${label.toLowerCase()}`} period={rangeLabel(period.picked, period.ctx)}
-              filters={[`Before tax, ${side === "sales" ? "credit notes" : "supplier credits"} taken off`, comparedWith, ...dimLabels]} /></div>
+              filters={[`Before tax, ${side === "sales" ? "credit notes" : "supplier credits"} taken off`, comparedWith, ...dimLabels]} />
+              <ExplainReport explanation={explainAnalysis({ analysis: r })} /></div>
             {lines ? <CompareTable first={label} lines={lines} headers={headers} diff={diff} /> : (<div className="overflow-x-auto">
               <table className="tbl">
                 <thead><tr><th scope="col">{label}</th>{group === "item" && <><th scope="col" className="!text-right">Quantity</th><th scope="col" className="!text-right">Average price</th></>}<th scope="col" className="!text-right">Documents</th>
