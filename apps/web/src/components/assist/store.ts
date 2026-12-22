@@ -31,9 +31,11 @@ export interface AssistState {
   scope: string | null;
   /** The deployment lets the panel offer the AI built into the browser (it is used only once the person says yes). */
   onDevice: boolean;
+  /** 166: a how-to question the guide has no good answer for is kept 90 days, so the answer can be added. */
+  questions: boolean;
 }
 
-const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }], may: [], day: null, scope: null, onDevice: false };
+const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }], may: [], day: null, scope: null, onDevice: false, questions: false };
 let state: AssistState = CLOSED;
 const listeners = new Set<() => void>();
 
@@ -54,7 +56,7 @@ export function useAssist(): AssistState {
 }
 
 export function offerAssist(offered: boolean): void {
-  if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may, day: state.day, scope: state.scope, onDevice: state.onDevice });
+  if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may, day: state.day, scope: state.scope, onDevice: state.onDevice, questions: state.questions });
 }
 
 /** The company's day and the draft scope, as the server gave them with the page. */
@@ -67,6 +69,11 @@ export function placeAssist(day: Day, scope: string | null): void {
 /** Whether the deployment lets the panel offer the AI built into the browser, as the server gave it with the page. */
 export function permitOnDevice(onDevice: boolean): void {
   if (state.onDevice !== onDevice) set({ ...state, onDevice });
+}
+
+/** Whether the company keeps the questions the assistant could not answer, as the server gave it with the page. */
+export function keepQuestions(questions: boolean): void {
+  if (state.questions !== questions) set({ ...state, questions });
 }
 
 /** What the person's role lets them do, as the server gave it with the page. */

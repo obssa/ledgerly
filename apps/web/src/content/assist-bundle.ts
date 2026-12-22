@@ -9427,6 +9427,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "turn off the ai in the assistant",
    "why does the assistant ask to download a model",
    "can the assistant understand loose wording"
+  ],
+  "questions-the-guide-could-not-answer": [
+   "are my questions kept",
+   "does the assistant save what i type",
+   "who reads my questions to the assistant",
+   "stop keeping assistant questions",
+   "the assistant could not answer my question",
+   "how long are questions kept",
+   "delete my assistant questions"
   ]
  }
 };

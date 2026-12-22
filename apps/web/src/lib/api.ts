@@ -78,7 +78,9 @@ export interface CompanySettings {
     /** The steps of Getting started this company marked as not needed ("opening", "team"). */
     skipped?: string[];
     /** Checks before saving that the company switched off. */
-    checks_off?: string[] };
+    checks_off?: string[];
+    /** 166: questions the assistant could not answer are kept 90 days for the guide (on unless switched off). */
+    questions?: boolean };
   /** 160: the roles that see an account's balance when choosing it (owners and admins always do). */
   balance_roles?: string[];
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
@@ -106,7 +108,9 @@ export interface CompanySettings {
     /** What the person's role lets them do (permission names): the assistant offers a guided tour only for those. */
     assistant_may?: string[];
     /** The panel may offer the AI built into the person's browser (the deployment's switch; used once they say yes). */
-    assistant_on_device?: boolean };
+    assistant_on_device?: boolean;
+    /** 166: a question the assistant could not answer is kept 90 days for the guide (the panel says so). */
+    assistant_questions?: boolean };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean; assistant?: boolean; assistant_checks?: Record<string, string>;
     expense_accounts?: ListedAccount[]; expense_accounts_above?: ListedAccount[] };
 }
@@ -2753,6 +2757,8 @@ export const ledgerly = {
     api<{ data: { id: string } }>("assist/events", { ...ctx, method: "POST", body: { kind: "prepared", subject_type, subject_id } }),
   /** The assistant: this person switched on the AI built into their browser (counted once; nothing else is sent). */
   assistOnDeviceOn: (ctx: RequestOptions) => api<{ data: { id: string } }>("assist/on-device", { ...ctx, method: "POST" }),
+  // 166: a how-to question the guide had no good answer for, with the page it was asked on.
+  assistQuestion: (body: { question: string; page: string | null }, ctx: RequestOptions) => api<{ kept: boolean }>("assist/questions", { ...ctx, method: "POST", body }),
   customers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
     api<{ data: Customer[]; can: { create: boolean; edit: boolean } }>("customers", { ...ctx, query: q }),
   customer: (id: string, ctx: RequestOptions) => api<Customer>(`customers/${encodeURIComponent(id)}`, ctx),

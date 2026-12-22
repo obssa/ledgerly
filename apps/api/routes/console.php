@@ -19,6 +19,7 @@ Schedule::command('ledgerly:subscriptions-tick')->dailyAt('01:00');
 Schedule::command('ledgerly:send-tax-reminders')->dailyAt('05:00');
 Schedule::command('ledgerly:expire-quotes')->dailyAt('00:30');
 Schedule::command('ledgerly:import-rates')->hourlyAt(20)->withoutOverlapping();
+Schedule::command('ledgerly:forget-assist-questions')->dailyAt('02:30');
 
 /*
 | Posts recurring journals that have come due (App\Domain\Ledger\RecurringJournals), each in its own company's
@@ -702,3 +703,14 @@ Artisan::command('ledgerly:test-company {company : the company id}
 
     return 0;
 })->purpose('Make a company a test company with the given owners, out of the shared demo (owner role)');
+
+/*
+| Removes the questions the assistant could not answer once they are 90 days old (166, assist_questions_forget()).
+| Staff never see an older one even before this runs; this is so none is kept longer.
+*/
+Artisan::command('ledgerly:forget-assist-questions', function () {
+    $n = (int) DB::selectOne('SELECT assist_questions_forget() AS n')->n;
+    $this->info("Removed {$n} questions older than 90 days.");
+
+    return 0;
+})->purpose('Remove the questions the assistant could not answer after 90 days');

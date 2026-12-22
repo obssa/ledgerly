@@ -47,6 +47,7 @@ final class PermissionMatrixTest extends TestCase
         // 165: prepared with the assistant, for every role; the record's own view permission is asked for next.
         'POST api/v1/assist/events' => 'assistant.use',
         'POST api/v1/assist/on-device' => 'assistant.use',
+        'POST api/v1/assist/questions' => 'assistant.use',
         // The assistant's lookup of a document by number, for every role; each kind's own view permission is asked for next.
         'GET api/v1/assist/documents' => 'assistant.use',
         // Suggestions for a form, and the answer to one, for every role; the form's own create permission is asked for next.

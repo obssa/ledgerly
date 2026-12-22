@@ -142,7 +142,7 @@ final class CompanySettingsController extends Controller
             'tax_reminders' => ['sometimes', 'boolean'],
             'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
             // The assistant (Help on every page) for everyone in the company: on unless switched off.
-            'assistant' => ['sometimes', 'array:enabled,getting_started,skipped,checks_off'],
+            'assistant' => ['sometimes', 'array:enabled,getting_started,skipped,checks_off,questions'],
             'assistant.enabled' => ['boolean'],
             // Getting started on the Overview: shown or hidden, and the steps this company has nothing to do for.
             'assistant.getting_started' => ['boolean'],
@@ -150,6 +150,8 @@ final class CompanySettingsController extends Controller
             'assistant.skipped.*' => ['string', 'distinct', 'in:'.implode(',', \App\Domain\Assist\AssistantSetting::SKIPPABLE)],
             // Checks before saving switched off for everyone in the company.
             'assistant.checks_off' => ['array', 'max:'.count(\App\Domain\Assist\Checks\Checks::LABELS)],
+            // 166: questions it could not answer kept 90 days for the guide; switched off, the company's are removed.
+            'assistant.questions' => ['boolean'],
             'assistant.checks_off.*' => ['string', 'distinct', 'in:'.implode(',', array_keys(\App\Domain\Assist\Checks\Checks::LABELS))],
             // 153: sales orders delivered in parts on delivery notes that take the goods out of stock (071); off by default.
             'delivery_notes' => ['sometimes', 'boolean'],
@@ -258,6 +260,7 @@ final class CompanySettingsController extends Controller
             $company->settings = [...($company->settings ?? []), 'issue_reports' => (bool) $data['issue_reports']];
             unset($data['issue_reports']);
         }
+        $keptQuestions = \App\Domain\Assist\AssistantSetting::settingsOf($company)['questions'];
         if (array_key_exists('assistant', $data)) {
             $company->settings = [...($company->settings ?? []), 'assistant' => \App\Domain\Assist\AssistantSetting::merge($company, (array) $data['assistant'])];
             unset($data['assistant']);
@@ -292,6 +295,9 @@ final class CompanySettingsController extends Controller
         }
 
         $company->save();
+        if ($keptQuestions && ! \App\Domain\Assist\AssistantSetting::settingsOf($company)['questions']) {
+            DB::select('SELECT assist_questions_forget_company()');   // 166: no longer kept, so none are left
+        }
         if ($foundationChanged !== []) {
             $this->reopenFirstFiscalYear($company);
         }
@@ -399,6 +405,8 @@ final class CompanySettingsController extends Controller
                 'assistant_may' => \App\Domain\Assist\AssistantSetting::may($membership, $company),
                 // The panel may offer the AI built into the browser (config assistant.on_device), once the person says yes.
                 'assistant_on_device' => \App\Domain\Assist\AssistantSetting::onDevice($membership, $company),
+                // 166: a question it could not answer is kept for the guide (the panel says so).
+                'assistant_questions' => \App\Domain\Assist\AssistantSetting::keepsQuestions($membership, $company),
             ],
             'options' => [
                 'tax_id_label' => $pack->taxIdLabel,

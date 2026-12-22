@@ -29,6 +29,7 @@ use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\StaffAccountController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffIssueController;
+use App\Http\Controllers\StaffAssistQuestionController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\AssistEventController;
 use App\Http\Controllers\AssistLookupController;
@@ -37,6 +38,7 @@ use App\Http\Controllers\AssistExplainController;
 use App\Http\Controllers\AssistCollectionsController;
 use App\Http\Controllers\AssistInsightController;
 use App\Http\Controllers\AssistPreviewController;
+use App\Http\Controllers\AssistQuestionController;
 use App\Http\Controllers\AssistSuggestionController;
 use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\QuoteLinkController;
@@ -148,6 +150,8 @@ Route::prefix('v1')->group(function () {
             Route::get('issues/{report}', [StaffIssueController::class, 'show']);
             Route::get('issues/{report}/files/{file}', [StaffIssueController::class, 'file']);
             Route::post('issues/{report}', [StaffIssueController::class, 'update']);
+            // 166: questions the assistant could not answer, counted together, without the company or the person.
+            Route::get('assist-questions', [StaffAssistQuestionController::class, 'index']);
             // A lost authenticator, reset after checking who the person is (145, S8d): at most ten requests a minute.
             Route::post('accounts/find', [StaffAccountController::class, 'find'])->middleware('throttle:auth');
             Route::post('accounts/reset-authenticator', [StaffAccountController::class, 'resetAuthenticator'])->middleware('throttle:auth');
@@ -236,6 +240,8 @@ Route::prefix('v1')->group(function () {
             // 165: a record saved from a form the assistant filled in is logged as prepared with it, once.
             Route::post('assist/events', [AssistEventController::class, 'store']);
             Route::post('assist/on-device', [AssistEventController::class, 'onDevice']);
+            // 166: a how-to question the guide had no good answer for, kept 90 days so the answer can be added.
+            Route::post('assist/questions', [AssistQuestionController::class, 'store']);
             // The assistant's lookup of a document by its number: read-only, the kinds the role may open.
             Route::get('assist/documents', [AssistLookupController::class, 'documents']);
             // Suggestions for a form from the company's own books, asked for when its customer or supplier is chosen;
