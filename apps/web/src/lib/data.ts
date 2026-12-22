@@ -2322,9 +2322,9 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean; deliveryNotes?: boolean; canSeeBalances?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean; deliveryNotes?: boolean; canSeeBalances?: boolean; assistant?: boolean }> {
   await connection();
-  if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered };
+  if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered, assistant: true };
   try {
     // As part of the frame: this runs on every page, the security page included, so it must never send there.
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
@@ -2332,6 +2332,7 @@ export async function getCompanyDay(): Promise<{ today: string; calendar: Compan
       canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills, canAdjustStock: settings.can?.adjust_stock,
       canSeeBalances: settings.can?.see_balances === true,   // 160: who sees an account's balance when choosing it
       deliveryNotes: settings.delivery_notes === true,   // 153: Sales › Delivery notes in the menu
+      assistant: settings.can?.assistant === true,   // Help in the top bar: on for the deployment and the company, and the role has it
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
   } catch (error) {

@@ -1,4 +1,6 @@
 [
   { "name": "help-command-palette", "path": "/", "steps": [{ "press": "Control+K" }, { "fill": ["dialog[aria-label=\"Search Evenbooks\"] input", "vat"] }] },
-  { "name": "help-new-menu", "path": "/", "steps": [{ "press": "n" }] }
+  { "name": "help-new-menu", "path": "/", "steps": [{ "press": "n" }] },
+  { "name": "help-assistant-page", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "waitFor": "#assist-panel h3" }] },
+  { "name": "help-assistant-answer", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "fill": ["#assist-ask", "how do I record a payment from a customer"] }, { "press": "Enter" }, { "waitFor": "#assist-panel .assist-prose" }] }
 ]

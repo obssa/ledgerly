@@ -4,7 +4,7 @@ import { Sidebar } from "@/components/app-shell/Sidebar";
 import { Topbar } from "@/components/app-shell/Topbar";
 import PageLoading from "@/components/PageLoading";
 import { DatePrefsBoundary } from "@/components/DatePrefsBoundary";
-import { CompanyBadge, MenuSettings, PrintedCompany, SwitchedCompany, UserMenu } from "@/components/app-shell/ShellParts";
+import { AssistButton, Assistant, CompanyBadge, MenuSettings, PrintedCompany, SwitchedCompany, UserMenu } from "@/components/app-shell/ShellParts";
 import { isDemoMode } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import { getDateFormatter, getIssueStatus, getSubscription } from "@/lib/data";
@@ -92,6 +92,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
                   <UserMenu />
                 </Suspense>
               }
+              help={
+                // The button's own size, so the bar does not move when it arrives.
+                <Suspense fallback={<div className="h-10 w-[38px] rounded-full bg-line-soft sm:w-[78px]" />}>
+                  <AssistButton />
+                </Suspense>
+              }
             />
           </div>
         </div>
@@ -115,6 +121,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Suspense fallback={null}><SessionEnd /></Suspense>
           <Suspense fallback={null}><IssueReporter /></Suspense>
           <Suspense fallback={null}><MenuSettings /></Suspense>
+          <Suspense fallback={null}><Assistant /></Suspense>
         </main>
       </div>
     </div>

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SEARCH_INDEX, SECTIONS, searchEntries, type SearchEntry } from "@/lib/navigation";
+import { looksLikeQuestion } from "@/lib/assist/question";
+import { openAssist, useAssist } from "@/components/assist/store";
 import { Icon } from "./Icon";
 import { useNavSettings } from "./NavSettings";
 
@@ -16,11 +18,12 @@ const FINDERS: { label: string; href: (q: string) => string }[] = [
 
 const SUGGESTED = ["/invoices/new", "/bills/new", "/payments/new", "/banking", "/reports", "/reports/trial-balance"];
 
-type Row = { key: string; href: string; label: string; context: string; kind: SearchEntry["kind"] | "find" };
+type Row = { key: string; href: string; label: string; context: string; kind: SearchEntry["kind"] | "find" | "answer" };
 
 /**
  * Ctrl+K (or ⌘K) from anywhere: jump to any page, start any form, or open a list filtered by a name. Keyboard first:
- * arrows to move, Enter to open, Esc to close.
+ * arrows to move, Enter to open, Esc to close. A question ("how do I record a payment") also gets up to two
+ * "Answer" rows from the user guide, which open in the assistant's panel (where the company has the assistant).
  */
 export function CommandPalette() {
   const router = useRouter();
@@ -29,6 +32,33 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const nav = useNavSettings();   // 153: pages whose setting is off are not offered
+  const { offered } = useAssist();
+  // The guide's answers to a question, found a moment after typing stops. What the assistant knows is fetched (from
+  // our own site) the first time a question is typed here, not with the page.
+  const [answered, setAnswered] = useState<{ question: string; rows: Row[] }>({ question: "", rows: [] });
+  useEffect(() => {
+    const question = query.trim();
+    if (!offered || !looksLikeQuestion(question)) return;
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      import("@/lib/assist/knowledge").then(({ answers }) => {
+        if (stale) return;
+        const hits = answers(question, { limit: 2, typing: true }).filter((h) => h.sure);
+        setAnswered({
+          question,
+          rows: hits.map((h) => ({
+            key: `answer:${h.section.id}`, href: h.section.id, kind: "answer" as const,
+            label: `Answer: ${h.section.depth === 1 ? h.section.title : h.section.heading}`,
+            context: h.section.depth === 1 ? h.section.chapter : h.section.title,
+          })),
+        });
+      }, () => { /* offline, or a new release went out: the pages and finders below still work */ });
+    }, 180);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [query, offered]);
 
   const rows: Row[] = useMemo(() => {
     const q = query.trim();
@@ -38,8 +68,8 @@ export function CommandPalette() {
     }
     const found = searchEntries(q, 10, nav).map((e) => ({ key: `${e.kind}:${e.href}`, href: e.href, label: e.label, context: e.context, kind: e.kind }));
     const finders = FINDERS.map((f) => ({ key: f.label, href: f.href(q), label: `${f.label} matching “${q}”`, context: "Search", kind: "find" as const }));
-    return [...found, ...finders];
-  }, [query, nav]);
+    return [...found, ...(answered.question === q ? answered.rows : []), ...finders];
+  }, [query, nav, answered]);
 
   const open = () => {
     setQuery("");
@@ -51,7 +81,8 @@ export function CommandPalette() {
   const go = (row: Row | undefined) => {
     if (!row) return;
     close();
-    router.push(row.href);
+    if (row.kind === "answer") openAssist({ kind: "section", id: row.href });
+    else router.push(row.href);
   };
 
   useEffect(() => {
@@ -87,7 +118,7 @@ export function CommandPalette() {
           <Icon name="search" className="size-[18px] text-muted" />
           <input ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onInputKey}
             role="combobox" aria-expanded="true" aria-controls="palette-results" aria-activedescendant={rows[active] ? `palette-${active}` : undefined}
-            placeholder="Pages, forms, a customer's name…" className="h-14 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-muted focus-visible:outline-none" />
+            placeholder={offered ? "Pages, forms, a customer's name, or a question…" : "Pages, forms, a customer's name…"} className="h-14 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-muted focus-visible:outline-none" />
           <kbd className="rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[11px] font-semibold text-muted">Esc</kbd>
         </div>
         <ul id="palette-results" role="listbox" aria-label="Results" className="max-h-[52vh] overflow-y-auto p-2">
@@ -97,7 +128,7 @@ export function CommandPalette() {
               onMouseMove={() => setActive(i)} onClick={() => go(row)}
               className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${i === active ? "bg-brand-tint" : ""}`}>
               <span className={`grid size-8 place-items-center rounded-lg ${row.kind === "create" ? "bg-brand text-white" : "bg-canvas text-muted"}`}>
-                <Icon name={row.kind === "create" ? "plus" : row.kind === "find" ? "search" : iconFor(row.context)} className="size-4" />
+                <Icon name={row.kind === "create" ? "plus" : row.kind === "find" ? "search" : row.kind === "answer" ? "help" : iconFor(row.context)} className="size-4" />
               </span>
               <span className="flex-1 font-semibold">{row.label}</span>
               <span className="text-xs text-muted">{row.context}</span>

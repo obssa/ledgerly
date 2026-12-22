@@ -6,10 +6,11 @@ import { NewMenu, SectionTabs } from "./SectionNav";
 import { InstallButton } from "@/components/InstallApp";
 
 /**
- * The bar over every page: the company being worked in, the search that opens anything (Ctrl+K), Install app (components/InstallApp), the "+ New" menu and who is signed in; under it,
+ * The bar over every page: the company being worked in, the search that opens anything (Ctrl+K), Install app (components/InstallApp), Help (the assistant, components/assist),
+ * the "+ New" menu and who is signed in; under it,
  * the tabs of the section being worked in. Where you are is the one breadcrumb under the tabs (PageTitle, PageCrumbs).
  */
-export function Topbar({ user, company }: { user: ReactNode; company?: ReactNode }) {
+export function Topbar({ user, company, help }: { user: ReactNode; company?: ReactNode; help?: ReactNode }) {
   return (
     <div className="print:hidden">
       <header className="flex flex-wrap items-center gap-3">
@@ -21,6 +22,7 @@ export function Topbar({ user, company }: { user: ReactNode; company?: ReactNode
         </div>
         <div className="ml-auto flex items-center gap-2 md:ml-0">
           <InstallButton />
+          {help}
           <NewMenu />
           {user}
         </div>

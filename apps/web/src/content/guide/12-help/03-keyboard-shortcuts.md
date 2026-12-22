@@ -13,6 +13,7 @@ anywhere, and <kbd>N</kbd> to create something new. On a Mac, use <kbd>⌘</kbd>
 | --- | --- | --- |
 | <kbd>Ctrl</kbd> <kbd>K</kbd> | Open the search (press again to close it) | Anywhere in the app |
 | <kbd>N</kbd> | Open the **New** menu | Anywhere, when you are not typing in a field |
+| <kbd>?</kbd> | Open or close **Help**, the [assistant](guide:help/the-assistant) | Anywhere, when you are not typing in a field |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move through results or menu items | In the search, the New menu and menus |
 | <kbd>Enter</kbd> | Open what is highlighted | In the search and menus |
 | <kbd>Esc</kbd> | Close the search, a menu, a list or a date picker | Anywhere one is open |
@@ -37,6 +38,9 @@ journal …**.
 > [!TIP]
 > The search knows other words for things. "Debtors" finds the AR ageing, "p&l" finds the profit and loss and
 > "petty cash" finds **Bank and cash**.
+
+Type a question, such as "how do I pay a supplier", and the search also shows up to two rows that begin with
+**Answer:**. Choose one to read it in the [assistant](guide:help/the-assistant#ask-from-the-search-box).
 
 ## Create something: N
 
@@ -99,5 +103,6 @@ Press <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> to jump to the guide's search
 ## Related
 
 - [Find your way around](guide:getting-started/find-your-way-around)
+- [The assistant](guide:help/the-assistant)
 - [Frequently asked questions](guide:help/faq)
 - [Invoices](guide:sales/invoices)

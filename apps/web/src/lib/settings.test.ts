@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN, CLAIMS_SHOWN } from "./settings";
+import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN } from "./settings";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -94,6 +94,14 @@ describe("tax return reminders", () => {
     expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("tax_reminders");
     expect(settingsBody(form([["version", "v1"], [ISSUE_REPORTS_SHOWN, "1"]])).issue_reports).toBe(false);
     expect(settingsBody(form([["version", "v1"], [ISSUE_REPORTS_SHOWN, "1"], ["issue_reports", "on"]])).issue_reports).toBe(true);
+  });
+});
+
+describe("the assistant", () => {
+  it("sends the switch only when the company form showed it, unticked as off", () => {
+    expect(settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"]])).assistant).toEqual({ enabled: false });
+    expect(settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"], ["assistant", "on"]])).assistant).toEqual({ enabled: true });
+    expect(settingsBody(form([["version", "v1"]]))).not.toHaveProperty("assistant");
   });
 });
 

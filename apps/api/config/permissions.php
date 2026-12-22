@@ -2,7 +2,7 @@
 
 /*
 | Role => permissions. "module.*" grants every action in a module; "*" grants everything.
-| The 'custom' role starts empty and gets grants stored on the membership, chosen from 'grantable' below.
+| The 'custom' role starts with the assistant only and gets grants stored on the membership, chosen from 'grantable' below.
 |
 | transactions.edit  edit a posted document while its period is open (history is always kept)
 | periods.reopen     edit or void inside a closed period or fiscal year; owner and admin only (via '*')
@@ -61,19 +61,22 @@
 | tax.file           file a tax return and settle it (accountant via 'tax.*')
 | journals.review    mark an entry of the review queue of unusual entries reviewed, with a note (accountant via
 |                    'journals.*', approver)
+| assistant.use      the assistant (Help on every page, and what it grows into): every role, the custom role included.
+|                    It opens nothing by itself: each of its routes asks for this first, then for the permission of
+|                    whatever it reads, so a person is shown only what their role already shows them
 */
 
 return [
     'roles' => [
         'owner' => ['*'],
         'admin' => ['*'],
-        'accountant' => ['company.view', 'periods.close', 'payments.*', 'accounting.*', 'journals.*', 'transactions.edit', 'invoices.*', 'bills.*', 'expenses.*', 'inventory.*', 'banking.*', 'reports.*', 'tax.*', 'contacts.*', 'projects.*', 'assets.*', 'audit.view'],
-        'bookkeeper' => ['company.view', 'payments.view', 'payments.receive', 'accounting.view', 'invoices.view', 'invoices.create', 'transactions.edit', 'bills.view', 'bills.create', 'expenses.view', 'expenses.create', 'expenses.claim', 'bills.request', 'inventory.view', 'inventory.items', 'inventory.transfer', 'inventory.receive', 'inventory.deliver', 'banking.*', 'contacts.*', 'reports.view', 'projects.view', 'projects.time', 'assets.view'],
-        'sales' => ['company.view', 'payments.view', 'invoices.view', 'invoices.create', 'contacts.view', 'contacts.create', 'payments.receive', 'inventory.view', 'inventory.deliver', 'projects.time', 'expenses.claim', 'bills.request'],
-        'purchasing' => ['company.view', 'bills.view', 'bills.create', 'contacts.view', 'contacts.create', 'inventory.view', 'inventory.items', 'inventory.transfer', 'inventory.receive', 'projects.time', 'expenses.claim', 'bills.request'],
-        'approver' => ['company.view', 'payments.view', 'invoices.view', 'invoices.approve', 'bills.view', 'bills.approve', 'expenses.view', 'inventory.view', 'payments.approve', 'accounting.view', 'journals.approve', 'journals.review', 'projects.view', 'projects.time', 'assets.view', 'expenses.claim', 'bills.request'],
-        'viewer' => ['company.view', 'payments.view', 'accounting.view', 'invoices.view', 'bills.view', 'expenses.view', 'inventory.view', 'banking.view', 'reports.view', 'tax.view', 'projects.view', 'assets.view'],
-        'custom' => [],
+        'accountant' => ['company.view', 'assistant.use', 'periods.close', 'payments.*', 'accounting.*', 'journals.*', 'transactions.edit', 'invoices.*', 'bills.*', 'expenses.*', 'inventory.*', 'banking.*', 'reports.*', 'tax.*', 'contacts.*', 'projects.*', 'assets.*', 'audit.view'],
+        'bookkeeper' => ['company.view', 'assistant.use', 'payments.view', 'payments.receive', 'accounting.view', 'invoices.view', 'invoices.create', 'transactions.edit', 'bills.view', 'bills.create', 'expenses.view', 'expenses.create', 'expenses.claim', 'bills.request', 'inventory.view', 'inventory.items', 'inventory.transfer', 'inventory.receive', 'inventory.deliver', 'banking.*', 'contacts.*', 'reports.view', 'projects.view', 'projects.time', 'assets.view'],
+        'sales' => ['company.view', 'assistant.use', 'payments.view', 'invoices.view', 'invoices.create', 'contacts.view', 'contacts.create', 'payments.receive', 'inventory.view', 'inventory.deliver', 'projects.time', 'expenses.claim', 'bills.request'],
+        'purchasing' => ['company.view', 'assistant.use', 'bills.view', 'bills.create', 'contacts.view', 'contacts.create', 'inventory.view', 'inventory.items', 'inventory.transfer', 'inventory.receive', 'projects.time', 'expenses.claim', 'bills.request'],
+        'approver' => ['company.view', 'assistant.use', 'payments.view', 'invoices.view', 'invoices.approve', 'bills.view', 'bills.approve', 'expenses.view', 'inventory.view', 'payments.approve', 'accounting.view', 'journals.approve', 'journals.review', 'projects.view', 'projects.time', 'assets.view', 'expenses.claim', 'bills.request'],
+        'viewer' => ['company.view', 'assistant.use', 'payments.view', 'accounting.view', 'invoices.view', 'bills.view', 'expenses.view', 'inventory.view', 'banking.view', 'reports.view', 'tax.view', 'projects.view', 'assets.view'],
+        'custom' => ['assistant.use'],
     ],
 
     /*

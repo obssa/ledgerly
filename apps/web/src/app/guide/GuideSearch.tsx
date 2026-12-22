@@ -31,6 +31,26 @@ export function searchGuide(index: GuideSearchEntry[], query: string): Hit[] {
   return hits.sort((a, b) => b.score - a.score).slice(0, 8);
 }
 
+type Knowledge = typeof import("@/lib/assist/knowledge");
+
+/**
+ * The same search the assistant answers with (src/lib/assist): the words of a question are found in the sections of
+ * the guide, other words for the same thing and a mistyped word included. A page whose title holds every word
+ * typed still comes first.
+ */
+export function searchSections(knowledge: Knowledge, index: GuideSearchEntry[], query: string): Hit[] {
+  if (query.trim().length < 2) return [];
+  const pages = searchGuide(index, query).filter((h) => !h.href.includes("#"));
+  const pieces = knowledge.answers(query, { limit: 8, typing: true }).map(({ section: s, score, lead }): Hit => ({
+    href: knowledge.guideHref(s),
+    title: s.depth === 1 ? s.title : `${s.title} › ${s.heading}`,
+    context: lead ? `${s.chapter} · ${lead}` : s.chapter,
+    score,
+  }));
+  const seen = new Set<string>();
+  return [...pages, ...pieces].filter((h) => !seen.has(h.href) && seen.add(h.href)).slice(0, 8);
+}
+
 /** The chapters list opens scrolled to the page being read, wherever it is in the list. */
 export function KeepCurrentInView() {
   useEffect(() => {
@@ -41,14 +61,21 @@ export function KeepCurrentInView() {
   return null;
 }
 
-/** The search box in the guide's bar: type to find a page or a section; / or Ctrl K puts the cursor in it. */
+/**
+ * The search box in the guide's bar: type to find a page or a section; / or Ctrl K puts the cursor in it. The fuller
+ * search (searchSections) is fetched the first time the box is used; until it is there, titles and headings are matched.
+ */
 export function GuideSearch({ index }: { index: GuideSearchEntry[] }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const hits = useMemo(() => searchGuide(index, query), [index, query]);
+  const [knowledge, setKnowledge] = useState<Knowledge | null>(null);
+  const load = () => {
+    if (!knowledge) import("@/lib/assist/knowledge").then(setKnowledge, () => { /* offline: titles and headings still match */ });
+  };
+  const hits = useMemo(() => (knowledge ? searchSections(knowledge, index, query) : searchGuide(index, query)), [knowledge, index, query]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -83,7 +110,7 @@ export function GuideSearch({ index }: { index: GuideSearchEntry[] }) {
         placeholder="Search the guide…"
         value={query}
         onChange={(e) => { setQuery(e.target.value); setAt(0); setOpen(true); }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => { setOpen(true); load(); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setAt((i) => Math.min(i + 1, hits.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(i - 1, 0)); }
