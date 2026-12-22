@@ -41,8 +41,9 @@ final class InvoiceReminders
      * the same transaction as the email is handed over, so a reminder that could not be sent leaves no record.
      *
      * @param 'manual'|'scheduled' $kind
+     * @param ?string $stage the assistant's wording, friendly, firm or final (ReminderWording); null is the usual reminder
      */
-    public function send(Company $company, Document $invoice, string $kind, ?int $step, ?string $userId): void
+    public function send(Company $company, Document $invoice, string $kind, ?int $step, ?string $userId, ?string $stage = null): void
     {
         if ($invoice->type !== 'invoice' || ! in_array($invoice->status, ['posted', 'part_paid'], true) || bccomp((string) $invoice->amount_due, '0', 2) <= 0) {
             throw ValidationException::withMessages(['invoice' => ['Only a posted invoice with something still owed gets a reminder.']]);
@@ -59,14 +60,19 @@ final class InvoiceReminders
             throw ValidationException::withMessages(['invoice' => ['A reminder for this invoice went out in the last 24 hours.']]);
         }
 
-        DB::transaction(function () use ($company, $invoice, $kind, $step, $userId, $email, $customer, $who) {
+        $daysLate = 0;
+        if ($stage !== null && $invoice->due_date !== null) {
+            $gap = (new \DateTimeImmutable(substr((string) $invoice->due_date, 0, 10)))->diff(new \DateTimeImmutable(now($company->timezone ?: 'UTC')->format('Y-m-d')));
+            $daysLate = $gap->invert ? 0 : $gap->days;
+        }
+        DB::transaction(function () use ($company, $invoice, $kind, $step, $userId, $email, $customer, $who, $stage, $daysLate) {
             DB::table('invoice_reminders')->insert([
                 'company_id' => $company->getKey(), 'document_id' => $invoice->getKey(), 'kind' => $kind, 'step' => $step,
                 // The record holds 190 characters (048); a longer list of addresses is kept in full by the audit entry below.
-                'sent_to' => mb_strlen($email) > 190 ? mb_substr($email, 0, 187) . '...' : $email, 'sent_by' => $kind === 'manual' ? $userId : null,
+                'sent_to' => mb_strlen($email) > 190 ? mb_substr($email, 0, 187) . '...' : $email, 'sent_by' => $kind === 'manual' ? $userId : null, 'sent_at' => now(),   // the clock the 24-hour gap above is measured by
             ]);
             $this->audit->record($company->getKey(), 'invoice_reminder_sent', 'invoice', $invoice->getKey(), null,
-                ['kind' => $kind, 'step' => $step, 'sent_to' => $email, 'amount_due' => (string) $invoice->amount_due], userId: $userId);
+                ['kind' => $kind, 'step' => $step, 'sent_to' => $email, 'amount_due' => (string) $invoice->amount_due, ...($stage === null ? [] : ['stage' => $stage])], userId: $userId);
 
             Notification::route('mail', array_fill_keys($who->to, $customer))->notify(new InvoiceReminder(
                 company: (string) ($company->trading_name ?: $company->legal_name),
@@ -76,6 +82,8 @@ final class InvoiceReminders
                 currency: (string) $invoice->currency,
                 amountDue: number_format((float) $invoice->amount_due, 2),
                 dueDate: \App\Support\DateFormat::format($invoice->due_date, $company),
+                stage: $stage ?? 'friendly',
+                daysLate: $daysLate,
             ));
         });
     }

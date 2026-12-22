@@ -79,6 +79,9 @@ The customer receives an email about that invoice and what is still due. The pop
 the time, whether it was **sent by hand** or **automatic**, and the address. An invoice gets at most one reminder in 24
 hours.
 
+To send a reminder that fits how late the invoice is (friendly, firm or final), or to see which customers to chase
+first, use [Who to chase first](guide:reports/receivables-and-payables#who-to-chase-first) on the AR ageing.
+
 ### Send reminders automatically
 
 1. Go to **Settings › Sales**.

@@ -2738,6 +2738,8 @@ export const ledgerly = {
   assistExplain: (q: ExplainQuery, ctx: RequestOptions) => api<{ data: AssistExplained }>("assist/explain", { ...ctx, query: { ...q } }),
   /** The assistant: what needs attention, read from the books, each notice only from what the role may view (read only). */
   assistInsights: (ctx: RequestOptions) => api<{ data: Insight[] }>("assist/insights", ctx),
+  /** Who to chase first (step 10): overdue customers ranked, each with the next step and its words. */
+  assistCollections: (ctx: RequestOptions) => api<Collections>("assist/collections", ctx),
   /** The assistant: a notice put aside for this person for 30 days (nothing in the books changes). */
   dismissInsight: (key: string, ctx: RequestOptions) => api<{ data: { key: string; days: number } }>("assist/insights/dismiss", { ...ctx, method: "POST", body: { key } }),
   /** The assistant: checks before saving (read only; a save is never stopped by them). */
@@ -3178,7 +3180,9 @@ export const ledgerly = {
   emailInvoice: (id: string, send: { note?: string; to?: string }, ctx: RequestOptions) =>
     api<{ sent_to: string }>(`invoices/${encodeURIComponent(id)}/email`,
       { ...ctx, method: "POST", body: { ...(send.note ? { note: send.note } : {}), ...(send.to ? { to: send.to } : {}) } }),
-  remindInvoice: (id: string, ctx: RequestOptions) => api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/remind`, { ...ctx, method: "POST", body: {} }),
+  /** stage: the assistant's wording (friendly, firm or final), accepted only while the assistant is offered. */
+  remindInvoice: (id: string, ctx: RequestOptions, stage?: ReminderStage) =>
+    api<InvoiceDetail>(`invoices/${encodeURIComponent(id)}/remind`, { ...ctx, method: "POST", body: stage ? { stage } : {} }),
   applyCredit: (creditNoteId: string, body: { invoice_id: string; amount: string }, ctx: RequestOptions) =>
     api<unknown>(`credit-notes/${encodeURIComponent(creditNoteId)}/apply`, { ...ctx, method: "POST", body }),
   taxRates: (ctx: RequestOptions) => api<{ data: TaxRate[]; can?: { manage: boolean; reverse_charge?: boolean } }>("tax-rates", ctx),
@@ -3302,3 +3306,17 @@ export type BudgetPrefill = "none" | "actuals" | "budget" | "grow" | "average" |
 
 export type BudgetPaceFigures = { so_far: string; year_end: string; budget: string; over: string };
 export type BudgetPace = { done: number; through: string; income: BudgetPaceFigures; costs: BudgetPaceFigures; net_income: BudgetPaceFigures };
+
+/** Who to chase first (the assistant, step 10). Amounts are decimal strings; overdue and total in the base currency. */
+export type ReminderStage = "friendly" | "firm" | "final";
+export type ChaseNext = "apply" | "wait" | "statement" | "remind" | "whatsapp" | "call" | "details";
+export type ChaseRow = {
+  contact_id: string; name: string; overdue: string; invoices: number; days_late: number;
+  oldest: { id: string; number: string; due_date: string; currency: string; amount_due: string };
+  usual_days_late: number | null; later_than_usual: boolean; last_reminder: string | null; last_statement: string | null; wait_until: string | null;
+  credit: string | null; has_email: boolean; has_phone: boolean; stage: ReminderStage; next: ChaseNext;
+  /** The reminder's words, for a role that sends reminders; null otherwise. */
+  email: { subject: string; lines: string[] } | null;
+  whatsapp_url: string | null;
+};
+export type Collections = { as_of: string; currency: string; customers: number; total: string; data: ChaseRow[]; can: { remind: boolean } };

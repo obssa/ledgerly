@@ -299,7 +299,10 @@ final class InvoiceController extends Controller
     {
         $this->authorizeCompany('invoices.create');
         abort_unless($invoice->type === 'invoice', 404);
-        $reminders->send($this->current->get(), $invoice, 'manual', null, $request->user()->getKey());
+        // The assistant's wording (Who to chase first, step 10): friendly, firm or final, only while it is offered.
+        $stage = $request->validate(['stage' => ['nullable', \Illuminate\Validation\Rule::in(
+            \App\Domain\Assist\AssistantSetting::offered($this->current->membership(), $this->current->get()) ? \App\Domain\Assist\ReminderWording::STAGES : [])]])['stage'] ?? null;
+        $reminders->send($this->current->get(), $invoice, 'manual', null, $request->user()->getKey(), $stage);
 
         return $this->present($invoice->refresh());
     }

@@ -240,7 +240,8 @@ export async function chargeInterest(_: FormState | undefined, form: FormData): 
 export async function remindInvoice(_: FormState | undefined, form: FormData): Promise<FormState> {
   const ctx = await context();
   try {
-    const invoice = await ledgerly.remindInvoice(text(form, "id") ?? "", ctx);
+    const stage = text(form, "stage");
+    const invoice = await ledgerly.remindInvoice(text(form, "id") ?? "", ctx, stage === "friendly" || stage === "firm" || stage === "final" ? stage : undefined);
     refresh();
     return { notice: `Reminder sent to ${invoice.reminders?.[0]?.sent_to ?? "the customer"}.` };
   } catch (error) {

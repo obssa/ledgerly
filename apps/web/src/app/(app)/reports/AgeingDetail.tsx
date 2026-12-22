@@ -15,7 +15,8 @@ import {
   type AgeColumn, type AgeRow,
 } from "@/lib/ageing";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
-import { getApAgeing, getArAgeing, getReportAsOf, getReportDimensions } from "@/lib/data";
+import { getApAgeing, getArAgeing, getCollections, getReportAsOf, getReportDimensions, getStartSettings } from "@/lib/data";
+import { WhoToChase } from "./WhoToChase";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainAgeing } from "@/lib/assist/narrative/operations";
 import { formatAmount } from "@/lib/format";
@@ -55,6 +56,14 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
   const k = KIND[kind];
   const detail = q.view === "detail";
   const at = await getReportAsOf(q);
+  // Who to chase first (the assistant, step 10): a third view of receivables, while the assistant is offered to a
+  // role that sees invoices. It is asked for only when chosen.
+  const start = kind === "invoice" ? await getStartSettings() : null;
+  const chaseOffered = start !== null && start.assistant && (start.may.includes("invoices.view") || start.may.includes("*"));
+  if (chaseOffered && q.view === "chase") {
+    return <WhoToChase c={await getCollections()} prefs={{ calendar: at.ctx.calendar, dateFormat: at.ctx.dateFormat ?? "DD/MM/YYYY" }}
+      views={{ summary: k.path, detail: `${k.path}?view=detail`, chase: `${k.path}?view=chase` }} />;
+  }
   const periods = pickPeriods(q);
   const asOf = at.asOf;
   const cmp = pickAsOfComparisons(detail ? { c1: "none" } : q, asOf, at.ctx);
@@ -106,6 +115,7 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
           <Segmented label="View" items={[
             { key: "summary", href: href({ view: undefined, cols: undefined, group: undefined, contact_id: undefined, age: undefined, back: undefined }), label: "Summary", active: !detail },
             { key: "detail", href: href({ view: "detail" }), label: "Detail", active: detail },
+            ...(chaseOffered ? [{ key: "chase", href: `${k.path}?view=chase`, label: "Who to chase first", active: false }] : []),
           ]} />
           <AsOfFilter picked={at.picked} keep={keep} fields={["interval", "periods", ...COMPARE_FIELDS, ...DIM_FIELDS]} label="Days late counted at">
             <DimensionFilter choices={choices} dims={dims} />

@@ -925,6 +925,13 @@
       "smart budget draft",
       "ai budget forecast",
       "how does the assistant watch my budget"
+    ],
+    "who-to-chase-first": [
+      "can the assistant help me get paid",
+      "does the assistant chase customers",
+      "assistant collections",
+      "smart reminders for late payers",
+      "does the assistant send reminders by itself"
     ]
   }
 }

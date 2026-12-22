@@ -25,7 +25,7 @@ final class AssistInsightTest extends TestCase
     private const ROUTE = '/api/v1/assist/insights';
 
     /** Each notice's kind and the permission it is built from, beyond reports.view. */
-    private const NEEDS = ['late' => 'invoices.view', 'one_customer' => 'invoices.view', 'reconcile' => 'banking.view', 'review' => 'accounting.view',
+    private const NEEDS = ['late' => 'invoices.view', 'chase' => 'invoices.view', 'one_customer' => 'invoices.view', 'reconcile' => 'banking.view', 'review' => 'accounting.view',
         'stock_low' => 'inventory.view', 'tax' => 'tax.view', 'cost' => null, 'margin' => null, 'budget' => null];
 
     private string $company;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Domain\Assist\ReminderWording;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -21,6 +22,9 @@ final class InvoiceReminder extends Notification
         public readonly string $currency,
         public readonly string $amountDue,
         public readonly ?string $dueDate,
+        /** The assistant's stage (friendly, firm or final); friendly is the reminder as it always read. */
+        public readonly string $stage = 'friendly',
+        public readonly int $daysLate = 0,
     ) {
     }
 
@@ -32,13 +36,12 @@ final class InvoiceReminder extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)
-            ->subject("Payment reminder: invoice {$this->number} from {$this->company}")
-            ->greeting("Dear {$this->customer},")
-            ->line("This is a reminder that {$this->currency} {$this->amountDue} is still owed on invoice {$this->number} from {$this->company}"
-                . ($this->dueDate ? ", which was due on {$this->dueDate}." : '.'))
-            ->line('If you have already paid, thank you, and please ignore this message.')
-            ->salutation("Kind regards,\n{$this->company}");
+        $words = ReminderWording::email($this->stage, $this->company, $this->number, $this->currency, $this->amountDue, $this->dueDate, $this->daysLate);
+        $mail = (new MailMessage)->subject($words['subject'])->greeting("Dear {$this->customer},");
+        foreach ($words['lines'] as $line) {
+            $mail->line($line);
+        }
+        $mail->salutation("Kind regards,\n{$this->company}");
 
         return $this->replyTo ? $mail->replyTo($this->replyTo, $this->company) : $mail;
     }

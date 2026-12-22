@@ -68,6 +68,47 @@ To change what you see, open **Customize: columns and grouping**:
 3. Click **Apply**. Use the arrows under **Column order** to move a column left or right, or **Back to the standard
    columns** to start again.
 
+## Who to chase first
+
+While [the assistant](guide:help/the-assistant) is on, the AR ageing has a third view, **Who to chase first**, for
+anyone who can see invoices. It lists the customers with overdue invoices, the most pressing first, and proposes the
+next step for each. **Who to chase first** under **Needs attention** on the Overview opens it too.
+
+The order is the amount overdue times how many days the oldest invoice is late. A customer counts half as much again
+when they are paying at least 15 days later than they usually do (from at least three invoices paid in the last
+year), and half as much when they were sent a reminder or a statement in the last seven days. Amounts are in your
+base currency. Up to 25 customers are shown.
+
+Each customer shows what is overdue, the oldest invoice and how late it is, how late they usually pay, and when they
+were last sent a reminder or a statement. Then the next step:
+
+| Next step | When |
+| --- | --- |
+| **Apply their credit first** | They hold a credit note not yet applied, which may settle part of what is overdue |
+| **Give them until…** | They were sent a reminder or a statement in the last seven days |
+| **Email a statement** | They have more than one overdue invoice and an email address: one message lists them all |
+| **Send a reminder** | They have one overdue invoice and an email address |
+| **Send by WhatsApp** | There is no email address, and the phone number is an international mobile number (starting with +) |
+| **Call them** or **add a contact** | There is neither |
+
+The reminder's words follow how late the oldest invoice is:
+
+| Stage | Days late | What it says |
+| --- | --- | --- |
+| **Friendly** | Up to 30 | The usual reminder: what is still owed and when it was due |
+| **Firm** | 31 to 60 | That it is overdue, and asks for payment this week or a date |
+| **Final** | Over 60 | Asks for payment within seven days or a call to agree a date, and says further orders may be held until it is settled |
+
+Open **The reminder** or **The WhatsApp message** to read the words before anything goes. **Send this reminder** emails
+that invoice's reminder in those words, as **Reminders** on the invoice does. **Email a statement** sends an open-item
+statement to the customer's email. **Open in WhatsApp** opens WhatsApp with the message written, for you to send from
+your phone or computer. Each is recorded as it is when sent from the invoice or from Statements. Sending needs a role
+that can create invoices; other roles see the list without the words and buttons.
+
+> [!NOTE]
+> Nothing is sent until you press a button, and nothing is ever sent automatically from this list. The final stage
+> mentions holding orders, not legal steps or charges: those are your decision.
+
 ## AP ageing summary and detail
 
 The same reports for what you owe suppliers. Go to **Reports › AP ageing summary**, and click **Detail** for the bills
