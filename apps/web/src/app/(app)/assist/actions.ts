@@ -1,6 +1,6 @@
 "use server";
 
-import { ApiError, isDemoMode, ledgerly, type AssistSuggestions, type SuggestionPart } from "@/lib/api";
+import { ApiError, isDemoMode, ledgerly, type AssistSuggestions, type CheckFinding, type CheckValues, type SuggestionPart } from "@/lib/api";
 import type { Named } from "@/lib/assist/match";
 import { isDocumentKind, lookupNumber, type DocumentKind } from "@/lib/assist/offer";
 import { getSession } from "@/lib/session";
@@ -111,6 +111,27 @@ export async function rememberSupplierAccount(supplierId: string, accountId: str
     return { ok: true };
   } catch (error) {
     if (error instanceof ApiError) return { ok: false, message: error.status === 403 ? "Your role may not change suppliers." : error.message };
+    throw error;
+  }
+}
+
+/** The forms that are checked before saving. */
+const CHECKED = ["invoice", "sales_receipt", "quote", "sales_order", "bill", "purchase_order", "expense", "journal", "payment_received", "payment_made"] as const;
+export type CheckedForm = (typeof CHECKED)[number];
+
+/**
+ * What looks out of the ordinary in a form before it is saved. Null when nothing could be asked (the assistant switched
+ * off, the role may not write this form, a value the API would not take): the form then shows nothing, and saving
+ * checks everything again as always.
+ */
+export async function checkBeforeSaving(form: CheckedForm, values: CheckValues): Promise<CheckFinding[] | null> {
+  if (isDemoMode() || !CHECKED.includes(form) || !/^\d{4}-\d{2}-\d{2}$/.test(values.date)) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return (await ledgerly.assistCheck(form, values, { token, companyId })).data;
+  } catch (error) {
+    if (error instanceof ApiError) return null;
     throw error;
   }
 }

@@ -6,7 +6,8 @@ import { ActionForm } from "@/components/ActionForm";
 import { AcknowledgedFields, ConfirmSubmit } from "@/components/ConfirmEdit";
 import type { AckKind, EditWarning } from "@/lib/editWarnings";
 import { DateInput } from "@/components/DateInput";
-import { groupAmount } from "@/lib/amountFormat";
+import { groupAmount, plainAmount } from "@/lib/amountFormat";
+import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
 import { LineText } from "@/components/LineText";
 
 import { Dt } from "@/components/Dt";
@@ -396,9 +397,16 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
   // Accounts receivable and payable are offered here: a line on one names its customer or supplier.
   const accounts = journalAccounts(options.accounts, base, currency, true);
   const then = useRef<HTMLInputElement>(null);
+  // Checks before saving (components/assist/ThingsToCheck.tsx): asked for only once the person has changed something,
+  // with the lines that name an account and an amount.
+  const [changed, setChanged] = useState(false);
+  const checked = lines.filter((l) => l.account_id && (l.debit.trim() || l.credit.trim())).map((l) => ({
+    account_id: l.account_id, debit: l.debit.trim() ? plainAmount(l.debit) : null, credit: l.credit.trim() ? plainAmount(l.credit) : null, contact_id: l.contact_id ?? null,
+  }));
 
   return (
-    <ActionForm ref={formEl} action={action} state={state} pending={pending} draft={!draft} drafts={editing || draft ? [] : [keptLines]} className="grid gap-4">
+    <ActionForm ref={formEl} action={action} state={state} pending={pending} draft={!draft} drafts={editing || draft ? [] : [keptLines]} className="grid gap-4"
+      onChangeCapture={() => { if (!changed) setChanged(true); }}>
       <Message state={state} />
       <AssistNotice fill={fill} notes={fillNotes} />
       {saved && !state && (
@@ -448,6 +456,8 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
           </div>
         )}
       </div>
+      <ThingsToCheck form="journal" values={changed && checked.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? { date, lines: checked } : null} />
       <div data-assist="save" className="flex flex-wrap items-center gap-2">
         {editing ? (
           <>

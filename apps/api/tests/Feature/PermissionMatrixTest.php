@@ -51,6 +51,8 @@ final class PermissionMatrixTest extends TestCase
         // Suggestions for a form, and the answer to one, for every role; the form's own create permission is asked for next.
         'GET api/v1/assist/suggestions' => 'assistant.use&bills.create',   // the fixture asks for a bill's
         'POST api/v1/assist/suggestions/answer' => 'assistant.use',
+        // Checks before saving, for every role; the form's own create permission is asked for next.
+        'POST api/v1/assist/check' => 'assistant.use',
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',

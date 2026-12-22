@@ -10,7 +10,8 @@ import Link from "@/components/Link";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apply, AssistNotice, DraftNotice, useAssistFill, useFormDraft, useStateDraft } from "@/components/FormDrafts";
 import { FormSuggestions, type SuggestionUses } from "@/components/assist/FormSuggestions";
-import type { SuggestingForm } from "../../assist/actions";
+import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
+import type { CheckedForm, SuggestingForm } from "../../assist/actions";
 import type { AssistSuggestions } from "@/lib/api";
 import type { Fill } from "@/lib/assist/handoff";
 import type { FormId } from "@/lib/assist/intents";
@@ -521,6 +522,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const [suggestFor, setSuggestFor] = useState<string | null>(null);
   const suggestedTax = useRef<string | null>(null);
   const suggesting = SUGGESTING[kind];
+  // Checks before saving (components/assist/ThingsToCheck.tsx): asked for only once the person has changed something.
+  const checking: CheckedForm | undefined = SUGGESTING[kind];
+  const [changed, setChanged] = useState(false);
   /**
    * "Fill like last time": the lines of the contact's last document, as they were, each as a line picked by hand
    * would be: a product's account from the product, a unit only if the product still has it, a tax rate only if this
@@ -714,7 +718,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   return (
     // Submitted by hand, not as a form action: React resets a form after its action, which cleared the chosen
     // customer and the typed fields whenever a save was refused, so the corrected retry was refused again.
-    <form ref={formRef} onSubmit={(e: FormEvent<HTMLFormElement>) => {
+    <form ref={formRef} onChangeCapture={() => { if (!changed) setChanged(true); }} onSubmit={(e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       keptState.sending(true);
       keptFields.sending(true);
@@ -1385,6 +1389,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         </div>
       </div>
 
+      {checking && (
+        <ThingsToCheck form={checking} values={changed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(issueDate) ? {
+          contact_id: customerId, date: issueDate, total: toString(totals.total), currency, fx_rate: foreign && rateOk ? plain(rate.trim()) : null,
+          document_id: draft?.id ?? null,
+          lines: sent.map((l) => ({ account_id: l.accountId || null, tax_rate_id: untaxed ? null : l.taxRateId || null, item_id: l.itemId || null })),
+        } : null} />
+      )}
       <div data-sticky-actions className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(12,36,32,0.35)] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm">

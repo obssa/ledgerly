@@ -54,7 +54,9 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
    and item lines alike.
 8. Add **Notes**, tick any **Tags**, and attach a photo or PDF of the invoice under **Attachments**.
 9. Click **Save draft**, or **Save and approve** to post it now. If your role cannot approve bills, the button is
-   **Save and send for approval** instead: the bill is saved and waits for someone who approves bills.
+   **Save and send for approval** instead: the bill is saved and waits for someone who approves bills. A box **Things
+   to check** above the buttons may point out a bill entered twice, an amount far from the supplier's usual, or VAT
+   from a supplier with no TIN (see [Things to check before saving](guide:help/the-assistant#things-to-check-before-saving)).
 
 ![A new bill with a category line and an item line](shot:purchases-bill-new)
 

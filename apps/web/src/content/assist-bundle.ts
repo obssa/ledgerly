@@ -9297,6 +9297,24 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "suggest category for bank line",
    "from your books box",
    "hide not this suggestion"
+  ],
+  "things-to-check-before-saving": [
+   "things to check before saving",
+   "warning above the save button",
+   "it says this may be entered twice",
+   "duplicate bill warning",
+   "the date is in the future warning",
+   "why does it say much more than usual",
+   "account has not been used for this supplier before",
+   "supplier has no tax number vat warning",
+   "rate is above the official rate",
+   "over their credit limit warning on invoice",
+   "journal to a bank account warning",
+   "turn off a check before saving",
+   "stop the duplicate warning",
+   "can I still save with a warning",
+   "is a money account journal",
+   "check before posting"
   ]
  }
 };
