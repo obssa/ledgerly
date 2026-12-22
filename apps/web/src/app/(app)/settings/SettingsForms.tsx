@@ -19,7 +19,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
-import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS } from "@/lib/settings";
+import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS, CHECKS_SHOWN } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
@@ -208,6 +208,19 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
               <input type="checkbox" id="getting-started" name="getting_started" defaultChecked={settings.assistant?.getting_started ?? false} className="mt-0.5 size-4" />
               <span>Show <b>Getting started</b> on the Overview: the first steps for a new company (bank accounts, opening balances, tax, team, first invoice), each ticked when the books show it done. A new company has it for its first 90 days unless it is hidden sooner. It needs Help switched on.</span>
             </label>
+            {Object.keys(settings.options.assistant_checks ?? {}).length > 0 && (
+              <fieldset className="mt-1 flex flex-col gap-2">
+                <legend className="mb-1 text-sm font-semibold">Things to check before saving</legend>
+                <p className="text-[13px] text-muted">Shown above the save buttons of invoices, bills, expenses, journals and payments when something looks out of the ordinary. They never stop a save. Untick one to stop it for everyone.</p>
+                {Object.entries(settings.options.assistant_checks ?? {}).map(([key, label]) => (
+                  <label key={key} className="flex items-start gap-2.5 text-sm" htmlFor={`check-${key}`}>
+                    <input type="hidden" name={CHECKS_SHOWN} value={key} />
+                    <input type="checkbox" id={`check-${key}`} name={`check.${key}`} defaultChecked={!(settings.assistant?.checks_off ?? []).includes(key)} className="mt-0.5 size-4" />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
           </fieldset>
         </>
       )}

@@ -142,12 +142,15 @@ final class CompanySettingsController extends Controller
             'tax_reminders' => ['sometimes', 'boolean'],
             'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
             // The assistant (Help on every page) for everyone in the company: on unless switched off.
-            'assistant' => ['sometimes', 'array:enabled,getting_started,skipped'],
+            'assistant' => ['sometimes', 'array:enabled,getting_started,skipped,checks_off'],
             'assistant.enabled' => ['boolean'],
             // Getting started on the Overview: shown or hidden, and the steps this company has nothing to do for.
             'assistant.getting_started' => ['boolean'],
             'assistant.skipped' => ['array', 'max:'.count(\App\Domain\Assist\AssistantSetting::SKIPPABLE)],
             'assistant.skipped.*' => ['string', 'distinct', 'in:'.implode(',', \App\Domain\Assist\AssistantSetting::SKIPPABLE)],
+            // Checks before saving switched off for everyone in the company.
+            'assistant.checks_off' => ['array', 'max:'.count(\App\Domain\Assist\Checks\Checks::LABELS)],
+            'assistant.checks_off.*' => ['string', 'distinct', 'in:'.implode(',', array_keys(\App\Domain\Assist\Checks\Checks::LABELS))],
             // 153: sales orders delivered in parts on delivery notes that take the goods out of stock (071); off by default.
             'delivery_notes' => ['sometimes', 'boolean'],
             // 160: the roles that see an account's balance when choosing it (owners and admins always do).
@@ -402,6 +405,7 @@ final class CompanySettingsController extends Controller
                 'date_formats' => \App\Support\DateFormat::FORMATS,
                 'issue_reports' => (bool) config('issue_reports.enabled'),   // 127: offered at all (the testing phase)
                 'assistant' => (bool) config('assistant.enabled'),   // offered at all (config/assistant.php)
+                'assistant_checks' => \App\Domain\Assist\Checks\Checks::LABELS,   // the checks before saving a company can switch off
                 // Where interest on late payment may go (079): the company's own income accounts in use, each under the
                 // account it sits under (a heading, in income_accounts_above, when that one is archived).
                 'income_accounts' => $income->map(fn ($a) => ['id' => $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'parent_id' => $a->parent_id])->all(),

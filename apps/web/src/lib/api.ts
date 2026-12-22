@@ -76,7 +76,9 @@ export interface CompanySettings {
     /** Getting started on the Overview: shown to a new company until an owner or admin hides it (or brings it back). */
     getting_started?: boolean;
     /** The steps of Getting started this company marked as not needed ("opening", "team"). */
-    skipped?: string[] };
+    skipped?: string[];
+    /** Checks before saving that the company switched off. */
+    checks_off?: string[] };
   /** 160: the roles that see an account's balance when choosing it (owners and admins always do). */
   balance_roles?: string[];
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */
@@ -103,7 +105,7 @@ export interface CompanySettings {
     assistant?: boolean;
     /** What the person's role lets them do (permission names): the assistant offers a guided tour only for those. */
     assistant_may?: string[] };
-  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean; assistant?: boolean;
+  options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean; assistant?: boolean; assistant_checks?: Record<string, string>;
     expense_accounts?: ListedAccount[]; expense_accounts_above?: ListedAccount[] };
 }
 
@@ -2250,6 +2252,14 @@ export interface AssistSuggestions {
 }
 export type SuggestionPart = "account" | "tax" | "terms" | "class" | "location" | "last";
 
+/** POST /assist/check: what a form holds before it is saved, as the checks read it. */
+export interface CheckValues {
+  contact_id?: string | null; date: string; total?: string | null; currency?: string | null; fx_rate?: string | null; reference?: string | null; document_id?: string | null;
+  lines?: { account_id?: string | null; tax_rate_id?: string | null; item_id?: string | null; debit?: string | null; credit?: string | null; contact_id?: string | null }[];
+}
+/** One thing to check: what was found, and why it is said. */
+export interface CheckFinding { check: string; message: string; reason: string }
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) {
     super(message);
@@ -2708,6 +2718,8 @@ export const ledgerly = {
   /** The assistant: a suggestion used or dismissed, kept for the person (nothing in the books changes). */
   answerSuggestion: (body: { form: string; contact_id: string; part: SuggestionPart; answer: "used" | "dismissed" }, ctx: RequestOptions) =>
     api<{ data: { part: string; answer: string } }>("assist/suggestions/answer", { ...ctx, method: "POST", body }),
+  /** The assistant: checks before saving (read only; a save is never stopped by them). */
+  assistCheck: (form: string, values: CheckValues, ctx: RequestOptions) => api<{ data: CheckFinding[] }>("assist/check", { ...ctx, method: "POST", body: { form, ...values } }),
   /** The assistant: a record just saved from a form it filled in is logged as prepared with it (its kind and id, nothing typed). */
   assistPrepared: (subject_type: string, subject_id: string, ctx: RequestOptions) =>
     api<{ data: { id: string } }>("assist/events", { ...ctx, method: "POST", body: { kind: "prepared", subject_type, subject_id } }),

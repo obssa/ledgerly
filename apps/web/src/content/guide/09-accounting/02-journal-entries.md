@@ -91,6 +91,9 @@ You need to be an accountant, owner or admin.
 11. Check the foot of the table: it reads **Balanced** when debits equal credits (the tax included), or **Out by** and
    the difference.
 12. Click **Save and close** to open the posted entry, or **Save and new** to post it and start the next one.
+    A box **Things to check** above the buttons may say that a line is on a bank or cash account, or changes what a
+    customer or supplier owes, which is usually done with a payment or a document instead (see
+    [Things to check before saving](guide:help/the-assistant#things-to-check-before-saving)). You can still post.
 
 ![The New journal entry form with its date, memo, reverse-on date and two lines](shot:accounting-journal-new)
 

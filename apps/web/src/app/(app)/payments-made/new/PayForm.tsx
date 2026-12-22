@@ -20,7 +20,8 @@ import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/Quick
 import type { TransactionDraftDetail } from "@/lib/api";
 import { formDataOf } from "@/lib/formData";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
-import { groupAmount } from "@/lib/amountFormat";
+import { groupAmount, plainAmount } from "@/lib/amountFormat";
+import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
 import { field, rows } from "@/lib/transactionDrafts";
 import { typedById, typedList, type TypedById } from "@/lib/allocations";
 
@@ -43,6 +44,11 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
   const today = todayIn();
   const saved = editing?.payload ?? draft?.payload;
   const kept = (n: string) => field(saved, n);
+  // Checks before saving (components/assist/ThingsToCheck.tsx): the date and the rate as typed, asked for only once
+  // the person has changed something.
+  const [changed, setChanged] = useState(false);
+  const [paidOn, setPaidOn] = useState(kept("payment_date") ?? today);
+  const [typedRate, setTypedRate] = useState(kept("fx_rate") ?? "");
   // The supplier's currency, or that of their open bills (a supplier with no currency of their own may still owe in dollars).
   const owedByJournal = editing ? [] : (options.openItems?.owed ?? []).filter((o) => o.kind === "journal");
   const choices = editing ? [kept("currency") ?? options.baseCurrency] : paymentCurrencies(options.supplier.currency, [...options.bills, ...owedByJournal], options.baseCurrency, options.currencies);
@@ -137,7 +143,11 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4" onChangeCapture={(e) => {
+      if (!changed) setChanged(true);
+      const t = e.target as unknown as HTMLInputElement;
+      if (t.name === "fx_rate") setTypedRate(t.value);
+    }}>
       {/* A posted payment that is reconciled, matched or in closed books: asked on Save if the server still asks. */}
       <ConfirmOnSave confirm={confirm} />
       {(problem ?? state?.error) && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem ?? state?.error}</p>}
@@ -231,7 +241,7 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
           {!noBank && <Field name="fee" label="Bank fee" invalid={bad("fee")} defaultValue={groupAmount(kept("fee"))} />}
           <div>
             <label className="field-label" htmlFor="payment_date">Date</label>
-            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required />
+            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />
           </div>
           <div>
             <label className="field-label" htmlFor="method">Payment method</label>
@@ -260,6 +270,10 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
         {overCash && <p role="status" className="mt-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Cash above {formatAmount(advice!.cash_limit!)} must go through a bank or an authorised electronic channel.</p>}
       </Card>
 
+      <ThingsToCheck form="payment_made" values={changed && /^\d{4}-\d{2}-\d{2}$/.test(paidOn) ? {
+        contact_id: options.supplier.id, date: paidOn, total: amount.trim() ? plainAmount(amount) : null, currency,
+        fx_rate: currency === options.baseCurrency ? null : cross ? rate : typedRate.trim() ? plainAmount(typedRate) : null,
+      } : null} />
       {!options.demo && (
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" name="intent" value="post" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : "Record payment"}</button>

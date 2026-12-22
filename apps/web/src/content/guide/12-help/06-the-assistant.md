@@ -1,6 +1,6 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, and use what your books show a customer or supplier usually needs.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, and see what to check before saving.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
@@ -178,6 +178,35 @@ it and save it.
 
 A line split over several accounts, or one whose categorising was undone, teaches nothing.
 
+## Things to check before saving
+
+On an invoice, bill, expense, quote, order or cash sale, a journal, and the forms to receive or pay a payment, a box
+**Things to check** may open just above the save buttons once you have changed something. It lists what looks out of
+the ordinary, each with the reason it is said. It never stops you saving: read it, change the form if it is right, or
+save as it is.
+
+| It may say | When |
+| --- | --- |
+| "INV-0042 for Sheger Grand Hotel has the same total, 4,500.00 ETB, on 12 Nov 2026. Check this is not entered twice." | Same customer or supplier, same total, within three days; or a bill with the supplier's bill no. already entered |
+| "The books are closed up to 30 Nov 2026, so this cannot be posted on this date." | The date is on or before the date the books are closed to |
+| "The date is in the future: 12 days from today." | Not said for quotes and orders, which are often dated ahead |
+| "The date is 140 days ago. Check the year and the month." | More than 90 days back |
+| "45,000.00 ETB is much more than Ethio Telecom's bills come to: usually 1,100.00 ETB, from 900.00 to 1,400.00." | More than three times what their documents usually come to and more than the largest; or much less than the smallest. Counted from at least three posted documents |
+| "6100 Fuel has not been used for Ethio Telecom before. Check it is the right account." | A bill or expense line on an account none of their last three or more posted documents went to |
+| "A line has VAT 15%; Ethio Telecom's bills have had no tax." | Every one of their last three or more posted documents had one tax, and a line has another |
+| "Merkato Traders has no tax number recorded, and a line claims VAT 15%." | A bill or expense claims VAT from a supplier with no TIN on their record |
+| "The rate 170 is 13.3% above the company's rate of 150 for 22 Dec 2026." | A foreign-currency rate more than 5% from the day's rate |
+| "Sheger Grand Hotel would owe 16,000.00 ETB, over their credit limit of 15,000.00 ETB." | A new invoice takes the customer over their credit limit |
+| "1010 Bank is a money account." | A journal line on a bank, cash or mobile-money account: that is usually a payment, an expense, a transfer or a deposit |
+| "This changes what Tomoca Cafe owes." | A journal line on Accounts receivable or payable: that is usually an invoice, a bill, a credit or a payment |
+
+The checks read your books as your role sees them: a comparison with past documents counts only the kinds of document
+your role may open. Nothing is written by them, and what the form holds is not kept.
+
+An owner or admin can switch any of the checks off for the whole company: **Settings › Company**, under **Assistant**,
+**Things to check before saving**. Untick the ones you do not want and click **Save company details**. The change is
+written to the [audit log](guide:settings/audit-log).
+
 ## Follow a guided tour
 
 For the tasks people do most, the assistant can show you on the real page. It draws a ring round one field or button
@@ -286,7 +315,8 @@ assistant.
 - It never saves, approves, posts, pays, sends or deletes anything. It fills a form in; you check it and save it.
 - It answers from this guide. It reads from your books only the names it needs (customers, suppliers, products,
   accounts, document numbers), and for a suggestion the posted documents of the customer or supplier you chose: only
-  those your role may see. It does not tell you a balance or what a customer owes: it opens the report, and the
+  those your role may see; for the checks before saving, what the form holds against those same documents. It does
+  not tell you a balance or what a customer owes: it opens the report, and the
   figures come from the report.
 - It does not give tax or legal advice beyond what the guide says.
 - It works in English.
@@ -295,7 +325,7 @@ assistant.
 > The assistant runs inside Evenbooks. What you type into it is not sent to any other service, and it is not kept.
 > Names are matched in your browser against your own lists; a document number is looked up in Evenbooks itself.
 > Suggestions are counted in Evenbooks from your own books. Which suggestions you used or put away is kept, for you
-> alone, so one you keep putting away stops coming back.
+> alone, so one you keep putting away stops coming back. What a form sends to be checked is not kept.
 
 ## Turn the assistant on or off
 
@@ -320,7 +350,8 @@ Evenbooks tells you so, as it does from the menu. **Show me** is offered only fo
 A form your role cannot create is not offered: the card says so. A customer, supplier, product or account list your
 role cannot see is not looked up: choose the name on the form instead. A document number finds only the kinds of
 document your role can open. Suggestions come only on forms your role can create, and only from the kinds of document
-your role can see: someone who sees bills but not expenses gets suggestions from bills alone.
+your role can see: someone who sees bills but not expenses gets suggestions from bills alone. The same holds for the
+checks before saving.
 
 ## Related
 

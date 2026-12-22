@@ -20,6 +20,8 @@ use App\Domain\Tenancy\Models\Membership;
  * already load them; the three steps a company may rightly have nothing to do for (the money accounts its chart came
  * with are enough, no balances to bring in, nobody else to invite) can be marked as not needed, which is what
  * 'skipped' keeps.
+ *
+ * Checks before saving: all on, unless an owner or admin switches one off ('checks_off', names from Checks::LABELS).
  */
 final class AssistantSetting
 {
@@ -38,7 +40,7 @@ final class AssistantSetting
     /**
      * The settings as they stand, for the settings page and the Overview.
      *
-     * @return array{enabled: bool, getting_started: bool, skipped: list<string>}
+     * @return array{enabled: bool, getting_started: bool, skipped: list<string>, checks_off: list<string>}
      */
     public static function settingsOf(Company $company): array
     {
@@ -49,6 +51,7 @@ final class AssistantSetting
             'enabled' => (bool) ($kept['enabled'] ?? true),
             'getting_started' => array_key_exists('getting_started', $kept) ? (bool) $kept['getting_started'] : $young,
             'skipped' => array_values(array_intersect(self::SKIPPABLE, (array) ($kept['skipped'] ?? []))),
+            'checks_off' => array_values(array_intersect(array_keys(Checks\Checks::LABELS), (array) ($kept['checks_off'] ?? []))),
         ];
     }
 
@@ -61,7 +64,7 @@ final class AssistantSetting
      */
     public static function merge(Company $company, array $sent): array
     {
-        $now = array_intersect_key((array) ($company->settings['assistant'] ?? []), ['enabled' => 1, 'getting_started' => 1, 'skipped' => 1]);
+        $now = array_intersect_key((array) ($company->settings['assistant'] ?? []), ['enabled' => 1, 'getting_started' => 1, 'skipped' => 1, 'checks_off' => 1]);
         $now['enabled'] = (bool) ($now['enabled'] ?? true);
         foreach (['enabled', 'getting_started'] as $switch) {
             if (array_key_exists($switch, $sent)) {
@@ -70,6 +73,9 @@ final class AssistantSetting
         }
         if (array_key_exists('skipped', $sent)) {
             $now['skipped'] = array_values(array_intersect(self::SKIPPABLE, (array) $sent['skipped']));
+        }
+        if (array_key_exists('checks_off', $sent)) {
+            $now['checks_off'] = array_values(array_intersect(array_keys(Checks\Checks::LABELS), (array) $sent['checks_off']));
         }
 
         return $now;
