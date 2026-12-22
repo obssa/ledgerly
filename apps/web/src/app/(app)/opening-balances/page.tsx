@@ -2,7 +2,7 @@ import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getOpeningBalances } from "@/lib/data";
-import { formatMoney } from "@/lib/format";
+import { formatAmount, formatMoney } from "@/lib/format";
 import { entryLabel } from "@/lib/journal";
 import { OpeningBalancesForm } from "./OpeningBalancesForm";
 import { OpeningCreditForm } from "./OpeningCreditForm";
@@ -29,6 +29,7 @@ export default async function OpeningBalancesPage() {
   const { opening, accounts, customers, suppliers, currencies } = data;
   const documents = opening.documents ?? [];
   const credits = opening.credits ?? [];
+  const unexplained = opening.unexplained ?? opening.difference;
   // Accounts kept in another currency are entered with their balance in that currency and the rate.
   const usable = accounts.filter((a) => a.is_active && !opening.from_detail.includes(a.system_key ?? ""));
 
@@ -37,7 +38,15 @@ export default async function OpeningBalancesPage() {
       <PageTitle
        
         title="Opening balances"
-        actions={opening.journal_entry ? <Pill tone="good">Posted as journal {entryLabel(opening.journal_entry)}</Pill> : <Pill tone="warn">Not entered yet</Pill>}
+        actions={opening.journal_entry ? (
+          <span className="flex flex-wrap items-center gap-2">
+            {/* The lines and the open items entered at conversion together: balanced, or what is still to be found. */}
+            {unexplained === "0.00"
+              ? <Pill tone="good">Balanced</Pill>
+              : <Pill tone="warn">Difference {formatAmount(unexplained.replace(/^-/, ""))} to check</Pill>}
+            <Pill tone="neutral">Posted as journal {entryLabel(opening.journal_entry)}</Pill>
+          </span>
+        ) : <Pill tone="warn">Not entered yet</Pill>}
       />
       <Card className="max-w-[1000px]" label="Opening trial balance">
         {opening.conversion_date === null ? (
@@ -50,9 +59,10 @@ export default async function OpeningBalancesPage() {
             <p className="max-w-[720px] text-sm text-muted">
               Copy each balance from your old system&apos;s trial balance as at <strong className="num text-ink"><Dt v={opening.conversion_date} /></strong>,
               in {opening.base_currency}. A bank, cash or wallet account kept in another currency is entered in that currency with the
-              rate of the conversion date, and counts at its value in {opening.base_currency}. If debits and credits differ, the difference goes to Opening balance equity, so the books
-              balance and the difference stays visible. Entering them again replaces the previous figures; the change is kept in the
-              history. Customer and supplier balances and stock are entered from their open invoices, bills, credits and stock counts.
+              rate of the conversion date, and counts at its value in {opening.base_currency}. Customer and supplier balances and stock are
+              entered from their open invoices, bills, credits and stock counts below; they show in this table as soon as they are entered,
+              and count in its totals. Whatever is still different goes to Opening balance equity, so the books balance and the difference
+              stays visible. Entering them again replaces the previous figures; the change is kept in the history.
             </p>
             <OpeningBalancesForm opening={opening} accounts={usable} />
           </>
@@ -60,7 +70,7 @@ export default async function OpeningBalancesPage() {
       </Card>
 
       {opening.conversion_date !== null && (
-        <Card className="mt-4 max-w-[1000px]" label="Open invoices and bills">
+        <Card className="mt-4 max-w-[1000px] scroll-mt-20" label="Open invoices and bills" id="open-items">
           <h2 className="text-[17px] font-bold">Open invoices and bills from the old books</h2>
           <p className="mt-1 max-w-[720px] text-sm text-muted">
             Enter each invoice a customer still owed, and each bill still owed to a supplier, on <Dt v={opening.conversion_date} />: its number,
