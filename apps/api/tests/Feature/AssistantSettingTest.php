@@ -73,6 +73,46 @@ final class AssistantSettingTest extends TestCase
             ->assertJsonPath('assistant.enabled', true)->assertJsonPath('can.assistant', false)->assertJsonPath('options.assistant', false);
     }
 
+    public function test_it_is_told_what_the_persons_own_role_may_do_and_nothing_more(): void
+    {
+        [$owner, $company] = $this->company('owner@example.test', 'Abyssinia Coffee');
+        $h = ['X-Company-Id' => $company, 'Accept' => 'application/json'];
+        $may = fn () => $this->getJson('/api/v1/company', $h)->assertOk()->json('can.assistant_may');
+
+        // An owner may do everything a role can be given.
+        $all = array_keys((array) config('permissions.grantable'));
+        $this->assertSame($all, $may());
+
+        // A viewer reads and does not write; a salesperson invoices and takes payments, and has no reports or tax.
+        $this->actingAs($this->member($company, 'viewer'), 'sanctum');
+        $viewer = $may();
+        foreach (['reports.view', 'tax.view', 'invoices.view'] as $held) {
+            $this->assertContains($held, $viewer);
+        }
+        foreach (['invoices.create', 'bills.create', 'payments.receive', 'payments.pay', 'expenses.create', 'journals.create', 'tax.manage'] as $not) {
+            $this->assertNotContains($not, $viewer);
+        }
+        $this->actingAs($this->member($company, 'sales'), 'sanctum');
+        $sales = $may();
+        $this->assertContains('invoices.create', $sales);
+        $this->assertContains('payments.receive', $sales);
+        foreach (['payments.pay', 'bills.create', 'journals.create', 'reports.view', 'tax.view'] as $not) {
+            $this->assertNotContains($not, $sales);
+        }
+
+        // A custom role holds exactly what it was given (the company's profile is not something to give, so not listed).
+        $this->actingAs($this->member($company, 'custom', ['company.view', 'bills.create', 'reports.view']), 'sanctum');
+        $this->assertSame(['bills.create', 'reports.view'], $may());
+
+        // Every name is one a role can be given: nothing else about the person or the company is in the list.
+        $this->assertSame([], array_diff($viewer, $all));
+
+        // With the assistant switched off, nothing is listed for anyone.
+        $this->actingAs($owner, 'sanctum');
+        $version = $this->getJson('/api/v1/company', $h)->json('version');
+        $this->putJson('/api/v1/company', ['version' => $version, 'assistant' => ['enabled' => false]], $h)->assertOk()->assertJsonPath('can.assistant_may', []);
+    }
+
     public function test_one_companys_switch_is_its_own(): void
     {
         [$ownerA, $a] = $this->company('a@example.test', 'Abyssinia Coffee');

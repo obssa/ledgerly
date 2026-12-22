@@ -8,6 +8,7 @@ import { InstallMenuItem } from "@/components/InstallApp";
 import { NavSettingsFeed } from "./NavSettings";
 import { HelpButton } from "@/components/assist/HelpButton";
 import { AssistHost } from "@/components/assist/AssistHost";
+import { TourHost } from "@/components/assist/TourHost";
 
 /** Server parts of the app shell; the layout renders each inside <Suspense>. */
 
@@ -31,8 +32,8 @@ export async function AssistButton() {
 }
 
 export async function Assistant() {
-  const { assistant } = await getCompanyDay();
-  return assistant ? <AssistHost /> : null;
+  const { assistant, assistantMay } = await getCompanyDay();
+  return assistant ? <><AssistHost /><TourHost may={assistantMay ?? []} /></> : null;
 }
 
 /** On paper only: whose books a printed report is from. */

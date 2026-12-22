@@ -22,9 +22,11 @@ export interface AssistState {
   loaded: boolean;
   /** Where the person has been in the panel; the last is what it shows. Never empty. */
   trail: AssistView[];
+  /** What the person's role lets them do (permission names, from the server): a guided tour is offered only for those. */
+  may: readonly string[];
 }
 
-const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }] };
+const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }], may: [] };
 let state: AssistState = CLOSED;
 const listeners = new Set<() => void>();
 
@@ -45,7 +47,12 @@ export function useAssist(): AssistState {
 }
 
 export function offerAssist(offered: boolean): void {
-  if (state.offered !== offered) set(offered ? { ...state, offered } : CLOSED);
+  if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may });
+}
+
+/** What the person's role lets them do, as the server gave it with the page. */
+export function allowAssist(may: readonly string[]): void {
+  if (may.join(" ") !== state.may.join(" ")) set({ ...state, may });
 }
 
 /** Opens the panel: on help for the page open, or straight on a question's answers or a piece of the guide. */

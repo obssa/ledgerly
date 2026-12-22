@@ -127,3 +127,42 @@ the task must come first), `practice.json` (200 questions; the search's weights 
 (200 more). **Never read `heldout.json` to write a way of asking, and never copy a question from it or from
 `practice.json` into `questions/`**: a set that has been written towards no longer measures anything. When a measure
 falls, improve the ways of asking in general (what would a person type for this section?) or the search itself.
+
+### Guided tours: `src/content/assist/tours`
+
+A tour points at the real fields and buttons of a page, one after the other, and says what each is for (**Show me** in
+the assistant). One file a tour, listed in `tours/index.ts`:
+
+```ts
+export const newInvoice: Tour = {
+  id: "new-invoice",                              // its file's name, and ?tour=new-invoice in a link
+  title: "Create an invoice",                     // the task, as the guide calls it
+  start: "/invoices/new",                         // the page it starts on
+  section: "sales/invoices#create-an-invoice",    // the piece of the guide whose Show me button starts it
+  may: "invoices.create",                         // the permission the task needs: offered only to roles that have it
+  steps: [
+    { title: "Create an invoice", text: "What the tour shows, and that nothing is saved until the person saves." },
+    { target: "#contact_id", title: "Customer", needs: "choice", text: "…" },
+    { target: "#currency", title: "Currency", optional: true, text: "…" },
+    …
+    { title: "That is an invoice", text: "What to do next." },
+  ],
+};
+```
+
+- `target` is a CSS selector for something the page already has: an id (`#issue_date`), a name
+  (`button[name="intent"][value="post"]`), a card by its label (`section[aria-label="Totals"]`). Only where there is
+  nothing to name it by, give the element a `data-assist="…"` name in the page and point at that.
+- `title` is what the thing is called on the screen; `text` says what it is for in a sentence or two, as the guide
+  would. Follow the page from top to bottom, so the page does not jump back and forth.
+- `optional: true` for a field only some companies, roles or settings have: it is left out when it is not there.
+- `needs: "choice"` when the rest of the page depends on a choice in a list (the customer); `needs: "press"` only for
+  a button that shows more of the page and saves nothing, named `data-assist="show-…"`. The tour goes on by itself
+  once the person has done it. **A tour never waits for, and never presses, Save, Approve, Send or Delete.**
+- The first step and the last have no target: the tour's opening words and its closing words.
+
+`src/lib/assist/tours.test.ts` says what a tour lacks (its page, its piece of the guide, its permission, its texts).
+`e2e/tours.mjs` then plays every tour in a browser on the demo company, on a laptop and on a phone (CI job
+"walkthrough", step "Every tour"), and fails when a target is not on the page: so a tour cannot go stale when a form
+changes. Its report names each optional step it never saw; check that the demo company really has no such field.
+When you add a tour, add it to the table in `12-help/06-the-assistant.md`.

@@ -97,7 +97,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
     <>
       <input type="hidden" name="lines" value={JSON.stringify(lines)} />
       <div className="overflow-x-auto">
-        <table className="tbl line-cards">
+        <table data-assist="journal-lines" className="tbl line-cards">
           <thead>
             <tr>
               <th scope="col" className="w-8">#</th>
@@ -215,7 +215,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
               );
             })}
           </tbody>
-          <tfoot>
+          <tfoot data-assist="journal-balance">
             <tr className="border-t-2 border-ink font-bold">
               <td className="max-sm:hidden" />
               <td className="line-wide">
@@ -229,7 +229,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
         </table>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" onClick={() => setLines([...lines, ...blankRows(grow ? 4 : 1)])}>{grow ? "Add lines" : "Add a line"}</button>
+        <button type="button" data-assist="add-line" className="btn" onClick={() => setLines([...lines, ...blankRows(grow ? 4 : 1)])}>{grow ? "Add lines" : "Add a line"}</button>
         {grow && <button type="button" className="btn" onClick={() => setLines(blankRows(START_ROWS))}>Clear all lines</button>}
       </div>
       {adding !== null && (
@@ -397,7 +397,7 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-assist="save" className="flex flex-wrap items-center gap-2">
         {editing ? (
           <>
             <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>

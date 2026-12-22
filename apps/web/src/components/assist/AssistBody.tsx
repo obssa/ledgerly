@@ -9,7 +9,10 @@ import { useNavSettings } from "@/components/app-shell/NavSettings";
 import { answers, guideHref, pageForSection, sectionById, sectionForGuideLink, sectionForPage, sectionHtml, sectionsOfPage, START_HERE } from "@/lib/assist/knowledge";
 import { leadOf, type Section } from "@/lib/assist/sections";
 import { locate, pathOf, settingAllows } from "@/lib/navigation";
+import { tourForSection, toursOnPage } from "@/content/assist/tours";
+import { pathOfStart, type Tour } from "@/lib/assist/tours";
 import { backAssist, closeAssist, showAssist, useAssist } from "./store";
+import { startTour } from "./tour";
 
 /*
  * The inside of the assistant's panel (AssistHost draws its frame). Three views: help on the page open, the answers
@@ -73,6 +76,25 @@ export function AssistBody() {
   );
 }
 
+/**
+ * Show me: starts a guided tour on the real page. The panel closes so the page is seen whole, and the tour's first
+ * words are shown there. The page is opened first when the person is somewhere else.
+ */
+function ShowMe({ tour, label = "Show me", primary = true }: { tour: Tour; label?: string; primary?: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  return (
+    <button type="button" data-show-me={tour.id} className={primary ? "btn btn-primary" : "btn"}
+      onClick={() => {
+        startTour(tour.id);
+        closeAssist();
+        if (pathname !== pathOfStart(tour.start)) router.push(tour.start);
+      }}>
+      <Icon name="play" className="size-4" /> {label}
+    </button>
+  );
+}
+
 /** A row that opens a piece of the guide in the panel. */
 function PieceRow({ section, note }: { section: Section; note?: string }) {
   return (
@@ -91,6 +113,9 @@ function PieceRow({ section, note }: { section: Section; note?: string }) {
 
 /** Help on the page open: what it is for, and what can be done on it. */
 function OnThisPage({ here }: { here: Section | null }) {
+  const { may } = useAssist();
+  const pathname = usePathname();
+  const tours = toursOnPage(pathname, may);
   if (!here) {
     return (
       <section aria-labelledby="assist-title">
@@ -111,9 +136,15 @@ function OnThisPage({ here }: { here: Section | null }) {
       <h3 id="assist-title" className="mt-1 text-[17px] font-bold leading-snug">{nameOf(here)}</h3>
       <p className="mt-0.5 text-[12.5px] text-muted">{crumbOf(here)}</p>
       {lead && <p className="mt-2.5 text-sm leading-relaxed">{lead}</p>}
-      <button type="button" onClick={() => showAssist({ kind: "section", id: here.id })} className="btn btn-primary mt-3">
-        Show me how it works
-      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {tours.map((tour) => <ShowMe key={tour.id} tour={tour} label={tours.length > 1 ? `Show me: ${tour.title}` : "Show me"} />)}
+        <button type="button" onClick={() => showAssist({ kind: "section", id: here.id })} className={tours.length > 0 ? "btn" : "btn btn-primary"}>
+          Read how it works
+        </button>
+      </div>
+      {tours.length > 0 && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-muted">Show me points at each field on this page in turn and says what it is for. You do the typing; it saves nothing.</p>
+      )}
       {others.length > 0 && (
         <>
           <h4 className={`mt-6 ${eyebrow}`}>More on {here.title}</h4>
@@ -196,6 +227,7 @@ function PieceBody({ section }: { section: Section }) {
   const pathname = usePathname();
   const search = useSearchParams();
   const nav = useNavSettings();
+  const { may } = useAssist();
   const html = useMemo(() => sectionHtml(section), [section]);
 
   // The page where this is done: not offered when the company's settings leave it out of the menu, or when it is open.
@@ -204,6 +236,10 @@ function PieceBody({ section }: { section: Section }) {
   const offered = place !== null && (!item || settingAllows(item, nav));
   const onIt = place !== null && pathOf(place) === pathname
     && [...new URLSearchParams(place.split("?")[1] ?? "")].every(([k, v]) => search.get(k) === v);
+  // A guided tour of it, for a person whose role can do it, on a page the company's settings keep in the menu.
+  const found = tourForSection(section.depth === 3 ? `${section.page}#${section.parent}` : section.id, may);
+  const tourItem = found ? locate(pathOfStart(found.start))?.item : null;
+  const tour = found && (!tourItem || settingAllows(tourItem, nav)) ? found : null;
 
   // Links in the text: into the guide → that piece, here in the panel; to a page of the app → that page; others as written.
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -225,8 +261,9 @@ function PieceBody({ section }: { section: Section }) {
   return (
     <>
       <div className="mt-3 flex flex-wrap items-center gap-2">
+        {tour && <ShowMe tour={tour} />}
         {offered && !onIt && place && (
-          <Link href={place} onClick={closeOnPhone} className="btn btn-primary no-underline" aria-label={`Take me there: ${item?.label ?? "the page for this"}`}>
+          <Link href={place} onClick={closeOnPhone} className={`btn no-underline ${tour ? "" : "btn-primary"}`} aria-label={`Take me there: ${item?.label ?? "the page for this"}`}>
             Take me there <Icon name="arrowRight" className="size-4" />
           </Link>
         )}

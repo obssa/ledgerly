@@ -50,4 +50,23 @@ final class AssistantSetting
     {
         return $membership !== null && self::on($company) && $membership->can('assistant.use');
     }
+
+    /**
+     * What the person's own role lets them do, as permission names, so the assistant offers a guided tour only for a
+     * task they can carry out. It opens nothing: every page and route still checks for itself. Empty when the person
+     * is not offered the assistant.
+     *
+     * @return list<string>
+     */
+    public static function may(?Membership $membership, Company $company): array
+    {
+        if ($membership === null || ! self::offered($membership, $company)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_keys((array) config('permissions.grantable')),
+            static fn (string $permission): bool => $membership->can($permission),
+        ));
+    }
 }

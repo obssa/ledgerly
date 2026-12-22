@@ -96,7 +96,9 @@ export interface CompanySettings {
   test_company?: boolean;
   can: { manage: boolean; close_periods: boolean; reopen_periods: boolean; enter_rates: boolean; manage_dimensions: boolean; approve_invoices?: boolean; approve_bills?: boolean; adjust_stock?: boolean; test_books?: boolean; see_balances?: boolean;
     /** The assistant is on for this deployment and this company, and the person's role has it. */
-    assistant?: boolean };
+    assistant?: boolean;
+    /** What the person's role lets them do (permission names): the assistant offers a guided tour only for those. */
+    assistant_may?: string[] };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean; assistant?: boolean;
     expense_accounts?: ListedAccount[]; expense_accounts_above?: ListedAccount[] };
 }

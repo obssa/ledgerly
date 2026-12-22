@@ -711,7 +711,7 @@
       "show me how this page works",
       "help for the screen i have open",
       "on this page section in the assistant",
-      "show me how it works button",
+      "read how it works button",
       "more on list in the assistant",
       "go back to what i was reading",
       "does the help change when i switch tabs",
@@ -746,6 +746,24 @@
       "take me there on a phone",
       "links inside an answer",
       "can the assistant bring me to the form"
+    ],
+    "follow-a-guided-tour": [
+      "show me how to fill in a form",
+      "what does show me do",
+      "is there a guided tour",
+      "walk me through creating an invoice",
+      "can the assistant point at the fields",
+      "step by step tour of a page",
+      "how do i start a tour",
+      "how do i stop a tour",
+      "which tasks have a guided tour",
+      "does the tour fill in the form for me",
+      "does a tour save anything",
+      "guide me through the screen field by field",
+      "why is there no show me button",
+      "the tour is waiting for me to choose a customer",
+      "do tours work on a phone",
+      "next and back in a tour"
     ],
     "ask-from-the-search-box": [
       "ask a question in the search box",

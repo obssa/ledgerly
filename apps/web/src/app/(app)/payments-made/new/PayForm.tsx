@@ -203,7 +203,7 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-2 pt-3 text-sm">
           {owedCount > 0 && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn" onClick={payAll}>Pay all, with withholding</button>
+              <button type="button" data-assist="pay-all" className="btn" onClick={payAll}>Pay all, with withholding</button>
               <button type="button" className="btn" onClick={spread}>Spread the amount</button>
             </div>
           )}

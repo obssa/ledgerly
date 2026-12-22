@@ -2,5 +2,6 @@
   { "name": "help-command-palette", "path": "/", "steps": [{ "press": "Control+K" }, { "fill": ["dialog[aria-label=\"Search Evenbooks\"] input", "vat"] }] },
   { "name": "help-new-menu", "path": "/", "steps": [{ "press": "n" }] },
   { "name": "help-assistant-page", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "waitFor": "#assist-panel h3" }] },
-  { "name": "help-assistant-answer", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "fill": ["#assist-ask", "how do I record a payment from a customer"] }, { "press": "Enter" }, { "waitFor": "#assist-panel .assist-prose" }] }
+  { "name": "help-assistant-answer", "path": "/invoices", "steps": [{ "click": "[data-assist-button]" }, { "fill": ["#assist-ask", "how do I record a payment from a customer"] }, { "press": "Enter" }, { "waitFor": "#assist-panel .assist-prose" }] },
+  { "name": "help-assistant-tour", "path": "/invoices/new?tour=new-invoice", "steps": [{ "waitFor": "[data-tour=\"new-invoice\"][data-tour-standing=\"found\"]" }, { "click": "[data-tour-next]" }, { "waitFor": "[data-tour-step=\"1\"][data-tour-standing=\"found\"]" }, { "wait": 500 }] }
 ]
