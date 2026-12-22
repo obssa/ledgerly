@@ -75,6 +75,9 @@ final class AssistPreviewTest extends TestCase
         $p = $this->previewThenPost("sales-receipts/{$sale}", fn () => $this->postJson("/api/v1/sales-receipts/{$sale}/post", [], $this->h)->assertOk(), $sale);
         $this->assertSame('50.00', collect($p['lines'])->firstWhere('account.system_key', 'cogs')['debit']);
 
+        // A draft with no lines yet (the fixture's cash sale): nothing to post, said so.
+        $this->getJson("/api/v1/sales-receipts/{$c['sales_receipt']}/posting-preview", $this->h)->assertOk()
+            ->assertJsonPath('data.ready', false)->assertJsonPath('data.problem', 'There is nothing on it to post yet: add a line with an amount.');
         // Posted now: nothing more to preview.
         $this->getJson("/api/v1/invoices/{$invoice}/posting-preview", $this->h)->assertUnprocessable()->assertJsonValidationErrors('status');
         // The route of the kind: a bill is not found as an invoice.

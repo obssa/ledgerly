@@ -45,6 +45,10 @@ final class PostingPreview
             'lines' => [], 'debit' => '0.00', 'credit' => '0.00', 'estimate' => false];
         $drafted = [];
         $built = 0;
+        // A draft with nothing on it yet posts nothing: the entry builder refuses a line of no amount.
+        if ($doc->load('lines')->lines->isEmpty() || bccomp((string) $doc->total, '0', 2) === 0) {
+            return [...$out, 'ready' => false, 'problem' => 'There is nothing on it to post yet: add a line with an amount.'];
+        }
         // A draft saved without a number takes the next one only when it is approved; the preview never takes one, so the
         // entry is drafted under a stand-in that is not kept.
         $number = $doc->number;
