@@ -3,15 +3,18 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOURS, tourById, tourForSection, toursOnPage } from "@/content/assist/tours";
 import { pageForSection, sectionById } from "./knowledge";
-import { bubbleAt, faults, nextStep, pathOfStart, type Tour } from "./tours";
+import { bubbleAt, faults, nextStep, onPage, pageOf, pathOfStart, startHolds, stepFor, type Tour } from "./tours";
 
-/** Every page of the app that has an address of its own (no [part] in it): "/invoices/new". */
-function appPages(): Set<string> {
+/**
+ * Every page of the app that has an address of its own (no [part] in it): "/invoices/new". With `records`, the pages
+ * of one record too, the record written as a tour writes it: "/invoices/*".
+ */
+function appPages(records = false): Set<string> {
   const out = new Set<string>();
   const walk = (dir: string, route: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) walk(join(dir, entry.name), /^\(.*\)$/.test(entry.name) ? route : `${route}/${entry.name}`);
-      else if (entry.name === "page.tsx" && !route.includes("[")) out.add(route || "/");
+      else if (entry.name === "page.tsx" && (records || !route.includes("["))) out.add(route.replace(/\[[^\]]+\]/g, "*") || "/");
     }
   };
   walk("src/app/(app)", "");
@@ -37,6 +40,13 @@ function grantable(): Set<string> {
   const php = readFileSync("../api/config/permissions.php", "utf8");
   const block = php.slice(php.indexOf("'grantable' => ["));
   return new Set([...block.slice(0, block.indexOf("\n    ],")).matchAll(/^\s+'([a-z_.]+)' =>/gm)].map((m) => m[1]));
+}
+
+/** What only owners and admins hold and a tour may still be about, as the API tells the web (AssistantSetting::ADMIN_ONLY). */
+function adminOnly(): Set<string> {
+  const php = readFileSync("../api/app/Domain/Assist/AssistantSetting.php", "utf8");
+  const list = /ADMIN_ONLY = \[([^\]]*)\]/.exec(php)?.[1] ?? "";
+  return new Set([...list.matchAll(/'([a-z_.]+)'/g)].map((m) => m[1]));
 }
 
 const tour = (steps: Tour["steps"]): Tour => ({ id: "t", title: "T", start: "/t", section: "a/b#c", may: "x.y", steps });
@@ -65,32 +75,55 @@ describe("the guided tours as written", () => {
     expect(pathOfStart("/banking?tab=transfer#top")).toBe("/banking");
   });
 
+  it("go on only to pages the app has", () => {
+    const pages = appPages(true);
+    const named = TOURS.flatMap((t) => t.steps.filter((s) => s.on).map((s) => ({ tour: t.id, on: s.on! })));
+    expect(named.length).toBeGreaterThan(5);
+    for (const { tour: id, on } of named) expect(pages.has(on), `${id} goes on to ${on}`).toBe(true);
+  });
+
   it("belong to a piece of the guide that says how the task is done, and that leads to a page of the app", () => {
     for (const t of TOURS) {
       const piece = sectionById(t.section);
       expect(piece, `${t.id}: ${t.section} is not a piece of the guide`).not.toBeNull();
       expect(piece!.depth, `${t.id}: ${t.section}`).toBe(2);
-      expect(pageForSection(piece!), `${t.id}: ${t.section}`).not.toBeNull();
+      // What is done on one record's page has no page of its own to be taken to: there the tour is the way in.
+      const onARecord = t.steps.some((s) => s.on?.includes("*"));
+      if (!onARecord) expect(pageForSection(piece!), `${t.id}: ${t.section}`).not.toBeNull();
     }
   });
 
-  it("ask for a permission a role can hold", () => {
+  it("ask for a permission a role can hold, or one of those owners and admins keep", () => {
     const can = grantable();
+    const kept = adminOnly();
     expect(can.size).toBeGreaterThan(40);
-    for (const t of TOURS) expect(can.has(t.may), `${t.id} asks for ${t.may}`).toBe(true);
+    expect([...kept].sort()).toEqual(["company.manage", "users.manage"]);
+    for (const name of kept) expect(can.has(name), `${name} is not one a role can be given`).toBe(false);
+    for (const t of TOURS) expect(can.has(t.may) || kept.has(t.may), `${t.id} asks for ${t.may}`).toBe(true);
   });
 
   it("point only at data-assist names that a page draws", () => {
     const source = drawn();
     const names = new Set(TOURS.flatMap((t) => t.steps).flatMap((s) => [...(s.target ?? "").matchAll(/\[data-assist="([a-z-]+)"\]/g)].map((m) => m[1])));
     expect(names.size).toBeGreaterThan(5);
-    for (const name of names) expect(source.includes(`data-assist="${name}"`), `data-assist="${name}" is drawn nowhere`).toBe(true);
+    for (const name of names) {
+      // A pop-up's button and a menu's are named from what they open: a pop-up of that name, a menu of that label.
+      const popup = /^open-(.+)$/.exec(name)?.[1];
+      const menu = /^menu-(.+)$/.exec(name)?.[1];
+      const there = popup ? new RegExp(`<ActionDialog[^>]*\\bname="${popup}"`).test(source) && new RegExp(`name[:=] ?"${popup}"`).test(source)
+        : menu ? source.includes(`assist="menu-${menu}"`) || new RegExp(`\\bmenu\\("${menu}"`, "i").test(source)
+        : source.includes(`data-assist="${name}"`);
+      expect(there, `data-assist="${name}" is drawn nowhere`).toBe(true);
+    }
+    expect(source).toContain("data-assist={`open-${name}`}");
+    expect(source).toContain("assist={`menu-${");
   });
 
   it("never wait for a button that saves, approves, sends or deletes", () => {
     for (const t of TOURS) {
+      // A button that shows more of the page, a menu's button, or one that opens a pop-up window: named so where drawn.
       for (const s of t.steps.filter((x) => x.needs === "press")) {
-        expect(s.target, `${t.id}: ${s.title}`).toMatch(/^\[data-assist="show-[a-z-]+"\]$/);
+        expect(s.target, `${t.id}: ${s.title}`).toMatch(/^\[data-assist="(show|menu|open)-[a-z-]+"\](, \[data-assist="(show|menu|open)-[a-z-]+"\])*$/);
       }
     }
   });
@@ -112,7 +145,11 @@ describe("who is offered a tour", () => {
     expect(toursOnPage("/invoices/new", [])).toEqual([]);
     expect(toursOnPage("/invoices/new", ["bills.create", "reports.view"])).toEqual([]);
     expect(toursOnPage("/invoices/new", ["invoices.create"]).map((t) => t.id)).toEqual(["new-invoice"]);
-    expect(toursOnPage("/invoices", ["*"])).toEqual([]);
+    // A list has the tours that begin on it, and a record's page those that go on to it.
+    expect(toursOnPage("/invoices", ["*"]).map((t) => t.id)).toEqual(["credit-note", "recurring-invoice"]);
+    expect(toursOnPage("/invoices/0198a7c2-5d1e-7b3a-9f10-2c4e6a8b0d12", ["invoices.create"]).map((t) => t.id)).toEqual(["credit-note", "recurring-invoice"]);
+    expect(toursOnPage("/invoices/0198a7c2-5d1e-7b3a-9f10-2c4e6a8b0d12", ["payments.pay"]).map((t) => t.id)).toEqual(["customer-refund"]);
+    expect(toursOnPage("/audit", ["*"])).toEqual([]);
     expect(tourForSection("sales/invoices#create-an-invoice", ["invoices.view"])).toBeNull();
     expect(tourForSection("sales/invoices#create-an-invoice", ["invoices.create"])?.id).toBe("new-invoice");
     expect(tourForSection("sales/invoices#send-an-invoice", ["*"])).toBeNull();
@@ -143,6 +180,67 @@ describe("what a tour is checked for", () => {
     expect(said(tour([plain, { ...plain, target: "#a", needs: "choice", optional: true }, plain]))).toContain("always on the page");
     expect(said(tour([plain, { ...plain, target: "button[name=\"intent\"]", needs: "press" }, plain]))).toContain("data-assist");
     expect(faults(tour([plain, { ...plain, target: "[data-assist=\"show-open\"]", needs: "press" }, plain]))).toEqual([]);
+    expect(faults(tour([plain, { ...plain, target: "[data-assist=\"menu-more\"], [data-assist=\"menu-actions\"]", needs: "press", unless: "#a" }, plain]))).toEqual([]);
+  });
+
+  it("says what a tour that goes on to another page lacks", () => {
+    const said = (t: Tour) => faults(t).join("\n");
+    const list = { ...plain, target: "#list", needs: "open" as const };
+    expect(faults(tour([plain, list, { ...plain, target: "#a", on: "/t/*" }, plain]))).toEqual([]);
+    expect(said(tour([{ ...plain, on: "/t/*" }, plain, plain]))).toContain("the first step is on the page the tour starts on");
+    expect(said(tour([plain, list, { ...plain, target: "#a", on: "t/*" }, plain]))).toContain("a path of the app");
+    expect(said(tour([plain, list, { ...plain, target: "#a", on: "/t//x" }, plain]))).toContain("a path of the app");
+    expect(said(tour([plain, { ...plain, target: "#a" }, { ...plain, target: "#b", on: "/t/*" }, plain]))).toContain("says what to open");
+    expect(said(tour([plain, list, { ...plain, target: "#a" }, plain]))).toContain("the page the next step is on");
+    expect(said(tour([plain, list, { ...plain, target: "#a", on: "/t" }, plain]))).toContain("another page than its own");
+    expect(said(tour([plain, { ...plain, target: "#a", unless: "#b" }, plain]))).toContain("only a menu");
+    expect(said(tour([plain, { ...plain, target: "[data-assist=\"menu-more\"]", needs: "press", unless: " " }, plain]))).toContain("only a menu");
+  });
+});
+
+describe("the page a step is on", () => {
+  const steps = tour([plain, { ...plain, target: "#list", needs: "open" }, { ...plain, target: "#more", on: "/t/*", needs: "open" },
+    { ...plain, target: "#date", on: "/t/*/credit-note" }, { ...plain, target: "#save" }, plain]);
+
+  it("is the one last named, and the tour's first page until one is", () => {
+    expect([0, 1, 2, 3, 4, 5].map((i) => pageOf(steps, i))).toEqual(["/t", "/t", "/t/*", "/t/*/credit-note", "/t/*/credit-note", "/t/*/credit-note"]);
+    expect(pageOf({ ...steps, start: "/banking?tab=new" }, 0)).toBe("/banking");
+    expect(pageOf(steps, 99)).toBe("/t/*/credit-note");
+  });
+
+  it("takes a * for one record, never for a page of the app", () => {
+    expect(onPage("/invoices/*", "/invoices/0198a7c2-5d1e-7b3a-9f10-2c4e6a8b0d12")).toBe(true);
+    expect(onPage("/invoices/*", "/invoices/42")).toBe(true);
+    expect(onPage("/invoices/*", "/invoices/new")).toBe(false);
+    expect(onPage("/invoices/*", "/invoices/recurring")).toBe(false);
+    expect(onPage("/invoices/*", "/invoices")).toBe(false);
+    expect(onPage("/invoices/*", "/invoices/42/credit-note")).toBe(false);
+    expect(onPage("/invoices/*/credit-note", "/invoices/42/credit-note")).toBe(true);
+    expect(onPage("/invoices/*/credit-note", "/invoices/42/edit")).toBe(false);
+    expect(onPage("/banking/*/statement", "/banking/7f/statement/")).toBe(true);
+    expect(onPage("/invoices", "/invoices")).toBe(true);
+    expect(onPage("/invoices", "/bills")).toBe(false);
+    expect(onPage("/", "/")).toBe(true);
+    expect(onPage("/", "/invoices")).toBe(false);
+    expect(onPage("/invoices", "/")).toBe(false);
+  });
+
+  it("finds where a tour begins on the page a person is on", () => {
+    expect(stepFor(steps, "/t")).toBe(0);
+    expect(stepFor(steps, "/t/42")).toBe(2);
+    expect(stepFor(steps, "/t/42/credit-note")).toBe(3);
+    expect(stepFor(steps, "/elsewhere")).toBe(-1);
+    expect(stepFor(steps, "/t/new")).toBe(-1);
+  });
+
+  it("knows the tab a tour starts on", () => {
+    expect(startHolds("/banking?tab=new", "?tab=new")).toBe(true);
+    expect(startHolds("/banking?tab=new", "tab=new&kind=cash")).toBe(true);
+    expect(startHolds("/banking?tab=new", "")).toBe(false);
+    expect(startHolds("/banking?tab=new", "?tab=transfer")).toBe(false);
+    expect(startHolds("/banking?tab=new#top", "?tab=new")).toBe(true);
+    expect(startHolds("/reports", "?range=this-month")).toBe(true);
+    expect(startHolds("/reports", "")).toBe(true);
   });
 });
 
@@ -168,6 +266,16 @@ describe("going through a tour", () => {
     expect(nextStep(steps, 0, -1, none)).toBe(0);
     expect(nextStep(steps, 5, 1, none)).toBe(5);
     expect(nextStep(steps, 4, 1, gone("#a", "#b", "#c", "#d"))).toBe(5);
+  });
+
+  it("leaves out a menu's step when what the menu holds already stands on the page", () => {
+    const menu = tour([plain, { ...plain, target: "[data-assist=\"menu-more\"]", needs: "press", unless: "#convert" }, { ...plain, target: "#convert" }, plain]);
+    const onScreen = (...selectors: string[]) => (selector: string) => selectors.includes(selector);
+    expect(nextStep(menu, 0, 1, none)).toBe(1);
+    expect(nextStep(menu, 0, 1, none, onScreen())).toBe(1);
+    expect(nextStep(menu, 0, 1, none, onScreen("#convert"))).toBe(2);
+    expect(nextStep(menu, 2, -1, none, onScreen("#convert"))).toBe(0);
+    expect(nextStep(menu, 2, -1, none, onScreen("#other"))).toBe(1);
   });
 });
 
@@ -263,6 +371,22 @@ describe("where a person is in a tour", () => {
     expect(JSON.parse(kept.get("eb-tour")!)).toMatchObject({ id: "new-invoice", step: 4 });
     again.stopTour();
     expect(kept.has("eb-tour")).toBe(false);
+  });
+
+  it("begins at a step given, or leaves the player to find the step that is on the page", async () => {
+    vi.stubGlobal("window", { sessionStorage: storage });
+    const store = await fresh();
+    store.startTour("credit-note", 2);
+    expect(JSON.parse(kept.get("eb-tour")!)).toMatchObject({ id: "credit-note", step: 2 });
+    store.startTour("credit-note", store.FROM_HERE);
+    expect(JSON.parse(kept.get("eb-tour")!)).toMatchObject({ id: "credit-note", step: -1 });
+    // Kept across a page that loads afresh, until the player has found the step; anything lower is not a step at all.
+    const again = await fresh();
+    again.moveTour(2);
+    expect(JSON.parse(kept.get("eb-tour")!)).toMatchObject({ step: 2 });
+    kept.set("eb-tour", JSON.stringify({ id: "credit-note", step: -2, at: Date.now() }));
+    (await fresh()).moveTour(1);
+    expect(JSON.parse(kept.get("eb-tour")!)).toMatchObject({ step: -2 });
   });
 
   it("forgets a tour left standing for half an hour, and anything else kept under its name", async () => {

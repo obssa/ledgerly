@@ -1,6 +1,6 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a form, and go straight to where the work is done.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, and go straight to where the work is done.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
@@ -86,25 +86,82 @@ at a time, and a small box beside it says what that field is for.
 
 ![A guided tour on the New invoice form: a ring round the Customer field, and the box that says what it is for](shot:help-assistant-tour)
 
-There are tours for these tasks:
-
-| Tour | Starts on |
-| --- | --- |
-| Create an invoice | **New › Invoice** |
-| Receive a payment | **New › Payment received** |
-| Enter a bill | **New › Bill** |
-| Pay a supplier | **New › Payment made** |
-| Record an expense | **New › Expense** |
-| Post a manual journal | **New › Journal entry** |
-| Read the profit and loss | **Reports › Profit and loss** |
-| Read the trial balance | **Reports › Trial balance** |
-| Set up tax rates | **Tax › Tax rates** |
-| Prepare the VAT return | **Tax › Tax centre** |
-
 A tour only points and explains. It never types into a field, and it never presses **Save**, **Approve**, **Send** or
 **Delete**: you do. It skips a field your company does not use. If you go to another page in the middle, the box
 says so and offers **Go to the page**. A tour you leave standing is forgotten after half an hour, and when you sign
 out.
+
+### Tours that go on to a record
+
+Some tasks are done on the page of one record: a credit note is issued from its invoice, goods are received on
+their purchase order. Such a tour starts on the list.
+
+1. The box asks you to open the record, for example the invoice to credit. Click its number in the list.
+2. The tour goes on by itself on the record's page, and points at the menu and the button to press.
+3. When the button opens a pop-up window, the tour goes through its fields there.
+
+If you are already on the record's page, open the assistant there and click **Show me** under **On this page**: the
+tour begins with what is on that page.
+
+Not every record can take every task. An invoice that is still a draft cannot be credited, and a credit note with no
+credit left cannot be refunded. On such a record the box says the button is not on the page: go back and open
+another record.
+
+### The tours
+
+| Area | Tour | Starts on |
+| --- | --- | --- |
+| Sales | Create an invoice | **New › Invoice** |
+| | Receive a payment | **New › Payment received** |
+| | Create a quote | **New › Quote** |
+| | Turn a quote into an invoice | **Sales › Quotes**, then the quote |
+| | Create a sales order | **New › Sales order** |
+| | Invoice a sales order | **Sales › Sales orders**, then the order |
+| | Record a cash sale | **New › Cash sale** |
+| | Issue a credit note | **Sales › Invoices**, then the invoice |
+| | Refund a customer | **Sales › Credit notes**, then the credit note |
+| | Make an invoice recurring | **Sales › Invoices**, then the invoice |
+| | Add a customer | **New › Customer** |
+| | Send customer statements | **Sales › Statements** |
+| Purchases | Enter a bill | **New › Bill** |
+| | Pay a supplier | **New › Payment made** |
+| | Record an expense | **New › Expense** |
+| | Create a purchase order | **New › Purchase order** |
+| | Receive goods on a purchase order | **Purchases › Purchase orders**, then the order |
+| | Make an expense claim | **New › Expense claim** |
+| | Add a supplier | **New › Supplier** |
+| Banking | Open a bank or cash account | **Banking › Bank and cash**, the **New account** tab |
+| | Import a bank statement | **Banking › Bank and cash**, then the account |
+| | Add a bank rule | **Banking › Bank rules** |
+| | Reconcile a bank account | **Banking › Reconciliations** |
+| | Move money between accounts | **New › Transfer** |
+| | Make a bank deposit | **Banking › Bank deposits**, then **Make a deposit** |
+| Inventory | Add a product or service | **New › Product or service** |
+| | Count your stock | **Inventory › Stock count** |
+| Accounting | Post a manual journal | **New › Journal entry** |
+| | Set up a recurring journal | **Accounting › Recurring journals**, then **New recurring journal** |
+| | Add an account to the chart | **Accounting › Chart of accounts** |
+| | Enter opening balances | **Accounting › Opening balances** |
+| | Register a fixed asset | **New › Fixed asset** |
+| | Create a budget | **Accounting › Budgets** |
+| | Lock a period | **Settings › Accounting** |
+| | Close the month | **Accounting › Close the books** |
+| Tax | Set up tax rates | **Tax › Tax rates** |
+| | Prepare the VAT return | **Tax › Tax centre** |
+| Reports | Read the profit and loss | **Reports › Profit and loss** |
+| | Read the balance sheet | **Reports › Balance sheet** |
+| | Read the cash flow statement | **Reports › Cash flow** |
+| | Read the trial balance | **Reports › Trial balance** |
+| | Read the general ledger | **Reports › General ledger** |
+| | Read who owes you (AR ageing) | **Reports › AR ageing summary** |
+| | Read what you owe (AP ageing) | **Reports › AP ageing summary** |
+| Settings | Invite someone to your team | **Settings › Team** |
+| | Set document numbering | **Settings › Forms** |
+
+The two tours under Settings are for owners and admins, who alone can do those tasks.
+
+A new company also finds these tours beside its first steps, in the **Getting started** list on
+[the overview](guide:getting-started/the-overview#getting-started).
 
 You see **Show me** only for a task your role can do. A tour works on a phone too: the box lies along the bottom of
 the screen, or along the top when the field is low on the page.
@@ -136,6 +193,9 @@ The assistant is on for a new company. An owner or admin can turn it off for eve
 
 The **Help** button and the **Answer:** rows in the search go away for everyone in the company, and come back when
 you turn it on again. The change is written to the [audit log](guide:settings/audit-log).
+
+Under the same heading, **Show Getting started on the Overview** shows or hides a new company's list of first steps
+(see [Getting started](guide:getting-started/the-overview#getting-started)). That list needs **Help** turned on.
 
 ## Who can use it
 

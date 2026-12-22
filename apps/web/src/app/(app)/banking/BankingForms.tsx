@@ -108,7 +108,7 @@ export function NewBankAccount({ base, currencies, allCurrencies = [], canTurnOn
             : `A savings account under its current account, a till under the shop's cash. Only accounts in ${currency} are listed.`}
         </p>
       </div>
-      <div>
+      <div data-assist="new-account-code">
         <span className="field-label">Code</span>
         <p className="num py-2 text-[14px] font-semibold" aria-describedby="code-hint">{code ?? "None free"}</p>
         <p id="code-hint" className="mt-1 text-[13px] text-muted">

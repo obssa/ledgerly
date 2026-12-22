@@ -763,7 +763,15 @@
       "why is there no show me button",
       "the tour is waiting for me to choose a customer",
       "do tours work on a phone",
-      "next and back in a tour"
+      "next and back in a tour",
+      "the tour asks me to open an invoice first",
+      "tour for issuing a credit note",
+      "show me how to receive goods on a purchase order",
+      "is there a tour for reconciling the bank",
+      "tour says the button is not on the page",
+      "start a tour from a record's page",
+      "list of all guided tours",
+      "tour for inviting my team"
     ],
     "ask-from-the-search-box": [
       "ask a question in the search box",

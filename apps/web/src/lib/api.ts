@@ -72,7 +72,11 @@ export interface CompanySettings {
   /** 153: sales orders delivered in parts on delivery notes that take the goods out of stock; off unless switched on. */
   delivery_notes?: boolean;
   /** The assistant (Help in the top bar, answers from the guide) for everyone in the company: on unless turned off. */
-  assistant?: { enabled: boolean };
+  assistant?: { enabled: boolean;
+    /** Getting started on the Overview: shown to a new company until an owner or admin hides it (or brings it back). */
+    getting_started?: boolean;
+    /** The steps of Getting started this company marked as not needed ("opening", "team"). */
+    skipped?: string[] };
   /** 160: the roles that see an account's balance when choosing it (owners and admins always do). */
   balance_roles?: string[];
   /** Who must use an authenticator app to work here (SECURITY.md S2): owners and admins (default), everyone, or nobody. */

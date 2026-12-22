@@ -142,8 +142,12 @@ final class CompanySettingsController extends Controller
             'tax_reminders' => ['sometimes', 'boolean'],
             'issue_reports' => ['sometimes', 'boolean'],   // 127: the Report an issue button for everyone in the company
             // The assistant (Help on every page) for everyone in the company: on unless switched off.
-            'assistant' => ['sometimes', 'array:enabled'],
+            'assistant' => ['sometimes', 'array:enabled,getting_started,skipped'],
             'assistant.enabled' => ['boolean'],
+            // Getting started on the Overview: shown or hidden, and the steps this company has nothing to do for.
+            'assistant.getting_started' => ['boolean'],
+            'assistant.skipped' => ['array', 'max:'.count(\App\Domain\Assist\AssistantSetting::SKIPPABLE)],
+            'assistant.skipped.*' => ['string', 'distinct', 'in:'.implode(',', \App\Domain\Assist\AssistantSetting::SKIPPABLE)],
             // 153: sales orders delivered in parts on delivery notes that take the goods out of stock (071); off by default.
             'delivery_notes' => ['sometimes', 'boolean'],
             // 160: the roles that see an account's balance when choosing it (owners and admins always do).

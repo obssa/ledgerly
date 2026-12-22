@@ -2317,6 +2317,48 @@ export async function getCompanyCountry(): Promise<string | undefined> {
   }
 }
 
+/**
+ * Getting started on the Overview: whether this person is shown it (the assistant is offered to them, and the list is
+ * on for the company), the steps marked as not needed, and what the steps read from the settings. From the settings
+ * request every page already makes, so it costs nothing more.
+ */
+export async function getStartSettings(): Promise<{ shown: boolean; skipped: string[]; canManage: boolean; taxOnFile: boolean; may: string[] }> {
+  await connection();
+  const none = { shown: false, skipped: [], canManage: false, taxOnFile: false, may: [] };
+  if (isDemoMode()) return none;
+  try {
+    const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
+    return {
+      shown: settings.can?.assistant === true && settings.assistant?.getting_started === true,
+      skipped: settings.assistant?.skipped ?? [],
+      canManage: settings.can?.manage === true,
+      // The tax number every invoice carries, and the VAT number of a company registered for VAT.
+      taxOnFile: Boolean(settings.tin) && (!settings.vat_registered || Boolean(settings.vat_number)),
+      may: settings.can?.assistant_may ?? [],
+    };
+  } catch (error) {
+    if (error instanceof ApiError) return none;
+    throw error;
+  }
+}
+
+/**
+ * Whether the opening balances are in (the opening entry, or an open invoice, bill or credit brought in from the old
+ * books) and whether this person may enter them; null for a role that does not see them. Asked for only while
+ * Getting started is shown, and inside its own part of the page, so the Overview does not wait for it.
+ */
+export async function getOpeningState(): Promise<{ entered: boolean; canEnter: boolean } | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  try {
+    const opening = await withApi((ctx) => ledgerly.openingBalances(ctx), { frame: true });
+    return { entered: opening.journal_entry !== null || (opening.documents?.length ?? 0) > 0 || (opening.credits?.length ?? 0) > 0, canEnter: opening.can.enter };
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
 export async function getCompanyToday(): Promise<string> {
   return (await getCompanyDay()).today;
 }

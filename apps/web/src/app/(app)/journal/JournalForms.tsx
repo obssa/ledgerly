@@ -462,7 +462,7 @@ export function RecurringForm({ accounts, above, dimensions, template }: {
       </div>
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={above} dimensions={dimensions} bad={bad} />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : template ? "Save changes" : "Set up recurring journal"}</button>
+        <button type="submit" data-assist="save-recurring-journal" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : template ? "Save changes" : "Set up recurring journal"}</button>
         <span className="text-[13px] text-muted">
           Each entry posts on its date without approval, so the total stays within the company&apos;s approval limit. {template ? "Saving makes it post as you." : ""}
         </span>

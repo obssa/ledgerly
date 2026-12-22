@@ -111,12 +111,13 @@ export function ActionDialog({ name, title, intro, wide = false, startOpen = fal
 
 /**
  * A button that opens a pop-up by its name: a menu's item, a button in a card, or a button in another pop-up (which
- * closes first, so two are never stacked). The menu it sits in closes too.
+ * closes first, so two are never stacked). The menu it sits in closes too. Named for the assistant's guided tours
+ * (data-assist="open-<name>"), which point at it and wait for the pop-up to open.
  */
 export function OpenAction({ name, className = "btn", children }: { name: string; className?: string; children: ReactNode }) {
   const hosting = useContext(DialogContext);
   return (
-    <button type="button" aria-haspopup="dialog" className={className} onClick={(e) => {
+    <button type="button" aria-haspopup="dialog" data-assist={`open-${name}`} className={className} onClick={(e) => {
       const from = e.currentTarget;
       const menu = from.closest<HTMLDetailsElement>("details[data-menu]");
       hosting?.close();

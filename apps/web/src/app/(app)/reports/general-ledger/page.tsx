@@ -143,7 +143,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
           ...chips.map((c) => c.label)]} />}
       {gl?.accounts.map((a) => { const acols = a.currency ? cols : withoutUnusedForeign(cols, a.lines.map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN); return (
         <Card key={a.account_id} className="mb-4 !p-2" label={`${a.code} ${a.name}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2">
+          <div data-assist="ledger-account" className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2">
             <h2 className="text-[15px] font-bold"><Link href={`/accounts/${encodeURIComponent(a.account_id)}`} className="hover:underline"><span className="num">{a.code}</span> {a.name}</Link>{a.currency && <span className="ml-2 text-[12px] font-semibold text-muted">{a.currency}</span>}</h2>
             {a.lines.length > 0 && (
               <Link href={`/journal/reclassify?${new URLSearchParams({ account_id: a.account_id, from: gl.from, to: gl.to }).toString()}`} className="text-[13px] font-semibold text-brand hover:underline print:hidden">
@@ -151,7 +151,7 @@ export default async function GeneralLedgerPage({ searchParams }: PageProps<"/re
               </Link>
             )}
           </div>
-          <div className="overflow-x-auto">
+          <div data-assist="ledger-lines" className="overflow-x-auto">
             <table className="tbl tbl-tight">
               <thead><tr>{acols.map((c) => <th key={c} scope="col" className={align(c).includes("text-right") ? "!text-right" : ""}>{header(c, gl.currency)}</th>)}</tr></thead>
               <tbody>

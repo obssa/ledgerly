@@ -19,7 +19,7 @@ import { CURRENCIES } from "@/lib/decimal";
 import type { FormState } from "@/lib/forms";
 import { requiredUnder, type WithoutApp } from "@/lib/settings";
 import { AccountOptions } from "@/components/AccountOptions";
-import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN } from "@/lib/settings";
+import { FORM_FIELDS, DATE_FORMAT_CHOICES, VAT_SHOWN, REMINDERS_SHOWN, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, TEMPLATE_SHOWN, INTEREST_SHOWN, DELIVERY_NOTES_SHOWN, BALANCE_ROLES_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS } from "@/lib/settings";
 import { addDimension, addExchangeRate, saveCompanySettings, saveNumbering, addPaymentTerm, savePaymentTerm, saveFormContent, saveOfficialRates, setCurrency, setPeriodLock, toggleDimension } from "./actions";
 
 type Settings = CompanySettings & { demo: boolean };
@@ -202,6 +202,11 @@ export function CompanyProfileForm({ settings }: { settings: Settings }) {
               <input type="hidden" name={ASSISTANT_SHOWN} value="1" />
               <input type="checkbox" id="assistant" name="assistant" defaultChecked={settings.assistant?.enabled ?? true} className="mt-0.5 size-4" />
               <span>Show <b>Help</b> to everyone in this company: a button at the top of every page that explains the page and answers questions from the user guide. It runs inside Evenbooks; nothing typed into it is sent anywhere else or kept.</span>
+            </label>
+            <label className="flex items-start gap-2.5 text-sm" htmlFor="getting-started">
+              <input type="hidden" name={GETTING_STARTED_WAS} value={settings.assistant?.getting_started ? "1" : "0"} />
+              <input type="checkbox" id="getting-started" name="getting_started" defaultChecked={settings.assistant?.getting_started ?? false} className="mt-0.5 size-4" />
+              <span>Show <b>Getting started</b> on the Overview: the first steps for a new company (bank accounts, opening balances, tax, team, first invoice), each ticked when the books show it done. A new company has it for its first 90 days unless it is hidden sooner. It needs Help switched on.</span>
             </label>
           </fieldset>
         </>

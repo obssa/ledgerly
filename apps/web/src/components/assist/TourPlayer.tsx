@@ -2,17 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/app-shell/Icon";
 import { tourById } from "@/content/assist/tours";
-import { bubbleAt, nextStep, pathOfStart, type Tour, type TourStep } from "@/lib/assist/tours";
-import { moveTour, stopTour, type TourAt } from "./tour";
+import { bubbleAt, nextStep, onPage, pageOf, pathOfStart, startHolds, stepFor, type Tour, type TourStep } from "@/lib/assist/tours";
+import { FROM_HERE, moveTour, stopTour, type TourAt } from "./tour";
 
 /*
  * Plays a guided tour on the real page: a ring round the field or button a step is about, and beside it a bubble
  * that says what it is for, with Back, Next and Stop. The person does the typing; the player presses nothing and
  * changes nothing. Ours, not a library's, because the app's pop-up windows are the browser's own modal dialogs: what
  * is drawn outside an open one lies under it and cannot be clicked, so the ring and the bubble are drawn inside it.
+ *
+ * A tour may go from one page to another (from a list to the record opened from it): each step knows the page it is
+ * on, and the tour goes on by itself when the person opens that page.
  */
 
 /** The first match that is on the screen: the app keeps the page before this one in the document, hidden. */
@@ -25,6 +28,8 @@ function seen(selector: string): HTMLElement | null {
   }
   for (const el of found) {
     if (el.getClientRects().length === 0 || el.closest("[hidden], [inert]")) continue;
+    // What a closed menu holds is laid out but not drawn, so it still has a place on the page: ask the browser.
+    if (typeof el.checkVisibility === "function" && !el.checkVisibility()) continue;
     if (getComputedStyle(el).visibility === "hidden") continue;
     return el;
   }
@@ -32,6 +37,7 @@ function seen(selector: string): HTMLElement | null {
 }
 
 const missing = (step: TourStep) => !step.target || seen(step.target) === null;
+const there = (selector: string) => seen(selector) !== null;
 
 type Standing =
   | "found"     // what the step points at is on the screen (or it points at nothing)
@@ -40,13 +46,17 @@ type Standing =
   | "covered";  // there, but a pop-up window is open over the page
 
 export function TourPlayer({ at, may }: { at: TourAt; may: readonly string[] }) {
+  const pathname = usePathname();
   const tour = tourById(at.id);
   // A tour that is not there, or of a task the person's role cannot do (a link written by hand), is not played.
   const gone = !tour || at.step >= tour.steps.length || !(may.includes(tour.may) || may.includes("*"));
+  // Asked for by a link: it begins with the first step that is on the page the link opened.
+  const from = !gone && at.step === FROM_HERE ? Math.max(0, stepFor(tour, pathname)) : null;
   useEffect(() => {
     if (gone) stopTour();
-  }, [gone]);
-  return gone ? null : <Playing tour={tour} index={at.step} />;
+    else if (from !== null) moveTour(from);
+  }, [gone, from]);
+  return gone || at.step < 0 ? null : <Playing tour={tour} index={at.step} />;
 }
 
 function Playing({ tour, index }: { tour: Tour; index: number }) {
@@ -54,6 +64,13 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
   const last = index === tour.steps.length - 1;
   const router = useRouter();
   const pathname = usePathname();
+  const search = useSearchParams().toString();
+  // The page this step is on, and whether the person is somewhere else (another page, or another tab of the first).
+  const page = pageOf(tour, index);
+  const home = page === pathOfStart(tour.start);
+  const elsewhere = !onPage(page, pathname) || (home && !startHolds(tour.start, search));
+  const away = useRef(elsewhere);
+  const held = useRef<string | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [standing, setStanding] = useState<Standing>("looking");
   const ring = useRef<HTMLDivElement>(null);
@@ -71,7 +88,7 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
     let bound: HTMLElement | null = null;
     let onward = 0;
 
-    const done = () => moveTour(nextStep(tour, index, 1, missing));
+    const done = () => moveTour(nextStep(tour, index, 1, missing, there));
     const onPress = () => done();
     const onChoice = (e: Event) => {
       const value = (e.target as HTMLSelectElement).value;
@@ -90,6 +107,11 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
     const measure = () => {
       const dialog = document.querySelector<HTMLElement>("dialog[open]");
       setHost(dialog ?? document.body);
+      // A menu's step, when what it holds already stands on the page: on to the next.
+      if (step.unless && there(step.unless) && index > 0 && index < tour.steps.length - 1) {
+        moveTour(nextStep(tour, index, direction.current, missing, there));
+        return;
+      }
       const el = step.target ? seen(step.target) : null;
       bind(el);
       let now: Standing = "found";
@@ -99,11 +121,12 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
           const ahead = direction.current === 1 ? tour.steps.slice(index + 1) : tour.steps.slice(0, index).reverse();
           const sure = ahead.find((s) => s.target && !s.optional);
           if (sure?.target ? seen(sure.target) !== null : performance.now() - began > 600) {
-            moveTour(nextStep(tour, index, direction.current, missing));
+            moveTour(nextStep(tour, index, direction.current, missing, there));
             return;
           }
         }
-        now = performance.now() - began > 1200 ? "late" : "looking";
+        // On another page there is nothing to wait for; on the right one the page may still be arriving.
+        now = performance.now() - began > (away.current ? 300 : 1200) ? "late" : "looking";
       } else if (el && dialog && !dialog.contains(el)) {
         now = "covered";
       }
@@ -187,6 +210,18 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
     };
   }, [tour, index, step]);
 
+  useEffect(() => {
+    away.current = elsewhere;
+  }, [elsewhere]);
+
+  // A step that says "open this" is done when the person has: the page the next step is on is the one now open. Not
+  // straight after Back from that page, where they are still on it and have asked to see this step again.
+  useEffect(() => {
+    if (held.current !== null && held.current !== pathname) held.current = null;
+    if (step.needs !== "open" || index >= tour.steps.length - 1 || held.current === pathname) return;
+    if (onPage(pageOf(tour, index + 1), pathname) && !onPage(pageOf(tour, index), pathname)) moveTour(index + 1);
+  }, [tour, index, step, pathname]);
+
   // The cursor starts on Next, so Enter walks through the tour; after that it stays wherever the person puts it.
   // Again on each page the tour comes to, where the app has just moved the cursor to the top of the new page; never
   // inside a pop-up window, whose first field the cursor belongs in.
@@ -206,12 +241,13 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
   };
   const go = (way: 1 | -1) => {
     direction.current = way;
-    if (way === 1 && last) stop();
-    else moveTour(nextStep(tour, index, way, missing));
+    if (way === 1 && last) return stop();
+    const to = nextStep(tour, index, way, missing, there);
+    if (way === -1 && tour.steps[to].needs === "open") held.current = pathname;
+    moveTour(to);
   };
 
   if (!host) return null;
-  const elsewhere = pathname !== pathOfStart(tour.start);
   return createPortal(
     <div data-tour-layer="" className="print:hidden">
       <div ref={probe} aria-hidden="true" className="pointer-events-none fixed left-0 top-0 size-0" />
@@ -241,15 +277,16 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
           )}
           {standing === "late" && (
             <p className="mt-2 rounded-lg bg-canvas px-2.5 py-2 text-[13px] leading-relaxed">
-              {elsewhere ? "This is on another page." : "This is not on the page yet. It shows once the step before is done."}
+              {!elsewhere ? "This is not on the page yet. It shows once the step before is done."
+                : page.includes("*") ? "This is on another page: the one the step before opens." : "This is on another page."}
             </p>
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" data-tour-back="" className="btn" disabled={index === 0} onClick={() => go(-1)}>Back</button>
           <button ref={next} type="button" data-tour-next="" className="btn btn-primary" onClick={() => go(1)}>{last ? "Done" : "Next"}</button>
-          {standing === "late" && elsewhere && (
-            <button type="button" className="btn" onClick={() => router.push(tour.start)}>Go to the page</button>
+          {standing === "late" && elsewhere && !page.includes("*") && (
+            <button type="button" className="btn" onClick={() => router.push(home ? tour.start : page)}>Go to the page</button>
           )}
         </div>
       </section>

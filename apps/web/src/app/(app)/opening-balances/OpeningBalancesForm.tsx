@@ -65,7 +65,7 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
       {state?.error && <p role="alert" className="mb-4 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
       {state?.notice && <p role="status" className="mb-4 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{state.notice}</p>}
 
-      <div className="overflow-x-auto">
+      <div data-assist="opening-trial-balance" className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
             <tr className="text-left text-[12px] uppercase tracking-wide text-muted">
@@ -160,7 +160,7 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
         </table>
       </div>
 
-      <p role="status" className={`mt-3 text-sm font-semibold ${totals.difference === "0.00" ? "text-good" : "text-warn"}`}>
+      <p role="status" data-assist="opening-difference" className={`mt-3 text-sm font-semibold ${totals.difference === "0.00" ? "text-good" : "text-warn"}`}>
         {totals.difference === "0.00"
           ? "Debits equal credits."
           : `Difference ${formatAmount(totals.difference)}: it will go to Opening balance equity and be flagged.`}

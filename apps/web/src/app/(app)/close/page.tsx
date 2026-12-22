@@ -22,7 +22,7 @@ export default async function ClosePage({ searchParams }: PageProps<"/close">) {
       <PageTitle title="Close the books" />
       {!checklist ? <p className="text-[14px] text-muted">Closing the books is for accountants, owners and admins (and not available in the demo).</p> : (
         <>
-          <form className="mb-4 flex flex-wrap items-end gap-2.5">
+          <form data-assist="close-check" className="mb-4 flex flex-wrap items-end gap-2.5">
             <div><label className="field-label" htmlFor="period_end">Period ends on</label><DateInput plain className="field" id="period_end" name="period_end" defaultValue={checklist.period_end} /></div>
             <button type="submit" className="btn">Check</button>
             <p className="text-[13px] text-muted">

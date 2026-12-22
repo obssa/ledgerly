@@ -28,7 +28,7 @@ export function ColumnCustomizer<K extends string>({ defs, cols, keep, moveHref,
   const hidden = Object.entries(keep).filter(([k, v]) => v && !["cols", "col", "customize"].includes(k)) as [string, string][];
 
   return (
-    <details className="mb-4 rounded-[14px] border border-line bg-surface p-4 print:hidden">
+    <details data-assist="customize-columns" className="mb-4 rounded-[14px] border border-line bg-surface p-4 print:hidden">
       <summary className="cursor-pointer text-sm font-bold">{summary}</summary>
       <form className="mt-3">
         {hidden.map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}

@@ -157,12 +157,49 @@ export const newInvoice: Tour = {
   would. Follow the page from top to bottom, so the page does not jump back and forth.
 - `optional: true` for a field only some companies, roles or settings have: it is left out when it is not there.
 - `needs: "choice"` when the rest of the page depends on a choice in a list (the customer); `needs: "press"` only for
-  a button that shows more of the page and saves nothing, named `data-assist="show-…"`. The tour goes on by itself
-  once the person has done it. **A tour never waits for, and never presses, Save, Approve, Send or Delete.**
+  a button that shows more of the page and saves nothing. Such a button is named in the page: `data-assist="show-…"`
+  for a button of the page, `menu-…` for a menu of a record's page (`menu-more`, and `menu-actions` on a phone: point
+  at both, with a comma), `open-…` for a button that opens a pop-up window (`open-refund`: every `OpenAction` has
+  one, from its pop-up's name). The tour goes on by itself once the person has done it. **A tour never waits for, and
+  never presses, Save, Approve, Send or Delete.**
 - The first step and the last have no target: the tour's opening words and its closing words.
+
+A task done on one record's page (a credit note from its invoice) starts on the list and goes on to the record:
+
+```ts
+  start: "/invoices",
+  steps: [
+    { title: "Issue a credit note", text: "…" },
+    { target: "section[aria-label=\"Invoices\"]", title: "Open the invoice", needs: "open", text: "Click the number of …" },
+    { target: "[data-assist=\"menu-more\"], [data-assist=\"menu-actions\"]", on: "/invoices/*", title: "More", needs: "press", text: "…" },
+    { target: "[data-menu] a[href$=\"/credit-note\"]", title: "Credit note", needs: "open", text: "…" },
+    { target: "#issue_date", on: "/invoices/*/credit-note", title: "Credit note date", text: "…" },
+    …
+```
+
+- `on` is the page a step is on, and the steps after it, until the next `on`: a path of the app with `*` for one
+  record. The steps before the first `on` are on the tour's `start` page.
+- `needs: "open"` on the step before: the person opens the page (clicks the record in the list, or a link), and the
+  tour goes on when they are there. Say in the text which record will do ("a posted invoice").
+- `unless: "<selector>"` on a menu's step leaves the step out when what the menu holds is already on the page (the
+  button is the record's main button in one status and under **More** in another).
+- **Show me** on the record's own page starts at the first step that is on that page.
+- The browser test opens the records of the list in turn, up to six, and one that lets the tour through is enough.
+  If the demo company has no such record at all, name the tour in `NO_RECORD` in `e2e/tours.mjs` with the reason; the
+  test then stops at the record's page, says so in its report, and fails the day the demo company does have one.
+
+A tour for something only owners and admins do (the team, the company's settings) has `may: "users.manage"` or
+`"company.manage"`: the two names in `AssistantSetting::ADMIN_ONLY` on the API.
 
 `src/lib/assist/tours.test.ts` says what a tour lacks (its page, its piece of the guide, its permission, its texts).
 `e2e/tours.mjs` then plays every tour in a browser on the demo company, on a laptop and on a phone (CI job
 "walkthrough", step "Every tour"), and fails when a target is not on the page: so a tour cannot go stale when a form
 changes. Its report names each optional step it never saw; check that the demo company really has no such field.
 When you add a tour, add it to the table in `12-help/06-the-assistant.md`.
+
+### Getting started: `src/lib/assist/gettingStarted.ts`
+
+The list of first steps on a new company's Overview. Each step has a page, a tour and a fact read from the books
+that says it is done; nothing about progress is stored. A new step needs its fact from data the Overview already
+loads (`app/(app)/page.tsx`), or a reason good enough to ask for more. The steps a company may mark as not needed
+are `SKIPPABLE`, the same list as `AssistantSetting::SKIPPABLE` on the API (a test compares them).

@@ -91,7 +91,7 @@ export default async function BalanceSheetPage({ searchParams }: PageProps<"/rep
             <ReportHeader title="Balance sheet" period={asOfLabel(asOf, at.ctx)}
               filters={[show === "active" ? "Accounts with activity" : show === "non_zero" ? "Accounts with a balance" : null,
                 cmp.dates.length ? `Compared with ${cmp.dates.map((d) => asOfLabel(d.asOf, at.ctx).replace(/^As of /, "")).join(", ")}` : null, ...dimLabels]} />
-            <div className="mb-3 flex flex-wrap items-center justify-center gap-3">
+            <div data-assist="balance-check" className="mb-3 flex flex-wrap items-center justify-center gap-3">
               <FilteredNote dims={dims} />
               {bs.equation.balanced ? <Pill tone="good">Assets = Liabilities + Equity</Pill> : <Pill tone="bad">Out by {formatAmount(bs.equation.difference, cur)}</Pill>}
               {folds.length > 0 && <FoldAll />}

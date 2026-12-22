@@ -470,6 +470,24 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "good morning message",
    "start a bill payment from the home page"
   ],
+  "getting-started": [
+   "what do i do first in a new company",
+   "getting started list",
+   "first steps after creating my company",
+   "set up checklist for a new business",
+   "how do i hide the getting started list",
+   "bring the getting started list back",
+   "mark opening balances as not needed",
+   "we have no team to invite",
+   "why did the getting started list disappear",
+   "what does you are set up mean",
+   "in what order should i set up my books",
+   "why is a step ticked already",
+   "the setup steps are gone from the home page",
+   "how long does the getting started list stay",
+   "why is add your bank accounts not ticked",
+   "the bank account that came with the chart is enough for us"
+  ],
   "key-figures": [
    "how much cash do i have",
    "money customers owe me",
@@ -9179,7 +9197,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is there no show me button",
    "the tour is waiting for me to choose a customer",
    "do tours work on a phone",
-   "next and back in a tour"
+   "next and back in a tour",
+   "the tour asks me to open an invoice first",
+   "tour for issuing a credit note",
+   "show me how to receive goods on a purchase order",
+   "is there a tour for reconciling the bank",
+   "tour says the button is not on the page",
+   "start a tour from a record's page",
+   "list of all guided tours",
+   "tour for inviting my team"
   ],
   "ask-from-the-search-box": [
    "ask a question in the search box",
