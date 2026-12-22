@@ -35,6 +35,8 @@ final class AssistPreviewTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-02 09:00:00', 'UTC'));
         $this->c = $this->companyWithRecords('owner@example.test', 'Abyssinia Coffee');
         $this->h = ['X-Company-Id' => $this->c['company'], 'Accept' => 'application/json'];
+        // 120: a sale carries VAT only for a VAT-registered company.
+        $this->owner()->table('companies')->where('id', $this->c['company'])->update(['vat_registered' => true, 'vat_number' => '0012345678']);
     }
 
     protected function tearDown(): void

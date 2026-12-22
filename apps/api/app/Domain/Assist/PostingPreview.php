@@ -45,6 +45,10 @@ final class PostingPreview
             'lines' => [], 'debit' => '0.00', 'credit' => '0.00', 'estimate' => false];
         $drafted = [];
         $built = 0;
+        // A draft saved without a number takes the next one only when it is approved; the preview never takes one, so the
+        // entry is drafted under a stand-in that is not kept.
+        $number = $doc->number;
+        $doc->number ??= '(given on approval)';
         DB::beginTransaction();
         try {
             $draft = $this->approve->journalDraftFor($doc->load('lines'));
@@ -60,6 +64,7 @@ final class PostingPreview
             $out['problem'] = $e->getMessage();
         } finally {
             DB::rollBack();
+            $doc->number = $number;
         }
         if (! $out['ready']) {
             return $out;
