@@ -3,6 +3,10 @@
 import { ApiError, isDemoMode, ledgerly, type AssistExplained, type AssistSuggestions, type CheckFinding, type CheckValues, type ExplainQuery, type PostingPreview, type PreviewedKind, type SuggestionPart } from "@/lib/api";
 import type { Named } from "@/lib/assist/match";
 import { isDocumentKind, lookupNumber, type DocumentKind } from "@/lib/assist/offer";
+import { BILL_MAX_BYTES, billFill, billNotes, readBill, supplierOf } from "@/lib/assist/billRead";
+import type { Fill } from "@/lib/assist/handoff";
+import { getCompanyDay } from "@/lib/data";
+import { pdfText, PdfStatementError } from "@/lib/pdfRead";
 import { getSession } from "@/lib/session";
 
 /*
@@ -231,4 +235,36 @@ export async function countOnDevice(): Promise<void> {
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
   }
+}
+
+/** What was read from a bill's PDF: what New bill fills itself with, what could not be put in, and the bill's own figures to compare. */
+export type BillReading = { fill: Fill | null; notes: string[]; number: string | null; total: string | null; vat: string | null } | { error: string };
+
+/**
+ * Step 12: a supplier's bill saved as a PDF with its text, read here on our own server (lib/assist/billRead.ts) and
+ * nowhere else. Nothing is saved: the file goes back to the form, which attaches it when the person saves the bill.
+ * The supplier is found among those the person's role may list, through the API as always.
+ */
+export async function readBillFile(form: FormData): Promise<BillReading> {
+  const { token, companyId } = await getSession();
+  if (!isDemoMode() && (!token || !companyId)) return { error: "Sign in again to read the bill." };
+  // The assistant is the first check (can.assistant: switched on, and the role may use it), as on every route of it.
+  const day = await getCompanyDay();
+  if (!day.assistant) return { error: "The assistant is switched off for this company." };
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose the bill's PDF." };
+  const head = new TextDecoder().decode(await file.slice(0, 1024).arrayBuffer());
+  if (!head.includes("%PDF-")) return { error: "Only a PDF can be read for now. Type the bill in, and attach the photo under Attachments." };
+  if (file.size > BILL_MAX_BYTES) return { error: "The PDF is larger than 5 MB: type the bill in, and attach it under Attachments." };
+  let items;
+  try {
+    items = await pdfText(new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    if (!(error instanceof PdfStatementError)) throw error;
+    return { error: /password/i.test(error.message) ? "The PDF is protected by a password: save a copy without it (print to PDF) and choose that." : "The PDF cannot be read: type the bill in, and attach it under Attachments." };
+  }
+  if (items.length === 0) return { error: "The PDF has no text in it (it is a scan or a photo), so it cannot be read yet. Type the bill in, and attach it under Attachments." };
+  const read = readBill(items, day.today);
+  const who = supplierOf(read, (await namesOf("suppliers")) ?? []);
+  return { fill: billFill(read, who.sure), notes: billNotes(read, who), number: read.number, total: read.total, vat: read.vat };
 }

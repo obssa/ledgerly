@@ -9419,6 +9419,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what does approving this do to my accounts",
    "check the posting before approval"
   ],
+  "fill-a-bill-from-its-pdf": [
+   "fill a bill from a pdf",
+   "read the supplier invoice pdf for me",
+   "can it read a bill from a file",
+   "upload a vendor invoice and fill the form",
+   "scan a supplier invoice into a bill",
+   "import a purchase invoice from pdf",
+   "type in my bill automatically from the attachment"
+  ],
   "the-ai-built-into-your-browser": [
    "does the assistant use ai",
    "use chrome built in ai",
