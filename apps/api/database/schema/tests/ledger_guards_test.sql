@@ -6659,6 +6659,140 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T208: questions the assistant could not answer (166). A question is its company's, kept in the name of the person
+-- signed in and dated by the database; the application role only adds them (it reads, changes and removes none); the
+-- text and the page are checked; staff read them only with a valid token, counted together and without the company or
+-- the person; they are kept 90 days, and a company that switches the keeping off has its own removed. Company A as f1,
+-- company B as f2. One transaction, rolled back.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a  constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b  constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1 constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  f2 constant uuid := '00000000-0000-0000-0000-0000000000f2';
+BEGIN
+  -- a: a question with its page, and one without; the date given is not the one kept (checked below, as the owner).
+  INSERT INTO assist_questions (company_id, user_id, question, page_path, created_at)
+    VALUES (a, f1, '  How do I void a cheque?  ', '/banking/cheques', '2020-01-01');
+  INSERT INTO assist_questions (company_id, user_id, question) VALUES (a, f1, 'how do I   VOID a cheque?');
+  INSERT INTO assist_questions (company_id, user_id, question, page_path) VALUES (a, f1, 'Where is the petty cash book?', '/banking');
+
+  -- b: the application role reads, changes and removes nothing.
+  BEGIN
+    PERFORM 1 FROM assist_questions;
+    RAISE EXCEPTION 'FAIL T208b: the application role read the questions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE assist_questions SET question = 'rewritten';
+    RAISE EXCEPTION 'FAIL T208b: a question was changed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    DELETE FROM assist_questions;
+    RAISE EXCEPTION 'FAIL T208b: a question was removed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF has_table_privilege('ledgerly_app', 'assist_questions', 'SELECT') OR has_table_privilege('ledgerly_app', 'assist_questions', 'UPDATE')
+     OR has_table_privilege('ledgerly_app', 'assist_questions', 'DELETE') OR has_table_privilege('ledgerly_app', 'assist_questions', 'TRUNCATE')
+     OR has_table_privilege('ledgerly_app', 'assist_questions', 'TRIGGER') OR NOT has_table_privilege('ledgerly_app', 'assist_questions', 'INSERT') THEN
+    RAISE EXCEPTION 'FAIL T208b: the application role''s rights on the questions are not insert only';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'assist_questions' AND tableowner IN ('ledgerly_app', 'ledgerly_web'))
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'assist_questions'::regclass) THEN
+    RAISE EXCEPTION 'FAIL T208b: the questions are owned by the application role or not under row-level security';
+  END IF;
+
+  -- c: what is not a question to keep.
+  BEGIN
+    INSERT INTO assist_questions (company_id, user_id, question) VALUES (a, f1, ' ab ');
+    RAISE EXCEPTION 'FAIL T208c: a question of two characters';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_questions (company_id, user_id, question) VALUES (a, f1, repeat('x', 201));
+    RAISE EXCEPTION 'FAIL T208c: a question of 201 characters';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO assist_questions (company_id, user_id, question) VALUES (a, f1, repeat('y', 200));
+  BEGIN
+    INSERT INTO assist_questions (company_id, user_id, question) VALUES (a, f1, 'two' || chr(10) || 'lines');
+    RAISE EXCEPTION 'FAIL T208c: a question with a control character';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_questions (company_id, user_id, question, page_path) VALUES (a, f1, 'How do I pay?', '//evil.example/x');
+    RAISE EXCEPTION 'FAIL T208c: a page on another site';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_questions (company_id, user_id, question, page_path) VALUES (a, f1, 'How do I pay?', 'https://evil.example/x');
+    RAISE EXCEPTION 'FAIL T208c: a page that is a full address';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_questions (company_id, user_id, question) VALUES (a, f2, 'How do I pay?');
+    RAISE EXCEPTION 'FAIL T208c: a question kept in another person''s name';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO assist_questions (company_id, user_id, question) VALUES (b, f1, 'How do I pay?');
+    RAISE EXCEPTION 'FAIL T208a: company A kept a question for company B';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+-- Company B asks the same question once.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+INSERT INTO assist_questions (company_id, user_id, question, page_path)
+  VALUES ('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000f2', 'How do I void a cheque?', '/banking');
+-- d: dated by the database, trimmed; then one of company A's questions is made 91 days old, as the owner can.
+RESET ROLE;
+DO $$
+DECLARE
+  a constant uuid := '00000000-0000-0000-0000-00000000000a';
+BEGIN
+  IF (SELECT count(*) FROM assist_questions) <> 5 OR (SELECT count(*) FROM assist_questions WHERE company_id = a) <> 4
+     OR EXISTS (SELECT 1 FROM assist_questions WHERE created_at < now() - interval '1 minute')
+     OR NOT EXISTS (SELECT 1 FROM assist_questions WHERE question = 'How do I void a cheque?' AND company_id = a) THEN
+    RAISE EXCEPTION 'FAIL T208d: the questions were not kept as checked, trimmed and dated now';
+  END IF;
+  UPDATE assist_questions SET created_at = now() - interval '91 days' WHERE question = 'Where is the petty cash book?';
+END $$;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  tok constant text := repeat('7d', 32);
+  r   record;
+BEGIN
+  -- e: staff read only with a valid token; the same question counted together, without the company or the person.
+  IF EXISTS (SELECT 1 FROM staff_assist_questions(repeat('00', 32), '', 50, 0)) THEN
+    RAISE EXCEPTION 'FAIL T208e: the questions were read without a staff token';
+  END IF;
+  PERFORM staff_sign_in_complete('00000000-0000-0000-0000-0000000005f1', 5000000, tok, 1, '192.0.2.10');
+  SELECT * INTO r FROM staff_assist_questions(tok, 'cheque', 50, 0);
+  IF r.asked <> 3 OR r.companies <> 2 OR r.total <> 1 OR NOT ('/banking' = ANY (r.pages) AND '/banking/cheques' = ANY (r.pages)) THEN
+    RAISE EXCEPTION 'FAIL T208e: staff did not see the question counted together: % asked, % companies', r.asked, r.companies;
+  END IF;
+  -- f: older than 90 days, it is not shown, and the daily removal takes it and nothing else.
+  IF EXISTS (SELECT 1 FROM staff_assist_questions(tok, 'petty cash', 50, 0)) OR (SELECT max(total) FROM staff_assist_questions(tok, '', 50, 0)) <> 2 THEN
+    RAISE EXCEPTION 'FAIL T208f: staff saw a question older than 90 days';
+  END IF;
+  IF assist_questions_forget() <> 1 THEN
+    RAISE EXCEPTION 'FAIL T208f: the daily removal did not take exactly the old question';
+  END IF;
+  -- g: company A switches the keeping off: its own questions go, company B's stay.
+  IF assist_questions_forget_company() <> 3 THEN
+    RAISE EXCEPTION 'FAIL T208g: company A''s questions were not all removed';
+  END IF;
+  SELECT * INTO r FROM staff_assist_questions(tok, 'cheque', 50, 0);
+  IF r.asked <> 1 OR r.companies <> 1 THEN
+    RAISE EXCEPTION 'FAIL T208g: company B''s question went with company A''s';
+  END IF;
+  PERFORM set_config('app.company_id', '', true);
+  BEGIN
+    PERFORM assist_questions_forget_company();
+    RAISE EXCEPTION 'FAIL T208g: questions were removed with no company signed in';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T208 a question the assistant could not answer is its company''s, added only, checked, read by staff with a token and counted, kept 90 days, and removed when the company says so';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

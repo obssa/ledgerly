@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS, CHECKS_SHOWN } from "./settings";
+import { requiredUnder, DELIVERY_NOTES_SHOWN, INTEREST_SHOWN, REMINDERS_SHOWN, reminderDays, settingsBody, TAX_REMINDERS_SHOWN, ISSUE_REPORTS_SHOWN, VAT_SHOWN, TEMPLATE_SHOWN, CLAIMS_SHOWN, ASSISTANT_SHOWN, GETTING_STARTED_WAS, CHECKS_SHOWN, QUESTIONS_SHOWN } from "./settings";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -104,6 +104,9 @@ describe("the assistant", () => {
     // The checks before saving: each one shown and not ticked is switched off; none shown, none sent.
     expect(settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"], ["assistant", "on"], [CHECKS_SHOWN, "duplicate"], ["check.duplicate", "on"], [CHECKS_SHOWN, "old_date"]])).assistant)
       .toEqual({ enabled: true, checks_off: ["old_date"] });
+    // 166: keeping the unanswered questions, sent only when its box was on the form.
+    expect(settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"], ["assistant", "on"], [QUESTIONS_SHOWN, "1"]])).assistant).toEqual({ enabled: true, questions: false });
+    expect(settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"], ["assistant", "on"], [QUESTIONS_SHOWN, "1"], ["questions", "on"]])).assistant).toEqual({ enabled: true, questions: true });
     // Getting started is sent only when its box was changed: left as it stood, the company has still not chosen.
     const started = (was: string, ticked: boolean) => settingsBody(form([["version", "v1"], [ASSISTANT_SHOWN, "1"], ["assistant", "on"], [GETTING_STARTED_WAS, was],
       ...(ticked ? [["getting_started", "on"] as [string, string]] : [])])).assistant;

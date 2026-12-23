@@ -2370,7 +2370,7 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean; deliveryNotes?: boolean; canSeeBalances?: boolean; assistant?: boolean; assistantMay?: string[]; assistantOnDevice?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean; deliveryNotes?: boolean; canSeeBalances?: boolean; assistant?: boolean; assistantMay?: string[]; assistantOnDevice?: boolean; assistantQuestions?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered, assistant: true, assistantMay: ["*"] };
   try {
@@ -2383,6 +2383,7 @@ export async function getCompanyDay(): Promise<{ today: string; calendar: Compan
       assistant: settings.can?.assistant === true,   // Help in the top bar: on for the deployment and the company, and the role has it
       assistantMay: settings.can?.assistant_may ?? [],   // what the role may do: a guided tour is offered only for those
       assistantOnDevice: settings.can?.assistant_on_device === true,   // the panel may offer the AI built into the browser
+      assistantQuestions: settings.can?.assistant_questions === true,   // 166: unanswered questions are kept for the guide
       // A company from before the tax number and phone were required: Home asks for them.
       missingContact: !settings.tin || !settings.phone };
   } catch (error) {

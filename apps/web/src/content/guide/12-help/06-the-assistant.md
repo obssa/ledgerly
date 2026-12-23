@@ -50,7 +50,9 @@ On a page that has a guided tour, such as **New invoice**, a **Show me** button 
 Every answer is a section of this guide, so the assistant says what the guide says. It knows other words for the same
 thing ("vendor" for supplier, "P&L" for profit and loss, "login" for sign in) and reads past a small typing mistake.
 
-When nothing in the guide matches your question closely, the assistant says so and shows the nearest sections.
+When nothing in the guide matches your question closely, the assistant says so and shows the nearest sections. The
+question is then kept for a while so the missing answer can be added: see [Questions the guide could not
+answer](#questions-the-guide-could-not-answer).
 
 > [!TIP]
 > Short questions work best. If the answer is not the one you need, try fewer words or name the document: "void
@@ -431,6 +433,26 @@ A new company also finds these tours beside its first steps, in the **Getting st
 You see **Show me** only for a task your role can do. A tour works on a phone too: the box lies along the bottom of
 the screen, or along the top when the field is low on the page.
 
+## Questions the guide could not answer
+
+When you ask how to do something and the guide has no good answer, Evenbooks keeps your question for 90 days. The
+Evenbooks support team reads these questions and adds the missing answers to this guide, or the words you used to the
+answer that was already there, so the next person who asks finds it.
+
+- Only the question and the page you asked it on are kept. Numbers of four digits or more, phone numbers and email
+  addresses are left out first: "void cheque 100234" is kept as "void cheque [number]".
+- The support team sees the question, how many times it was asked and on which pages. It does not see your name or
+  your company. Nobody in your company can read what you or a colleague asked.
+- A request to do something ("new invoice for Abebe 5 bags at 1200") is never kept, nor is a question the guide
+  answered.
+- After 90 days the question is removed.
+- The assistant says so under its answer whenever a question is kept.
+
+An owner or admin can stop this for the company: in **Settings › Company**, under **Assistant**, untick **Keep the
+questions Help could not answer**, and click **Save company details**. From then on no question is kept, and the
+questions already kept for the company are removed at once. The change is written to the
+[audit log](guide:settings/audit-log).
+
 ## Ask from the search box
 
 Press <kbd>Ctrl</kbd> <kbd>K</kbd> and type a question, for example "how do I pay a supplier". Under the pages and
@@ -452,7 +474,9 @@ assistant.
 - It works in English.
 
 > [!NOTE]
-> The assistant runs inside Evenbooks. What you type into it is not sent to any other service, and it is not kept.
+> The assistant runs inside Evenbooks. What you type into it is not sent to any other service, and it is not kept,
+> except a how-to question the guide could not answer, for 90 days and without your name (see
+> [Questions the guide could not answer](#questions-the-guide-could-not-answer)).
 > Names are matched in your browser against your own lists; a document number is looked up in Evenbooks itself.
 > Suggestions are counted in Evenbooks from your own books. Which suggestions you used or put away is kept, for you
 > alone, so one you keep putting away stops coming back, as is a notice you put aside, for 30 days. What a form sends
@@ -473,6 +497,8 @@ The change is written to the [audit log](guide:settings/audit-log).
 
 Under the same heading, **Show Getting started on the Overview** shows or hides a new company's list of first steps
 (see [Getting started](guide:getting-started/the-overview#getting-started)). That list needs **Help** turned on.
+**Keep the questions Help could not answer** is described in
+[Questions the guide could not answer](#questions-the-guide-could-not-answer).
 
 ## Who can use it
 

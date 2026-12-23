@@ -200,6 +200,25 @@ export async function putAside(key: string): Promise<boolean> {
 }
 
 /**
+ * A how-to question the guide had no good answer for (166), kept 90 days so the answer can be added. The page is sent
+ * without its query, and with any record id in it made ":id", so it says where, not which record. Nothing is shown
+ * back: a refusal or a failure is quiet, as the person has their answer (none) already.
+ */
+export async function keepQuestion(question: string, page: string): Promise<void> {
+  if (isDemoMode()) return;
+  const said = String(question).trim().slice(0, 200);
+  if (said.length < 3) return;
+  const path = String(page).split(/[?#]/)[0].replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id").slice(0, 300);
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return;
+  try {
+    await ledgerly.assistQuestion({ question: said, page: /^\/(?!\/)[^\s\\]*$/.test(path) ? path : null }, { token, companyId });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+  }
+}
+
+/**
  * The person switched on the AI built into their browser: counted once for them, so the owner can see how many use it.
  * Nothing is sent but that: not what they type, not what the model writes.
  */

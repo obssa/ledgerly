@@ -51,6 +51,9 @@ export const staffApi = {
   issue: (token: string, id: string) => api<StaffIssue>(`staff/issues/${encodeURIComponent(id)}`, { token }),
   updateIssue: (token: string, id: string, body: { status?: "in_progress" | "fixed" | "declined"; body?: string }) =>
     api<{ id: string; status: IssueStatus; emailed: boolean }>(`staff/issues/${encodeURIComponent(id)}`, { token, method: "POST", body }),
+  // 166: questions the assistant could not answer, counted together over 90 days, without the company or the person.
+  assistQuestions: (token: string, q: { search?: string; page?: string }) =>
+    api<{ data: StaffAssistQuestion[]; total: number; page: number }>("staff/assist-questions", { token, query: q }),
   // A lost authenticator (145, SECURITY.md S8d): the account an email belongs to, then the reset. The email goes in the body.
   findAccount: (token: string, email: string) => api<StaffAccount>("staff/accounts/find", { token, method: "POST", body: { email } }),
   resetAuthenticator: (token: string, body: { email: string; reason: string; checked: string }) =>
@@ -73,6 +76,11 @@ export interface StaffResetState {
   typed?: { email: string; reason: string; checked: string };
   account?: StaffAccount;
   done?: StaffAuthenticatorReset;
+}
+
+/** A question the assistant could not answer (166): its latest wording, how often and in how many companies, where. */
+export interface StaffAssistQuestion {
+  question: string; asked: number; companies: number; pages: string[]; last_asked: string;
 }
 
 export interface StaffIssueRow {

@@ -16,6 +16,7 @@ import { understand } from "@/lib/assist/parse";
 import { ActionCard } from "./ActionCard";
 import { OnDeviceAnswer, OnDeviceOffer, OnDeviceSwitch, SaySimpler, useReworded } from "./OnDevice";
 import { backAssist, closeAssist, showAssist, useAssist } from "./store";
+import { KeptNote, useKeepUnanswered } from "./Unanswered";
 import { startTour } from "./tour";
 
 /*
@@ -187,6 +188,9 @@ function Answers({ question, here }: { question: string; here: string | null }) 
   const hits = better && better.length > 0 && better[0].sure ? better : found;
   const doing = understood && understood.kind !== "guide" && understood.kind !== "tour" ? understood
     : reworded && reworded.understood.kind !== "guide" ? reworded.understood : null;
+  // A how-to question the guide has no good answer for: kept for the guide, when the company keeps them (166).
+  const missed = understood?.kind === "guide" && !doing && (hits.length === 0 || !hits[0].sure);
+  useKeepUnanswered(question, missed);
   const action = doing && day ? (
     <>
       {doing !== understood && reworded && <p className="mb-1.5 text-[12px] text-muted">Read with the AI in this browser as “{reworded.request}”. Check it before you go on.</p>}
@@ -211,6 +215,7 @@ function Answers({ question, here }: { question: string; here: string | null }) 
           The guide has nothing on this. Try other words, or fewer: “record a payment”, “VAT return”, “add a user”.
         </p>
         <OnDeviceOffer />
+        <KeptNote />
         <p className="mt-3 text-[13px] text-muted">
           Still stuck? See <Link href="/help" onClick={closeOnPhone} className="font-semibold text-brand">Help and support</Link>.
         </p>
@@ -229,6 +234,7 @@ function Answers({ question, here }: { question: string; here: string | null }) 
           Nothing in the guide matches this closely. These are the nearest.
         </p>
       )}
+      {missed && hits.length > 0 && <KeptNote />}
       <ol aria-label="Answers" className="mt-3 space-y-1.5">
         {hits.map((hit, i) => (
           <li key={hit.section.id}>

@@ -22,6 +22,9 @@ use App\Domain\Tenancy\Models\Membership;
  * 'skipped' keeps.
  *
  * Checks before saving: all on, unless an owner or admin switches one off ('checks_off', names from Checks::LABELS).
+ *
+ * Questions it could not answer (166): kept 90 days for Evenbooks to add the answers to the guide, unless an owner or
+ * admin switches this off ('questions'); the company's kept questions are then removed at once.
  */
 final class AssistantSetting
 {
@@ -40,7 +43,7 @@ final class AssistantSetting
     /**
      * The settings as they stand, for the settings page and the Overview.
      *
-     * @return array{enabled: bool, getting_started: bool, skipped: list<string>, checks_off: list<string>}
+     * @return array{enabled: bool, getting_started: bool, skipped: list<string>, checks_off: list<string>, questions: bool}
      */
     public static function settingsOf(Company $company): array
     {
@@ -52,6 +55,7 @@ final class AssistantSetting
             'getting_started' => array_key_exists('getting_started', $kept) ? (bool) $kept['getting_started'] : $young,
             'skipped' => array_values(array_intersect(self::SKIPPABLE, (array) ($kept['skipped'] ?? []))),
             'checks_off' => array_values(array_intersect(array_keys(Checks\Checks::LABELS), (array) ($kept['checks_off'] ?? []))),
+            'questions' => (bool) ($kept['questions'] ?? true),
         ];
     }
 
@@ -64,9 +68,9 @@ final class AssistantSetting
      */
     public static function merge(Company $company, array $sent): array
     {
-        $now = array_intersect_key((array) ($company->settings['assistant'] ?? []), ['enabled' => 1, 'getting_started' => 1, 'skipped' => 1, 'checks_off' => 1]);
+        $now = array_intersect_key((array) ($company->settings['assistant'] ?? []), ['enabled' => 1, 'getting_started' => 1, 'skipped' => 1, 'checks_off' => 1, 'questions' => 1]);
         $now['enabled'] = (bool) ($now['enabled'] ?? true);
-        foreach (['enabled', 'getting_started'] as $switch) {
+        foreach (['enabled', 'getting_started', 'questions'] as $switch) {
             if (array_key_exists($switch, $sent)) {
                 $now[$switch] = (bool) $sent[$switch];
             }
@@ -89,6 +93,12 @@ final class AssistantSetting
     public static function offered(?Membership $membership, Company $company): bool
     {
         return $membership !== null && self::on($company) && $membership->can('assistant.use');
+    }
+
+    /** Whether a question the assistant could not answer is kept for the guide (166): it is offered and the company keeps them. */
+    public static function keepsQuestions(?Membership $membership, Company $company): bool
+    {
+        return self::offered($membership, $company) && self::settingsOf($company)['questions'];
     }
 
     /** Whether the panel may offer the AI built into the person's browser: the assistant is offered and the deployment allows it. */
