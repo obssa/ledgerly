@@ -211,8 +211,15 @@ export interface OpeningBalances {
    * currency and the rate it was entered at.
    */
   lines: { account_id: string; debit: string; credit: string; currency?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string | null }[];
-  /** Debits minus credits of the lines; booked to Opening balance equity and flagged. */
+  /** Debits minus credits of the lines; booked to Opening balance equity as the balancing line. */
   difference: string;
+  /**
+   * Receivables, payables and stock on the conversion date, from the open invoices, bills, credits and opening stock
+   * behind them: the trial balance's own figures. Accounts with no balance are left out.
+   */
+  detail_balances?: OpeningDetailBalance[];
+  /** What neither the lines nor the open items explain: zero when the opening position balances. */
+  unexplained?: string;
   /** System keys of control accounts whose opening balance comes from their detail, not one figure. */
   from_detail: string[];
   /** The company's rate on the conversion date (or the week before) for each currency an account is kept in; null when none. */
@@ -222,6 +229,16 @@ export interface OpeningBalances {
   /** Customers' credits and advances to suppliers brought in at conversion (140): open items of journals, not documents. */
   credits?: { id: string; journal_entry_id: string; number: string | null; side: "receivable" | "payable"; contact: { id: string; name: string }; currency: string; amount: string; amount_open: string }[];
   can: { enter: boolean };
+}
+
+/** A control account's balance on the conversion date, from the detail behind it (open invoices, bills, stock). */
+export interface OpeningDetailBalance {
+  account_id: string;
+  code: string;
+  name: string;
+  system_key: "accounts_receivable" | "accounts_payable" | "inventory" | string;
+  debit: string;
+  credit: string;
 }
 
 export interface OpeningDocument {

@@ -2,7 +2,8 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { useActionState, useState } from "react";
-import type { Account, OpeningBalances } from "@/lib/api";
+import Link from "@/components/Link";
+import type { Account, OpeningBalances, OpeningDetailBalance } from "@/lib/api";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { groupAmount } from "@/lib/amountFormat";
 import { inBase, isBlank, openingTotals, type OpeningValue } from "@/lib/opening";
@@ -17,6 +18,33 @@ const GROUPS: { type: Account["type"]; label: string }[] = [
 ];
 
 type Values = Record<string, OpeningValue>;
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** Where a control account's balance comes from, as the open items below show it: "from 2 open bills". */
+function detailSource(d: OpeningDetailBalance, opening: OpeningBalances): string {
+  const documents = opening.documents ?? [];
+  const credits = opening.credits ?? [];
+  const parts: string[] = [];
+  if (d.system_key === "accounts_payable") {
+    const bills = documents.filter((x) => x.type === "bill").length;
+    const advances = credits.filter((c) => c.side === "payable").length;
+    if (bills > 0) parts.push(plural(bills, "open bill"));
+    if (advances > 0) parts.push(plural(advances, "supplier advance"));
+  } else if (d.system_key === "accounts_receivable") {
+    const invoices = documents.filter((x) => x.type === "invoice").length;
+    const owed = credits.filter((c) => c.side === "receivable").length;
+    if (invoices > 0) parts.push(plural(invoices, "open invoice"));
+    if (owed > 0) parts.push(plural(owed, "customer credit"));
+  } else if (d.system_key === "inventory") {
+    parts.push("the opening stock");
+  }
+  return parts.length > 0 ? `from ${parts.join(" and ")}` : "from the entries made at conversion";
+}
+
+/** The group a control account sits in: payables under liabilities, receivables and stock under assets. */
+const detailGroup = (d: OpeningDetailBalance): Account["type"] => (d.system_key === "accounts_payable" ? "liability" : "asset");
+const byCode = (a: { code: string }, b: { code: string }) => a.code.localeCompare(b.code, undefined, { numeric: true });
 
 /** A stored balance as the field opens with it: grouped as typed amounts are ("12,500.00"); none when zero. */
 const shown = (v: string | undefined) => (v === undefined || v === "0.00" ? "" : groupAmount(v));
@@ -47,7 +75,10 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
     }
     return out;
   });
-  const totals = openingTotals(Object.values(values));
+  // Receivables, payables and stock come from the open invoices, bills and stock entered below: they count here too.
+  const detail = opening.detail_balances ?? [];
+  const totals = openingTotals(Object.values(values), detail);
+  const openItems = (opening.documents?.length ?? 0) + (opening.credits?.length ?? 0) + detail.length;
   const readOnly = !opening.can.enter;
   const set = (id: string, field: keyof OpeningValue, value: string) =>
     setValues((v) => ({ ...v, [id]: { ...(v[id] ?? { debit: "", credit: "" }), [field]: value } }));
@@ -76,11 +107,31 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
           </thead>
           {GROUPS.map((group) => {
             const rows = accounts.filter((a) => a.type === group.type);
-            if (rows.length === 0) return null;
+            const fromDetail = detail.filter((d) => detailGroup(d) === group.type);
+            if (rows.length === 0 && fromDetail.length === 0) return null;
+            // In code order with the accounts typed here, as the trial balance lists them.
+            const entries = [...rows.map((a) => ({ code: a.code, a, d: null })), ...fromDetail.map((d) => ({ code: d.code, a: null, d }))].sort(byCode);
             return (
               <tbody key={group.type}>
                 <tr><th colSpan={3} className="pb-1 pt-4 text-left text-[13px] font-bold">{group.label}</th></tr>
-                {rows.map((a) => {
+                {entries.map(({ a, d }) => {
+                  if (d) {
+                    return (
+                      <tr key={d.account_id} className="border-t border-line bg-line-soft/50">
+                        <td className="py-2">
+                          <span className="num mr-2 text-muted">{d.code}</span>{d.name}
+                          <span className="ml-2 text-[12px] text-muted">
+                            {detailSource(d, opening)} ·{" "}
+                            <Link href="#open-items" className="font-semibold text-brand hover:underline">see them below</Link>
+                          </span>
+                        </td>
+                        {(["debit", "credit"] as const).map((side) => (
+                          <td key={side} className="num py-2 pl-2 pr-3 text-right font-semibold">{d[side] === "0.00" ? "" : formatAmount(d[side])}</td>
+                        ))}
+                      </tr>
+                    );
+                  }
+                  if (!a) return null;
                   const bad = invalid(a.id);
                   const currency = foreignOf(a);
                   if (currency) {
@@ -162,9 +213,14 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
 
       <p role="status" data-assist="opening-difference" className={`mt-3 text-sm font-semibold ${totals.difference === "0.00" ? "text-good" : "text-warn"}`}>
         {totals.difference === "0.00"
-          ? "Debits equal credits."
-          : `Difference ${formatAmount(totals.difference)}: it will go to Opening balance equity and be flagged.`}
+          ? detail.length > 0 ? "Debits equal credits, counting the open invoices, bills and stock below." : "Debits equal credits."
+          : `Difference ${formatAmount(totals.difference.replace(/^-/, ""))}. It goes to Opening balance equity: find it before you close the first period.`}
       </p>
+      {totals.difference !== "0.00" && openItems === 0 && (
+        <p className="mt-1 text-sm text-muted">
+          Did customers or suppliers still owe money on the conversion date? Enter their open invoices and bills below: they count here.
+        </p>
+      )}
 
       {readOnly ? (
         <p className="mt-4 text-sm text-muted">Only an accountant, owner or admin can enter opening balances.</p>
