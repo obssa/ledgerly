@@ -1,6 +1,6 @@
 ---
 title: The assistant
-summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, see what to check before saving, have a report explained, see what needs your attention, and have a budget drafted from your books.
+summary: Press Help on any page to see what the page is for, ask a question in your own words, follow a guided tour of a task, say what you want done and have the form filled in for you to check and save, use what your books show a customer or supplier usually needs, see what to check before saving, have a report explained, see what needs your attention, have a budget drafted from your books, and see who to chase first for payment.
 ---
 
 The assistant is the help built into Evenbooks. It explains the page you are on, answers your questions from this
@@ -248,6 +248,7 @@ books, the most urgent first. Each says why it is shown, and clicking it opens t
 | Reconcile an account | A bank or mobile money account with entries in the last 45 days has not been reconciled in that time |
 | Unusual entries to review | Entries of the last 90 days in the [review queue](guide:accounting/review-queue) not yet marked as reviewed |
 | Products running low | Products whose stock, with what is on order and less what is reserved, is at or below their reorder point |
+| Who to chase first | Customers have overdue invoices: it names the first of [Who to chase first](guide:reports/receivables-and-payables#who-to-chase-first) and opens it |
 
 Months follow your company's calendar, Gregorian or Ethiopian. To put a notice aside, click the **âœ•** beside it: it
 goes for 30 days, for you alone. Everyone else in the company still sees it.
@@ -281,6 +282,14 @@ On **Budget vs actuals**, besides **Explain**, **At this pace the year ends atâ€
 periods that have ended on in a straight line to the end of the year, beside the budget. It is marked **Estimate**: it
 does not know about seasons or one-off amounts. An expense running more than 10% over its budget so far shows under
 **What needs attention**, above.
+
+## Who to chase first
+
+On the AR ageing, **Who to chase first** lists the customers with overdue invoices, the most pressing first, and
+proposes the next step for each: apply a credit, wait, email a statement, send a reminder, send a WhatsApp message or
+call. A reminder's words follow how late the invoice is: friendly, firm or final. You read them, then press the
+button, or open WhatsApp and send from there. See
+[Who to chase first](guide:reports/receivables-and-payables#who-to-chase-first).
 
 ## Follow a guided tour
 
@@ -388,6 +397,7 @@ assistant.
 ## What the assistant does not do
 
 - It never saves, approves, posts, pays, sends or deletes anything. It fills a form in; you check it and save it.
+  **Who to chase first** proposes a reminder or a statement and shows its words; you press the button that sends it.
 - It answers from this guide. It reads from your books only the names it needs (customers, suppliers, products,
   accounts, document numbers), and for a suggestion the posted documents of the customer or supplier you chose: only
   those your role may see; for the checks before saving, what the form holds against those same documents. It does

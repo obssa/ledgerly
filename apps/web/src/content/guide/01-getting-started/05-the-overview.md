@@ -96,7 +96,8 @@ A short list of what to do next, worked out from the books. It shows up to five 
 - **Reconcile the bank** and **Close the month**: reminders of the regular work.
 
 With the [assistant](guide:help/the-assistant#what-needs-attention) on, the list also names what it finds in your
-books: a tax return overdue or due soon, a customer paying later than usual, a cost that rose or a margin that fell
+books: a tax return overdue or due soon, a customer paying later than usual, who to chase first for payment
+(opening [that list](guide:reports/receivables-and-payables#who-to-chase-first)), a cost that rose or a margin that fell
 last month, sales resting on one customer, a cost over budget, an account to reconcile (in place of the reminder),
 unusual entries to review and products running low. Each says why it is shown, and up to six items are listed. The
 card shows straight away and these join it a moment later. Click the **✕** beside one to put it aside for 30 days.

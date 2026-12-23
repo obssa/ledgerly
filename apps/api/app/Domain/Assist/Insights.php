@@ -44,7 +44,7 @@ final class Insights
     /** A customer this many days later than their habit, with at least HABIT_OF invoices paid in the last year. */
     public const LATER_THAN_USUAL = 15;
 
-    public const HABIT_OF = 3;
+    public const HABIT_OF = PayingHabit::HABIT_OF;
 
     /** A notice put aside is not shown to that person for this many days. */
     public const ASIDE_DAYS = 30;
@@ -60,6 +60,8 @@ final class Insights
         private readonly ReviewQueue $review,
         private readonly TaxCalendar $tax,
         private readonly Reservations $reservations,
+        private readonly PayingHabit $habits,
+        private readonly Collections $collections,
     ) {
     }
 
@@ -77,6 +79,7 @@ final class Insights
         }
         if ($can('invoices.view')) {
             array_push($found, ...$this->laterThanUsual($cid, $today));
+            array_push($found, ...$this->chaseFirst($company, $today));
             array_push($found, ...$this->oneCustomer($company, $today));
         }
         array_push($found, ...$this->costsAndMargin($company, $today));
@@ -123,31 +126,14 @@ final class Insights
      */
     private function laterThanUsual(string $cid, string $today): array
     {
-        $yearAgo = (new DateTimeImmutable($today))->modify('-1 year')->format('Y-m-d');
-        $paid = DB::table('documents as d')
-            ->join('payment_allocations as a', fn ($j) => $j->on('a.company_id', '=', 'd.company_id')->on('a.document_id', '=', 'd.id'))
-            ->join('payments as p', fn ($j) => $j->on('p.company_id', '=', 'a.company_id')->on('p.id', '=', 'a.payment_id'))
-            ->where('d.company_id', $cid)->where('d.type', 'invoice')->where('d.status', 'paid')->whereNotNull('d.due_date')
-            ->where('p.status', 'posted')->where('p.payment_date', '>=', $yearAgo)
-            ->groupBy('d.id', 'd.contact_id', 'd.due_date')
-            ->select(['d.contact_id', 'd.due_date'])->selectRaw('max(p.payment_date) AS paid_on')
-            ->limit(5000)->get();
-        $habit = [];
-        foreach ($paid as $r) {
-            $habit[(string) $r->contact_id][] = $this->days((string) $r->due_date, substr((string) $r->paid_on, 0, 10));
-        }
+        $usualOf = $this->habits->usual($cid, $today);
         $late = DB::table('documents as d')->join('contacts as c', fn ($j) => $j->on('c.company_id', '=', 'd.company_id')->on('c.id', '=', 'd.contact_id'))
             ->where('d.company_id', $cid)->where('d.type', 'invoice')->whereIn('d.status', ['posted', 'part_paid'])
-            ->where('d.due_date', '<', $today)->whereIn('d.contact_id', array_keys($habit))
+            ->where('d.due_date', '<', $today)->whereIn('d.contact_id', array_keys($usualOf))
             ->orderBy('d.due_date')->get(['d.id', 'd.number', 'd.contact_id', 'd.due_date', 'c.name']);
         $out = [];
         foreach ($late->groupBy('contact_id') as $contact => $docs) {
-            $days = $habit[(string) $contact];
-            if (count($days) < self::HABIT_OF) {
-                continue;
-            }
-            sort($days);
-            $usual = $days[intdiv(count($days), 2)];
+            $usual = $usualOf[(string) $contact];
             $oldest = $docs->first();
             $now = $this->days((string) $oldest->due_date, $today);
             if ($now < max(0, $usual) + self::LATER_THAN_USUAL) {
@@ -159,6 +145,26 @@ final class Insights
         }
 
         return $out;
+    }
+
+    /**
+     * Who to chase first (step 10): with overdue invoices, a notice naming the customer at the top of the list, which
+     * opens the list on receivables ageing.
+     *
+     * @return list<array<string, string>>
+     */
+    private function chaseFirst(Company $company, string $today): array
+    {
+        $c = $this->collections->for($company, $today, false);
+        $top = $c['data'][0] ?? null;
+        if ($top === null) {
+            return [];
+        }
+        $many = $c['customers'] === 1 ? 'One customer has' : "{$c['customers']} customers have";
+
+        return [$this->notice('chase', 'warn', "Who to chase first: {$top['name']}",
+            "{$many} overdue invoices, {$c['currency']} {$c['total']} in all. {$top['name']} owes {$top['overdue']}, the oldest {$top['days_late']} days late.",
+            '/reports/ar-ageing?view=chase')];
     }
 
     /** @return list<array<string, string>> */

@@ -58,6 +58,7 @@ final class PermissionMatrixTest extends TestCase
         // What needs attention, and putting a notice aside, for every role; reports.view is asked for next, then each notice's module.
         'GET api/v1/assist/insights' => 'assistant.use&reports.view',
         'POST api/v1/assist/insights/dismiss' => 'assistant.use&reports.view',
+        'GET api/v1/assist/collections' => 'assistant.use&invoices.view',
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',

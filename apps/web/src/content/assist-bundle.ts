@@ -8050,6 +8050,20 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "send a statement to a late customer",
    "what do i use the ageing reports for",
    "practical uses of the ar and ap reports"
+  ],
+  "who-to-chase-first": [
+   "who should i chase for payment first",
+   "which customers to follow up on overdue invoices",
+   "collections list",
+   "debt collection priority",
+   "who owes me the most overdue",
+   "send a firm reminder to a customer",
+   "final reminder for unpaid invoice",
+   "remind a customer on whatsapp",
+   "friendly payment reminder wording",
+   "what does final stage reminder say",
+   "customer not paying what should i do next",
+   "chase late payers"
   ]
  },
  "reports/ledger-reports": {
@@ -9388,6 +9402,13 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "smart budget draft",
    "ai budget forecast",
    "how does the assistant watch my budget"
+  ],
+  "who-to-chase-first": [
+   "can the assistant help me get paid",
+   "does the assistant chase customers",
+   "assistant collections",
+   "smart reminders for late payers",
+   "does the assistant send reminders by itself"
   ]
  }
 };
