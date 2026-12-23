@@ -54,7 +54,7 @@ final class AssistQuestionController extends Controller
             return response()->json(['kept' => false]);
         }
         $question = KeptQuestion::masked((string) $data['question']);
-        if (mb_strlen($question) < 3) {
+        if (mb_strlen(trim(str_replace(['[number]', '[email]'], '', $question))) < 3) {
             return response()->json(['kept' => false]);
         }
         RateLimiter::hit($key, 86400);
