@@ -1,6 +1,6 @@
 "use server";
 
-import { ApiError, isDemoMode, ledgerly, type AssistExplained, type AssistSuggestions, type CheckFinding, type CheckValues, type ExplainQuery, type SuggestionPart } from "@/lib/api";
+import { ApiError, isDemoMode, ledgerly, type AssistExplained, type AssistSuggestions, type CheckFinding, type CheckValues, type ExplainQuery, type PostingPreview, type PreviewedKind, type SuggestionPart } from "@/lib/api";
 import type { Named } from "@/lib/assist/match";
 import { isDocumentKind, lookupNumber, type DocumentKind } from "@/lib/assist/offer";
 import { getSession } from "@/lib/session";
@@ -156,6 +156,25 @@ export async function whyChanged(q: ExplainQuery): Promise<AssistExplained | nul
     return (await ledgerly.assistExplain(sent, { token, companyId })).data;
   } catch (error) {
     if (error instanceof ApiError) return null;
+    throw error;
+  }
+}
+
+const PREVIEWED: readonly PreviewedKind[] = ["invoices", "bills", "expenses", "sales-receipts"];
+
+/**
+ * What a saved draft would post if it were approved now ("What will this do to my books?"). Asked only when the person
+ * presses it. `{ problem }` when the API says why it cannot be shown (already posted, void); null when it cannot be
+ * asked at all (switched off, the role may not approve or post it).
+ */
+export async function previewPosting(kind: PreviewedKind, id: string): Promise<PostingPreview | { problem: string } | null> {
+  if (isDemoMode() || !PREVIEWED.includes(kind) || !UUID.test(id)) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return (await ledgerly.postingPreview(kind, id, { token, companyId })).data;
+  } catch (error) {
+    if (error instanceof ApiError) return error.status === 422 ? { problem: error.message } : null;
     throw error;
   }
 }

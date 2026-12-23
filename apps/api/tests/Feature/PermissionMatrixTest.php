@@ -59,6 +59,12 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/assist/insights' => 'assistant.use&reports.view',
         'POST api/v1/assist/insights/dismiss' => 'assistant.use&reports.view',
         'GET api/v1/assist/collections' => 'assistant.use&invoices.view',
+        // What a draft would post (step 11): the permission that approves or posts it, after assistant.use. The fixtures'
+        // documents for these routes are drafts, so each preview is worked out for real and nothing of it is kept.
+        'GET api/v1/invoices/{invoice}/posting-preview' => 'assistant.use&invoices.approve',
+        'GET api/v1/bills/{bill}/posting-preview' => 'assistant.use&bills.approve',
+        'GET api/v1/expenses/{expense}/posting-preview' => 'assistant.use&expenses.create',
+        'GET api/v1/sales-receipts/{salesReceipt}/posting-preview' => 'assistant.use&invoices.create&payments.receive',
         'POST api/v1/members/invitations' => 'users.manage',
         'GET api/v1/company/export' => 'company.export',
         'PUT api/v1/members/{membership}' => 'users.manage',

@@ -110,6 +110,10 @@ asset**, **Dr VAT receivable**, **Cr Paid from**.
 
 A foreign-currency expense must be paid from an account in that currency or in your company's currency.
 
+On a saved draft, **What will this do to my books?** shows the entry that **Post expense** would make today, in plain
+words and as debits and credits, without saving anything. See
+[See what a draft will post](guide:help/the-assistant#see-what-a-draft-will-post).
+
 ## An expense's page
 
 Click an expense's number in the list. It shows who was **Paid to**, the **Date**, **Receipt**, **Paid from**, **Paid

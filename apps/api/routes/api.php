@@ -36,6 +36,7 @@ use App\Http\Controllers\AssistCheckController;
 use App\Http\Controllers\AssistExplainController;
 use App\Http\Controllers\AssistCollectionsController;
 use App\Http\Controllers\AssistInsightController;
+use App\Http\Controllers\AssistPreviewController;
 use App\Http\Controllers\AssistSuggestionController;
 use App\Http\Controllers\InvoiceLinkController;
 use App\Http\Controllers\QuoteLinkController;
@@ -246,6 +247,11 @@ Route::prefix('v1')->group(function () {
             Route::get('assist/insights', [AssistInsightController::class, 'index']);
             Route::post('assist/insights/dismiss', [AssistInsightController::class, 'dismiss']);
             Route::get('assist/collections', [AssistCollectionsController::class, 'index']);
+            // What a saved draft would post (step 11): read only, each with the permission that approves or posts it.
+            Route::get('invoices/{invoice}/posting-preview', [AssistPreviewController::class, 'invoice'])->whereUuid('invoice');
+            Route::get('bills/{bill}/posting-preview', [AssistPreviewController::class, 'bill'])->whereUuid('bill');
+            Route::get('expenses/{expense}/posting-preview', [AssistPreviewController::class, 'expense'])->whereUuid('expense');
+            Route::get('sales-receipts/{salesReceipt}/posting-preview', [AssistPreviewController::class, 'salesReceipt'])->whereUuid('salesReceipt');
             Route::post('demo/start-fresh', [\App\Http\Controllers\DemoBooksController::class, 'startFresh']);   // 101: the demo's owner only
             Route::post('demo/fill', [\App\Http\Controllers\DemoBooksController::class, 'fill']);
             Route::put('company/period-lock', [CompanySettingsController::class, 'periodLock']);

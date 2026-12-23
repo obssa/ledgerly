@@ -2757,6 +2757,8 @@ export const ledgerly = {
   assistInsights: (ctx: RequestOptions) => api<{ data: Insight[] }>("assist/insights", ctx),
   /** Who to chase first (step 10): overdue customers ranked, each with the next step and its words. */
   assistCollections: (ctx: RequestOptions) => api<Collections>("assist/collections", ctx),
+  /** What a saved draft would post if approved now (step 11; read only, nothing is saved). */
+  postingPreview: (kind: PreviewedKind, id: string, ctx: RequestOptions) => api<{ data: PostingPreview }>(`${kind}/${encodeURIComponent(id)}/posting-preview`, ctx),
   /** The assistant: a notice put aside for this person for 30 days (nothing in the books changes). */
   dismissInsight: (key: string, ctx: RequestOptions) => api<{ data: { key: string; days: number } }>("assist/insights/dismiss", { ...ctx, method: "POST", body: { key } }),
   /** The assistant: checks before saving (read only; a save is never stopped by them). */
@@ -3323,6 +3325,19 @@ export type BudgetPrefill = "none" | "actuals" | "budget" | "grow" | "average" |
 
 export type BudgetPaceFigures = { so_far: string; year_end: string; budget: string; over: string };
 export type BudgetPace = { done: number; through: string; income: BudgetPaceFigures; costs: BudgetPaceFigures; net_income: BudgetPaceFigures };
+
+/**
+ * What a draft would post if approved now (the assistant, step 11): the lines the approval code builds, nothing saved.
+ * Amounts in the company's currency. `estimate`: the cost of goods, worked out at today's average cost. Not `ready`:
+ * approval would refuse it now, and `problem` says why in approval's own words.
+ */
+export type PostingPreviewAccount = { id: string; code: string; name: string; type: "asset" | "liability" | "equity" | "income" | "expense"; subtype: string | null; system_key: string | null };
+export type PostingPreview = {
+  ready: boolean; problem: string | null; currency: string; document_currency: string; fx_rate: string;
+  lines: { account: PostingPreviewAccount | null; debit: string; credit: string; description: string | null; estimate: boolean }[];
+  debit: string; credit: string; estimate: boolean;
+};
+export type PreviewedKind = "invoices" | "bills" | "expenses" | "sales-receipts";
 
 /** Who to chase first (the assistant, step 10). Amounts are decimal strings; overdue and total in the base currency. */
 export type ReminderStage = "friendly" | "firm" | "final";

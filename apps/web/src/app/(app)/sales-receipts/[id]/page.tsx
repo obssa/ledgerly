@@ -17,6 +17,7 @@ import { PageActionButton, PageActions } from "@/components/document/PageActions
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { pdfHref } from "@/lib/documentPdf";
+import { PostingPreview } from "@/components/assist/PostingPreview";
 import { postSalesReceipt, voidSalesReceipt } from "../actions";
 
 export const metadata = { title: "Cash sale" };
@@ -94,6 +95,7 @@ export default async function SalesReceiptPage({ params, searchParams }: PagePro
       {(receipt.warnings ?? []).map((w) => (
         <p key={w.type} role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn print:hidden">{w.message}</p>
       ))}
+      {draft && receipt.can?.post && <PostingPreview kind="sales-receipts" id={receipt.id} action="post" />}
 
       <DocumentColumns rail={
         <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label="More about this cash sale"
