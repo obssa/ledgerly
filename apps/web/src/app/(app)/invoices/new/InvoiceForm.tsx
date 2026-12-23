@@ -14,6 +14,9 @@ import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
 import type { CheckedForm, SuggestingForm } from "../../assist/actions";
 import type { AssistSuggestions } from "@/lib/api";
 import type { Fill } from "@/lib/assist/handoff";
+import type { BillReading } from "@/app/(app)/assist/actions";
+import { ReadBill } from "@/components/assist/ReadBill";
+import { useAssist } from "@/components/assist/store";
 import type { FormId } from "@/lib/assist/intents";
 import { unitFor } from "@/lib/assist/match";
 import { useRouter } from "next/navigation";
@@ -640,11 +643,37 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // Filled in by the assistant (lib/assist/handoff.ts): a new document only, through the form's own handlers, so its
   // prices, tax, terms and accounts follow the rules they follow when typed. What it could not put in is said.
   const assistForm = ASSIST_FORMS[kind];
-  const fill = useAssistFill(assistForm ?? "invoice", !draft && assistForm !== undefined);
+  const given = useAssistFill(assistForm ?? "invoice", !draft && assistForm !== undefined);
+  // Step 12: a bill read from its PDF (lib/assist/billRead.ts) fills the form the same way, from the first step.
+  const [readFrom, setReadFrom] = useState<{ fill: Fill; total: string | null; vat: string | null } | null>(null);
+  const fill = readFrom?.fill ?? given;
+  const { offered } = useAssist();
   const plan = useMemo(() => (fill ? fillPlan(fill) : []), [fill]);
   const [fillAt, setFillAt] = useState(0);
   const [fillNotes, setFillNotes] = useState<string[]>([]);
   const fillKeys = useRef<number[]>([]);
+  const readBillIn = (got: Exclude<BillReading, { error: string }>, file: File) => {
+    if (!got.fill) return;
+    fillKeys.current = [];
+    setFillNotes(got.notes);
+    setFillAt(0);
+    setReadFrom({ fill: got.fill, total: got.total, vat: got.vat });
+    const form = formRef.current;
+    if (!form) return;
+    // The supplier's number as typing would put it (its check for a bill entered twice follows), and the PDF among the
+    // files sent once the bill is saved, as choosing it would.
+    if (got.number) apply(form, [["reference", got.number]]);
+    const picker = form.querySelector<HTMLInputElement>("#new_files");
+    try {
+      if (!picker) throw new Error("no picker");
+      const files = new DataTransfer();
+      files.items.add(file);
+      picker.files = files.files;
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    } catch {
+      setFillNotes((n) => [...n, "Attach the PDF under Attachments: it could not be added for you."]);
+    }
+  };
   useEffect(() => {
     if (!fill || fillAt >= plan.length) return;
     // After the effect, as the form's other reads of kept state are (components/FormDrafts.tsx); never after its cleanup.
@@ -781,6 +810,13 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         {state?.error && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>}
         <DraftNotice at={keptAt} onDiscard={() => { keptState.discard(); keptFields.discard(); }} />
         <AssistNotice fill={fill} notes={fillNotes} />
+        {kind === "bill" && !draft && offered && !sending && <ReadBill onRead={readBillIn} />}
+        {readFrom?.total && (
+          <p role="status" data-assist="bill-total" className={`text-[13px] ${toString(totals.total) === readFrom.total ? "text-muted" : "font-semibold text-bad"}`}>
+            The bill&apos;s total is {formatAmount(parse(readFrom.total), currency)}{readFrom.vat ? `, with VAT of ${formatAmount(parse(readFrom.vat), currency)}` : ""}.{" "}
+            {toString(totals.total) === readFrom.total ? "This bill's total is the same." : `This bill's total is ${formatAmount(totals.total, currency)}: check the lines and the tax before saving.`}
+          </p>
+        )}
         {correcting && (
           <Card label="Editing a posted document" className="border-brand/40 bg-brand-tint/40">
             <h2 className="text-[17px] font-bold">Editing a posted {words.noun}</h2>

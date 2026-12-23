@@ -309,6 +309,28 @@ the average cost today, and is fixed when the goods leave on approval. If the dr
 example because no warehouse is chosen for its stock products, it says why instead. A locked period or a filed tax return is
 checked when you approve. The button shows only to people who may approve or post that document.
 
+## Fill a bill from its PDF
+
+On **New bill**, click **Fill from a PDF bill** and choose the PDF your supplier sent. The form fills itself in for
+you to check, the way it does when you say what you want:
+
+- **Supplier**: the supplier whose TIN is printed on the bill, or else the one supplier whose whole name is on it.
+  If two could fit, both are named and you choose.
+- **Bill no.** and **Bill date**, as printed.
+- **The lines**, each with its quantity and price, when they add up to the bill's amount before VAT. When they do
+  not, or the bill has no table of lines (a till receipt), it gets one line of the amount before VAT, which you can
+  split.
+- The PDF itself, under **Attachments**: it is attached when you save.
+
+The bill's own total and VAT show above the form, beside the bill's total as the form works it out with your tax
+rates. If the two differ, check the lines and the tax before saving. A date that could be read two ways (03/04/2026),
+or one that is in the Ethiopian calendar, is not taken: enter it yourself. Whatever could not be read is listed in
+the box at the top.
+
+Only PDFs that carry their text can be read, as most suppliers' software saves them. The PDF is read on Evenbooks'
+own server and nowhere else, and nothing is saved until you save the bill. Reading a scan or a photo is not available
+yet: type the bill in and attach the photo under **Attachments**. Only Latin letters and Western digits are read.
+
 ## The AI built into your browser
 
 Some browsers carry an AI model of their own, which runs on your computer. Today that is Chrome, version 148 or

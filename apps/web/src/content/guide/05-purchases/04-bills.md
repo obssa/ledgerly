@@ -44,7 +44,9 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
 2. Choose the **Supplier**. Their address fills **Mailing address**. When you have posted bills from them before, a
    box **From your books** under their name may offer their usual account and tax, or **Fill like last time** (see
    [Suggestions from your books](guide:help/the-assistant#suggestions-from-your-books)).
-3. Type the **Bill no.** exactly as printed on the supplier's invoice.
+3. Type the **Bill no.** exactly as printed on the supplier's invoice. If the supplier sent a PDF, **Fill from a PDF
+   bill** at the top fills the supplier, the number, the date and the lines from it, and attaches it (see
+   [Fill a bill from its PDF](guide:help/the-assistant#fill-a-bill-from-its-pdf)).
 4. Set the **Bill date**: the date on their invoice. **Terms** and **Due date** follow from the supplier's terms; change
    them if this invoice says otherwise.
 5. Check the **Currency**. For a foreign-currency bill, check the **Exchange rate**.
