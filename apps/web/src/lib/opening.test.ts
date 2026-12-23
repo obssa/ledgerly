@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { inBase, openingLines, openingTotals } from "./opening";
 
+describe("openingTotals with the open items entered at conversion", () => {
+  const typed = [{ debit: "1,596,208,707.23", credit: "" }, { debit: "", credit: "1,581,567,305.96" }];
+
+  it("counts the open bills, so a gap they explain is no difference", () => {
+    expect(openingTotals(typed).difference).toBe("14641401.27");
+    expect(openingTotals(typed, [{ debit: "0.00", credit: "14641401.27" }])).toEqual({
+      debit: "1596208707.23", credit: "1596208707.23", difference: "0.00",
+    });
+  });
+
+  it("leaves what the open items do not explain", () => {
+    const detail = [{ debit: "500320.00", credit: "0.00" }, { debit: "0.00", credit: "14641401.27" }];
+    expect(openingTotals(typed, detail).difference).toBe("500320.00");
+  });
+
+  it("counts open items alone, before any balance is typed", () => {
+    expect(openingTotals([], [{ debit: "0.00", credit: "3000.00" }])).toEqual({ debit: "0.00", credit: "3000.00", difference: "-3000.00" });
+  });
+});
+
 const form = (entries: [string, string][]) => {
   const f = new FormData();
   for (const [k, v] of entries) f.append(k, v);
