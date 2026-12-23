@@ -18,6 +18,7 @@ use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Ledger\Rounding;
 use App\Domain\Receivables\JournalItems;
+use App\Domain\Reports\ReportService;
 use App\Domain\Sales\Actions\EnterOpeningDocument;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Document;
@@ -36,8 +37,10 @@ use Illuminate\Validation\ValidationException;
  * Module 1, opening balances: the trial balance on the conversion date (the last bank statement date before the
  * company switched to Evenbooks), posted as one journal entry through the PostingService.
  *
- * If the lines do not balance, the difference goes to Opening balance equity and is flagged, so the books balance
- * and someone looks at it before the first period is closed. Entering them again replaces the opening entry in place
+ * If the lines do not balance, the difference goes to Opening balance equity, so the books balance. The open invoices,
+ * bills, credits and opening stock entered at conversion post their own side against Opening balance equity, so the page
+ * counts them with the lines (detail_balances) and shows only what neither explains (unexplained), for someone to look at
+ * before the first period is closed. Entering them again replaces the opening entry in place
  * (142): the one before is kept, cancelled on its own date, and the new one stands under its number; nothing is
  * overwritten and nothing shows as a reversal.
  *
@@ -58,7 +61,11 @@ final class OpeningBalanceController extends Controller
     /** Control accounts whose balance must come from their detail records. */
     public const FROM_DETAIL = ['accounts_receivable', 'accounts_payable', 'inventory'];
 
-    public const DIFFERENCE = 'Opening balance difference: check it before closing the first period';
+    /** The balancing line on Opening balance equity; the open items entered at conversion are set against it. */
+    public const DIFFERENCE = 'Balancing line: open invoices, bills and stock entered at conversion are set against it';
+
+    /** The balancing line's wording on entries posted before the open items were counted with it. */
+    public const DIFFERENCE_BEFORE = 'Opening balance difference: check it before closing the first period';
 
     public function __construct(private readonly AuditLogger $audit)
     {
@@ -344,6 +351,33 @@ final class OpeningBalanceController extends Controller
             : JournalLineDraft::debit($account->getKey(), $inBase, $amount);
     }
 
+    /**
+     * The balance on the conversion date of each control account kept from its detail (FROM_DETAIL), as the trial
+     * balance gives it: what the open invoices, bills, customer credits, supplier advances and opening stock come to,
+     * with voided and replaced entries netted out. Accounts with no balance are left out.
+     *
+     * @return list<array{account_id: string, code: string, name: string, system_key: string, debit: string, credit: string}>
+     */
+    private function fromDetail(?string $date): array
+    {
+        if ($date === null) {
+            return [];
+        }
+        $accounts = Account::query()->whereIn('system_key', self::FROM_DETAIL)->orderBy('code')->get(['id', 'code', 'name', 'system_key']);
+        $balances = collect(app(ReportService::class)->trialBalance(app(CurrentCompany::class)->id(), $date))->keyBy('account_id');
+        $out = [];
+        foreach ($accounts as $account) {
+            $row = $balances[(string) $account->getKey()] ?? null;
+            if ($row === null || (BigDecimal::of((string) $row['debit'])->isZero() && BigDecimal::of((string) $row['credit'])->isZero())) {
+                continue;
+            }
+            $out[] = ['account_id' => (string) $account->getKey(), 'code' => $account->code, 'name' => $account->name,
+                'system_key' => (string) $account->system_key, 'debit' => $row['debit'], 'credit' => $row['credit']];
+        }
+
+        return $out;
+    }
+
     private function openingEntry(): ?JournalEntry
     {
         return JournalEntry::query()->where(['source_type' => 'opening', 'status' => 'posted'])->orderByDesc('number')->first();
@@ -362,7 +396,7 @@ final class OpeningBalanceController extends Controller
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $entry?->lines->pluck('account_id')->all() ?? []))
             ->pluck('currency', 'id');
         foreach ($entry?->lines ?? [] as $line) {
-            if ($line->account_id === $equity && $line->description === self::DIFFERENCE) {
+            if ($line->account_id === $equity && in_array($line->description, [self::DIFFERENCE, self::DIFFERENCE_BEFORE], true)) {
                 $difference = Money::of($line->credit, $base)->minus(Money::of($line->debit, $base));
                 continue;
             }
@@ -376,6 +410,9 @@ final class OpeningBalanceController extends Controller
             }
             $lines[] = $row;
         }
+        $detail = $this->fromDetail($date);
+        // What neither the lines nor the open items explain: the lines' difference less what the detail sets against it.
+        $unexplained = array_reduce($detail, fn (Money $sum, array $d) => $sum->plus(Money::of($d['debit'], $base))->minus(Money::of($d['credit'], $base)), $difference);
         $rates = [];
         if ($date !== null) {
             foreach ($foreign->unique()->sort()->values() as $currency) {
@@ -391,6 +428,11 @@ final class OpeningBalanceController extends Controller
             // Debits minus credits of the lines entered; booked to Opening balance equity so the books still balance.
             'difference' => $difference->toDecimalString(),
             'from_detail' => self::FROM_DETAIL,
+            // Receivables, payables and stock on the conversion date, from the open invoices, bills, credits and opening
+            // stock behind them: the trial balance's own figures, so this page and the report always agree.
+            'detail_balances' => $detail,
+            // Zero when the lines and the open items together balance; otherwise what is still to be found.
+            'unexplained' => $unexplained->toDecimalString(),
             // The company's rate for each currency an account is kept in, on the conversion date or the week before
             // (null when there is none: the rate is then entered with the balance).
             'rates' => (object) $rates,
