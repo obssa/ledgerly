@@ -110,6 +110,24 @@ marked **read-only**: you can still open, read and export its books. To add a co
 [Set up your company](guide:getting-started/set-up-your-company#add-another-company)). In the shared demo the menu says
 instead that adding a company needs your own account.
 
+## See all your companies
+
+For an accountant or bookkeeper who looks after several businesses, or an owner with more than one company: every
+company you belong to is on one page, with what needs attention in each.
+
+1. Click the company's name at the top left of the bar.
+2. Click **All your companies**. The search finds it too, as "Your companies".
+
+Each company shows its currency and, once its books have been read, either **Nothing needs attention** or how many
+notices are **urgent** and how many are **to look at**, with the first three named: a bank account not reconciled for
+weeks, a tax return due, unusual entries waiting for review, customers to chase, cash running short. Point at a notice
+to read why it is shown; click it to switch to that company and open the page where it is dealt with. **Open** switches
+to the company at its overview.
+
+What each company shows follows your role in it: where your role does not include reports, the row says so, and a
+company that has switched the assistant off shows no notices. Archived companies are listed apart, read-only. Nothing
+is changed on this page.
+
 ## Your own menu
 
 Click your name or initials at the top right for:

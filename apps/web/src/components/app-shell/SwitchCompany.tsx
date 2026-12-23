@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal, useFormStatus } from "react-dom";
 import { switchCompany } from "@/app/(auth)/actions";
 import { companyInitials, markSwitching, takeSwitched } from "@/lib/companySwitch";
@@ -67,6 +67,32 @@ function Row({ name, tone, readOnly }: { name: string; tone: Tone; readOnly: boo
             </span>
           )}
       </button>
+      {pending && <Opening name={name} />}
+    </>
+  );
+}
+
+/**
+ * Your companies: opens another company at a page of its own (one of its notices, or its overview). The same switch
+ * as the switcher's, so the page is covered with "Opening …" and the new company is said once it is on the page.
+ */
+export function OpenInCompany({ id, name, next = "/", className, title, children }: {
+  id: string; name: string; next?: string; className: string; title?: string; children: ReactNode;
+}) {
+  return (
+    <form action={switchCompany} data-switch-company="" className="inline" onSubmit={() => markSwitching(window.sessionStorage, id)}>
+      <input type="hidden" name="company_id" value={id} />
+      <input type="hidden" name="next" value={next} />
+      <OpenButton name={name} className={className} title={title}>{children}</OpenButton>
+    </form>
+  );
+}
+
+function OpenButton({ name, className, title, children }: { name: string; className: string; title?: string; children: ReactNode }) {
+  const { pending } = useFormStatus();
+  return (
+    <>
+      <button type="submit" disabled={pending} aria-busy={pending} title={title} className={`${className} cursor-pointer disabled:cursor-progress`}>{children}</button>
       {pending && <Opening name={name} />}
     </>
   );

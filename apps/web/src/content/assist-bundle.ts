@@ -396,6 +396,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "open a different set of books",
    "working in and switch to"
   ],
+  "see-all-your-companies": [
+   "all my companies in one list",
+   "which of my clients need attention",
+   "accountant view of all clients",
+   "practice dashboard for my clients",
+   "health of each company I look after",
+   "see every business I manage",
+   "list of companies with problems"
+  ],
   "your-own-menu": [
    "where is sign out",
    "where is the user guide",
@@ -10016,6 +10025,7 @@ export const ASSIST_ROUTES: Record<string, string> = {
  "/accounts/[id]/move": "accounting/chart-of-accounts#move-a-balance-to-accounts-payable-or-receivable",
  "/accounts/industry": "accounting/chart-of-accounts#add-the-accounts-your-industry-needs",
  "/accounts/standard": "accounting/chart-of-accounts#a-company-that-began-with-its-own-chart",
+ "/companies": "getting-started/find-your-way-around#see-all-your-companies",
  "/audit": "settings/audit-log#open-the-audit-log",
  "/audit?verify=1": "settings/audit-log#check-that-nothing-was-altered",
  "/banking": "banking/bank-and-cash-accounts#see-your-accounts",

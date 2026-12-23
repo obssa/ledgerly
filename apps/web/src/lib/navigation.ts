@@ -271,6 +271,9 @@ export const SEARCH_INDEX: SearchEntry[] = [
   // 127: Report an issue's own list, from the user menu (not a settings tab).
   { href: "/issues", label: "My reports", context: "Report an issue", kind: "page" as const,
     terms: "my reports report an issue bug problem feedback testing screenshot voice message fixed support" },
+  // Your companies, from the company switcher (not a settings tab).
+  { href: "/companies", label: "Your companies", context: "Company switcher", kind: "page" as const,
+    terms: "your companies all companies clients practice accountant bookkeeper switch health attention" },
 ];
 
 /**
