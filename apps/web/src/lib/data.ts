@@ -18,6 +18,7 @@ import { keptInBase } from "./moneyPair";
 import type { MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
+import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
 import { api } from "./api";
 import type { PartyOpenItems } from "./applications";
 import type { IssueGroup, IssueReport, IssueReportList, IssueStatusSummary } from "./issues";
@@ -2500,4 +2501,29 @@ export async function getIssueReport(id: string): Promise<IssueReport | null> {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
+}
+
+/** One of the person's companies, as Your companies lists it. */
+export interface YourCompany { id: string; name: string; currency: string; archived: boolean }
+
+/**
+ * Your companies (lib/practice): the person's companies, the one being worked in, and for each company still in use a
+ * promise of what needs attention there, each read by its own request under that company's id (AT_ONCE at a time),
+ * so the page is drawn at once and each row fills in as its company answers. Archived companies are listed without.
+ */
+export async function getYourCompanies(): Promise<{ current: string | null; companies: YourCompany[]; health: Map<string, Promise<CompanyHealth>> }> {
+  await connection();
+  if (isDemoMode()) {
+    const only = { id: demoCompany.id, name: demoCompany.trading_name ?? demoCompany.legal_name, currency: demoCompany.base_currency, archived: false };
+    return { current: only.id, companies: [only], health: new Map([[only.id, Promise.resolve<CompanyHealth>({ state: "read", items: [] })]]) };
+  }
+  const { token, companyId, demo } = await getSession();
+  if (!token) redirect("/sign-in");
+  const { data } = await withApi(({ token }) => companiesOf(token));
+  const companies = data.filter((c) => !(demo && c.status === "archived"))
+    .map((c) => ({ id: c.id, name: c.trading_name ?? c.legal_name, currency: c.base_currency, archived: c.status === "archived" }));
+  const live = companies.filter((c) => !c.archived);
+  const read = limited(live.map((c) => () => ledgerly.assistInsights({ token, companyId: c.id })
+    .then((r): CompanyHealth => ({ state: "read", items: r.data }), healthOfError)), AT_ONCE);
+  return { current: companyId ?? null, companies, health: new Map(live.map((c, i) => [c.id, read[i]])) };
 }

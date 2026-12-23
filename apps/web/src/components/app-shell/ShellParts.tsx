@@ -110,6 +110,15 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
             {archived.map((c) => <SwitchCompanyRow key={c.id} id={c.id} name={c.name} tone={variant} readOnly />)}
           </details>
         )}
+        {/* Your companies: all of them in one list with what needs attention in each, once there is more than one. */}
+        {others.length + archived.length > 0 && (
+          <Link
+            href="/companies"
+            className={`block rounded-md px-2 py-1.5 text-sm font-semibold ${bar ? "mt-1 border-t border-line-soft pt-2 text-brand hover:bg-canvas" : "text-mint hover:bg-side"}`}
+          >
+            All your companies
+          </Link>
+        )}
         {/* A shared demo account adds no company (the API refuses it): said, rather than offered and then refused. */}
         {demoSession && (
           <p className={`px-2 py-1.5 text-[12.5px] ${bar ? "mt-1 border-t border-line-soft pt-2 text-muted" : "text-[#a9bdb7]"}`}>
