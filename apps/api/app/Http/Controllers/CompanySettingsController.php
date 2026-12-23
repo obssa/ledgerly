@@ -397,6 +397,8 @@ final class CompanySettingsController extends Controller
                 'assistant' => \App\Domain\Assist\AssistantSetting::offered($membership, $company),
                 // What their role lets them do, for the assistant to offer only the guided tours they can follow through.
                 'assistant_may' => \App\Domain\Assist\AssistantSetting::may($membership, $company),
+                // The panel may offer the AI built into the browser (config assistant.on_device), once the person says yes.
+                'assistant_on_device' => \App\Domain\Assist\AssistantSetting::onDevice($membership, $company),
             ],
             'options' => [
                 'tax_id_label' => $pack->taxIdLabel,

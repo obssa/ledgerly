@@ -198,3 +198,18 @@ export async function putAside(key: string): Promise<boolean> {
     throw error;
   }
 }
+
+/**
+ * The person switched on the AI built into their browser: counted once for them, so the owner can see how many use it.
+ * Nothing is sent but that: not what they type, not what the model writes.
+ */
+export async function countOnDevice(): Promise<void> {
+  if (isDemoMode()) return;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return;
+  try {
+    await ledgerly.assistOnDeviceOn({ token, companyId });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+  }
+}

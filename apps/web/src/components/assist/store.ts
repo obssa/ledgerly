@@ -29,9 +29,11 @@ export interface AssistState {
   day: Day | null;
   /** Whose unfinished forms in this browser are this person's in this company (components/FormDrafts.tsx). */
   scope: string | null;
+  /** The deployment lets the panel offer the AI built into the browser (it is used only once the person says yes). */
+  onDevice: boolean;
 }
 
-const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }], may: [], day: null, scope: null };
+const CLOSED: AssistState = { offered: false, open: false, loaded: false, trail: [{ kind: "page" }], may: [], day: null, scope: null, onDevice: false };
 let state: AssistState = CLOSED;
 const listeners = new Set<() => void>();
 
@@ -52,7 +54,7 @@ export function useAssist(): AssistState {
 }
 
 export function offerAssist(offered: boolean): void {
-  if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may, day: state.day, scope: state.scope });
+  if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may, day: state.day, scope: state.scope, onDevice: state.onDevice });
 }
 
 /** The company's day and the draft scope, as the server gave them with the page. */
@@ -60,6 +62,11 @@ export function placeAssist(day: Day, scope: string | null): void {
   const d = state.day;
   if (d && d.today === day.today && d.calendar === day.calendar && d.dateFormat === day.dateFormat && state.scope === scope) return;
   set({ ...state, day, scope });
+}
+
+/** Whether the deployment lets the panel offer the AI built into the browser, as the server gave it with the page. */
+export function permitOnDevice(onDevice: boolean): void {
+  if (state.onDevice !== onDevice) set({ ...state, onDevice });
 }
 
 /** What the person's role lets them do, as the server gave it with the page. */

@@ -307,6 +307,33 @@ the average cost today, and is fixed when the goods leave on approval. If the dr
 example because no warehouse is chosen for its stock products, it says why instead. A locked period or a filed tax return is
 checked when you approve. The button shows only to people who may approve or post that document.
 
+## The AI built into your browser
+
+Some browsers carry an AI model of their own, which runs on your computer. Today that is Chrome, version 148 or
+later, on a Windows, Mac, Linux or Chromebook Plus computer with enough room and memory. It is not on phones, in
+Firefox or Safari. Where your company offers it and your browser has it, the assistant asks you once: **Use the AI
+built into this browser?**
+
+- **Turn it on**: Chrome fetches its model once, the first time (a few gigabytes), and you can keep working meanwhile.
+  From then on it is ready whenever you open the assistant in that browser.
+- **Not now**: the assistant works exactly as before. To change your mind, click **Use the AI built into this
+  browser** at the foot of the assistant.
+
+With it on, the assistant does three more things:
+
+- **It understands looser wording.** When what you typed is not understood and the guide has nothing close, the AI
+  rewrites it as a plain request, for example "can u bill selam bakery for 3 cakes, 450 each" as "new invoice for
+  Selam Bakery 3 cakes at 450". The assistant says it read it that way. It offers the action only when every name, amount
+  and date in it is one you typed.
+- **In short**: above the guide's answer, two to five sentences written from those parts of the guide only. If the guide
+  does not answer your question, it says so.
+- **Say it more simply**, on any part of the guide: the same steps in plainer words.
+
+What it writes is marked as written by the AI in your browser; the guide's own text below it is what counts. It never
+works out a figure from your books, is never given any, and never saves or sends anything. It runs on your computer:
+nothing you type is sent to it from our servers or anywhere else. Evenbooks keeps only a count of who switched it on.
+To stop using it, click **Turn it off** at the foot of the assistant.
+
 ## Follow a guided tour
 
 For the tasks people do most, the assistant can show you on the real page. It draws a ring round one field or button
@@ -429,7 +456,8 @@ assistant.
 > Names are matched in your browser against your own lists; a document number is looked up in Evenbooks itself.
 > Suggestions are counted in Evenbooks from your own books. Which suggestions you used or put away is kept, for you
 > alone, so one you keep putting away stops coming back, as is a notice you put aside, for 30 days. What a form sends
-> to be checked is not kept.
+> to be checked is not kept. With [the AI built into your browser](#the-ai-built-into-your-browser) on, what you type
+> is read by that AI on your own computer, and goes nowhere else.
 
 ## Turn the assistant on or off
 

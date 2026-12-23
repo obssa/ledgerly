@@ -100,6 +100,31 @@ final class AssistEventController extends Controller
     }
 
     /**
+     * The person switched on the AI built into their browser (step 13). Counted once per person, so the owner can see
+     * how many use it; nothing else is sent or kept: not what they typed, not what the model wrote, not the browser.
+     * Nothing in the books changes, so, like a suggestion answered, it has no audit record.
+     */
+    public function onDevice(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('assistant.use');
+        $membership = $this->current->membership();
+        if (! AssistantSetting::offered($membership, $this->current->get())) {
+            return response()->json(['message' => 'The assistant is switched off.', 'type' => 'AssistantOff'], 403);
+        }
+        if (! AssistantSetting::onDevice($membership, $this->current->get())) {
+            return response()->json(['message' => 'The AI built into the browser is not offered.', 'type' => 'OnDeviceOff'], 403);
+        }
+        $userId = (string) $request->user()->getKey();
+        $mine = fn (): ?AssistEvent => AssistEvent::query()->where(['kind' => 'on_device_on', 'user_id' => $userId])->oldest('created_at')->first();
+        if (($event = $mine()) !== null) {
+            return $this->present($event, 200);
+        }
+        AssistEvent::query()->create(['kind' => 'on_device_on', 'user_id' => $userId]);
+
+        return $this->present($mine(), 201);
+    }
+
+    /**
      * Whether the record was saved within the time allowed. A model that keeps its own timestamps wrote the time with
      * the application's clock, so it is compared the way it was written: by the database, with the application's clock
      * as the parameter. A journal entry's time is written by the database, a moment in its own right, and is compared

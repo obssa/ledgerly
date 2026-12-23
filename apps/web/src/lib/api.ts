@@ -104,7 +104,9 @@ export interface CompanySettings {
     /** The assistant is on for this deployment and this company, and the person's role has it. */
     assistant?: boolean;
     /** What the person's role lets them do (permission names): the assistant offers a guided tour only for those. */
-    assistant_may?: string[] };
+    assistant_may?: string[];
+    /** The panel may offer the AI built into the person's browser (the deployment's switch; used once they say yes). */
+    assistant_on_device?: boolean };
   options: { tax_id_label: string; calendars: string[]; legal_forms: string[]; income_accounts?: ListedAccount[]; income_accounts_above?: ListedAccount[]; issue_reports?: boolean; assistant?: boolean; assistant_checks?: Record<string, string>;
     expense_accounts?: ListedAccount[]; expense_accounts_above?: ListedAccount[] };
 }
@@ -2766,6 +2768,8 @@ export const ledgerly = {
   /** The assistant: a record just saved from a form it filled in is logged as prepared with it (its kind and id, nothing typed). */
   assistPrepared: (subject_type: string, subject_id: string, ctx: RequestOptions) =>
     api<{ data: { id: string } }>("assist/events", { ...ctx, method: "POST", body: { kind: "prepared", subject_type, subject_id } }),
+  /** The assistant: this person switched on the AI built into their browser (counted once; nothing else is sent). */
+  assistOnDeviceOn: (ctx: RequestOptions) => api<{ data: { id: string } }>("assist/on-device", { ...ctx, method: "POST" }),
   customers: (q: { search?: string; include_archived?: string }, ctx: RequestOptions) =>
     api<{ data: Customer[]; can: { create: boolean; edit: boolean } }>("customers", { ...ctx, query: q }),
   customer: (id: string, ctx: RequestOptions) => api<Customer>(`customers/${encodeURIComponent(id)}`, ctx),

@@ -10,7 +10,12 @@ declare(strict_types=1);
 |
 | 'enabled' switches it off for every company at once (ASSISTANT_ENABLED=false). Each company also has its own switch
 | in Settings (companies.settings.assistant, audited), and every role may use it (permission assistant.use).
+|
+| 'on_device' lets the panel offer the AI some browsers carry on the person's own computer (Chrome's built-in model),
+| once the person says yes. Off until it has passed its test on a computer that has it (ASSISTANT_ON_DEVICE=true): the
+| model runs in the browser, nothing is sent to it from here, and nothing it writes is used for a figure.
 */
 return [
     'enabled' => (bool) env('ASSISTANT_ENABLED', true),
+    'on_device' => (bool) env('ASSISTANT_ON_DEVICE', false),
 ];
