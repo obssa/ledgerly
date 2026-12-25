@@ -1,5 +1,6 @@
 "use client";
 import { DateInput } from "@/components/DateInput";
+import { EntryBar } from "@/components/entry/EntryBar";
 
 import { Dt } from "@/components/Dt";
 
@@ -131,11 +132,11 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
       </Card>
 
       {!demo && (
-        <div>
-          <button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0 || bills.length === 0}>
+        <EntryBar>
+          <button type="submit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0 || bills.length === 0}>
             {pending ? "Saving…" : initial ? "Save changes" : "Schedule payment"}
           </button>
-        </div>
+        </EntryBar>
       )}
       {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency}.</p>}
     </form>

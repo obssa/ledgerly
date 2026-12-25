@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { AssistFields } from "@/components/FormDrafts";
 import { useActionState, useId, useState } from "react";
 import { CountrySelect } from "@/components/CountrySelect";
@@ -138,11 +139,12 @@ export function SupplierForm({ supplier, accounts, above, readOnly = false, term
         </fieldset>
       </OptionalSection>
 
-      {!readOnly && (
-        <button type="submit" className="btn btn-primary mt-7 min-w-[180px] justify-center" disabled={pending}>
-          {pending ? "Saving…" : supplier ? "Save supplier" : "Add supplier"}
-        </button>
-      )}
+      {/* A new one is an entry page with the save bar (components/entry); on its own page the button stays in place. */}
+      {!readOnly && (supplier ? (
+        <button type="submit" className="btn btn-primary mt-7 min-w-[180px] justify-center" disabled={pending}>{pending ? "Saving…" : "Save supplier"}</button>
+      ) : (
+        <EntryBar><button type="submit" data-entry-main="" className="btn btn-primary min-w-[180px] justify-center" disabled={pending}>{pending ? "Saving…" : "Add supplier"}</button></EntryBar>
+      ))}
     </ActionForm>
   );
 }

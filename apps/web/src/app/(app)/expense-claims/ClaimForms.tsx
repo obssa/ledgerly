@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { DateInput } from "@/components/DateInput";
 import { LineText } from "@/components/LineText";
 
@@ -140,8 +141,8 @@ export function ClaimForm({ accounts, above, taxRates, kinds = [], claim }: {
       </div>
       <div className="flex flex-wrap gap-2">
         {rows.length < 20 && <button type="button" data-assist="claim-add-line" className="btn" onClick={() => setRows((r) => [...r, blank()])}>+ Another line</button>}
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : claim ? "Save changes" : "Save claim"}</button>
       </div>
+      <EntryBar><button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : claim ? "Save changes" : "Save claim"}</button></EntryBar>
       <p className="text-[13px] text-muted">
         {claim ? "Still a draft: send it for approval from the claim when it is right." : "Saved as a draft: add photos of the receipts on the next page, then send it for approval."}
       </p>

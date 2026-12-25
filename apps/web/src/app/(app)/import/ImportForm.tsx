@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import Link from "@/components/Link";
 import { useActionState } from "react";
 import { FilePicker } from "@/components/document/FilePicker";
@@ -137,10 +138,10 @@ export function ImportForm({ kind, example, dateFormat }: { kind: ImportKind; ex
           </span></span>
         </label>
       )}
-      <div className="flex flex-wrap gap-2">
+      <EntryBar>
         <button type="submit" name="mode" value="check" className="btn" disabled={pending}>{pending ? "Working…" : "Check"}</button>
-        <button type="submit" name="mode" value="import" className="btn btn-primary" disabled={pending}>Import</button>
-      </div>
+        <button type="submit" name="mode" value="import" data-entry-main="" className="btn btn-primary" disabled={pending}>Import</button>
+      </EntryBar>
     </ActionForm>
   );
 }

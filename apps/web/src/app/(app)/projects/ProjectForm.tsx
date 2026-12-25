@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { DateInput } from "@/components/DateInput";
 import { useActionState } from "react";
 import type { Project } from "@/lib/api";
@@ -57,10 +58,14 @@ export function ProjectForm({ project, customers }: { project?: Project; custome
         <label className="field-label" htmlFor="notes">Notes</label>
         <textarea className="field min-h-[70px]" id="notes" name="notes" maxLength={2000} defaultValue={project?.notes ?? ""} />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : project ? "Save changes" : "Add project"}</button>
-        <span className="text-[13px] text-muted">A completed or cancelled project takes no new lines; what is already tagged stays.</span>
-      </div>
+      {project ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+          <span className="text-[13px] text-muted">A completed or cancelled project takes no new lines; what is already tagged stays.</span>
+        </div>
+      ) : (
+        <EntryBar><button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Add project"}</button></EntryBar>
+      )}
     </ActionForm>
   );
 }

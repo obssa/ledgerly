@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { DateInput } from "@/components/DateInput";
 import Link from "@/components/Link";
 import { Dt } from "@/components/Dt";
@@ -111,10 +112,9 @@ export function BatchPayForm({ bills, accounts, above, currency, advice = {}, no
       ))}
 
       {suppliers.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">Selected: <span className="num font-bold">{formatMoney(total.toFixed(2), currency)}</span> before tax withheld. One payment per supplier; all are made, or none.</p>
-          <button type="submit" className="btn btn-primary" disabled={pending || ticked.size === 0}>{pending ? "Paying…" : "Pay selected bills"}</button>
-        </div>
+        <EntryBar cancel="/payments-made" info={<p>Selected: <span className="num font-bold">{formatMoney(total.toFixed(2), currency)}</span> before tax withheld. One payment per supplier; all are made, or none.</p>}>
+          <button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending || ticked.size === 0}>{pending ? "Paying…" : "Pay selected bills"}</button>
+        </EntryBar>
       )}
     </ActionForm>
   );

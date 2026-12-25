@@ -35,7 +35,7 @@ export default async function EditTransferPage({ params, searchParams }: PagePro
           Change the date, the accounts, the amounts, the rate, the fee or the memo, say why, and save. The transfer keeps its number.
           {transfer.entries.length > 1 && " A transfer between two foreign currencies stays between two foreign currencies."}
         </p>
-        <TransferMoney accounts={money} base={currencies.base_currency} editing={transfer} acknowledged={acknowledged} />
+        <TransferMoney accounts={money} base={currencies.base_currency} editing={transfer} acknowledged={acknowledged} entry />
       </Card>
     </>
   );

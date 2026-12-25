@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { ActionForm } from "@/components/ActionForm";
 import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
@@ -395,14 +396,12 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
       )}
 
       {tried && problem && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem}</p>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href={deposit ? `/banking/deposits/${encodeURIComponent(deposit.id)}` : "/banking/deposits"} className="btn">Cancel</Link>
-        <span className="ml-auto" />
+      <EntryBar cancel={deposit ? `/banking/deposits/${encodeURIComponent(deposit.id)}` : "/banking/deposits"}>
         {/* E2: a new deposit kept to finish later; nothing is in the books until it is posted. */}
         {!deposit && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
         {!deposit && !draft && <button type="submit" name="then" value="new" className="btn" disabled={pending}>Save and new</button>}
-        <button type="submit" name="then" value="close" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : deposit ? "Save changes" : "Save and close"}</button>
-      </div>
+        <button type="submit" name="then" value="close" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : deposit ? "Save changes" : "Save and close"}</button>
+      </EntryBar>
 
       {addingBank && (
         <AddBankAccount banks={banks} lockCurrency onClose={() => setAddingBank(false)}
