@@ -405,6 +405,14 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "see every business I manage",
    "list of companies with problems"
   ],
+  "one-company-at-a-time-in-a-browser": [
+   "why is this tab paused",
+   "can I open two companies at the same time",
+   "work in two companies in two tabs",
+   "other tab shows a different company",
+   "this browser is now working in another company",
+   "open a second company in another window"
+  ],
   "your-own-menu": [
    "where is sign out",
    "where is the user guide",

@@ -130,6 +130,20 @@ What each company shows follows your role in it: where your role does not includ
 company that has switched the assistant off shows no notices. Archived companies are listed apart, read-only. Nothing
 is changed on this page.
 
+## One company at a time in a browser
+
+A browser works in one company at a time: all its tabs, and the installed app on the same computer, share it. When you
+switch company in one tab, any other tab still showing the company before is paused, so nothing typed there can be
+saved into the wrong books. The paused tab says which company the browser is in now, and offers two buttons:
+
+- **Continue in** the company the browser is in now: the tab opens that company's overview.
+- **Switch the browser back to** the company the tab was showing: every tab is then in that company, and any other
+  tab still showing the other one is paused in its turn.
+
+What you typed in a paused tab is kept with its company's unfinished forms, so it is there again when you go back to
+that company. To work in two companies side by side, open the second one in another browser, or in a private window
+of the same browser.
+
 ## Your own menu
 
 Click your name or initials at the top right for:

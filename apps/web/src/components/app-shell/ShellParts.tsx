@@ -6,6 +6,7 @@ import { getSession } from "@/lib/session";
 import { companyInitials } from "@/lib/companySwitch";
 import { Icon } from "./Icon";
 import { SwitchCompanyRow, SwitchedNotice } from "./SwitchCompany";
+import { CompanyGuard } from "./CompanyGuard";
 import { InstallMenuItem } from "@/components/InstallApp";
 import { NavSettingsFeed } from "./NavSettings";
 import { HelpButton } from "@/components/assist/HelpButton";
@@ -46,6 +47,12 @@ export async function Assistant() {
 export async function PrintedCompany() {
   const { companyName } = await getShellContext();
   return <p className="printed-company hidden text-[13px] font-bold print:block">{companyName}</p>;
+}
+
+/** One company open in a browser at a time: this tab says which, and pauses when the browser moves to another. */
+export async function CompanyGuardHost() {
+  const { companyId, companyName } = await getShellContext();
+  return companyId ? <CompanyGuard id={companyId} name={companyName} /> : null;
 }
 
 /** After a switch: "Now working in …", once. In the layout, not the switcher, which is on the page twice. */
