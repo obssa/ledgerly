@@ -684,6 +684,46 @@ try {
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
   // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
 
+  // Before C2, which closes the books through today: D1 posts today.
+  await step("D1", "a bill on an accrual: its line clears the journal's accrual on 2100, and the cost is not posted again", async () => {
+    const ACCRUED = /^2100 /;
+    const mark = `E2E D1 ${stamp}`;
+    const number = await fillJournal({ memo: `${mark}: the month's marketing accrued`, lines: [{ account: MARKETING, debit: "2000" }, { account: ACCRUED, credit: "2000" }] });
+    await saveJournal();
+    const billNo = `E2E-${stamp}-D1`;
+    await postDocument("bill", async () => {
+      await choose("#contact_id", BILL_SUPPLIER);
+      await $("#reference").fill(billNo);
+      const category = $('select[aria-label="Category"]').first();
+      const group = await category.evaluate((el, source) => {
+        const o = [...el.options].find((x) => new RegExp(source).test(x.text.trim()));
+        return o?.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : null;
+      }, ACCRUED.source);
+      check(group === "Liabilities", `the bill's Category list does not offer 2100 under Liabilities (it is under ${group ?? "nothing"})`);
+      await choose(category, ACCRUED);
+      await $('[aria-label="Description"]').first().fill(`${mark}: the accrued marketing, billed`);
+      await $('input[aria-label="Amount"]').first().fill("2000");
+    });
+    const ours = await textOf($("h1 span.num").nth(1));
+    check(cents(await figure("Total")) >= 200000, `the bill on the accrual totals ${await figure("Total")}, less than 2,000.00`);
+
+    const ledgerOf = async (account, code) => {
+      await open("/reports/general-ledger");
+      await choose('form[aria-label="Report period"] #account_id', account);
+      await runReport();
+      const rows = await cellsOf(`section[aria-label^="${code} "] tbody tr`);
+      // A number as a whole word in a cell: BILL-0012 is not BILL-00120.
+      const is = (c, id) => new RegExp(`(^|\\W)${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\W|$)`).test(c);
+      return rows.filter((r) => r.some((c) => is(c, number) || is(c, ours) || c.includes(mark)));
+    };
+    const accrued = await ledgerOf(ACCRUED, "2100");
+    check(accrued.length === 2 && accrued.every((r) => r.includes("2,000.00")),
+      `2100 does not show the journal's credit and the bill's debit, 2,000.00 each: ${JSON.stringify(accrued)}`);
+    const cost = await ledgerOf(MARKETING, "6500");
+    check(cost.length === 1 && !cost.some((r) => r.some((c) => c.includes(ours))), `6500 shows the cost more than once (the bill posted to it as well): ${JSON.stringify(cost)}`);
+    return `journal ${number} accrued 2,000.00 on 2100; bill ${billNo} (${ours}) cleared it`;
+  });
+
   await step("C1", "a reconciled expense, edited: the pop-up first, Cancel changes nothing, Yes saves, the reconciliation lists the change", async () => {
     await open("/expenses/new");
     await discardKept("The expense form");
@@ -789,44 +829,6 @@ try {
     return `invoice ${number}, ${money(before)} to ${money(after)}, books closed through ${today}`;
   });
 
-  await step("D1", "a bill on an accrual: its line clears the journal's accrual on 2100, and the cost is not posted again", async () => {
-    const ACCRUED = /^2100 /;
-    const mark = `E2E D1 ${stamp}`;
-    const number = await fillJournal({ memo: `${mark}: the month's marketing accrued`, lines: [{ account: MARKETING, debit: "2000" }, { account: ACCRUED, credit: "2000" }] });
-    await saveJournal();
-    const billNo = `E2E-${stamp}-D1`;
-    await postDocument("bill", async () => {
-      await choose("#contact_id", BILL_SUPPLIER);
-      await $("#reference").fill(billNo);
-      const category = $('select[aria-label="Category"]').first();
-      const group = await category.evaluate((el, source) => {
-        const o = [...el.options].find((x) => new RegExp(source).test(x.text.trim()));
-        return o?.parentElement instanceof HTMLOptGroupElement ? o.parentElement.label : null;
-      }, ACCRUED.source);
-      check(group === "Liabilities", `the bill's Category list does not offer 2100 under Liabilities (it is under ${group ?? "nothing"})`);
-      await choose(category, ACCRUED);
-      await $('[aria-label="Description"]').first().fill(`${mark}: the accrued marketing, billed`);
-      await $('input[aria-label="Amount"]').first().fill("2000");
-    });
-    const ours = await textOf($("h1 span.num").nth(1));
-    check(cents(await figure("Total")) >= 200000, `the bill on the accrual totals ${await figure("Total")}, less than 2,000.00`);
-
-    const ledgerOf = async (account, code) => {
-      await open("/reports/general-ledger");
-      await choose('form[aria-label="Report period"] #account_id', account);
-      await runReport();
-      const rows = await cellsOf(`section[aria-label^="${code} "] tbody tr`);
-      // A number as a whole word in a cell: BILL-0012 is not BILL-00120.
-      const is = (c, id) => new RegExp(`(^|\\W)${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\W|$)`).test(c);
-      return rows.filter((r) => r.some((c) => is(c, number) || is(c, ours) || c.includes(mark)));
-    };
-    const accrued = await ledgerOf(ACCRUED, "2100");
-    check(accrued.length === 2 && accrued.every((r) => r.includes("2,000.00")),
-      `2100 does not show the journal's credit and the bill's debit, 2,000.00 each: ${JSON.stringify(accrued)}`);
-    const cost = await ledgerOf(MARKETING, "6500");
-    check(cost.length === 1 && !cost.some((r) => r.some((c) => c.includes(ours))), `6500 shows the cost more than once (the bill posted to it as well): ${JSON.stringify(cost)}`);
-    return `journal ${number} accrued 2,000.00 on 2100; bill ${billNo} (${ours}) cleared it`;
-  });
 } catch (error) {
   problems.push(`stopped on ${pathOf()}: ${String(error).split("\n")[0]}`);
   console.error(`\nThe browser said, and where it went:\n  ${said.slice(-40).join("\n  ") || "nothing"}`);
