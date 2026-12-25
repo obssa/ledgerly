@@ -92,3 +92,12 @@ export function forgetOld(storage: Pick<Storage, "length" | "key" | "getItem" | 
   }
   for (const k of keys) storage.removeItem(k);
 }
+
+/**
+ * A kept choice as the form may use it: the value when the company still has it (one of its currencies, customers,
+ * accounts, products or tax rates), else the fallback. An unfinished form kept before 25 Dec 2026 could hold another
+ * company's choices (a switch then left the open form as it was), and these must never reach a save.
+ */
+export function known(value: string | undefined, among: readonly string[], fallback = ""): string {
+  return value !== undefined && value !== "" && among.includes(value) ? value : fallback;
+}
