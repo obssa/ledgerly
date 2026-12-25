@@ -29,9 +29,9 @@ async function SessionEnd() {
  * signed in (not the shared demo). Its badge counts the person's reports fixed and waiting for them to check.
  */
 async function IssueReporter() {
-  const status = await getIssueStatus();
-  if (!status?.enabled) return null;
-  return <ReportIssue awaiting={status.awaiting} />;
+  const [status, { companyId }] = await Promise.all([getIssueStatus(), getSession()]);
+  if (!status?.enabled || !companyId) return null;
+  return <ReportIssue awaiting={status.awaiting} companyId={companyId} />;
 }
 
 /** The subscription's notice: read-only books, an overdue payment, a trial ending soon (src/lib/subscription.ts). */

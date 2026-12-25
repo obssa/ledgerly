@@ -28,8 +28,12 @@ export const HANDOFF_MS = 120_000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-export function give(store: Store, fill: Fill, now = Date.now()): void {
-  store.setItem(HANDOFF_KEY, JSON.stringify({ at: now, fill }));
+/**
+ * `scope` is whose it is: the company worked in and the person (components/FormDrafts.tsx), so a hand-over made in
+ * one company is never read by a form of another, should the company change before the form opens.
+ */
+export function give(store: Store, fill: Fill, now = Date.now(), scope: string | null = null): void {
+  store.setItem(HANDOFF_KEY, JSON.stringify({ at: now, scope, fill }));
 }
 
 export function clearHandoff(store: Pick<Storage, "removeItem">): void {
@@ -72,9 +76,10 @@ function said(v: unknown): Said {
 
 /**
  * What was prepared for this form, if anything was, and it is gone from storage either way: a hand-over is read
- * once. Null when there is none, it is for another form, it has waited too long, or it is not one of ours.
+ * once. Null when there is none, it is for another form or another company, it has waited too long, or it is not one
+ * of ours.
  */
-export function take(store: Store, form: FormId, now = Date.now()): Fill | null {
+export function take(store: Store, form: FormId, now = Date.now(), scope: string | null = null): Fill | null {
   let raw: string | null;
   try {
     raw = store.getItem(HANDOFF_KEY);
@@ -84,8 +89,9 @@ export function take(store: Store, form: FormId, now = Date.now()): Fill | null 
   }
   if (!raw) return null;
   try {
-    const kept = JSON.parse(raw) as { at?: unknown; fill?: Partial<Fill> };
+    const kept = JSON.parse(raw) as { at?: unknown; scope?: unknown; fill?: Partial<Fill> };
     const fill = kept.fill;
+    if ((kept.scope ?? null) !== scope) return null;
     if (typeof kept.at !== "number" || now < kept.at || now - kept.at > HANDOFF_MS || !fill || fill.form !== form || !FORMS.some((f) => f.id === form)) return null;
     const what = said(fill.said);
     const choices = (v: unknown, n: number): (Choice | null)[] => Array.from({ length: n }, (_, i) => (Array.isArray(v) && isChoice(v[i]) ? { id: v[i].id, name: v[i].name } : null));

@@ -144,7 +144,7 @@ function CreateCard({ u, spec, day }: { u: Extract<Understood, { kind: "create" 
         accounts: ready.accounts.map((l, i) => settled(l, chosen[`account${i}`])),
         categories: ready.categories.map((l, i) => settled(l, chosen[`category${i}`])),
       };
-      if (worthGiving(fill)) try { give(window.sessionStorage, fill); } catch { /* blocked: the form opens empty */ }
+      if (worthGiving(fill)) try { give(window.sessionStorage, fill, Date.now(), scope); } catch { /* blocked: the form opens empty */ }
     }
     closeOnPhone();
     router.push(spec.fill === "party" ? paymentHref : spec.href);
