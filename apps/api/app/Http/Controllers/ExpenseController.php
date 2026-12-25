@@ -193,10 +193,8 @@ final class ExpenseController extends Controller
             'lines.*.description' => ['required', 'string', 'max:500'],
             'lines.*.quantity' => ['required', 'decimal:0,2', 'gt:0'],
             'lines.*.unit_price' => ['required', 'decimal:0,2', 'gt:0'],
-            'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
-                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
-                // 137: kept in the company's currency, never a foreign account
-                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', $base)))],
+            // As a bill's line (LineAccounts): kept in the company's currency (137), each refusal saying why.
+            'lines.*.account_id' => ['required', 'uuid', \App\Domain\Purchases\LineAccounts::rule(\App\Domain\Purchases\LineAccounts::BILL, $base)],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.project_id' => ['nullable', 'uuid', Rule::exists('dimensions', 'id')->where('kind', 'project')->where('is_active', true)],
             // Step 10: item details, as on a bill. A stock item's line goes to inventory and brings the goods in (DocumentStock).
@@ -206,7 +204,7 @@ final class ExpenseController extends Controller
             'lines.*.batch_expires_on' => ['nullable', 'date_format:Y-m-d'],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // where stock lines arrive
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
-        ], ['lines.*.account_id.exists' => "Choose an expense account, or a fixed asset or prepayment account, kept in {$base}."]);
+        ]);
         $data['intent'] ??= $draft ? 'draft' : 'post';
 
         // Loaded through the company-scoped model (CLAUDE.md rule 4); the account's currency is the expense's.

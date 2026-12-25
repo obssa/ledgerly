@@ -169,7 +169,7 @@ final class BillTest extends TestCase
     public function test_bills_name_suppliers_and_costs_and_stay_apart_from_invoices(): void
     {
         $this->postJson('/api/v1/bills', $this->bill(['contact_id' => $this->c['contact']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('contact_id');
-        $this->postJson('/api/v1/bills', $this->bill([], ['account_id' => $this->c['sales']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        $this->postJson('/api/v1/bills', $this->bill([], ['account_id' => $this->account('1100')]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');   // a bank account
         $this->postJson('/api/v1/bills', $this->bill([], ['account_id' => $this->account('1200')]), $this->h)->assertUnprocessable();  // receivable
         $this->postJson('/api/v1/bills', $this->bill(['reference' => 'ET-1'], ['item_id' => $this->c['item']]), $this->h)->assertCreated();   // a service item on a bill line
         // Our own number may be typed (custom transaction numbers), once in any letter case.

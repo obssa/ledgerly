@@ -101,8 +101,12 @@ final class BillController extends Controller
             ->orderBy('id')
             ->cursorPaginate(50);
         // The goods part of each bill's subtotal: withholding has one threshold for goods and another for services.
-        $goods = app(WithholdingBase::class)->goodsSubtotals($this->current->id(), $bills->getCollection()->modelKeys());
-        $bills->through(fn (Document $b) => $b->setAttribute('goods_subtotal', $goods[$b->getKey()] ?? '0.00'));
+        // And the part that was bought: a line that repays a loan or records drawings is outside withholding (LineAccounts).
+        $base = app(WithholdingBase::class);
+        $goods = $base->goodsSubtotals($this->current->id(), $bills->getCollection()->modelKeys());
+        $other = $base->notPurchasedSubtotals($this->current->id(), $bills->getCollection()->modelKeys());
+        $bills->through(fn (Document $b) => $b->setAttribute('goods_subtotal', $goods[$b->getKey()] ?? '0.00')
+            ->setAttribute('purchase_subtotal', bcsub((string) $b->subtotal, $other[$b->getKey()] ?? '0', 2)));
 
         return response()->json($bills);
     }

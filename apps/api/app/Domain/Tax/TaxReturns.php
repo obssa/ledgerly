@@ -266,6 +266,11 @@ final class TaxReturns
             ->where('dl.company_id', $companyId)->whereIn('d.type', array_keys($types))->whereIn('d.status', self::POSTED)
             ->where('d.out_of_scope', false)   // 110: out of scope of tax, not on the return
             ->whereBetween('d.issue_date', [$from, $to]);
+        if ($types === self::PURCHASES) {
+            // A purchase line only: a bill line that repays a loan or records drawings is not a purchase (LineAccounts).
+            $lines->leftJoin('accounts as la', fn ($j) => $j->on('la.company_id', '=', 'dl.company_id')->on('la.id', '=', 'dl.account_id'));
+            \App\Domain\Purchases\LineAccounts::whereCost($lines, 'la');
+        }
         $rates = (clone $lines)->groupBy('r.code', 'r.name', 'r.rate', 'r.kind')->orderBy('r.code')
             ->select('r.code', 'r.name', 'r.rate', 'r.kind')
             ->selectRaw("sum(({$sign}) * round(dl.line_subtotal * d.fx_rate, 2))::numeric(20,2)::text AS taxable")

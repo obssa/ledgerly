@@ -75,7 +75,7 @@ final class ExpenseTest extends TestCase
     {
         $this->postJson('/api/v1/expenses', $this->expense(['paid_from_account_id' => $this->account('6200')]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('paid_from_account_id');
         $this->postJson('/api/v1/expenses', $this->expense(['contact_id' => $this->c['contact']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('contact_id');
-        $this->postJson('/api/v1/expenses', $this->expense([], ['account_id' => $this->c['sales']]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
+        $this->postJson('/api/v1/expenses', $this->expense([], ['account_id' => $this->account('1100')]), $this->h)->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
         $this->postJson('/api/v1/expenses', $this->expense(['issue_date' => '2099-01-01']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('issue_date');
         $this->postJson('/api/v1/expenses', $this->expense(['payment_method' => 'barter']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('payment_method');
         // A bank account kept in dollars pays only dollar expenses.

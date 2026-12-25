@@ -191,11 +191,13 @@ final class ScheduledPayments
         $sum = $bills->reduce(fn (string $s, $b) => bcadd($s, (string) $b->amount, 2), '0.00');
         // The goods part of each subtotal: the withholding suggested on confirming uses the goods or services threshold.
         $goods = app(WithholdingBase::class)->goodsSubtotals($companyId, $bills->pluck('id')->all());
+        $other = app(WithholdingBase::class)->notPurchasedSubtotals($companyId, $bills->pluck('id')->all());
 
         return [
             ...$this->present($r, (object) ['amount' => $sum, 'bills' => $bills->count()]),
             'bills' => $bills->map(fn ($b) => ['id' => $b->id, 'number' => $b->number, 'reference' => $b->reference, 'issue_date' => $b->issue_date,
-                'due_date' => $b->due_date, 'subtotal' => (string) $b->subtotal, 'goods_subtotal' => $goods[$b->id] ?? '0.00', 'total' => (string) $b->total,
+                'due_date' => $b->due_date, 'subtotal' => (string) $b->subtotal, 'goods_subtotal' => $goods[$b->id] ?? '0.00',
+                'purchase_subtotal' => bcsub((string) $b->subtotal, $other[$b->id] ?? '0', 2), 'total' => (string) $b->total,
                 'amount_due' => (string) $b->amount_due, 'status' => $b->status, 'amount' => (string) $b->amount])->values(),
         ];
     }

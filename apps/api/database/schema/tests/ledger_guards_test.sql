@@ -6793,6 +6793,68 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T209: a supplier's usual account follows what a bill's line may use (167). Accrued expenses, drawings and an expense
+-- are taken; an income account, a receivable, a tax account the returns keep, a bank account, an account that only
+-- reduces another asset and another company's account are refused; a supplier saved before keeps its account when
+-- something else of it changes. Company A as f1. One transaction, rolled back.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  sup      constant uuid := '00000000-0000-0000-0000-0000002090c1';
+  accrued  constant uuid := '00000000-0000-0000-0000-0000002090a1';
+  drawings constant uuid := '00000000-0000-0000-0000-0000002090a2';
+  cost     constant uuid := '00000000-0000-0000-0000-0000002090a3';
+  bank     constant uuid := '00000000-0000-0000-0000-0000002090a4';
+  contra   constant uuid := '00000000-0000-0000-0000-0000002090a5';
+  refused  uuid;
+BEGIN
+  INSERT INTO accounts (id, company_id, code, name, type, subtype) VALUES
+    (accrued, app_company_id(), 'T209-1', 'Accrued expenses T209', 'liability', 'accrual'),
+    (drawings, app_company_id(), 'T209-2', 'Owner''s drawings T209', 'equity', 'drawings'),
+    (cost, app_company_id(), 'T209-3', 'Repairs T209', 'expense', 'operating'),
+    (bank, app_company_id(), 'T209-4', 'Bank T209', 'asset', 'bank'),
+    (contra, app_company_id(), 'T209-5', 'Accumulated depreciation T209', 'asset', 'contra_asset');
+  INSERT INTO contacts (id, company_id, name, is_vendor, default_expense_account_id) VALUES (sup, app_company_id(), 'Cleaning contractor T209', true, accrued);
+  -- a: what a bill's line may use is taken.
+  UPDATE contacts SET default_expense_account_id = drawings WHERE id = sup;
+  UPDATE contacts SET default_expense_account_id = cost WHERE id = sup;
+  -- b: income, a receivable, VAT payable, a bank account and accumulated depreciation are refused.
+  FOREACH refused IN ARRAY ARRAY['00000000-0000-0000-0000-000000000a40', '00000000-0000-0000-0000-000000000a11',
+                                 '00000000-0000-0000-0000-000000000a22', bank, contra]::uuid[] LOOP
+    BEGIN
+      UPDATE contacts SET default_expense_account_id = refused WHERE id = sup;
+      RAISE EXCEPTION 'FAIL T209b: % became a supplier''s usual account', refused;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+  BEGIN
+    INSERT INTO contacts (company_id, name, is_vendor, default_expense_account_id) VALUES (app_company_id(), 'Bank-billed T209', true, bank);
+    RAISE EXCEPTION 'FAIL T209b: a new supplier was saved with a bank account as its usual account';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: another company's account is refused.
+  BEGIN
+    UPDATE contacts SET default_expense_account_id = '00000000-0000-0000-0000-000000000b11' WHERE id = sup;
+    RAISE EXCEPTION 'FAIL T209c: another company''s account became a supplier''s usual account';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT default_expense_account_id FROM contacts WHERE id = sup) <> cost THEN
+    RAISE EXCEPTION 'FAIL T209a: the supplier''s usual account is not the one taken last';
+  END IF;
+END $$;
+-- d: a supplier saved before with a bank account (as part 19 allowed) keeps it when its name changes.
+RESET ROLE;
+ALTER TABLE contacts DISABLE TRIGGER contacts_default_account_valid;
+UPDATE contacts SET default_expense_account_id = '00000000-0000-0000-0000-0000002090a4' WHERE id = '00000000-0000-0000-0000-0000002090c1';
+ALTER TABLE contacts ENABLE TRIGGER contacts_default_account_valid;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$ BEGIN
+  UPDATE contacts SET name = 'Cleaning contractor T209 (renamed)' WHERE id = '00000000-0000-0000-0000-0000002090c1';
+  RAISE NOTICE 'PASS T209 a supplier''s usual account is one a bill''s line may use, never income, money, a kept or tax account, nor another company''s; one saved before stays';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

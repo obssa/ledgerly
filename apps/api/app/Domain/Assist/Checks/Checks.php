@@ -24,6 +24,7 @@ final class Checks
         'credit_limit' => 'Over the customer\'s credit limit',
         'journal_bank' => 'A journal straight to a bank, cash or wallet account',
         'journal_party' => 'A journal that changes what a customer or supplier owes',
+        'settlement_line' => 'A bill or expense line on a liability, equity or income account, and more billed than was accrued',
     ];
 
     /** @var list<Check> */
@@ -32,8 +33,9 @@ final class Checks
     public function __construct(
         LikelyDuplicate $duplicate, ClosedPeriod $closed, FutureDate $future, OldDate $old, UnusualAmount $amount, NewAccount $account,
         UnusualTax $tax, VatWithoutTin $vat, RateOff $rate, CreditLimit $credit, JournalBank $bank, JournalParty $party,
+        SettlementLine $settlement,
     ) {
-        $this->checks = [$duplicate, $closed, $future, $old, $amount, $account, $tax, $vat, $rate, $credit, $bank, $party];
+        $this->checks = [$duplicate, $closed, $future, $old, $amount, $account, $tax, $vat, $rate, $credit, $bank, $party, $settlement];
     }
 
     /**
