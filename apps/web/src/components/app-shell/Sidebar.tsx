@@ -180,7 +180,7 @@ const hasCard = (s: NavSection) => s.items.length > 1 || s.items.every((i) => i.
 /** The rail, from a laptop up. The page in use is known only per request, so it shows unhighlighted until then. */
 function Rail() {
   return (
-    <div className="sticky top-0 z-40 hidden h-screen shrink-0 lg:block print:hidden">
+    <div data-rail="" className="sticky top-0 z-40 hidden h-screen shrink-0 lg:block print:hidden">
       <Suspense fallback={<RailBody pathname={null} />}>
         <CurrentRail />
       </Suspense>
@@ -438,7 +438,7 @@ function FlyoutPages({ section, pathname, search, current, onPick }: { section: 
 /** The menu button on a phone or tablet (from a laptop up the rail is always shown). */
 export function MenuButton() {
   return (
-    <button type="button" onClick={() => window.dispatchEvent(new Event(MENU_EVENT))} aria-controls="main-menu" aria-label="Open the menu"
+    <button type="button" data-menu-button="" onClick={() => window.dispatchEvent(new Event(MENU_EVENT))} aria-controls="main-menu" aria-label="Open the menu"
       className="grid size-10 place-items-center rounded-[10px] border border-line bg-surface text-ink hover:border-muted lg:hidden">
       <Icon name="menu" />
     </button>

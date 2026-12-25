@@ -203,6 +203,25 @@ fieldset {
 /* The assistant's panel (components/assist) is docked at the right: on a wide screen the page makes room for it. */
 @media (min-width: 1280px) {
   html[data-assist-open] body { padding-right: 400px; }
+  html[data-assist-open] .entry-bar { right: 400px; }
+}
+
+/* An entry page (components/entry): a new or changed record fills the window under the header bar. Its save bar
+   (EntryBar), or its loading screen (EntryPage), carries data-entry-page. The side menu, its colour band, the section
+   tabs and the phone's menu button go while it is open; the form may use up to 1600px, and the page keeps room at the
+   bottom for the save bar, which is fixed to the foot of the window. */
+html:has([data-entry-page]) [data-rail],
+html:has([data-entry-page]) [data-section-tabs],
+html:has([data-entry-page]) [data-menu-button] { display: none; }
+html:has([data-entry-page]) div:has(> [data-rail]) { background-image: none; }
+html:has([data-entry-page]) #content,
+html:has([data-entry-page]) [data-topbar] > div { max-width: 1600px; }
+html:has([data-entry-bar]) #content { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+.entry-bar { padding-bottom: env(safe-area-inset-bottom); }
+/* The session's notice (components/SessionTimer) stands above the save bar, which may take two rows on a phone. */
+html:has([data-entry-bar]) .session-notice { bottom: calc(9rem + env(safe-area-inset-bottom)); }
+@media print {
+  html:has([data-entry-bar]) #content { padding-bottom: 0; }
 }
 
 /* Menus and panels open with a short drop, not a jump. */

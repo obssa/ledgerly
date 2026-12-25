@@ -84,6 +84,19 @@ Opening a form creates nothing: the document is saved only when you save it on t
 
 ![The New menu with the four most used forms as tiles and the others grouped by area](shot:getting-started-new-menu)
 
+## Entering a record
+
+A form that adds or changes a record, such as a new invoice, bill, expense, quote, order or credit note, fills the
+window. The side menu and the section's tabs are hidden while it is open, and only the bar at the top stays: your
+company, the search, **Help**, **New** and your own menu. They come back when you leave the form.
+
+The save bar is fixed to the foot of the window, so its buttons are always in view however long the form is:
+
+- On the left, **Cancel** and the total. **Cancel** goes back to the list, or to the record you were changing. What you
+  typed is kept as a draft in this browser, so opening the form again brings it back.
+- On the right, the buttons, with the main one last, for example **Save draft** and then **Save and approve**.
+  <kbd>Ctrl</kbd> <kbd>Enter</kbd> presses the main one.
+
 ## Typing amounts
 
 Amounts and quantities show thousands separators as you type: type 1234567.5 and the field shows 1,234,567.5. When

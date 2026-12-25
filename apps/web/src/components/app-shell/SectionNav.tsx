@@ -62,7 +62,7 @@ function CurrentTabs() {
     </button>
   );
   return (
-    <nav aria-label={`${here.section.label} pages`} className="relative mt-3 print:hidden">
+    <nav data-section-tabs="" aria-label={`${here.section.label} pages`} className="relative mt-3 print:hidden">
       {edges.left && arrow(-1)}
       <div ref={scroller} className="tab-scroll overflow-x-auto">
         <ul className="seg min-w-max">
