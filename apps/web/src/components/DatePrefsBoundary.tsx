@@ -7,14 +7,16 @@ import { DraftScopeProvider } from "./FormDrafts";
 
 /**
  * Reads the company's date preferences once per page and hands them to the client components below it, with whose
- * unfinished forms these are (the company and the person, components/FormDrafts.tsx).
+ * unfinished forms these are (the company and the person, components/FormDrafts.tsx). Keyed by them, so should the
+ * company change under a page that stays (a switch is a fresh page load, app/company/switch), nothing a form below
+ * held for the old company is kept: every form starts again from the new company's lists.
  */
 export async function DatePrefsBoundary({ children }: { children: ReactNode }) {
   const [prefs, { companyId, name }] = await Promise.all([getDatePrefs(), getSession()]);
   const scope = companyId ? `${companyId}:${scopeHash(name ?? "")}` : null;
   return (
     <DatePrefsProvider prefs={prefs}>
-      <DraftScopeProvider scope={scope}>{children}</DraftScopeProvider>
+      <DraftScopeProvider key={scope ?? "none"} scope={scope}>{children}</DraftScopeProvider>
     </DatePrefsProvider>
   );
 }

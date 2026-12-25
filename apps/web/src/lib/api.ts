@@ -18,6 +18,8 @@ export interface Company {
   base_currency: string;
   /** setting_up, live, or archived (read-only, kept out of the switcher). */
   status?: string;
+  /** The person's own role in it (owner, accountant, viewer…), for the company chooser. */
+  role?: string | null;
 }
 
 /** GET /company: the profile and fiscal settings of the company being worked in (Module 1). */

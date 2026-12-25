@@ -30,6 +30,8 @@ final class MultiCompanyTest extends TestCase
         $list = $this->getJson('/api/v1/companies')->assertOk()->json('data');
         $this->assertSame(['Abyssinia Coffee', 'Abyssinia Roastery'], array_column($list, 'legal_name'));
         $this->assertSame([$organisation, $organisation], array_column($list, 'organisation_id'));
+        // The chooser shows the person's own role in each.
+        $this->assertSame(['owner', 'owner'], array_column($list, 'role'));
 
         // Each company has its own books.
         $this->assertNotSame($first->json('id'), $second->json('id'));
