@@ -57,7 +57,8 @@ type Phase = { kind: "closed" } | { kind: "capturing" } | { kind: "open" } | { k
  * message, type a note, and send. The page's link goes with it. The reporter follows it under My reports, and
  * confirms it once support has fixed it. Closing the panel keeps what was started; it is cleared once sent.
  */
-export function ReportIssue({ awaiting }: { awaiting: number }) {
+export function ReportIssue({ awaiting, companyId }: { awaiting: number; /** The note is kept per company: one typed in another is not sent from this one. */ companyId: string }) {
+  const noteKey = `${NOTE_KEY}:${companyId}`;
   const dialog = useRef<HTMLDialogElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "closed" });
   const [facts, setFacts] = useState<PageFacts | null>(null);
@@ -73,8 +74,8 @@ export function ReportIssue({ awaiting }: { awaiting: number }) {
     listenForErrors();
   }, []);
   useEffect(() => {
-    try { if (note) localStorage.setItem(NOTE_KEY, note); else localStorage.removeItem(NOTE_KEY); } catch { /* blocked */ }
-  }, [note]);
+    try { if (note) localStorage.setItem(noteKey, note); else localStorage.removeItem(noteKey); } catch { /* blocked */ }
+  }, [note, noteKey]);
 
   const show = useCallback(() => {
     const d = dialog.current;
@@ -100,7 +101,7 @@ export function ReportIssue({ awaiting }: { awaiting: number }) {
     }
     setFacts(pageFacts());
     // A note typed before and not sent (the panel closed, the page left) comes back.
-    try { const kept = localStorage.getItem(NOTE_KEY); if (kept) setNote((n) => n || kept); } catch { /* blocked: not kept */ }
+    try { localStorage.removeItem(NOTE_KEY); const kept = localStorage.getItem(noteKey); if (kept) setNote((n) => n || kept); } catch { /* blocked: not kept */ }
     if (phase.kind === "sent") {
       setPhase({ kind: "closed" });
     }

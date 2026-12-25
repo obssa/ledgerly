@@ -51,6 +51,17 @@ describe("what the assistant hands to a form", () => {
     expect(take(ahead, "invoice", NOW)).toBeNull();
   });
 
+  it("is read only in the company it was made in", () => {
+    const s = storage();
+    give(s, fill, NOW, "company-a:p1");
+    expect(take(s, "invoice", NOW + 1000, "company-b:p1")).toBeNull();
+    expect(s.getItem(HANDOFF_KEY)).toBeNull();
+    give(s, fill, NOW, "company-a:p1");
+    expect(take(s, "invoice", NOW + 1000, "company-a:p1")).toEqual(fill);
+    give(s, fill, NOW, "company-a:p1");
+    expect(take(s, "invoice", NOW + 1000)).toBeNull();
+  });
+
   it("is cleared at sign-out", () => {
     const s = storage();
     give(s, fill, NOW);
