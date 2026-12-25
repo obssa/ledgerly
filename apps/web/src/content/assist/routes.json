@@ -7,8 +7,6 @@
   "/accounts/industry": "accounting/chart-of-accounts#add-the-accounts-your-industry-needs",
   "/accounts/standard": "accounting/chart-of-accounts#a-company-that-began-with-its-own-chart",
 
-  "/companies": "getting-started/find-your-way-around#see-all-your-companies",
-
   "/audit": "settings/audit-log#open-the-audit-log",
   "/audit?verify=1": "settings/audit-log#check-that-nothing-was-altered",
 
