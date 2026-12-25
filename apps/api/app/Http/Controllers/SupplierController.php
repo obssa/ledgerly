@@ -13,7 +13,6 @@ use App\Domain\Reports\ReceivablesReport;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Controllers\Concerns\ContactRules;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,9 +32,6 @@ final class SupplierController extends Controller
 
     private const FIELDS = ['name', 'tax_id', 'email', 'phone', 'website', 'currency', 'payment_terms_days', 'payment_terms_id', 'address', 'payout',
         'default_expense_account_id', 'withholding_exempt', 'withholding_exempt_reason', 'notes', 'is_active'];
-
-    /** Beside the expense and cost of goods sold accounts, the kinds of asset a supplier's bills are usually for. */
-    private const BILL_ASSETS = ['inventory', 'fixed_asset', 'prepayment'];
 
     private const PAYOUT = ['bank_name', 'account_name', 'account_number', 'mobile_money_provider', 'mobile_money_number'];
 
@@ -148,10 +144,10 @@ final class SupplierController extends Controller
             'payment_terms_days' => ['sometimes', 'integer', 'between:0,365'],
             ...self::termsRules(),
             // Loaded through the company's own rows (row-level security); the database checks it again (019).
-            // What a bill is for: an expense, cost of goods sold, stock, a fixed asset or a prepayment. One saved before stays.
-            'default_expense_account_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q
-                ->where('type', 'expense')->orWhere(fn (Builder $q) => $q->where('type', 'asset')->whereIn('subtype', self::BILL_ASSETS))
-                ->when($supplier?->default_expense_account_id, fn (Builder $q, string $id) => $q->orWhere('id', $id)))],
+            // What a bill is usually for: any account a bill's line may use, or stock, never income (LineAccounts). One
+            // saved before stays.
+            'default_expense_account_id' => ['sometimes', 'nullable', 'uuid', \App\Domain\Purchases\LineAccounts::rule(\App\Domain\Purchases\LineAccounts::SUPPLIER,
+                $current->get()->base_currency, $supplier?->default_expense_account_id)],
             'withholding_exempt' => ['sometimes', 'boolean'],
             'withholding_exempt_reason' => ['sometimes', 'nullable', 'string', 'max:300'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],

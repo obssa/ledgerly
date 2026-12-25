@@ -168,9 +168,14 @@ final class PayingAccountTest extends TestCase
         foreach ([$this->account('1200'), $this->c['bank'], $this->account('2000')] as $id) {
             $set($id)->assertUnprocessable()->assertJsonValidationErrors('default_expense_account_id');
         }
-        // One saved before this rule stays, and the supplier is still saved with it.
-        $this->owner()->table('contacts')->where('id', $this->supplier)->update(['default_expense_account_id' => $this->account('1200')]);
-        $this->putJson("/api/v1/suppliers/{$this->supplier}", ['default_expense_account_id' => $this->account('1200'), 'phone' => '+251911000000'], $this->h)->assertOk();
+        // One the database still keeps but the bill form no longer offers (here an account since archived) stays, and the
+        // supplier is still saved with it. The database itself refuses a receivable, a bank or the payables account (167).
+        $unused = $this->postJson('/api/v1/accounts', ['code' => '6985', 'name' => 'Old courier costs', 'type' => 'expense'], $this->h)->assertCreated()->json('id');
+        $set($unused)->assertOk();
+        $this->putJson("/api/v1/accounts/{$unused}", ['is_active' => false], $this->h)->assertOk();
+        $this->putJson("/api/v1/suppliers/{$this->supplier}", ['default_expense_account_id' => $unused, 'phone' => '+251911000000'], $this->h)->assertOk();
+        $set($this->account('5000'))->assertOk();
+        $set($unused)->assertUnprocessable()->assertJsonValidationErrors('default_expense_account_id');
     }
 
     private function bill(string $amount): string

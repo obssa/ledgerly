@@ -180,7 +180,7 @@ final class ExpenseEditTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('paid_from_account_id');
         $this->putJson("/api/v1/expenses/{$id}", $this->expense(['reason' => 'Wrong supplier', 'contact_id' => $this->c['contact']]), $this->h)
             ->assertUnprocessable()->assertJsonValidationErrors('contact_id');
-        $this->putJson("/api/v1/expenses/{$id}", $this->expense(['reason' => 'Wrong account'], ['account_id' => $this->c['sales']]), $this->h)
+        $this->putJson("/api/v1/expenses/{$id}", $this->expense(['reason' => 'Wrong account'], ['account_id' => $this->account('1100')]), $this->h)
             ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
         $this->putJson("/api/v1/expenses/{$id}", $this->expense(['reason' => 'Wrong date', 'issue_date' => '2099-01-01']), $this->h)
             ->assertUnprocessable()->assertJsonValidationErrors('issue_date');

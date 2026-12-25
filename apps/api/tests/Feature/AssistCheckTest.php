@@ -193,6 +193,27 @@ final class AssistCheckTest extends TestCase
         ]])->json('data'));
     }
 
+    public function test_a_bill_line_on_an_accrual_says_what_it_does_and_when_it_is_more_than_was_accrued(): void
+    {
+        $supplier = $this->supplier('Clean Office PLC');
+        $code = fn (string $c) => (string) $this->owner()->table('accounts')->where(['company_id' => $this->company, 'code' => $c])->value('id');
+        $accrued = $code('2100');
+        $this->postJson('/api/v1/journal-entries', ['date' => now()->format('Y-m-d'), 'memo' => 'Cleaning accrued', 'lines' => [
+            ['account_id' => $code('6300'), 'debit' => '1000'], ['account_id' => $accrued, 'credit' => '1000'],
+        ]], $this->h)->assertCreated();
+
+        $found = $this->found('bill', ['contact_id' => $supplier, 'lines' => [['account_id' => $accrued, 'debit' => '1500.00']]], 'settlement_line');
+        $this->assertCount(2, $found);
+        $this->assertStringContainsString('This reduces 2100 Accrued expenses, now 1,000.00 owed. It is not counted as a cost again.', $found[0]['message']);
+        $this->assertSame('500.00 more than was accrued on 2100 Accrued expenses.', $found[1]['message']);
+        $this->assertCount(1, $this->found('bill', ['contact_id' => $supplier, 'lines' => [['account_id' => $accrued, 'debit' => '1000.00']]], 'settlement_line'));
+        // Drawings are said too; a cost line and an order are not.
+        $drawings = $this->found('expense', ['lines' => [['account_id' => $code('3300'), 'debit' => '50.00']]], 'settlement_line');
+        $this->assertStringContainsString('recorded as drawings, not as a cost', $drawings[0]['message']);
+        $this->assertSame([], $this->found('bill', ['contact_id' => $supplier, 'lines' => [['account_id' => $code('6300'), 'debit' => '50.00']]], 'settlement_line'));
+        $this->assertSame([], $this->found('purchase_order', ['contact_id' => $supplier, 'lines' => [['account_id' => $accrued]]], 'settlement_line'));
+    }
+
     public function test_each_check_can_be_switched_off_for_the_company(): void
     {
         $old = ['form' => 'journal', 'date' => now()->subDays(200)->format('Y-m-d')];

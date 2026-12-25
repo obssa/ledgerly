@@ -9,7 +9,6 @@ use App\Domain\Ledger\Money;
 use App\Domain\Sales\Actions\SaveInvoiceDraft;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -98,11 +97,9 @@ final class SupplierCreditController extends Controller
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
             // A bill's stock lines are on the inventory account: their credit goes back to it (goods returned) or to
             // inventory adjustment (a price correction on goods kept), so the inventory account still equals the stock (059).
-            'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
-                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere('system_key', 'inventory')
-                    ->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
-                // 137: kept in the company's currency, never a foreign account
-                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', app(CurrentCompany::class)->get()->base_currency)))],
+            // As a bill's line, and the inventory account too (LineAccounts): kept in the company's currency (137).
+            'lines.*.account_id' => ['required', 'uuid', \App\Domain\Purchases\LineAccounts::rule(\App\Domain\Purchases\LineAccounts::CREDIT,
+                app(CurrentCompany::class)->get()->base_currency)],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')],   // the company's own (row-level security)
             'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 074: the batch going back, chosen by hand (the first to expire otherwise)
             'restock' => ['sometimes', 'boolean'],   // the goods went back to the supplier (059)

@@ -77,10 +77,34 @@ final class LandedCosts
     public function left(Document $cost): Money
     {
         $base = $this->current->get()->base_currency;
-        $total = Money::of(bcmul((string) $cost->subtotal, (string) $cost->fx_rate, 6), $base)->roundToCurrency();
+        $lines = $this->spreadable($cost);
+        // A bill of costs only spreads its whole amount before tax; one with a line that is not a cost bought (an accrual
+        // it clears, a loan it repays) spreads only its lines on expense and asset accounts.
+        $subtotal = count($lines) === $cost->lines->count() ? (string) $cost->subtotal
+            : array_reduce($lines, fn (string $s, $l) => bcadd($s, (string) $l->line_subtotal, 2), '0');
+        $total = Money::of(bcmul($subtotal, (string) $cost->fx_rate, 6), $base)->roundToCurrency();
         $spread = (string) DB::table('landed_costs')->where(['company_id' => $cost->company_id, 'cost_bill_id' => $cost->getKey()])->sum('amount');
 
         return $total->minus(Money::of($spread === '' ? '0' : $spread, $base));
+    }
+
+    /**
+     * The lines of a cost bill whose amount can go onto goods: those on an expense or asset account bought (LineAccounts'
+     * cost lines, without an accrual it clears), loaded through the company-scoped model.
+     *
+     * @return list<\App\Domain\Sales\Models\DocumentLine>
+     */
+    private function spreadable(Document $cost): array
+    {
+        $cost->loadMissing('lines');
+        $accounts = Account::query()->whereIn('id', $cost->lines->pluck('account_id')->filter()->unique()->all())->get()->keyBy('id');
+
+        return $cost->lines->filter(function ($l) use ($accounts) {
+            $account = $accounts->get($l->account_id);
+
+            return $account !== null && in_array($account->type, ['expense', 'asset'], true)
+                && \App\Domain\Purchases\LineAccounts::kind($account) === \App\Domain\Purchases\LineAccounts::COST;
+        })->values()->all();
     }
 
     /** @return array{id: string, amount: string, inventory: string, cost_of_sales: string, journal_entry_id: string} */
@@ -159,7 +183,7 @@ final class LandedCosts
             }
             // Off the accounts the cost bill was posted to, in proportion to its lines.
             $byAccount = [];
-            foreach ($cost->lines as $l) {
+            foreach ($this->spreadable($cost) as $l) {
                 $byAccount[$l->account_id] = bcadd($byAccount[$l->account_id] ?? '0', (string) $l->line_subtotal, 2);
             }
             $lineTotal = array_reduce($byAccount, fn (string $s, string $v) => bcadd($s, $v, 2), '0');

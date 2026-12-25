@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Domain\Ledger\Currency;
+use App\Domain\Purchases\LineAccounts;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * A supplier's bill. Each line is a cost: an expense account, or a fixed asset or prepayment. A line with a stock item
- * goes to the inventory account instead (SaveInvoiceDraft) and brings the goods into the bill's warehouse on posting.
+ * A supplier's bill, or a purchase order. A bill's line may use any account LineAccounts allows (a cost, an accrual it
+ * clears, a loan it repays, drawings); an order's lines are costs only. A line with a stock item goes to the inventory
+ * account instead (SaveInvoiceDraft) and brings the goods into the bill's warehouse on posting.
  */
 final class SaveBillRequest extends FormRequest
 {
@@ -63,10 +64,9 @@ final class SaveBillRequest extends FormRequest
             'lines.*.quantity' => ['required', 'decimal:0,2', 'not_in:0'],
             'lines.*.unit_price' => ['required', 'decimal:0,2'],
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
-            'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)
-                ->where(fn (Builder $w) => $w->where('type', 'expense')->orWhere(fn (Builder $a) => $a->where('type', 'asset')->whereIn('subtype', ['fixed_asset', 'prepayment'])))
-                // 137: kept in the company's currency; a line on a foreign account would put this amount into its foreign balance
-                ->where(fn (Builder $c) => $c->whereNull('currency')->orWhere('currency', app(CurrentCompany::class)->get()->base_currency)))],
+            // Kept in the company's currency (137), and allowed for a bill or for an order (LineAccounts), each refusal saying why.
+            'lines.*.account_id' => ['required', 'uuid', LineAccounts::rule($this->purchaseOrder() ? LineAccounts::COST : LineAccounts::BILL,
+                app(CurrentCompany::class)->get()->base_currency)],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.unit_id' => ['nullable', 'uuid', Rule::exists('item_units', 'id')->where('is_active', true)],   // 072
@@ -78,6 +78,17 @@ final class SaveBillRequest extends FormRequest
             'lines.*.source_line_id' => ['nullable', 'uuid'],
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // where stock lines arrive
         ];
+    }
+
+    /** A purchase order, new or saved: its lines are what is ordered, costs only. */
+    private function purchaseOrder(): bool
+    {
+        $document = $this->route('purchaseOrder') ?? $this->route('document');
+        if ($document instanceof Document) {
+            return $document->type === 'purchase_order';
+        }
+
+        return str_contains((string) $this->route()?->uri(), 'purchase-orders');
     }
 
     /** A new bill, or a saved one that is not a staff expense claim (083): not a purchase order or a supplier credit. */
@@ -94,7 +105,6 @@ final class SaveBillRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'lines.*.account_id.exists' => 'Choose an expense account, or a fixed asset or prepayment account, kept in ' . app(CurrentCompany::class)->get()->base_currency . '.',
             'reference.required' => \App\Domain\Purchases\DuplicateBills::MISSING,
         ];
     }
