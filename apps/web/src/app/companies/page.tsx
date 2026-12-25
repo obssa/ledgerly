@@ -23,7 +23,27 @@ const NAMED = 3;
  * with the person's role there). Choosing one opens it on a fresh page (app/company/switch). A page of its own, with no
  * menus: it needs a session but no company, and nothing is changed here.
  */
-export default async function ChooseCompanyPage() {
+export default function ChooseCompanyPage() {
+  // The list needs the session: read while the page streams (cacheComponents), the heading is there at once.
+  return (
+    <Suspense fallback={<Loading />}>
+      <Chooser />
+    </Suspense>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="min-h-screen bg-[#f4f7f5]">
+      <main className="mx-auto max-w-[960px] px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
+        <h1 className="text-[28px] font-extrabold tracking-tight sm:text-[32px]">Choose a company</h1>
+        <p role="status" className="mt-1.5 text-[15px] text-muted">Getting your companies…</p>
+      </main>
+    </div>
+  );
+}
+
+async function Chooser() {
   const { current, companies, health, userName, demoSession } = await getYourCompanies();
   const live = chooserOrder(companies.filter((c) => !c.archived), current);
   const archived = chooserOrder(companies.filter((c) => c.archived), current);
