@@ -274,15 +274,16 @@ export function handoffStorage(): Storage | null {
  * this form or not). Null when there is none, or for a form that is not a new one (`enabled` false).
  */
 export function useAssistFill(form: FormId, enabled = true): Fill | null {
+  const scope = useDraftScope();
   const [fill, setFill] = useState<Fill | null>(null);
   const took = useRef(false);
   useEffect(() => {
     if (!enabled || took.current) return;
     took.current = true;
     const tab = handoffStorage();
-    const found = tab ? take(tab, form) : null;
+    const found = tab ? take(tab, form, Date.now(), scope) : null;
     if (found) queueMicrotask(() => setFill(found));
-  }, [enabled, form]);
+  }, [enabled, form, scope]);
   return fill;
 }
 

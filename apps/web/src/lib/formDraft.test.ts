@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftKey, forgetAll, forgetOld, keepable, keptAgo, readDraft, sameFields, scopeHash, type DraftEntry } from "./formDraft";
+import { draftKey, forgetAll, known, forgetOld, keepable, keptAgo, readDraft, sameFields, scopeHash, type DraftEntry } from "./formDraft";
 
 function memory(entries: Record<string, string>) {
   const m = new Map(Object.entries(entries));
@@ -73,5 +73,16 @@ describe("form drafts", () => {
     expect(s.keys()).toEqual(["eb-draft:a", "other"]);
     forgetAll(s);
     expect(s.keys()).toEqual(["other"]);
+  });
+});
+
+describe("known", () => {
+  it("keeps a kept choice only when the company has it", () => {
+    expect(known("ETB", ["ETB", "USD"], "ETB")).toBe("ETB");
+    expect(known("USD", ["ETB"], "ETB")).toBe("ETB");
+    expect(known("acc-1", ["acc-1", "acc-2"])).toBe("acc-1");
+    expect(known("other-company-account", ["acc-1"])).toBe("");
+    expect(known("", ["acc-1"], "acc-1")).toBe("acc-1");
+    expect(known(undefined, ["acc-1"])).toBe("");
   });
 });

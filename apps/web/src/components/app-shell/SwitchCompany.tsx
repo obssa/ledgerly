@@ -1,31 +1,50 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { createPortal, useFormStatus } from "react-dom";
-import { switchCompany } from "@/app/(auth)/actions";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { companyInitials, markSwitching, takeSwitched } from "@/lib/companySwitch";
 
 type Tone = "bar" | "side";
+
+/** Where a switch is sent (app/company/switch/route.ts): a plain post, so the new company opens on a fresh page. */
+const SWITCH = "/company/switch";
+
+/**
+ * True from the moment a switch is sent until the new page replaces this one. Cleared when the page comes back from
+ * the browser's back-forward cache, so a page returned to with Back is not left covered.
+ */
+function useSwitching(id: string): [boolean, (event: FormEvent<HTMLFormElement>) => void] {
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => { if (event.persisted) setPending(false); };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+  return [pending, (event) => {
+    if (pending) {
+      event.preventDefault();
+      return;
+    }
+    markSwitching(window.sessionStorage, id);
+    setPending(true);
+  }];
+}
 
 /**
  * One company in the switcher. A click is answered at once: the row shows it is working and the page is covered
  * with "Opening …" until the new company's books are on it, so a switch never looks like nothing happened.
  */
 export function SwitchCompanyRow({ id, name, tone, readOnly = false }: { id: string; name: string; tone: Tone; readOnly?: boolean }) {
+  const [pending, onSubmit] = useSwitching(id);
   return (
-    <form
-      action={switchCompany}
-      data-switch-company=""
-      onSubmit={() => markSwitching(window.sessionStorage, id)}
-    >
+    <form action={SWITCH} method="post" data-switch-company="" onSubmit={onSubmit}>
       <input type="hidden" name="company_id" value={id} />
-      <Row name={name} tone={tone} readOnly={readOnly} />
+      <Row name={name} tone={tone} readOnly={readOnly} pending={pending} />
     </form>
   );
 }
 
-function Row({ name, tone, readOnly }: { name: string; tone: Tone; readOnly: boolean }) {
-  const { pending } = useFormStatus();
+function Row({ name, tone, readOnly, pending }: { name: string; tone: Tone; readOnly: boolean; pending: boolean }) {
   const bar = tone === "bar";
   return (
     <>
@@ -79,17 +98,17 @@ function Row({ name, tone, readOnly }: { name: string; tone: Tone; readOnly: boo
 export function OpenInCompany({ id, name, next = "/", className, title, children }: {
   id: string; name: string; next?: string; className: string; title?: string; children: ReactNode;
 }) {
+  const [pending, onSubmit] = useSwitching(id);
   return (
-    <form action={switchCompany} data-switch-company="" className="inline" onSubmit={() => markSwitching(window.sessionStorage, id)}>
+    <form action={SWITCH} method="post" data-switch-company="" className="inline" onSubmit={onSubmit}>
       <input type="hidden" name="company_id" value={id} />
       <input type="hidden" name="next" value={next} />
-      <OpenButton name={name} className={className} title={title}>{children}</OpenButton>
+      <OpenButton name={name} className={className} title={title} pending={pending}>{children}</OpenButton>
     </form>
   );
 }
 
-function OpenButton({ name, className, title, children }: { name: string; className: string; title?: string; children: ReactNode }) {
-  const { pending } = useFormStatus();
+function OpenButton({ name, className, title, pending, children }: { name: string; className: string; title?: string; pending: boolean; children: ReactNode }) {
   return (
     <>
       <button type="submit" disabled={pending} aria-busy={pending} title={title} className={`${className} cursor-pointer disabled:cursor-progress`}>{children}</button>

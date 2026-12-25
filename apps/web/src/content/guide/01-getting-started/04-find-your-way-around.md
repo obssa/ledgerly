@@ -122,7 +122,9 @@ The company you are working in is named at the top left of the bar, with its cur
 2. The company you are in is under **Working in**, ticked. Under **Switch to**, click another company.
 
 The page shows **Opening** and the company's name while its books load. Then its overview opens and a short note at
-the top says **Now working in** with the name; you stay signed in. A company that has been archived is listed under **Archived**,
+the top says **Now working in** with the name; you stay signed in. The company opens on a fresh page, so nothing of
+the company before stays on screen: a form you left half filled there is not carried over, and what you typed in it is
+kept for when you go back to that company. A company that has been archived is listed under **Archived**,
 marked **read-only**: you can still open, read and export its books. To add a company, click **+ Add a company** (see
 [Set up your company](guide:getting-started/set-up-your-company#add-another-company)). In the shared demo the menu says
 instead that adding a company needs your own account.

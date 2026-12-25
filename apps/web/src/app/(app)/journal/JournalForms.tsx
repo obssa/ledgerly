@@ -1,6 +1,7 @@
 "use client";
 import { apply, AssistNotice, useAssistFill, useStateDraft } from "@/components/FormDrafts";
 import { EntryBar } from "@/components/entry/EntryBar";
+import { known } from "@/lib/formDraft";
 import { useDates } from "@/components/DatePrefs";
 import type { Fill } from "@/lib/assist/handoff";
 import { ActionForm } from "@/components/ActionForm";
@@ -375,7 +376,14 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
     return [...posted, ...blankRows(Math.max(2, START_ROWS - posted.length))];
   });
   // A new journal's lines, kept in this browser with the rest until posted; a reopened draft shows what was saved instead.
-  const keptLines = useStateDraft("lines", lines, setLines, !editing && !draft);
+  // Only what this company has: an account, name or tax rate of another company is dropped (lib/formDraft known).
+  const keptLines = useStateDraft("lines", lines, (v: JournalLineInput[]) => {
+    const [accountIds, nameIds, rateIds] = [options.accounts.map((a) => a.id), options.names.map((n) => n.id), (options.taxRates ?? []).map((r) => r.id)];
+    setLines(v.map((l) => {
+      const { contact_id: contact, tax_rate_id: rate, ...rest } = l;
+      return { ...rest, account_id: known(l.account_id, accountIds), ...(contact && nameIds.includes(contact) ? { contact_id: contact } : {}), ...(rate && rateIds.includes(rate) ? { tax_rate_id: rate } : {}) };
+    }));
+  }, !editing && !draft);
   // A new journal filled in by the assistant: kept as typed from the start; its date and memo go in as typing would.
   const fill = useAssistFill("journal", !editing && !draft);
   const [fillNotes, setFillNotes] = useState<string[]>([]);

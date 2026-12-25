@@ -8,7 +8,6 @@ import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { endSession, getSession, heldChallenge, holdChallenge, replaceToken, selectCompany, startSession } from "@/lib/session";
 import { chooseCompany } from "@/lib/companyChoice";
 import { draftFrom } from "@/lib/onboardingDraft";
-import { samePath } from "@/lib/practice";
 
 /*
  * Server Functions behind the sign-in, sign-up, sign-out and company-setup forms. They run on the web server,
@@ -262,22 +261,6 @@ export async function changePassword(_: FormState | undefined, form: FormData): 
 }
 
 const OPTIONAL = ["organisation_id", "trading_name", "base_currency", "tin", "vat_number", "vat_registered_on", "phone", "email", "website", "calendar", "date_format", "conversion_date", "industry", "chart"] as const;
-
-/**
- * Company switcher: works in another company without signing out. Only a company of the person's own list. Your
- * companies sends where to go in it (`next`, a path of this site only, lib/practice), else its overview opens.
- */
-export async function switchCompany(form: FormData): Promise<void> {
-  const { token } = await getSession();
-  if (!token) redirect("/sign-in");
-  const id = text(form, "company_id");
-  const { data } = await ledgerly.companies(token);
-  if (id && data.some((c) => c.id === id)) {
-    await selectCompany(id);
-    redirect(samePath(text(form, "next")));
-  }
-  redirect("/");
-}
 
 // The set-up form keeps itself as it is typed through PUT /onboarding/draft (app/onboarding/draft/route.ts), an
 // address that survives a release, which a Server Function's does not.
