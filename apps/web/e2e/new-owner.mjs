@@ -1,7 +1,8 @@
 // The first minutes of a new customer, in a real browser against the real API (CI job "journey"):
 // sign up → step 2 of onboarding → "confirm your email" → the link from the email → create the company →
 // Sign-in security (owners need an authenticator app) → set it up → the overview and its Getting started list → a
-// walk through the menu.
+// walk through the menu → a second company, signing in again to the company chooser, and a second tab paused when
+// the browser switches company.
 //
 // On 30 Nov 2026 a new owner was stuck here: the security page sent itself to itself without end (a flickering page,
 // then "This page didn't load"). This fails on that and on any page error, error page or redirect loop.
@@ -201,6 +202,81 @@ try {
   if (!(await page.getByRole("img", { name: "Screenshot sent with the report" }).count())) problems.push("the report has no screenshot");
   if (!(await page.getByText("Sent", { exact: true }).count())) problems.push("the report's status is not shown");
   step("an issue reported with a screenshot, a voice message and the page's link");
+
+  // One company per browser and the company chooser (25 Dec 2026): a second company, then signing in again asks which
+  // to open; Switch company goes through the chooser; a tab left in the company before is paused and its posts refused.
+  const first = "Abyssinia Journey Traders PLC";
+  const second = "Journey Second Trading PLC";
+  await page.goto(`${base}/`);
+  await settled("overview");
+  await page.locator("details[data-menu] > summary", { hasText: first }).first().click();
+  if (await page.getByRole("link", { name: "Switch company" }).filter({ visible: true }).count()) problems.push("Switch company is offered with only one company");
+  await page.getByRole("link", { name: "+ Add a company" }).filter({ visible: true }).first().click();
+  await page.waitForURL(/\/onboarding/);
+  await page.fill("#legal_name", second);
+  for (const [field, value] of [["#tin", "0098765432"], ["#phone", "+251 11 000 0001"]]) {
+    if (await page.locator(field).count()) await page.fill(field, value);
+  }
+  await page.getByRole("button", { name: /Create company|Add company|Add a company/ }).click();
+  await page.waitForURL((u) => new URL(u).pathname === "/");
+  await settled("the second company's overview");
+  step("a second company added; its overview opens");
+
+  await page.getByLabel(/^Signed in as/).click();
+  await page.getByRole("button", { name: "Sign out" }).filter({ visible: true }).first().click();
+  await page.waitForURL(/\/sign-in/);
+  await page.fill("#email", email);
+  await page.fill("#password", password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/sign-in\/code/);
+  // The code just used to turn the app on is refused a second time: wait for the next one.
+  const window_ = Math.floor(Date.now() / 30_000);
+  while (Math.floor(Date.now() / 30_000) === window_) await page.waitForTimeout(1000);
+  await page.fill("#code", totp(secret));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL((u) => new URL(u).pathname === "/companies");
+  await settled("the chooser");
+  await page.getByRole("heading", { name: "Choose a company" }).waitFor();
+  const card = (name) => page.locator("li", { has: page.getByRole("heading", { name, exact: true }) });
+  for (const name of [first, second]) if (!(await card(name).count())) problems.push(`the chooser does not list ${name}`);
+  if (!(await card(second).getByText("Last opened here").count())) problems.push("the chooser does not mark the company opened last");
+  step("signing in with two companies opens the chooser");
+
+  await card(first).getByRole("button", { name: "Open", exact: true }).click();
+  await page.waitForURL((u) => new URL(u).pathname === "/");
+  await settled("the first company's overview");
+  await page.locator("details[data-menu] > summary", { hasText: first }).first().waitFor();
+  const firstId = await page.evaluate(() => JSON.parse(localStorage.getItem("evenbooks.company") ?? "{}").id);
+  if (!firstId) problems.push("the page did not say which company this browser opened");
+  step("the chosen company opens");
+
+  // A second tab switches the browser to the other company: the first tab is paused.
+  const other = await page.context().newPage();
+  await other.goto(`${base}/`);
+  await other.locator("details[data-menu] > summary", { hasText: first }).first().click();
+  await other.getByRole("link", { name: "Switch company" }).filter({ visible: true }).first().click();
+  await other.waitForURL((u) => new URL(u).pathname === "/companies");
+  await other.locator("li", { has: other.getByRole("heading", { name: second, exact: true }) }).getByRole("button", { name: "Open", exact: true }).click();
+  await other.waitForURL((u) => new URL(u).pathname === "/");
+  await other.locator("details[data-menu] > summary", { hasText: second }).first().waitFor();
+  await page.bringToFront();
+  const paused = page.getByRole("alertdialog", { name: "This tab is paused" });
+  await paused.waitFor();
+  if (!(await paused.getByText(second).count())) problems.push("the paused tab does not say which company the browser is in now");
+  // What the first tab would post is refused before anything runs.
+  const stale = await page.request.post(`${base}/settings`, { headers: { "x-evenbooks-company": firstId }, maxRedirects: 0 });
+  if (stale.status() !== 409) problems.push(`a post from the paused tab was answered ${stale.status()}, not 409`);
+  step("a switch in another tab pauses this one, and its posts are refused");
+
+  // Switching the browser back from the paused tab: it reloads in its company, and the other tab is paused in turn.
+  await paused.getByRole("button", { name: /^Switch the browser back to/ }).click();
+  await page.locator("details[data-menu] > summary", { hasText: first }).first().waitFor();
+  await settled("switched back");
+  if (await page.getByRole("alertdialog", { name: "This tab is paused" }).count()) problems.push("the tab is still paused after switching back");
+  await other.bringToFront();
+  await other.getByRole("alertdialog", { name: "This tab is paused" }).waitFor();
+  await other.close();
+  step("switching back from the paused tab works, and pauses the other tab");
 } catch (error) {
   const shown = await page.locator("[role=alert], [role=status]").allInnerTexts().catch(() => []);
   problems.push(`stopped on ${path()} after "${steps.at(-1) ?? "start"}": ${String(error).split("\n")[0]}${shown.length ? ` (the page says: ${shown.join(" | ").slice(0, 300)})` : ""}`);

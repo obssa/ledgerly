@@ -128,7 +128,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "which company opens when i sign in",
    "signed in but it shows the set up form",
    "email and password login",
-   "open evenbooks in my browser"
+   "open evenbooks in my browser",
+   "choose which company to open after signing in",
+   "it asks me to choose a company when i log in"
   ],
   "reset-a-forgotten-password": [
    "i forgot my password",
@@ -394,7 +396,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "company name at the top left",
    "where are archived companies listed",
    "open a different set of books",
-   "working in and switch to"
+   "working in and switch to",
+   "where is the switch company button",
+   "choose a company page",
+   "the switch to list is gone"
   ],
   "see-all-your-companies": [
    "all my companies in one list",
@@ -403,7 +408,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "practice dashboard for my clients",
    "health of each company I look after",
    "see every business I manage",
-   "list of companies with problems"
+   "list of companies with problems",
+   "what is my role in each company",
+   "last opened here on a company"
   ],
   "one-company-at-a-time-in-a-browser": [
    "why is this tab paused",
@@ -10033,7 +10040,6 @@ export const ASSIST_ROUTES: Record<string, string> = {
  "/accounts/[id]/move": "accounting/chart-of-accounts#move-a-balance-to-accounts-payable-or-receivable",
  "/accounts/industry": "accounting/chart-of-accounts#add-the-accounts-your-industry-needs",
  "/accounts/standard": "accounting/chart-of-accounts#a-company-that-began-with-its-own-chart",
- "/companies": "getting-started/find-your-way-around#see-all-your-companies",
  "/audit": "settings/audit-log#open-the-audit-log",
  "/audit?verify=1": "settings/audit-log#check-that-nothing-was-altered",
  "/banking": "banking/bank-and-cash-accounts#see-your-accounts",

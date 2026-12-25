@@ -5,7 +5,7 @@ import { scopeHash } from "@/lib/formDraft";
 import { getSession } from "@/lib/session";
 import { companyInitials } from "@/lib/companySwitch";
 import { Icon } from "./Icon";
-import { SwitchCompanyRow, SwitchedNotice } from "./SwitchCompany";
+import { SwitchedNotice } from "./SwitchCompany";
 import { CompanyGuard } from "./CompanyGuard";
 import { InstallMenuItem } from "@/components/InstallApp";
 import { NavSettingsFeed } from "./NavSettings";
@@ -61,16 +61,22 @@ export async function SwitchedCompany() {
   return <SwitchedNotice companyId={companyId ?? ""} companyName={companyName} />;
 }
 
+function otherCount(live: number, archived: number): string {
+  const live_ = live === 1 ? "1 other company" : `${live} other companies`;
+  if (archived === 0) return live_;
+  return live === 0 ? `${archived} archived` : `${live_}, ${archived} archived`;
+}
+
 /**
  * `side`: in the phone menu, on the dark drawer. `bar`: in the top bar from a laptop up, beside the search, where the
- * list of companies drops down over the page.
+ * menu drops down over the page: the company being worked in, Switch company, Company settings, Add a company.
  */
 export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "bar" }) {
   const { companyName, companyNote, companies, companyId, organisationId, demo, demoSession } = await getShellContext();
   const others = companies.filter((c) => c.id !== companyId && !c.archived);
   const archived = companies.filter((c) => c.id !== companyId && c.archived);
   const bar = variant === "bar";
-  const row = bar ? "hover:bg-canvas" : "hover:bg-side";
+  const item = `flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-semibold no-underline ${bar ? "text-ink hover:bg-canvas" : "text-white hover:bg-side"}`;
   const label = `px-2 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-[0.08em] ${bar ? "text-faint" : "text-side-label"}`;
   const quiet = bar ? "text-muted" : "text-[#a9bdb7]";
   const rule = bar ? "border-line-soft" : "border-[#23493f]";
@@ -92,7 +98,7 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
         {bar
           ? <Icon name="chevron" className="size-3.5 shrink-0 rotate-90 text-muted group-open:-rotate-90" />
           : <span aria-hidden="true" className="text-xs text-[#a9bdb7] group-open:rotate-180">▾</span>}
-        <span className="sr-only">Switch company</span>
+        <span className="sr-only">Company menu</span>
       </summary>
       <div className={bar
         ? "absolute left-0 top-[calc(100%+6px)] z-40 w-72 rounded-2xl border border-line bg-surface p-2 shadow-[0_16px_48px_rgba(12,36,32,0.18)] motion-safe:animate-[pop-in_140ms_ease-out]"
@@ -106,26 +112,23 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
           <svg aria-hidden="true" viewBox="0 0 16 16" className={`size-4 shrink-0 ${bar ? "text-brand" : "text-mint"}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
           <span className="sr-only">Current company</span>
         </div>
-        {others.length > 0 && <p className={`mt-1 ${label}`}>Switch to</p>}
-        {others.map((c) => <SwitchCompanyRow key={c.id} id={c.id} name={c.name} tone={variant} />)}
-        {bar && others.length === 0 && <p className="px-2 py-1.5 text-sm text-muted">This is your only company.</p>}
-        {archived.length > 0 && (
-          <details className={`mt-1 border-t ${rule} pt-1`}>
-            <summary className={`cursor-pointer list-none rounded-md px-2 py-1.5 text-xs font-semibold ${quiet} ${row} [&::-webkit-details-marker]:hidden`}>
-              Archived ({archived.length})
-            </summary>
-            {archived.map((c) => <SwitchCompanyRow key={c.id} id={c.id} name={c.name} tone={variant} readOnly />)}
-          </details>
-        )}
-        {/* Your companies: all of them in one list with what needs attention in each, once there is more than one. */}
-        {others.length + archived.length > 0 && (
-          <Link
-            href="/companies"
-            className={`block rounded-md px-2 py-1.5 text-sm font-semibold ${bar ? "mt-1 border-t border-line-soft pt-2 text-brand hover:bg-canvas" : "text-mint hover:bg-side"}`}
-          >
-            All your companies
+        {/* Switching always goes through the Switch company page: one list, with what needs attention in each, and a
+            full page load into the company chosen. */}
+        <div className={`mt-1 border-t ${rule} pt-1`}>
+          {others.length + archived.length > 0 && (
+            <Link href="/companies" data-switch-link="" className={item}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 5h10m0 0L10 2.5M12.5 5L10 7.5M13.5 11h-10m0 0L6 8.5M3.5 11L6 13.5" /></svg>
+              <span className="min-w-0">
+                Switch company
+                <span className={`block text-[11.5px] font-normal ${quiet}`}>{otherCount(others.length, archived.length)}</span>
+              </span>
+            </Link>
+          )}
+          {bar && others.length + archived.length === 0 && <p className="px-2 py-1.5 text-sm text-muted">This is your only company.</p>}
+          <Link href="/settings" className={item}>
+            <Icon name="settings" className="size-4 shrink-0" /> Company settings
           </Link>
-        )}
+        </div>
         {/* A shared demo account adds no company (the API refuses it): said, rather than offered and then refused. */}
         {demoSession && (
           <p className={`px-2 py-1.5 text-[12.5px] ${bar ? "mt-1 border-t border-line-soft pt-2 text-muted" : "text-[#a9bdb7]"}`}>
@@ -147,7 +150,8 @@ export async function CompanyBadge({ variant = "side" }: { variant?: "side" | "b
 
 
 export async function UserMenu() {
-  const { userName, companyName, demo } = await getShellContext();
+  const { userName, companyName, companies, companyId, demo } = await getShellContext();
+  const others = companies.filter((c) => c.id !== companyId).length;
   return (
     <details data-menu="" className="group relative">
       <summary aria-label={userName ? `Signed in as ${userName}` : "Signed in"}
@@ -161,7 +165,8 @@ export async function UserMenu() {
           <div className="truncate text-sm font-bold">{userName || "Signed in"}</div>
           <div className="truncate text-xs text-muted">{companyName}</div>
         </div>
-        <Link href="/security" className="mt-1 block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Sign-in security</Link>
+        {others > 0 && <Link href="/companies" data-switch-link="" className="mt-1 block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Switch company</Link>}
+        <Link href="/security" className={`${others > 0 ? "" : "mt-1 "}block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas`}>Sign-in security</Link>
         <Link href="/settings" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">Company settings</Link>
         <Link href="/guide" target="_blank" className="block rounded-lg px-2.5 py-2 text-sm font-semibold text-ink no-underline hover:bg-canvas">User guide</Link>
         {/* The guide, who can help, and the support address when this deployment set one (src/lib/support.ts). */}
