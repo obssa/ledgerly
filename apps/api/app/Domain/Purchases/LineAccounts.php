@@ -77,6 +77,9 @@ final class LineAccounts
     /** Asset kinds that are money moved, not something bought. */
     public const SETTLEMENT_ASSETS = ['deposit', 'tax_receivable'];
 
+    /** The documents whose lines follow this rule. A sale's lines go to income and are always counted whole. */
+    public const PURCHASE_DOCUMENTS = ['bill', 'vendor_credit', 'expense'];
+
     /** The cost kinds an order, requisition, staff claim or product may use beside the expense accounts. */
     public const COST_ASSETS = ['fixed_asset', 'prepayment'];
 
