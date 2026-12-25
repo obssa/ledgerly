@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Tests\CompanyFixtures;
 use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
@@ -106,7 +107,7 @@ final class BillLineAccountsTest extends TestCase
             '1300' => 'choose the product', '1350' => 'tax code on the line', '2300' => 'tax code on the line', '2310' => 'when the bill is paid',
             '2050' => 'order', '1050' => 'deposit', '3100' => 'year-end', '3200' => 'Opening balances', '2400' => 'customer advances', '1590' => 'reduces another asset'];
         foreach ($refused as $code => $why) {
-            $response = $this->postJson('/api/v1/bills', $this->bill("R-{$code}", [['unit_price' => '100', 'account_id' => $this->account($code)]]), $this->h)
+            $response = $this->postJson('/api/v1/bills', $this->bill("R-{$code}", [['unit_price' => '100', 'account_id' => $this->account((string) $code)]]), $this->h)
                 ->assertUnprocessable()->assertJsonValidationErrors('lines.0.account_id');
             $this->assertStringContainsString($why, $response->json('errors')['lines.0.account_id'][0], "account {$code}");
         }
@@ -138,6 +139,7 @@ final class BillLineAccountsTest extends TestCase
     public function test_another_companys_accrual_is_not_found(): void
     {
         $b = $this->companyWithRecords('b@example.test', 'Blue Nile Traders');
+        $this->actingAs(User::query()->findOrFail($this->c['user']), 'sanctum');
         $theirs = (string) $this->owner()->table('accounts')->where(['company_id' => $b['company'], 'code' => '2100'])->value('id');
         $this->assertNotSame('', $theirs);
         $this->postJson('/api/v1/bills', $this->bill('X-1', [['unit_price' => '100', 'account_id' => $theirs]]), $this->h)

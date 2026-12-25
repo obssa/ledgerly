@@ -41,8 +41,10 @@ final class WithholdingBase
         $goods = DB::table('document_lines as dl')
             ->leftJoin('items as i', fn ($j) => $j->on('i.company_id', '=', 'dl.company_id')->on('i.id', '=', 'dl.item_id'))
             ->join('accounts as a', fn ($j) => $j->on('a.company_id', '=', 'dl.company_id')->on('a.id', '=', 'dl.account_id'))
+            ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'dl.company_id')->on('d.id', '=', 'dl.document_id'))
             ->where('dl.company_id', $companyId)->whereIn('dl.document_id', $documentIds)
-            ->where(fn ($q) => \App\Domain\Purchases\LineAccounts::whereCost($q, 'a'))
+            // On a purchase, only cost lines are bought; a sale's lines (on income accounts) all count, as before.
+            ->where(fn ($q) => $q->whereNotIn('d.type', LineAccounts::PURCHASE_DOCUMENTS)->orWhere(fn ($q) => LineAccounts::whereCost($q, 'a')))
             ->where(fn ($q) => $q->whereIn('i.type', self::GOODS_ITEM_TYPES)
                 ->orWhere(fn ($q) => $q->whereNull('dl.item_id')->whereIn('a.subtype', self::GOODS_ACCOUNT_SUBTYPES)))
             ->groupBy('dl.document_id')
@@ -54,7 +56,8 @@ final class WithholdingBase
 
     /**
      * The part of each document's subtotal that is not a purchase (a loan repaid, drawings, income given back: the
-     * settlement and income lines of LineAccounts), in the document's currency; "0.00" for a bill of costs only.
+     * settlement and income lines of LineAccounts), in the document's currency; "0.00" for a bill of costs only, and
+     * always for a sale, whose lines are all on income accounts and all count.
      *
      * @param list<string> $documentIds the company's own (already loaded through a company-scoped query)
      * @return array<string, string>
@@ -66,8 +69,9 @@ final class WithholdingBase
         }
         $query = DB::table('document_lines as dl')
             ->join('accounts as a', fn ($j) => $j->on('a.company_id', '=', 'dl.company_id')->on('a.id', '=', 'dl.account_id'))
-            ->where('dl.company_id', $companyId)->whereIn('dl.document_id', $documentIds);
-        $other = \App\Domain\Purchases\LineAccounts::whereNotCost($query, 'a')
+            ->join('documents as d', fn ($j) => $j->on('d.company_id', '=', 'dl.company_id')->on('d.id', '=', 'dl.document_id'))
+            ->where('dl.company_id', $companyId)->whereIn('dl.document_id', $documentIds)->whereIn('d.type', LineAccounts::PURCHASE_DOCUMENTS);
+        $other = LineAccounts::whereNotCost($query, 'a')
             ->groupBy('dl.document_id')
             ->select('dl.document_id')->selectRaw('sum(dl.line_subtotal)::numeric(20,2)::text AS other')
             ->pluck('other', 'document_id')->all();
