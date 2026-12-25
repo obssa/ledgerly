@@ -127,7 +127,9 @@
       "which company opens when i sign in",
       "signed in but it shows the set up form",
       "email and password login",
-      "open evenbooks in my browser"
+      "open evenbooks in my browser",
+      "choose which company to open after signing in",
+      "it asks me to choose a company when i log in"
     ],
     "reset-a-forgotten-password": [
       "i forgot my password",
@@ -402,7 +404,10 @@
       "company name at the top left",
       "where are archived companies listed",
       "open a different set of books",
-      "working in and switch to"
+      "working in and switch to",
+      "where is the switch company button",
+      "choose a company page",
+      "the switch to list is gone"
     ],
     "see-all-your-companies": [
       "all my companies in one list",
@@ -411,7 +416,17 @@
       "practice dashboard for my clients",
       "health of each company I look after",
       "see every business I manage",
-      "list of companies with problems"
+      "list of companies with problems",
+      "what is my role in each company",
+      "last opened here on a company"
+    ],
+    "one-company-at-a-time-in-a-browser": [
+      "why is this tab paused",
+      "can I open two companies at the same time",
+      "work in two companies in two tabs",
+      "other tab shows a different company",
+      "this browser is now working in another company",
+      "open a second company in another window"
     ],
     "your-own-menu": [
       "where is sign out",
