@@ -43,7 +43,21 @@ export function DraftScopeProvider({ scope, children }: { scope: string | null; 
   useEffect(() => {
     const s = draftStorage();
     if (s) try { forgetOld(s); } catch { /* blocked */ }
-    // Signing out forgets every unfinished form in this browser (the sign-out forms are marked data-signout).
+  }, []);
+  return (
+    <>
+      <ForgetOnSignOut />
+      <DraftScope.Provider value={scope}>{children}</DraftScope.Provider>
+    </>
+  );
+}
+
+/**
+ * Signing out forgets every unfinished form in this browser (the sign-out forms are marked data-signout), and whatever
+ * the assistant was handing to a form. On every page with a sign-out button: the app's pages and the company chooser.
+ */
+export function ForgetOnSignOut() {
+  useEffect(() => {
     const onSubmit = (e: Event) => {
       if (e.target instanceof HTMLFormElement && e.target.hasAttribute("data-signout")) {
         const st = draftStorage();
@@ -56,7 +70,7 @@ export function DraftScopeProvider({ scope, children }: { scope: string | null; 
     document.addEventListener("submit", onSubmit, true);
     return () => document.removeEventListener("submit", onSubmit, true);
   }, []);
-  return <DraftScope.Provider value={scope}>{children}</DraftScope.Provider>;
+  return null;
 }
 
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;

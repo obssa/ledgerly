@@ -2503,27 +2503,49 @@ export async function getIssueReport(id: string): Promise<IssueReport | null> {
   }
 }
 
-/** One of the person's companies, as Your companies lists it. */
-export interface YourCompany { id: string; name: string; currency: string; archived: boolean }
+/** One of the person's companies, as the company chooser lists it. */
+export interface YourCompany { id: string; name: string; currency: string; country: string; role: string | null; archived: boolean; organisationId: string }
+
+export interface YourCompanies {
+  /** The company open in this browser, if one is (none just after signing in with several). */
+  current: string | null;
+  companies: YourCompany[];
+  /** What needs attention in each company still in use, read under that company's own id. */
+  health: Map<string, Promise<CompanyHealth>>;
+  userName: string;
+  /** A shared demo account adds no company. */
+  demoSession: boolean;
+}
 
 /**
- * Your companies (lib/practice): the person's companies, the one being worked in, and for each company still in use a
- * promise of what needs attention there, each read by its own request under that company's id (AT_ONCE at a time),
- * so the page is drawn at once and each row fills in as its company answers. Archived companies are listed without.
+ * The company chooser (lib/practice): the person's companies, the one open in this browser, and for each company still
+ * in use a promise of what needs attention there, each read by its own request under that company's id (AT_ONCE at a
+ * time), so the page is drawn at once and each card fills in as its company answers. Archived companies are listed
+ * without. Needs a session but no company: it is where a person with several companies chooses one, so it never sends
+ * anyone to choose again (/company/resume).
  */
-export async function getYourCompanies(): Promise<{ current: string | null; companies: YourCompany[]; health: Map<string, Promise<CompanyHealth>> }> {
+export async function getYourCompanies(): Promise<YourCompanies> {
   await connection();
   if (isDemoMode()) {
-    const only = { id: demoCompany.id, name: demoCompany.trading_name ?? demoCompany.legal_name, currency: demoCompany.base_currency, archived: false };
-    return { current: only.id, companies: [only], health: new Map([[only.id, Promise.resolve<CompanyHealth>({ state: "read", items: [] })]]) };
+    const only: YourCompany = { id: demoCompany.id, name: demoCompany.trading_name ?? demoCompany.legal_name, currency: demoCompany.base_currency,
+      country: demoCompany.country_code, role: "owner", archived: false, organisationId: "" };
+    return { current: only.id, companies: [only], health: new Map([[only.id, Promise.resolve<CompanyHealth>({ state: "read", items: [] })]]), userName: "Hana Bekele", demoSession: false };
   }
-  const { token, companyId, demo } = await getSession();
+  const { token, companyId, demo, name } = await getSession();
   if (!token) redirect("/sign-in");
-  const { data } = await withApi(({ token }) => companiesOf(token));
+  let data: Company[];
+  try {
+    data = (await companiesOf(token)).data;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/sign-in?reason=ended");
+    throw error;
+  }
   const companies = data.filter((c) => !(demo && c.status === "archived"))
-    .map((c) => ({ id: c.id, name: c.trading_name ?? c.legal_name, currency: c.base_currency, archived: c.status === "archived" }));
+    .map((c): YourCompany => ({ id: c.id, name: c.trading_name ?? c.legal_name, currency: c.base_currency, country: c.country_code, role: c.role ?? null,
+      archived: c.status === "archived", organisationId: c.organisation_id }));
   const live = companies.filter((c) => !c.archived);
   const read = limited(live.map((c) => () => ledgerly.assistInsights({ token, companyId: c.id })
     .then((r): CompanyHealth => ({ state: "read", items: r.data }), healthOfError)), AT_ONCE);
-  return { current: companyId ?? null, companies, health: new Map(live.map((c, i) => [c.id, read[i]])) };
+  const current = companyId && companies.some((c) => c.id === companyId) ? companyId : null;
+  return { current, companies, health: new Map(live.map((c, i) => [c.id, read[i]])), userName: name ?? "", demoSession: Boolean(demo) };
 }

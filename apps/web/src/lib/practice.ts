@@ -13,6 +13,8 @@ export type CompanyHealth =
   | { state: "off" }
   /** The person's role there does not include reports (or the assistant). */
   | { state: "role" }
+  /** The company asks this person for an authenticator app before its books open (its sign-in rule). */
+  | { state: "mfa" }
   /** The request failed (a timeout, the server busy): the company is still listed and can be opened. */
   | { state: "failed" };
 
@@ -45,6 +47,7 @@ export function healthOfError(error: unknown): CompanyHealth {
   const status = (error as { status?: unknown } | null)?.status;
   const type = ((error as { body?: { type?: unknown } } | null)?.body)?.type;
   if (status === 403 && type === "AssistantOff") return { state: "off" };
+  if (status === 403 && type === "MfaEnrolmentRequired") return { state: "mfa" };
   if (status === 403) return { state: "role" };
   return { state: "failed" };
 }
@@ -66,4 +69,26 @@ export function samePath(value: unknown): string {
   } catch {
     return "/";
   }
+}
+
+/** A role as the chooser names it ("Owner", "Accountant"); a role it does not know is shown as given, capitalised. */
+const ROLE_NAMES: Record<string, string> = { owner: "Owner", admin: "Admin", accountant: "Accountant", bookkeeper: "Bookkeeper", sales: "Sales",
+  purchasing: "Purchasing", approver: "Approver", viewer: "Viewer", custom: "Custom role" };
+
+export function roleName(role: string | null | undefined): string | null {
+  if (!role) return null;
+  return ROLE_NAMES[role] ?? role.charAt(0).toUpperCase() + role.slice(1).replace(/_/g, " ");
+}
+
+/** The chooser's order: the company open in this browser first, then by name. */
+export function chooserOrder<T extends { id: string; name: string }>(companies: T[], current: string | null): T[] {
+  return [...companies].sort((a, b) => (a.id === current ? -1 : b.id === current ? 1 : a.name.localeCompare(b.name, "en", { sensitivity: "base" })));
+}
+
+/** Whether a company matches what was typed in the chooser's search: every word, in its name, currency or role. */
+export function matchesSearch(company: { name: string; currency: string; role?: string | null; country?: string | null }, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = [company.name, company.currency, roleName(company.role) ?? "", company.country ?? ""].join(" ").toLowerCase();
+  return words.every((w) => text.includes(w));
 }
