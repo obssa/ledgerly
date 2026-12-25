@@ -5,7 +5,7 @@ import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState, type ReactNode } from "react";
 import { Card } from "@/components/ui";
-import { useInDialog } from "@/components/document/ActionDialog";
+import { DialogFooter, useInDialog } from "@/components/document/ActionDialog";
 import { formatAmount } from "@/lib/format";
 import { editRefund, recordRefund } from "./actions";
 import { EditingPosted } from "../payments/EditingPayment";
@@ -117,11 +117,11 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             <label className="field-label" htmlFor="refund_reference">Reference</label>
             <input className="field" id="refund_reference" name="reference" maxLength={100} defaultValue={kept("reference")} />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+          <DialogFooter cancelDisabled={pending}>
             {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted refund being edited is saved or left as it is. */}
             {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-          </div>
+            <button type="submit" name="intent" value="post" className={editing ? "btn btn-primary" : "btn"} disabled={pending}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : out ? "Record refund" : "Record refund received"}</button>
+          </DialogFooter>
         </ActionForm>
       )}
       {addingBank && (

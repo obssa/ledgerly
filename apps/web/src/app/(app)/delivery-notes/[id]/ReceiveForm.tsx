@@ -1,6 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
-import { ActionProblem, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import type { DeliveryNote } from "@/lib/api";
 import { formatDateTime } from "@/lib/dates";
@@ -39,10 +39,9 @@ export function ReceiveForm({ note, timeZone }: { note: DeliveryNote; timeZone: 
           placeholder="Two bags torn, signed by the store keeper…" />
       </div>
       <p className="text-[13px] text-muted">Attach a photo or scan of the signed note under <strong>Files</strong>.</p>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : note.received_by ? "Save the correction" : "Record the receipt"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

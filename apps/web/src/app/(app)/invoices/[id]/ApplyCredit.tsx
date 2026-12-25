@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
-import { ActionMessages, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { useActionState } from "react";
 import type { Invoice } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
@@ -34,10 +34,9 @@ export function ApplyCredit({ creditNoteId, left, invoices, bills = false, avail
             <label className="field-label" htmlFor="apply-amount">Amount</label>
             <input className="field num" id="apply-amount" name="amount" inputMode="decimal" defaultValue={left} required />
           </div>
-          <div className="flex flex-wrap gap-2">
+          <DialogFooter cancelDisabled={pending}>
             <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Applying…" : "Apply credit"}</button>
-            <CloseDialog disabled={pending} />
-          </div>
+          </DialogFooter>
         </ActionForm>
       )}
     </>

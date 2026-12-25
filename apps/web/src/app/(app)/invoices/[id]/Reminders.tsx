@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
-import { ActionMessages } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { useActionState } from "react";
 import type { InvoiceReminderSent } from "@/lib/api";
 import { sessionTime } from "@/lib/sessions";
@@ -27,7 +27,7 @@ export function Reminders({ invoiceId, sent, canSend }: { invoiceId: string; sen
       {canSend && (
         <ActionForm action={action} state={state} pending={pending} className="mt-4">
           <input type="hidden" name="id" value={invoiceId} />
-          <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Sending…" : "Send a reminder now"}</button>
+          <DialogFooter cancelDisabled={pending}><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Sending…" : "Send a reminder now"}</button></DialogFooter>
         </ActionForm>
       )}
     </>

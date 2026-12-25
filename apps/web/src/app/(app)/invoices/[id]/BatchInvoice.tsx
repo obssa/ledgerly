@@ -2,7 +2,7 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
-import { ActionMessages, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { useActionState } from "react";
 import { todayIn } from "@/lib/dates";
 import { batchInvoice } from "../actions";
@@ -32,10 +32,9 @@ export function BatchInvoice({ invoiceId, customers, canPost }: { invoiceId: str
           <input type="checkbox" id="batch-post" name="post" className="size-4" /> Post them now (otherwise drafts to review)
         </label>
       )}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Making…" : "Make the invoices"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
