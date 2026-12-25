@@ -9,7 +9,7 @@ export const metadata = { title: "New supplier credit" };
 /** What a supplier gives back on one posted bill: starts as a copy of the bill's lines. */
 export default async function NewSupplierCreditPage({ params }: PageProps<"/bills/[id]/credit">) {
   const { id } = await params;
-  const [bill, options] = await Promise.all([getBill(id), getBillOptions()]);
+  const [bill, options] = await Promise.all([getBill(id), getBillOptions("credit")]);
   if (!bill || bill.type !== "bill") notFound();
 
   return (

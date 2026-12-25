@@ -1,0 +1,72 @@
+/**
+ * Which accounts a purchase line may use (25 Dec 2026): the web's copy of the API's App\Domain\Purchases\LineAccounts,
+ * so the lists offer exactly what saving takes. One test table (purchaseAccounts.test.ts) pins both.
+ *
+ * A bill, expense or supplier credit line may use any active account kept in the company's currency, except those the
+ * documents, money and the tax returns keep. Orders, requisitions, staff claims and products stay costs only. Each
+ * line is a cost, a settlement (a loan repaid, drawings) or income; only a cost line takes a tax code.
+ */
+
+export type PurchaseUse = "bill" | "credit" | "supplier" | "cost";
+
+export type LineKind = "cost" | "settlement" | "income";
+
+type Kinded = { type: string; subtype?: string | null; system_key?: string | null; currency?: string | null; is_active?: boolean };
+
+/** The accounts the code and the documents keep by their single key. */
+export const REFUSED_KEYS = [
+  "accounts_receivable", "accounts_payable", "grni", "undeposited_funds", "retained_earnings", "opening_balance_equity", "customer_deposits",
+  "retention_receivable", "currency_transit", "vat_payable", "vat_receivable", "tot_payable", "withholding_payable", "withholding_receivable",
+] as const;
+
+/** Kinds that are never a line's account (inventory: a stock product's line goes there by itself). */
+const REFUSED_KINDS = ["receivable", "payable", "inventory", "contra_asset", "retained_earnings", "opening_balance", "bank", "cash", "mobile_money"];
+
+/** Asset kinds that are money moved, not something bought. */
+const SETTLEMENT_ASSETS = ["deposit", "tax_receivable"];
+
+/** The cost kinds an order, requisition, staff claim or product may use beside the expense accounts. */
+const COST_ASSETS = ["fixed_asset", "prepayment"];
+
+/** Whether a line (or a supplier's usual account) may use the account, as the API decides. */
+export function mayUse(a: Kinded, use: PurchaseUse, base: string): boolean {
+  if (a.is_active === false) return false;
+  if (a.currency && a.currency !== base) return false;   // 137: never a foreign account
+  const inventory = a.system_key === "inventory" || a.subtype === "inventory";
+  if (inventory && (use === "credit" || use === "supplier")) return true;
+  if (use === "cost") return a.type === "expense" || (a.type === "asset" && COST_ASSETS.includes(a.subtype ?? ""));
+  if ((REFUSED_KEYS as readonly string[]).includes(a.system_key ?? "")) return false;
+  if (REFUSED_KINDS.includes(a.subtype ?? "")) return false;
+  if (use === "supplier" && a.type === "income") return false;
+  return true;
+}
+
+/** What a line on the account is to the books. */
+export function lineKind(a: Kinded): LineKind {
+  if (a.type === "income") return "income";
+  if (a.type === "expense") return "cost";
+  if (a.type === "asset") return SETTLEMENT_ASSETS.includes(a.subtype ?? "") ? "settlement" : "cost";
+  if (a.type === "liability") return a.subtype === "accrual" ? "cost" : "settlement";
+  return "settlement";
+}
+
+/** Whether a line on the account may carry a tax code: only a cost line. */
+export const takesTax = (a: Kinded): boolean => lineKind(a) === "cost";
+
+/** The groups of a bill's Category list, costs first. */
+export const LINE_GROUPS = [
+  { type: "expense", label: "Expenses" },
+  { type: "asset", label: "Assets" },
+  { type: "liability", label: "Liabilities" },
+  { type: "equity", label: "Equity" },
+  { type: "income", label: "Income" },
+] as const;
+
+/** The accounts in the groups of a bill's Category list, keeping their order inside each; groups with none left out. */
+export function lineGroups<T extends { type?: string }>(accounts: T[]): { label: string; accounts: T[] }[] {
+  const known = new Set<string>(LINE_GROUPS.map((g) => g.type));
+  return [
+    ...LINE_GROUPS.map((g) => ({ label: g.label, accounts: accounts.filter((a) => (a.type ?? "expense") === g.type) })),
+    { label: "Other", accounts: accounts.filter((a) => a.type !== undefined && !known.has(a.type)) },
+  ].filter((g) => g.accounts.length > 0);
+}

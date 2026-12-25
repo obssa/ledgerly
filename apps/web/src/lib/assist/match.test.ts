@@ -132,6 +132,22 @@ describe("what was said about a new record, looked up", () => {
     expect(names(cash.accounts[1])).toEqual(["Cash on hand", "Petty cash"]);
   });
 
+  it("puts a bill line on an accrual or a loan, as well as an expense", () => {
+    // What a bill line may go to (namesOf("categories")): the expenses and the balance sheet accounts a bill accepts.
+    const categories: Named[] = [{ id: "e1", name: "Rent expense", also: "6100" }, { id: "e2", name: "Telephone and internet", also: "6300" },
+      { id: "l1", name: "Accrued expenses", also: "2100" }, { id: "l2", name: "Loans", also: "2500" }, { id: "q1", name: "Owner drawings", also: "3300" }];
+    const accrued = prepare(said("bill from Ethio Telecom 25,000 to accrued expenses"), { parties: suppliers, items, categories });
+    expect(accrued.party?.choices[0].id).toBe("s2");
+    expect(accrued.categories[0]?.choices[0].id).toBe("l1");
+    expect(accrued.said.lines).toEqual([{ price: "25000.00", item: "accrued expenses" }]);
+    expect(prepare(said("bill ethio telecom 25,000 accrued expenses"), { parties: suppliers, items, categories }).categories[0]?.choices[0].id).toBe("l1");
+    const loan = prepare(said("bill awash supplies 30,000 for loans"), { parties: suppliers, items, categories });
+    expect(loan.categories[0]?.choices[0].id).toBe("l2");
+    // An expense said by its name still goes there.
+    const rent = prepare(said("expense 5,000 for rent"), { items, categories });
+    expect(rent.categories[0]?.choices[0].id).toBe("e1");
+  });
+
   it("says a list it may not read was refused, and changes nothing that was said", () => {
     const text = said("invoice Abebe 3 coffee at 250");
     const p = prepare(text, { parties: null, items: null });

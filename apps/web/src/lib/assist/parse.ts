@@ -664,8 +664,9 @@ function saidDocument(r: Reading, from: number, form: FormSpec): Said {
       r.use(i++);
       continue;
     }
-    // Small words that only join, before what a line is for: "invoice Abebe for consulting", "spent 450 on fuel".
-    if (["for", "on", "of", "the", "a", "an", "some", "x"].includes(w) && !line?.item) {
+    // Small words that only join, before what a line is for: "invoice Abebe for consulting", "spent 450 on fuel". And
+    // on a purchase whose supplier is said, "to": "bill from Ethio Telecom 25,000 to accrued expenses" (the line account).
+    if ((["for", "on", "of", "the", "a", "an", "some", "x"].includes(w) || (w === "to" && purchase && said.party !== undefined)) && !line?.item) {
       r.use(i++);
       continue;
     }

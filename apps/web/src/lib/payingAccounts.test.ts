@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canBeMarked, isBillAccount, payingAccounts } from "./payingAccounts";
+import { canBeMarked, payingAccounts } from "./payingAccounts";
 
 const account = (id: string, subtype: string | null, over: { is_active?: boolean; pays_bills?: boolean } = {}) => ({ id, subtype, is_active: true, pays_bills: false, ...over });
 
@@ -21,14 +21,5 @@ describe("canBeMarked", () => {
     expect(canBeMarked("asset", "bank", kinds)).toBe(false);
     expect(canBeMarked("liability", "payable", kinds)).toBe(false);
     expect(canBeMarked("expense", null, kinds)).toBe(false);
-  });
-});
-
-describe("isBillAccount", () => {
-  it("keeps what bills are for and leaves out banks, receivables and deposits", () => {
-    const yes: [string, string | null][] = [["expense", "operating"], ["expense", "cogs"], ["expense", null], ["asset", "inventory"], ["asset", "fixed_asset"], ["asset", "prepayment"]];
-    const no: [string, string | null][] = [["asset", "bank"], ["asset", "receivable"], ["asset", "tax_receivable"], ["asset", null], ["liability", "payable"], ["income", "sales"]];
-    expect(yes.map(([type, subtype]) => isBillAccount({ type, subtype }))).toEqual(yes.map(() => true));
-    expect(no.map(([type, subtype]) => isBillAccount({ type, subtype }))).toEqual(no.map(() => false));
   });
 });

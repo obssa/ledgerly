@@ -92,6 +92,11 @@ An account with no kind is **General**. When you choose a kind in the **New acco
 says what that kind does, such as "Equipment, vehicles and buildings: offered in the asset register and on bills, shown
 with fixed assets".
 
+The kind also decides what a bill or expense line on the account counts as. Expense, fixed asset, prepayment and
+accrual accounts are costs, and take a tax code. Loans, other liabilities, deposits and equity accounts such as drawings
+settle something instead: no tax, and they are left out of the VAT return's purchases and the withholding base. See
+[Which accounts a line can use](guide:purchases/bills#which-accounts-a-line-can-use).
+
 ### A sub-account takes its main account's kind
 
 A sub-account is part of its main account, so it is always of the same type, kind and currency. There is nothing to

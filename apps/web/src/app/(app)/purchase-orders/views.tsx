@@ -80,7 +80,7 @@ export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string 
 }
 
 export async function NewPurchaseOrder() {
-  const options = await getBillOptions();
+  const options = await getBillOptions("cost");   // what is ordered is a cost
   return (
     <>
       <PageTitle crumbs={eyebrow("New")} title={<>New purchase order <Pill>Draft</Pill></>} />
@@ -90,7 +90,7 @@ export async function NewPurchaseOrder() {
 }
 
 export async function EditPurchaseOrder({ id }: { id: string }) {
-  const [doc, options] = await Promise.all([getPurchaseOrder(id), getBillOptions()]);
+  const [doc, options] = await Promise.all([getPurchaseOrder(id), getBillOptions("cost")]);
   if (!doc) notFound();
   if (!doc.can.edit) redirect(`/purchase-orders/${encodeURIComponent(id)}`);
   const s = statusOf(doc.status);

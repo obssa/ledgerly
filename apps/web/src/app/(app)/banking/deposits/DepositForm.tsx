@@ -13,7 +13,7 @@ import { ADD_NEW, AddAccount, AddBankAccount, withAccount } from "@/components/Q
 import { Card } from "@/components/ui";
 import type { BankAccountOption } from "@/app/(app)/quick-add-actions";
 import type { BankDepositDetail, BankDepositOptions, TransactionDraftDetail } from "@/lib/api";
-import { NEW_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
+import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import { blankDepositLine, cleanAmount, depositLinesBody, depositLinesFrom, depositTotals, MONEY_KIND, moneyKind, moneyLineNote, newDepositLine, rowOfSentLine, type DepositLineInput } from "@/lib/deposit";
 import { methodLabel } from "@/lib/docStatus";
@@ -26,7 +26,7 @@ import { saveDeposit } from "./actions";
 
 const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
 /** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
-const LINE_ACCOUNT_CHOICES = Object.keys(NEW_ACCOUNT_CHOICES) as NewAccountChoice[];
+const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "operating", "cogs", "fixed_asset", "prepayment"];
 
 /**
  * A bank deposit, as on the bank's slip: the account it goes into, the payments waiting in undeposited funds that are
