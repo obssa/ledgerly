@@ -26,7 +26,9 @@ const step = (what) => { steps.push(what); console.log(`· ${what}`); };
 
 // A fake microphone, allowed without a prompt: Report an issue records a voice message below.
 const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
-const page = await browser.newPage({ viewport: { width: 1366, height: 860 }, permissions: ["microphone"] });
+// One context, so the journey can open a second tab in the same browser (one company per browser, below).
+const context = await browser.newContext({ viewport: { width: 1366, height: 860 }, permissions: ["microphone"] });
+const page = await context.newPage();
 page.setDefaultTimeout(Number(process.env.WAIT_MS ?? 60_000));
 page.on("pageerror", (e) => problems.push(`page error on ${path()}: ${String(e).slice(0, 200)}`));
 // Every page load and in-app navigation, by address: a loop shows as the same address over and over.
@@ -251,7 +253,7 @@ try {
   step("the chosen company opens");
 
   // A second tab switches the browser to the other company: the first tab is paused.
-  const other = await page.context().newPage();
+  const other = await context.newPage();
   await other.goto(`${base}/`);
   await other.locator("details[data-menu] > summary", { hasText: first }).first().click();
   await other.getByRole("link", { name: "Switch company" }).filter({ visible: true }).first().click();
