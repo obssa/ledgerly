@@ -4,7 +4,7 @@ import { Sidebar } from "@/components/app-shell/Sidebar";
 import { Topbar } from "@/components/app-shell/Topbar";
 import PageLoading from "@/components/PageLoading";
 import { DatePrefsBoundary } from "@/components/DatePrefsBoundary";
-import { AssistButton, Assistant, CompanyBadge, MenuSettings, PrintedCompany, SwitchedCompany, UserMenu } from "@/components/app-shell/ShellParts";
+import { AssistButton, Assistant, CompanyBadge, CompanyGuardHost, MenuSettings, PrintedCompany, SwitchedCompany, UserMenu } from "@/components/app-shell/ShellParts";
 import { isDemoMode } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import { getDateFormatter, getIssueStatus, getSubscription } from "@/lib/data";
@@ -29,9 +29,9 @@ async function SessionEnd() {
  * signed in (not the shared demo). Its badge counts the person's reports fixed and waiting for them to check.
  */
 async function IssueReporter() {
-  const status = await getIssueStatus();
-  if (!status?.enabled) return null;
-  return <ReportIssue awaiting={status.awaiting} />;
+  const [status, { companyId }] = await Promise.all([getIssueStatus(), getSession()]);
+  if (!status?.enabled || !companyId) return null;
+  return <ReportIssue awaiting={status.awaiting} companyId={companyId} />;
 }
 
 /** The subscription's notice: read-only books, an overdue payment, a trial ending soon (src/lib/subscription.ts). */
@@ -112,6 +112,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           <Suspense fallback={null}>
             <SwitchedCompany />
+          </Suspense>
+          <Suspense fallback={null}>
+            <CompanyGuardHost />
           </Suspense>
           <Suspense fallback={null}>
             <PrintedCompany />

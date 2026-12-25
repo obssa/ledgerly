@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyInitials, markSwitching, takeSwitched } from "./companySwitch";
+import { companyInitials, fromThisSite, markSwitching, takeSwitched } from "./companySwitch";
 
 function store() {
   const kept = new Map<string, string>();
@@ -53,5 +53,17 @@ describe("the switch notice", () => {
     };
     expect(() => markSwitching(broken, "a")).not.toThrow();
     expect(takeSwitched(broken, "a")).toBe(false);
+  });
+});
+
+describe("fromThisSite", () => {
+  const h = (fields: Record<string, string>) => new Headers(fields);
+  it("is true only when the origin names the host the request was sent to", () => {
+    expect(fromThisSite(h({ origin: "https://app.evenbooks.net", host: "app.evenbooks.net" }))).toBe(true);
+    expect(fromThisSite(h({ origin: "https://app.evenbooks.net", host: "127.0.0.1:3000", "x-forwarded-host": "app.evenbooks.net" }))).toBe(true);
+    expect(fromThisSite(h({ origin: "https://evil.example", host: "app.evenbooks.net" }))).toBe(false);
+    expect(fromThisSite(h({ host: "app.evenbooks.net" }))).toBe(false);
+    expect(fromThisSite(h({ origin: "null", host: "app.evenbooks.net" }))).toBe(false);
+    expect(fromThisSite(h({ origin: "https://app.evenbooks.net" }))).toBe(false);
   });
 });

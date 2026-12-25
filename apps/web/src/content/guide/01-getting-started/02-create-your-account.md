@@ -60,7 +60,10 @@ If you have set up an authenticator app, a second page, **Enter your code**, ask
 for Evenbooks. Type it and click **Sign in**. Lost your phone? Type one of your recovery codes in the same box instead.
 See [Sign-in security](guide:getting-started/sign-in-security).
 
-Evenbooks opens the first company you work in. If you have no company yet, it opens the set-up form.
+When you work in one company, Evenbooks opens it. When you belong to more than one, the **Choose a company** page
+opens first: click **Open** on the company you want to work in (see
+[Switch company](guide:getting-started/find-your-way-around#switch-company)). If you have no company yet, it opens the
+set-up form.
 
 ![The Sign in to Evenbooks page](shot:getting-started-sign-in)
 

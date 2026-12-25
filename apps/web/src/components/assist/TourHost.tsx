@@ -47,7 +47,8 @@ export function TourHost({ may, day, scope, onDevice = false, questions = false 
 
   useEffect(() => {
     const onSubmit = (e: Event) => {
-      if (e.target instanceof HTMLFormElement && e.target.hasAttribute("data-signout")) stopTour();
+      // Signing out, or switching company: a tour is about the books it began in.
+      if (e.target instanceof HTMLFormElement && (e.target.hasAttribute("data-signout") || e.target.hasAttribute("data-switch-company"))) stopTour();
     };
     document.addEventListener("submit", onSubmit, true);
     return () => document.removeEventListener("submit", onSubmit, true);

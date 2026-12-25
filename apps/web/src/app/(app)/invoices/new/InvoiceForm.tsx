@@ -9,6 +9,7 @@ import { EmailNotSaved } from "@/components/EmailNotSaved";
 import Link from "@/components/Link";
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apply, AssistNotice, DraftNotice, useAssistFill, useFormDraft, useStateDraft } from "@/components/FormDrafts";
+import { known } from "@/lib/formDraft";
 import { FormSuggestions, type SuggestionUses } from "@/components/assist/FormSuggestions";
 import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
 import type { CheckedForm, SuggestingForm } from "../../assist/actions";
@@ -449,9 +450,15 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const keptState = useStateDraft("state",
     { customerId, issueDate, termId, due, currency, rate, rateTyped, mode, emailTo, billTo, shipTo, discountType, discountValue, deposit, lines },
     (v) => {
-      setCustomerId(v.customerId); setIssueDate(v.issueDate); setTermId(v.termId); setDue(v.due); setCurrency(v.currency);
-      setRate(v.rate); setRateTyped(v.rateTyped); setMode(v.mode); setEmailTo(v.emailTo); setBillTo(v.billTo); setShipTo(v.shipTo);
-      setDiscountType(v.discountType); setDiscountValue(v.discountValue); setDeposit(v.deposit); setLines(v.lines);
+      // Only what this company has: a choice of another company is dropped (lib/formDraft known).
+      const ids = (list: { id: string }[]) => list.map((x) => x.id);
+      const [contactIds, accountIds, itemIds, rateIds] = [ids(contacts), ids(accounts), ids(items), ids(options.taxRates)];
+      const kept = known(v.currency, options.currencies, options.baseCurrency);
+      const sameCurrency = kept === v.currency;
+      setCustomerId(known(v.customerId, contactIds)); setIssueDate(v.issueDate); setTermId(known(v.termId, ids(terms))); setDue(v.due); setCurrency(kept);
+      setRate(sameCurrency ? v.rate : ""); setRateTyped(sameCurrency && v.rateTyped); setMode(v.mode); setEmailTo(v.emailTo); setBillTo(v.billTo); setShipTo(v.shipTo);
+      setDiscountType(v.discountType); setDiscountValue(v.discountValue); setDeposit(v.deposit);
+      setLines(v.lines.map((l) => ({ ...l, itemId: known(l.itemId, itemIds), accountId: known(l.accountId, accountIds, l.accountId ? firstAccount : ""), taxRateId: known(l.taxRateId, rateIds) })));
     });
   const keptFields = useFormDraft(formRef, { id: "fields", only: KEPT_FIELDS });
   const keptAt = keptState.restoredAt ?? keptFields.restoredAt;

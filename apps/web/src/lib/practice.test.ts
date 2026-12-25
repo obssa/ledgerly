@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type Insight } from "./api";
-import { countsOf, healthOfError, limited, samePath } from "./practice";
+import { chooserOrder, countsOf, healthOfError, limited, matchesSearch, roleName, samePath } from "./practice";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -56,5 +56,34 @@ describe("your companies", () => {
     ["/" + "x".repeat(300), "/"],
   ])("opens %s as %s after the switch", (given, want) => {
     expect(samePath(given)).toBe(want);
+  });
+});
+
+describe("the company chooser", () => {
+  it("says an authenticator is needed when the company asks for one", () => {
+    expect(healthOfError(new ApiError(403, "Set up an authenticator app", { type: "MfaEnrolmentRequired" }))).toEqual({ state: "mfa" });
+  });
+
+  it("names each role, and one it does not know as given", () => {
+    expect(roleName("owner")).toBe("Owner");
+    expect(roleName("accountant")).toBe("Accountant");
+    expect(roleName("custom")).toBe("Custom role");
+    expect(roleName("stock_keeper")).toBe("Stock keeper");
+    expect(roleName(null)).toBeNull();
+  });
+
+  it("puts the company open in this browser first, then the others by name", () => {
+    const list = [{ id: "c", name: "zebra Trading" }, { id: "a", name: "Abyssinia Coffee" }, { id: "b", name: "east Capital" }];
+    expect(chooserOrder(list, "c").map((c) => c.id)).toEqual(["c", "a", "b"]);
+    expect(chooserOrder(list, null).map((c) => c.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("finds a company by any word of its name, currency or the person's role there", () => {
+    const company = { name: "Abyssinia Coffee Export", currency: "ETB", role: "accountant" };
+    expect(matchesSearch(company, "")).toBe(true);
+    expect(matchesSearch(company, "coffee abyss")).toBe(true);
+    expect(matchesSearch(company, "etb")).toBe(true);
+    expect(matchesSearch(company, "accountant")).toBe(true);
+    expect(matchesSearch(company, "coffee usd")).toBe(false);
   });
 });

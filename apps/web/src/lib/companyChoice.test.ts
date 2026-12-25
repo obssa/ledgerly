@@ -4,11 +4,17 @@ import { join, relative } from "node:path";
 import { chooseCompany } from "./companyChoice";
 
 describe("choosing the company to work in", () => {
-  it("takes the first company still in use", () => {
+  it("opens the only company still in use straight away", () => {
     expect(chooseCompany([{ id: "a", status: "archived" }, { id: "b", status: "active" }])).toEqual({ companyId: "b", to: "/" });
+    expect(chooseCompany([{ id: "b" }])).toEqual({ companyId: "b", to: "/" });
   });
-  it("takes an archived company when there is nothing else (it can still be read)", () => {
+  it("asks a person with several companies which to open, and opens none until they choose", () => {
+    expect(chooseCompany([{ id: "a", status: "active" }, { id: "b", status: "active" }])).toEqual({ to: "/companies" });
+    expect(chooseCompany([{ id: "a", status: "active" }, { id: "b", status: "live" }, { id: "c", status: "archived" }])).toEqual({ to: "/companies" });
+  });
+  it("takes an archived company when there is nothing else (it can still be read), and asks among several", () => {
     expect(chooseCompany([{ id: "a", status: "archived" }])).toEqual({ companyId: "a", to: "/" });
+    expect(chooseCompany([{ id: "a", status: "archived" }, { id: "b", status: "archived" }])).toEqual({ to: "/companies" });
   });
   it("sends a person with no company to company setup", () => {
     expect(chooseCompany([])).toEqual({ to: "/onboarding" });

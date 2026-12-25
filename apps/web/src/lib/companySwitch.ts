@@ -48,3 +48,18 @@ export function takeSwitched(store: Store, companyId: string, now: number = Date
     return false;
   }
 }
+
+/**
+ * Whether a request came from this site's own pages: its Origin names the host it was sent to. A switch asked from
+ * anywhere else (a link on another site posting a form here) is refused.
+ */
+export function fromThisSite(headers: Pick<Headers, "get">): boolean {
+  const origin = headers.get("origin");
+  const host = headers.get("x-forwarded-host") ?? headers.get("host");
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}

@@ -1,98 +1,57 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { createPortal, useFormStatus } from "react-dom";
-import { switchCompany } from "@/app/(auth)/actions";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { companyInitials, markSwitching, takeSwitched } from "@/lib/companySwitch";
 
-type Tone = "bar" | "side";
+/** Where a switch is sent (app/company/switch/route.ts): a plain post, so the new company opens on a fresh page. */
+const SWITCH = "/company/switch";
 
 /**
- * One company in the switcher. A click is answered at once: the row shows it is working and the page is covered
- * with "Opening …" until the new company's books are on it, so a switch never looks like nothing happened.
+ * True from the moment a switch is sent until the new page replaces this one. Cleared when the page comes back from
+ * the browser's back-forward cache, so a page returned to with Back is not left covered.
  */
-export function SwitchCompanyRow({ id, name, tone, readOnly = false }: { id: string; name: string; tone: Tone; readOnly?: boolean }) {
-  return (
-    <form
-      action={switchCompany}
-      data-switch-company=""
-      onSubmit={() => markSwitching(window.sessionStorage, id)}
-    >
-      <input type="hidden" name="company_id" value={id} />
-      <Row name={name} tone={tone} readOnly={readOnly} />
-    </form>
-  );
-}
-
-function Row({ name, tone, readOnly }: { name: string; tone: Tone; readOnly: boolean }) {
-  const { pending } = useFormStatus();
-  const bar = tone === "bar";
-  return (
-    <>
-      <button
-        type="submit"
-        disabled={pending}
-        aria-busy={pending}
-        title={`Switch to ${name}`}
-        className={`group/row flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 active:scale-[0.99] disabled:cursor-progress ${
-          bar
-            ? "hover:bg-brand-tint focus-visible:outline-brand"
-            : "hover:bg-side focus-visible:outline-mint"
-        } ${pending ? (bar ? "bg-brand-tint" : "bg-side") : ""}`}
-      >
-        <span
-          aria-hidden="true"
-          className={`grid size-7 shrink-0 place-items-center rounded-md text-[11px] font-extrabold ${
-            readOnly
-              ? bar ? "bg-canvas text-faint" : "bg-[#17382f] text-[#a9bdb7]"
-              : bar ? "bg-side text-mint" : "bg-[#1d4a40] text-mint"
-          }`}
-        >
-          {companyInitials(name)}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate font-semibold ${readOnly ? (bar ? "text-muted" : "text-[#a9bdb7]") : ""}`}>{name}</span>
-          {(pending || readOnly) && (
-            <span className={`block text-[11.5px] ${bar ? "text-muted" : "text-[#a9bdb7]"}`}>{pending ? "Opening…" : "Read-only"}</span>
-          )}
-        </span>
-        {pending
-          ? <Spinner className={bar ? "border-brand/25 border-t-brand" : "border-white/25 border-t-mint"} />
-          : (
-            <span
-              aria-hidden="true"
-              className={`shrink-0 text-[13px] opacity-0 transition-opacity duration-100 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 ${bar ? "text-brand" : "text-mint"}`}
-            >
-              →
-            </span>
-          )}
-      </button>
-      {pending && <Opening name={name} />}
-    </>
-  );
+function useSwitching(id: string): [boolean, (event: FormEvent<HTMLFormElement>) => void] {
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => { if (event.persisted) setPending(false); };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
+  return [pending, (event) => {
+    if (pending) {
+      event.preventDefault();
+      return;
+    }
+    markSwitching(window.sessionStorage, id);
+    setPending(true);
+  }];
 }
 
 /**
  * Your companies: opens another company at a page of its own (one of its notices, or its overview). The same switch
  * as the switcher's, so the page is covered with "Opening …" and the new company is said once it is on the page.
  */
-export function OpenInCompany({ id, name, next = "/", className, title, children }: {
-  id: string; name: string; next?: string; className: string; title?: string; children: ReactNode;
+export function OpenInCompany({ id, name, next = "/", className, title, open = false, children }: {
+  id: string; name: string; next?: string; className: string; title?: string;
+  /** The company chooser's main button for the company (its arrow keys move between these). */
+  open?: boolean;
+  children: ReactNode;
 }) {
+  const [pending, onSubmit] = useSwitching(id);
   return (
-    <form action={switchCompany} data-switch-company="" className="inline" onSubmit={() => markSwitching(window.sessionStorage, id)}>
+    <form action={SWITCH} method="post" data-switch-company="" className="inline" onSubmit={onSubmit}>
       <input type="hidden" name="company_id" value={id} />
       <input type="hidden" name="next" value={next} />
-      <OpenButton name={name} className={className} title={title}>{children}</OpenButton>
+      <OpenButton name={name} className={className} title={title} pending={pending} open={open}>{children}</OpenButton>
     </form>
   );
 }
 
-function OpenButton({ name, className, title, children }: { name: string; className: string; title?: string; children: ReactNode }) {
-  const { pending } = useFormStatus();
+function OpenButton({ name, className, title, pending, open, children }: { name: string; className: string; title?: string; pending: boolean; open: boolean; children: ReactNode }) {
   return (
     <>
-      <button type="submit" disabled={pending} aria-busy={pending} title={title} className={`${className} cursor-pointer disabled:cursor-progress`}>{children}</button>
+      <button type="submit" disabled={pending} aria-busy={pending} title={title} data-open={open ? "" : undefined} className={`${className} cursor-pointer disabled:cursor-progress`}>{children}</button>
       {pending && <Opening name={name} />}
     </>
   );

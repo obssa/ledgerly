@@ -59,11 +59,15 @@ export function offerAssist(offered: boolean): void {
   if (state.offered !== offered) set(offered ? { ...state, offered } : { ...CLOSED, may: state.may, day: state.day, scope: state.scope, onDevice: state.onDevice, questions: state.questions });
 }
 
-/** The company's day and the draft scope, as the server gave them with the page. */
+/**
+ * The company's day and the draft scope, as the server gave them with the page. Another company's: the panel starts
+ * again on this page, so no answer or figure of the company before is left showing.
+ */
 export function placeAssist(day: Day, scope: string | null): void {
   const d = state.day;
   if (d && d.today === day.today && d.calendar === day.calendar && d.dateFormat === day.dateFormat && state.scope === scope) return;
-  set({ ...state, day, scope });
+  const other = state.scope !== null && state.scope !== scope;
+  set({ ...state, day, scope, ...(other ? { trail: [{ kind: "page" as const }] } : {}) });
 }
 
 /** Whether the deployment lets the panel offer the AI built into the browser, as the server gave it with the page. */
