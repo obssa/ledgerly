@@ -17,14 +17,22 @@ use Illuminate\Validation\Rule;
 
 final class CompanyController extends Controller
 {
-    /** Companies the user can switch to (company switcher). Row-level security limits this to active memberships. */
+    /**
+     * Companies the user can switch to (the company chooser). Row-level security limits this to active memberships.
+     * Each says the person's own role in it, so the chooser can show it.
+     */
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user()->getKey();
         $companies = Company::query()
             ->whereIn('id', fn ($q) => $q->select('company_id')->from('memberships')
-                ->where('user_id', $request->user()->getKey())->where('status', 'active'))
+                ->where('user_id', $user)->where('status', 'active'))
+            ->select(['id', 'organisation_id', 'legal_name', 'trading_name', 'country_code', 'base_currency', 'status'])
+            ->addSelect(['role' => DB::table('memberships')->select('role')
+                ->whereColumn('memberships.company_id', 'companies.id')->where('memberships.user_id', $user)
+                ->where('memberships.status', 'active')->limit(1)])
             ->orderBy('legal_name')
-            ->get(['id', 'organisation_id', 'legal_name', 'trading_name', 'country_code', 'base_currency', 'status']);
+            ->get();
 
         return response()->json(['data' => $companies]);
     }

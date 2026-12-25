@@ -4,7 +4,7 @@ import { Sidebar } from "@/components/app-shell/Sidebar";
 import { Topbar } from "@/components/app-shell/Topbar";
 import PageLoading from "@/components/PageLoading";
 import { DatePrefsBoundary } from "@/components/DatePrefsBoundary";
-import { AssistButton, Assistant, CompanyBadge, MenuSettings, PrintedCompany, SwitchedCompany, UserMenu } from "@/components/app-shell/ShellParts";
+import { AssistButton, Assistant, CompanyBadge, CompanyGuardHost, MenuSettings, PrintedCompany, SwitchedCompany, UserMenu } from "@/components/app-shell/ShellParts";
 import { isDemoMode } from "@/lib/api";
 import { getSession } from "@/lib/session";
 import { getDateFormatter, getIssueStatus, getSubscription } from "@/lib/data";
@@ -112,6 +112,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           <Suspense fallback={null}>
             <SwitchedCompany />
+          </Suspense>
+          <Suspense fallback={null}>
+            <CompanyGuardHost />
           </Suspense>
           <Suspense fallback={null}>
             <PrintedCompany />

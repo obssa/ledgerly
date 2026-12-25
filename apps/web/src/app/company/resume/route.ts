@@ -4,8 +4,9 @@ import { getSession, selectCompany } from "@/lib/session";
 
 /**
  * A signed-in person whose company is missing (its cookie expired or was cleared, or they were removed from it)
- * comes here from any page: the company is chosen again from their own list and they go on to the overview. Only a
- * person with no company at all goes to company setup. A page can't set a cookie while it renders; a route can.
+ * comes here from any page: with one company it opens again at the overview; with several they choose on the company
+ * chooser (lib/companyChoice). Only a person with no company at all goes to company setup. A page can't set a cookie
+ * while it renders; a route can.
  *
  * Redirects are relative (Location: /): behind the host's proxy, request.url carries the server's internal address.
  */

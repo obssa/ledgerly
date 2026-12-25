@@ -1,15 +1,25 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { CHANGED, COMPANY_HEADER, leftBehind, NOW_HEADER } from "@/lib/companyGuard";
 
 /**
  * Sends anyone without a session to the sign-in page before a page renders. The cookie is only checked for
  * presence here; the API decides whether the token is valid, and a page that gets a 401 back goes to
  * sign-in too (src/lib/data.ts). In demo mode (no LEDGERLY_API_URL) every page is open.
+ *
+ * One company in a browser (src/lib/companyGuard.ts): a request from a tab still showing another company than the
+ * browser's is refused here, before any page renders or any form is saved, and every answer says the browser's company.
  */
 export function proxy(request: NextRequest) {
   if (process.env.LEDGERLY_API_URL && !request.cookies.has("ledgerly_token")) {
     return NextResponse.redirect(new URL("/sign-in", publicOrigin(request)));
   }
-  return NextResponse.next({ request: { headers: withPath(request) } });
+  const now = request.cookies.get("ledgerly_company")?.value;
+  if (leftBehind(request.headers.get(COMPANY_HEADER), now)) {
+    return NextResponse.json({ type: CHANGED }, { status: 409, headers: { "Cache-Control": "no-store", [NOW_HEADER]: now ?? "" } });
+  }
+  const response = NextResponse.next({ request: { headers: withPath(request) } });
+  if (now) response.headers.set(NOW_HEADER, now);
+  return response;
 }
 
 /**

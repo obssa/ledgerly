@@ -114,39 +114,66 @@ narrow for what it holds, point at it to read it in full.
 
 The company you are working in is named at the top left of the bar, with its currency under the name.
 
-1. Click the company's name.
-2. The company you are in is under **Working in**, ticked. Under **Switch to**, click another company.
+1. Click the company's name, then **Switch company**. The same button is in your own menu at the top right, and the
+   search finds it.
+2. The **Choose a company** page lists every company you belong to. Click **Open** on the one you want, or anywhere
+   on its card.
 
 The page shows **Opening** and the company's name while its books load. Then its overview opens and a short note at
 the top says **Now working in** with the name; you stay signed in. The company opens on a fresh page, so nothing of
 the company before stays on screen: a form you left half filled there is not carried over, and what you typed in it is
-kept for when you go back to that company. A company that has been archived is listed under **Archived**,
-marked **read-only**: you can still open, read and export its books. To add a company, click **+ Add a company** (see
-[Set up your company](guide:getting-started/set-up-your-company#add-another-company)). In the shared demo the menu says
-instead that adding a company needs your own account.
+kept for when you go back to that company. To stay where you were, click **Back to** and the company's name at the top
+of the page.
+
+With only one company the menu has no **Switch company**: it says this is your only company. To add one, click
+**+ Add a company** (see [Set up your company](guide:getting-started/set-up-your-company#add-another-company)). In the
+shared demo the menu says instead that adding a company needs your own account.
+
+A link to a record of another company (in an email, or from a colleague) opens a page that says it isn't in this
+company. When you belong to more than one, it offers **Switch company**, so you can open the right one.
 
 ## See all your companies
 
-For an accountant or bookkeeper who looks after several businesses, or an owner with more than one company: every
-company you belong to is on one page, with what needs attention in each.
+The **Choose a company** page is also the place to see how all your companies are doing: for an accountant or
+bookkeeper who looks after several businesses, or an owner with more than one company. It opens after you sign in, and
+from **Switch company** at any time.
 
-1. Click the company's name at the top left of the bar.
-2. Click **All your companies**. The search finds it too, as "Your companies".
+- The company open in this browser comes first, marked **Working here now**, with **Continue**. Before one is open,
+  the one this browser opened last is marked **Last opened here**.
+- Each card shows the company's country and currency and **Your role** there.
+- Under it, once its books have been read, either **Nothing needs attention** or how many notices are **urgent** and
+  how many are **to look at**. Click **See what needs attention** for the first three: a bank account not reconciled
+  for weeks, a tax return due, unusual entries waiting for review, customers to chase, cash running short. Point at a
+  notice to read why it is shown; click it to open that company at the page where it is dealt with.
+- With more than six companies, a search box finds one by name, currency or your role. Press the arrow keys to move
+  between companies and **Enter** to open one.
+- Archived companies are in the closed **Archived** group at the end, read-only: you can still open, read and export
+  their books.
+- **Add a company** is the last card.
 
-Each company shows its currency and, once its books have been read, either **Nothing needs attention** or how many
-notices are **urgent** and how many are **to look at**, with the first three named: a bank account not reconciled for
-weeks, a tax return due, unusual entries waiting for review, customers to chase, cash running short. Point at a notice
-to read why it is shown; click it to switch to that company and open the page where it is dealt with. **Open** switches
-to the company at its overview.
-
-What each company shows follows your role in it: where your role does not include reports, the row says so, and a
-company that has switched the assistant off shows no notices. Archived companies are listed apart, read-only. Nothing
+What each company shows follows your role in it: where your role does not include reports, the card says so; a
+company that has switched the assistant off shows no notices; one that asks for an authenticator app says so. Nothing
 is changed on this page.
+
+## One company at a time in a browser
+
+A browser works in one company at a time: all its tabs, and the installed app on the same computer, share it. When you
+switch company in one tab, any other tab still showing the company before is paused, so nothing typed there can be
+saved into the wrong books. The paused tab says which company the browser is in now, and offers two buttons:
+
+- **Continue in** the company the browser is in now: the tab opens that company's overview.
+- **Switch the browser back to** the company the tab was showing: every tab is then in that company, and any other
+  tab still showing the other one is paused in its turn.
+
+What you typed in a paused tab is kept with its company's unfinished forms, so it is there again when you go back to
+that company. To work in two companies side by side, open the second one in another browser, or in a private window
+of the same browser.
 
 ## Your own menu
 
 Click your name or initials at the top right for:
 
+- **Switch company**, when you belong to more than one: the **Choose a company** page.
 - **Sign-in security**: your password, authenticator app and signed-in devices.
 - **Company settings**: the company's profile and settings.
 - **User guide**: this guide, in a new tab.
