@@ -16,6 +16,9 @@
 //      Opening balance equity moved to Retained earnings: the page is read-only, a journal dated on the conversion
 //      date is refused with the reason, and the bill is still paid. A lock is for good: run before C, whose closed
 //      books would refuse the bill and its payment, and after A, B and D, which it would not change.
+//   F. Closing a form. A form opened from a list, and one opened from a customer: Close at the top right of the header
+//      bar goes back to the page it was opened from, and the side menu is there at once, every time (27 Dec 2026: the
+//      router keeps the pages just left in the document, hidden, and the closed form kept the menu away).
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -924,6 +927,53 @@ try {
     await open(`/close?period_end=${today}`);
     check(/The books are closed through/.test(await mainText()), "after the confirmed edit the books are no longer closed");
     return `invoice ${number}, ${money(before)} to ${money(after)}, books closed through ${today}`;
+  });
+
+  // ----- F. Closing a form -----
+
+  await step("F1", "a form closed from the top right goes back to where it was opened from, with the side menu at once", async () => {
+    const rail = page.locator("[data-rail]").first();
+    const close = $("[data-entry-close]");
+    /** Opens the form from the link on this page, sees it fill the window, and leaves it by `leave`, back to `back`. */
+    const roundTrip = async (link, form, leave, back, label, n = 0) => {
+      await link.click();
+      await page.waitForURL(at(form), { timeout: WAIT });
+      await landed();
+      check(!(await rail.isVisible()), `${label}: the side menu still shows on the form`);
+      check(await close.count() === 1 && /Close/.test(await textOf(close.first())), `${label}: no Close at the top right of the form`);
+      const box = await close.first().boundingBox();
+      check(box && box.y < 120 && box.x + box.width > 1366 - 200, `${label}: Close is not at the top right (${JSON.stringify(box)})`);
+      await leave();
+      await page.waitForURL(back, { timeout: WAIT });
+      await rail.waitFor({ state: "visible", timeout: 3_000 }).catch(() => {});
+      check(await rail.isVisible(), `${label}: back on ${pathOf()}, the side menu is not there`);
+      check(!(await close.count()), `${label}: Close still shows on ${pathOf()}`);
+      // The menu comes back under a pointer that has not moved (Cancel is at the foot on the left): it opens no card by itself.
+      await page.waitForTimeout(500);
+      check(!(await page.locator("#rail-pages").isVisible()), `${label}: a card of the side menu opened by itself under the pointer on ${pathOf()}`);
+      // The form just left is still in the document, hidden by the router (the cause of the bug): noted, not checked.
+      if (n === 1) note(`after closing the form, ${await page.locator('[style*="display: none"] [data-entry-bar]').count()} hidden form(s) kept in the document`);
+      await landed();
+    };
+
+    await open("/bills?status=open");
+    check(await rail.isVisible(), "the bills list shows no side menu");
+    const fromList = (u) => u.pathname === "/bills" && u.searchParams.get("status") === "open";
+    // Three times in a row: the side menu came back only after two more pages had pushed a closed form out.
+    for (const n of [1, 2, 3]) {
+      await roundTrip($('main a[href="/bills/new"]').first(), "/bills/new", () => close.first().click(), fromList, `from the list, round ${n}`, n);
+    }
+    await roundTrip($('main a[href="/bills/new"]').first(), "/bills/new",
+      () => $("[data-entry-bar]").getByRole("link", { name: "Cancel", exact: true }).click(), fromList, "Cancel at the foot");
+
+    await open("/customers");
+    await page.getByRole("link", { name: CUSTOMER }).first().click();
+    await page.waitForURL(at(`/customers/${UUID}`), { timeout: WAIT });
+    await landed();
+    const customer = pathOf();
+    await roundTrip($('main a[href^="/invoices/new?customer="]').first(), "/invoices/new", () => close.first().click(),
+      (u) => u.pathname === customer, "from a customer");
+    return `a bill from the list four times, an invoice from ${customer}`;
   });
 
 } catch (error) {

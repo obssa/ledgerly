@@ -6,6 +6,7 @@ import { draftKey, forgetAll, forgetOld, keepable, keptAgo, readDraft, sameField
 import { clearHandoff, fieldsFor, take, type Fill } from "@/lib/assist/handoff";
 import type { FormId } from "@/lib/assist/intents";
 import { PREPARED_FIELD } from "@/lib/assist/prepared";
+import { shownAll } from "@/lib/shownPage";
 
 /**
  * Unfinished forms, kept in this browser until they are saved (lib/formDraft.ts says what is kept and for how long).
@@ -147,7 +148,9 @@ export function useFormDraft(form: RefObject<HTMLFormElement | null>, { id, enab
   useEffect(() => {
     const el = form.current;
     if (!enabled || !scope || !el || !draftStorage()) return;
-    const k = draftKey(scope, path, id ?? (el.id || el.getAttribute("name") || String(Array.from(document.querySelectorAll("form[data-action-form]")).indexOf(el))));
+    // A form with no name is told apart by its place among the page's forms: the forms of the pages the router keeps
+    // hidden do not count, so the place, and the draft, are the same however the page was reached.
+    const k = draftKey(scope, path, id ?? (el.id || el.getAttribute("name") || String(shownAll("form[data-action-form]").indexOf(el))));
     base.current = collect(el, only);
     if (base.current.length === 0) return;
     key.current = k;
