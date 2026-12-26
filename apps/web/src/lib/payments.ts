@@ -1,5 +1,5 @@
 import { parse, parseRate, toString } from "./decimal";
-import { formatAmount } from "./format";
+import { formatAmount, formatMoney } from "./format";
 
 /**
  * The payment forms (received and made): header fields, one allocation field per open invoice or bill named
@@ -72,6 +72,84 @@ export function paymentAccounts<T extends { currency: string | null }>(accounts:
 export function paymentCurrencies(own: string | null | undefined, documents: readonly { currency: string }[], base: string, enabled: readonly string[]): string[] {
   const list = [own && (own === base || enabled.includes(own)) ? own : null, ...documents.map((d) => d.currency), base].filter((c): c is string => Boolean(c));
   return [...new Set(list)];
+}
+
+/** One open invoice, bill or amount owed by journal, as the forms count what is open in each currency. */
+export interface OpenAmount {
+  currency: string;
+  /** What is still owed, a decimal string. */
+  open: string;
+  /** Its due date, or its date when it has none. */
+  due: string | null;
+  journal?: boolean;
+}
+
+/** A contact's open invoices or bills (what they still owe) and amounts owed by journal, as open amounts. */
+export function openAmounts(
+  documents: readonly { currency: string; amount_due: string; due_date: string | null; issue_date?: string | null }[],
+  journals: readonly { currency: string; open: string; due_date: string | null; date: string }[] = [],
+): OpenAmount[] {
+  return [
+    ...documents.map((d) => ({ currency: d.currency, open: d.amount_due, due: d.due_date ?? d.issue_date ?? null })),
+    ...journals.map((j) => ({ currency: j.currency, open: j.open, due: j.due_date ?? j.date, journal: true })),
+  ];
+}
+
+/** What is open in one other currency: how many invoices or bills, how many amounts owed by journal, and the total. */
+export interface OtherCurrency {
+  currency: string;
+  count: number;
+  documents: number;
+  journals: number;
+  total: string;
+}
+
+/**
+ * What is open in the currencies other than `current`: per currency, how many and their total (exact decimals), in
+ * the order of the form's currency choices; one not among them comes after, by code. Nothing owed is left out.
+ */
+export function otherCurrencies(items: readonly OpenAmount[], current: string, order: readonly string[] = []): OtherCurrency[] {
+  const by = new Map<string, { documents: number; journals: number; total: bigint }>();
+  for (const item of items) {
+    const open = safe(item.open);
+    if (item.currency === current || open <= 0n) continue;
+    const sum = by.get(item.currency) ?? { documents: 0, journals: 0, total: 0n };
+    if (item.journal) sum.journals += 1;
+    else sum.documents += 1;
+    sum.total += open;
+    by.set(item.currency, sum);
+  }
+  const rank = (c: string) => (order.includes(c) ? order.indexOf(c) : order.length);
+  return [...by.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
+    .map(([currency, s]) => ({ currency, count: s.documents + s.journals, documents: s.documents, journals: s.journals, total: toString(s.total) }));
+}
+
+/**
+ * The currency a payment form opens on: the one in the address (?currency=) when it is a choice; else the contact's
+ * own when something is open in it; else that of the open item due first (no due date counts as the oldest); else the
+ * first choice. A draft's currency comes before all of these (the form's own).
+ */
+export function openingCurrency(choices: readonly string[], items: readonly OpenAmount[], own?: string | null, asked?: string | null): string | undefined {
+  const wanted = asked?.trim().toUpperCase();
+  if (wanted && choices.includes(wanted)) return wanted;
+  const open = items.filter((i) => choices.includes(i.currency) && safe(i.open) > 0n);
+  if (own && open.some((i) => i.currency === own)) return own;
+  const oldest = open.reduce<OpenAmount | undefined>((first, i) => (first === undefined || (i.due ?? "") < (first.due ?? "") ? i : first), undefined);
+  return oldest?.currency ?? choices[0];
+}
+
+/** "2 invoices, USD 1,200.00"; "1 bill and 1 amount owed by journal, USD 300.00"; "2 amounts owed by journal, USD 50.00". */
+export function otherCurrencyText(o: OtherCurrency, noun: "invoice" | "bill"): string {
+  const documents = o.documents > 0 ? `${o.documents} ${noun}${o.documents === 1 ? "" : "s"}` : "";
+  const journals = o.journals > 0 ? `${o.journals} ${o.journals === 1 ? "amount" : "amounts"} owed by journal` : "";
+  return `${[documents, journals].filter(Boolean).join(" and ")}, ${formatMoney(o.total, o.currency)}`;
+}
+
+/** "2 are open in ETB"; "1 is open in ETB and 3 in EUR": what is open in other currencies, where a credit cannot go. */
+export function openElsewhere(others: readonly OtherCurrency[]): string {
+  const parts = others.map((o, i) => (i === 0 ? `${o.count} ${o.count === 1 ? "is" : "are"} open in ${o.currency}` : `${o.count} in ${o.currency}`));
+  return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 /** The rate the bank gave: what the account moved, in the company's currency, for each unit of the payment's (6 decimals). */

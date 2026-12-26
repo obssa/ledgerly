@@ -19,7 +19,7 @@ import { activityTab, railTabs } from "@/components/document/tabs";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { paymentFixes, paymentRows } from "../paymentPage";
 import { allocatePayment, bounceCheque, reversePayment } from "../actions";
-import { AllocateLeft } from "./AllocateLeft";
+import { AllocateLeft, NothingOpen } from "./AllocateLeft";
 
 export const metadata = { title: "Payment" };
 
@@ -38,8 +38,8 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
   const canAllocate = posted && payment.can.allocate && left;
   const canRefund = posted && payment.can.refund && left && Boolean(payment.contact);
   // At once, not one after another (speed, 21 Dec 2026). A refund saved as a draft (E2) opens again as it was saved.
-  const [invoices, moneyAccounts, refundDraft] = await Promise.all([
-    canAllocate && payment.contact ? getOpenInvoices(payment.contact.id, payment.currency) : [],
+  const [{ open: invoices, elsewhere }, moneyAccounts, refundDraft] = await Promise.all([
+    canAllocate && payment.contact ? getOpenInvoices(payment.contact.id, payment.currency) : { open: [], elsewhere: [] },
     canRefund ? getMoneyAccounts(payment.currency) : [],
     canRefund ? getRefundDraft(draft, "customer", { payment_id: payment.id }) : null,
   ]);
@@ -112,6 +112,8 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
               </ul>
             )}
           </>}
+          {/* Nothing open in its currency, so no Apply button: what is open in another, where the credit cannot go. */}
+          {canAllocate && invoices.length === 0 && elsewhere.length > 0 && <div className="mt-3"><NothingOpen currency={payment.currency} elsewhere={elsewhere} /></div>}
         </Card>
       </DocumentColumns>
 
@@ -127,7 +129,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
       )}
       {canAllocate && (
         <ActionDialog name="allocate" title="Apply to an invoice" intro={<>Not applied yet: <span className="num">{formatAmount(payment.unallocated)}</span></>}>
-          <AllocateLeft id={payment.id} left={payment.unallocated} documents={invoices} />
+          <AllocateLeft id={payment.id} left={payment.unallocated} documents={invoices} currency={payment.currency} elsewhere={elsewhere} />
         </ActionDialog>
       )}
       {canRefund && payment.contact && (

@@ -65,7 +65,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
     batchable ? getCustomerChoices() : [],
     !creditNote && live && booked ? getLateInterest(invoice.id) : null,
     creditNote ? null : getCompanyToday(),
-    canApply ? getOpenInvoices(invoice.contact.id, invoice.currency) : [],
+    canApply ? getOpenInvoices(invoice.contact.id, invoice.currency) : { open: [], elsewhere: [] },
     canRefund ? getMoneyAccounts(invoice.currency) : [],
     // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
     canRefund ? getRefundDraft(draft, "customer", { credit_id: invoice.id }) : null,
@@ -353,7 +353,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
       {applies && (
         <ActionDialog name="apply" title="Apply credit" intro={<>Credit left: <span className="num">{formatAmount(invoice.amount_due)}</span></>}>
-          <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices} available={canApply} />
+          <ApplyCredit creditNoteId={invoice.id} left={invoice.amount_due} invoices={openInvoices.open} available={canApply} currency={invoice.currency} elsewhere={openInvoices.elsewhere} />
         </ActionDialog>
       )}
       {canRefund && (
