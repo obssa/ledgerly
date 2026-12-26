@@ -53,7 +53,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const [books, today, openBills, moneyAccounts, refundDraft, landed] = await Promise.all([
     getDocumentBooks(bill),
     credit ? null : getCompanyToday(),
-    canApply ? getOpenBills(bill.contact.id, bill.currency) : [],
+    canApply ? getOpenBills(bill.contact.id, bill.currency) : { open: [], elsewhere: [] },
     canRefund ? getMoneyAccounts(bill.currency) : [],
     // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
     canRefund ? getRefundDraft(draft, "supplier", { credit_id: bill.id }) : null,
@@ -284,7 +284,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
       )}
       {applies && (
         <ActionDialog name="apply" title="Apply credit" intro={<>Credit left: <span className="num">{formatAmount(bill.amount_due)}</span></>}>
-          <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills} bills available={canApply} />
+          <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills.open} bills available={canApply} currency={bill.currency} elsewhere={openBills.elsewhere} />
         </ActionDialog>
       )}
       {canRefund && (
