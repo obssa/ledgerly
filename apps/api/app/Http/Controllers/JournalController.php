@@ -9,6 +9,7 @@ use App\Domain\Ledger\Acknowledged;
 use App\Domain\Ledger\EditGuard;
 use App\Domain\Ledger\EditPostedJournal;
 use App\Domain\Ledger\EntryNumbers;
+use App\Domain\Ledger\OpeningLock;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\JournalSources;
@@ -471,6 +472,9 @@ final class JournalController extends Controller
             'reason' => ['required', 'string', 'min:3', 'max:500'],
         ], ['date.after_or_equal' => 'A reversal is dated on or after the entry (' . substr((string) $entry->entry_date, 0, 10) . ').']);
         $acknowledge = $this->acknowledged($request);
+        // 168: an entry on or before the conversion date of locked opening balances is never reversed, whatever made it.
+        OpeningLock::assertAfter($this->current->id(), substr((string) $entry->entry_date, 0, 10),
+            'Journal ' . EntryNumbers::labelOf($this->current->id(), $entry->getKey(), $entry->number));
         if ($entry->source_type !== 'manual') {
             throw ValidationException::withMessages(['date' => ["This entry was made by a {$this->sourceLabel($entry->source_type)}: correct it there (void, reverse or credit it), so the document and the books agree."]]);
         }
@@ -539,6 +543,9 @@ final class JournalController extends Controller
         $membership = $this->current->membership();
         $blocked = $editor->blockedReason($entry);
         $base = $this->current->get()->base_currency;
+        // 168: dated on or before the conversion date of locked opening balances: neither edited nor reversed.
+        $lockedUntil = OpeningLock::until($companyId);
+        $beforeLock = $lockedUntil !== null && substr((string) $entry->entry_date, 0, 10) <= $lockedUntil;
         // The journal numbers people see, for this entry and the ones it links to (the entry's own number is internal).
         $numbers = EntryNumbers::for($companyId, [$entry->getKey(), $reversedBy?->id, $reverses?->id, $replacedBy?->id, $standing['id'] ?? null]);
         $shown = fn (?object $e) => $e === null ? null : ($numbers[$e->id]['display_number'] ?? null);
@@ -568,11 +575,13 @@ final class JournalController extends Controller
             'versions' => $versions,
             'standing' => $standing === null ? null : ['id' => $standing['id'], 'number' => $standing['number'], 'display_number' => $numbers[$standing['id']]['display_number'] ?? null],
             'edit_blocked' => $entry->source_type === 'manual' && $entry->status === 'posted' ? $blocked : null,
+            // 168: the conversion date when the opening balances are locked and this entry is dated on or before it.
+            'opening_locked' => $beforeLock ? $lockedUntil : null,
             // 150: what an edit or a reversal of a manual journal asks the person to confirm first (reconciled, matched to a
             // bank statement line; closed books for an edit). Not refusals: can.edit and can.reverse are not changed by them.
             'edit_warnings' => $entry->source_type === 'manual' && $entry->status === 'posted' ? $this->editWarnings((string) $entry->getKey()) : [],
             'can' => [
-                'reverse' => $entry->source_type === 'manual' && $entry->status === 'posted' && (bool) $membership?->can('journals.create'),
+                'reverse' => $entry->source_type === 'manual' && $entry->status === 'posted' && ! $beforeLock && (bool) $membership?->can('journals.create'),
                 'edit' => $blocked === null && (bool) $membership?->can('journals.create'),
                 // 141: its open items are applied and un-applied by whoever records that side's payments.
                 'apply' => ['receivable' => (bool) $membership?->can('payments.receive'), 'payable' => (bool) $membership?->can('payments.pay')],

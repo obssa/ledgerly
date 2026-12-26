@@ -67,6 +67,7 @@ final class JournalSources
         'manual' => ['manual journal', 'Journals and period end'],
         'reversal' => ['reversal', 'Journals and period end'],
         'opening' => ['opening balances', 'Journals and period end'],
+        'opening_equity' => ['opening balance equity moved', 'Journals and period end'],   // 168: as the opening balances are locked
         'adjustment' => ['audit adjustment', 'Journals and period end'],
         'closing' => ['year-end close', 'Journals and period end'],
     ];

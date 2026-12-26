@@ -41,6 +41,8 @@ final class BillController extends Controller
         $blocked = $bill->isPosted() ? app(EditPostedInvoice::class)->blockedReason($bill) : null;
         // 124: why a posted supplier credit cannot be voided now (a refund taken from it); null when it can.
         $voidBlocked = $bill->type === 'vendor_credit' ? app(VoidSupplierCredit::class)->blockedReason($bill) : null;
+        // 168: brought in from the old books, and the opening balances are locked: it is never voided.
+        $openingLocked = $bill->opening && \App\Domain\Ledger\OpeningLock::until((string) $bill->company_id) !== null;
 
         return response()->json([
             ...$bill->toArray(),
@@ -51,6 +53,7 @@ final class BillController extends Controller
             // Why it cannot be corrected in place (a payment, goods received…); null when it can.
             'correct_blocked' => $blocked,
             'void_blocked' => $voidBlocked,
+            'opening_locked' => $openingLocked,
             // 150: what an edit or a void asks the person to confirm first (reconciled, matched, closed books). Not refusals.
             'edit_warnings' => $bill->isPosted() ? $this->editWarnings($bill->journal_entry_id) : [],
             'warnings' => $bill->type === 'bill' ? $this->duplicates->warnings($bill) : [],
@@ -65,7 +68,7 @@ final class BillController extends Controller
                 // The supplier's number (Bill no.) changed after posting, kept in its history (117).
                 'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($bill),
                 'approve' => (bool) $membership?->can('bills.approve'),
-                'void' => (bool) $membership?->can('transactions.edit') && $voidBlocked === null,
+                'void' => ! $openingLocked && (bool) $membership?->can('transactions.edit') && $voidBlocked === null,
                 'credit' => (bool) $membership?->can('bills.create'),
                 'apply' => (bool) $membership?->can('payments.pay'),
                 'refund' => (bool) $membership?->can('payments.receive'),   // a supplier paying credit back

@@ -28,6 +28,7 @@ class Company extends Model
             'vat_registered_on' => 'date',
             'books_closed_until' => 'date',
             'conversion_date' => 'date',
+            'opening_locked_at' => 'datetime',   // 168: set once, never changed (not fillable)
             'settings' => 'array',
         ];
     }
