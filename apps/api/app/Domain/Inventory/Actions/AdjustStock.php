@@ -38,6 +38,10 @@ final class AdjustStock
     public function handle(Company $company, array $data, bool $opening, string $userId): array
     {
         $in = ! str_starts_with(trim((string) $data['quantity']), '-');
+        // 168: opening stock is set against Opening balance equity, which is closed once the opening balances are locked.
+        if ($opening) {
+            \App\Domain\Ledger\OpeningLock::assertOpen($company->getKey(), 'Stock comes in with a bill or a stock count now.');
+        }
 
         return DB::transaction(function () use ($company, $data, $opening, $in, $userId) {
             // Loaded through the company-scoped models (CLAUDE.md rule 4).

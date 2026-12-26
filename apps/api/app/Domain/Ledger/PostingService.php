@@ -110,6 +110,8 @@ final class PostingService
         if ($closedUntil !== null && $date <= $closedUntil) {
             throw PeriodLocked::until($closedUntil, $date);
         }
+        // Nothing on or before the conversion date once the opening balances are locked (168).
+        OpeningLock::assertAfter($draft->companyId, $date);
 
         $this->assertAccountsUsable($draft);
         $this->assertForeignAmounts($draft);
@@ -204,6 +206,8 @@ final class PostingService
                     ? "Journal {$label} was edited since: open it again and reverse it as it stands now."
                     : "Journal {$label} is already reversed.");
             }
+            // An entry on or before the conversion date stands for good once the opening balances are locked (168).
+            OpeningLock::assertAfter((string) $entry->company_id, substr((string) $entry->entry_date, 0, 10), "Journal {$label}");
             $afterwards = $laterEvent && $date->format('Y-m-d') > substr((string) $entry->entry_date, 0, 10);
             if (! $afterwards) {
                 $this->assertNotOnStatement($entry, $label, $ack);
@@ -267,6 +271,7 @@ final class PostingService
             if ($entry->status !== 'posted') {
                 throw new LedgerException("Journal {$label} was reversed or edited meanwhile: open it again.");
             }
+            OpeningLock::assertAfter((string) $entry->company_id, substr((string) $entry->entry_date, 0, 10), "Journal {$label}");
             if ($entry->source_type === 'reversal' || $entry->source_type !== $draft->sourceType) {
                 throw new LedgerException("Journal {$label} is edited as what it is: a reversal is not edited, and an entry keeps its kind.");
             }

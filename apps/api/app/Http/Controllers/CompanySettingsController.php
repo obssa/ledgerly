@@ -285,6 +285,10 @@ final class CompanySettingsController extends Controller
         }
 
         $foundationChanged = array_intersect(array_keys($changes), self::FOUNDATION);
+        // 168: the conversion date is locked with the opening balances, even in books with nothing posted.
+        if (array_key_exists('conversion_date', $changes) && $company->opening_locked_at !== null) {
+            throw ValidationException::withMessages(['conversion_date' => ['Locked with the opening balances: it never changes now.']]);
+        }
         if ($foundationChanged !== []) {
             // Waits for a posting in flight, then keeps new ones out until this commits (011_company_settings.sql).
             DB::select('select pg_advisory_xact_lock(ledger_period_lock_key(?::uuid))', [$company->getKey()]);
@@ -380,7 +384,9 @@ final class CompanySettingsController extends Controller
             'books_started' => $booksStarted,
             'has_logo' => DB::table('company_logos')->where('company_id', $company->getKey())->exists(),   // 100
             'test_company' => $testCompany,   // 104: real books its owners may empty and fill with the sample
-            'locked_fields' => $booksStarted ? self::FOUNDATION : [],
+            'locked_fields' => $booksStarted ? self::FOUNDATION : ($company->opening_locked_at !== null ? ['conversion_date'] : []),
+            // 168: when the opening balances were finished and locked; null while they are open.
+            'opening_locked_at' => $company->opening_locked_at?->format(DATE_ATOM),
             'fiscal_years' => DB::table('fiscal_years')->where('company_id', $company->getKey())
                 ->orderBy('starts_on')->get(['starts_on', 'ends_on', 'status']),
             // What the signed-in member may do here, so the screen offers only that; the API checks again on every call.

@@ -12,6 +12,8 @@ use App\Domain\Ledger\EntryNumbers;
 use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\JournalReferences;
 use App\Domain\Ledger\ManualJournal;
+use App\Domain\Ledger\OpeningLock;
+use App\Domain\Ledger\Exceptions\OpeningLocked;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Ledger\Money;
@@ -53,6 +55,11 @@ use Illuminate\Validation\ValidationException;
  * day, or the week before, when none is given). Its value in the company's currency is that amount at the rate (IAS
  * 21: a monetary item at the closing rate); the line keeps the foreign amount, so the account's balance in its own
  * currency starts from it, as a transfer into it would.
+ *
+ * Finished, an owner or admin locks them for good (lock(), 168): from then on nothing dated on or before the conversion
+ * date is posted, changed or voided, and nothing on this page is entered again. A mistake found later is corrected
+ * with an entry dated after it. Opening balance equity may be moved to another equity account as they are locked, so
+ * it reads zero, as the books started from the old ones should.
  */
 final class OpeningBalanceController extends Controller
 {
@@ -82,6 +89,7 @@ final class OpeningBalanceController extends Controller
     {
         $this->authorizeCompany('accounting.opening');
         $company = $current->get();
+        OpeningLock::assertOpen($company->getKey(), 'Correct a balance with a journal dated after :date.');
         $acknowledge = $this->acknowledged($request);
 
         $data = $request->validate([
@@ -194,6 +202,76 @@ final class OpeningBalanceController extends Controller
         return response()->json($this->present($date, $base));
     }
 
+    /**
+     * Finished: the opening balances are locked for good (168), by an owner or admin who has ticked that everything from
+     * the old books is in. With move_equity_to, Opening balance equity as it stands on the conversion date is first
+     * brought to zero against that equity account, in one entry dated the conversion date (books closed through that day
+     * are opened for it and closed again, as entering the balances again does). Then the lock is set, in the same
+     * transaction; the audit record keeps what was brought in and the entry's number.
+     */
+    public function lock(Request $request, CurrentCompany $current, PostingService $posting): JsonResponse
+    {
+        $this->authorizeCompany('company.lock_opening');
+        $data = $request->validate([
+            'confirm' => ['required', 'accepted'],
+            'move_equity_to' => ['nullable', 'uuid'],
+        ], ['confirm.required' => 'Tick that everything from the old books is in and checked.',
+            'confirm.accepted' => 'Tick that everything from the old books is in and checked.']);
+        $company = $current->get();
+        $base = $company->base_currency;
+        $date = $company->conversion_date?->format('Y-m-d');
+        if ($date === null) {
+            throw ValidationException::withMessages(['conversion_date' => ['Set the conversion date under Settings, Accounting first: the opening balances are locked as at that date.']]);
+        }
+        OpeningLock::assertOpen($company->getKey(), 'They stay as they are: record a correction dated after :date.');
+        $target = null;
+        if (! empty($data['move_equity_to'])) {
+            // Loaded through the company-scoped model: an account of another company is simply not found.
+            $target = $this->equityAccounts($base)->firstWhere('id', $data['move_equity_to'])
+                ?? throw ValidationException::withMessages(['move_equity_to' => ["Choose an active equity account of this company kept in {$base}, other than Opening balance equity."]]);
+        }
+        $userId = (string) $request->user()->getKey();
+
+        DB::transaction(function () use ($company, $base, $date, $target, $posting, $userId) {
+            $row = DB::table('companies')->where('id', $company->getKey())->lockForUpdate()->first(['opening_locked_at', 'books_closed_until']);
+            if ($row->opening_locked_at !== null) {
+                throw OpeningLocked::finished($date, 'They stay as they are: record a correction dated after :date.');
+            }
+            $left = $this->equityLeft($date, $base);
+            $entry = null;
+            if ($target !== null && ! $left->isZero()) {
+                $closedUntil = $row->books_closed_until === null ? null : substr((string) $row->books_closed_until, 0, 10);
+                $reopen = $closedUntil !== null && $date <= $closedUntil;
+                if ($reopen) {
+                    $this->audit->record($company->getKey(), 'period_reopened', 'company', $company->getKey(), ['books_closed_until' => $closedUntil],
+                        ['books_closed_until' => null], 'To move Opening balance equity as the opening balances are locked', $userId);
+                    DB::table('companies')->where('id', $company->getKey())->update(['books_closed_until' => null]);
+                }
+                $equity = Account::system('opening_balance_equity')->getKey();
+                $memo = "Opening balance equity moved to {$target->code} {$target->name} as the opening balances were locked";
+                $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1', mb_substr($memo, 0, 255), 'opening_equity', $company->getKey());
+                // A credit balance (what the company started with) is debited off it; a debit balance credited off.
+                $draft->add($left->isNegative() ? JournalLineDraft::credit($equity, $left->negated()) : JournalLineDraft::debit($equity, $left));
+                $draft->add($left->isNegative() ? JournalLineDraft::debit($target->getKey(), $left->negated()) : JournalLineDraft::credit($target->getKey(), $left));
+                $entry = $posting->post($draft, $userId);
+                if ($reopen) {
+                    DB::table('companies')->where('id', $company->getKey())->update(['books_closed_until' => $closedUntil]);
+                    $this->audit->record($company->getKey(), 'period_relocked', 'company', $company->getKey(), ['books_closed_until' => null],
+                        ['books_closed_until' => $closedUntil], 'After moving Opening balance equity', $userId);
+                }
+            }
+            DB::table('companies')->where('id', $company->getKey())->update(['opening_locked_at' => now(), 'opening_locked_by' => $userId]);
+            $this->audit->record($company->getKey(), 'opening_balances_locked', 'company', $company->getKey(), null, [
+                'as_at' => $date, 'summary' => $this->summary($date, $base),
+                'equity_left' => $left->toDecimalString(),
+                'moved_to' => $entry === null ? null : "{$target->code} {$target->name}",
+                'journal_entry' => $entry?->number,
+            ], 'Opening balances finished and locked', $userId);
+        });
+
+        return response()->json($this->present($date, $base));
+    }
+
     /** An invoice a customer still owed on the conversion date, from the old books (057). */
     public function invoice(Request $request, EnterOpeningDocument $enter): JsonResponse
     {
@@ -209,6 +287,8 @@ final class OpeningBalanceController extends Controller
     private function openDocument(Request $request, EnterOpeningDocument $enter, string $type): JsonResponse
     {
         $this->authorizeCompany('accounting.opening');
+        OpeningLock::assertOpen(app(CurrentCompany::class)->id(), $type === 'bill'
+            ? 'A bill missed then is entered as a new bill dated after :date.' : 'An invoice missed then is entered as a new invoice dated after :date.');
         $data = $request->validate([
             // The company's own customer or supplier: the exists rule reads through row-level security.
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where($type === 'bill' ? 'is_vendor' : 'is_customer', true)],
@@ -237,6 +317,7 @@ final class OpeningBalanceController extends Controller
     public function credit(Request $request, CurrentCompany $current, PostingService $posting): JsonResponse
     {
         $this->authorizeCompany('accounting.opening');
+        OpeningLock::assertOpen($current->id(), 'A credit missed then is entered as a journal on the customer or supplier, dated after :date.');
         $data = $request->validate([
             'side' => ['required', Rule::in(['receivable', 'payable'])],
             'contact_id' => ['required', 'uuid'],
@@ -378,6 +459,88 @@ final class OpeningBalanceController extends Controller
         return $out;
     }
 
+    /**
+     * Opening balance equity as at the conversion date, as the trial balance gives it: credit less debit, so what the
+     * company started with reads positive. Zero once it has been moved, or when there is nothing on it.
+     */
+    private function equityLeft(?string $date, string $base): Money
+    {
+        $equity = Account::query()->where('system_key', 'opening_balance_equity')->value('id');
+        if ($date === null || $equity === null) {
+            return Money::zero($base);
+        }
+        $row = collect(app(ReportService::class)->trialBalance(app(CurrentCompany::class)->id(), $date))->firstWhere('account_id', (string) $equity);
+
+        return $row === null ? Money::zero($base) : Money::of((string) $row['credit'], $base)->minus(Money::of((string) $row['debit'], $base));
+    }
+
+    /**
+     * The accounts Opening balance equity may be moved to as the opening balances are locked: active equity accounts
+     * kept in the company's currency, other than Opening balance equity itself; Retained earnings first.
+     *
+     * @return \Illuminate\Support\Collection<int, Account>
+     */
+    private function equityAccounts(string $base): \Illuminate\Support\Collection
+    {
+        return Account::query()->where(['type' => 'equity', 'is_active' => true])
+            ->where(fn ($q) => $q->whereNull('currency')->orWhere('currency', $base))
+            ->where(fn ($q) => $q->whereNull('system_key')->orWhere('system_key', '<>', 'opening_balance_equity'))
+            ->where(fn ($q) => $q->whereNull('subtype')->orWhere('subtype', '<>', 'opening_balance'))
+            ->orderBy('code')->get(['id', 'code', 'name', 'system_key'])
+            ->sortBy(fn (Account $a) => $a->system_key === 'retained_earnings' ? 0 : 1, SORT_REGULAR)->values();
+    }
+
+    /**
+     * What was brought in from the old books, for the check before the lock and the audit record of it: the account
+     * lines, the open invoices and bills (how many, and what is open by currency), the customers' credits and suppliers'
+     * advances, the opening stock on or before the conversion date (products and value) and the fixed assets in use by
+     * then (how many and their cost).
+     *
+     * @return array<string, mixed>
+     */
+    private function summary(?string $date, string $base): array
+    {
+        $companyId = app(CurrentCompany::class)->id();
+        $entry = $this->openingEntry()?->load('lines');
+        $equity = Account::query()->where('system_key', 'opening_balance_equity')->value('id');
+        $lines = $entry === null ? 0 : $entry->lines->reject(fn ($l) => $l->account_id === $equity && in_array($l->description, [self::DIFFERENCE, self::DIFFERENCE_BEFORE], true))->count();
+        $documents = ['invoice' => ['count' => 0, 'open' => []], 'bill' => ['count' => 0, 'open' => []]];
+        $rows = DB::table('documents')->where(['company_id' => $companyId, 'opening' => true])->where('status', '<>', 'void')
+            ->groupBy('type', 'currency')->orderBy('type')->orderBy('currency')
+            ->selectRaw('type, currency, count(*) as n, coalesce(sum(amount_due), 0) as open')->get();
+        foreach ($rows as $r) {
+            if (! isset($documents[$r->type])) {
+                continue;
+            }
+            $documents[$r->type]['count'] += (int) $r->n;
+            $documents[$r->type]['open'][] = ['currency' => trim((string) $r->currency), 'amount' => (string) BigDecimal::of((string) $r->open)->toScale(2)];
+        }
+        $credits = ['count' => 0, 'open' => []];
+        foreach ($this->credits($date) as $c) {
+            $credits['count']++;
+            $credits['open'][$c['currency']] = BigDecimal::of($credits['open'][$c['currency']] ?? '0')->plus($c['amount_open'])->toScale(2);
+        }
+        ksort($credits['open']);
+        $credits['open'] = array_map(fn ($cur, $amount) => ['currency' => $cur, 'amount' => (string) $amount], array_keys($credits['open']), array_values($credits['open']));
+        $stock = $date === null ? null : DB::table('stock_moves')->where(['company_id' => $companyId, 'kind' => 'opening'])->where('moved_on', '<=', $date)
+            ->selectRaw('count(distinct item_id) as items, coalesce(sum(round(quantity * unit_cost, 2)), 0) as value')->first();
+        $assets = $date === null ? null : DB::table('fixed_assets')->where(['company_id' => $companyId, 'status' => 'active'])->where('acquired_on', '<=', $date)
+            ->selectRaw('count(*) as n, coalesce(sum(cost), 0) as cost')->first();
+        $out = [
+            'lines' => $lines,
+            'invoices' => $documents['invoice'],
+            'bills' => $documents['bill'],
+            'credits' => $credits,
+            'stock' => ['items' => (int) ($stock->items ?? 0), 'value' => (string) BigDecimal::of((string) ($stock->value ?? '0'))->toScale(2)],
+            'fixed_assets' => ['count' => (int) ($assets->n ?? 0), 'cost' => (string) BigDecimal::of((string) ($assets->cost ?? '0'))->toScale(2)],
+        ];
+        // Nothing brought in: a new business, whose books start on the conversion date.
+        $out['nothing'] = $lines === 0 && $out['invoices']['count'] === 0 && $out['bills']['count'] === 0 && $credits['count'] === 0
+            && $out['stock']['items'] === 0 && $out['fixed_assets']['count'] === 0;
+
+        return $out;
+    }
+
     private function openingEntry(): ?JournalEntry
     {
         return JournalEntry::query()->where(['source_type' => 'opening', 'status' => 'posted'])->orderByDesc('number')->first();
@@ -386,6 +549,12 @@ final class OpeningBalanceController extends Controller
     /** @return array<string, mixed> */
     private function present(?string $date, string $base): array
     {
+        $membership = app(CurrentCompany::class)->membership();
+        $lock = DB::table('companies')->where('id', app(CurrentCompany::class)->id())->first(['opening_locked_at', 'opening_locked_by']);
+        $locked = $lock?->opening_locked_at === null ? null : [
+            'at' => (new DateTimeImmutable((string) $lock->opening_locked_at))->format(DATE_ATOM),
+            'by' => ['id' => $lock->opening_locked_by, 'name' => DB::table('users')->where('id', $lock->opening_locked_by)->value('name')],
+        ];
         $entry = $this->openingEntry()?->load('lines');
         $lines = [];
         $difference = Money::zero($base);
@@ -444,8 +613,18 @@ final class OpeningBalanceController extends Controller
                     'contact' => $d->contact?->only(['id', 'name'])])->values(),
             // Customers' credits and advances to suppliers brought in at conversion (140): open items, not documents.
             'credits' => $this->credits($date),
-            // Whether the signed-in member may enter them; the API checks again on save.
-            'can' => ['enter' => (bool) app(CurrentCompany::class)->membership()?->can('accounting.opening')],
+            // 168: when and by whom they were locked; null while they are open. Once locked nothing here changes.
+            'locked' => $locked,
+            // What was brought in, for the check before locking (and what the audit record of the lock keeps).
+            'summary' => $this->summary($date, $base),
+            // Opening balance equity on the conversion date; offered to be moved to zero as they are locked.
+            'equity_left' => $this->equityLeft($date, $base)->toDecimalString(),
+            // Where it may be moved: active equity accounts in the company's currency, Retained earnings first.
+            'equity_accounts' => $locked !== null ? [] : $this->equityAccounts($base)->map(fn (Account $a) => [
+                'id' => (string) $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'system_key' => $a->system_key])->values()->all(),
+            // Whether the signed-in member may enter them, and lock them (owner or admin); the API checks again on save.
+            'can' => ['enter' => $locked === null && (bool) $membership?->can('accounting.opening'),
+                'lock' => $locked === null && $date !== null && (bool) $membership?->can('company.lock_opening')],
         ];
     }
 }

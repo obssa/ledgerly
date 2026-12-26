@@ -72,7 +72,10 @@ final class EditPostedInvoice
             return "Only posted invoices, credit notes, bills, expenses and cash sales are edited this way ({$invoice->number} is {$invoice->status}).";
         }
         if ($invoice->opening) {
-            return "{$invoice->number} was brought in from the old books: void it and enter it again with the right amount.";
+            // 168: once the opening balances are locked it is never voided either; a credit corrects it.
+            return \App\Domain\Ledger\OpeningLock::until((string) $invoice->company_id) !== null
+                ? "{$invoice->number} came from the old books and the opening balances are locked: issue {$credit} for what was wrong."
+                : "{$invoice->number} was brought in from the old books: void it and enter it again with the right amount.";
         }
         // Goods that moved on the document itself go back and move again with the edit (below). Goods that moved on a
         // delivery note or a goods received note are that note's: the document is matched to it line by line.

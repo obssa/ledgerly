@@ -37,6 +37,8 @@
 | periods.close      move the period lock date forward
 | accounting.rates   enter or correct exchange rates (accountant via 'accounting.*')
 | accounting.opening enter or replace the opening balances (accountant via 'accounting.*')
+| company.lock_opening  finish the opening balances and lock them for good (168): owner and admin only (via '*'), never
+|                    granted, because it cannot be undone
 | accounting.dimensions  add, rename and turn off locations, classes and projects (accountant via 'accounting.*')
 | accounting.chart   add, rename, re-code, group and archive accounts of the chart (accountant via 'accounting.*')
 | accounting.revalue revalue foreign-currency balances at a month end (accountant via 'accounting.*')
@@ -82,7 +84,8 @@ return [
     /*
     | What an owner or admin may give a custom role, one by one, with how the Team page names it. company.view is
     | always given too (every form names accounts and taxes). Left out on purpose: users.manage, company.export,
-    | company.manage and periods.reopen stay with owners and admins (the database allows them to no one else).
+    | company.manage, company.lock_opening and periods.reopen stay with owners and admins (the database allows them to no one
+    | else).
     */
     'grantable' => [
         'invoices.view' => 'Sales: see invoices and credit notes',
