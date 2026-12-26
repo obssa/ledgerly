@@ -948,6 +948,9 @@ try {
       await rail.waitFor({ state: "visible", timeout: 3_000 }).catch(() => {});
       check(await rail.isVisible(), `${label}: back on ${pathOf()}, the side menu is not there`);
       check(!(await close.count()), `${label}: Close still shows on ${pathOf()}`);
+      // The menu comes back under a pointer that has not moved (Cancel is at the foot on the left): it opens no card by itself.
+      await page.waitForTimeout(500);
+      check(!(await page.locator("#rail-pages").isVisible()), `${label}: a card of the side menu opened by itself under the pointer on ${pathOf()}`);
       // The form just left is still in the document, hidden by the router (the cause of the bug): noted, not checked.
       if (n === 1) note(`after closing the form, ${await page.locator('[style*="display: none"] [data-entry-bar]').count()} hidden form(s) kept in the document`);
       await landed();
