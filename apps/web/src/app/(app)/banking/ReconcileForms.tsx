@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { DateInput } from "@/components/DateInput";
 
 import { Dt } from "@/components/Dt";
@@ -120,11 +121,10 @@ export function ReconcileWorkspace({ r }: { r: Reconciliation }) {
         </table>
       </div>
       {r.can.reconcile && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <EntryBar info={!balanced && <span className="text-[13px] text-muted">Finishing needs a difference of 0.00.</span>}>
           <button type="submit" name="intent" value="save" className="btn" disabled={pending}>Save for later</button>
-          <button type="submit" name="intent" value="finish" className="btn btn-primary" disabled={pending}>Finish reconciliation</button>
-          {!balanced && <span className="text-[13px] text-muted">Finishing needs a difference of 0.00.</span>}
-        </div>
+          <button type="submit" name="intent" value="finish" data-entry-main="" className="btn btn-primary" disabled={pending}>Finish reconciliation</button>
+        </EntryBar>
       )}
     </ActionForm>
   );

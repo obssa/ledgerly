@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -167,11 +168,13 @@ export function ArchiveBankAccount({ account }: { account: BankAccount }) {
  * Save draft keeps it to finish later (E2); a draft opens here again (`draft`) with what was saved. With `editing`, a
  * posted transfer is edited (148): the form opens as the transfer stands, asks why, and saves it under its number.
  */
-export function TransferMoney({ accounts, base, draft, editing, acknowledged = [] }: {
+export function TransferMoney({ accounts, base, draft, editing, acknowledged = [], entry = false }: {
   /** Without balances for someone who may not see them (160): the lines under From and To then say nothing. */
   accounts: (Omit<BankAccount, "balance" | "balance_base"> & { balance?: string; balance_base?: string })[]; base: string; draft?: TransactionDraftDetail | null; editing?: TransferDetail | null;
   /** What the person confirmed in the pop-up on the transfer's page before coming to edit it (sent with the save). */
   acknowledged?: AckKind[];
+  /** On its own page (new or edit): an entry page, with the save bar (components/entry). Not in the Banking page's panel. */
+  entry?: boolean;
 }) {
   const [state, action, pending] = useActionState(transferMoney, undefined);
   const today = todayIn();
@@ -230,13 +233,14 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
           <p id="reason-hint" className="mt-1.5 text-[13px] text-muted">Kept in the history of transfer {editing.number} with the version before.</p>
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        {editing ? <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button> : <>
+      {(() => {
+        const buttons = editing ? <button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button> : <>
           {/* E2: kept to finish later; it moves no money until it is posted. */}
           <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
-          <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
-        </>}
-      </div>
+          <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Posting…" : "Transfer"}</button>
+        </>;
+        return entry ? <EntryBar>{buttons}</EntryBar> : <div className="flex flex-wrap gap-2">{buttons}</div>;
+      })()}
     </ActionForm>
   );
 }

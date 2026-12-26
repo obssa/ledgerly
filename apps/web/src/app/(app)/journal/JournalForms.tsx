@@ -1,5 +1,6 @@
 "use client";
 import { apply, AssistNotice, useAssistFill, useStateDraft } from "@/components/FormDrafts";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { known } from "@/lib/formDraft";
 import { useDates } from "@/components/DatePrefs";
 import type { Fill } from "@/lib/assist/handoff";
@@ -466,23 +467,23 @@ export function JournalForm({ options, nextReference, entry, saved, draft, ackno
       </div>
       <ThingsToCheck form="journal" values={changed && checked.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date)
         ? { date, lines: checked } : null} />
-      <div data-assist="save" className="flex flex-wrap items-center gap-2">
-        {editing ? (
-          <>
-            <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
-            <Link href={`/journal/${encodeURIComponent(entry.id)}`} className="btn">Cancel</Link>
-            <span className="text-[13px] text-muted">Journal {entryLabel(entry)} keeps its number and shows the new figures; the version before stays in its History. Nothing is deleted.</span>
-          </>
-        ) : (
-          <>
-            <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending} onClick={() => { if (then.current) then.current.value = ""; }}>{pending ? "Saving…" : "Save and close"}</button>
-            <button type="submit" name="intent" value="post" className="btn" disabled={pending} onClick={() => { if (then.current) then.current.value = "new"; }}>Save and new</button>
-            {/* E2: kept to finish later; nothing is in the books until it is posted. */}
-            <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
-            <span className="text-[13px] text-muted">A posted journal can be edited later; every version is kept. A draft posts nothing until you post it.</span>
-          </>
-        )}
-      </div>
+      <p className="text-[13px] text-muted">
+        {editing
+          ? <>Journal {entryLabel(entry)} keeps its number and shows the new figures; the version before stays in its History. Nothing is deleted.</>
+          : "A posted journal can be edited later; every version is kept. A draft posts nothing until you post it."}
+      </p>
+      <EntryBar cancel={editing ? `/journal/${encodeURIComponent(entry.id)}` : undefined}>
+          {editing ? (
+            <button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+          ) : (
+            <>
+              {/* E2: kept to finish later; nothing is in the books until it is posted. */}
+              <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>
+              <button type="submit" name="intent" value="post" className="btn" disabled={pending} onClick={() => { if (then.current) then.current.value = "new"; }}>Save and new</button>
+              <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending} onClick={() => { if (then.current) then.current.value = ""; }}>{pending ? "Saving…" : "Save and close"}</button>
+            </>
+          )}
+      </EntryBar>
     </ActionForm>
   );
 }
@@ -530,8 +531,9 @@ export function RecurringForm({ accounts, above, dimensions, template }: {
         </div>
       </div>
       <JournalLines lines={lines} setLines={setLines} accounts={accounts} all={above} dimensions={dimensions} bad={bad} />
+      {!template && <EntryBar><button type="submit" data-assist="save-recurring-journal" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Set up recurring journal"}</button></EntryBar>}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" data-assist="save-recurring-journal" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : template ? "Save changes" : "Set up recurring journal"}</button>
+        {template && <button type="submit" data-assist="save-recurring-journal" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>}
         <span className="text-[13px] text-muted">
           Each entry posts on its date without approval, so the total stays within the company&apos;s approval limit. {template ? "Saving makes it post as you." : ""}
         </span>
@@ -595,10 +597,8 @@ export function ReclassifyForm({ lines, accounts, above = [], fromAccountId }: {
           <input className="field" id="reclass_memo" name="memo" maxLength={500} placeholder="Reclassification from one account to the other" />
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Moving…" : "Move the ticked lines"}</button>
-        <span className="text-[13px] text-muted">The lines stay where they were posted; one journal takes each off this account and puts it on the new one.</span>
-      </div>
+      <p className="text-[13px] text-muted">The lines stay where they were posted; one journal takes each off this account and puts it on the new one.</p>
+      <EntryBar cancel="/journal"><button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Moving…" : "Move the ticked lines"}</button></EntryBar>
     </ActionForm>
   );
 }

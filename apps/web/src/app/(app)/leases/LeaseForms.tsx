@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { DateInput } from "@/components/DateInput";
 
 import { useActionState, useState } from "react";
@@ -76,7 +77,7 @@ export function LeaseForm({ options }: { options: { liability: Choice[]; expense
           ? "The asset and the liability go on the books at the present value of the payments; the asset is registered with your fixed assets and depreciated with them; each payment is split into interest and repayment."
           : "Each payment is posted to the expense account when it is made."}
       </p>
-      <button type="submit" className="btn btn-primary self-start" disabled={pending}>{pending ? "Setting up…" : "Set up the lease"}</button>
+      <EntryBar><button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Setting up…" : "Set up the lease"}</button></EntryBar>
     </ActionForm>
   );
 }

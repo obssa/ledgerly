@@ -1,5 +1,6 @@
 "use client";
 import { DateInput } from "@/components/DateInput";
+import { EntryBar } from "@/components/entry/EntryBar";
 
 import { Dt } from "@/components/Dt";
 
@@ -244,11 +245,11 @@ export function PaymentForm({ options, draft, editing }: { options: ReceiveOptio
         fx_rate: currency === options.baseCurrency ? null : cross ? rate : typedRate.trim() ? plainAmount(typedRate) : null,
       } : null} />
       {!options.demo && (
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" name="intent" value="post" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : "Record payment"}</button>
+        <EntryBar>
           {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted payment being edited is saved or left as it is. */}
           {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-        </div>
+          <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : "Record payment"}</button>
+        </EntryBar>
       )}
       {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency} or {options.baseCurrency}.</p>}
       {addingBank && (

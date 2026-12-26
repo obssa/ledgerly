@@ -21,7 +21,7 @@ export default async function NewTransferPage() {
             : (
               <Card className="max-w-[1000px]" label="Transfer">
                 <h2 className="mb-2 text-[15px] font-bold">Move money between accounts</h2>
-                <TransferMoney accounts={money} base={currencies.base_currency} />
+                <TransferMoney accounts={money} base={currencies.base_currency} entry />
               </Card>
             )}
     </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { AssistFields } from "@/components/FormDrafts";
 import { useActionState, useId, useState } from "react";
 import { CountrySelect } from "@/components/CountrySelect";
@@ -147,11 +148,12 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
         </fieldset>
       </FormSection>
 
-      {!readOnly && (
-        <button type="submit" className="btn btn-primary mt-7 min-w-[180px] justify-center" disabled={pending}>
-          {pending ? "Saving…" : customer ? "Save customer" : "Add customer"}
-        </button>
-      )}
+      {/* A new one is an entry page with the save bar (components/entry); on its own page the button stays in place. */}
+      {!readOnly && (customer ? (
+        <button type="submit" className="btn btn-primary mt-7 min-w-[180px] justify-center" disabled={pending}>{pending ? "Saving…" : "Save customer"}</button>
+      ) : (
+        <EntryBar><button type="submit" data-entry-main="" className="btn btn-primary min-w-[180px] justify-center" disabled={pending}>{pending ? "Saving…" : "Add customer"}</button></EntryBar>
+      ))}
     </ActionForm>
   );
 }

@@ -18,7 +18,7 @@ export const journalEntry: Tour = {
     { target: "#name-0", title: "Name", optional: true, text: "The customer or supplier the line is about. It is needed on a line to accounts receivable or accounts payable." },
     { target: "[data-assist=\"journal-balance\"]", title: "Balanced", text: "The totals of both sides. The entry can be posted only when they are equal; until then this says by how much it is out." },
     { target: "#memo", title: "Memo", text: "Why the entry is made. It is kept with the entry and shows in the reports, so write it for the person who reads it next year." },
-    { target: "[data-assist=\"save\"]", title: "Save", text: "Save and close posts the entry. Save and new posts it and opens an empty form. Save draft keeps it without posting anything." },
+    { target: "[data-sticky-actions]", title: "Save", text: "Save and close posts the entry. Save and new posts it and opens an empty form. Save draft keeps it without posting anything." },
     { title: "That is a journal entry", text: "A posted journal can be edited or reversed later, and every version is kept. Press Help at any time to ask how." },
   ],
 };

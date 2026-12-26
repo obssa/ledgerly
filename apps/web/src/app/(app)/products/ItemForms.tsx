@@ -1,5 +1,6 @@
 "use client";
 import { ActionForm } from "@/components/ActionForm";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { AssistFields } from "@/components/FormDrafts";
 import { DateInput } from "@/components/DateInput";
 
@@ -101,7 +102,10 @@ export function ItemForm({ item, readOnly = false, suppliers = [], accounts, sto
         </div>
         {!item && stock && stock.warehouses.length > 0 && <OpeningStock id="opening" stock={stock} tracking={tracking} hidden={type !== "inventory"} fields={state?.fields} />}
       </fieldset>
-      {!readOnly && <button type="submit" className="btn btn-primary mt-6" disabled={pending}>{pending ? "Saving…" : item ? "Save" : "Add product or service"}</button>}
+      {/* A new one is an entry page with the save bar (components/entry); on its own page the button stays in place. */}
+      {!readOnly && (item
+        ? <button type="submit" className="btn btn-primary mt-6" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+        : <EntryBar><button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Add product or service"}</button></EntryBar>)}
     </ActionForm>
   );
 }

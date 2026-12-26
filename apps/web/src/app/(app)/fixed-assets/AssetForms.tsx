@@ -1,6 +1,7 @@
 "use client";
 
 import { Dt } from "@/components/Dt";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 
@@ -106,10 +107,14 @@ export function AssetForm({ asset, options, locked }: { asset?: FixedAsset; opti
         {select("depreciation_account_id", "Accumulated depreciation", options.depreciationAccounts, asset?.depreciation_account_id ?? pick(options.depreciationAccounts, "1590"))}
         {select("expense_account_id", "Depreciation expense", options.expenseAccounts, asset?.expense_account_id ?? pick(options.expenseAccounts, "6700"))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : asset ? "Save changes" : "Register asset"}</button>
-        {locked && <span className="text-[13px] text-muted">It has been depreciated: how it wears out stays as it was.</span>}
-      </div>
+      {asset ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+          {locked && <span className="text-[13px] text-muted">It has been depreciated: how it wears out stays as it was.</span>}
+        </div>
+      ) : (
+        <EntryBar><button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Register asset"}</button></EntryBar>
+      )}
     </ActionForm>
   );
 }

@@ -86,8 +86,9 @@ Opening a form creates nothing: the document is saved only when you save it on t
 
 ## Entering a record
 
-A form that adds or changes a record, such as a new invoice, bill, expense, quote, order or credit note, fills the
-window. The side menu and the section's tabs are hidden while it is open, and only the bar at the top stays: your
+A form that adds or changes a record fills the window: a new invoice, bill, expense, quote, order or credit note, a
+payment received or made, a journal entry, a deposit or transfer, a new customer, supplier, product or project, a stock
+count, a reconciliation or an import. The side menu and the section's tabs are hidden while it is open, and only the bar at the top stays: your
 company, the search, **Help**, **New** and your own menu. They come back when you leave the form.
 
 The save bar is fixed to the foot of the window, so its buttons are always in view however long the form is:
@@ -96,6 +97,9 @@ The save bar is fixed to the foot of the window, so its buttons are always in vi
   typed is kept as a draft in this browser, so opening the form again brings it back.
 - On the right, the buttons, with the main one last, for example **Save draft** and then **Save and approve**.
   <kbd>Ctrl</kbd> <kbd>Enter</kbd> presses the main one.
+
+A record you change on its own page, such as a customer or a product, and the **Settings** pages keep the menus.
+Each settings form has its save button at its foot, and the button stays in view while you scroll the form.
 
 ## Typing amounts
 
