@@ -8,7 +8,8 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { PayOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { bankRate, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { bankRate, openAmounts, openingCurrency, otherCurrencies, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { OtherCurrencies } from "@/components/OtherCurrencies";
 import { itemLabel } from "@/lib/applications";
 import { editPaymentMade, payBills } from "../actions";
 import { EditingPosted } from "../../payments/EditingPayment";
@@ -39,8 +40,10 @@ const METHODS: Record<string, string> = {
  * `editing` opens a posted payment to be edited in place (147): the same form, filled in with the payment as it stands,
  * its supplier and currency fixed, each bill owing what it would without this payment, a reason required; amounts owed by
  * journal are applied on the payment's page, not here.
+ * A new payment opens on a currency with something open (`askedCurrency`, the address's ?currency=, first), and a note
+ * names what is open in the other currencies, with a button to switch.
  */
-export function PayForm({ options, draft, editing }: { options: PayOptions & { supplier: NonNullable<PayOptions["supplier"]> }; draft?: TransactionDraftDetail | null; editing?: PaymentEditing | null }) {
+export function PayForm({ options, draft, editing, askedCurrency }: { options: PayOptions & { supplier: NonNullable<PayOptions["supplier"]> }; draft?: TransactionDraftDetail | null; editing?: PaymentEditing | null; askedCurrency?: string | null }) {
   const [state, action, pending] = useActionState(editing ? editPaymentMade : payBills, undefined);
   const today = todayIn();
   const saved = editing?.payload ?? draft?.payload;
@@ -53,7 +56,10 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
   // The supplier's currency, or that of their open bills (a supplier with no currency of their own may still owe in dollars).
   const owedByJournal = editing ? [] : (options.openItems?.owed ?? []).filter((o) => o.kind === "journal");
   const choices = editing ? [kept("currency") ?? options.baseCurrency] : paymentCurrencies(options.supplier.currency, [...options.bills, ...owedByJournal], options.baseCurrency, options.currencies);
-  const [currency, setCurrency] = useState(choices.find((c) => c === kept("currency")) ?? choices[0] ?? options.baseCurrency);
+  // Everything open, in every currency: a new payment opens on one with something open, and the rest are named.
+  const open = editing ? [] : openAmounts(options.bills, owedByJournal);
+  const [currency, setCurrency] = useState(choices.find((c) => c === kept("currency")) ?? openingCurrency(choices, open, options.supplier.currency, askedCurrency) ?? options.baseCurrency);
+  const others = otherCurrencies(open, currency, choices);
   const bills = options.bills.filter((b) => b.currency === currency);
   // 141: what is owed to the supplier by journal in this currency, listed after the bills and paid like one.
   const journals = owedByJournal.filter((o) => o.currency === currency);
@@ -94,6 +100,8 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
   const itemAlloc = typedList(itemBy, journals.map((j) => j.id));
   const setAlloc = (list: string[]) => setAllocBy(typedById(bills.map((b) => b.id), list));
   const setItemAlloc = (list: string[]) => setItemBy(typedById(journals.map((j) => j.id), list));
+  // Another currency, from the select or the note: its own accounts and open items, nothing typed against the last one's.
+  const switchTo = (c: string) => { setCurrency(c); setAccountId(""); setMoved(""); setAllocBy({}); setItemBy({}); };
   const totals = paymentTotals(amount, withholding, [...alloc, ...itemAlloc]);
   const [keepAsCredit, setKeepAsCredit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -166,7 +174,7 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
       {choices.length > 1 && (
         <div className="max-w-[240px]">
           <label className="field-label" htmlFor="currency_choice">Currency</label>
-          <select className="field" id="currency_choice" value={currency} required onChange={(e) => { setCurrency(e.target.value); setAccountId(""); setMoved(""); setAllocBy({}); setItemBy({}); }}>
+          <select className="field" id="currency_choice" value={currency} required onChange={(e) => switchTo(e.target.value)}>
             {choices.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
@@ -174,8 +182,12 @@ export function PayForm({ options, draft, editing }: { options: PayOptions & { s
 
       {editing && <EditingPosted noun="payment" invalid={bad("reason")} placeholder="The transfer was 5,000, on the 13th">Each bill below shows what it would owe without this payment.</EditingPosted>}
       <Card className="!p-2" label="Bills to pay">
+        {owedCount > 0 && <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} className="m-1 mb-2" />}
         {owedCount === 0 ? (
-          <p className="p-3 text-sm text-muted">No open bills in {currency}. A payment now is an advance to the supplier.</p>
+          <div className="p-3">
+            <p className="text-sm text-muted">No open bills in {currency}. A payment now is an advance to the supplier.</p>
+            <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} empty className="mt-2" />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="tbl">
