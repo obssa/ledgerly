@@ -23,11 +23,38 @@ export async function saveOpeningBalances(_: FormState | undefined, form: FormDa
     return formStateFromError(error);
   }
   refresh();
+  // 168: each save says what finishes them, so they are not left open by mistake.
+  const finish = " When everything from the old books is in, finish and lock them.";
   return {
     notice: difference === "0.00"
-      ? "Opening balances posted. They balance."
-      : `Opening balances posted. The difference of ${difference} went to Opening balance equity: check it before closing the first period.`,
+      ? `Opening balances posted. They balance.${finish}`
+      : `Opening balances posted. The difference of ${difference} went to Opening balance equity: check it before closing the first period.${finish}`,
   };
+}
+
+/**
+ * 168: the opening balances finished and locked for good, by an owner or admin who ticked that everything from the old
+ * books is in. With "Move it" chosen, Opening balance equity is first brought to zero against the equity account named.
+ */
+export async function lockOpeningBalances(_: FormState | undefined, form: FormData): Promise<FormState> {
+  const { token, companyId } = await getSession();
+  if (!token) redirect("/sign-in");
+  if (!companyId) redirect("/company/resume");
+  const tick = "Tick that everything from the old books is in and checked.";
+  if (form.get("confirm") !== "yes") return { error: tick, fields: { confirm: [tick] } };
+  const move = form.get("equity") === "move" ? text(form, "move_equity_to") : undefined;
+  let left = "0.00";
+  try {
+    left = (await ledgerly.lockOpeningBalances({ confirm: true, ...(move ? { move_equity_to: move } : {}) }, { token, companyId })).equity_left ?? "0.00";
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/sign-in");
+    if (error instanceof ApiError && error.status === 403) return { error: "Only an owner or admin locks the opening balances." };
+    return formStateFromError(error);
+  }
+  refresh();
+  return { notice: left === "0.00"
+    ? "Opening balances locked. Opening balance equity reads zero. A correction from now on is an entry dated after the conversion date."
+    : "Opening balances locked, with the rest left on Opening balance equity. A correction from now on is an entry dated after the conversion date." };
 }
 
 /**

@@ -107,11 +107,12 @@ final class PostingService
         $closedUntil = DB::table('companies')->where('id', $draft->companyId)->value('books_closed_until');
         $date = $draft->date->format('Y-m-d');
 
+        // Nothing on or before the conversion date once the opening balances are locked (168). Said before closed books:
+        // reopening them would not help, so that is the reason that counts.
+        OpeningLock::assertAfter($draft->companyId, $date);
         if ($closedUntil !== null && $date <= $closedUntil) {
             throw PeriodLocked::until($closedUntil, $date);
         }
-        // Nothing on or before the conversion date once the opening balances are locked (168).
-        OpeningLock::assertAfter($draft->companyId, $date);
 
         $this->assertAccountsUsable($draft);
         $this->assertForeignAmounts($draft);
