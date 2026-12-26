@@ -30,7 +30,9 @@
       "what is the use credits link beside a customer balance",
       "how is the amount a customer owes worked out",
       "customer owes in another currency shown in small type",
-      "does the customer list agree with the ar ageing"
+      "does the customer list agree with the ar ageing",
+      "what does the number after usd mean in the customer list",
+      "how many dollar invoices a customer has open"
     ],
     "add-a-customer": [
       "add a new client",
@@ -58,7 +60,17 @@
       "rename a customer",
       "how much does one customer owe me",
       "what do the buttons at the top of a customer do",
-      "recent invoices on a customer with paid or overdue status"
+      "recent invoices on a customer with paid or overdue status",
+      "customer owes in dollars but the balance shows birr",
+      "nothing open in etb but the customer owes in usd",
+      "receive payment in usd from a customer's page",
+      "see a customer's open dollar invoices",
+      "what does open in each currency mean on a customer",
+      "customer has open invoices in two currencies",
+      "open quotes and orders on a customer",
+      "which quotes of a customer are still live",
+      "see a customer's open sales orders in usd",
+      "does an expired quote count on the customer page"
     ],
     "credit-limits": [
       "stop selling to a customer who owes too much",
