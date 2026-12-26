@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionForm } from "@/components/ActionForm";
-import { ActionProblem, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import type { Invoice } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
@@ -30,10 +30,9 @@ export function AllocateLeft({ id, left, documents, made = false }: { id: string
         <label className="field-label" htmlFor="alloc_amount">Amount</label>
         <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="alloc_amount" name="amount" inputMode="decimal" defaultValue={left} required />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Applying…" : `Apply to the ${noun}`}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

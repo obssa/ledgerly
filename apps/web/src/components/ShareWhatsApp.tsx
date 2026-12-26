@@ -2,7 +2,7 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
-import { useInDialog } from "@/components/document/ActionDialog";
+import { DialogFooter, useInDialog } from "@/components/document/ActionDialog";
 import { shareOnWhatsApp, type ShareState } from "@/app/(app)/share-actions";
 
 /**
@@ -33,7 +33,9 @@ export function ShareWhatsApp({ kind, id, phone, draft, numbered = true }: { kin
             {/* A draft is numbered when it is saved; only one saved before that takes its number now. */}
             {draft ? ` Sharing marks the quote as sent${numbered ? "" : " and numbers it"}.` : ""}
           </p>
-          <button type="submit" className={hosted ? "btn btn-primary justify-self-start" : "btn justify-center"} disabled={pending}>{pending ? "Preparing…" : "Write the WhatsApp message"}</button>
+          {hosted
+            ? <DialogFooter cancelDisabled={pending}><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Preparing…" : "Write the WhatsApp message"}</button></DialogFooter>
+            : <button type="submit" className="btn justify-center" disabled={pending}>{pending ? "Preparing…" : "Write the WhatsApp message"}</button>}
         </ActionForm>
       )}
     </div>

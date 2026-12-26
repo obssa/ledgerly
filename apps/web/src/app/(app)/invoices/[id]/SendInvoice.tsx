@@ -2,7 +2,7 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { EmailNotSaved } from "@/components/EmailNotSaved";
-import { ActionMessages, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { useActionState, useState } from "react";
 import { emailInvoice } from "../actions";
 
@@ -37,10 +37,9 @@ export function SendInvoice({ invoiceId, recipients, cc, label, saved, customer 
         <label className="field-label" htmlFor="send-note">Message</label>
         <textarea className="field min-h-[88px]" id="send-note" name="note" maxLength={500} placeholder="Thank you for your order." />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || to.trim() === ""}>{pending ? "Sending…" : `Email the ${what}`}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

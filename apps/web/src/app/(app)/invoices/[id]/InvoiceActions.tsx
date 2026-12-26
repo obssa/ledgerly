@@ -3,7 +3,7 @@
 import { createContext, useActionState, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { ConfirmSubmit } from "@/components/ConfirmEdit";
-import { ActionDialog, ActionProblem, CloseDialog, DialogResult } from "@/components/document/ActionDialog";
+import { ActionDialog, ActionProblem, DialogFooter, DialogResult } from "@/components/document/ActionDialog";
 import { announce } from "@/components/document/signals";
 import type { Workflow } from "@/lib/documentActions";
 import type { EditWarning } from "@/lib/editWarnings";
@@ -62,10 +62,9 @@ export function InvoiceWorkflow({ id, flow, warnings, children }: {
               <label className="field-label" htmlFor="reject-reason">Reason</label>
               <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder={flow.bill ? "Wrong supplier" : "Wrong customer"} />
             </div>
-            <div className="flex flex-wrap gap-2">
+            <DialogFooter cancelDisabled={rejecting}>
               <button type="submit" className="btn btn-primary" disabled={rejecting}>{rejecting ? "Rejecting…" : "Reject"}</button>
-              <CloseDialog disabled={rejecting} />
-            </div>
+            </DialogFooter>
           </ActionForm>
         ) : <p className="text-sm text-muted">Only a {flow.noun} that is waiting for approval can be rejected.</p>}
       </ActionDialog>
@@ -88,13 +87,12 @@ export function InvoiceWorkflow({ id, flow, warnings, children }: {
               <label className="field-label" htmlFor="void-reason">Reason</label>
               <input className="field" id="void-reason" name="reason" minLength={3} maxLength={500} required />
             </div>
-            <div className="flex flex-wrap gap-2">
+            <DialogFooter cancelDisabled={voiding}>
               {/* A posted one the bank statement agrees with, or dated in closed books, asks first; a draft has nothing to ask. */}
               <ConfirmSubmit warnings={flow.draft ? undefined : warnings ?? undefined} verb="void" className="btn !border-[#f3b5ae] !text-bad hover:!bg-bad-tint" disabled={voiding}>
                 {voiding ? "Voiding…" : supplierCredit ? "Void supplier credit" : flow.bill ? "Void bill" : flow.noun === "credit note" ? "Void credit note" : "Void invoice"}
               </ConfirmSubmit>
-              <CloseDialog disabled={voiding} />
-            </div>
+            </DialogFooter>
           </ActionForm>
         ) : (
           <p className="text-sm text-muted">

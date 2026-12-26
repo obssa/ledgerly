@@ -2,7 +2,7 @@
 
 import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
-import { ActionMessages, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { useActionState } from "react";
 import { todayIn } from "@/lib/dates";
 import { repeatInvoice } from "../actions";
@@ -38,10 +38,9 @@ export function RepeatInvoice({ invoiceId, canPost }: { invoiceId: string; canPo
       {canPost && (
         <label className="flex items-center gap-2 text-[13.5px]"><input type="checkbox" name="post" className="size-4" /> Post each invoice (otherwise a draft to check and approve)</label>
       )}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Setting up…" : "Make it recurring"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
