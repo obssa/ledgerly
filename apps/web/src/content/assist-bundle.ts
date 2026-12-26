@@ -360,6 +360,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "list of everything i can create",
    "quick create"
   ],
+  "entering-a-record": [
+   "where did the side menu go on a new invoice",
+   "menu disappears when i add a bill",
+   "the save button is stuck at the bottom",
+   "how do i cancel a new bill",
+   "keyboard shortcut to save a form",
+   "full screen form for entering bills",
+   "get back to the menu from a new invoice"
+  ],
   "typing-amounts": [
    "comma or point for decimals",
    "why does the amount show two decimals",

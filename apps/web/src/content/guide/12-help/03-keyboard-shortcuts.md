@@ -17,6 +17,7 @@ anywhere, and <kbd>N</kbd> to create something new. On a Mac, use <kbd>⌘</kbd>
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move through results or menu items | In the search, the New menu and menus |
 | <kbd>Enter</kbd> | Open what is highlighted | In the search and menus |
 | <kbd>Esc</kbd> | Close the search, a menu, a list or a date picker | Anywhere one is open |
+| <kbd>Ctrl</kbd> <kbd>Enter</kbd> | Press the main button of the save bar, such as **Save and approve** | A form with the save bar at the foot of the window |
 | <kbd>Ctrl</kbd> <kbd>P</kbd> | Print the page (your browser's print) | Documents, certificates and reports |
 | <kbd>/</kbd> | Jump to the search box | In this guide |
 

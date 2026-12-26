@@ -7,6 +7,7 @@ import { useStateDraft } from "@/components/FormDrafts";
 
 import { useActionState, useMemo, useState } from "react";
 import { Card } from "@/components/ui";
+import { EntryBar } from "@/components/entry/EntryBar";
 import Link from "@/components/Link";
 import { DimensionSelect, withDimension } from "@/components/QuickAdd";
 import type { DimensionOption } from "@/lib/dimensions";
@@ -251,7 +252,9 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           {inclusive && totals.tax !== 0n && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(totals.tax)}</dd></div>}
         </dl>
       </Card>
-      <div><button type="submit" data-assist="save-credit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button></div>
+      <EntryBar info={<p><span className="text-muted">Credit</span> <strong className="num text-[18px]">{formatMoney(totals.total, invoice.currency)}</strong></p>}>
+        <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button>
+      </EntryBar>
     </ActionForm>
   );
 }

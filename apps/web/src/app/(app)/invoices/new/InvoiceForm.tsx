@@ -48,6 +48,7 @@ import { exemptRateFor } from "@/lib/invoice";
 import { groupAmount } from "@/lib/amountFormat";
 import { AccountBalanceHint, LineBalance } from "@/components/AccountBalanceHint";
 import { AccountOptions, PurchaseLineOptions } from "@/components/AccountOptions";
+import { EntryBar } from "@/components/entry/EntryBar";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
@@ -1457,37 +1458,33 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
           lines: sent.map((l) => ({ account_id: l.accountId || null, tax_rate_id: untaxed ? null : taxOf(l) || null, item_id: l.itemId || null, ...lineDebit(l) })),
         } : null} />
       )}
-      <div data-sticky-actions className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(12,36,32,0.35)] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 print:hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">
-            <span className="text-muted">{footerLabel}</span>{" "}
-            <strong className="num text-[18px]">{formatMoney(footerAmount, currency)}</strong>
-          </p>
+      {/* The save bar, fixed to the foot of the window (components/entry): Cancel and the total, then the buttons. */}
+      <EntryBar info={<p><span className="text-muted">{footerLabel}</span>{" "}<strong className="num text-[18px]">{formatMoney(footerAmount, currency)}</strong></p>}>
         {options.demo ? (
             <p className="text-sm text-muted">Saving is not available in the demo.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {correcting ? (
-                <button type="submit" name="intent" value="correct" className="btn btn-primary" disabled={pending || (onTheSpot && moneyAccounts.length === 0)}>{pending ? "Saving…" : "Save changes"}</button>
+                <button type="submit" name="intent" value="correct" data-entry-main="" className="btn btn-primary" disabled={pending || (onTheSpot && moneyAccounts.length === 0)}>{pending ? "Saving…" : "Save changes"}</button>
               ) : onTheSpot ? (
                 <>
                   {/* E1: kept unposted to finish later, or saved and posted at once (the money has already moved). */}
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending || moneyAccounts.length === 0}>Save draft</button>
-                  <button type="submit" name="intent" value="post" className="btn btn-primary" disabled={pending || moneyAccounts.length === 0}>
+                  <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending || moneyAccounts.length === 0}>
                     {pending ? "Saving…" : "Save and post"}
                   </button>
                 </>
               ) : revision ? (
-                <button type="submit" name="intent" value="draft" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
+                <button type="submit" name="intent" value="draft" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
               ) : requisition ? (
                 <>
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
-                  <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Submit for approval"}</button>
+                  <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Submit for approval"}</button>
                 </>
               ) : quote ? (
                 <>
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
-                  <button type="submit" name="intent" value={kind === "quote" ? "send" : "accept"} className="btn btn-primary" disabled={pending}>
+                  <button type="submit" name="intent" value={kind === "quote" ? "send" : "accept"} data-entry-main="" className="btn btn-primary" disabled={pending}>
                     {pending ? "Saving…" : kind === "quote" ? "Save and mark as sent" : purchase ? "Save and issue" : "Save and confirm"}
                   </button>
                 </>
@@ -1496,16 +1493,15 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                   <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
                   {/* Only for those who may post it; anyone else sends it to someone who can (the same flow as on its page). */}
                   {(kind === "invoice" || kind === "bill") && options.canApprove === false ? (
-                    <button type="submit" name="intent" value="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and send for approval"}</button>
+                    <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and send for approval"}</button>
                   ) : (
-                    <button type="submit" name="intent" value="approve" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
+                    <button type="submit" name="intent" value="approve" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
                   )}
                 </>
               )}
             </div>
           )}
-        </div>
-      </div>
+      </EntryBar>
       {addingBank && (
         <AddBankAccount currency={currency} onClose={() => setAddingBank(false)}
           onAdded={(b) => {
