@@ -9,18 +9,21 @@ import { useActionState, useMemo, useState } from "react";
 import type { Bill, WithholdingAdvice } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { otherCurrencyText, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { payBatch } from "../actions";
 import { PayingAccountOptions } from "@/components/PayingAccountOptions";
 import type { NamedAccount } from "@/lib/accountTree";
+import type { PaidElsewhere } from "@/lib/batchPayments";
+import { NOTE_CLASS } from "@/components/OtherCurrencies";
 
 const METHODS: Record<string, string> = { bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other" };
 
 /**
  * The pay run: open bills by supplier, ticked to pay, all or part; tax withheld per supplier with its receipt number.
  * The withholding is suggested per supplier as on a single payment (lib/payments.ts) until something else is typed.
+ * The run pays in the company's currency only: bills open in another are named, each supplier with a link to Pay bills.
  */
-export function BatchPayForm({ bills, accounts, above, currency, advice = {}, notApplied = {} }: {
+export function BatchPayForm({ bills, accounts, above, currency, advice = {}, notApplied = {}, elsewhere = [] }: {
   bills: Bill[]; accounts: (NamedAccount & { subtype?: string; bank: boolean })[]; currency: string;
   /** The main accounts above the listed ones that the list leaves out. */
   above?: NamedAccount[];
@@ -28,6 +31,8 @@ export function BatchPayForm({ bills, accounts, above, currency, advice = {}, no
   advice?: Record<string, WithholdingAdvice | null>;
   /** What each supplier has that is not applied yet, by id: the run pays in full, so the row points at Pay bills. */
   notApplied?: Record<string, string>;
+  /** What is open in each other currency, and with which suppliers. */
+  elsewhere?: PaidElsewhere[];
 }) {
   const [state, action, pending] = useActionState(payBatch, undefined);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -74,8 +79,12 @@ export function BatchPayForm({ bills, accounts, above, currency, advice = {}, no
         <div><label className="field-label" htmlFor="reference">Reference</label><input className="field" id="reference" name="reference" maxLength={100} placeholder="RUN-11" /></div>
       </div>
 
+      {suppliers.length > 0 && <Elsewhere items={elsewhere} currency={currency} also className="mb-4" />}
       {suppliers.length === 0 ? (
-        <p className="text-sm text-muted">No bills are open for payment in {currency}.</p>
+        <>
+          <p className="text-sm text-muted">No bills are open for payment in {currency}.</p>
+          <Elsewhere items={elsewhere} currency={currency} className="mt-3" />
+        </>
       ) : suppliers.map((s) => (
         <fieldset key={s.id} className="mb-4 min-w-0 rounded-xl border border-line p-3">
           <legend className="px-1 text-[15px] font-bold">{s.name}</legend>
@@ -117,6 +126,28 @@ export function BatchPayForm({ bills, accounts, above, currency, advice = {}, no
         </EntryBar>
       )}
     </ActionForm>
+  );
+}
+
+/** Bills open in other currencies: how many and how much in each, and a link per supplier to pay them in Pay bills. */
+function Elsewhere({ items, currency, also = false, className = "" }: { items: PaidElsewhere[]; currency: string; also?: boolean; className?: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div role="status" className={`${NOTE_CLASS} ${className}`}>
+      <p>A run pays in {currency} only. A bill in another currency is paid in Pay bills, one supplier at a time.</p>
+      <ul className="mt-1 flex flex-col gap-1">
+        {items.map((o) => (
+          <li key={o.currency} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span><b>{also ? "Also open" : "Open"} in {o.currency}:</b> <span className="num">{otherCurrencyText(o, "bill")}</span></span>
+            {o.suppliers.map((s) => (
+              <Link key={s.id} href={`/payments-made/new?supplier=${encodeURIComponent(s.id)}&currency=${encodeURIComponent(o.currency)}`} className="font-semibold text-brand hover:underline">
+                Pay {s.name} in {o.currency}
+              </Link>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -7,10 +7,11 @@ import { Dt } from "@/components/Dt";
 import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { Card } from "@/components/ui";
 import { formatAmount } from "@/lib/format";
-import { paymentTotals } from "@/lib/payments";
+import { paymentTotals, type OtherCurrency } from "@/lib/payments";
 import { METHOD_LABEL } from "@/lib/scheduledPayments";
 import { schedulePayment, updateScheduledPayment } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { OtherCurrencies } from "@/components/OtherCurrencies";
 
 export interface ScheduleBill { id: string; number: string | null; reference: string | null; due_date: string | null; amount_due: string; currency: string }
 
@@ -18,8 +19,11 @@ export interface ScheduleBill { id: string; number: string | null; reference: st
  * Plans a payment to one supplier for a later day: tick the bills (all that is due, or type less), pick the day, the
  * account and the method. Nothing goes into the books now; on the day, Evenbooks reminds the person who planned it,
  * and the payment is recorded when someone confirms the money went out.
+ * A new plan for a supplier with bills open in more than one currency has `choices`: a Currency select, and a note
+ * naming what is open in the others (`others`), each with a button to switch (`onCurrency`; the page then passes that
+ * currency's bills and accounts).
  */
-export function ScheduleForm({ supplier, currency, bills, accounts, today, initial, demo }: {
+export function ScheduleForm({ supplier, currency, bills, accounts, today, initial, demo, choices = [], others = [], onCurrency }: {
   supplier: { id: string; name: string };
   currency: string;
   bills: ScheduleBill[];
@@ -28,19 +32,27 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
   /** Editing a plan: its id, values and the bills it has (bill id → amount). */
   initial?: { id: string; pay_on: string; account_id: string; method: string; reference: string | null; note: string | null; bills: Record<string, string> };
   demo?: boolean;
+  choices?: string[];
+  others?: OtherCurrency[];
+  onCurrency?: (currency: string) => void;
 }) {
   const [state, action, pending] = useActionState(initial ? updateScheduledPayment : schedulePayment, undefined);
-  const [ticked, setTicked] = useState<boolean[]>(bills.map((b) => (initial ? b.id in initial.bills : false)));
-  const [amounts, setAmounts] = useState<string[]>(bills.map((b) => initial?.bills[b.id] ?? b.amount_due));
+  // By bill: ticked or not, and the amount typed (the full amount owed until then).
+  const [ticked, setTicked] = useState<Record<string, boolean>>(() => Object.fromEntries(Object.keys(initial?.bills ?? {}).map((id) => [id, true])));
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => ({ ...initial?.bills }));
+  const isTicked = (b: ScheduleBill) => ticked[b.id] ?? false;
+  const amountOf = (b: ScheduleBill) => amounts[b.id] ?? b.amount_due;
   const [problem, setProblem] = useState<string | null>(null);
   const firstDue = bills.map((b) => b.due_date).filter((d): d is string => d !== null && d >= today).sort()[0];
-  const total = paymentTotals("0", "0", amounts.filter((_, i) => ticked[i])).allocated;
+  const total = paymentTotals("0", "0", bills.filter(isTicked).map(amountOf)).allocated;
   const bad = (name: string) => Boolean(state?.fields && Object.keys(state.fields).some((k) => k === name || k.startsWith(`${name}.`)));
+  // Another currency: its own bills and accounts, nothing ticked or typed against the last one's.
+  const switchTo = (c: string) => { onCurrency?.(c); setTicked({}); setAmounts({}); setProblem(null); };
 
   // Submitted by hand: what was typed stays when a save is refused, and a plan with no bill is caught first.
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!ticked.some(Boolean)) {
+    if (!bills.some(isTicked)) {
       setProblem("Tick at least one bill to pay.");
       return;
     }
@@ -56,10 +68,22 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
         <input type="hidden" name="contact_id" value={supplier.id} />
         <input type="hidden" name="currency" value={currency} />
       </>}
+      {choices.length > 1 && (
+        <div className="max-w-[240px]">
+          <label className="field-label" htmlFor="currency_choice">Currency</label>
+          <select className="field" id="currency_choice" value={currency} required onChange={(e) => switchTo(e.target.value)}>
+            {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+      )}
 
       <Card className="!p-2" label="Bills to pay">
+        {bills.length > 0 && <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} className="m-1 mb-2" />}
         {bills.length === 0 ? (
-          <p className="p-3 text-sm text-muted">{supplier.name} has no open bills in {currency}. Only bills can be scheduled for payment.</p>
+          <div className="p-3">
+            <p className="text-sm text-muted">{supplier.name} has no open bills in {currency}. Only bills can be scheduled for payment.</p>
+            <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} empty className="mt-2" />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="tbl">
@@ -70,16 +94,16 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
               <tbody>
                 {bills.map((b, i) => (
                   <tr key={b.id} className={bad(`bills.${i}`) ? "bg-bad-tint" : ""}>
-                    <td><input type="checkbox" data-state="" className="size-4" name={`bill:${b.id}`} aria-label={`Pay ${b.number ?? b.reference ?? "bill"}`} checked={ticked[i]}
-                      onChange={(e) => { setTicked((t) => t.map((v, j) => (j === i ? e.target.checked : v))); setProblem(null); }} /></td>
+                    <td><input type="checkbox" data-state="" className="size-4" name={`bill:${b.id}`} aria-label={`Pay ${b.number ?? b.reference ?? "bill"}`} checked={isTicked(b)}
+                      onChange={(e) => { setTicked((t) => ({ ...t, [b.id]: e.target.checked })); setProblem(null); }} /></td>
                     <td className="num font-semibold">{b.number ?? "—"}</td>
                     <td className="num">{b.reference ?? "—"}</td>
                     <td className={`num ${b.due_date !== null && b.due_date < today ? "font-semibold text-bad" : ""}`}><Dt v={b.due_date} /></td>
                     <td className="num text-right">{formatAmount(b.amount_due)}</td>
                     <td className="text-right">
                       <input aria-label={`Amount for ${b.number ?? "bill"}`} inputMode="decimal" className="field num ml-auto w-[130px] text-right disabled:opacity-50"
-                        name={`amount:${b.id}`} value={amounts[i]} disabled={!ticked[i]}
-                        onChange={(e) => setAmounts((a) => a.map((v, j) => (j === i ? e.target.value : v)))} />
+                        name={`amount:${b.id}`} value={amountOf(b)} disabled={!isTicked(b)}
+                        onChange={(e) => setAmounts((a) => ({ ...a, [b.id]: e.target.value }))} />
                     </td>
                   </tr>
                 ))}
@@ -89,7 +113,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-2 pt-3 text-sm">
           {bills.length > 1 && (
-            <button type="button" className="btn" onClick={() => { setTicked(bills.map(() => true)); setAmounts(bills.map((b) => b.amount_due)); setProblem(null); }}>
+            <button type="button" className="btn" onClick={() => { setTicked(Object.fromEntries(bills.map((b) => [b.id, true]))); setAmounts({}); setProblem(null); }}>
               All of them, in full
             </button>
           )}
@@ -109,7 +133,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
           </div>
           <div>
             <label className="field-label" htmlFor="account_id">Pay from</label>
-            <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" defaultValue={initial?.account_id}>
+            <select key={currency} className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" defaultValue={initial?.account_id}>
               <AccountOptions accounts={accounts} />
             </select>
           </div>

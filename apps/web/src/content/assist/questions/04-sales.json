@@ -762,7 +762,9 @@
       "a customer paid their invoice",
       "mark an invoice as paid",
       "enter money received from a customer",
-      "record a receipt against an invoice"
+      "record a receipt against an invoice",
+      "customer owes in two currencies",
+      "no open invoices but the customer owes in dollars"
     ],
     "use-a-credit": [
       "use customer's credit on a new invoice",

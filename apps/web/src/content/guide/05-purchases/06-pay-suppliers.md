@@ -120,6 +120,24 @@ entered none. Paying from a birr account, type **Amount
 paid in ETB**: what the bank actually took. Each bill is settled at its own rate, and the difference is an exchange
 gain or loss.
 
+### Open in more than one currency
+
+A supplier can have bills open in more than one currency, for example one in ETB and two in USD. The form shows one
+currency at a time, so Evenbooks points to the others:
+
+- The form opens on a currency with something open: the supplier's own currency if anything is open in it, otherwise
+  the currency of the bill due first.
+- Above the bills, a note names what is open in each other currency, for example "Also open in USD: 2 bills,
+  USD 1,200.00". Click **Switch to USD** to see those bills instead. It does the same as choosing USD in **Currency**:
+  **Paid from** starts again from an account that can pay in USD, and the **Pay now** amounts are cleared.
+- When nothing is open in the currency shown, "No open bills in ETB" is followed by the currencies that have open
+  bills, each with its switch.
+
+A supplier credit or an advance is used only in its own currency. When a USD supplier credit has nothing open in USD
+to go to, **Apply credit** says so and how many bills are open in other currencies, for example "No other open bill in
+USD. 1 is open in ETB; a credit applies only in its own currency." A USD payment with an advance left says the same on
+its page.
+
 ## Use a credit
 
 When you choose the supplier in **Pay bills**, **Credits available** lists every credit you hold with them that is not
@@ -286,6 +304,13 @@ first (see [Use a credit](#use-a-credit)), then come back for the rest.
 
 ![Pay many bills, with open bills grouped by supplier](shot:purchases-pay-many-bills)
 
+### Bills open in other currencies
+
+A run pays only in your company's currency. When bills are open in another currency, a note above the suppliers says
+how many and how much in each, for example "Also open in USD: 3 bills, USD 4,500.00", with a link for each supplier,
+such as **Pay Abay Freight in USD**. The link opens **Pay bills** for that supplier, already in USD. Pay them there,
+one supplier at a time.
+
 ## Schedule a payment for later
 
 A scheduled payment is a plan, not money: nothing is in the books until someone confirms the money went out.
@@ -299,6 +324,9 @@ A scheduled payment is a plan, not money: nothing is in the books until someone 
 6. Click **Schedule payment**.
 
 A bill can be in only one scheduled payment at a time. The bill's page shows the plan, with **Pay now instead**.
+
+A plan is in one currency. When the supplier's bills are open in more than one, choose it in **Currency**; the form
+opens on one as **Pay bills** does, and a note names what is open in the others, each with its switch.
 
 ![Scheduled payments still to pay](shot:purchases-scheduled-payments)
 
