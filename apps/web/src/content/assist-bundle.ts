@@ -2238,6 +2238,31 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "use an opening credit on an invoice later",
    "fix a wrong opening credit or advance",
    "customer has a credit balance on the conversion date"
+  ],
+  "finish-and-lock": [
+   "lock opening balances",
+   "lock the opening balances for good",
+   "finish my opening balances",
+   "i have entered all my opening balances what next",
+   "confirm the opening balances are complete",
+   "close the old books at the conversion date",
+   "move opening balance equity to retained earnings",
+   "clear opening balance equity to zero when locking",
+   "who can lock the opening balances",
+   "finish and lock button",
+   "opening balances still say check them and lock them"
+  ],
+  "after-the-lock": [
+   "why cant i change my opening balances any more",
+   "opening balances are locked",
+   "correct an opening balance after the lock",
+   "unlock the opening balances",
+   "mistake found in opening balances after locking",
+   "cannot void an invoice brought in from the old books",
+   "journal refused because the opening balances are locked",
+   "fix a wrong opening balance now",
+   "product form has no stock on hand fields",
+   "conversion date says locked with the opening balances"
   ]
  },
  "moving-your-books/after-you-import": {

@@ -624,7 +624,9 @@ final class OpeningBalanceController extends Controller
                 'id' => (string) $a->getKey(), 'code' => $a->code, 'name' => $a->name, 'system_key' => $a->system_key])->values()->all(),
             // Whether the signed-in member may enter them, and lock them (owner or admin); the API checks again on save.
             'can' => ['enter' => $locked === null && (bool) $membership?->can('accounting.opening'),
-                'lock' => $locked === null && $date !== null && (bool) $membership?->can('company.lock_opening')],
+                'lock' => $locked === null && $date !== null && (bool) $membership?->can('company.lock_opening'),
+                // Whether this member's role enters or locks them at all, locked or not: Getting started lists the step for them.
+                'take_part' => (bool) $membership?->can('accounting.opening') || (bool) $membership?->can('company.lock_opening')],
         ];
     }
 }

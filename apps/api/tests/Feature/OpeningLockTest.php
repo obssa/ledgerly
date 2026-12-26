@@ -189,6 +189,15 @@ final class OpeningLockTest extends TestCase
         $this->assertSame('2026-07-31', (string) $this->owner()->table('companies')->where('id', $this->company)->value('books_closed_until'));
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'period_reopened'])->count());
         $this->assertSame(1, $this->owner()->table('audit_log')->where(['company_id' => $this->company, 'action' => 'period_relocked'])->count());
+
+        // In the old books and in closed books both: the lock is the reason given, since reopening would not help.
+        $this->postJson('/api/v1/journal-entries', ['date' => '2026-07-07', 'memo' => 'Late', 'lines' => [
+            ['account_id' => $this->account('bank_charges'), 'debit' => '10'], ['account_id' => $this->account('bank'), 'credit' => '10']]], $this->h)
+            ->assertStatus(422)->assertJsonPath('type', 'OpeningLocked');
+        // After the conversion date and in closed books: the closed books are the reason.
+        $this->postJson('/api/v1/journal-entries', ['date' => '2026-07-20', 'memo' => 'Late', 'lines' => [
+            ['account_id' => $this->account('bank_charges'), 'debit' => '10'], ['account_id' => $this->account('bank'), 'credit' => '10']]], $this->h)
+            ->assertStatus(422)->assertJsonPath('type', 'PeriodLocked');
     }
 
     public function test_an_accountant_prepares_them_but_only_an_owner_or_admin_locks_and_another_company_is_untouched(): void

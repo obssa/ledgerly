@@ -12,6 +12,10 @@
 //      keeps its figures and lists the change, and the books are closed again after the edit.
 //   D. A bill on any account. A cost accrued by journal on 2100 Accrued expenses, then billed on 2100: the account
 //      offered under Liabilities, the accrual cleared in the general ledger, the cost on 6500 once.
+//   E. The opening balances, finished and locked (168). A bill from the old books brought in, then the lock with
+//      Opening balance equity moved to Retained earnings: the page is read-only, a journal dated on the conversion
+//      date is refused with the reason, and the bill is still paid. A lock is for good: run before C, whose closed
+//      books would refuse the bill and its payment, and after A, B and D, which it would not change.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -681,9 +685,6 @@ try {
     return says;
   });
 
-  // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
-  // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
-
   // Before C2, which closes the books through today: D1 posts today.
   await step("D1", "a bill on an accrual: its line clears the journal's accrual on 2100, and the cost is not posted again", async () => {
     const ACCRUED = /^2100 /;
@@ -723,6 +724,102 @@ try {
     check(cost.length === 1 && !cost.some((r) => r.some((c) => c.includes(ours))), `6500 shows the cost more than once (the bill posted to it as well): ${JSON.stringify(cost)}`);
     return `journal ${number} accrued 2,000.00 on 2100; bill ${billNo} (${ours}) cleared it`;
   });
+
+  // ----- E. The opening balances, finished and locked -----
+  // Before C, whose closed books would refuse the bill from the old books and its payment. Everything C does is dated
+  // after the conversion date, so it also shows the work after a lock going on as before.
+
+
+  await step("E1", "the opening balances locked with the equity move: read-only, a journal on the conversion date refused, a bill from the old books still paid", async () => {
+    await open("/opening-balances");
+    const finish = page.getByRole("button", { name: "Finish and lock…" });
+    if (!(await finish.count()) && /Locked on /.test(await mainText())) throw new Skip("the demo company's opening balances are locked already");
+    check(await finish.count(), "the opening balances page offers the owner no Finish and lock…");
+
+    // A bill still owed to a supplier on the conversion date, brought in before the lock and paid after it.
+    await page.getByLabel("A bill still owed to a supplier").check();
+    await choose("#supplier_id", new RegExp(`^${OPEN_ITEM_SUPPLIER}$`));
+    await $("#reference").fill(`E2E-E1-${stamp}`);
+    // The conversion date, from the lock pop-up's link to the trial balance as at it (the pop-up is in the page, closed).
+    const href = await page.locator('dialog a[href*="/reports/trial-balance?as_of="]').first().getAttribute("href");
+    const asAt = new URL(href ?? "/", base).searchParams.get("as_of");
+    check(/^\d{4}-\d{2}-\d{2}$/.test(asAt ?? ""), `the lock pop-up links to no trial balance as at the conversion date: ${href}`);
+    const [y, m, d] = asAt.split("-");
+    await $("#issue_date").fill(`${d}/${m}/${y}`);
+    await $("#amount").fill("1800");
+    await page.getByRole("button", { name: "Bring in the bill" }).click();
+    let bill = "";
+    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+      bill = /Bill (\S+) brought in\./.exec(await mainText())?.[1] ?? "";
+      if (bill) break;
+      const refused = await refusals();
+      check(!refused, `bringing in the bill was refused: ${refused}`);
+      check(Date.now() < until, "bringing in the bill led nowhere");
+    }
+
+    await open("/opening-balances");
+    await page.getByRole("button", { name: "Finish and lock…" }).click();
+    const dialog = $("dialog[open]").first();
+    await dialog.waitFor();
+    check(/Lock the opening balances as at/.test(await textOf(dialog)), `the pop-up is not "Lock the opening balances as at …": ${(await textOf(dialog)).slice(0, 120)}`);
+    const lock = dialog.getByRole("button", { name: "Lock opening balances" });
+    check(await lock.isDisabled(), "Lock opening balances can be pressed before the tick");
+    const equity = dialog.locator('[data-assist="lock-equity"]');
+    check(await equity.count(), "the pop-up offers no move of Opening balance equity: the demo's opening stock leaves some on it");
+    await equity.getByRole("radio", { name: /Move it to/ }).check();
+    await choose(dialog.locator('select[name="move_equity_to"]'), /Retained earnings/);
+    await dialog.getByRole("checkbox").check();
+    await lock.click();
+    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+      if (await $('[data-assist="opening-locked"]').count()) break;
+      const refused = (await dialog.locator("[role=alert]").allInnerTexts().catch(() => [])).map(tidy).join(" ");
+      check(!refused, `locking was refused: ${refused}`);
+      check(Date.now() < until, "locking led nowhere");
+    }
+    await open("/opening-balances");
+    const text = await mainText();
+    check(/Locked on .+ by .+, as at /.test(text), `the page does not say when, by whom and as at when it was locked: ${text.slice(0, 300)}`);
+    check(!(await page.getByRole("button", { name: /^(Post|Replace) opening balances$|^Bring in the/ }).count()), "the locked page still offers to post or bring in balances");
+    check(!(await page.getByRole("button", { name: "Finish and lock…" }).count()), "the locked page still offers Finish and lock…");
+    check(/How to correct a mistake now/.test(text), "the locked page does not say how to correct a mistake now");
+
+    // Opening balance equity now reads zero on the trial balance as at the conversion date.
+    await open(`/reports/trial-balance?as_of=${asAt}`);
+    const obe = (await cellsOf("main tbody tr")).find((r) => r.some((c) => /Opening balance equity/.test(c)));
+    // Its row's amounts only (the row also holds its name, and a fold or code when shown): none, or every one zero.
+    const amounts = (obe ?? []).filter((c) => /^[−-]?[\d,]+\.\d{2}$/.test(c));
+    check(amounts.every((c) => cents(c) === 0), `Opening balance equity is not zero as at the conversion date: ${JSON.stringify(obe)}`);
+
+    // A journal dated on the conversion date is refused, with the reason.
+    await fillJournal({ memo: `E2E E1 ${stamp}: dated in the old books`, lines: [{ account: MARKETING, debit: "100" }, { account: BANK, credit: "100" }] });
+    await $("#date").fill(`${d}/${m}/${y}`);
+    await page.getByRole("button", { name: "Save and close" }).click();
+    let told = "";
+    for (const until = Date.now() + WAIT; ; await page.waitForTimeout(400)) {
+      told = await refusals();
+      if (told) break;
+      check(!at(JOURNAL)(new URL(page.url())), "a journal dated on the conversion date was posted after the lock");
+      check(Date.now() < until, "the journal dated on the conversion date was neither posted nor refused");
+    }
+    check(/opening balances are locked/.test(told), `the journal was refused, but not because the opening balances are locked: ${told}`);
+
+    // The bill from the old books is still paid as any other: opened from the table of what was brought in.
+    await open("/opening-balances");
+    await $("main").getByRole("link", { name: bill, exact: true }).first().click();
+    await page.waitForURL(at(`/bills/${UUID}`));
+    await landed();
+    check(!(await page.getByRole("button", { name: "Void", exact: true }).count()), `bill ${bill} from the old books still offers Void after the lock`);
+    await page.getByRole("link", { name: "Pay this bill", exact: true }).click();
+    await page.waitForURL(at("/payments-made/new"));
+    await landed();
+    await $(`input[aria-label="Pay ${bill}"]`).fill("1800");
+    await $("#amount").fill("1800");
+    await send(page.getByRole("button", { name: "Record payment" }), at(`/payments-made/${UUID}`));
+    return `locked as at ${asAt}, bill ${bill} paid after it`;
+  });
+
+  // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----
+  // Last, as they leave the bank account reconciled through today and the books closed: nothing after them could post.
 
   await step("C1", "a reconciled expense, edited: the pop-up first, Cancel changes nothing, Yes saves, the reconciliation lists the change", async () => {
     await open("/expenses/new");
