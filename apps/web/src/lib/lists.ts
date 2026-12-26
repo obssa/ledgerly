@@ -24,3 +24,38 @@ export function listQuery(q: Query, picked: PickedRange): ListQuery {
   const search = typeof q.search === "string" ? q.search.trim().slice(0, 60) : "";
   return { from: picked.from ?? undefined, to: picked.to ?? undefined, ...(cursor ? { cursor } : {}), ...(search ? { search } : {}) };
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A list narrowed to one customer's or supplier's documents, in one currency, open only (their page's See them). */
+export interface ContactFilter {
+  /** For the API: contact_id, currency and open ("1"), each only when asked. */
+  api: Pick<ListQuery, "contact_id" | "currency" | "open">;
+  /** For the list's own links and period form: the same choices under the address's keys. */
+  keep: Record<string, string | undefined>;
+  /** Something is asked: the list says what, with Show all. */
+  active: boolean;
+}
+
+/**
+ * What a list's address asks of it (?customer= or ?supplier=, ?currency=, and ?open=1 where the list has `open`), each
+ * checked: an id that is not one, or a currency that is not three capitals, is not sent (the API checks again, and finds
+ * only the company's own).
+ */
+export function contactFilter(q: Query, key: "customer" | "supplier", { open: opens = true }: { open?: boolean } = {}): ContactFilter {
+  const asked = q[key];
+  const contact = typeof asked === "string" && UUID.test(asked) ? asked : undefined;
+  const currency = typeof q.currency === "string" && /^[A-Z]{3}$/.test(q.currency) ? q.currency : undefined;
+  const open = opens && q.open === "1" ? "1" : undefined;
+  return {
+    api: { ...(contact ? { contact_id: contact } : {}), ...(currency ? { currency } : {}), ...(open ? { open } : {}) },
+    keep: { [key]: contact, currency, open },
+    active: Boolean(contact || currency || open),
+  };
+}
+
+/** "Open invoices of Hamburg Kaffee Import GmbH in USD": what a narrowed list shows. `name`: the customer's or supplier's. */
+export function filterText(f: ContactFilter, plural: string, name: string): string {
+  const text = `${f.api.open ? `open ${plural}` : plural}${f.api.contact_id ? ` of ${name}` : ""}${f.api.currency ? ` in ${f.api.currency}` : ""}`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyPage, listQuery, paged } from "./lists";
+import { contactFilter, emptyPage, filterText, listQuery, paged } from "./lists";
 
 describe("a list's period and pages", () => {
   it("sends the period's ends, none for an open end, and a cursor only when it is one", () => {
@@ -15,5 +15,20 @@ describe("a list's period and pages", () => {
     expect(page.map((x) => x * 2)).toEqual([2, 4, 6]);
     expect([page.next, page.prev]).toEqual(["n", null]);
     expect([emptyPage().length, emptyPage().next]).toEqual([0, null]);
+  });
+
+  it("narrows a list to one customer or supplier, one currency and open only, as the address asks and nothing else", () => {
+    const id = "0198a7c2-5d1e-7b3a-9f10-2c4e6a8b0d12";
+    const f = contactFilter({ customer: id, currency: "USD", open: "1" }, "customer");
+    expect(f).toEqual({ api: { contact_id: id, currency: "USD", open: "1" }, keep: { customer: id, currency: "USD", open: "1" }, active: true });
+    expect(filterText(f, "invoices", "Hamburg Kaffee Import GmbH")).toBe("Open invoices of Hamburg Kaffee Import GmbH in USD");
+    // Not an id, not a currency code, another list's key: not sent.
+    expect(contactFilter({ supplier: "1 OR 1=1", currency: "usd", open: "yes" }, "supplier")).toEqual({ api: {}, keep: { supplier: undefined, currency: undefined, open: undefined }, active: false });
+    expect(contactFilter({ customer: id }, "supplier").active).toBe(false);
+    // A list with no open filter (quotes, orders) leaves ?open= out.
+    const orders = contactFilter({ supplier: id, currency: "EUR", open: "1" }, "supplier", { open: false });
+    expect(orders.api).toEqual({ contact_id: id, currency: "EUR" });
+    expect(filterText(orders, "purchase orders", "Ethio Telecom")).toBe("Purchase orders of Ethio Telecom in EUR");
+    expect(filterText(contactFilter({ currency: "USD" }, "customer"), "quotes", "this customer")).toBe("Quotes in USD");
   });
 });

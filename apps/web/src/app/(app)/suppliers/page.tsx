@@ -1,5 +1,5 @@
 import Link from "@/components/Link";
-import { BalanceParts } from "@/components/BalanceFigures";
+import { BalanceParts, ForeignOpen } from "@/components/BalanceFigures";
 import { Card, PageTitle } from "@/components/ui";
 import { termsLabel } from "@/components/TermsSelect";
 import { getBaseCurrency, getPaymentTerms, getSuppliers } from "@/lib/data";
@@ -44,7 +44,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/suppli
                   </td>
                   <td className="num">{s.tax_id ?? "—"}</td>
                   <td>{termsLabel(terms, s.payment_terms_id, s.payment_terms_days)}</td>
-                  <td className="num text-right font-semibold">{formatAmount(s.open_balance)}<BalanceParts party={s} side="payable" id={s.id} link={!demo} />{(s.open_foreign ?? []).map((f) => <span key={f.currency} className="block text-[12px] font-normal text-muted">{f.currency} {formatAmount(f.amount)}</span>)}</td>
+                  <td className="num text-right font-semibold">{formatAmount(s.open_balance)}<BalanceParts party={s} side="payable" id={s.id} link={!demo} /><ForeignOpen items={s.open_foreign} /></td>
                 </tr>
               ))}
             </tbody>

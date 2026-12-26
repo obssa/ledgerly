@@ -1980,7 +1980,10 @@ export async function getQuote(kind: QuoteKind, id: string): Promise<QuoteDetail
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
 export async function getInvoices(q: ListQuery = {}): Promise<Paged<Invoice>> {
   await connection();
-  return paged(isDemoMode() ? { data: demoInvoices } : await withApi((ctx) => ledgerly.invoices(ctx, q)));
+  // The demo narrows its own rows as the API would (one customer's, in one currency, open only).
+  const demo = () => demoInvoices.filter((i) => (!q.contact_id || i.contact.id === q.contact_id) && (!q.currency || i.currency === q.currency)
+    && (!q.open || i.status === "posted" || i.status === "part_paid"));
+  return paged(isDemoMode() ? { data: demo() } : await withApi((ctx) => ledgerly.invoices(ctx, q)));
 }
 
 /** The general ledger for a period (one account, or all; optionally one location, class or project). null in the demo. */
