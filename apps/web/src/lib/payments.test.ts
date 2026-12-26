@@ -135,3 +135,60 @@ describe("a payment through an account in another currency", () => {
     expect(paymentCurrencies("GBP", [], "ETB", ["USD"])).toEqual(["ETB"]);   // a currency turned off is not offered
   });
 });
+
+describe("open in more than one currency", () => {
+  const invoice = (currency: string, amount_due: string, due_date: string | null, issue_date = "2026-10-01") => ({ currency, amount_due, due_date, issue_date });
+  const journal = (currency: string, open: string, due_date: string | null, date = "2026-09-01") => ({ currency, open, due_date, date });
+
+  it("counts and totals what is open in each other currency, in the order of the choices", async () => {
+    const { openAmounts, otherCurrencies } = await import("./payments");
+    const open = openAmounts(
+      [invoice("ETB", "500.00", "2026-11-01"), invoice("USD", "1000.00", "2026-11-05"), invoice("EUR", "10.00", null), invoice("USD", "200.50", null)],
+      [journal("USD", "0.25", null), journal("GBP", "75.00", "2026-12-01")],
+    );
+    expect(otherCurrencies(open, "ETB", ["ETB", "USD", "EUR"])).toEqual([
+      { currency: "USD", count: 3, documents: 2, journals: 1, total: "1200.75" },
+      { currency: "EUR", count: 1, documents: 1, journals: 0, total: "10.00" },
+      { currency: "GBP", count: 1, documents: 0, journals: 1, total: "75.00" },   // not a choice: after them
+    ]);
+    // Exact decimals, never floats: 0.1 + 0.2 is 0.30.
+    expect(otherCurrencies(openAmounts([invoice("USD", "0.10", null), invoice("USD", "0.20", null)]), "ETB")[0].total).toBe("0.30");
+    expect(otherCurrencies(open, "USD", ["ETB", "USD", "EUR"]).map((o) => o.currency)).toEqual(["ETB", "EUR", "GBP"]);
+    // Nothing owed, or only in the form's own currency: nothing to point at.
+    expect(otherCurrencies(openAmounts([invoice("USD", "0.00", null), invoice("ETB", "5.00", null)]), "ETB", ["ETB", "USD"])).toEqual([]);
+  });
+
+  it("says what is open in another currency, with the right words", async () => {
+    const { otherCurrencyText, openElsewhere } = await import("./payments");
+    expect(otherCurrencyText({ currency: "USD", count: 2, documents: 2, journals: 0, total: "1200.00" }, "invoice")).toBe("2 invoices, USD 1,200.00");
+    expect(otherCurrencyText({ currency: "USD", count: 2, documents: 1, journals: 1, total: "300.00" }, "bill")).toBe("1 bill and 1 amount owed by journal, USD 300.00");
+    expect(otherCurrencyText({ currency: "EUR", count: 2, documents: 0, journals: 2, total: "50.00" }, "bill")).toBe("2 amounts owed by journal, EUR 50.00");
+    expect(otherCurrencyText({ currency: "EUR", count: 1, documents: 0, journals: 1, total: "5.00" }, "invoice")).toBe("1 amount owed by journal, EUR 5.00");
+    const o = (currency: string, count: number) => ({ currency, count, documents: count, journals: 0, total: "1.00" });
+    expect(openElsewhere([o("ETB", 2)])).toBe("2 are open in ETB");
+    expect(openElsewhere([o("ETB", 1), o("EUR", 3)])).toBe("1 is open in ETB and 3 in EUR");
+    expect(openElsewhere([o("ETB", 1), o("EUR", 3), o("GBP", 1)])).toBe("1 is open in ETB, 3 in EUR and 1 in GBP");
+    expect(openElsewhere([])).toBe("");
+  });
+
+  it("opens a payment on a currency with something open", async () => {
+    const { openAmounts, openingCurrency } = await import("./payments");
+    const choices = ["ETB", "USD", "EUR"];
+    const onlyUsd = openAmounts([invoice("USD", "1200.00", "2026-12-01")]);
+    // A customer in birr whose only open invoices are in dollars opens on dollars, not on an empty birr list.
+    expect(openingCurrency(choices, onlyUsd, "ETB")).toBe("USD");
+    // The address wins when it names a choice (any case); a currency not offered is ignored.
+    expect(openingCurrency(choices, onlyUsd, "ETB", "eur")).toBe("EUR");
+    expect(openingCurrency(choices, onlyUsd, "ETB", "GBP")).toBe("USD");
+    // The contact's own currency when something is open in it, even if something else is older.
+    const both = openAmounts([invoice("USD", "10.00", "2026-01-01"), invoice("ETB", "10.00", "2026-06-01")]);
+    expect(openingCurrency(choices, both, "ETB")).toBe("ETB");
+    // No own currency: the open item due first, journals' amounts too (no due date: its date).
+    expect(openingCurrency(choices, both, null)).toBe("USD");
+    expect(openingCurrency(choices, openAmounts([invoice("USD", "10.00", "2026-03-01")], [journal("EUR", "5.00", null, "2026-02-01")]), null)).toBe("EUR");
+    // Nothing open: the first choice, as before.
+    expect(openingCurrency(choices, [], "ETB")).toBe("ETB");
+    expect(openingCurrency(choices, openAmounts([invoice("USD", "0.00", null)]), null)).toBe("ETB");
+    expect(openingCurrency([], [], null)).toBeUndefined();
+  });
+});

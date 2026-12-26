@@ -22,6 +22,7 @@ import { getSession } from "./session";
 import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
 import { api } from "./api";
 import type { PartyOpenItems } from "./applications";
+import { openAmounts, otherCurrencies, type OtherCurrency } from "./payments";
 import type { IssueGroup, IssueReport, IssueReportList, IssueStatusSummary } from "./issues";
 import { DEFAULT_DATE_PREFS, formatDate, formatDateTime, pickDateFormat, todayIn, type DatePrefs } from "@/lib/dates";
 import type { AsOfPreset, PeriodContext, RangePreset } from "./periods";
@@ -1400,11 +1401,15 @@ export async function getSupplierCredits(q: ListQuery = {}) {
   return paged(isDemoMode() ? { data: [] } : await withApi((ctx) => ledgerly.supplierCredits(ctx, q)));
 }
 
-/** A supplier's open bills in one currency, by due date: what a supplier credit can be applied to. */
-export async function getOpenBills(contactId: string, currency: string): Promise<Bill[]> {
+/**
+ * A supplier's open bills in one currency, by due date: what a supplier credit (or an advance) can be applied to; and,
+ * counted per currency, those open in any other, where it cannot go.
+ */
+export async function getOpenBills(contactId: string, currency: string): Promise<{ open: Bill[]; elsewhere: OtherCurrency[] }> {
   await connection();
-  if (isDemoMode()) return [];
-  return (await withApi((ctx) => everyPage((cursor) => ledgerly.openBills(contactId, ctx, cursor)))).filter((b) => b.currency === currency);
+  if (isDemoMode()) return { open: [], elsewhere: [] };
+  const all = await withApi((ctx) => everyPage((cursor) => ledgerly.openBills(contactId, ctx, cursor)));
+  return { open: all.filter((b) => b.currency === currency), elsewhere: otherCurrencies(openAmounts(all), currency) };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
@@ -1826,11 +1831,15 @@ export async function getCreditNotes(q: ListQuery = {}): Promise<Paged<(Invoice 
   return paged(isDemoMode() ? { data: [] } : await withApi((ctx) => ledgerly.creditNotes(ctx, q)));
 }
 
-/** A customer's open invoices in one currency, oldest first: where a credit note's leftover credit can go. */
-export async function getOpenInvoices(contactId: string, currency: string): Promise<Invoice[]> {
+/**
+ * A customer's open invoices in one currency, oldest first: where a credit note's leftover credit (or a payment's) can
+ * go; and, counted per currency, those open in any other, where it cannot.
+ */
+export async function getOpenInvoices(contactId: string, currency: string): Promise<{ open: Invoice[]; elsewhere: OtherCurrency[] }> {
   await connection();
-  if (isDemoMode()) return [];
-  return (await withApi((ctx) => everyPage((cursor) => ledgerly.openInvoices(contactId, ctx, cursor)))).filter((i) => i.currency === currency);
+  if (isDemoMode()) return { open: [], elsewhere: [] };
+  const all = await withApi((ctx) => everyPage((cursor) => ledgerly.openInvoices(contactId, ctx, cursor)));
+  return { open: all.filter((i) => i.currency === currency), elsewhere: otherCurrencies(openAmounts(all), currency) };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */

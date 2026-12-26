@@ -3094,7 +3094,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "a customer paid their invoice",
    "mark an invoice as paid",
    "enter money received from a customer",
-   "record a receipt against an invoice"
+   "record a receipt against an invoice",
+   "customer owes in two currencies",
+   "no open invoices but the customer owes in dollars"
   ],
   "use-a-credit": [
    "use customer's credit on a new invoice",
@@ -3989,7 +3991,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "pay a bill",
    "record a payment to a supplier",
    "mark a bill as paid",
-   "record that i paid a supplier"
+   "record that i paid a supplier",
+   "supplier has bills in two currencies",
+   "no open bills shown but the supplier's bill is in dollars"
   ],
   "use-a-credit": [
    "apply an advance to a bill",
@@ -4068,7 +4072,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "pay part of a bill in a payment run",
    "tax withheld for each supplier in a run",
    "can i write cheques from pay many bills",
-   "pay all the bills due from one account"
+   "pay all the bills due from one account",
+   "dollar bills are missing from the payment run"
   ],
   "schedule-a-payment-for-later": [
    "plan a payment for next week",
