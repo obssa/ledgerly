@@ -786,7 +786,9 @@ try {
     // Opening balance equity now reads zero on the trial balance as at the conversion date.
     await open(`/reports/trial-balance?as_of=${asAt}`);
     const obe = (await cellsOf("main tbody tr")).find((r) => r.some((c) => /Opening balance equity/.test(c)));
-    check(!obe || obe.slice(1).every((c) => c === "" || cents(c) === 0), `Opening balance equity is not zero as at the conversion date: ${JSON.stringify(obe)}`);
+    // Its row's amounts only (the row also holds its name, and a fold or code when shown): none, or every one zero.
+    const amounts = (obe ?? []).filter((c) => /^[−-]?[\d,]+\.\d{2}$/.test(c));
+    check(amounts.every((c) => cents(c) === 0), `Opening balance equity is not zero as at the conversion date: ${JSON.stringify(obe)}`);
 
     // A journal dated on the conversion date is refused, with the reason.
     await fillJournal({ memo: `E2E E1 ${stamp}: dated in the old books`, lines: [{ account: MARKETING, debit: "100" }, { account: BANK, credit: "100" }] });
