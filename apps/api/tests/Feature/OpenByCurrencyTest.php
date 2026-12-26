@@ -45,7 +45,7 @@ final class OpenByCurrencyTest extends TestCase
         $this->posted('invoices', $this->document($customer, 'ETB', '1000'));
         $this->postJson('/api/v1/journal-entries', ['date' => '2026-11-12', 'memo' => 'Sample shipment charged', 'lines' => [
             ['account_id' => $ar, 'debit' => '250', 'contact_id' => $customer, 'description' => 'Sample shipment'],
-            ['account_id' => $this->c['equity'], 'credit' => '250'],
+            ['account_id' => $this->c['sales'], 'credit' => '250'],
         ]], $this->h)->assertCreated();
         $this->posted('invoices', $this->document($customer, 'USD', '500'));
         $this->posted('invoices', $this->document($customer, 'USD', '700'));
