@@ -813,6 +813,7 @@ try {
     await page.waitForURL(at("/payments-made/new"));
     await landed();
     await $(`input[aria-label="Pay ${bill}"]`).fill("1800");
+    await $("#amount").fill("1800");
     await send(page.getByRole("button", { name: "Record payment" }), at(`/payments-made/${UUID}`));
     return `locked as at ${asAt}, bill ${bill} paid after it`;
   });
