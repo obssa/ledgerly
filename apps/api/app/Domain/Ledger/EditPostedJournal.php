@@ -68,6 +68,13 @@ final class EditPostedJournal
         if (JournalItems::applied((string) $entry->company_id, (string) $entry->getKey())) {
             return 'An open item of this journal is applied: un-apply it first, then edit the journal.';
         }
+        // 168: dated on or before the conversion date of locked opening balances, it stands for good.
+        $until = OpeningLock::until((string) $entry->company_id);
+        if ($until !== null && substr((string) $entry->entry_date, 0, 10) <= $until) {
+            $date = (new \DateTimeImmutable($until))->format('d/m/Y');
+
+            return "The opening balances are locked as at {$date} and this journal is dated on or before it: it stands as it is. Record the correction as a new journal dated after {$date}.";
+        }
 
         return null;
     }

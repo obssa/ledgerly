@@ -262,6 +262,7 @@ const SOURCE_WORDS: Record<string, string> = {
   invoice: "Invoice", credit_note: "Credit note", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", sales_receipt: "Cash sale",
   payment_received: "Payment received", payment_made: "Payment made", refund: "Refund", deposit: "Deposit",
   manual: "Manual journal", reversal: "Reversal", opening: "Opening balances", closing: "Year-end close", adjustment: "Audit adjustment",
+  opening_equity: "Opening balance equity moved",
   transfer: "Transfer", payment: "Payment", payment_allocation: "Payment applied later", stock_adjustment: "Stock adjustment",
   bank_transaction: "Bank statement line", cash_count: "Cash count", bounced_cheque: "Bounced cheque",
   expense_claim: "Expense claim", goods_receipt: "Goods received", delivery_note: "Delivery note", depreciation: "Depreciation",

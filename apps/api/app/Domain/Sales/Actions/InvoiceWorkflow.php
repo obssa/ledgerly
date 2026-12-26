@@ -71,6 +71,12 @@ final class InvoiceWorkflow
                 throw new LedgerException($applied);
             }
             $this->states->assert('invoice', $invoice->status, 'void', $invoice->label());
+            // 168: one brought in from the old books stands once the opening balances are locked (the database refuses it too).
+            if ($invoice->opening && ($until = \App\Domain\Ledger\OpeningLock::until((string) $invoice->company_id)) !== null) {
+                $credit = $invoice->type === 'bill' ? 'a supplier credit' : 'a credit note';
+                throw new LedgerException("{$invoice->number} came from the old books, and the opening balances are locked as at "
+                    . (new DateTimeImmutable($until))->format('d/m/Y') . ": it is never voided. Issue {$credit} for what was wrong.");
+            }
             // The database refuses it too (050); said here in words.
             if (DB::table('invoice_retentions')->where('document_id', $invoice->getKey())->whereNull('released_on')->exists()) {
                 throw new LedgerException("{$invoice->number} holds retention: release it before voiding the invoice.");

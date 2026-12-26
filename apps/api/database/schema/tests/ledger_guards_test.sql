@@ -6855,6 +6855,151 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T210: the opening balances are locked once, for good (168). A company is never created locked; an accountant
+-- cannot lock; the lock needs when and by whom and a conversion date. Once locked: nothing posts on or before the
+-- conversion date (the day after does), the opening entry is never reversed, no stock moves on or before it, no
+-- invoice from the old books is added, one there keeps what it was brought in with and is never voided (its notes
+-- may change), and the lock, its author and the conversion date never change, for the owner role too. Another
+-- company is not touched. A company of its own, T210, owner f1, accountant c4. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency, conversion_date) VALUES
+  ('00000000-0000-0000-0000-0000002100c0', '00000000-0000-0000-0000-0000000000a0', 'Company T210', 'ET', 'ETB', '2026-06-30');
+INSERT INTO memberships (company_id, user_id, role) VALUES
+  ('00000000-0000-0000-0000-0000002100c0', '00000000-0000-0000-0000-0000000000f1', 'owner'),
+  ('00000000-0000-0000-0000-0000002100c0', '00000000-0000-0000-0000-0000000000c4', 'accountant');
+INSERT INTO accounts (id, company_id, code, name, type) VALUES
+  ('00000000-0000-0000-0000-0000002100a1', '00000000-0000-0000-0000-0000002100c0', 'T210-1', 'Cash T210', 'asset'),
+  ('00000000-0000-0000-0000-0000002100a2', '00000000-0000-0000-0000-0000002100c0', 'T210-2', 'Capital T210', 'equity');
+INSERT INTO contacts (id, company_id, name, is_customer) VALUES
+  ('00000000-0000-0000-0000-0000002100d1', '00000000-0000-0000-0000-0000002100c0', 'Customer T210', true);
+INSERT INTO items (id, company_id, sku, name, type) VALUES
+  ('00000000-0000-0000-0000-0000002100b1', '00000000-0000-0000-0000-0000002100c0', 'T210-SKU', 'Coffee T210', 'inventory');
+INSERT INTO warehouses (id, company_id, name) VALUES
+  ('00000000-0000-0000-0000-0000002100b2', '00000000-0000-0000-0000-0000002100c0', 'Store T210');
+DO $$ BEGIN
+  -- a: a company is not created locked.
+  BEGIN
+    INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency, conversion_date, opening_locked_at, opening_locked_by) VALUES
+      ('00000000-0000-0000-0000-0000002100c9', '00000000-0000-0000-0000-0000000000a0', 'Born locked T210', 'ET', 'ETB', '2026-06-30', now(), '00000000-0000-0000-0000-0000000000f1');
+    RAISE EXCEPTION 'FAIL T210a: a company was created with its opening balances locked';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002100c0', true) \gset ignore_
+DO $$
+DECLARE
+  co      constant uuid := '00000000-0000-0000-0000-0000002100c0';
+  cash    constant uuid := '00000000-0000-0000-0000-0000002100a1';
+  capital constant uuid := '00000000-0000-0000-0000-0000002100a2';
+  item    constant uuid := '00000000-0000-0000-0000-0000002100b1';
+  store   constant uuid := '00000000-0000-0000-0000-0000002100b2';
+  opening constant uuid := '00000000-0000-0000-0000-0000002100e1';
+  old_inv constant uuid := '00000000-0000-0000-0000-0000002100f1';
+  day     date;
+BEGIN
+  -- b: before the lock, the opening entry, stock on hand and an invoice from the old books go in on or before the date.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (opening, co, 1, '2026-06-30', 'ETB', 'opening');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (co, opening, 1, cash, 1000, 0, 1000), (co, opening, 2, capital, 0, 1000, -1000);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  INSERT INTO stock_moves (company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, reference) VALUES
+    (co, item, store, '2026-06-30', 'opening', 10, 50, 'Opening T210');
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, due_date, currency, total, amount_due, opening) VALUES
+    (old_inv, co, 'invoice', 'OLD-T210', '00000000-0000-0000-0000-0000002100d1', '2026-06-15', '2026-07-15', 'ETB', 100, 100, true);
+  -- c: an accountant cannot lock.
+  PERFORM set_config('app.user_id', '00000000-0000-0000-0000-0000000000c4', true);
+  BEGIN
+    UPDATE companies SET opening_locked_at = now(), opening_locked_by = '00000000-0000-0000-0000-0000000000c4' WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210c: an accountant locked the opening balances';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true);
+  -- d: the lock needs when and by whom.
+  BEGIN
+    UPDATE companies SET opening_locked_at = now() WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210d: the opening balances were locked without saying by whom';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- e: the owner locks; another company's row is not reached from here.
+  UPDATE companies SET opening_locked_at = now(), opening_locked_by = '00000000-0000-0000-0000-0000000000f1' WHERE id = co;
+  UPDATE companies SET opening_locked_at = now(), opening_locked_by = '00000000-0000-0000-0000-0000000000f1' WHERE id = '00000000-0000-0000-0000-00000000000a';
+  -- f: nothing posts on or before the conversion date; the day after does.
+  FOREACH day IN ARRAY ARRAY['2026-06-30', '2026-01-02']::date[] LOOP
+    BEGIN
+      INSERT INTO journal_entries (company_id, number, entry_date, currency, source_type) VALUES (co, 2, day, 'ETB', 'manual');
+      RAISE EXCEPTION 'FAIL T210f: an entry dated % posted after the opening balances were locked', day;
+    EXCEPTION WHEN check_violation THEN NULL; END;
+  END LOOP;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES ('00000000-0000-0000-0000-0000002100e2', co, 3, '2026-07-01', 'ETB', 'manual');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (co, '00000000-0000-0000-0000-0000002100e2', 1, cash, 5, 0, 5), (co, '00000000-0000-0000-0000-0000002100e2', 2, capital, 0, 5, -5);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- g: the opening entry is never reversed.
+  BEGIN
+    UPDATE journal_entries SET status = 'reversed' WHERE id = opening;
+    RAISE EXCEPTION 'FAIL T210g: the opening entry was reversed after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- h: no stock moves on or before the conversion date; the day after they do.
+  BEGIN
+    INSERT INTO stock_moves (company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, reference) VALUES
+      (co, item, store, '2026-06-30', 'opening', 1, 50, 'Late T210');
+    RAISE EXCEPTION 'FAIL T210h: stock moved on the conversion date after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO stock_moves (company_id, item_id, warehouse_id, moved_on, kind, quantity, unit_cost, reference) VALUES
+    (co, item, store, '2026-07-01', 'purchase', 1, 50, 'Bought T210');
+  -- i: no invoice from the old books is added; one there keeps what it came with and is never voided; its notes change.
+  BEGIN
+    INSERT INTO documents (company_id, type, number, contact_id, issue_date, currency, total, amount_due, opening) VALUES
+      (co, 'invoice', 'OLD-T210-2', '00000000-0000-0000-0000-0000002100d1', '2026-06-20', 'ETB', 100, 100, true);
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books was added after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET due_date = '2026-08-15' WHERE id = old_inv;
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books changed its due date after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET total = 999 WHERE id = old_inv;
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books changed its amount after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE documents SET status = 'void' WHERE id = old_inv;
+    RAISE EXCEPTION 'FAIL T210i: an invoice from the old books was voided after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE documents SET notes = 'Customer asked for a copy' WHERE id = old_inv;
+  -- j: the lock, its author and the conversion date never change.
+  BEGIN
+    UPDATE companies SET opening_locked_at = NULL, opening_locked_by = NULL WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210j: the opening balances were unlocked';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE companies SET opening_locked_by = '00000000-0000-0000-0000-0000000000c4' WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210j: who locked the opening balances changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    UPDATE companies SET conversion_date = '2026-05-31' WHERE id = co;
+    RAISE EXCEPTION 'FAIL T210j: the conversion date moved after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+-- k: the owner role cannot unlock or post before the date either; company A was never locked.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE companies SET opening_locked_at = NULL, opening_locked_by = NULL WHERE id = '00000000-0000-0000-0000-0000002100c0';
+    RAISE EXCEPTION 'FAIL T210k: the owner role unlocked the opening balances';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO journal_entries (company_id, number, entry_date, currency, source_type) VALUES ('00000000-0000-0000-0000-0000002100c0', 4, '2026-06-30', 'ETB', 'manual');
+    RAISE EXCEPTION 'FAIL T210k: the owner role posted on the conversion date after the lock';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF (SELECT opening_locked_at FROM companies WHERE id = '00000000-0000-0000-0000-00000000000a') IS NOT NULL THEN
+    RAISE EXCEPTION 'FAIL T210e: another company was locked from this one';
+  END IF;
+  RAISE NOTICE 'PASS T210 the opening balances are locked once, by an owner, for good: nothing on or before the conversion date posts, moves, is added, changed or voided, for every role; another company is untouched';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

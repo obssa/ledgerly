@@ -82,6 +82,7 @@ export type TxGroup = (typeof GROUPS)[number][0];
 const TYPE_LABELS: Record<string, string> = {
   invoice: "Invoice", credit_note: "Credit note", bill: "Bill", vendor_credit: "Supplier credit", sales_receipt: "Cash sale",
   payment_received: "Payment received", payment_made: "Payment made", manual: "Journal entry", reversal: "Reversal", opening: "Opening balance", fx_remainder: "Exchange difference cleared",
+  opening_equity: "Opening balance equity moved",
   closing: "Year-end close", adjustment: "Adjustment", transfer: "Transfer", expense: "Expense", payment_allocation: "Payment applied",
 };
 export const typeLabel = (t: string) => TYPE_LABELS[t] ?? t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, " ");

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Ledger;
 
 use App\Domain\Ledger\Exceptions\NeedsConfirmation;
+use App\Domain\Ledger\Exceptions\OpeningLocked;
 use App\Domain\Ledger\Exceptions\PeriodLocked;
 use App\Domain\Ledger\Models\JournalEntry;
 use App\Domain\Tenancy\Models\Membership;
@@ -34,6 +35,12 @@ final class EditGuard
     /** What a request may confirm today (`acknowledge.*`). A closed fiscal year is not asked about yet. */
     public const CONFIRMABLE = [Acknowledged::RECONCILED, Acknowledged::MATCHED, Acknowledged::CLOSED_PERIOD];
 
+    /**
+     * Dated on or before the conversion date of locked opening balances (168): never confirmable, for anyone. A screen
+     * shows it with can_proceed false; deciding on it is refused.
+     */
+    public const OPENING_LOCKED = 'opening_locked';
+
     public function __construct(private readonly PostingService $posting)
     {
     }
@@ -49,15 +56,21 @@ final class EditGuard
     public function warnings(iterable $entries, ?array $proposed = null, array $except = []): array
     {
         $warnings = [];
+        $locked = null;
         foreach ($entries as $entry) {
             foreach ($this->posting->editWarnings($entry, $proposed) as $warning) {
                 if (! in_array($warning['kind'], $except, true)) {
                     $warnings[json_encode($warning, JSON_THROW_ON_ERROR)] = $warning;
                 }
             }
+            $until = OpeningLock::until((string) $entry->company_id);
+            $dates = [substr((string) $entry->entry_date, 0, 10), ...(isset($proposed['date']) ? [(string) $proposed['date']] : [])];
+            if ($until !== null && min($dates) <= $until) {
+                $locked = ['kind' => self::OPENING_LOCKED, 'locked_until' => $until];
+            }
         }
 
-        return array_values($warnings);
+        return [...($locked === null ? [] : [$locked]), ...array_values($warnings)];
     }
 
     /**
@@ -72,6 +85,9 @@ final class EditGuard
     public function preview(iterable $entries, ?Membership $membership, ?array $proposed = null, array $except = []): array
     {
         return array_map(function (array $warning) use ($membership) {
+            if ($warning['kind'] === self::OPENING_LOCKED) {
+                return [...$warning, 'can_proceed' => false, 'ask' => OpeningLocked::asAt((string) $warning['locked_until'])->getMessage()];
+            }
             $may = $warning['kind'] !== Acknowledged::CLOSED_PERIOD || (bool) $membership?->can('periods.reopen');
 
             return [...$warning, 'can_proceed' => $may,
@@ -111,6 +127,9 @@ final class EditGuard
         $kinds = array_values(array_unique(array_column($warnings, 'kind')));
 
         foreach ($warnings as $warning) {
+            if ($warning['kind'] === self::OPENING_LOCKED) {
+                throw OpeningLocked::asAt((string) $warning['locked_until'], "Cannot {$what}");
+            }
             if ($warning['kind'] === Acknowledged::CLOSED_PERIOD && ! $membership?->can('periods.reopen')) {
                 throw new PeriodLocked("Books are closed until {$warning['closed_until']}. Only an admin can {$what}.");
             }

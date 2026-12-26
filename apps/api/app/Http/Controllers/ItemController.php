@@ -86,6 +86,10 @@ final class ItemController extends Controller
         $this->authorizeCompany('inventory.items');
         if ($request->filled('opening')) {
             $this->authorizeCompany('inventory.adjust');   // it posts to the ledger, as on the Stock tab
+            // 168: on hand when added is set against Opening balance equity, closed once the opening balances are locked.
+            if (\App\Domain\Ledger\OpeningLock::until($this->current->id()) !== null) {
+                throw ValidationException::withMessages(['opening.quantity' => ['The opening balances are locked: save the product without stock, then bring it in with a bill or a stock count.']]);
+            }
         }
         $data = $this->validated($request, null);
         $opening = $this->opening($request, $data, $warehouses);

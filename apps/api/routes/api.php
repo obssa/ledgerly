@@ -302,6 +302,7 @@ Route::prefix('v1')->group(function () {
             Route::post('opening-balances/invoices', [OpeningBalanceController::class, 'invoice']);
             Route::post('opening-balances/bills', [OpeningBalanceController::class, 'bill']);
             Route::post('opening-balances/credits', [OpeningBalanceController::class, 'credit']);   // a customer's credit or a supplier's advance at conversion (140)
+            Route::post('opening-balances/lock', [OpeningBalanceController::class, 'lock']);   // finished: locked for good (168), owner or admin
 
             Route::get('accounts', [LedgerController::class, 'accounts']);
             Route::get('chart', [ChartController::class, 'index']);
