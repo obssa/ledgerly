@@ -206,22 +206,22 @@ fieldset {
   html[data-assist-open] .entry-bar { right: 400px; }
 }
 
-/* An entry page (components/entry): a new or changed record fills the window under the header bar. Its save bar
-   (EntryBar), or its loading screen (EntryPage), carries data-entry-page. The side menu, its colour band, the section
-   tabs and the phone's menu button go while it is open; the form may use up to 1600px, and the page keeps room at the
-   bottom for the save bar, which is fixed to the foot of the window. */
-html:has([data-entry-page]) [data-rail],
-html:has([data-entry-page]) [data-section-tabs],
-html:has([data-entry-page]) [data-menu-button] { display: none; }
-html:has([data-entry-page]) div:has(> [data-rail]) { background-image: none; }
-html:has([data-entry-page]) #content,
-html:has([data-entry-page]) [data-topbar] > div { max-width: 1600px; }
-html:has([data-entry-bar]) #content { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+/* An entry page (components/entry): a new or changed record fills the window under the header bar. The side menu,
+   its colour band, the section tabs and the phone's menu button go while it is open; the form may use up to 1600px,
+   and the page keeps room at the bottom for the save bar, which is fixed to the foot of the window.
+   Which page is open: once the app runs, the one on the screen marks <html> (data-entry-page, data-entry-bar:
+   components/entry/entryMode.ts), because the router keeps the pages just left in the document, hidden, and their
+   markers must not keep the menus away (27 Dec 2026: the side menu stayed hidden after a form was closed). Before
+   that (data-marks-ready not yet set: the first paint of a page loaded directly), the marker in the page decides. */
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) :is([data-rail], [data-section-tabs], [data-menu-button]) { display: none; }
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) div:has(> [data-rail]) { background-image: none; }
+:is(html[data-entry-page], html:not([data-marks-ready]):has([data-entry-page])) :is(#content, [data-topbar] > div) { max-width: 1600px; }
+:is(html[data-entry-bar], html:not([data-marks-ready]):has([data-entry-bar])) #content { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
 .entry-bar { padding-bottom: env(safe-area-inset-bottom); }
 /* The session's notice (components/SessionTimer) stands above the save bar, which may take two rows on a phone. */
-html:has([data-entry-bar]) .session-notice { bottom: calc(9rem + env(safe-area-inset-bottom)); }
+:is(html[data-entry-bar], html:not([data-marks-ready]):has([data-entry-bar])) .session-notice { bottom: calc(9rem + env(safe-area-inset-bottom)); }
 @media print {
-  html:has([data-entry-bar]) #content { padding-bottom: 0; }
+  :is(html[data-entry-bar], html:not([data-marks-ready]):has([data-entry-bar])) #content { padding-bottom: 0; }
 }
 
 /* Menus and panels open with a short drop, not a jump. */
@@ -253,8 +253,9 @@ html:has([data-entry-bar]) .session-notice { bottom: calc(9rem + env(safe-area-i
   .tbl th { background: none; }
   .tbl tr { break-inside: avoid; }
   .tbl thead { display: table-header-group; }
-  /* A report heads itself (company, report, period): the shell's printed company line would say it twice. */
-  body:has(.report-header) .printed-company { display: none; }
+  /* A report heads itself (company, report, period): the shell's printed company line would say it twice. The report
+     on the screen marks <html> (ReportHeader): one left behind, kept hidden by the router, must not hide the line. */
+  :is(html[data-report-page], html:not([data-marks-ready]):has(.report-header)) .printed-company { display: none; }
   .report-header, .report-footer { break-inside: avoid; }
 }
 

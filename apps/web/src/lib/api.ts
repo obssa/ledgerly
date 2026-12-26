@@ -59,6 +59,8 @@ export interface CompanySettings {
   books_closed_until: string | null;
   /** True once anything is posted: the fields in locked_fields can no longer change. */
   books_started: boolean;
+  /** 168: when the opening balances were finished and locked (the conversion date is then locked with them); null while open. */
+  opening_locked_at?: string | null;
   /** 100: whether the company has a logo (served at /company-logo). */
   has_logo?: boolean;
   locked_fields: string[];
@@ -230,7 +232,28 @@ export interface OpeningBalances {
   documents?: OpeningDocument[];
   /** Customers' credits and advances to suppliers brought in at conversion (140): open items of journals, not documents. */
   credits?: { id: string; journal_entry_id: string; number: string | null; side: "receivable" | "payable"; contact: { id: string; name: string }; currency: string; amount: string; amount_open: string }[];
-  can: { enter: boolean };
+  /** 168: when and by whom they were finished and locked; null while they are open. Once locked nothing on the page changes. */
+  locked?: { at: string; by: { id: string; name: string | null } } | null;
+  /** What was brought in, for the check before locking. */
+  summary?: OpeningSummary;
+  /** Opening balance equity as at the conversion date, credit less debit: offered to be moved to zero as they are locked. */
+  equity_left?: string;
+  /** Where it may be moved: active equity accounts in the company's currency, Retained earnings first. Empty once locked. */
+  equity_accounts?: { id: string; code: string; name: string; system_key: string | null }[];
+  /** enter and lock: allowed now; take_part: the role enters or locks them at all, locked or not. */
+  can: { enter: boolean; lock?: boolean; take_part?: boolean };
+}
+
+/** 168: what the opening balances brought in from the old books, by kind. */
+export interface OpeningSummary {
+  lines: number;
+  invoices: { count: number; open: { currency: string; amount: string }[] };
+  bills: { count: number; open: { currency: string; amount: string }[] };
+  credits: { count: number; open: { currency: string; amount: string }[] };
+  stock: { items: number; value: string };
+  fixed_assets: { count: number; cost: string };
+  /** Nothing at all: a new business whose books start on the conversion date. */
+  nothing: boolean;
 }
 
 /** A control account's balance on the conversion date, from the detail behind it (open invoices, bills, stock). */
@@ -912,6 +935,8 @@ export interface JournalDetail {
   edit_blocked?: string | null;
   /** What an edit or a reversal asks the person to confirm first (reconciled, matched, closed books); not refusals. */
   edit_warnings?: EditWarning[];
+  /** 168: the conversion date, when the opening balances are locked and this entry is dated on or before it: it stands as it is. */
+  opening_locked?: string | null;
   /** apply: who may use this journal's open items against invoices, bills and payments, by side (141). */
   can: { reverse: boolean; edit?: boolean; apply?: { receivable: boolean; payable: boolean } };
 }
@@ -1460,6 +1485,8 @@ export interface Bill extends Invoice {
 }
 
 export interface BillDetail extends Bill {
+  /** 168: brought in from the old books, and the opening balances are locked: never voided; a supplier credit corrects it. */
+  opening_locked?: boolean;
   /** 141: the settlements standing on it (payments, credits, journals' open items), each un-applied on its own. */
   applications?: Application[];
   /** A supplier credit (vendor_credit) is read and approved through the bill routes, like a credit note through invoices. */
@@ -1528,6 +1555,8 @@ export interface SalesReceipt extends Invoice {
 }
 
 export interface InvoiceDetail extends Invoice {
+  /** 168: brought in from the old books, and the opening balances are locked: never voided or renumbered; a credit note corrects it. */
+  opening_locked?: boolean;
   /** 141: the settlements standing on it (payments, credits, journals' open items), each un-applied on its own. */
   applications?: Application[];
   type: "invoice" | "credit_note";
@@ -2776,6 +2805,9 @@ export const ledgerly = {
     api<{ moved: Moved }>(`accounts/${encodeURIComponent(id)}/move-to-control`, { ...ctx, method: "POST", body }),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),
+  /** 168: finished, locked for good; with move_equity_to, Opening balance equity is first moved to zero against that account. */
+  lockOpeningBalances: (body: { confirm: true; move_equity_to?: string }, ctx: RequestOptions) =>
+    api<OpeningBalances>("opening-balances/lock", { ...ctx, method: "POST", body }),
   /** Entered again, the opening entry is replaced: what that touches (a reconciled bank line, closed books) is confirmed first (150: 409). */
   saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string }[], ctx: RequestOptions, acknowledge?: AckKind[]) =>
     api<OpeningBalances>("opening-balances", { ...ctx, method: "PUT", body: { lines, ...(acknowledge?.length ? { acknowledge } : {}) } }),

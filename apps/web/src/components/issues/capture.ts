@@ -1,6 +1,7 @@
 "use client";
 
 import { cleanPagePath } from "@/lib/issues";
+import { shownAll } from "@/lib/shownPage";
 
 /**
  * What Report an issue takes from the page in front of the person (API schema 127): a picture of the window as they
@@ -28,7 +29,7 @@ export function listenForErrors(): void {
 
 /** The open tabs of the page (its own, then a tab inside it), as "Payments" or "Reports › Compare". */
 function openTabs(): string | null {
-  const labels = [...document.querySelectorAll<HTMLElement>('main .seg-item[aria-current="page"], main [role="tab"][aria-selected="true"]')]
+  const labels = shownAll('main .seg-item[aria-current="page"], main [role="tab"][aria-selected="true"]')
     .map((el) => [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? "").join("").trim() || el.innerText.trim())
     .filter((t) => t !== "");
   return labels.length === 0 ? null : [...new Set(labels)].join(" › ").slice(0, 100);
@@ -43,7 +44,7 @@ export interface PageFacts {
 }
 
 export function pageFacts(): PageFacts {
-  const heading = document.querySelector("main h1")?.textContent?.trim().slice(0, 200) || null;
+  const heading = shownAll("main h1")[0]?.textContent?.trim().slice(0, 200) || null;
   return {
     path: cleanPagePath(location.pathname, location.search, location.hash),
     title: document.title.slice(0, 200),

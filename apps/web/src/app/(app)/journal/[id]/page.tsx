@@ -80,6 +80,13 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
         </p>
       )}
       {e.edit_blocked && !earlier && <p role="note" className="mb-3 text-[13px] text-muted">{e.edit_blocked}</p>}
+      {/* 168: dated on or before the locked opening balances. A manual journal says so in edit_blocked already. */}
+      {e.opening_locked && !earlier && (e.source_type !== "manual" || !e.edit_blocked) && (
+        <p role="note" className="mb-3 text-[13px] text-muted">
+          The opening balances are locked as at <span className="num"><Dt v={e.opening_locked} /></span>, and this entry is dated on or before it: it
+          stands as it is. A correction is a new entry dated after it.
+        </p>
+      )}
       <StampLine history={history} />
       <DocumentColumns rail={
         <DocumentRail tabs={tabs} open={typeof attachment === "string" ? "files" : undefined} label="More about this entry"
@@ -161,7 +168,7 @@ export default async function JournalEntryPage({ params, searchParams }: PagePro
           </Card>
         );
       })}
-      {!e.can.reverse && e.status === "posted" && e.source_type !== "manual" && (
+      {!e.can.reverse && e.status === "posted" && e.source_type !== "manual" && !e.opening_locked && (
         <p className="text-[13px] text-muted">This entry was made by a {e.source_label}: correct it there (void, reverse or credit it), so the document and the books agree.</p>
       )}
       </DocumentColumns>

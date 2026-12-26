@@ -1,7 +1,7 @@
 /**
  * Getting started: the first things a new company does, in the order they are best done, on the Overview. Nothing is
  * kept about progress: each step is done when the books themselves say so (a money account was made the company's
- * own, the opening balances are in, somebody else was invited, an invoice exists). Three steps a company may rightly
+ * own, the opening balances are in and locked, somebody else was invited, an invoice exists). Three steps a company may rightly
  * have nothing to do for can be marked as not needed by an owner or admin (the company setting assistant.skipped).
  *
  * A person sees only the steps their own role can do; the list is gone when none is left to do, when an owner or
@@ -36,10 +36,21 @@ export function madeOwn(account: { code: string; name: string; bank_details?: ob
 }
 
 /**
- * What the books say about one step: true when it is done, false when it is still to do, null when this person's role
- * cannot do the step (it is then not listed for them).
+ * A step begun but not finished: still to do, with what is left in its own words and where it is finished (168: the
+ * opening balances are in, and still to be checked and locked).
  */
-export type StartFacts = Record<StartKey, boolean | null>;
+export interface StartBegun {
+  note: string;
+  href: string;
+  /** The button's word in place of "Open". */
+  action: string;
+}
+
+/**
+ * What the books say about one step: true when it is done, false when it is still to do, a StartBegun when it is
+ * begun, null when this person's role cannot do the step (it is then not listed for them).
+ */
+export type StartFacts = Record<StartKey, boolean | StartBegun | null>;
 
 export interface StartStep {
   key: StartKey;
@@ -53,6 +64,8 @@ export interface StartStep {
   state: "done" | "todo" | "skipped";
   /** An owner or admin can say this company has nothing to do here. */
   skippable: boolean;
+  /** The button's word, when not "Open" (a begun step: "Finish"). */
+  action?: string;
 }
 
 const STEPS: readonly Omit<StartStep, "state" | "skippable">[] = [
@@ -65,7 +78,7 @@ const STEPS: readonly Omit<StartStep, "state" | "skippable">[] = [
 
 const DONE: Record<StartKey, string> = {
   banks: "You have a bank, wallet or cash account of your own.",
-  opening: "Your opening balances are in.",
+  opening: "Your opening balances are in and locked.",
   tax: "Your tax number is on file. The rates are there to check whenever you like.",
   team: "Somebody else is in the company with you.",
   invoice: "Your first invoice is in the books.",
@@ -81,10 +94,25 @@ const SKIPPED: Partial<Record<StartKey, string>> = {
 export function startSteps(facts: StartFacts, skipped: readonly string[]): StartStep[] {
   return STEPS.filter((s) => facts[s.key] !== null).map((s) => {
     const skippable = SKIPPABLE.includes(s.key);
+    const fact = facts[s.key];
+    // Begun in the books counts before "not needed" too: what was begun is still to finish.
+    if (typeof fact === "object" && fact !== null) return { ...s, note: fact.note, href: fact.href, action: fact.action, state: "todo", skippable };
     // Done in the books counts before "not needed": a team that was invited after all is simply done.
-    const state = facts[s.key] === true ? "done" : skippable && skipped.includes(s.key) ? "skipped" : "todo";
+    const state = fact === true ? "done" : skippable && skipped.includes(s.key) ? "skipped" : "todo";
     return { ...s, note: state === "done" ? DONE[s.key] : state === "skipped" ? SKIPPED[s.key] ?? s.note : s.note, state, skippable };
   });
+}
+
+/**
+ * 168: the opening balances step is done only once they are locked. Entered and not locked, it asks for the last
+ * check: an owner or admin finishes it in the lock pop-up, anyone else who enters them is told who does.
+ */
+export function openingFact(o: { entered: boolean; locked: boolean; canLock: boolean }): boolean | StartBegun {
+  if (o.locked) return true;
+  if (!o.entered) return false;
+  return o.canLock
+    ? { note: "Your opening balances are in. Check them and lock them to finish.", href: "/opening-balances?do=lock-opening", action: "Finish" }
+    : { note: "Your opening balances are in. Check them: an owner or admin locks them to finish.", href: "/opening-balances#finish", action: "Check" };
 }
 
 /** How far along the list is: the steps settled (done or not needed), and the one to do next. */
