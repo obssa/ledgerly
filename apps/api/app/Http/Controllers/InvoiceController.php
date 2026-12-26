@@ -90,6 +90,7 @@ final class InvoiceController extends Controller
             'status' => ['nullable', 'in:draft,awaiting_approval,posted,part_paid,paid,void'],
             'contact_id' => ['nullable', 'uuid'],
             'open' => ['nullable', 'boolean'],   // posted and not fully paid: what a payment can settle
+            'currency' => ['nullable', \Illuminate\Validation\Rule::in(\App\Domain\Ledger\Currency::all())],   // only documents in that currency
         ]);
 
         $invoices = Document::query()
@@ -97,6 +98,7 @@ final class InvoiceController extends Controller
             ->with('contact:id,name')
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['contact_id'] ?? null, fn ($q, $id) => $q->where('contact_id', $id))
+            ->when($filters['currency'] ?? null, fn ($q, $currency) => $q->where('currency', $currency))
             ->when($filters['open'] ?? false, fn ($q) => $q->whereIn('status', ['posted', 'part_paid']))
             ->when($request->boolean('overdue'), fn ($q) => $q->where('amount_due', '>', 0)->whereDate('due_date', '<', now()))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
