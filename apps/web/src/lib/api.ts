@@ -1422,6 +1422,8 @@ export interface Bill extends Invoice {
   reference: string | null;
   /** In the list: the goods part of the subtotal (withholding has one threshold for goods, another for services). */
   goods_subtotal?: string;
+  /** In the list: the subtotal less the lines that buy nothing (a loan repaid, drawings), for withholding. */
+  purchase_subtotal?: string;
 }
 
 export interface BillDetail extends Bill {
@@ -1553,7 +1555,7 @@ export interface ScheduledPayment {
 }
 
 export interface ScheduledPaymentDetail extends ScheduledPayment {
-  bills: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; subtotal: string; goods_subtotal?: string;
+  bills: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; subtotal: string; goods_subtotal?: string; purchase_subtotal?: string;
     total: string; amount_due: string; status: string; amount: string }[];
   today: string;
   can: { pay: boolean };

@@ -80,7 +80,7 @@ Approving a supplier credit posts the opposite of a bill:
 | Account | Debit | Credit |
 | --- | --- | --- |
 | Accounts payable | Credit total | |
-| The line's expense account, or Inventory | | Amount before VAT |
+| Each line's account, as on the bill, or Inventory | | Amount before VAT |
 | VAT receivable (input VAT) | | VAT on the credit |
 
 As with bills, VAT goes back through **VAT receivable** only when your company is registered for VAT on the date;

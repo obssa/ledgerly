@@ -74,6 +74,35 @@ A bill has two tables. Use whichever fits each line, or both.
 If your company tracks classes, projects or locations, a column for each appears on the line. A stock product line
 needs a warehouse in **Goods arrive in**. Click **Clear all lines** to start a table again.
 
+### Which accounts a line can use
+
+The **Category** list is grouped under **Expenses**, **Assets**, **Liabilities**, **Equity** and **Income**, expenses
+first. Each account shows its kind and, if your role may see balances, its balance, for example
+**Accrual · ETB 25,000.00 owed**. Type a code or part of a name to find one.
+
+| A line on | What it does | Tax |
+| --- | --- | --- |
+| An expense account | A cost of the period, as usual. | Any tax code |
+| A fixed asset or prepayment account | Something bought to keep, or paid ahead. | Any tax code |
+| An accrual, such as 2100 Accrued expenses | Clears a cost you already accrued by journal: see [Clear an accrual with a bill](#clear-an-accrual-with-a-bill). | Any tax code: the VAT is claimed on the bill's date |
+| A loan or another liability | A loan repaid through the supplier, deferred income and the like. | No tax: it is not a purchase |
+| An equity account, such as drawings | The owner's own costs paid through the business. | No tax |
+| An income account | A rare case, such as a rebate netted on the bill. | No tax |
+
+Some accounts are never offered, because their own documents keep them: Accounts receivable and Accounts payable (and
+their sub-accounts), Inventory (a stock product's line goes there by itself), goods received not invoiced, undeposited
+funds, customer deposits, retained earnings and opening balance equity. Bank, wallet and cash accounts are not offered
+either: record a [payment](guide:purchases/pay-suppliers), or an [expense](guide:purchases/expenses) paid from the
+account. Nor are the VAT, withholding and turnover tax accounts: put the tax code on the line instead. An account kept
+in another currency is not offered.
+
+On a line that carries no tax, the **Tax** box is greyed and says **Not a purchase: no tax**. Such a line is also left out
+of the purchases on the VAT return, out of the withholding base when you pay the bill, and out of the purchases
+reports; the supplier's statement still shows the whole bill.
+
+To add an account from the list, choose **+ Add new**. Besides expense, cost of sales, fixed asset and prepayment
+accounts, a bill or an expense can add an **Accrued expense**, a **Loan** or a **Drawings** account.
+
 ### The fields
 
 | Field | What to enter |
@@ -93,7 +122,7 @@ needs a warehouse in **Goods arrive in**. Click **Clear all lines** to start a t
 > number.
 
 Open **What this posts to the books** at the side of the form to see, before you save, what the bill will post:
-**Dr Expense or asset**, **Dr VAT receivable** and **Cr Accounts payable**, with the cost by account. Nothing posts
+**Dr Each line's account**, **Dr VAT receivable** and **Cr Accounts payable**, with the amounts by account. Nothing posts
 until it is approved.
 
 ## Approve a bill
@@ -125,7 +154,7 @@ Approving a bill posts one entry, in your company's currency at the bill's excha
 
 | Account | Debit | Credit |
 | --- | --- | --- |
-| The line's expense or asset account, or Inventory for stock products | Amount before VAT | |
+| Each line's account (expense, asset, accrual or other), or Inventory for stock products | Amount before VAT | |
 | VAT receivable (input VAT) | VAT on the bill | |
 | Accounts payable | | Bill total |
 
@@ -138,6 +167,37 @@ line. Stock products come into the warehouse at their cost, including any VAT yo
 
 A bill made from a purchase order whose goods arrived on a goods received note clears **Goods received not invoiced**
 for those goods instead of adding them to stock again. See [Goods received](guide:purchases/goods-received).
+
+## Clear an accrual with a bill
+
+At a month end or year end you accrue a cost whose bill has not come yet, so the period carries it. When the bill
+comes, you can enter it on the accrual account itself, and the accrual goes back to zero.
+
+For example, Ethio Telecom's December service, ETB 25,000.00 before VAT, is billed only in January.
+
+1. On 31 December, post a [journal entry](guide:accounting/journal-entries): debit 6300 Telephone and internet
+   ETB 25,000.00, credit 2100 Accrued expenses ETB 25,000.00. December now carries the cost.
+2. On 10 January the bill arrives. Enter it as usual, with one line: **Category** 2100 Accrued expenses, **Amount**
+   25,000.00, **Tax** VAT 15%.
+3. Before you save, **Things to check** says what the line does: **This reduces 2100 Accrued expenses, now
+   ETB 25,000.00 owed. It is not counted as a cost again.** If the line is more than is owed on the account, it says by
+   how much, so you can put the difference on a cost account.
+4. Approve the bill. It posts:
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| 2100 Accrued expenses | 25,000.00 | |
+| VAT receivable (input VAT) | 3,750.00 | |
+| Accounts payable (Ethio Telecom) | | 28,750.00 |
+
+2100 Accrued expenses is back at zero, the cost was counted once (in December), the supplier is owed ETB 28,750.00,
+and the VAT is claimed once, in January, on the bill's date.
+
+The other way is an accrual that reverses itself: fill in **Reverse on** on the December journal (see
+[Accruals that reverse themselves](guide:accounting/journal-entries#accruals-that-reverse-themselves)), then enter the
+January bill on 6300 as usual. Both give the same accrual-basis books. Use the reversing journal if you read the
+profit and loss on the cash basis: there, a cost accrued by journal and cleared with a bill on the accrual does not
+appear when the bill is paid.
 
 On a draft bill or supplier credit, **What will this do to my books?** shows the entry that approving it would post
 today, in plain words ("You owe suppliers 3,680.00 more") and as debits and credits, without saving anything. See

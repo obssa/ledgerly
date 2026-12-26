@@ -108,7 +108,8 @@ export async function quickAddAccount(choices: NewAccountChoice[], form: FormDat
     const currency = text(form, "currency");
     const account = await ledgerly.addAccount({ code, name: text(form, "name") ?? "", type: choice.type, kind: choice.kind,
       ...(parent ? { parent_id: parent } : {}), ...(currency && !parent ? { currency } : {}) }, ctx);
-    return { added: { id: account.id, code: account.code, name: account.name, parent_id: account.parent_id ?? null } };
+    // Its type and kind come back too: a bill's Category list groups by them and keeps tax off a loan or drawings line.
+    return { added: { id: account.id, code: account.code, name: account.name, parent_id: account.parent_id ?? null, type: choice.type, subtype: choice.kind } };
   } catch (error) {
     return refusal(error, "accounts to the chart");
   }

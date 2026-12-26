@@ -16,7 +16,7 @@ import { cancelScheduledPayment, confirmScheduledPayment } from "../actions";
  */
 export function ConfirmForm({ id, planned, currency, baseCurrency, method, today, bills, advice, throughBase = false }: {
   id: string; planned: string; currency: string; baseCurrency: string; method: string; today: string; throughBase?: boolean;
-  bills: { amount: string; subtotal: string; goods_subtotal?: string; total: string }[]; advice: WithholdingAdvice | null;
+  bills: { amount: string; subtotal: string; goods_subtotal?: string; purchase_subtotal?: string; total: string }[]; advice: WithholdingAdvice | null;
 }) {
   const [state, action, pending] = useActionState(confirmScheduledPayment, undefined);
   // Goods and services of what is paid, before VAT, each against its own threshold (lib/payments.ts).

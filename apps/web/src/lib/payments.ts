@@ -116,12 +116,15 @@ export interface WithholdingBill {
   total: string;
   /** The subtotal's goods: lines with a product that is not a service, or to cost of goods sold or a fixed asset. Missing: all services. */
   goods_subtotal?: string | null;
+  /** The subtotal less the lines that buy nothing (a loan repaid, drawings: lib/purchaseAccounts). Missing: all of it. */
+  purchase_subtotal?: string | null;
 }
 
 /**
  * Withholding is worked out on the price before VAT. The basis is the pre-VAT share of what is being paid on each bill,
  * allocation × subtotal ÷ total, split into goods (allocation × goods subtotal ÷ total) and the rest, services; exact
- * decimals, each share rounded down to the cent. The API works out a payment's base the same way (WithholdingBase).
+ * decimals, each share rounded down to the cent. A line that repays a loan or records drawings is no purchase and stays
+ * out (purchase_subtotal). The API works out a payment's base the same way (WithholdingBase).
  */
 export function withholdingBasis(allocations: string[], bills: WithholdingBill[]): WithholdingBasis {
   let all = 0n;
@@ -130,7 +133,7 @@ export function withholdingBasis(allocations: string[], bills: WithholdingBill[]
     const total = safe(b.total);
     if (total <= 0n) return;
     const paid = safe(allocations[i] ?? "");
-    all += (paid * safe(b.subtotal)) / total;
+    all += (paid * safe(b.purchase_subtotal ?? b.subtotal)) / total;
     goods += (paid * safe(b.goods_subtotal ?? "")) / total;
   });
   return { goods: toString(goods), services: toString(all - goods) };

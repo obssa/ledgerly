@@ -112,6 +112,9 @@ export const NEW_ACCOUNT_CHOICES = {
   cogs: { type: "expense", kind: "cogs", label: "Cost of sales", from: 5000, to: 5999 },
   fixed_asset: { type: "asset", kind: "fixed_asset", label: "Fixed asset", from: 1500, to: 1599 },
   prepayment: { type: "asset", kind: "prepayment", label: "Prepayment", from: 1400, to: 1499 },
+  accrual: { type: "liability", kind: "accrual", label: "Accrued expense", from: 2100, to: 2199 },
+  loan: { type: "liability", kind: "loan", label: "Loan", from: 2500, to: 2599 },
+  drawings: { type: "equity", kind: "drawings", label: "Drawings", from: 3300, to: 3399 },
 } as const satisfies Record<string, { type: AccountType; kind: string; label: string; from: number; to: number }>;
 
 export type NewAccountChoice = keyof typeof NEW_ACCOUNT_CHOICES;
@@ -119,6 +122,8 @@ export type NewAccountChoice = keyof typeof NEW_ACCOUNT_CHOICES;
 /** What a sales form's account list may add, and what a purchase form's may. */
 export const SALE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income"];
 export const COST_ACCOUNT_CHOICES: NewAccountChoice[] = ["operating", "cogs", "fixed_asset", "prepayment"];
+/** A bill's or expense's line may also add an accrual (to clear it), a loan (a repayment) or drawings (lib/purchaseAccounts). */
+export const BILL_ACCOUNT_CHOICES: NewAccountChoice[] = [...COST_ACCOUNT_CHOICES, "accrual", "loan", "drawings"];
 
 /**
  * The next free code in a range: the next ten after the highest code used in it (6900 → 6910), or the first free

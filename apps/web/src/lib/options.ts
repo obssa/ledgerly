@@ -32,4 +32,6 @@ export const purchaseItemOption = (i: Item): ItemOption => ({
 });
 
 /** An account in a form's list: what the list shows and what "+ Add new" hands back; the list shows it under its parent. */
-export type AccountOption = { id: string; code: string; name: string; parent_id?: string | null; balance?: string; balance_currency?: string };
+export type AccountOption = { id: string; code: string; name: string; parent_id?: string | null; balance?: string; balance_currency?: string;
+  /** On a bill's or expense's lines: the account's type and kind, for the Category list's groups (lib/purchaseAccounts). */
+  type?: string; subtype?: string | null };

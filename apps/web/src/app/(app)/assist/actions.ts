@@ -8,6 +8,7 @@ import type { Fill } from "@/lib/assist/handoff";
 import { getCompanyDay } from "@/lib/data";
 import { pdfText, PdfStatementError } from "@/lib/pdfRead";
 import { getSession } from "@/lib/session";
+import { mayUse } from "@/lib/purchaseAccounts";
 
 /*
  * What the assistant asks our own server for, always as the person signed in: the API's permission and company checks
@@ -17,7 +18,10 @@ import { getSession } from "@/lib/session";
  * asked for when its customer or supplier is chosen, and read only too.
  */
 
-/** The lists a name is looked up in. `categories`: the expense accounts, for what a bill or an expense was spent on. */
+/**
+ * The lists a name is looked up in. `categories`: what a bill or an expense line may go to (lib/purchaseAccounts), so
+ * "to accrued expenses" or "loan repayment" finds its account; income is left out, so "rent" never lands on rent income.
+ */
 export type NameList = "customers" | "suppliers" | "items" | "accounts" | "categories";
 
 const LISTS: readonly NameList[] = ["customers", "suppliers", "items", "accounts", "categories"];
@@ -36,7 +40,11 @@ export async function namesOf(list: NameList): Promise<Named[] | null> {
     if (list === "customers") return (await ledgerly.customers({}, ctx)).data.map((c) => ({ id: c.id, name: c.name, also: c.tax_id || null }));
     if (list === "suppliers") return (await ledgerly.suppliers({}, ctx)).data.map((s) => ({ id: s.id, name: s.name, also: s.tax_id || null }));
     if (list === "items") return (await ledgerly.items({}, ctx)).data.map((i) => ({ id: i.id, name: i.name, also: i.sku || null }));
-    const accounts = (await ledgerly.accounts(ctx)).data.filter((a) => a.is_active && (list === "accounts" || a.type === "expense"));
+    if (list === "categories") {
+      const [chart, currencies] = await Promise.all([ledgerly.accounts(ctx), ledgerly.currencies(ctx)]);
+      return chart.data.filter((a) => a.type !== "income" && mayUse(a, "bill", currencies.base_currency)).map((a) => ({ id: a.id, name: a.name, also: a.code }));
+    }
+    const accounts = (await ledgerly.accounts(ctx)).data.filter((a) => a.is_active);
     return accounts.map((a) => ({ id: a.id, name: a.name, also: a.code }));
   } catch (error) {
     if (error instanceof ApiError) return null;

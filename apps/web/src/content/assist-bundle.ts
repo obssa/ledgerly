@@ -3757,7 +3757,14 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "new bill",
    "enter a supplier's invoice",
    "enter the monthly telephone or rent bill to pay later",
-   "category details or item details, which table do i use"
+   "category details or item details, which table do i use",
+   "can a bill go to a liability account",
+   "which accounts can i use on a bill line",
+   "put a bill on a balance sheet account",
+   "why is the tax box greyed on a bill line",
+   "bill line for a loan repayment",
+   "owner drawings paid by a supplier bill",
+   "why can't i choose the bank account on a bill"
   ],
   "approve-a-bill": [
    "post a bill",
@@ -3782,6 +3789,16 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "debit expense credit accounts payable",
    "does a bill for stock go to inventory",
    "bill from an order clears goods received not invoiced"
+  ],
+  "clear-an-accrual-with-a-bill": [
+   "record a bill against accrued expenses",
+   "bill should go to accrual not expense",
+   "clear an accrual when the invoice arrives",
+   "post a bill to 2100 accrued expenses",
+   "accrued last month, bill came this month",
+   "reverse an accrual with a bill",
+   "avoid counting an accrued cost twice",
+   "year end accrual then supplier invoice in january"
   ],
   "a-bill-s-page": [
    "add freight and customs duty to stock cost",

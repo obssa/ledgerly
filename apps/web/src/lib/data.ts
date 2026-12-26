@@ -1,7 +1,8 @@
 import "server-only";
 import { customerOption, purchaseItemOption, saleItemOption, supplierOption, type AccountOption } from "@/lib/options";
 import { ancestorsOf, ancestorsOfLists, type AccountLine } from "./accountTree";
-import { isBillAccount, isMoneyAccount, payingAccounts } from "./payingAccounts";
+import { isMoneyAccount, payingAccounts } from "./payingAccounts";
+import { mayUse, type PurchaseUse } from "./purchaseAccounts";
 import type { DocumentHistory } from "./history";
 import { cache } from "react";
 import { warehouseChoices } from "./warehouses";
@@ -722,8 +723,11 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
   });
 }
 
-/** What the new-bill screen offers: active suppliers, cost accounts (expense, fixed asset, prepayment), VAT and TOT in force. */
-export async function getBillOptions(): Promise<InvoiceOptions> {
+/**
+ * What the new-bill screen offers: active suppliers, the accounts a line may use (lib/purchaseAccounts: a bill's,
+ * a supplier credit's, or an order's costs only), VAT and TOT in force.
+ */
+export async function getBillOptions(use: Exclude<PurchaseUse, "supplier"> = "bill"): Promise<InvoiceOptions> {
   await connection();
   if (isDemoMode()) {
     return { customers: [], accounts: [], taxRates: demoTaxRates, currencies: ["ETB"], baseCurrency: "ETB", manualNumbers: false, demo: true };
@@ -735,10 +739,11 @@ export async function getBillOptions(): Promise<InvoiceOptions> {
       shared.items(ctx), shared.warehouses(ctx), shared.paymentTerms(ctx), activeTags(ctx), activeDimensions(ctx), getCompanyCountry(),
     ]);
     const { today, calendar, amountsAre, formContent, canApproveBills } = day;
-    // 137: only accounts kept in the company's currency; a bill line on a foreign account would put birr into its foreign balance.
+    // As saving takes them: kept in the company's currency (137), none the documents, money or tax returns keep. Each
+    // with its type and kind, for the Category list's groups and notes.
     const cost = accounts.data
-      .filter((a) => a.is_active && keptInBase(a, currencies.base_currency) && (a.type === "expense" || (a.type === "asset" && ["fixed_asset", "prepayment"].includes(a.subtype ?? ""))))
-      .map(accountLine);
+      .filter((a) => mayUse(a, use, currencies.base_currency))
+      .map((a) => ({ ...accountLine(a), type: a.type, subtype: a.subtype ?? null }));
     return {
       terms: terms.data,
       calendar,
@@ -1359,15 +1364,15 @@ export async function getDonorReport(id: string, q: { from?: string; to?: string
 }
 
 /**
- * The accounts a supplier's bills may default to (expenses, cost of goods sold, inventory, fixed assets and
- * prepayments), and the main accounts above them the list leaves out. `keep` is the one the supplier has now: an
- * account chosen before the list was shortened, or archived since, stays listed.
+ * The accounts a supplier's bills may default to (any a bill's line may use, and stock; never income:
+ * lib/purchaseAccounts), and the main accounts above them the list leaves out. `keep` is the one the supplier has now:
+ * an account chosen before the list changed, or archived since, stays listed.
  */
 export async function getCostAccounts(keep?: string | null): Promise<{ accounts: AccountLine[]; above: AccountLine[] }> {
   await connection();
   if (isDemoMode()) return { accounts: [], above: [] };
-  const { data } = await withApi((ctx) => shared.accounts(ctx));
-  const accounts = data.filter((a) => a.id === keep || (a.is_active && isBillAccount(a))).map(accountLine);
+  const [{ data }, currencies] = await withApi((ctx) => Promise.all([shared.accounts(ctx), shared.currencies(ctx)]));
+  const accounts = data.filter((a) => a.id === keep || mayUse(a, "supplier", currencies.base_currency)).map(accountLine);
   return { accounts, above: ancestorsOf(accounts, data) };
 }
 

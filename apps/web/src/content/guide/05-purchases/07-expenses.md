@@ -56,7 +56,7 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 | **Payment method** | How you paid. |
 | **Expense no.** | Filled with the next number in the sequence. You type your own only if your company numbers expenses by hand ([Forms and numbering](guide:settings/forms-and-numbering)). |
 | **Payment date** | When you paid. Today or earlier. |
-| **Category** | The account the cost goes to, for example 6400 Vehicle and fuel. An expense account, or a fixed asset or prepayment account. |
+| **Category** | The account the line goes to, for example 6400 Vehicle and fuel. An expense, fixed asset or prepayment account, or a balance sheet account such as an accrual, a loan or drawings, as on a bill: see [Which accounts a line can use](guide:purchases/bills#which-accounts-a-line-can-use). |
 | **Tax** | The VAT on the line, if the receipt shows VAT. |
 | **Attachments** | PDF, PNG, JPEG or WebP, up to 10 MB each. |
 
@@ -96,7 +96,7 @@ A draft posts nothing. An expense posts when you click **Save and post**, or **P
 
 | Account | Debit | Credit |
 | --- | --- | --- |
-| The line's expense or asset account | Amount before VAT | |
+| Each line's account | Amount before VAT | |
 | Inventory, for a stock product's line | Amount before VAT | |
 | VAT receivable (input VAT) | VAT | |
 | The **Paid from** account | | Total paid |

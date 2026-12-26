@@ -24,7 +24,8 @@ import { useRouter } from "next/navigation";
 import { addressText } from "@/lib/address";
 import { Card } from "@/components/ui";
 import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddDimension, AddItem, DimensionSelect, moneyLine, withAccount, withBank, withDimension } from "@/components/QuickAdd";
-import { COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
+import { BILL_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
+import { mayUse, takesTax } from "@/lib/purchaseAccounts";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
@@ -46,7 +47,7 @@ import { describeTerm, dueDate as termDueDate } from "@/lib/terms";
 import { exemptRateFor } from "@/lib/invoice";
 import { groupAmount } from "@/lib/amountFormat";
 import { AccountBalanceHint, LineBalance } from "@/components/AccountBalanceHint";
-import { AccountOptions } from "@/components/AccountOptions";
+import { AccountOptions, PurchaseLineOptions } from "@/components/AccountOptions";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
@@ -64,7 +65,7 @@ const KIND = {
   },
   bill: {
     party: "Supplier", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Ref no.",
-    notes: "Notes", noun: "bill", posting: [["Dr Expense or asset", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Accounts payable", "total"]],
+    notes: "Notes", noun: "bill", posting: [["Dr Each line's account", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Accounts payable", "total"]],
   },
   // A cash sale (070): paid at once, posted at once into the money account it went into.
   sales_receipt: {
@@ -73,7 +74,7 @@ const KIND = {
   },
   expense: {
     party: "Paid to", who: "supplier", parties: "suppliers", newParty: "/suppliers/new", account: "Expense account", numberLabel: "Expense no.",
-    notes: "Notes", noun: "expense", posting: [["Dr Expense or asset", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Paid from", "total"]],
+    notes: "Notes", noun: "expense", posting: [["Dr Each line's account", "subtotal"], ["Dr VAT receivable", "tax"], ["Cr Paid from", "total"]],
   },
   // Quotes and sales orders post nothing (056): no posting preview.
   quote: {
@@ -416,15 +417,23 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   /** The VAT exempt rate when this customer is exempt from VAT (and it is offered): shown with the reason on the form. */
   const exemptRate = taxedSale ? exemptRateFor(customer, offeredRates) : null;
   const rateOf = (id: string) => (untaxed ? "0" : options.taxRates.find((t) => t.id === id)?.rate ?? "0");
+  /** A bill's or expense's line on a loan, drawings or another settlement account is no purchase: it carries no tax. */
+  const taxFree = (l: Line) => {
+    if (!purchase_ || l.section !== "category") return false;
+    const a = accounts.find((x) => x.id === l.accountId);
+    return Boolean(a?.type) && !takesTax({ type: a!.type!, subtype: a!.subtype });
+  };
+  /** The tax code a line goes with: none on a settlement line, whatever was chosen before its account changed. */
+  const taxOf = (l: Line) => (taxFree(l) ? "" : l.taxRateId);
   const valid = lines.filter((l) => isDecimal(l.quantity) && isDecimal(l.unitPrice));
   const totals = useMemo(
-    () => discountedAmounts(valid.map((l) => ({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) })), currency, inclusive,
+    () => discountedAmounts(valid.map((l) => ({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) })), currency, inclusive,
       discountable && discountValue.trim() !== "" ? { type: discountType, value: plain(discountValue).replace(/%/g, "") } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lines, mode, currency, discountable, discountType, discountValue],
   );
   // The tax of each rate, for the totals: VAT 15% on 1,000.00 (taken out of the amounts when they include it).
-  const byRate = untaxed ? [] : taxByRate(valid.map((l) => ({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId), taxRateId: l.taxRateId })), inclusive)
+  const byRate = untaxed ? [] : taxByRate(valid.map((l) => ({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)), taxRateId: taxOf(l) })), inclusive)
     .filter((g) => g.tax !== 0n || g.base !== 0n);
   const rateName = (id: string) => options.taxRates.find((t) => t.id === id)?.name ?? "Tax";
   /** Under a line's amount: the tax on it, and with amounts that include tax, what is left before it. */
@@ -609,7 +618,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const filled = (l: Line) => Boolean(l.itemId || l.description.trim() || l.unitPrice.trim());
   const ordered = sections ? [...lines.filter((l) => l.section === "category"), ...lines.filter((l) => l.section === "item")] : lines;
   const sent = ordered.filter(filled);
-  const linesJson = JSON.stringify(sent.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: untaxed ? null : l.taxRateId || null, item_id: l.itemId || null, project_id: l.projectId || null, unit_id: l.unitId || null, service_date: show.service_date ? l.serviceDate || null : null,
+  const linesJson = JSON.stringify(sent.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: untaxed ? null : taxOf(l) || null, item_id: l.itemId || null, project_id: l.projectId || null, unit_id: l.unitId || null, service_date: show.service_date ? l.serviceDate || null : null,
     class_id: classesBy === "line" ? l.classId || null : null, location_id: locationsBy === "line" ? l.locationId || null : null, ...(l.sourceLineId ? { source_line_id: l.sourceLineId } : {}),
     ...(l.batchNumber ? { batch_number: l.batchNumber, batch_expires_on: l.batchExpires || null } : {}) })));
   const lineError = (l: Line) => {
@@ -631,12 +640,18 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const owing = depositable && isDecimal(deposit) && Number(plain(deposit)) > 0;
   const footerLabel = owing ? "Balance due" : "Total";
   const footerAmount = owing ? totals.total - parse(plain(deposit)) : totals.total;
+  /** What a purchase's category line puts on its account, for the things to check; nothing on a sale or in a foreign currency. */
+  const lineDebit = (l: Line): { debit?: string } => {
+    if (!purchase_ || foreign || l.section !== "category" || !isDecimal(l.quantity) || !isDecimal(l.unitPrice)) return {};
+    const net = lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) }, currency, inclusive).subtotal;
+    return net > 0n ? { debit: toString(net) } : {};
+  };
   const byAccount: [string, string][] = (() => {
     const sums = new Map<string, bigint>();
     for (const l of valid) {
       const name = !sale && l.section === "item" ? postsTo(l) : accountName(l.accountId);
       if (!name) continue;
-      const a = lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive).subtotal;
+      const a = lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) }, currency, inclusive).subtotal;
       sums.set(name, (sums.get(name) ?? 0n) + a);
     }
     return [...sums.entries()].filter(([, v]) => v !== 0n).sort((a, b) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0)).map(([k, v]) => [k, toString(v)]);
@@ -779,7 +794,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
           }} />
       )}
       {adding?.what === "item" && (
-        <AddItem side={purchase_ ? "purchase" : "sale"} accounts={accounts} above={options.accountsAbove} onClose={() => setAdding(null)}
+        <AddItem side={purchase_ ? "purchase" : "sale"} accounts={purchase_ ? accounts.filter((a) => !a.type || mayUse({ ...a, type: a.type }, "cost", options.baseCurrency)) : accounts} above={options.accountsAbove} onClose={() => setAdding(null)}
           stock={options.openingStock} warehouseId={warehouseId}
           account={lines.find((l) => l.key === adding.line)?.accountId || firstAccount}
           onAccountAdded={(a) => setAccounts((as) => withAccount(as, a))}
@@ -803,7 +818,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
           }} />
       )}
       {adding?.what === "account" && (
-        <AddAccount choices={purchase_ ? COST_ACCOUNT_CHOICES : SALE_ACCOUNT_CHOICES} onClose={() => setAdding(null)}
+        <AddAccount choices={kind === "bill" || kind === "expense" ? BILL_ACCOUNT_CHOICES : purchase_ ? COST_ACCOUNT_CHOICES : SALE_ACCOUNT_CHOICES} onClose={() => setAdding(null)}
           onAdded={(a) => {
             setAccounts((as) => withAccount(as, a));
             update(adding.line, { accountId: a.id });
@@ -1126,14 +1141,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 <tbody>
                   {lines.filter((l) => t.mode === "sale" || l.section === t.mode).map((l, i) => {
                     const ok = isDecimal(l.quantity) && isDecimal(l.unitPrice);
-                    const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(l.taxRateId) }, currency, inclusive) : null;
+                    const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) }, currency, inclusive) : null;
                     const accountCell = (
                       <td data-label={t.mode === "category" ? "Category" : words.account} className="line-wide">
                         <select aria-label={t.mode === "category" ? "Category" : words.account} className="field min-w-[220px]" value={l.accountId}
                           onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "account", line: l.key }) : update(l.key, { accountId: e.target.value }))}>
                           {l.accountId === "" && <option value="">—</option>}
                           {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                          <AccountOptions accounts={accounts} all={options.accountsAbove} />
+                          {purchase_ ? <PurchaseLineOptions accounts={accounts} all={options.accountsAbove} /> : <AccountOptions accounts={accounts} all={options.accountsAbove} />}
                         </select>
                         {t.mode === "category" && <LineBalance account={accounts.find((a) => a.id === l.accountId)} />}
                       </td>
@@ -1180,7 +1195,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                           )}
                         </td>
                         {t.mode === "category" ? (
-                          <td data-label="Amount" className="text-right"><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} />{taxNote(amt, l.taxRateId)}</td>
+                          <td data-label="Amount" className="text-right"><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} />{taxNote(amt, taxOf(l))}</td>
                         ) : (
                           <>
                             <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[72px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
@@ -1204,16 +1219,17 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                         )}
                         {!untaxed && (
                           <td data-label="Tax">
-                            <select aria-label="Tax" className="field min-w-[136px]" value={l.taxRateId} onChange={(e) => update(l.key, { taxRateId: e.target.value, taxTyped: true })}
+                            <select aria-label="Tax" className="field min-w-[136px]" value={taxOf(l)} disabled={taxFree(l) || undefined} onChange={(e) => update(l.key, { taxRateId: e.target.value, taxTyped: true })}
                               aria-describedby={exemptRate && l.taxRateId === exemptRate ? "exempt-why" : undefined}>
                               <option value="">No tax</option>
                               {offeredRates.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                             </select>
                             {exemptRate && l.taxRateId === exemptRate && <span className="mt-1 block text-[12px] text-muted">Customer exempt</span>}
+                            {taxFree(l) && <span className="mt-1 block text-[12px] text-muted">Not a purchase: no tax</span>}
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
-                        {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{taxNote(amt, l.taxRateId)}</> : <span className="text-muted">—</span>}</td>}
+                        {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{taxNote(amt, taxOf(l))}</> : <span className="text-muted">—</span>}</td>}
                         {/* Tracking (class, project, location) comes last on the line, after the amount, a column each. */}
                           {classesBy === "line" && (<td data-label="Class">
                             <select aria-label="Class" className="field min-w-[140px]" value={l.classId ?? ""}
@@ -1436,7 +1452,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         <ThingsToCheck form={checking} values={changed && customerId && /^\d{4}-\d{2}-\d{2}$/.test(issueDate) ? {
           contact_id: customerId, date: issueDate, total: toString(totals.total), currency, fx_rate: foreign && rateOk ? plain(rate.trim()) : null,
           document_id: draft?.id ?? null,
-          lines: sent.map((l) => ({ account_id: l.accountId || null, tax_rate_id: untaxed ? null : l.taxRateId || null, item_id: l.itemId || null })),
+          // A bill's or expense's category line says its amount before tax, so a line on an accrual can be checked
+          // against what is owed on it (the API's settlement_line check). Only in the company's own currency.
+          lines: sent.map((l) => ({ account_id: l.accountId || null, tax_rate_id: untaxed ? null : taxOf(l) || null, item_id: l.itemId || null, ...lineDebit(l) })),
         } : null} />
       )}
       <div data-sticky-actions className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface/95 px-4 py-3 shadow-[0_-8px_20px_-14px_rgba(12,36,32,0.35)] backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 print:hidden">

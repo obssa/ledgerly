@@ -4,8 +4,6 @@
  * supplier directly). And the accounts a supplier's bills are usually for. The API and the database check both again.
  */
 
-type Kinded = { type: string; subtype?: string | null };
-
 const MONEY = ["bank", "cash", "mobile_money"];
 
 export const isMoneyAccount = (a: { subtype?: string | null }): boolean => MONEY.includes(a.subtype ?? "");
@@ -21,6 +19,4 @@ export function canBeMarked(type: string, kind: string | null | undefined, kinds
   return ["asset", "liability", "equity"].includes(type) && (!kind || kinds.includes(kind));
 }
 
-/** What a supplier's bills may be for by default: expenses, cost of goods sold, inventory, fixed assets and prepayments. */
-export const isBillAccount = (a: Kinded): boolean =>
-  a.type === "expense" || (a.type === "asset" && ["inventory", "fixed_asset", "prepayment"].includes(a.subtype ?? ""));
+// What a supplier's bills may be for is lib/purchaseAccounts (mayUse), the same rule as a bill's lines.

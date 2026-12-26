@@ -43,6 +43,8 @@ describe("withholding on a payment made", () => {
     expect(withholdingBasis(["", "0"], [{ subtotal: "100.00", total: "115.00" }, { subtotal: "1.00", total: "0.00" }])).toEqual({ goods: "0.00", services: "0.00" });
     // 22,000.00 + VAT = 25,300.00, 17,000.00 of it goods; 10,000.00 paid: 8,695.65 before VAT, 6,719.36 goods (as the API's WithholdingBase).
     expect(withholdingBasis(["10000"], [{ subtotal: "22000.00", goods_subtotal: "17000.00", total: "25300.00" }])).toEqual({ goods: "6719.36", services: "1976.29" });
+    // A service of 15,000.00 + VAT and a loan repaid, 30,000.00, on one bill: only the service is bought (purchase_subtotal).
+    expect(withholdingBasis(["47250"], [{ subtotal: "45000.00", purchase_subtotal: "15000.00", total: "47250.00" }])).toEqual({ goods: "0.00", services: "15000.00" });
   });
 
   const ET = { rate: "0.030000", goods_above: "20000.00", services_above: "10000.00" };

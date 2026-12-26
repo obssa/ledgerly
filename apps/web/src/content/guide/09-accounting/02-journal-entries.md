@@ -135,6 +135,9 @@ An accrual is usually reversed at the start of the next month, when the real bil
 that day, and the reversal is posted together with the journal, dated that day. It must be after the journal's date
 and within a year of it.
 
+Or keep the accrual and enter the bill on the accrual account when it comes: see
+[Clear an accrual with a bill](guide:purchases/bills#clear-an-accrual-with-a-bill).
+
 ### Accounts you cannot use
 
 Accounts kept by their documents are not offered: inventory, goods received not invoiced, undeposited funds, retained
