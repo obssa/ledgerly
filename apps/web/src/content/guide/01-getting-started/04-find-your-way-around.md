@@ -89,12 +89,17 @@ Opening a form creates nothing: the document is saved only when you save it on t
 A form that adds or changes a record fills the window: a new invoice, bill, expense, quote, order or credit note, a
 payment received or made, a journal entry, a deposit or transfer, a new customer, supplier, product or project, a stock
 count, a reconciliation or an import. The side menu and the section's tabs are hidden while it is open, and only the bar at the top stays: your
-company, the search, **Help**, **New** and your own menu. They come back when you leave the form.
+company, the search, **Help**, **New**, your own menu and, at the top right, **Close**. They come back the moment you
+leave the form.
+
+**Close**, at the top right, and **Cancel**, in the save bar, both leave the form and go back to the page you opened it
+from: the list as you left it, with its filters, or the customer, supplier or record you started from. A form opened
+from another form goes back to that form. Opened from a link or a bookmark, they go to the list, or to the record you
+were changing. What you typed is kept as a draft in this browser, so opening the form again brings it back.
 
 The save bar is fixed to the foot of the window, so its buttons are always in view however long the form is:
 
-- On the left, **Cancel** and the total. **Cancel** goes back to the list, or to the record you were changing. What you
-  typed is kept as a draft in this browser, so opening the form again brings it back.
+- On the left, **Cancel** and the total.
 - On the right, the buttons, with the main one last, for example **Save draft** and then **Save and approve**.
   <kbd>Ctrl</kbd> <kbd>Enter</kbd> presses the main one.
 
