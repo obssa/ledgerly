@@ -1,6 +1,6 @@
 import { Dt } from "@/components/Dt";
-import { ListPager, ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListFilterNote, ListPager, ListPeriod } from "@/components/ListPeriod";
+import { contactFilter, filterText, listQuery } from "@/lib/lists";
 import { periodQuery } from "@/lib/periodParams";
 import Link from "@/components/Link";
 import { connection } from "next/server";
@@ -16,8 +16,11 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const bills = await getBills(listQuery(q, period.picked));
+  // A supplier's page leads here for their open bills in one currency (See them): ?supplier=, ?currency=, ?open=1.
+  const filter = contactFilter(q, "supplier");
+  const bills = await getBills({ ...listQuery(q, period.picked), ...filter.api });
   const search = typeof q.search === "string" ? q.search.trim().slice(0, 60) : "";
+  const keep = { ...filter.keep, search: search || undefined };
   await connection();
   const today = await getCompanyToday();
 
@@ -25,10 +28,12 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
     <>
       <PageTitle title="Bills and purchases"
         actions={<Link href="/bills/new" className="btn btn-primary">+ New bill</Link>} />
-      <ListPeriod picked={period.picked} keep={{ search: search || undefined }} />
+      <ListPeriod picked={period.picked} keep={keep} />
+      {filter.active && <ListFilterNote text={filterText(filter, "bills", bills[0]?.contact.name ?? "this supplier")} path="/bills" picked={period.picked} />}
       {/* Find a bill by our number or the supplier's invoice number (the one on their statement). */}
       <form role="search" className="mb-4 flex flex-wrap items-end gap-2.5 print:hidden" aria-label="Find a bill">
         {Object.entries(periodQuery(period.picked)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        {Object.entries(filter.keep).map(([k, v]) => v && <input key={k} type="hidden" name={k} value={v} />)}
         <div className="min-w-[260px]">
           <label className="field-label" htmlFor="search">Find by bill no. or ref</label>
           <input className="field" id="search" name="search" type="search" defaultValue={search} maxLength={60} />
@@ -72,7 +77,7 @@ export default async function BillsPage({ searchParams }: PageProps<"/bills">) {
           </table>
         </div>
       </Card>
-      <ListPager path="/bills" picked={period.picked} next={bills.next} prev={bills.prev} keep={{ search: search || undefined }} />
+      <ListPager path="/bills" picked={period.picked} next={bills.next} prev={bills.prev} keep={keep} />
     </>
   );
 }

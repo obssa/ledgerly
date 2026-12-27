@@ -85,6 +85,7 @@ final class BillController extends Controller
             'contact_id' => ['nullable', 'uuid'],
             'open' => ['nullable', 'boolean'],   // posted and not fully paid: what a payment can settle
             'search' => ['nullable', 'string', 'max:60'],   // our bill number or the supplier's invoice number
+            'currency' => ['nullable', \Illuminate\Validation\Rule::in(\App\Domain\Ledger\Currency::all())],   // only documents in that currency
         ]);
         $search = trim((string) ($filters['search'] ?? ''));
         $like = '%' . addcslashes($search, '%_\\') . '%';
@@ -94,6 +95,7 @@ final class BillController extends Controller
             ->with('contact:id,name')
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['contact_id'] ?? null, fn ($q, $id) => $q->where('contact_id', $id))
+            ->when($filters['currency'] ?? null, fn ($q, $currency) => $q->where('currency', $currency))
             ->when($filters['open'] ?? false, fn ($q) => $q->whereIn('status', ['posted', 'part_paid']))
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('reference', 'ilike', $like)->orWhere('number', 'ilike', $like)))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)

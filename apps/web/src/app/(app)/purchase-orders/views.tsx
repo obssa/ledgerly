@@ -1,7 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { LineTracking } from "@/components/LineTracking";
-import { ListPager, ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListFilterNote, ListPager, ListPeriod } from "@/components/ListPeriod";
+import { contactFilter, filterText, listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -38,17 +38,20 @@ const eyebrow = (last?: string) => last;
 
 export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string | string[] | undefined> } = {}) {
   const period = await getReportPeriod(q, "all");
-  const rows = await getPurchaseOrders(listQuery(q, period.picked));
+  // A supplier's page leads here for their purchase orders in one currency: ?supplier=, ?currency=.
+  const filter = contactFilter(q, "supplier", { open: false });
+  const rows = await getPurchaseOrders({ ...listQuery(q, period.picked), ...filter.api });
   return (
     <>
       <PageTitle crumbs={eyebrow()} title="Purchase orders" actions={<>
         <Link href="/purchase-orders/open" className="btn">Still to come</Link>
         <Link href="/purchase-orders/new" className="btn btn-primary">+ New purchase order</Link>
       </>} />
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={filter.keep} />
+      {filter.active && <ListFilterNote text={filterText(filter, "purchase orders", rows[0]?.contact.name ?? "this supplier")} path="/purchase-orders" picked={period.picked} />}
       <Card className="!p-2" label="Purchase orders">
         {rows.length === 0 ? (
-          <p className="p-3 text-sm text-muted">No purchase orders yet. An order posts nothing; issue it to the supplier, then bill it as their invoices come in.</p>
+          <p className="p-3 text-sm text-muted">{filter.active ? "No purchase orders in this period." : <>No purchase orders yet. An order posts nothing; issue it to the supplier, then bill it as their invoices come in.</>}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="tbl">
@@ -74,7 +77,7 @@ export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string 
           </div>
         )}
       </Card>
-      <ListPager path="/purchase-orders" picked={period.picked} next={rows.next} prev={rows.prev} />
+      <ListPager path="/purchase-orders" picked={period.picked} next={rows.next} prev={rows.prev} keep={filter.keep} />
     </>
   );
 }

@@ -33,7 +33,9 @@
       "why is the amount owed less than the open bills",
       "difference between we owe and the main figure",
       "ap balance per vendor",
-      "supplier i owe in another currency"
+      "supplier i owe in another currency",
+      "what does the number after the dollar amount mean on suppliers",
+      "how many usd bills do i owe a supplier"
     ],
     "add-a-supplier": [
       "create a new vendor",
@@ -64,7 +66,15 @@
       "new bill button missing on a supplier",
       "recent bills of one supplier",
       "vendor profile page",
-      "everything about one supplier in one place"
+      "everything about one supplier in one place",
+      "we owe a supplier in dollars and in birr",
+      "pay a supplier in usd from their page",
+      "see a supplier's open bills in another currency",
+      "nothing open in etb but we owe the supplier in usd",
+      "what does open in each currency mean on a supplier",
+      "open purchase orders on a supplier's page",
+      "which purchase orders to a supplier are still open",
+      "why is the pay in usd button missing"
     ],
     "archive-or-restore-a-supplier": [
       "delete a supplier",

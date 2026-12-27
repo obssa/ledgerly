@@ -2391,7 +2391,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what is the use credits link beside a customer balance",
    "how is the amount a customer owes worked out",
    "customer owes in another currency shown in small type",
-   "does the customer list agree with the ar ageing"
+   "does the customer list agree with the ar ageing",
+   "what does the number after usd mean in the customer list",
+   "how many dollar invoices a customer has open"
   ],
   "add-a-customer": [
    "add a new client",
@@ -2419,7 +2421,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "rename a customer",
    "how much does one customer owe me",
    "what do the buttons at the top of a customer do",
-   "recent invoices on a customer with paid or overdue status"
+   "recent invoices on a customer with paid or overdue status",
+   "customer owes in dollars but the balance shows birr",
+   "nothing open in etb but the customer owes in usd",
+   "receive payment in usd from a customer's page",
+   "see a customer's open dollar invoices",
+   "what does open in each currency mean on a customer",
+   "customer has open invoices in two currencies",
+   "open quotes and orders on a customer",
+   "which quotes of a customer are still live",
+   "see a customer's open sales orders in usd",
+   "does an expired quote count on the customer page"
   ],
   "credit-limits": [
    "stop selling to a customer who owes too much",
@@ -3461,7 +3473,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is the amount owed less than the open bills",
    "difference between we owe and the main figure",
    "ap balance per vendor",
-   "supplier i owe in another currency"
+   "supplier i owe in another currency",
+   "what does the number after the dollar amount mean on suppliers",
+   "how many usd bills do i owe a supplier"
   ],
   "add-a-supplier": [
    "create a new vendor",
@@ -3492,7 +3506,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "new bill button missing on a supplier",
    "recent bills of one supplier",
    "vendor profile page",
-   "everything about one supplier in one place"
+   "everything about one supplier in one place",
+   "we owe a supplier in dollars and in birr",
+   "pay a supplier in usd from their page",
+   "see a supplier's open bills in another currency",
+   "nothing open in etb but we owe the supplier in usd",
+   "what does open in each currency mean on a supplier",
+   "open purchase orders on a supplier's page",
+   "which purchase orders to a supplier are still open",
+   "why is the pay in usd button missing"
   ],
   "archive-or-restore-a-supplier": [
    "delete a supplier",

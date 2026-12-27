@@ -16,3 +16,20 @@ export function BalanceParts({ party, side, id, link = true, className = "text-[
     </span>
   );
 }
+
+/**
+ * Under a name's balance in the customer and supplier lists: the net in each other currency, in it, and how many items
+ * are owed in it (invoices or bills, and amounts owed by journal): "USD 1,200.00 · 2".
+ */
+export function ForeignOpen({ items }: { items?: { currency: string; amount: string; count?: number }[] }) {
+  return (
+    <>
+      {(items ?? []).map((f) => (
+        <span key={f.currency} className="block text-[12px] font-normal text-muted">
+          {f.currency} {formatAmount(f.amount)}
+          {(f.count ?? 0) > 0 && <> · <span title={`${f.count} owed in ${f.currency}`}>{f.count}<span className="sr-only"> owed</span></span></>}
+        </span>
+      ))}
+    </>
+  );
+}

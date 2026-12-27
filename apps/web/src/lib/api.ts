@@ -384,10 +384,37 @@ export interface Customer {
   not_applied?: string;
   /** Of what is owed, what is past its due date. */
   overdue?: string;
-  /** The net in other currencies, in them (the open balance above is all of it, in the company's currency). */
-  open_foreign?: { currency: string; amount: string }[];
+  /**
+   * The net in other currencies, in them (the open balance above is all of it, in the company's currency), with how
+   * many items are owed in each (invoices or bills, and amounts owed by journal).
+   */
+  open_foreign?: { currency: string; amount: string; count?: number }[];
+  /** What is open in each currency, the company's own first, each in it (customers and suppliers, one at a time). */
+  open_by_currency?: OpenInCurrency[];
   recent_invoices?: { id: string; number: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
-  can?: { create: boolean; edit: boolean };
+  /** receive: may record a payment from them (payments.receive). */
+  can?: { create: boolean; edit: boolean; receive?: boolean };
+}
+
+/** A count of open documents and what they come to, a decimal string in the row's currency. */
+export interface OpenCount {
+  count: number;
+  amount: string;
+}
+
+/**
+ * GET customers/{id} and suppliers/{id}: what is open in one currency, in it. owed: invoices or bills still open, and
+ * amounts owed by journal (by_journal of them); credits: what is not applied (credit notes or supplier credits,
+ * payments not applied, credits by journal); net: owed less credits; quotes (customers only): sent and still valid, or
+ * accepted; orders: sales orders sent or confirmed, or purchase orders issued, and not yet closed (each at its total).
+ */
+export interface OpenInCurrency {
+  currency: string;
+  owed: OpenCount & { by_journal: number };
+  credits: OpenCount & { by_journal: number };
+  net: string;
+  quotes?: OpenCount;
+  orders: OpenCount;
 }
 
 export interface Contact {
@@ -1333,10 +1360,16 @@ export interface Supplier {
   not_applied?: string;
   /** Of what is owed, what is past its due date. */
   overdue?: string;
-  /** The net in other currencies, in them (the open balance above is all of it, in the company's currency). */
-  open_foreign?: { currency: string; amount: string }[];
+  /**
+   * The net in other currencies, in them (the open balance above is all of it, in the company's currency), with how
+   * many items are owed in each (invoices or bills, and amounts owed by journal).
+   */
+  open_foreign?: { currency: string; amount: string; count?: number }[];
+  /** What is open in each currency, the company's own first, each in it (customers and suppliers, one at a time). */
+  open_by_currency?: OpenInCurrency[];
   recent_bills?: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
-  can?: { create: boolean; edit: boolean; bill?: boolean };
+  /** pay: may pay their bills (payments.pay). */
+  can?: { create: boolean; edit: boolean; bill?: boolean; pay?: boolean };
 }
 
 export interface InvoiceLine {
@@ -1835,7 +1868,9 @@ export type PaymentEdit = Record<string, unknown> & { reason: string; lock_versi
 /** A list's period and page (lib/lists.ts), and where the pages around it start (the API's cursor pagination). */
 export type ListQuery = { from?: string; to?: string; cursor?: string; search?: string;
   /** Expenses and cash sales: drafts only (E1). */
-  status?: string };
+  status?: string;
+  /** Invoices, bills, quotes and orders: one customer's or supplier's, in one currency, open only ("1"). */
+  contact_id?: string; currency?: string; open?: string };
 export type ListCursor = { next_cursor?: string | null; prev_cursor?: string | null };
 
 /** The ageing periods as query fields (only when not the standard 30 days, four periods). */
