@@ -68,7 +68,7 @@ final class RefundTest extends TestCase
 
     public function test_an_overpayment_is_paid_back_and_the_payment_shows_less_unused(): void
     {
-        $payment = $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
+        $payment = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '200'], $this->h)->assertCreated()->json('id');
         $this->postJson('/api/v1/refunds/customer', $this->refund(['payment_id' => $payment, 'amount' => '200.01']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('amount');
         $refund = $this->postJson('/api/v1/refunds/customer', $this->refund(['payment_id' => $payment, 'amount' => '150']), $this->h)->assertCreated()->json('id');

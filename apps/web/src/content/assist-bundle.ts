@@ -2415,7 +2415,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "customer owes in another currency shown in small type",
    "does the customer list agree with the ar ageing",
    "what does the number after usd mean in the customer list",
-   "how many dollar invoices a customer has open"
+   "how many dollar invoices a customer has open",
+   "customer balance shows a minus",
+   "what does credit mean next to a customer's balance"
   ],
   "add-a-customer": [
    "add a new client",
@@ -3173,7 +3175,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what rate does a usd payment use",
    "the bank gave a different rate for the dollar payment",
    "exchange gain when a customer pays in usd",
-   "work out the birr amount of a foreign payment"
+   "work out the birr amount of a foreign payment",
+   "amount received and allocated do not match",
+   "record payment button is greyed out",
+   "why can't i record this customer payment",
+   "not allocated warning on a payment",
+   "keep the extra money as a credit for the customer",
+   "allocated more than the customer paid",
+   "invoice owes only less than what i typed",
+   "the amount received fills in by itself"
   ],
   "use-a-credit": [
    "use customer's credit on a new invoice",
@@ -3512,7 +3522,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "ap balance per vendor",
    "supplier i owe in another currency",
    "what does the number after the dollar amount mean on suppliers",
-   "how many usd bills do i owe a supplier"
+   "how many usd bills do i owe a supplier",
+   "supplier balance shows a minus",
+   "what does advance mean next to a supplier's balance"
   ],
   "add-a-supplier": [
    "create a new vendor",
@@ -4090,7 +4102,12 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "pay a usd bill from the birr account",
    "which rate does paying a dollar bill use",
    "exchange loss on paying a foreign bill",
-   "the bank took a different birr amount for the dollar bill"
+   "the bank took a different birr amount for the dollar bill",
+   "amount paid and allocated to bills differ",
+   "keep the rest as an advance to the supplier",
+   "allocated more than i paid the supplier",
+   "record payment is off on pay bills",
+   "bill owes only less than what i typed"
   ],
   "use-a-credit": [
    "apply an advance to a bill",

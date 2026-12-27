@@ -19,17 +19,20 @@ use Illuminate\Validation\Rule;
 trait ConfirmsEdits
 {
     /**
-     * The kinds of warning the person confirmed: `acknowledge`, a list of reconciled, matched, closed_period. Absent
-     * is none. Anything else is a validation error, so a typing mistake in a client is not read as "nothing confirmed".
+     * The kinds of warning the person confirmed: `acknowledge`, a list of reconciled, matched, closed_period, and on
+     * the payment routes (`$also`) unallocated (UnallocatedMoney). Absent is none. Anything else is a validation
+     * error, so a typing mistake in a client is not read as "nothing confirmed".
      *
+     * @param  list<string>  $also  more kinds this route asks about
      * @return list<string>
      */
-    protected function acknowledged(Request $request): array
+    protected function acknowledged(Request $request, array $also = []): array
     {
+        $kinds = [...EditGuard::CONFIRMABLE, ...$also];
         $data = $request->validate([
-            'acknowledge' => ['sometimes', 'array', 'max:' . count(EditGuard::CONFIRMABLE)],
-            'acknowledge.*' => ['string', 'distinct', Rule::in(EditGuard::CONFIRMABLE)],
-        ], ['acknowledge.*.in' => 'A change is confirmed as reconciled, matched or closed_period.']);
+            'acknowledge' => ['sometimes', 'array', 'max:' . count($kinds)],
+            'acknowledge.*' => ['string', 'distinct', Rule::in($kinds)],
+        ], ['acknowledge.*.in' => 'A change is confirmed as ' . implode(', ', $kinds) . '.']);
 
         return array_values($data['acknowledge'] ?? []);
     }

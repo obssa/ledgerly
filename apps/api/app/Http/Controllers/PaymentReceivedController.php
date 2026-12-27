@@ -11,6 +11,7 @@ use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Sales\Actions\AllocatePayment;
 use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReceivePayment;
@@ -119,7 +120,8 @@ final class PaymentReceivedController extends Controller
 
         $data = $this->validated($request);
 
-        return response()->json($receive->handle($data, $request->user()->getKey()), 201);
+        // Money left unallocated becomes the customer's credit: kept only once confirmed (UnallocatedMoney).
+        return response()->json($receive->handle($data, $request->user()->getKey(), $this->acknowledged($request, [UnallocatedMoney::KIND])), 201);
     }
 
     /**
@@ -137,7 +139,7 @@ final class PaymentReceivedController extends Controller
         $data = $this->validated($request, editing: true);
 
         return $this->present($edit->handle($payment, $data, $data['reason'], $request->user()->getKey(), app(CurrentCompany::class)->membership(),
-            $this->acknowledged($request)));
+            $this->acknowledged($request, [UnallocatedMoney::KIND])));
     }
 
     /**

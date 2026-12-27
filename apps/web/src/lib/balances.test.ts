@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceParts, creditsHref } from "./balances";
+import { balanceParts, creditsHref, netBalanceText } from "./balances";
 
 describe("the one balance of a customer or supplier", () => {
   it("shows the two parts only when something is not applied", () => {
@@ -20,5 +20,15 @@ describe("the one balance of a customer or supplier", () => {
   it("leads to where credits are applied", () => {
     expect(creditsHref("payable", "s 1")).toBe("/payments-made/new?supplier=s%201");
     expect(creditsHref("receivable", "c1")).toBe("/payments/new?customer=c1");
+  });
+});
+
+describe("a balance below zero, in words", () => {
+  it("is a customer's credit or an advance to a supplier, never a bare minus", () => {
+    expect(netBalanceText("-2000.00", "receivable")).toEqual({ amount: "2,000.00", word: "credit" });
+    expect(netBalanceText("-90.00", "payable")).toEqual({ amount: "90.00", word: "advance" });
+    expect(netBalanceText("1000.00", "receivable")).toBeNull();
+    expect(netBalanceText("0.00", "payable")).toBeNull();
+    expect(netBalanceText("-0.00", "payable")).toBeNull();
   });
 });
