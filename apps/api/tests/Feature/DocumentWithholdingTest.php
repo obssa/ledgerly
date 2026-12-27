@@ -87,6 +87,30 @@ final class DocumentWithholdingTest extends TestCase
         $this->assertSame('300.00', $vat->json('output_tax'));
     }
 
+    /**
+     * A credit note on a cash sale the customer withheld tax on credits the sale's value, as on an invoice paid with tax
+     * withheld. The customer's certificate stands, so the 60.00 stays in withholding receivable, a credit against profit
+     * tax, and the whole 2,300.00 credited is the customer's, to refund or apply: they gave 2,240.00 and the 60.00 they
+     * paid the authority on the company's account.
+     */
+    public function test_a_credit_note_on_a_cash_sale_with_tax_withheld_credits_its_value_and_keeps_the_tax_withheld(): void
+    {
+        $sale = $this->postJson('/api/v1/sales-receipts', $this->cashSale(), $this->h)->assertCreated()->json();
+        $credit = $this->postJson("/api/v1/sales-receipts/{$sale['id']}/credit-notes", ['issue_date' => '2026-12-04', 'notes' => 'Four bags returned',
+            'lines' => [['description' => 'Roasted coffee', 'quantity' => '4', 'unit_price' => '500', 'account_id' => $this->c['sales'], 'tax_rate_id' => $this->taxRate('VAT15')]]], $this->h)
+            ->assertCreated()->json('id');
+        $this->postJson("/api/v1/invoices/{$credit}/approve", [], $this->h)->assertOk();
+        $row = $this->owner()->table('documents')->where('id', $credit)->first(['journal_entry_id', 'total', 'amount_due', 'withholding']);
+        $this->assertSame(['2300.00', '0.00'], [(string) $row->total, (string) $row->withholding]);   // a credit note withholds nothing of its own
+
+        $net = $this->net((string) $row->journal_entry_id);
+        $this->assertSame(['2000.00', '300.00', '-2300.00', '0.00', '0.00'],
+            [$net($this->c['sales']), $net($this->account('2300')), $net($this->account('1200')), $net($this->account('1250')), $net($this->c['bank'])]);
+        // The whole value is the customer's credit, to refund or apply; what they withheld is still to claim.
+        $this->assertSame('2300.00', (string) $row->amount_due);
+        $this->assertSame('60.00', $this->balance($this->account('1250')));
+    }
+
     public function test_withholding_is_less_than_the_total_never_below_zero_and_never_from_an_exempt_supplier(): void
     {
         $this->postJson('/api/v1/expenses', $this->expense(['withholding' => '-1']), $this->h)->assertUnprocessable()->assertJsonValidationErrors('withholding');

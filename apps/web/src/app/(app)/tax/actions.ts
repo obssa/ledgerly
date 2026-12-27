@@ -4,7 +4,7 @@ import { companyDate } from "@/lib/data";
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ApiError, ledgerly, type TaxRate } from "@/lib/api";
+import { ApiError, ledgerly, type TaxRate, type TaxSettlePreview } from "@/lib/api";
 import { rateFromPercent } from "@/lib/tax";
 import { formStateFromError, text, type FormState } from "@/lib/forms";
 import { entryLabel } from "@/lib/journal";
@@ -70,6 +70,22 @@ export async function settleTaxReturn(_: FormState | undefined, form: FormData):
     return { notice: `Settled on ${await companyDate(done.settled_on)}${done.settlement ? ` (journal ${entryLabel(done.settlement)})` : ""}.` };
   } catch (error) {
     return refusal(error);
+  }
+}
+
+/**
+ * 172: what settling the return on another day would pay, for the form before Save. Null when it cannot be told (a
+ * date outside what the API takes, the session gone): the form then keeps what it showed.
+ */
+export async function settlePreview(id: string, date: string): Promise<TaxSettlePreview | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return await ledgerly.taxSettlePreview(id, date, { token, companyId });
+  } catch (error) {
+    if (error instanceof ApiError) return null;
+    throw error;
   }
 }
 

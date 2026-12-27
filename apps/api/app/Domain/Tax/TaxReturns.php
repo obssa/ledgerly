@@ -35,7 +35,8 @@ use Illuminate\Validation\ValidationException;
  *                withheld is cleared from the register: used against profit tax or written off (clearReceivable).
  *
  * Filing records the return with its figures (039); its period is then locked for that tax's accounts. Settling posts
- * one entry: VAT payable against VAT receivable and the bank for what is due, or withholding payable against the bank.
+ * one entry: VAT payable against VAT receivable and the bank for what is due, or withholding payable against the bank
+ * for what is still owed (what was paid to the authority after the period counts first: withholdingOwed).
  *
  * A VAT credit (input above output) carries forward: the next VAT return brings it forward and sets it against what it
  * owes, and whatever is still left carries on to the one after. The credit stays in VAT receivable until a settlement
@@ -202,6 +203,10 @@ final class TaxReturns
      */
     public function settle(Company $company, object $return, string $date, ?string $bankAccountId, string $userId): array
     {
+        // 172: a withholding return pays only what is still owed (settleWithholding); VAT and turnover tax as before.
+        if ($return->kind === 'withholding') {
+            return $this->settleWithholding($company, $return, $date, $bankAccountId, $userId);
+        }
         $base = $company->base_currency;
         $output = Money::of((string) $return->output_tax, $base);
         $input = Money::of((string) $return->input_tax, $base);
@@ -243,6 +248,106 @@ final class TaxReturns
 
             return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'paid' => $paid->toDecimalString()];
         });
+    }
+
+    /**
+     * 172: settle a withholding return for what it still owes on the day (withholdingOwed): the tax withheld in its
+     * period, less what was already paid to the authority after it, on a bill or an expense line, by a void or by an
+     * earlier return's settlement. One entry: withholding payable against the bank for that amount. Debiting the whole
+     * return when part of it was paid on a bill would take the account below zero; nothing left to pay is refused, as a
+     * return is never marked settled without its entry (039).
+     *
+     * @return array{entry: array{id: string, number: int}, paid: string}
+     */
+    private function settleWithholding(Company $company, object $return, string $date, ?string $bankAccountId, string $userId): array
+    {
+        $base = $company->base_currency;
+        if (! BigDecimal::of((string) $return->output_tax)->isPositive()) {
+            throw ValidationException::withMessages(['date' => ['Nothing is due on this return: there is nothing to settle (a credit carries forward).']]);
+        }
+        $draftFor = function (Money $paid, Account $bank) use ($company, $return, $date, $base): JournalDraft {
+            $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $base, '1',
+                "Withholding tax return {$return->period_start} to {$return->period_end} settled" . ($return->reference ? " ({$return->reference})" : ''), 'tax_settlement', $return->id);
+            $draft->add(JournalLineDraft::debit(Account::system('withholding_payable')->getKey(), $paid, null, 'Withholding tax due for the period'));
+            $draft->add(JournalLineDraft::credit($bank->getKey(), $paid, null, 'Paid to the tax authority'));
+
+            return $draft;
+        };
+
+        return DB::transaction(function () use ($company, $return, $date, $bankAccountId, $userId, $base, $draftFor) {
+            // No posting slips in between what is still owed and the settlement (the exclusive period lock, as filing takes).
+            DB::select('select pg_advisory_xact_lock(ledger_period_lock_key(?::uuid))', [$company->getKey()]);
+            $owed = $this->withholdingOwed($company->getKey(), $return, $date);
+            if ($owed['covered'] !== null) {
+                throw ValidationException::withMessages(['date' => [$owed['covered']]]);
+            }
+            $paid = Money::of($owed['paid'], $base);
+            $bank = $bankAccountId === null ? null : Account::query()->whereKey($bankAccountId)->whereIn('subtype', ['bank', 'cash', 'mobile_money'])->where('is_active', true)->first();
+            if ($bank === null || ($bank->currency !== null && $bank->currency !== $base)) {
+                throw ValidationException::withMessages(['bank_account_id' => ["Choose the bank, wallet or cash account the {$paid->toDecimalString()} was paid from, in {$base}."]]);
+            }
+            $entry = $this->posting->post($draftFor($paid, $bank), $userId);
+            DB::table('tax_returns')->where(['company_id' => $return->company_id, 'id' => $return->id])
+                ->update(['settlement_entry_id' => $entry->getKey(), 'settled_on' => $date]);
+
+            return ['entry' => ['id' => $entry->getKey(), 'number' => (int) $entry->number], 'paid' => $paid->toDecimalString()];
+        });
+    }
+
+    /**
+     * 172: what a withholding return still owes on a day, and what it would pay. Withholding payable at the end of its
+     * period, less every debit to it after the period up to the day (bill and expense lines paying the authority, voids,
+     * earlier returns' settlements): money paid after a period pays the oldest debt first. Settlements of returns for
+     * later periods are left out, so returns settled out of order each still pay their own. What is paid is the
+     * return's due, at most what is still owed, never below zero; `covered` says why nothing is left, when nothing is.
+     *
+     * @return array{date: string, due: string, held_at_end: string, paid_after: string, still_owed: string, paid: string,
+     *     payments: list<array<string, mixed>>, covered: ?string}
+     */
+    public function withholdingOwed(string $companyId, object $return, string $date): array
+    {
+        $payable = Account::system('withholding_payable')->getKey();
+        $end = (string) $return->period_end;
+        $later = DB::table('tax_returns')->where(['company_id' => $companyId, 'kind' => 'withholding'])->where('period_start', '>', $end)
+            ->whereNotNull('settlement_entry_id')->pluck('settlement_entry_id')->all();
+        $debits = fn () => DB::table('journal_lines as l')
+            ->join('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'l.company_id')->on('e.id', '=', 'l.journal_entry_id'))
+            ->where(['l.company_id' => $companyId, 'l.account_id' => $payable])->where('l.debit', '>', 0)
+            ->where('l.entry_date', '>', $end)->where('l.entry_date', '<=', $date)
+            ->where('e.status', '<>', Standing::REPLACED)   // 142: what an edit replaced, and what cancels it, is no payment
+            ->whereNotIn('e.id', $later);
+        // The whole of it, however many entries; the list below shows the first 500.
+        $after = BigDecimal::of((string) $debits()->selectRaw('coalesce(sum(l.debit), 0)::numeric(20,2)::text AS b')->value('b'));
+        $rows = $debits()
+            ->groupBy('e.id', 'e.number', 'e.entry_date', 'e.memo')
+            ->orderBy('e.entry_date')->orderBy('e.number')
+            ->select('e.id', 'e.number', 'e.entry_date', 'e.memo')
+            ->selectRaw('sum(l.debit)::numeric(20,2)::text AS amount')
+            ->limit(500)->get();
+        $numbers = EntryNumbers::for($companyId, $rows->pluck('id'));   // the journal number people see, and the record behind it
+        $payments = $rows->map(fn ($r) => ['id' => (string) $r->id, 'number' => (int) $r->number, 'display_number' => $numbers[$r->id]['display_number'] ?? null,
+            'source' => EntryNumbers::sourceOf($numbers, (string) $r->id), 'date' => substr((string) $r->entry_date, 0, 10), 'memo' => $r->memo,
+            'amount' => $r->amount])->values()->all();
+
+        $held = BigDecimal::of($this->balanceOn($companyId, $payable, $end, true));
+        $still = $held->minus($after);
+        $still = $still->isNegative() ? BigDecimal::zero() : $still;
+        $due = BigDecimal::of((string) $return->output_tax);   // withholding: what was withheld in the period, nothing set against it
+        $paid = $due->isGreaterThan($still) ? $still : $due;
+        $paid = $paid->isNegative() ? BigDecimal::zero() : $paid;
+        $two = fn (BigDecimal $v) => (string) $v->toScale(2);
+        $named = array_map(fn (array $p) => match (true) {
+            ($p['source']['type'] ?? null) === 'tax_settlement' => "an earlier return's settlement (journal " . EntryNumbers::label($p['display_number'], $p['number']) . ')',
+            in_array($p['source']['type'] ?? null, ['bill', 'expense', 'vendor_credit', 'payment_made', 'refund'], true) && ($p['source']['number'] ?? null) !== null
+                => str_replace('_', ' ', (string) $p['source']['type']) . ' ' . $p['source']['number'],
+            default => 'journal ' . EntryNumbers::label($p['display_number'], $p['number']),
+        }, $payments);
+        $covered = ! $paid->isZero() ? null : ($after->isPositive()
+            ? "Already paid: {$two($after)} was paid to the tax authority after this period (" . implode(', ', array_slice($named, 0, 5)) . (count($named) > 5 ? ', …' : '') . '), which covers this return.'
+            : 'Already paid: withholding tax payable held nothing to pay at the end of this period (what was withheld in it was already paid to the tax authority), which covers this return.');
+
+        return ['date' => $date, 'due' => $two($due), 'held_at_end' => $two($held), 'paid_after' => $two($after), 'still_owed' => $two($still),
+            'paid' => $two($paid), 'payments' => $payments, 'covered' => $covered];
     }
 
     /**

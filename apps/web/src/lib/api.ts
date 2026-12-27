@@ -1215,6 +1215,25 @@ export interface TaxReturn {
   figures?: TaxWorksheet;
   settlement?: { id: string; number: number; date: string } | null;
   can?: { settle: boolean };
+  /** 172: what settling it today would pay (GET tax-returns/{id}/settle-preview for another day); null once settled. */
+  settle_preview?: TaxSettlePreview | null;
+}
+
+/**
+ * 172: what settling a return on a day pays. A withholding return pays only what is still owed: withholding payable at
+ * the end of its period less what was paid to the authority after it (`payments`: bill and expense lines, voids,
+ * earlier returns' settlements), at most its due; `covered` says why nothing is left, when nothing is. VAT and
+ * turnover tax pay their due.
+ */
+export interface TaxSettlePreview {
+  date: string;
+  due: string;
+  held_at_end: string | null;
+  paid_after: string;
+  still_owed: string;
+  paid: string;
+  payments: { id: string; number: number; display_number: string | null; source: { type: string; id: string | null; number?: string | null } | null; date: string; memo: string | null; amount: string }[];
+  covered: string | null;
 }
 
 /** Module 6, accountant tools: an entry the review queue flags, and its review once marked. */
@@ -2817,6 +2836,8 @@ export const ledgerly = {
     api<{ reversal: { id: string; number: number } }>(`tax/withholding/cleared/${encodeURIComponent(entryId)}/reverse`, { ...ctx, method: "POST", body }),
   settleTaxReturn: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<TaxReturn>(`tax-returns/${encodeURIComponent(id)}/settle`, { ...ctx, method: "POST", body }),
+  taxSettlePreview: (id: string, date: string, ctx: RequestOptions) =>
+    api<TaxSettlePreview>(`tax-returns/${encodeURIComponent(id)}/settle-preview`, { ...ctx, query: { date } }),
   reviewQueue: (q: { from?: string; to?: string; reviewed?: string }, ctx: RequestOptions) => api<ReviewQueue>("journal-entries/review", { ...ctx, query: q }),
   reviewEntry: (id: string, note: string | null, ctx: RequestOptions) =>
     api<{ id: string; number: number; flags: string[] }>(`journal-entries/${encodeURIComponent(id)}/review`, { ...ctx, method: "POST", body: note ? { note } : {} }),

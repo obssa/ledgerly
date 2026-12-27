@@ -189,6 +189,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/tax-returns' => 'tax.file',
         'GET api/v1/tax-returns/{taxReturn}' => 'tax.view',
         'POST api/v1/tax-returns/{taxReturn}/settle' => 'tax.file',
+        'GET api/v1/tax-returns/{taxReturn}/settle-preview' => 'tax.file',
         'POST api/v1/tax/withholding/clear' => 'tax.file',   // 172: tax customers withheld, cleared
         'POST api/v1/tax/withholding/cleared/{entry}/reverse' => 'tax.file',
 

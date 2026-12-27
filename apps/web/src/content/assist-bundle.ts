@@ -7664,7 +7664,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "paid to the tax authority on a bill or an expense",
    "is never below zero: tax withheld is not a line",
    "negative line on withholding tax payable refused",
-   "do i still settle the return after paying by bill"
+   "do i still settle the return after paying by bill",
+   "already paid: was paid to the tax authority after this period",
+   "settle pays only what is left of the withholding"
   ],
   "tax-paid-in-advance": [
    "withholding paid at customs",

@@ -152,6 +152,12 @@ sale is corrected with a credit note, not voided):
 Because the sale was paid on the spot, the credit stays as the customer's credit. Give the money back from the credit
 note with a refund, or apply it to one of their invoices.
 
+When the customer withheld tax on the sale, the credit note still credits the sale's value, and the tax withheld stays
+in Withholding tax receivable: the customer's certificate stands, so it is still a credit against your profit tax. For
+a sale of 2,300.00 with 60.00 withheld, a full credit note leaves 2,300.00 as the customer's credit, which you refund
+in full. The page says so before you save. If the customer's certificate is cancelled instead, refund only what they
+paid you, and ask your accountant to clear the rest of their credit against Withholding tax receivable with a journal.
+
 > [!WARNING]
 > Voiding cannot be undone. Void only a sale that should never have been recorded; for a return, issue a credit note.
 

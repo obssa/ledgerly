@@ -165,6 +165,10 @@ transfer:
 
 A stock product's cost posts as on any cash sale.
 
+A credit note on such a sale credits its full value and leaves the tax withheld in Withholding tax receivable, because
+the customer's certificate still stands: refund the customer the whole amount credited. See
+[Issue a credit note](guide:sales/cash-sales#issue-a-credit-note).
+
 ## Pay the authority on a bill or an expense
 
 Most companies pay the withholding by settling the return (see
@@ -174,7 +178,14 @@ through a bill or an expense instead, put the line on **Withholding tax payable*
 - The line carries no tax and is left out of any withholding base.
 - On the **Withholding tax** tab, it is listed under **Paid to the tax authority on a bill or an expense**, and left out
   of the period's withheld figure: it pays tax already withheld, as settling a return does.
-- Do not also settle that return from its page: the payable is already cleared. **Balances** shows what is still owed.
+- Settling the return afterwards pays only what is left. Money paid to the authority after a period pays the oldest
+  tax owed first, so it counts against that period's return.
+
+For example, 60.00 was withheld from a supplier in November, and in December a bill from the tax authority has a line
+of 25.00 on Withholding tax payable. Settling the November return in December records 35.00: Withholding tax payable
+is debited 35.00 and the bank credited 35.00. Had the bill's line been the whole 60.00, nothing is left, and settling
+says so instead of paying twice: "Already paid: 60.00 was paid to the tax authority after this period (bill
+BILL-12-2026-0004), which covers this return."
 
 A line below zero on either withholding account is refused, because tax withheld is never a line: "A line on 2310
 Withholding tax payable is never below zero: tax withheld is not a line. Enter it in Tax withheld (under an expense's
@@ -239,10 +250,14 @@ Filing and settling work as for VAT (see [Record the return as filed](guide:tax/
 1. File with the tax authority, then, on the **Withholding tax** tab for that month, fill in **Filed on** and
    **Authority's reference** and click **Record as filed**.
 2. On the return's page, in **Record the payment**, set **Paid on** and **Paid from**, and click **Record payment
-   of …**.
+   of …**. Above the button, the form shows what will be paid on the day chosen and, when some of it was already
+   paid to the authority after the period, those payments.
 
-Settling debits Withholding tax payable and credits the bank or cash account with the tax withheld. Filing locks the
-period for the withholding accounts: a later correction goes in a later return.
+Settling debits Withholding tax payable and credits the bank or cash account with what is still owed: the tax withheld
+in the period, less what was paid to the authority after it, on a bill, an expense or an earlier return's settlement
+(see [Pay the authority on a bill or an expense](#pay-the-authority-on-a-bill-or-an-expense)). Returns can be settled
+in any order: each pays its own. Filing locks the period for the withholding accounts: a later correction goes in a
+later return.
 
 > [!WARNING]
 > Recording a return as filed cannot be undone, and settling posts a journal entry. Check the register against the

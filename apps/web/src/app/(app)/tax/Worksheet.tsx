@@ -247,7 +247,7 @@ export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { her
       {withholding && sheet.withheld && <Register register={sheet.withheld} caption="Payments and expenses with tax withheld from suppliers" path="payments-made" who="Supplier" />}
       {withholding && toAuthority && toAuthority.lines.length > 0 && (
         <WithholdingLines lines={toAuthority} caption="Paid to the tax authority on a bill or an expense"
-          note="A payment of tax already withheld, as settling a return is: left out of this period's figure. A return paid this way is not settled again from here." />
+          note="A payment of tax already withheld, as settling a return is: left out of this period's figure. Settling a return afterwards pays only what is left of it: the oldest owed is paid first." />
       )}
       {withholding && sheet.withheld_by_customers && sheet.withheld_by_customers.payments.length > 0 && (
         <Register register={sheet.withheld_by_customers} caption="Tax customers withheld from payments and cash sales (a credit against profit tax, not part of this return)" path="payments" who="Customer" />

@@ -3,13 +3,15 @@ import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 import { Dt } from "@/components/Dt";
 
-import { useActionState, useState } from "react";
-import type { BankAccount, TaxKind, TaxWorksheet } from "@/lib/api";
+import Link from "@/components/Link";
+import { useActionState, useRef, useState } from "react";
+import type { BankAccount, TaxKind, TaxSettlePreview, TaxWorksheet } from "@/lib/api";
+import { entryLabel, sourceHref, sourceLabel, sourceWord } from "@/lib/journal";
 import { formatAmount } from "@/lib/format";
 import { parse } from "@/lib/decimal";
 import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
-import { clearWithheld, fileTaxReturn, settleTaxReturn, undoClearing } from "./actions";
+import { clearWithheld, fileTaxReturn, settlePreview, settleTaxReturn, undoClearing } from "./actions";
 import { MoneyAccountSelect } from "@/components/QuickAdd";
 
 function Message({ state }: { state: FormState | undefined }) {
@@ -47,22 +49,71 @@ export function FileReturn({ kind, from, to }: { kind: TaxKind; from: string; to
  * Settle a filed return: VAT payable against VAT receivable (its input VAT and any credit brought forward), and the rest
  * paid from a bank, wallet or cash account. `due` is what is owed after the credit.
  */
-export function SettleReturn({ id, periodEnd, due, banks }: { id: string; periodEnd: string; due: string; banks: BankAccount[] }) {
+/**
+ * Settle a filed return. 172: a withholding return pays only what is still owed on the day chosen. What was paid to
+ * the authority after its period (a bill or an expense line, an earlier return's settlement) counts first, oldest
+ * debt first, and the form shows it before Save; nothing left to pay, nothing is recorded. VAT and turnover tax pay
+ * what the return says is due.
+ */
+export function SettleReturn({ id, kind, periodEnd, due, preview, banks }:
+  { id: string; kind: TaxKind; periodEnd: string; due: string; preview?: TaxSettlePreview | null; banks: BankAccount[] }) {
   const [state, action, pending] = useActionState(settleTaxReturn, undefined);
   const today = todayIn();
-  const paying = !due.startsWith("-") && due !== "0.00";
+  const withholding = kind === "withholding";
+  const [shown, setShown] = useState<TaxSettlePreview | null>(withholding ? preview ?? null : null);
+  const [asking, setAsking] = useState(false);
+  const latest = useRef("");
+  const pays = shown ? shown.paid : due;
+  const paying = !pays.startsWith("-") && pays !== "0.00";
+  const covered = shown?.covered ?? null;
+  // A new day, a new figure: what was paid to the authority by then.
+  const ask = (date: string) => {
+    if (!withholding || date <= periodEnd || date > today) return;
+    latest.current = date;
+    setAsking(true);
+    void settlePreview(id, date).then((p) => { if (p && latest.current === date) setShown(p); }).finally(() => { if (latest.current === date) setAsking(false); });
+  };
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <Message state={state} />
       <input type="hidden" name="id" value={id} />
+      {shown && <SettlePreview p={shown} />}
       <div className="flex flex-wrap items-end gap-2.5">
-        <div><label className="field-label" htmlFor="settle_date">Paid on</label><DateInput className="field" id="settle_date" name="date" min={periodEnd} max={today} defaultValue={today} required /></div>
+        <div><label className="field-label" htmlFor="settle_date">Paid on</label><DateInput className="field" id="settle_date" name="date" min={periodEnd} max={today} defaultValue={today} onValue={ask} required /></div>
         {paying && (
-          <MoneyAccountSelect className="min-w-[220px]" id="bank_account_id" name="bank_account_id" label="Paid from" accounts={banks} placeholder="Choose…" amount={due} />
+          <MoneyAccountSelect className="min-w-[220px]" id="bank_account_id" name="bank_account_id" label="Paid from" accounts={banks} placeholder="Choose…" amount={pays} />
         )}
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Settling…" : paying ? `Record payment of ${due}` : "Set the input VAT and any credit against it"}</button>
+        <button type="submit" className="btn btn-primary" disabled={pending || asking || covered !== null}>
+          {pending ? "Settling…" : covered !== null ? "Nothing left to pay" : paying ? `Record payment of ${pays}` : "Set the input VAT and any credit against it"}
+        </button>
       </div>
     </ActionForm>
+  );
+}
+
+/** 172: what settling a withholding return pays on the day chosen, and the payments after its period that count. */
+function SettlePreview({ p }: { p: TaxSettlePreview }) {
+  const label = (x: TaxSettlePreview["payments"][number]) => x.source?.number ? sourceLabel(x.source) : `${x.source ? sourceWord({ source: x.source }) : "Journal"} ${entryLabel(x)}`;
+  return (
+    <div className="grid gap-1.5 text-[13px]" aria-live="polite">
+      {p.payments.length > 0 && (
+        <>
+          <p>Withheld in the period: <b className="num">{formatAmount(p.due)}</b>. Already paid to the tax authority after it, up to <Dt v={p.date} /> (the oldest owed is paid first):</p>
+          <ul className="list-disc ps-5">
+            {p.payments.map((x) => {
+              const href = sourceHref(x.source, x.id);
+              return (
+                <li key={x.id}>{href ? <Link href={href} className="hover:underline">{label(x)}</Link> : label(x)}, <Dt v={x.date} />: <span className="num">{formatAmount(x.amount)}</span></li>
+              );
+            })}
+          </ul>
+          <p>Still owed: <b className="num">{formatAmount(p.still_owed)}</b>.</p>
+        </>
+      )}
+      {p.covered
+        ? <p role="status" className="rounded-lg bg-warn-tint px-3 py-2 font-semibold text-warn">{p.covered}</p>
+        : <p>Settling pays <b className="num">{formatAmount(p.paid)}</b>{p.paid !== p.due ? <> of the {formatAmount(p.due)} withheld</> : null}.</p>}
+    </div>
   );
 }
 

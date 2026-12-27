@@ -395,6 +395,7 @@ Route::prefix('v1')->group(function () {
             Route::post('tax-returns', [TaxReturnController::class, 'store']);
             Route::get('tax-returns/{taxReturn}', [TaxReturnController::class, 'show'])->whereUuid('taxReturn');
             Route::post('tax-returns/{taxReturn}/settle', [TaxReturnController::class, 'settle'])->whereUuid('taxReturn');
+            Route::get('tax-returns/{taxReturn}/settle-preview', [TaxReturnController::class, 'settlePreview'])->whereUuid('taxReturn');   // 172: what settling would pay
             Route::post('tax/withholding/clear', [TaxReturnController::class, 'clear']);   // 172: tax customers withheld, cleared
             Route::post('tax/withholding/cleared/{entry}/reverse', [TaxReturnController::class, 'undoClear'])->whereUuid('entry');
             Route::post('tax-rates', [TaxRateController::class, 'store']);
