@@ -76,6 +76,21 @@ final class CustomerTest extends TestCase
             json_decode($trail[0]->after, true)['payment_terms_id']);
     }
 
+    /** 27 Dec 2026: a phone that is only a country's calling code is no number, for customers and suppliers alike. */
+    public function test_a_phone_holding_only_a_calling_code_is_kept_as_none(): void
+    {
+        $id = $this->postJson('/api/v1/customers', ['name' => 'Sheger Grand Hotel', 'phone' => '+251 '], $this->h)->assertCreated()
+            ->assertJsonPath('phone', null)->json('id');
+        $this->putJson("/api/v1/customers/{$id}", ['phone' => '+251 911 234 567'], $this->h)->assertOk()->assertJsonPath('phone', '+251 911 234 567');
+        // Emptied down to a code (any country's, "+1 268" too): cleared, not refused as too short.
+        $this->putJson("/api/v1/customers/{$id}", ['phone' => '+1 268'], $this->h)->assertOk()->assertJsonPath('phone', null);
+        $this->putJson("/api/v1/customers/{$id}", ['phone' => '+251 91'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('phone');
+
+        $supplier = $this->postJson('/api/v1/suppliers', ['name' => 'Selam Supplies', 'phone' => '+', 'payout' => ['mobile_money_provider' => 'Telebirr', 'mobile_money_number' => '+251']], $this->h)
+            ->assertCreated()->assertJsonPath('phone', null);
+        $this->assertEquals(['mobile_money_provider' => 'Telebirr'], $supplier->json('payout'));
+    }
+
     public function test_the_open_balance_is_what_posted_invoices_still_owe(): void
     {
         $this->getJson("/api/v1/customers/{$this->c['contact']}", $this->h)->assertOk()
