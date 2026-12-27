@@ -12633,7 +12633,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL T220c: another company changed what was withheld';
   END IF;
   RAISE NOTICE 'PASS T220 a posted expense or cash sale keeps its withholding but for an edit that saves its version';
-END $;
+END $$;
 ROLLBACK;
 
 -- T221: payment methods of the company's own (173). Six built in, each named as its kind and one of each; any of the
@@ -12645,7 +12645,7 @@ ROLLBACK;
 BEGIN;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
-DO $
+DO $$
 DECLARE
   a    constant uuid := '00000000-0000-0000-0000-00000000000a';
   b    constant uuid := '00000000-0000-0000-0000-00000000000b';
@@ -12733,22 +12733,22 @@ BEGIN
      OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'payment_methods'::regclass) THEN
     RAISE EXCEPTION 'FAIL T221d: payment methods may be deleted by the application, or have no row-level security';
   END IF;
-END $;
+END $$;
 -- e: not by the owner either.
 RESET ROLE;
-DO $ BEGIN
+DO $$ BEGIN
   BEGIN
     DELETE FROM payment_methods WHERE id = '00000000-0000-0000-0000-000000221a02';
     RAISE EXCEPTION 'FAIL T221e: the owner deleted a payment method';
   EXCEPTION WHEN insufficient_privilege THEN
     IF SQLERRM NOT LIKE '%switched off, never deleted%' THEN RAISE; END IF;
   END;
-END $;
+END $$;
 SET ROLE ledgerly_web;
 -- f: another company sees none of them, adds none to company A and changes none.
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
-DO $
+DO $$
 DECLARE n int;
 BEGIN
   IF EXISTS (SELECT 1 FROM payment_methods WHERE company_id = '00000000-0000-0000-0000-00000000000a') THEN
@@ -12766,7 +12766,7 @@ BEGIN
   -- Its own, of the same name, is its own.
   INSERT INTO payment_methods (company_id, name, works_like) VALUES (app_company_id(), 'Telebirr merchant', 'mobile_money');
   RAISE NOTICE 'PASS T221 payment methods: six built in by their kinds'' names, the company''s own named once, each working like one kind for good, switched off and never deleted, each company''s own';
-END $;
+END $$;
 ROLLBACK;
 
 -- T222: which of the company's methods a row names (173): a payment, a document, a scheduled payment and a deposit's
@@ -12778,7 +12778,7 @@ ROLLBACK;
 BEGIN;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
-DO $
+DO $$
 DECLARE
   a    constant uuid := '00000000-0000-0000-0000-00000000000a';
   b    constant uuid := '00000000-0000-0000-0000-00000000000b';
@@ -12898,7 +12898,7 @@ BEGIN
   INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount, method, payment_method_id) VALUES (a, d1, 2, 'other', inc, 5, 'mobile_money', tb);
   SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
   RAISE NOTICE 'PASS T222 a payment, a document, a scheduled payment and a deposit''s line name one of their company''s methods, working like their kind';
-END $;
+END $$;
 ROLLBACK;
 
 -- T223: a payment's method once it is recorded (173 with 147). It changes only with the edit, as its kind does: the
@@ -12908,7 +12908,7 @@ ROLLBACK;
 BEGIN;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
-DO $
+DO $$
 DECLARE
   a    constant uuid := '00000000-0000-0000-0000-00000000000a';
   f1   constant uuid := '00000000-0000-0000-0000-0000000000f1';
@@ -12958,11 +12958,11 @@ BEGIN
   IF (SELECT payment_method_id FROM payments WHERE id = p1) IS DISTINCT FROM cbe THEN
     RAISE EXCEPTION 'FAIL T223c: a payment lost its method as the method was switched off';
   END IF;
-END $;
+END $$;
 -- d: another company sees none of it and changes none of it.
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
        set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
-DO $
+DO $$
 DECLARE n int;
 BEGIN
   IF EXISTS (SELECT 1 FROM payments WHERE id = '00000000-0000-0000-0000-000000223b01')
@@ -12975,7 +12975,7 @@ BEGIN
     RAISE EXCEPTION 'FAIL T223d: another company switched on company A''s method';
   END IF;
   RAISE NOTICE 'PASS T223 a recorded payment''s method changes only with the edit, stays when switched off, and is its company''s alone';
-END $;
+END $$;
 ROLLBACK;
 
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
