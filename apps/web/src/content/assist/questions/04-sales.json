@@ -776,7 +776,12 @@
       "enter money received from a customer",
       "record a receipt against an invoice",
       "customer owes in two currencies",
-      "no open invoices but the customer owes in dollars"
+      "no open invoices but the customer owes in dollars",
+      "customer paid in dollars into the birr account",
+      "what rate does a usd payment use",
+      "the bank gave a different rate for the dollar payment",
+      "exchange gain when a customer pays in usd",
+      "work out the birr amount of a foreign payment"
     ],
     "use-a-credit": [
       "use customer's credit on a new invoice",

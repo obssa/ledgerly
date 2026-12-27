@@ -17,6 +17,8 @@ import { AccountOptions } from "@/components/AccountOptions";
 import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
 import type { TransactionDraftDetail } from "@/lib/api";
 import { field } from "@/lib/transactionDrafts";
+import { groupAmount } from "@/lib/amountFormat";
+import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 
 const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
@@ -28,6 +30,8 @@ const METHODS: Record<string, string> = {
  * keeps it to finish later (E2); `draft` opens one again with what was saved, and recording it posts the draft.
  * `editing` opens a posted refund to be edited in place (147): the same fields, filled in with the refund as it stands,
  * a reason required; who it is for, its currency and what it gives back stay. `left` is then the most it may be.
+ * In another currency the rate for the day is filled in and, through a birr account, the birr amount at it
+ * (components/PaymentRate.tsx).
  * In a pop-up (a credit's More menu) the frame and the heading are the pop-up's.
  */
 export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft, editing }: {
@@ -47,6 +51,11 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
   const cross = Boolean(account?.currency && account.currency !== currency);
   const today = todayIn();
   const out = side === "customer";
+  // The company's currency: every account offered here carries it (getMoneyAccounts).
+  const base = accounts.find((a) => a.base)?.base ?? currency;
+  const [amount, setAmount] = useState(groupAmount(kept("amount") ?? left));
+  const [paidOn, setPaidOn] = useState(kept("payment_date") ?? today);
+  const rate = usePaymentRate({ base, currency, date: paidOn, amount, cross, keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing) });
   const hosted = useInDialog();
   const frame = (body: ReactNode) => (hosted ? <div>{body}</div> : <Card label="Refund">{body}</Card>);
   return (
@@ -80,7 +89,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {paymentId && <input type="hidden" name="payment_id" value={paymentId} />}
           <div>
             <label className="field-label" htmlFor="refund_amount">Amount</label>
-            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" defaultValue={kept("amount") ?? left} required />
+            <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="refund_amount" name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
           </div>
           <div>
             <label className="field-label" htmlFor="refund_account">{out ? "Paid from" : "Received into"}</label>
@@ -92,13 +101,9 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
             </select>
             <AccountBalanceHint accounts={accounts} selectId="refund_account" amountName="amount" currency={currency} direction={out ? "out" : "in"} />
           </div>
-          {cross && (
-            <div>
-              <label className="field-label" htmlFor="refund_account_amount">Amount {out ? "paid" : "received"} in {account?.currency}</label>
-              <input className={`field num ${state?.fields?.account_amount ? "!border-bad" : ""}`} id="refund_account_amount" name="account_amount" inputMode="decimal" defaultValue={kept("account_amount")} />
-              <p className="mt-1.5 text-[13px] text-muted">What {account?.name} moved for the {currency} refund; the difference from the credit&apos;s rate is an exchange gain or loss.</p>
-            </div>
-          )}
+          {/* The difference from the credit's own rate is booked as an exchange gain or loss. */}
+          <PaymentRateFields r={rate} base={base} currency={currency} amount={amount} verb={out ? "paid" : "received"} accountName={account?.name}
+            invalidRate={Boolean(state?.fields?.fx_rate)} invalidMoved={Boolean(state?.fields?.account_amount)} />
           <div>
             <label className="field-label" htmlFor="refund_method">Payment method</label>
             <select className="field" id="refund_method" name="method" defaultValue={kept("method") ?? "bank_transfer"} required>
@@ -107,7 +112,7 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           </div>
           <div>
             <label className="field-label" htmlFor="refund_date">Date</label>
-            <DateInput className="field" id="refund_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required />
+            <DateInput className="field" id="refund_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />
           </div>
           <div>
             <label className="field-label" htmlFor="refund_cheque">Cheque number (cheques only)</label>
