@@ -817,7 +817,10 @@
       "what did one employee do this week",
       "narrow the log to one action",
       "everything that happened to a customer record",
-      "changes report instead of the audit log"
+      "changes report instead of the audit log",
+      "search the audit log for words",
+      "find an invoice number in the audit log",
+      "audit log entries that mention a reason"
     ],
     "check-that-nothing-was-altered": [
       "prove records were not tampered with",

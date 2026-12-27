@@ -144,6 +144,11 @@ The **Register** opens for the last 90 days; choose another period at the top. I
 the balance before the period. Each line shows its **Date**, **Type** (payment, expense, transfer and so on), **No.**,
 **What**, **Who**, **In**, **Out** and the running **Balance**. It ends with **Balance at** the last day.
 
+**Filter** shows some lines only: a **Number**, a **Transaction type**, **Words** in the memo or description, or an
+**Amount from** and **to** (in or out). Each line keeps its running balance from the whole register, and the balances
+at the start and the end are the account's own. For example, **Amount from 1,000.00** in November lists the 1,000.00
+paid in on 4 Nov with the balance after it, such as 1,050.00 when 50.00 came in on 3 Nov.
+
 For an account in another currency, two more columns show each line's **Rate** and the **Amount** in birr, and the
 foot shows both balances at the end of the period, such as USD 1,200.00 · ETB 154,140.00. When it holds no dollars
 but some birr is left in its value, see

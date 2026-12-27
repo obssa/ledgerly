@@ -8,11 +8,12 @@ import { showRatio } from "@/lib/reports";
 import { rangeLabel } from "@/lib/periods";
 import { DateRangeFilter } from "@/components/DateRangeFilter";
 import { CLOSED_RANGE_PRESETS } from "@/lib/periods";
-import { ReportsNav } from "../ReportsNav";
+import { ExportLink, ReportsNav } from "../ReportsNav";
+import { exportPeriod } from "@/lib/periodParams";
 
 export const metadata = { title: "Financial health" };
 
-/** Module 10: the financial health (liquidity) pack, each measure with how it is worked out. */
+/** Module 10: the financial health (liquidity) pack, each measure with how it is worked out. Exported and printed (step 12). */
 export default async function FinancialHealthPage({ searchParams }: PageProps<"/reports/financial-health">) {
   const q = await searchParams;
   // Ratios over a number of days need a start and an end: no open-ended presets here.
@@ -21,7 +22,7 @@ export default async function FinancialHealthPage({ searchParams }: PageProps<"/
 
   return (
     <>
-      <PageTitle title="Financial health" />
+      <PageTitle title="Financial health" actions={h ? <ExportLink report="financial-health" params={exportPeriod(period.picked)} /> : undefined} />
       <DateRangeFilter picked={period.picked} keep={q} allowed={CLOSED_RANGE_PRESETS} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/financial-health" />

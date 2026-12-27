@@ -74,7 +74,8 @@ Balances are taken at the end of the period; margins, days sales outstanding and
 whole period. "Current" means everything except fixed assets and loans. A measure with nothing to divide by shows a
 dash, and if cash did not fall over the last three months, the runway card says so.
 
-This report can be saved and scheduled, but not downloaded.
+This report can be saved and scheduled, downloaded as CSV or Excel (each measure with the figures it is worked out
+from), and printed.
 
 ## Budget vs actuals
 
@@ -87,7 +88,9 @@ Each income and expense account's actual figure beside its budget. Make a budget
 4. If the budget is split by location, class or project, choose one, or keep **All locations** (or **All classes**,
    **All projects**).
 5. Tick **By month** for a column group per month; leave it clear for the total only.
-6. Click **Run report**.
+6. To see some accounts only, or one tag, click **Filter** and choose them in **Account** (tick **With their
+   sub-accounts** for the accounts under them) or **Tag**.
+7. Click **Run report**.
 
 ![Budget vs actuals with the actual, budget, amount over budget and percentage for each account](shot:reports-budget-vs-actuals)
 

@@ -36,6 +36,20 @@ past date shows what was open on that day.
 The total equals Accounts receivable in the trial balance. Amounts in another currency are shown in birr, each invoice
 at its own rate.
 
+### Filter the ageing
+
+Click **Filter** to narrow the summary or the detail:
+
+- **Name**: one or more customers. Their totals stay their whole balance.
+- **Number**: one invoice, by its whole number. **INV-0012**, invoiced for 1,050.00 with 50.00 paid and a 100.00 credit
+  note applied, shows 900.00 in the column for how late it is.
+- **Their reference**: the customer's own number, anywhere in it.
+- **Currency**: the invoices in one currency, such as **USD**.
+- **Location** or **Class**, when your company uses them.
+
+Narrowed by number, reference or currency, a customer's total is what those invoices come to, not their whole
+balance.
+
 ### Change the ageing periods
 
 1. In **Days per ageing period**, enter the length of each period, from 1 to 365 days (30 by default).
@@ -115,7 +129,9 @@ The same reports for what you owe suppliers. Go to **Reports › AP ageing summa
 one by one.
 
 **Not applied** is the payments made in advance and supplier credits not yet applied to a bill, and the last column
-reads **We owe**. The total equals Accounts payable in the trial balance.
+reads **We owe**. The total equals Accounts payable in the trial balance. **Filter** works as on the AR ageing: for
+example, type **R-100** in **Their reference** to see the bill with the supplier's number R-100 and what is still
+owed on it.
 
 ![The AP ageing detail, every open bill grouped by how late it is](shot:reports-ap-ageing-detail)
 
@@ -164,7 +180,8 @@ How to clear each finding:
 | A name's balance differs from their open items | Open their statement and compare it with the lines listed; an entry made before open items were kept is usually the cause. Ask your accountant before correcting it |
 
 The report itself only shows; it changes nothing. It is also an item of the month-end checklist (see
-[Close the books](guide:accounting/close-the-books)).
+[Close the books](guide:accounting/close-the-books)). It has **Download CSV**, **Download Excel** and **Print or save
+as PDF**, like the other reports.
 
 ## The same balance everywhere
 

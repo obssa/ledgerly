@@ -24,14 +24,16 @@ const CASH_FLOW_LEAVES_OUT: LeaveOut[] = ["closing", "revaluation", "opening"];
  *   Direct method: a line is the other side of every entry that moved cash, over several accounts: it opens those
  *   accounts, only the entries that moved cash.
  */
-export function cashFlowHref(line: { key: string; code?: string }, o: { direct: boolean; range: Range; dims: Dims; back: string; accounts?: string[] }): string | null {
+export function cashFlowHref(line: { key: string; code?: string }, o: { direct: boolean; range: Range; dims: Dims & { project_id?: string }; source?: string; back: string; accounts?: string[] }): string | null {
+  // The statement's Filter (step 12): the lines of a type, location, class or project it counted.
+  const counted = { dims: o.dims, ...(o.source ? { source: o.source } : {}) };
   if (o.direct) {
     const codes = [...new Set(o.accounts ?? [])];
     if (codes.length === 0 || codes.length > MAX_DRILL_ACCOUNTS) return null;
-    return ledgerHref({ codes, ...o.range, movedCash: true, leaveOut: ["opening"], back: o.back });
+    return ledgerHref({ codes, ...o.range, ...counted, movedCash: true, leaveOut: ["opening"], back: o.back });
   }
   if (!line.code) return null;
-  return ledgerHref({ code: line.code, ...o.range, dims: o.dims, leaveOut: CASH_FLOW_LEAVES_OUT, back: o.back });
+  return ledgerHref({ code: line.code, ...o.range, ...counted, leaveOut: CASH_FLOW_LEAVES_OUT, back: o.back });
 }
 
 /**
@@ -40,10 +42,11 @@ export function cashFlowHref(line: { key: string; code?: string }, o: { direct: 
  * that day, without year-end closing. (The balance at the start counts opening balances dated inside the period, which
  * no one list of lines shows: it stays a plain figure.)
  */
-export function equityHref(column: "movement" | "closing", code: string, range: Range, back: string): string {
+export function equityHref(column: "movement" | "closing", code: string, range: Range, back: string,
+  counted: { dims?: Dims & { project_id?: string }; source?: string } = {}): string {
   return column === "movement"
-    ? ledgerHref({ code, from: range.from, to: range.to, leaveOut: ["closing", "opening"], back })
-    : ledgerHref({ code, to: range.to, leaveOut: ["closing"], back });
+    ? ledgerHref({ code, from: range.from, to: range.to, ...counted, leaveOut: ["closing", "opening"], back })
+    : ledgerHref({ code, to: range.to, ...counted, leaveOut: ["closing"], back });
 }
 
 const DIMENSION_FIGURES: Record<"income" | "cost_of_sales" | "expenses" | "profit", LedgerAccountType> = {
@@ -51,9 +54,12 @@ const DIMENSION_FIGURES: Record<"income" | "cost_of_sales" | "expenses" | "profi
 };
 
 /** A figure of the profit by location, class or project: the accounts of that kind, the lines with that tag (or with none). */
-export function dimensionHref(kind: string, id: string | null, figure: keyof typeof DIMENSION_FIGURES, range: Range, back: string): string | null {
+export function dimensionHref(kind: string, id: string | null, figure: keyof typeof DIMENSION_FIGURES, range: Range, back: string,
+  /** The report's Filter (step 12): the other dimensions and a tag ride along; narrowed to some accounts, a figure stays plain. */
+  also: { dims?: Dims & { project_id?: string }; tag?: string; accounts?: boolean } = {}): string | null {
   if (kind !== "location" && kind !== "class" && kind !== "project") return null;
-  return ledgerHref({ accountType: DIMENSION_FIGURES[figure], ...range, dims: { [`${kind}_id`]: id ?? NONE }, leaveOut: ["closing"], back });
+  if (also.accounts) return null;
+  return ledgerHref({ accountType: DIMENSION_FIGURES[figure], ...range, dims: { ...also.dims, [`${kind}_id`]: id ?? NONE }, ...(also.tag ? { tag: also.tag } : {}), leaveOut: ["closing"], back });
 }
 
 /**
@@ -61,11 +67,11 @@ export function dimensionHref(kind: string, id: string | null, figure: keyof typ
  * supplier, a project, location or class; the lines with none for the "not tagged" row) and to the report's filters,
  * year-end closing left out. A month's or quarter's cell stays a plain figure: the API cuts the columns, not the page.
  */
-export function customHref(o: { rows: string; account_type?: string; project_id?: string; location_id?: string; class_id?: string },
+export function customHref(o: { rows: string; account_type?: string; project_id?: string; location_id?: string; class_id?: string; tag_id?: string },
   row: { key: string | null; code?: string | null }, range: Range, back: string): string | null {
   const dims: Dims & { project_id?: string } = { class_id: o.class_id, location_id: o.location_id, project_id: o.project_id };
   const type = (v: string | null | undefined) => (v === "asset" || v === "liability" || v === "equity" || v === "income" || v === "expense" ? v : undefined);
-  const base = { ...range, leaveOut: ["closing"] as LeaveOut[], back };
+  const base = { ...range, leaveOut: ["closing"] as LeaveOut[], back, ...(o.tag_id ? { tag: o.tag_id } : {}) };
   switch (o.rows) {
     case "account": return row.code ? ledgerHref({ ...base, code: row.code, dims }) : null;
     case "account_type": return type(row.key) ? ledgerHref({ ...base, accountType: type(row.key), dims }) : null;
@@ -81,11 +87,12 @@ export function customHref(o: { rows: string; account_type?: string; project_id?
  * last, for the location, class or project the report is of, year-end closing left out as the report leaves it.
  */
 export function budgetActualHref(code: string, periods: { start: string; end: string }[], first: number, last: number,
-  dimension: { kind: string; id: string } | null, back: string): string | null {
+  dimension: { kind: string; id: string } | null, back: string, tag?: string): string | null {
   const from = periods[first - 1]?.start, to = periods[last - 1]?.end;
   if (!from || !to) return null;
   const dims = dimension && (dimension.kind === "location" || dimension.kind === "class" || dimension.kind === "project") ? { [`${dimension.kind}_id`]: dimension.id } : undefined;
-  return ledgerHref({ code, from, to, dims, leaveOut: ["closing"], back });
+  // The report's Filter (step 12): a tag rides along.
+  return ledgerHref({ code, from, to, dims, ...(tag ? { tag } : {}), leaveOut: ["closing"], back });
 }
 
 /** An account's amount on a project's page: the account's lines tagged with the project, for the page's own period. */
@@ -98,14 +105,14 @@ export function projectAccountHref(code: string, projectId: string, range: Range
  * periods and filter; a period, Not applied or Other ledger movement narrows it to that column, the row's total to
  * the party alone. The detail then ends in the amount that was clicked.
  */
-export function ageingDetailHref(path: "/reports/ar-ageing" | "/reports/ap-ageing", o: { asOf: string; interval: number; periods: number; dims: Dims },
+export function ageingDetailHref(path: "/reports/ar-ageing" | "/reports/ap-ageing", o: { asOf: string; interval: number; periods: number; dims: Record<string, string | undefined> },
   contactId: string, column: string, back: string): string {
   const q = new URLSearchParams({ view: "detail", group: "name", range: "custom", as_of: o.asOf, contact_id: contactId });
   if (column !== "total") q.set("age", column);
   if (o.interval !== 30) q.set("interval", String(o.interval));
   if (o.periods !== 4) q.set("periods", String(o.periods));
-  if (o.dims.class_id) q.set("class_id", o.dims.class_id);
-  if (o.dims.location_id) q.set("location_id", o.dims.location_id);
+  // The summary's Filter (lib/reportFilters.ts): its location, class, names, number, their reference, currency.
+  for (const [k, v] of Object.entries(o.dims)) if (v && k !== "contact_id") q.set(k, v);
   return withBack(`${path}?${q}`, back);
 }
 

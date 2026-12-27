@@ -29,10 +29,11 @@ final class StockReports
      *
      * @return array{rows: list<array<string, mixed>>, totals: array<string, string>}
      */
-    public function movement(string $companyId, string $from, string $to, ?string $warehouseId): array
+    public function movement(string $companyId, string $from, string $to, ?string $warehouseId, ?string $itemId = null): array
     {
         $moves = fn () => DB::table('stock_moves as m')->where('m.company_id', $companyId)
-            ->when($warehouseId, fn ($q, $w) => $q->where('m.warehouse_id', $w));
+            ->when($warehouseId, fn ($q, $w) => $q->where('m.warehouse_id', $w))
+            ->when($itemId, fn ($q, $i) => $q->where('m.item_id', $i));   // one item (step 12)
         $opening = $moves()->where('m.moved_on', '<', $from)->groupBy('m.item_id')
             ->select('m.item_id')->selectRaw('sum(m.quantity)::numeric(18,2)::text AS qty, sum(m.amount)::numeric(20,2)::text AS value')
             ->get()->keyBy('item_id');
@@ -81,11 +82,12 @@ final class StockReports
      *
      * @return array{rows: list<array<string, mixed>>, bands: list<array<string, mixed>>, total_value: string}
      */
-    public function ageing(string $companyId, string $asOf, ?string $warehouseId): array
+    public function ageing(string $companyId, string $asOf, ?string $warehouseId, ?string $itemId = null): array
     {
         $rows = DB::table('stock_moves as m')->join('items as i', 'i.id', '=', 'm.item_id')
             ->where('m.company_id', $companyId)->where('m.moved_on', '<=', $asOf)
             ->when($warehouseId, fn ($q, $w) => $q->where('m.warehouse_id', $w))
+            ->when($itemId, fn ($q, $i) => $q->where('m.item_id', $i))   // one item (step 12)
             ->groupBy('m.item_id', 'i.sku', 'i.name', 'i.unit')->orderBy('i.name')
             ->select('m.item_id', 'i.sku', 'i.name', 'i.unit')
             ->selectRaw('sum(m.quantity)::numeric(18,2)::text AS qty, sum(m.amount)::numeric(20,2)::text AS value')

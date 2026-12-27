@@ -78,6 +78,39 @@ final class ReportFilter
     private const DRILL = ['account_id', 'account_code', 'account_codes', 'contact_id', 'leave_out', 'moved_cash'];
 
     /**
+     * Step 12. The financial statements (trial balance, balance sheet, profit and loss, cash flow, changes in equity):
+     * which accounts are shown (a kind, a range of codes) and which lines are counted (their type, location, class,
+     * project). A statement is never cut down to one document: Find a number opens the general ledger on it.
+     */
+    private const STATEMENTS = ['account_type', 'account_from', 'account_to', 'source', 'location_id', 'class_id', 'project_id'];
+
+    /** The ageing: whose open items (in the API, so the file is the list on the screen), their number, their reference, currency. */
+    private const AGEING = ['number', 'ref', 'names', 'currency', 'location_id', 'class_id'];
+
+    /** A customer's or supplier's statement, a bank register, the exchange gains: the lines by their number, type, words, amount. */
+    private const REGISTER = ['number', 'source', 'words', 'amount_min', 'amount_max'];
+
+    /** Sales and purchases analysis: whose, which item, whose sale; a document by its number. */
+    private const SALES = ['number', 'names', 'item_id', 'salesperson_id', 'location_id', 'class_id'];
+
+    private const PURCHASES = ['number', 'names', 'item_id', 'location_id', 'class_id'];
+
+    /** The stock reports: one item, one warehouse. */
+    private const STOCK = ['item_id', 'warehouse_id'];
+
+    /** Profit by tag, by location, class or project: the accounts, the other dimensions, a tag. */
+    private const ANALYSIS = ['account_ids', 'subs', 'location_id', 'class_id', 'project_id', 'tag_id'];
+
+    /** The custom report's own kind of account (it had one before the Filter bar). */
+    private const KIND = ['account_type'];
+
+    /** Budget vs actuals: the accounts and a tag (its location, class or project is the budget's own choice). */
+    private const BUDGET = ['account_ids', 'subs', 'tag_id'];
+
+    /** The audit log and the changes report: words anywhere in a record of it. */
+    private const WORDS = ['words'];
+
+    /**
      * The filters each report takes, by the API's name of the report: the web's registry (lib/reportFilters.ts) offers
      * the same, and its test reads this list. A filter of another report is refused, never ignored.
      */
@@ -91,10 +124,38 @@ final class ReportFilter
         'unpaid_bills' => self::DOCUMENTS,
         'payments_received' => self::PAYMENTS,
         'payments_made' => self::PAYMENTS,
+        'trial-balance' => self::STATEMENTS,
+        'balance-sheet' => self::STATEMENTS,
+        'profit-and-loss' => self::STATEMENTS,
+        'cash-flow' => self::STATEMENTS,
+        'changes-in-equity' => self::STATEMENTS,
+        'ar-ageing' => self::AGEING,
+        'ap-ageing' => self::AGEING,
+        'customer-statement' => self::REGISTER,
+        'supplier-statement' => self::REGISTER,
+        'bank-register' => self::REGISTER,
+        'realized-gains' => self::REGISTER,
+        'sales' => self::SALES,
+        'purchases' => self::PURCHASES,
+        'stock-movement' => self::STOCK,
+        'stock-ageing' => self::STOCK,
+        'inventory-valuation' => self::STOCK,
+        'by-tag' => self::ANALYSIS,
+        'profit-by-dimension' => self::ANALYSIS,
+        'custom' => [...self::ANALYSIS, ...self::KIND],
+        'budget-vs-actuals' => self::BUDGET,
+        'audit-log' => self::WORDS,
+        'changes' => self::WORDS,
     ];
 
+    /**
+     * The reports whose location, class and Name take an id only, never "none": the statements and the ageing filter
+     * through the documents and their lines (DimensionFilter), the analysis by document; every document has its name.
+     */
+    public const NO_NONE = ['trial-balance', 'balance-sheet', 'profit-and-loss', 'cash-flow', 'changes-in-equity', 'ar-ageing', 'ap-ageing', 'sales', 'purchases'];
+
     /** Every field of any filter. */
-    public const FIELDS = [...self::LEDGER, ...self::DRILL];
+    public const FIELDS = [...self::LEDGER, ...self::DRILL, 'account_from', 'account_to', 'item_id', 'warehouse_id', 'salesperson_id'];
 
     /**
      * @param  ?list<string>  $accountIds  the accounts asked for, null for every account
@@ -121,6 +182,11 @@ final class ReportFilter
         public ?string $currency = null,
         public ?string $paymentMethod = null,
         public ?string $createdBy = null,
+        public ?string $accountFrom = null,
+        public ?string $accountTo = null,
+        public ?string $itemId = null,
+        public ?string $warehouseId = null,
+        public ?string $salespersonId = null,
     ) {
     }
 
@@ -160,13 +226,37 @@ final class ReportFilter
             // What to leave out, comma-separated, each one of LEAVE_OUT: "closing,opening".
             'leave_out' => ['nullable', 'string', 'max:60', 'regex:/^[a-z]+(,[a-z]+)*$/'],
             'moved_cash' => ['nullable', 'in:1'],
+            // Step 12: a range of account codes (either end may be left open), one item, warehouse or salesperson.
+            'account_from' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'account_to' => ['nullable', 'string', 'max:20', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'item_id' => ['nullable', 'uuid'],
+            'warehouse_id' => ['nullable', 'uuid'],
+            'salesperson_id' => ['nullable', 'uuid'],
         ];
     }
 
-    /** The rules of the filters a report takes. @return array<string, list<mixed>> */
+    /**
+     * The rules of the filters a report takes. A report of NO_NONE takes a location, class, project or name by its id
+     * only: "none" is refused there, as any other value that is not an id.
+     *
+     * @return array<string, list<mixed>>
+     */
     public static function rulesFor(string $report): array
     {
-        return array_intersect_key(self::rules(), array_flip(self::TAKES[$report]));
+        $rules = array_intersect_key(self::rules(), array_flip(self::TAKES[$report]));
+        if (in_array($report, self::NO_NONE, true)) {
+            $id = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+            foreach (['location_id', 'class_id', 'project_id'] as $column) {
+                if (isset($rules[$column])) {
+                    $rules[$column] = ['nullable', 'uuid'];
+                }
+            }
+            if (isset($rules['names'])) {
+                $rules['names'] = ['nullable', 'string', 'max:8000', "regex:/^{$id}(,{$id})*$/"];
+            }
+        }
+
+        return $rules;
     }
 
     /**
@@ -306,9 +396,51 @@ final class ReportFilter
             $createdBy = (string) $q['created_by'];
         }
 
+        // A range of account codes, as the chart sorts them: "from" after "to" is the two typed the wrong way round.
+        $accountFrom = self::text($q['account_from'] ?? null);
+        $accountTo = self::text($q['account_to'] ?? null);
+        if ($accountFrom !== null && $accountTo !== null && strcmp($accountFrom, $accountTo) > 0) {
+            throw ValidationException::withMessages(['account_to' => ['The last account code comes before the first: swap them.']]);
+        }
+
+        $itemId = null;
+        if (! empty($q['item_id'])) {
+            if (! \App\Domain\Inventory\Models\Item::query()->whereKey($q['item_id'])->exists()) {
+                throw ValidationException::withMessages(['item_id' => ['Choose an item of this company.']]);
+            }
+            $itemId = strtolower((string) $q['item_id']);
+        }
+        $warehouseId = null;
+        if (! empty($q['warehouse_id'])) {
+            if (! \App\Domain\Inventory\Models\Warehouse::query()->whereKey($q['warehouse_id'])->exists()) {
+                throw ValidationException::withMessages(['warehouse_id' => ['Choose a warehouse of this company.']]);
+            }
+            $warehouseId = strtolower((string) $q['warehouse_id']);
+        }
+        $salespersonId = null;
+        if (! empty($q['salesperson_id'])) {
+            // A salesperson is someone who works or worked in this company.
+            if (! DB::table('memberships')->where(['company_id' => $companyId, 'user_id' => $q['salesperson_id']])->exists()) {
+                throw ValidationException::withMessages(['salesperson_id' => ['Choose a person of this company.']]);
+            }
+            $salespersonId = strtolower((string) $q['salesperson_id']);
+        }
+
         return new self($accountIds, $q['account_type'] ?? null, $contactId, $tagId, $sources, $dimensions, $leaveOut, ! empty($q['moved_cash']),
             $names, self::text($q['number'] ?? null), self::text($q['ref'] ?? null), self::text($q['words'] ?? null), $min, $max,
-            $q['currency'] ?? null, $q['payment_method'] ?? null, $createdBy);
+            $q['currency'] ?? null, $q['payment_method'] ?? null, $createdBy, $accountFrom, $accountTo, $itemId, $warehouseId, $salespersonId);
+    }
+
+    /**
+     * The filter of a report's request: a filter the report does not take refused, its rules applied, its ids loaded
+     * through the company. The request's other fields are the report's own business.
+     */
+    public static function of(\Illuminate\Http\Request $request, string $report, string $companyId): self
+    {
+        self::refuseOthers($request->query(), $report);
+        $q = $request->validate(self::rulesFor($report));
+
+        return self::from($q, $companyId, app(ReportService::class));
     }
 
     /** A typed value, trimmed; null when nothing is left. */
@@ -330,13 +462,138 @@ final class ReportFilter
     {
         return $this->contactId !== null || $this->tagId !== null || $this->sources !== [] || $this->dimensions !== [] || $this->leaveOut !== []
             || $this->movedCash || $this->names !== null || $this->number !== null || $this->reference !== null || $this->words !== null
-            || $this->amountMin !== null || $this->amountMax !== null || $this->currency !== null || $this->paymentMethod !== null || $this->createdBy !== null;
+            || $this->amountMin !== null || $this->amountMax !== null || $this->currency !== null || $this->paymentMethod !== null || $this->createdBy !== null
+            || $this->itemId !== null || $this->warehouseId !== null || $this->salespersonId !== null;
     }
 
     /** Whether anything narrows at all, the accounts included. */
     public function any(): bool
     {
-        return $this->accountIds !== null || $this->accountType !== null || $this->narrows();
+        return $this->narrowsAccounts() || $this->narrows();
+    }
+
+    /** Whether the accounts are narrowed: some of them, a kind, a range of codes. */
+    public function narrowsAccounts(): bool
+    {
+        return $this->accountIds !== null || $this->accountType !== null || $this->accountFrom !== null || $this->accountTo !== null;
+    }
+
+    // Step 12: the financial statements, the registers and the lists of open items.
+
+    /**
+     * Whether a statement shows an account (a row of the trial balance, balance sheet, profit and loss, cash flow or
+     * changes in equity): one of the accounts asked for, of the kind asked for, within the range of codes. The account
+     * is a row of its own query: `type`, `subtype` and `code`, and `id` or `account_id`.
+     */
+    public function accountMatches(object $a): bool
+    {
+        $id = (string) ($a->account_id ?? $a->id ?? '');
+        if ($this->accountIds !== null && ! in_array(strtolower($id), array_map('strtolower', $this->accountIds), true)) {
+            return false;
+        }
+        if ($this->accountType !== null && ! self::ofType((string) $a->type, $a->subtype ?? null, $this->accountType)) {
+            return false;
+        }
+        $code = (string) ($a->code ?? '');
+        if ($this->accountFrom !== null && strcmp($code, $this->accountFrom) < 0) {
+            return false;
+        }
+
+        return $this->accountTo === null || strcmp($code, $this->accountTo) <= 0;
+    }
+
+    /** Whether an account of a type and subtype is of a kind (ACCOUNT_TYPES), as accountsOfType picks them. */
+    private static function ofType(string $type, ?string $subtype, string $kind): bool
+    {
+        return match ($kind) {
+            'cost_of_sales' => $type === 'expense' && $subtype === 'cogs',
+            'other_expenses' => $type === 'expense' && $subtype !== 'cogs',
+            'income_and_expenses' => in_array($type, ['income', 'expense'], true),
+            default => $type === $kind,
+        };
+    }
+
+    /**
+     * What a statement's lines are narrowed by, as DimensionFilter takes it: a location, a class, a project (ids), and
+     * the kinds of entry. Statements take ids only (NO_NONE).
+     *
+     * @return array{class_id?: string, location_id?: string, project_id?: string, sources?: list<string>}
+     */
+    public function statementDims(): array
+    {
+        $out = [];
+        foreach (['class_id', 'location_id', 'project_id'] as $column) {
+            if (isset($this->dimensions[$column]) && $this->dimensions[$column] !== self::NONE) {
+                $out[$column] = $this->dimensions[$column];
+            }
+        }
+
+        return $this->sources === [] ? $out : [...$out, 'sources' => $this->sources];
+    }
+
+    /** Whether a statement counts only some of its lines (the "may not balance" note): a type, location, class or project. */
+    public function narrowsLines(): bool
+    {
+        return $this->statementDims() !== [];
+    }
+
+    /**
+     * The ids of the lines of a register (a statement, a bank account, the exchange gains) that match the filter's
+     * number, type and words, as a sub-query over the lines the register reads, under the alias `l`: the register keeps
+     * every line for its running balance and shows only these. Null when nothing narrows them that way.
+     */
+    public function lineIds(Builder $lines, string $companyId): ?Builder
+    {
+        if ($this->number === null && $this->sources === [] && $this->words === null) {
+            return null;
+        }
+        $only = new self(sources: $this->sources, number: $this->number, words: $this->words);
+
+        return $only->apply($lines->select('l.id'), $companyId);
+    }
+
+    /** Whether an amount (a line's debit or credit, a gain or a loss: its size) is within the Amount from and to. */
+    public function amountMatches(string $amount): bool
+    {
+        $size = ltrim(trim($amount), '-');
+        if ($this->amountMin !== null && bccomp($size, $this->amountMin, 2) < 0) {
+            return false;
+        }
+
+        return $this->amountMax === null || bccomp($size, $this->amountMax, 2) <= 0;
+    }
+
+    /** Whether an amount narrows (the registers check it on each line as shown). */
+    public function narrowsAmount(): bool
+    {
+        return $this->amountMin !== null || $this->amountMax !== null;
+    }
+
+    /**
+     * Whether an open item of the ageing (OpenItems) is in the filter: its customer or supplier, its own number (whole,
+     * any case), their reference (anywhere in it), its currency.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    public function itemMatches(array $item): bool
+    {
+        if ($this->names !== null && ! in_array(strtolower((string) ($item['contact_id'] ?? '')), $this->names, true)) {
+            return false;
+        }
+        if ($this->number !== null && mb_strtolower((string) ($item['number'] ?? '')) !== mb_strtolower($this->number)) {
+            return false;
+        }
+        if ($this->reference !== null && ! str_contains(mb_strtolower((string) ($item['reference'] ?? '')), mb_strtolower($this->reference))) {
+            return false;
+        }
+
+        return $this->currency === null || ($item['currency'] ?? null) === $this->currency;
+    }
+
+    /** Whether the ageing is narrowed to some of a party's open items (its totals are then what those items owe). */
+    public function narrowsItems(): bool
+    {
+        return $this->number !== null || $this->reference !== null || $this->currency !== null;
     }
 
     // The general ledger: lines.

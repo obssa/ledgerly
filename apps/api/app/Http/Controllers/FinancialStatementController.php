@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Domain\Reports\FinancialStatements;
+use App\Domain\Reports\ReportFilter;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,11 @@ final class FinancialStatementController extends Controller
         [$from, $to] = $this->period($request);
         // Indirect by default (from the profit); direct shows the cash received and paid by what it was for (Module 10).
         $method = $request->validate(['method' => ['nullable', 'in:indirect,direct']])['method'] ?? 'indirect';
-        $statement = $method === 'direct' ? $this->statements->directCashFlow($this->current->id(), $from, $to) : $this->statements->cashFlow($this->current->id(), $from, $to, \App\Domain\Reports\DimensionFilter::from($request));
+        // The Filter (step 12): the accounts shown (a kind, a range of codes), the lines counted (a type, location, class, project).
+        $filter = ReportFilter::of($request, 'cash-flow', $this->current->id());
+        $statement = $method === 'direct'
+            ? $this->statements->directCashFlow($this->current->id(), $from, $to, $filter->statementDims(), $filter)
+            : $this->statements->cashFlow($this->current->id(), $from, $to, $filter->statementDims(), $filter);
 
         return response()->json([...$statement, 'currency' => $this->current->get()->base_currency]);
     }
@@ -45,8 +50,10 @@ final class FinancialStatementController extends Controller
     {
         $this->authorizeCompany('reports.view');
         [$from, $to] = $this->period($request);
+        $filter = ReportFilter::of($request, 'changes-in-equity', $this->current->id());
 
-        return response()->json([...$this->statements->changesInEquity($this->current->id(), $from, $to), 'currency' => $this->current->get()->base_currency]);
+        return response()->json([...$this->statements->changesInEquity($this->current->id(), $from, $to, $filter->statementDims(), $filter),
+            'currency' => $this->current->get()->base_currency]);
     }
 
     public function health(Request $request): JsonResponse

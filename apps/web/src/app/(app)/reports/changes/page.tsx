@@ -7,7 +7,10 @@ import { sourceHref } from "@/lib/journal";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getAuditLog, getReportPeriod } from "@/lib/data";
 import { actionLabel, changesOf } from "@/lib/history";
-import { ReportsNav } from "../ReportsNav";
+import { ExportLink, ReportsNav } from "../ReportsNav";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { exportPeriod } from "@/lib/periodParams";
+import { filterFields, withFilters } from "@/lib/reportFilters";
 
 export const metadata = { title: "Changes" };
 
@@ -16,39 +19,46 @@ const KIND: Record<string, string> = { invoice: "Invoice", credit_note: "Credit 
 /**
  * Changes: every invoice, bill or credit that was edited, voided or credited, newest first. For each: which document,
  * who changed it and when, the reason they gave, and exactly what changed (each field from old to new, lines removed
- * and added). Read from the audit log, which nobody can change.
+ * and added). Read from the audit log, which nobody can change. The Filter (step 12): words in the reason, the before and
+ * after, or the document's number. Exported and printed like every report.
  */
 export default async function ChangesReport({ searchParams }: PageProps<"/reports/changes">) {
   const q = await searchParams;
   const period = await getReportPeriod(q, "all");
   const filters = { from: period.picked.from ?? undefined, to: period.picked.to ?? undefined, user_id: typeof q.user_id === "string" && /^[0-9a-f-]{36}$/.test(q.user_id) ? q.user_id : undefined,
     before_id: typeof q.before_id === "string" && /^\d{1,18}$/.test(q.before_id) ? q.before_id : undefined };
-  const log = await getAuditLog({ ...filters, group: "document_changes" });
+  const pf = await readFilter("changes", q);
+  const log = await getAuditLog({ ...filters, ...pf.api, group: "document_changes" });
+  const keep = Object.fromEntries(Object.entries(q).filter(([k, v]) => k !== "before_id" && typeof v === "string")) as Record<string, string>;
   const when = (iso: string) => <Dt v={iso} seconds />;
-  const more = (id: number) => `/reports/changes?${new URLSearchParams(Object.entries({ ...filters, before_id: String(id) }).filter(([, v]) => v) as [string, string][]).toString()}`;
+  const more = (id: number) => `/reports/changes?${new URLSearchParams(Object.entries({ ...filters, ...pf.query, before_id: String(id) }).filter(([, v]) => v) as [string, string][]).toString()}`;
 
   return (
     <>
-      <PageTitle title="Changes" description="Every edit, void and credit of an invoice or bill: who made it, when, why, and exactly what changed." />
+      <PageTitle title="Changes" description="Every edit, void and credit of an invoice or bill: who made it, when, why, and exactly what changed."
+        actions={log ? <ExportLink report="changes" params={{ ...exportPeriod(period.picked), user_id: filters.user_id, ...pf.query }} /> : undefined} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/changes" />
         <div className="min-w-0 flex-[4_1_560px]">
           {!log ? <p className="text-[14px] text-muted">Shown to owners, admins and accountants.</p> : (
             <>
-              <DateRangeFilter picked={period.picked} keep={q} fields={["user_id"]}>
+              <DateRangeFilter picked={period.picked} keep={q} fields={["user_id", "before_id", ...filterFields("changes")]}>
                 <div><label className="field-label" htmlFor="user_id">Changed by</label>
                   <select className="field" id="user_id" name="user_id" defaultValue={filters.user_id ?? ""}>
                     <option value="">Anyone</option>
                     {log.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select></div>
+                <FilterFields report="changes" filters={pf.filters} choices={pf.choices} />
               </DateRangeFilter>
+              <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/changes", keep, f)} clear={withFilters("/reports/changes", keep, {})} />
               <Card className="!p-2" label="Changes">
-                <div className="px-3 pt-3"><ReportHeader title="Changes: who changed what" period={rangeLabel(period.picked, period.ctx)} /></div>
+                <div className="px-3 pt-3"><ReportHeader title="Changes: who changed what" period={rangeLabel(period.picked, period.ctx)}
+                  filters={[filters.user_id ? `Changed by ${log.people.find((p) => p.id === filters.user_id)?.name ?? "one person"}` : null, ...pf.labels]} /></div>
                 <div className="overflow-x-auto">
                   <table className="tbl">
                     <thead><tr><th scope="col">When</th><th scope="col">Document</th><th scope="col">What happened</th><th scope="col">By</th><th scope="col">What changed</th><th scope="col">Reason</th></tr></thead>
                     <tbody>
-                      {log.data.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-muted">No changes in this period.</td></tr>}
+                      {log.data.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-muted">{pf.chips.length ? "No changes in this period match the filter." : "No changes in this period."}</td></tr>}
                       {log.data.map((e) => {
                         const changes = changesOf({ id: e.id, action: e.action, user_id: e.user?.id ?? null, before: e.before, after: e.after, reason: e.reason, created_at: e.at });
                         const doc = e.document;

@@ -9,37 +9,37 @@ import { formatAmount } from "@/lib/format";
 import { DrillAmount } from "@/components/DrillAmount";
 import { binCardHref, oneWarehouse } from "@/lib/reportDrills";
 import { ExportLink, ReportsNav } from "../ReportsNav";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { filterFields, withFilters } from "@/lib/reportFilters";
 
 export const metadata = { title: "Stock movement" };
 
-const uuid = (v: unknown) => (typeof v === "string" && /^[0-9a-f-]{36}$/.test(v) ? v : undefined);
-
-/** Module 4/10: per stock item, on hand at the start, what came in and went out, and on hand at the end of a period. */
+/** Module 4/10: per stock item, on hand at the start, what came in and went out, and on hand at the end of a period; Filter: an item, a warehouse. */
 export default async function StockMovementPage({ searchParams }: PageProps<"/reports/stock-movement">) {
   const q = await searchParams;
   const period = await getReportPeriod(q);
-  const warehouseId = uuid(q.warehouse_id);
-  const [r, warehouses] = await Promise.all([getStockMovement({ from: period.from, to: period.to, warehouse_id: warehouseId }), getWarehouses()]);
+  const pf = await readFilter("stock-movement", q);
+  const warehouseId = pf.filters.warehouse_id;
+  const [r, warehouses] = await Promise.all([getStockMovement({ from: period.from, to: period.to, ...pf.api }), getWarehouses()]);
 
   // The value at the start opens the item's bin card for the period, which is brought forward from it: only when the
   // report is of one warehouse (the one chosen, or the only one).
   const drillWarehouse = oneWarehouse(warehouseId, warehouses);
-  const back = `/reports/stock-movement?${new URLSearchParams({ ...periodQuery(period.picked), ...(warehouseId ? { warehouse_id: warehouseId } : {}) })}`;
+  const back = `/reports/stock-movement?${new URLSearchParams({ ...periodQuery(period.picked), ...pf.query })}`;
 
   return (
     <>
-      <PageTitle title="Stock movement" actions={<ExportLink report="stock-movement" params={{ ...exportPeriod(period.picked), warehouse_id: warehouseId }} />} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["warehouse_id"]}>
-        <div className="min-w-[180px]"><label className="field-label" htmlFor="warehouse_id">Warehouse</label>
-          <select className="field" id="warehouse_id" name="warehouse_id" defaultValue={warehouseId ?? ""}><option value="">All warehouses</option>
-            {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+      <PageTitle title="Stock movement" actions={<ExportLink report="stock-movement" params={{ ...exportPeriod(period.picked), ...pf.query }} />} />
+      <DateRangeFilter picked={period.picked} keep={q} fields={filterFields("stock-movement")}>
+        <FilterFields report="stock-movement" filters={pf.filters} choices={pf.choices} />
       </DateRangeFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/stock-movement", periodQuery(period.picked), f)} clear={withFilters("/reports/stock-movement", periodQuery(period.picked), {})} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/stock-movement" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, or for that period.</p> : (
           <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Stock movement">
             <div className="px-3 pt-3"><ReportHeader title="Stock movement" period={rangeLabel(period.picked, period.ctx)}
-              filters={[r.warehouse?.name ?? "All warehouses (transfers between them left out)", "Values at cost"]} /></div>
+              filters={[r.warehouse ? null : "All warehouses (transfers between them left out)", "Values at cost", ...pf.labels]} /></div>
             <div className="overflow-x-auto">
               <table className="tbl">
                 <thead>

@@ -10,6 +10,8 @@ import { budgetActualHref } from "@/lib/reportDrills";
 import { ExplainReport } from "@/components/assist/ExplainReport";
 import { explainBudget } from "@/lib/assist/narrative/operations";
 import { BudgetPace } from "@/components/assist/BudgetPace";
+import { FilterChips, FilterFields, readFilter, type PageFilter } from "@/components/ReportFilters";
+import { withFilters } from "@/lib/reportFilters";
 
 export const metadata = { title: "Budget vs actuals" };
 
@@ -35,7 +37,8 @@ function Cells({ c, strong = false, href }: { c: BudgetCell; strong?: boolean; /
 /**
  * Budget vs Actuals (119): for a budget, each income and expense account's actual figure from the ledger
  * beside its budget, the amount over budget and the actual as a percentage of budget, in total or period by period;
- * for all of a subdivided budget or one location, class or project. Accrual basis, as the profit and loss.
+ * for all of a subdivided budget or one location, class or project. Accrual basis, as the profit and loss. Filter (step
+ * 12): some accounts (with their sub-accounts), a tag.
  */
 export default async function BudgetVsActualsPage({ searchParams }: PageProps<"/reports/budget-vs-actuals">) {
   const q = await searchParams;
@@ -44,7 +47,8 @@ export default async function BudgetVsActualsPage({ searchParams }: PageProps<"/
     dimension_id: pick(q.dimension_id, UUID), months: q.months === "1" ? "1" : undefined,
   };
   const clean = Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined)) as Record<string, string>;
-  const [r, dimensions] = await Promise.all([getBudgetVsActuals(clean), getDimensions().catch(() => [])]);
+  const pf = await readFilter("budget-vs-actuals", q);
+  const [r, dimensions] = await Promise.all([getBudgetVsActuals({ ...clean, ...pf.api }), getDimensions().catch(() => [])]);
   const b = r?.budget ?? null;
   const words = b ? KIND_WORDS[b.subdivide] : undefined;
   const choices = b && words ? dimensions.filter((d) => d.kind === b.subdivide) : [];
@@ -54,7 +58,7 @@ export default async function BudgetVsActualsPage({ searchParams }: PageProps<"/
       <PageTitle title="Budget vs actuals"
         actions={<>
           <Link href="/budgets" className="btn">Budgets</Link>
-          {b && <ExportLink report="budget-vs-actuals" params={{ budget_id: b.id, from_period: String(r?.from_period ?? 1), to_period: String(r?.to_period ?? 12), dimension_id: r?.dimension?.id, months: r?.months ? "1" : undefined }} />}
+          {b && <ExportLink report="budget-vs-actuals" params={{ budget_id: b.id, from_period: String(r?.from_period ?? 1), to_period: String(r?.to_period ?? 12), dimension_id: r?.dimension?.id, months: r?.months ? "1" : undefined, ...pf.query }} />}
         </>} />
       {r && b && r.periods && (
         <form method="get" className="mb-4 flex flex-wrap items-end gap-3 print:hidden">
@@ -86,22 +90,24 @@ export default async function BudgetVsActualsPage({ searchParams }: PageProps<"/
             </div>
           )}
           <label className="flex items-center gap-2 pb-2 text-[13px]"><input type="checkbox" name="months" value="1" defaultChecked={r.months} /> By month</label>
+          <FilterFields report="budget-vs-actuals" filters={pf.filters} choices={pf.choices} />
           <button type="submit" className="btn btn-primary">Run report</button>
         </form>
       )}
+      <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/budget-vs-actuals", clean, f)} clear={withFilters("/reports/budget-vs-actuals", clean, {})} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/budget-vs-actuals" />
         {!r ? <p className="text-[14px] text-muted">Not available in the demo, for your role, or for those choices.</p> : !b ? (
           <Card className="max-w-[760px]" label="No budget">
             <p className="text-[14px]">There is no budget yet. <Link href="/budgets" className="font-semibold text-primary hover:underline">Make a budget</Link> to set it beside what happened.</p>
           </Card>
-        ) : <Report r={r} back={`/reports/budget-vs-actuals?${new URLSearchParams(clean)}`} />}
+        ) : <Report r={r} pf={pf} back={`/reports/budget-vs-actuals?${new URLSearchParams({ ...clean, ...pf.query })}`} />}
       </div>
     </>
   );
 }
 
-function Report({ r, back }: { r: BudgetVsActuals; back: string }) {
+function Report({ r, back, pf }: { r: BudgetVsActuals; back: string; pf: PageFilter }) {
   const b = r.budget!;
   const periods = r.periods ?? [];
   const first = periods[(r.from_period ?? 1) - 1]?.label ?? "";
@@ -113,7 +119,7 @@ function Report({ r, back }: { r: BudgetVsActuals; back: string }) {
   const all = r.sections!;
   // An actual opens the account's lines of its period (a month's, or the whole of the report's), for the report's dimension.
   const dimension = r.dimension && words ? { kind: b.subdivide, id: r.dimension.id } : null;
-  const actual = (code: string, first: number, last: number) => budgetActualHref(code, periods, first, last, dimension, back);
+  const actual = (code: string, first: number, last: number) => budgetActualHref(code, periods, first, last, dimension, back, pf.filters.tag_id);
   const totalRow = (label: string, key: keyof typeof totals, strong = false) => (
     <tr className={strong ? "border-t-2 border-ink font-bold" : "font-semibold"}>
       <td className="sticky left-0 bg-surface">{label}</td>
@@ -126,7 +132,7 @@ function Report({ r, back }: { r: BudgetVsActuals; back: string }) {
     <Card className="!p-2 min-w-0 flex-[4_1_560px]" label="Budget vs actuals">
       <div className="px-3 pt-3">
         <ReportHeader title="Budget vs actuals" period={first === last ? first : `${first} – ${last}`}
-          filters={[named(b), words ? (r.dimension ? `${words[0]}: ${r.dimension.name}` : `All ${words[1]}`) : null]} />
+          filters={[named(b), words ? (r.dimension ? `${words[0]}: ${r.dimension.name}` : `All ${words[1]}`) : null, ...pf.labels]} />
         <ExplainReport explanation={explainBudget({ report: r, href: (code) => actual(code, r.from_period ?? 1, r.to_period ?? 12) })} />
         <BudgetPace pace={r.pace} />
       </div>

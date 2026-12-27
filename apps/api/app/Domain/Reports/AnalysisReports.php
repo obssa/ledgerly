@@ -25,7 +25,7 @@ final class AnalysisReports
      *
      * @return array{rows: list<array<string, mixed>>, totals: array<string, string>}
      */
-    public function profitByDimension(string $companyId, string $kind, string $from, string $to): array
+    public function profitByDimension(string $companyId, string $kind, string $from, string $to, ?ReportFilter $filter = null): array
     {
         $column = self::DIMENSIONS[$kind] ?? throw new \InvalidArgumentException('Unknown dimension');
         $rows = DB::table('journal_lines as l')
@@ -36,6 +36,8 @@ final class AnalysisReports
             ->where('e.source_type', '<>', 'closing')
             ->whereNotExists(fn ($q) => $q->from('journal_entries as c')->whereColumn('c.company_id', 'e.company_id')->whereColumn('c.id', 'e.source_id')
                 ->where('e.source_type', 'reversal')->where('c.source_type', 'closing'))
+            // Step 12, the Filter: the accounts, the other dimensions (or this one: its row alone), a tag (ReportFilter::apply).
+            ->when($filter !== null, fn ($q) => $filter->apply($q, $companyId))
             ->groupBy('d.id', 'd.code', 'd.name')->orderByRaw('d.code NULLS LAST')
             ->select('d.id', 'd.code', 'd.name')
             ->selectRaw("sum(CASE WHEN a.type = 'income' THEN l.credit - l.debit ELSE 0 END)::numeric(20,2)::text AS income")
@@ -56,9 +58,9 @@ final class AnalysisReports
      *
      * @return array{rows: list<array<string, mixed>>, totals: array<string, string>}
      */
-    public function documents(string $companyId, string $side, string $group, string $from, string $to, array $dims = []): array
+    public function documents(string $companyId, string $side, string $group, string $from, string $to, array $dims = [], ?ReportFilter $filter = null): array
     {
-        [$query, $sign] = $this->lines($companyId, $side, $from, $to, $dims);
+        [$query, $sign] = $this->lines($companyId, $side, $from, $to, $dims, $filter);
         [$key, $label] = match ($group) {
             'contact' => ['c.id', 'c.name'],
             'item' => ['i.id', 'i.name'],
@@ -98,7 +100,7 @@ final class AnalysisReports
      * @param array<string, string> $dims
      * @return array{0: \Illuminate\Database\Query\Builder, 1: string}
      */
-    private function lines(string $companyId, string $side, string $from, string $to, array $dims): array
+    private function lines(string $companyId, string $side, string $from, string $to, array $dims, ?ReportFilter $filter = null): array
     {
         $types = $side === 'sales' ? ['invoice' => 1, 'sales_receipt' => 1, 'credit_note' => -1] : ['bill' => 1, 'expense' => 1, 'vendor_credit' => -1];
         $sign = 'CASE d.type ' . implode(' ', array_map(fn ($t, $s) => "WHEN '{$t}' THEN {$s}", array_keys($types), $types)) . ' END';   // fixed names, not input
@@ -117,6 +119,14 @@ final class AnalysisReports
                 $query->whereRaw("coalesce(dl.{$column}, d.{$column}) = ?::uuid", [$dims[$column]]);
             }
         }
+        // Step 12, the Filter: the customers or suppliers chosen, one item, one salesperson, a document by its number
+        // (whole, any case: a fixed expression, the value bound). Every id was loaded through the company (ReportFilter).
+        if ($filter !== null) {
+            $query->when($filter->names, fn ($q, array $ids) => $q->whereIn('d.contact_id', $ids))
+                ->when($filter->itemId, fn ($q, string $id) => $q->where('dl.item_id', $id))
+                ->when($filter->salespersonId, fn ($q, string $id) => $q->where('d.salesperson_id', $id))
+                ->when($filter->number, fn ($q, string $n) => $q->whereRaw('lower(d.number) = ?', [mb_strtolower($n)]));
+        }
 
         return [$query, $sign];
     }
@@ -131,9 +141,9 @@ final class AnalysisReports
      * @param string|array{0: string, 1: string}|null $key
      * @return array{documents: list<array<string, mixed>>, amount: string, tax: string, count: int}
      */
-    public function rowDocuments(string $companyId, string $side, string $group, string $from, string $to, array $dims, string|array|null $key): array
+    public function rowDocuments(string $companyId, string $side, string $group, string $from, string $to, array $dims, string|array|null $key, ?ReportFilter $filter = null): array
     {
-        [$query, $sign] = $this->lines($companyId, $side, $from, $to, $dims);
+        [$query, $sign] = $this->lines($companyId, $side, $from, $to, $dims, $filter);
         if ($group === 'contact') {
             $query->join('contacts as c', 'c.id', '=', 'd.contact_id')->where('d.contact_id', $key);
         } else {

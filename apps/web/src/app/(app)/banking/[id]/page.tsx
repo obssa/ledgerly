@@ -17,15 +17,22 @@ import { ancestorsOf } from "@/lib/accountTree";
 import { MoneyPair } from "@/components/MoneyPair";
 import { ClearRemainder } from "@/components/ClearRemainder";
 import { leftOver } from "@/lib/moneyPair";
+import { FilterChips, FilterFields, readFilter } from "@/components/ReportFilters";
+import { filterFields, withFilters } from "@/lib/reportFilters";
+import { periodQuery } from "@/lib/periodParams";
 
 export const metadata = { title: "Bank account" };
 
-/** One money account: every entry on it in a period with the running balance, and its details. */
+/**
+ * One money account: every entry on it in a period with the running balance, and its details. Filter (step 12): the
+ * lines of a number, a type, words or an amount in or out; each keeps its running balance.
+ */
 export default async function BankAccountPage({ params, searchParams }: PageProps<"/banking/[id]">) {
   const { id } = await params;
   const q = await searchParams;
   const period = await getReportPeriod(q, "last_90_days");
-  const register = await getBankRegister(id, { from: period.from, to: period.to });
+  const pf = await readFilter("bank-register", q);
+  const register = await getBankRegister(id, { from: period.from, to: period.to, ...pf.api });
   if (!register) notFound();
   const a = register.account;
   const isCash = a.kind === "cash";
@@ -45,9 +52,12 @@ export default async function BankAccountPage({ params, searchParams }: PageProp
         title={<><span className="num">{a.code}</span> {a.name} {!a.is_active && <Pill>Archived</Pill>}</>} />
       <AccountTabs id={a.id} current={view} kind={a.kind} />
       {view === "register" && (<>
-      <DateRangeFilter picked={period.picked} keep={q} fields={[]}>
-
+      <DateRangeFilter picked={period.picked} keep={q} fields={filterFields("bank-register")}>
+        <FilterFields report="bank-register" filters={pf.filters} choices={pf.choices} />
       </DateRangeFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters(`/banking/${encodeURIComponent(a.id)}`, periodQuery(period.picked), f)}
+        clear={withFilters(`/banking/${encodeURIComponent(a.id)}`, periodQuery(period.picked), {})} />
+      {register.filtered && <p className="mb-3 text-[13px] text-muted">Only the lines that match are listed; each keeps its running balance, and the balances brought forward and at the end are the account&apos;s own.</p>}
       <Card className="!p-2" label="Register">
         <div className="overflow-x-auto">
           <table className="tbl">

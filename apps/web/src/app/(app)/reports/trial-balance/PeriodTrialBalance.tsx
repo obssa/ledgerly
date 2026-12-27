@@ -9,14 +9,14 @@ import { CompareFilter } from "@/components/CompareFilter";
 import { rangeLabel } from "@/lib/periods";
 import { exportPeriod, periodQuery } from "@/lib/periodParams";
 import { COMPARE_FIELDS, compareQuery, periodColumnLabel, pickRangeComparisons } from "@/lib/compare";
-import { getCompanySettings, getReportDimensions, getReportPeriod, getTrialBalancePeriod } from "@/lib/data";
+import { getCompanySettings, getReportPeriod, getTrialBalancePeriod } from "@/lib/data";
 import type { TrialBalanceRow } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { MoneyPair } from "@/components/MoneyPair";
 import { trialForeign } from "@/lib/moneyPair";
 import { ExportLink } from "../ReportsNav";
-import { DimensionFilter, FilteredNote } from "@/components/DimensionFilter";
-import { DIM_FIELDS, pickDims } from "@/lib/dims";
+import { FilterChips, FilterFields, FindNumber, NarrowedNote, readFilter } from "@/components/ReportFilters";
+import { filterFields, statementDrill, withFilters } from "@/lib/reportFilters";
 import { trialTotals } from "@/lib/ledger";
 import { PERIOD_GROSS, TB_ROWS, balanceSide, collapseParam, parentCodes, periodResults, pickCollapse, pickShowCodes, pickTbRows, trialBalanceTree } from "@/lib/trialTree";
 import { foldUnion, isHidden } from "@/lib/fold";
@@ -29,7 +29,7 @@ type Query = Record<string, string | string[] | undefined>;
  * The trial balance for a period: for each account the balance brought forward (the day before the period), the debits
  * and the credits posted in the period, and the balance at its end. Opening and closing are one figure with its side
  * (Dr or Cr); the debits and credits are everything posted, not netted. Rows, account codes, folding, foreign currency,
- * class and location, and comparison with up to three other periods work as they do at a date. Every figure of a row
+ * the Filter (step 12), and comparison with up to three other periods work as they do at a date. Every figure of a row
  * opens the account's ledger for that period, where the same four figures head and close the list.
  */
 export async function PeriodTrialBalance({ q }: { q: Query }) {
@@ -37,8 +37,8 @@ export async function PeriodTrialBalance({ q }: { q: Query }) {
   const cmp = pickRangeComparisons(q, period.picked, period.ctx, []);
   const ownLabel = period.picked.from && period.picked.to ? periodColumnLabel({ from: period.picked.from, to: period.picked.to }, period.ctx) : "This period";
   const periods = [{ from: period.from, to: period.to, label: ownLabel }, ...cmp.periods];
-  const choices = await getReportDimensions();
-  const { dims, labels: dimLabels } = pickDims(q, choices);
+  const pf = await readFilter("trial-balance", q);
+  const dims = pf.api;
   const show = pickTbRows(q.rows);
   const codes = pickShowCodes(q.codes);
   const collapse = pickCollapse(q.collapse);
@@ -80,7 +80,7 @@ export async function PeriodTrialBalance({ q }: { q: Query }) {
         title={<>Trial balance {rows && (balanced ? <Pill tone="good">Balanced</Pill> : <Pill tone="bad">Out of balance</Pill>)}</>}
         actions={<ExportLink report="trial-balance" params={{ ...exportPeriod(period.picked), ...kept, collapse: foldNow }} />} />
       <ModeSwitch mode="period" keep={{ ...(fx ? { fx: "1" } : {}), ...dims, ...options, ...(foldNow ? { collapse: foldNow } : {}) }} />
-      <DateRangeFilter picked={period.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...DIM_FIELDS]}>
+      <DateRangeFilter picked={period.picked} keep={q} fields={["compare", "fx", "rows", "codes", "collapse", ...COMPARE_FIELDS, ...filterFields("trial-balance")]}>
         <FoldInput initial={foldNow} />
         <div>
           <label className="field-label" htmlFor="rows">Rows</label>
@@ -95,15 +95,18 @@ export async function PeriodTrialBalance({ q }: { q: Query }) {
             <option value="hide">Hide</option>
           </select>
         </div>
-        <DimensionFilter choices={choices} dims={dims} />
         <label className="flex h-[42px] items-center gap-2 text-sm"><input type="checkbox" name="fx" value="1" defaultChecked={fx} className="size-4" /> Show foreign currency</label>
         <CompareFilter slots={cmp.slots} diff="none" />
+        <FilterFields report="trial-balance" filters={pf.filters} choices={pf.choices} />
       </DateRangeFilter>
+      <FilterChips chips={pf.chips} href={(f) => withFilters("/reports/trial-balance", { ...periodQuery(period.picked), ...kept, collapse: foldNow }, f)}
+        clear={withFilters("/reports/trial-balance", { ...periodQuery(period.picked), ...kept, collapse: foldNow }, {})} />
+      <FindNumber />
       {!rows || !all ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <Card className="!p-2" label="Trial balance">
           <div className="px-3 pt-3"><ReportHeader title="Trial balance" period={rangeLabel(period.picked, period.ctx)}
             filters={[show === "active" ? "Accounts with activity" : show === "non_zero" ? "Accounts with a balance or activity in the period" : null,
-              compared ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null, ...dimLabels]} /><FilteredNote dims={dims} /></div>
+              compared ? `Compared with ${cmp.periods.map((p) => p.label).join(", ")}` : null, ...pf.labels]} /><NarrowedNote filters={pf.filters} filtered={pf.chips.length > 0} /></div>
           {parents.length > 0 && <FoldAll className="px-3 pb-2" />}
           <div className="overflow-x-auto">
             <table className="tbl">
@@ -138,7 +141,7 @@ export async function PeriodTrialBalance({ q }: { q: Query }) {
                       {periods.map((p, i) => {
                         const [openDr, openCr, dr, cr, closeDr, closeCr] = l.values.slice(i * 6, i * 6 + 6);
                         // The account's ledger for this period: brought forward, debits, credits and the balance at its end.
-                        const href = ledgerHref({ code: l.code, from: p.from, to: p.to, dims, back, subs: !own });
+                        const href = ledgerHref({ code: l.code, from: p.from, to: p.to, ...statementDrill(pf.filters), back, subs: !own });
                         return (
                           <Fragment key={`${p.from}-${p.to}`}>
                             <td className={cell}>{balance(openDr, openCr, href)}</td>

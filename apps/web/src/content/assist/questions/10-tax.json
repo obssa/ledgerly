@@ -67,6 +67,16 @@
       "reversed journal on the worksheet",
       "can i check each document behind the tax amount"
     ],
+    "filter-the-worksheet": [
+      "filter the tax worksheet",
+      "vat worksheet for one customer",
+      "find one invoice on the vat worksheet",
+      "tax documents at one rate only",
+      "worksheet for one tin",
+      "show only the sales side of the worksheet",
+      "download the tax worksheet",
+      "print the vat worksheet"
+    ],
     "the-returns-filed": [
       "list of returns i already filed",
       "return shows not yet paid",

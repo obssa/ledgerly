@@ -11,7 +11,7 @@ import { moveHref } from "@/lib/moveToControl";
 import { DrillAmount } from "@/components/DrillAmount";
 import { ledgerHref, NONE } from "@/lib/drill";
 import { asOfQuery } from "@/lib/periodParams";
-import { ReportsNav } from "../ReportsNav";
+import { ExportLink, ReportsNav } from "../ReportsNav";
 
 export const metadata = { title: "Payables and receivables check" };
 
@@ -26,7 +26,7 @@ const money = (v: string) => (v === "0.00" ? "—" : formatAmount(v));
  * Does each control account agree with its open items at a date? Accounts receivable against what customers owe less
  * credits not applied, accounts payable the same for suppliers. Lists each customer or supplier whose two figures
  * differ, the lines on the account with no customer or supplier, and sub-accounts under it that hold a balance (each
- * with the way to move it onto a name's account). The report itself changes nothing.
+ * with the way to move it onto a name's account). The report itself changes nothing. Exported and printed (step 12).
  */
 export default async function PayablesReceivablesCheckPage({ searchParams }: PageProps<"/reports/payables-receivables-check">) {
   const q = await searchParams;
@@ -38,7 +38,8 @@ export default async function PayablesReceivablesCheckPage({ searchParams }: Pag
 
   return (
     <>
-      <PageTitle title="Payables and receivables check" />
+      <PageTitle title="Payables and receivables check"
+        actions={r ? <ExportLink report="payables-receivables-check" params={{ as_of: r.as_of, range: at.picked.preset }} /> : undefined} />
       <AsOfFilter picked={at.picked} keep={q} />
       <div className="flex flex-wrap items-start gap-4">
         <ReportsNav current="/reports/payables-receivables-check" />

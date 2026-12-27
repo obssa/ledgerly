@@ -87,10 +87,12 @@ final class SupplierController extends Controller
         // 90 days back from the company's today (its time zone), not the server's clock.
         $from = $q['from'] ?? (new \DateTimeImmutable(app(CurrentCompany::class)->today()))->modify('-90 days')->format('Y-m-d');
         $company = $current->get();
+        // Step 12: the statement's lines of a number, a type, words or an amount (ReportFilter); its balances stay the supplier's own.
+        $filter = \App\Domain\Reports\ReportFilter::of($request, 'supplier-statement', (string) $company->getKey());
 
         return response()->json([
             'supplier' => $supplier->only(['id', 'name', 'tax_id', 'address']),
-            ...$report->statement($company->getKey(), Account::system('accounts_payable')->getKey(), $supplier->getKey(), $company->base_currency, $from, $to, payable: true),
+            ...$report->statement($company->getKey(), Account::system('accounts_payable')->getKey(), $supplier->getKey(), $company->base_currency, $from, $to, payable: true, filter: $filter),
             'currency' => $company->base_currency,
         ]);
     }

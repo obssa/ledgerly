@@ -71,7 +71,11 @@
       "rate and birr amount columns on a dollar account",
       "wallet transaction history",
       "why is there no cheques tab on my wallet or cash account",
-      "bank book for one account"
+      "bank book for one account",
+      "filter the bank register",
+      "register lines over 1,000.00",
+      "find a payment by words in the memo",
+      "bank register payments only"
     ],
     "change-an-account-s-details": [
       "bank changed my account number",

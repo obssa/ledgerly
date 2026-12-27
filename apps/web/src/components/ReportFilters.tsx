@@ -1,22 +1,62 @@
 import Link from "@/components/Link";
 import { AccountOptions } from "@/components/AccountOptions";
-import type { ReportFilterChoices } from "@/lib/data";
+import { getFilterChoices, type ReportFilterChoices } from "@/lib/data";
 import { methodLabel } from "@/lib/docStatus";
 import { ACCOUNT_TYPE_WORDS, LEDGER_ACCOUNT_TYPES, NONE } from "@/lib/drill";
 import { SOURCE_FILTERS, SOURCE_GROUPS } from "@/lib/journalSources";
-import { PAYMENT_METHODS, filterChips, takes, type AnyFilterKey, type FilterChip, type FilterNames, type FilterReport, type Filters } from "@/lib/reportFilters";
+import { PAYMENT_METHODS, apiQuery, filterChips, filterNames, filterQuery, filterReport, pickFilters, takes, type AnyFilterKey, type FilterChip, type FilterNames, type FilterReport,
+  type Filters } from "@/lib/reportFilters";
 
-/** The names behind the ids of the Filter's choices, for its chips. */
-export function filterNames(choices: ReportFilterChoices, more: Pick<FilterNames, "contact"> & { tag?: { id: string; name: string } | null } = {}): FilterNames {
-  const tags = new Map(choices.tags.map((t) => [t.id, t.name]));
-  if (more.tag) tags.set(more.tag.id, more.tag.name);
-  return {
-    accounts: new Map(choices.accounts.map((a) => [a.id, `${a.code} ${a.name}`])),
-    names: new Map(choices.names.map((n) => [n.id, n.name])),
-    tags, people: new Map(choices.people.map((p) => [p.id, p.name])),
-    dimensions: new Map(choices.dimensions.map((d) => [d.id, d.name])),
-    contact: more.contact,
-  };
+/** The names behind the ids of the Filter's choices, for its chips (lib/reportFilters.ts: the export's file header uses them too). */
+export { filterNames };
+
+/** A report's Filter as its page reads it (step 12): the filters of the address, the choices, the chips, the API's query. */
+export interface PageFilter {
+  report: FilterReport;
+  filters: Filters;
+  choices: ReportFilterChoices;
+  chips: FilterChip[];
+  /** What the report's API call is sent with. */
+  api: Record<string, string>;
+  /** The filters as the page's address, its export link and its way back carry them. */
+  query: Record<string, string>;
+  /** In words, for the report's header (on screen and printed). */
+  labels: string[];
+}
+
+type Query = Record<string, string | string[] | undefined>;
+
+/** Reads a report's Filter from its address, with what its chips name (a tax worksheet's rates). */
+export async function readFilter(report: FilterReport, q: Query, more: Pick<FilterNames, "rates" | "contact"> = {}): Promise<PageFilter> {
+  const choices = await getFilterChoices();
+  const filters = pickFilters(report, q);
+  const chips = filterChips(filters, { ...filterNames(choices), ...more });
+  return { report, filters, choices, chips, api: apiQuery(report, filters), query: filterQuery(filters), labels: chips.map((c) => c.label) };
+}
+
+/**
+ * Under a statement the Filter narrowed (the API says `filtered`): what was counted and why it may not balance. A
+ * statement is never cut down to one document: Find a number opens the general ledger on it.
+ */
+export function NarrowedNote({ filters, filtered }: { filters: Filters; filtered?: boolean }) {
+  const lines = Boolean(filters.source || filters.location_id || filters.class_id || filters.project_id);
+  const accounts = Boolean(filters.account_type || filters.account_from || filters.account_to || filters.account_ids);
+  if (!filtered || (!lines && !accounts)) return null;
+  const said = [lines ? "only the lines of the type, location, class or project chosen are counted, and lines without one (the receivable, payable and bank sides, tax) are left out" : null,
+    accounts ? "only the accounts chosen are shown, and the totals are theirs" : null].filter(Boolean).join("; ");
+  return <p role="note" className="mb-3 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">Filtered: {said}, so the statement may not balance.</p>;
+}
+
+/** A statement is never filtered down to one document: Find a number opens the general ledger on that number, any date. */
+export function FindNumber() {
+  return (
+    <form action="/reports/general-ledger" method="get" className="mb-3 flex flex-wrap items-end gap-2 print:hidden" role="search" aria-label="Find a number in the general ledger">
+      <input type="hidden" name="range" value="all" />
+      <div><label className="field-label" htmlFor="find-number">Find a number</label>
+        <input className="field" id="find-number" name="number" maxLength={100} placeholder="INV-0012, JE-14" required /></div>
+      <button type="submit" className="btn">Open in the general ledger</button>
+    </form>
+  );
 }
 
 const SEVERAL = "Hold Ctrl (⌘ on a Mac) to choose several.";
@@ -28,14 +68,21 @@ const DIMS = [["location_id", "location", "Location"], ["class_id", "class", "Cl
  * period form, so one Run report applies the period and the filter together. A plain GET form: lists of several are
  * multiple selects, so it works without JavaScript. The drill-down's own fields, which have no field here, ride along.
  */
-export function FilterFields({ report, filters, choices, accounts }: {
+export function FilterFields({ report, filters, choices, accounts, rates, hide = [] }: {
   report: FilterReport;
   filters: Filters;
   choices: ReportFilterChoices;
   /** The accounts the Account list offers (the general ledger: archived ones too), the chosen ones among them. */
   accounts?: { id: string; code: string; name: string; parent_id: string | null }[];
+  /** A tax worksheet's rates, by side. */
+  rates?: { sales: { code: string; name: string }[]; purchases: { code: string; name: string }[] };
+  /** Fields the page shows itself (the custom report's own Accounts). */
+  hide?: readonly AnyFilterKey[];
 }) {
-  const has = (k: AnyFilterKey) => takes(report, k);
+  const has = (k: AnyFilterKey) => takes(report, k) && !hide.includes(k);
+  // "None" is offered where the report takes it (not on the statements, the ageing, the sales and purchases).
+  const none = filterReport(report).none;
+  const words = report === "audit-log" || report === "changes" ? "Words in the record (reason, before, after, document number)" : "Words in the memo or description";
   const count = filterChips(filters).length;
   const chosenAccounts = split(filters.account_ids ?? filters.account_id);
   const names = split(filters.names);
@@ -52,6 +99,28 @@ export function FilterFields({ report, filters, choices, accounts }: {
       {/* What an amount's drill-down set and the fields here do not show: kept as they were. */}
       {(["contact_id", "leave_out", "moved_cash"] as const).filter((k) => has(k) && filters[k]).map((k) => <input key={k} type="hidden" name={k} value={filters[k]} />)}
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
+        {has("party") && (
+          <div><label className="field-label" htmlFor="filter-party">Name or TIN</label>
+            <input className="field" id="filter-party" name="party" maxLength={100} defaultValue={filters.party ?? ""} /></div>
+        )}
+        {has("side") && (
+          <div><label className="field-label" htmlFor="filter-side">Documents</label>
+            <select className="field" id="filter-side" name="side" defaultValue={filters.side ?? ""}>
+              <option value="">Sales and purchases</option>
+              <option value="sales">Sales only</option>
+              <option value="purchases">Purchases only</option>
+            </select></div>
+        )}
+        {has("rate") && rates && (rates.sales.length > 0 || rates.purchases.length > 0) && (
+          <div><label className="field-label" htmlFor="filter-rate">Rate</label>
+            <select className="field" id="filter-rate" name="rate" defaultValue={filters.rate ?? ""} aria-describedby="filter-rate-note">
+              <option value="">Any rate</option>
+              {([["sales", "Sales"], ["purchases", "Purchases"]] as const).filter(([s]) => rates[s].length > 0).map(([s, label]) => (
+                <optgroup key={s} label={label}>{rates[s].map((r) => <option key={`${s}-${r.code}`} value={r.code}>{r.name}</option>)}</optgroup>
+              ))}
+            </select>
+            <p id="filter-rate-note" className="mt-1 text-[12px] text-muted">With Documents on both, the rate on both sides.</p></div>
+        )}
         {has("number") && (
           <div><label className="field-label" htmlFor="filter-number">Number</label>
             <input className="field" id="filter-number" name="number" maxLength={100} defaultValue={filters.number ?? ""} placeholder="INV-0012, TT-5521, JE-14" /></div>
@@ -61,7 +130,7 @@ export function FilterFields({ report, filters, choices, accounts }: {
             <input className="field" id="filter-ref" name="ref" maxLength={100} defaultValue={filters.ref ?? ""} /></div>
         )}
         {has("words") && (
-          <div><label className="field-label" htmlFor="filter-words">Words in the memo or description</label>
+          <div><label className="field-label" htmlFor="filter-words">{words}</label>
             <input className="field" id="filter-words" name="words" maxLength={100} defaultValue={filters.words ?? ""} /></div>
         )}
         {has("amount_min") && (
@@ -85,7 +154,7 @@ export function FilterFields({ report, filters, choices, accounts }: {
           <div className="row-span-2">
             <label className="field-label" htmlFor="filter-names">Name</label>
             <select className="field !h-auto" id="filter-names" name="names" multiple size={6} defaultValue={names} aria-describedby="filter-several">
-              <option value={NONE}>No name</option>
+              {none && <option value={NONE}>No name</option>}
               {customers.length > 0 && <optgroup label="Customers">{customers.map(nameOption)}</optgroup>}
               {suppliers.length > 0 && <optgroup label="Suppliers">{suppliers.map(nameOption)}</optgroup>}
             </select>
@@ -103,6 +172,35 @@ export function FilterFields({ report, filters, choices, accounts }: {
               ))}
             </select>
           </div>
+        )}
+        {has("account_from") && (
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1"><label className="field-label" htmlFor="filter-account_from">Account codes from</label>
+              <input className="field num" id="filter-account_from" name="account_from" maxLength={20} pattern="[A-Za-z0-9._\-]+" defaultValue={filters.account_from ?? ""} placeholder="6000" /></div>
+            <div className="min-w-0 flex-1"><label className="field-label" htmlFor="filter-account_to">to</label>
+              <input className="field num" id="filter-account_to" name="account_to" maxLength={20} pattern="[A-Za-z0-9._\-]+" defaultValue={filters.account_to ?? ""} placeholder="6999" /></div>
+          </div>
+        )}
+        {has("item_id") && (choices.items.length > 0 || filters.item_id) && (
+          <div><label className="field-label" htmlFor="filter-item_id">Item</label>
+            <select className="field" id="filter-item_id" name="item_id" defaultValue={filters.item_id ?? ""}>
+              <option value="">Any item</option>
+              {choices.items.filter((i) => i.active || i.id === filters.item_id).map((i) => <option key={i.id} value={i.id}>{i.name}{i.sku ? ` (${i.sku})` : ""}</option>)}
+            </select></div>
+        )}
+        {has("warehouse_id") && (choices.warehouses.length > 0 || filters.warehouse_id) && (
+          <div><label className="field-label" htmlFor="filter-warehouse_id">Warehouse</label>
+            <select className="field" id="filter-warehouse_id" name="warehouse_id" defaultValue={filters.warehouse_id ?? ""}>
+              <option value="">Every warehouse</option>
+              {choices.warehouses.filter((w) => w.active || w.id === filters.warehouse_id).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+            </select></div>
+        )}
+        {has("salesperson_id") && (choices.people.length > 0 || filters.salesperson_id) && (
+          <div><label className="field-label" htmlFor="filter-salesperson_id">Salesperson</label>
+            <select className="field" id="filter-salesperson_id" name="salesperson_id" defaultValue={filters.salesperson_id ?? ""}>
+              <option value="">Anyone</option>
+              {choices.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select></div>
         )}
         {has("account_type") && (
           <div><label className="field-label" htmlFor="filter-account_type">Kind of account</label>
@@ -129,7 +227,7 @@ export function FilterFields({ report, filters, choices, accounts }: {
           <div key={k}><label className="field-label" htmlFor={`filter-${k}`}>{label}</label>
             <select className="field" id={`filter-${k}`} name={k} defaultValue={filters[k] ?? ""}>
               <option value="">Any {label.toLowerCase()}</option>
-              <option value={NONE}>With no {label.toLowerCase()}</option>
+              {none && <option value={NONE}>With no {label.toLowerCase()}</option>}
               {choices.dimensions.filter((d) => d.kind === kind && (d.active || d.id === filters[k])).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select></div>
         ))}
