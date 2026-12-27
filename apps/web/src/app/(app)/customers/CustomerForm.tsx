@@ -44,6 +44,8 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
       {customer && <input type="hidden" name="id" value={customer.id} />}
       {!customer && !readOnly && <AssistFields form="customer" />}
 
+      {/* Two sections to a row on a wide window (app/globals.css, .form-sections). */}
+      <div className="form-sections">
       <FormSection title="Name and contact" first>
         <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
           <legend className="sr-only">Name and contact</legend>
@@ -147,6 +149,7 @@ export function CustomerForm({ customer, readOnly = false, priceLists = [], term
           <p id={`${notesId}-hint`} className="mt-1.5 text-[13px] text-muted">For your own records. They are not printed on anything sent to the customer.</p>
         </fieldset>
       </FormSection>
+      </div>
 
       {/* A new one is an entry page with the save bar (components/entry); on its own page the button stays in place. */}
       {!readOnly && (customer ? (

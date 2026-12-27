@@ -9,7 +9,7 @@ export default async function NewLeasePage() {
   return (
     <>
       <PageTitle crumbs={<>New</>} title="Set up a lease" />
-      <Card className="max-w-[1000px]" label="Lease"><LeaseForm options={options} /></Card>
+      <Card label="Lease"><LeaseForm options={options} /></Card>
     </>
   );
 }

@@ -18,6 +18,7 @@ import { createSupplierCredit } from "../../../bills/actions";
 import { createCreditNote, editCreditNote } from "../../actions";
 import { todayIn } from "@/lib/dates";
 import { LineText } from "@/components/LineText";
+import { LineTable } from "@/components/entry/LineTable";
 import { groupAmount } from "@/lib/amountFormat";
 
 interface Line { key: number; itemId: string; description: string; quantity: string; unitPrice: string; taxRateId: string; accountId: string; projectId: string; batchNumber: string; classId: string; locationId: string }
@@ -158,7 +159,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
           </div>
           <div className="sm:col-span-2">
             <label className="field-label" htmlFor="notes">{bill ? "Reason" : "Reason (printed on the credit note)"}</label>
-            <input className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required defaultValue={editing?.notes ?? ""}
+            <LineText className={`field ${state?.fields?.notes ? "!border-bad" : ""}`} id="notes" name="notes" maxLength={2000} required defaultValue={editing?.notes ?? ""}
               placeholder={bill ? "For example: 200 bags returned, misprinted" : "For example: two bags returned, damaged in transit"} />
           </div>
           {posted && (withItems || editing?.restock) && (
@@ -199,7 +200,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </div>
       </Card>
       <Card className="!p-2" label="Lines credited">
-        <div className="overflow-x-auto">
+        <LineTable>
           <table className="tbl line-cards">
             <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th>{batches && <th scope="col">Batch</th>}{classesBy === "line" && <th scope="col">Class</th>}{projects.length > 0 && <th scope="col">Project</th>}{locationsBy === "line" && <th scope="col">Location</th>}<th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
             <tbody>
@@ -240,7 +241,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
               ))}
             </tbody>
           </table>
-        </div>
+        </LineTable>
         <dl data-assist="credit-totals" className="ml-auto max-w-[320px] px-3 pb-2 pt-3 text-sm">
           <div className="flex justify-between py-1"><dt>{inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(totals.subtotal)}</dd></div>
           {byRate.length > 0 ? byRate.map((g) => (

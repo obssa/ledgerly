@@ -8,6 +8,7 @@ import type { WithholdingAdvice } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { paymentTotals, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { cancelScheduledPayment, confirmScheduledPayment } from "../actions";
+import { LineText } from "@/components/LineText";
 
 /**
  * The money went out: confirm it, and the payment made is recorded for the planned bills. The day (today unless it went
@@ -106,7 +107,7 @@ export function CancelForm({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <div className="min-w-[260px] flex-1">
         <label className="field-label" htmlFor="reason">Why is it cancelled?</label>
-        <input className={`field ${state?.fields?.reason ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={300} placeholder="Paid another way, bill disputed…" />
+        <LineText className={`field ${state?.fields?.reason ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={300} placeholder="Paid another way, bill disputed…" />
       </div>
       <button type="submit" className="btn" disabled={pending}>{pending ? "Cancelling…" : "Cancel payment"}</button>
       <button type="button" className="btn" onClick={() => setOpen(false)}>Keep it</button>

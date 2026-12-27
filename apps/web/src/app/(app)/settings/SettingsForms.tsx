@@ -851,7 +851,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
         </div>
         <p className="mt-2 text-[13px] text-muted">
           <strong>On each line</strong>: every line of an invoice, bill or expense gets its own class or location, so one sale for two
-          departments, or goods from two branches, is split right in the reports. Each column has <strong>Set for all lines</strong>.{" "}
+          departments, or goods from two branches, is split right in the reports. One choice beside <strong>+ Add line</strong> sets every line at once.{" "}
           <strong>One for the whole transaction</strong>: one choice at the top of the form for all its lines.{" "}
           <strong>Off</strong>: not asked. Changing this keeps what was recorded: a line without its own takes its document&apos;s.
         </p>

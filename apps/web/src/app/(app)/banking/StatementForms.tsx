@@ -14,6 +14,7 @@ import { AccountOptions } from "@/components/AccountOptions";
 import { FilePicker } from "@/components/document/FilePicker";
 import { statementFileProblem } from "@/lib/statements";
 import type { AccountLine } from "@/lib/accountTree";
+import { LineText } from "@/components/LineText";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-2 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -156,7 +157,7 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
             {hidden("undo")}
             <div className="min-w-[200px] flex-1">
               <label className="sr-only" htmlFor={`undo-${line.id}`}>Why undo</label>
-              <input className="field" id={`undo-${line.id}`} name="reason" placeholder={line.status === "matched" || line.status === "excluded" ? "Why" : "Why (the entry is reversed)"} maxLength={300} />
+              <LineText className="field" id={`undo-${line.id}`} name="reason" placeholder={line.status === "matched" || line.status === "excluded" ? "Why" : "Why (the entry is reversed)"} maxLength={300} />
             </div>
             <button type="submit" className="btn" disabled={pending}>Undo</button>
           </ActionForm>
@@ -228,7 +229,7 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
           </div>
           <div className="min-w-[200px] flex-1">
             <label className="field-label" htmlFor={`memo-${line.id}`}>Memo</label>
-            <input className="field" id={`memo-${line.id}`} name="memo" defaultValue={line.description} maxLength={255} />
+            <LineText className="field" id={`memo-${line.id}`} name="memo" defaultValue={line.description} maxLength={255} />
           </div>
           {foreign && (
             <div className="w-[150px]">
@@ -259,7 +260,7 @@ export function ReviewLine({ line, accounts, above, canReview, foreign, classes 
           {hidden("exclude")}
           <div className="min-w-[200px] flex-1">
             <label className="field-label" htmlFor={`reason-${line.id}`}>Why it stays out of the books</label>
-            <input className="field" id={`reason-${line.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Duplicate, another account's line…" />
+            <LineText className="field" id={`reason-${line.id}`} name="reason" required minLength={3} maxLength={300} placeholder="Duplicate, another account's line…" />
           </div>
           <button type="submit" className="btn" disabled={pending}>Exclude</button>
         </ActionForm>

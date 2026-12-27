@@ -5,8 +5,9 @@ import { useLayoutEffect, useRef, type KeyboardEvent, type TextareaHTMLAttribute
 /**
  * A line's description that can be read in full: a text box one line high, the height of the fields beside it, that
  * grows a line at a time as the words wrap (CSS field-sizing: content; where a browser lacks it, its height is set
- * here). Enter moves on to the next field, as it would from a one-line box, instead of sending the form; Shift+Enter
- * starts a new line. It takes the same props as the <input> it replaces (name, value or defaultValue, onChange,
+ * here). On a form with a save bar (an entry page), Enter moves on to the next field instead of sending the form, so a
+ * half-typed invoice is never sent by it; in a pop-up, or a small form of its own (a reason, a note), Enter sends the
+ * form with its button, as the one-line box it replaced did (28 Dec 2026). Shift+Enter starts a new line. It takes the same props as the <input> it replaces (name, value or defaultValue, onChange,
  * maxLength…), so server actions, kept drafts (FormDrafts) and live checks work as before.
  */
 
@@ -49,7 +50,18 @@ export function LineText({ className = "", onKeyDown, onInput, value, ...props }
     onKeyDown?.(e);
     if (e.defaultPrevented || e.key !== "Enter" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
-    moveOn(e.currentTarget, false);
+    const el = e.currentTarget;
+    const entry = !el.closest("dialog") && (document.documentElement.hasAttribute("data-entry-bar") || el.form?.querySelector("[data-entry-bar]") != null);
+    const form = el.form;
+    if (!entry && form) {
+      // The form's own button, as Enter in a one-line box finds it: the first that sends it.
+      const send = Array.from(form.elements).find((f): f is HTMLButtonElement | HTMLInputElement => (f instanceof HTMLButtonElement || f instanceof HTMLInputElement) && f.type === "submit");
+      if (send) {
+        if (!send.disabled) form.requestSubmit(send);
+        return;
+      }
+    }
+    moveOn(el, false);
   };
 
   return (

@@ -50,6 +50,8 @@ export function SupplierForm({ supplier, accounts, above, readOnly = false, term
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       {!supplier && !readOnly && <AssistFields form="supplier" />}
 
+      {/* Two sections to a row on a wide window (app/globals.css, .form-sections). */}
+      <div className="form-sections">
       <FormSection title="Name and contact" first>
         <fieldset disabled={readOnly} className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
           <legend className="sr-only">Name and contact</legend>
@@ -138,6 +140,7 @@ export function SupplierForm({ supplier, accounts, above, readOnly = false, term
           </div>
         </fieldset>
       </OptionalSection>
+      </div>
 
       {/* A new one is an entry page with the save bar (components/entry); on its own page the button stays in place. */}
       {!readOnly && (supplier ? (

@@ -11,6 +11,7 @@ import { DateInput } from "@/components/DateInput";
 import { groupAmount, plainAmount } from "@/lib/amountFormat";
 import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
 import { LineText } from "@/components/LineText";
+import { LineTable } from "@/components/entry/LineTable";
 
 import { Dt } from "@/components/Dt";
 
@@ -100,7 +101,8 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
       ...(side !== null ? { due_date: due ?? "" } : {}), ...(fits ? {} : { contact_id: undefined }),
     })));
   };
-  const columns = 6 + used.length + (names ? 1 : 0) + (showTax ? 1 : 0);
+  // The cells of a line; its tracking and what it does to a customer's account go on a row under it.
+  const columns = 6 + (names ? 1 : 0) + (showTax ? 1 : 0);
 
   // Filled in by the assistant: line by line, the account through chooseAccount (which brings a due date and a name
   // where the account needs them), then the amount said on its side. One step a render, on the lines the step before left.
@@ -130,18 +132,19 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
   return (
     <>
       <input type="hidden" name="lines" value={JSON.stringify(lines)} />
-      <div className="overflow-x-auto">
+      <LineTable>
         <table data-assist="journal-lines" className="tbl line-cards">
           <thead>
             <tr>
+              {/* The amounts, the tax and the buttons keep a set width; the account, the description and the name
+                  share the rest of the window (28 Dec 2026). */}
               <th scope="col" className="w-8">#</th>
-              <th scope="col" className="min-w-[220px]">Account</th>
-              <th scope="col" className="!text-right">Debit{currency ? ` (${currency})` : ""}</th><th scope="col" className="!text-right">Credit{currency ? ` (${currency})` : ""}</th>
+              <th scope="col" className="w-[24%] min-w-[200px]">Account</th>
+              <th scope="col" className="w-[9.5rem] !text-right">Debit{currency ? ` (${currency})` : ""}</th><th scope="col" className="w-[9.5rem] !text-right">Credit{currency ? ` (${currency})` : ""}</th>
               <th scope="col" className="min-w-[180px]">Description</th>
-              {names && <th scope="col" className="min-w-[160px]">Name</th>}
-              {showTax && <th scope="col" className="min-w-[150px]">Tax</th>}
-              {used.map(([, , label]) => <th key={label} scope="col">{label}</th>)}
-              <th scope="col"><span className="sr-only">Copy or remove</span></th>
+              {names && <th scope="col" className="w-[16%] min-w-[150px]">Name</th>}
+              {showTax && <th scope="col" className="w-[11rem]">Tax</th>}
+              <th scope="col" className="w-[5.5rem]"><span className="sr-only">Copy or remove</span></th>
             </tr>
           </thead>
           <tbody>
@@ -153,7 +156,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
               const tax = lineTax(l, rates);
               return (
               <Fragment key={i}>
-              <tr className={side ? "!border-b-0" : undefined}>
+              <tr className={side || used.length > 0 ? "line-has-more" : undefined}>
                 <td className="num text-[13px] text-muted max-sm:hidden">{i + 1}</td>
                 <td data-label="Account" className="line-wide">
                   <label className="sr-only" htmlFor={`account-${i}`}>Account, line {i + 1}</label>
@@ -207,15 +210,6 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                     )}
                   </td>
                 )}
-                {used.map(([kind, column, label]) => (
-                  <td key={kind} data-label={label}>
-                    <label className="sr-only" htmlFor={`${kind}-${i}`}>{label}, line {i + 1}</label>
-                    <select className="field" id={`${kind}-${i}`} value={l[column] ?? ""} onChange={(e) => set(i, { [column]: e.target.value || undefined })}>
-                      <option value="">—</option>
-                      {dimensions.filter((d) => d.kind === kind).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
-                  </td>
-                ))}
                 <td className="line-remove whitespace-nowrap">
                   {!blankLine(l) && (
                     <button type="button" className="btn !px-2" aria-label={`Copy line ${i + 1}`} title="Copy the line below it"
@@ -224,11 +218,25 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                   {lines.length > 2 && <button type="button" className="btn !px-2" onClick={() => keep(lines.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>×</button>}
                 </td>
               </tr>
-              {side && (
-                <tr>
+              {(side || used.length > 0) && (
+                <tr className="line-more">
                   <td className="max-sm:hidden" />
-                  <td colSpan={columns - 1} className="line-wide !pt-0">
-                    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                  <td colSpan={columns - 1} className="line-wide">
+                    {/* Tracking: class, project, location, on a row of their own so the line keeps to the window. */}
+                    {used.length > 0 && (
+                      <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${side ? "mb-2" : ""}`}>
+                        {used.map(([kind, column, label]) => (
+                          <span key={kind} className="line-tag">
+                            <label htmlFor={`${kind}-${i}`}>{label}<span className="sr-only">, line {i + 1}</span></label>
+                            <select className="field" id={`${kind}-${i}`} value={l[column] ?? ""} onChange={(e) => set(i, { [column]: e.target.value || undefined })}>
+                              <option value="">—</option>
+                              {dimensions.filter((d) => d.kind === kind).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                            </select>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {side && <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                       <div>
                         <label className="field-label" htmlFor={`due-${i}`}>Due date, line {i + 1}</label>
                         <DateInput className={`field ${bad(`lines.${i}.due_date`) ? "!border-bad" : ""}`} id={`due-${i}`} value={l.due_date ?? ""} min={date} onValue={(v) => set(i, { due_date: v })} />
@@ -241,7 +249,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                         )}
                         {" "}Leave the due date blank to age it from the journal&apos;s date.
                       </p>
-                    </div>
+                    </div>}
                   </td>
                 </tr>
               )}
@@ -261,7 +269,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
             </tr>
           </tfoot>
         </table>
-      </div>
+      </LineTable>
       <div className="flex flex-wrap gap-2">
         <button type="button" data-assist="add-line" className="btn" onClick={() => setLines([...lines, ...blankRows(grow ? 4 : 1)])}>{grow ? "Add lines" : "Add a line"}</button>
         {grow && <button type="button" className="btn" onClick={() => setLines(blankRows(START_ROWS))}>Clear all lines</button>}
@@ -513,7 +521,7 @@ export function RecurringForm({ accounts, above, dimensions, template }: {
         </div>
         <div className="col-span-2 min-w-0">
           <label className="field-label" htmlFor="memo">Memo on each entry</label>
-          <input className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} defaultValue={template?.memo} required placeholder="Office rent for the month" />
+          <LineText className={`field ${bad("memo") ? "!border-bad" : ""}`} id="memo" name="memo" maxLength={500} defaultValue={template?.memo} required placeholder="Office rent for the month" />
         </div>
         <div>
           <label className="field-label" htmlFor="frequency">Repeats</label>
@@ -594,7 +602,7 @@ export function ReclassifyForm({ lines, accounts, above = [], fromAccountId }: {
         </div>
         <div className="col-span-2 min-w-0">
           <label className="field-label" htmlFor="reclass_memo">Memo</label>
-          <input className="field" id="reclass_memo" name="memo" maxLength={500} placeholder="Reclassification from one account to the other" />
+          <LineText className="field" id="reclass_memo" name="memo" maxLength={500} placeholder="Reclassification from one account to the other" />
         </div>
       </div>
       <p className="text-[13px] text-muted">The lines stay where they were posted; one journal takes each off this account and puts it on the new one.</p>
@@ -611,7 +619,7 @@ export function ReviewEntry({ id, label }: { id: string; label: string }) {
     <ActionForm action={action} state={state} pending={pending} className="flex flex-wrap items-center gap-1.5">
       <input type="hidden" name="id" value={id} />
       <label className="sr-only" htmlFor={`note-${id}`}>Note on journal {label}</label>
-      <input className="field !w-44 !py-1 text-[13px]" id={`note-${id}`} name="note" maxLength={500} placeholder="Note" />
+      <LineText className="field !w-44 !py-1 text-[13px]" id={`note-${id}`} name="note" maxLength={500} placeholder="Note" />
       <button type="submit" className="btn !py-1 text-[13px]" disabled={pending}>Reviewed</button>
       {state?.error && <span role="alert" className="text-[12px] font-semibold text-bad">{state.error}</span>}
     </ActionForm>
@@ -670,7 +678,7 @@ export function DecideRequest({ id, canApprove, canWithdraw, warnings }: { id: s
             <input type="hidden" name="step" value="reject" />
             <div className="min-w-[260px] flex-1">
               <label className="field-label" htmlFor="reject_note">Why reject it</label>
-              <input className="field" id="reject_note" name="note" maxLength={500} required />
+              <LineText className="field" id="reject_note" name="note" maxLength={500} required />
             </div>
             <button type="submit" className="btn" disabled={pending}>Reject</button>
           </ActionForm>
