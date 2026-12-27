@@ -102,7 +102,7 @@ final class TenantIsolationTest extends TestCase
     private function creditAppliedIn(array $ids): string
     {
         $h = ['X-Company-Id' => $ids['company']];
-        $credit = $this->postJson("/api/v1/invoices/{$ids['invoice']}/credit-notes", ['issue_date' => '2026-11-05',
+        $credit = $this->postJson("/api/v1/invoices/{$ids['invoice']}/credit-notes", ['issue_date' => '2026-11-05', 'notes' => 'Allowance agreed',
             'lines' => [['description' => 'Allowance', 'quantity' => '1', 'unit_price' => '5', 'account_id' => $ids['sales']]]], $h)->assertCreated()->json('id');
         $this->postJson("/api/v1/invoices/{$credit}/approve", [], $h)->assertOk();
 
