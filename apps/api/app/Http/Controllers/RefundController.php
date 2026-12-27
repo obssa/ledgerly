@@ -60,6 +60,8 @@ final class RefundController extends Controller
         return response()->json([
             ...$refund->load(['contact:id,name', 'allocations.document:id,number,type,total,amount_due,status'])->toArray(),
             'correct_blocked' => $blocked,
+            // In another currency: what it came to in the company's, what the bank moved, and the exchange difference booked.
+            'in_base' => \App\Domain\Ledger\PaymentAccount::inBase($refund, $this->current->get()),
             // 150: what an edit or a reversal asks the person to confirm first (reconciled, matched to a bank statement
             // line, closed books). These are not refusals: can.correct stays true, and the screen asks.
             'edit_warnings' => $refund->status === 'posted' ? $this->editWarnings($refund->journal_entry_id) : [],

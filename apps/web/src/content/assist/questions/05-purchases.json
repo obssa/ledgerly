@@ -609,7 +609,11 @@
       "mark a bill as paid",
       "record that i paid a supplier",
       "supplier has bills in two currencies",
-      "no open bills shown but the supplier's bill is in dollars"
+      "no open bills shown but the supplier's bill is in dollars",
+      "pay a usd bill from the birr account",
+      "which rate does paying a dollar bill use",
+      "exchange loss on paying a foreign bill",
+      "the bank took a different birr amount for the dollar bill"
     ],
     "use-a-credit": [
       "apply an advance to a bill",

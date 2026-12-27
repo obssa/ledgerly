@@ -19,7 +19,8 @@ use Illuminate\Validation\ValidationException;
  * Where the rate comes from when none is typed on the document, in this order:
  *   1. the rate the company entered for that very day: its own word always comes first;
  *   2. the official rate its source published, the newest on the day or up to a week before (146, PublishedRates),
- *      unless the company turned official rates off, or entered a rate of its own on a later day than that one;
+ *      unless the company turned official rates off, or entered a rate of its own for that same day or a later one
+ *      (the owner's rule of 10 Dec 2026: a rate the company typed for a day wins over the official rate of that day);
  *   3. the company's own newest rate of the week before.
  * Nothing published is ever copied into the company's rates.
  */
@@ -93,8 +94,8 @@ final class ExchangeRates
             $company = $current->has() && $current->id() === $companyId ? $current->get() : null;
         }
         $official = $company === null ? null : $this->published->official($company, $currency, $from, $to);
-        // An official rate older than one the company entered since does not come back over it.
-        if ($official !== null && ($own === null || $own['rate_date'] <= $official['rate_date'])) {
+        // An official rate does not come back over one the company entered for the same day or since.
+        if ($official !== null && ($own === null || $own['rate_date'] < $official['rate_date'])) {
             return ['rate' => $official['rate'], 'rate_date' => $official['rate_date'], 'origin' => 'official',
                 'source_label' => $official['source_label'], 'reference' => $official['reference']];
         }

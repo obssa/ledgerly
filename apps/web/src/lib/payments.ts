@@ -1,4 +1,4 @@
-import { parse, parseRate, toString } from "./decimal";
+import { parse, parseRate, toBase, toString } from "./decimal";
 import { formatAmount, formatMoney } from "./format";
 
 /**
@@ -265,6 +265,118 @@ export function withholdingHint(rule: WithholdingRule & { code: string | null },
   const rate = rule.rate === null ? "" : `${+(Number(rule.rate) * 100).toFixed(2)}% `;
   const parts = `This payment: goods ${formatAmount(basis.goods)}, services ${formatAmount(basis.services)}`;
   return `${rule.code ?? "Withholding"}: ${rate}of the price before VAT. ${parts}${suggestion ? `; suggested ${formatAmount(suggestion)}.` : "; within the thresholds, nothing to withhold."}`;
+}
+
+/** A rate as typed, without spaces or separators, when it is a number above zero with at most 6 decimals; else null. */
+function cleanRate(rate: string): string | null {
+  const r = rate.replace(/[,\s]/g, "");
+  return /^\d+(\.\d{1,6})?$/.test(r) && /[1-9]/.test(r) ? r : null;
+}
+
+/**
+ * What a payment through an account in the company's currency moved there when only the rate is known: the amount at
+ * the rate, to the cent, rounded half up as the ledger rounds (the API's PaymentAccount::through). Null while either
+ * is missing.
+ */
+export function movedAt(amount: string, rate: string): string | null {
+  const a = safe(amount);
+  const r = cleanRate(rate);
+  if (a <= 0n || r === null) return null;
+  const v = toBase(a, r);
+  return v === null ? null : toString(v);
+}
+
+/** "131.250000" → "131.25", "134.523333" stays: a rate as people read it, two decimals at least. */
+export function shortRate(rate: string): string {
+  const r = rate.replace(/[,\s]/g, "");
+  if (!/^\d+(\.\d+)?$/.test(r)) return rate;
+  const [whole, frac = ""] = r.split(".");
+  return `${whole}.${frac.replace(/0+$/, "").padEnd(2, "0")}`;
+}
+
+/**
+ * The payment as a sum, under its rate: "USD 1,000.00 × 132.50 = ETB 132,500.00" when the rate gives the amount in the
+ * company's currency, or "ETB 132,123.46 for USD 1,000.00: 132.12346 for 1 USD" when it was typed from the bank slip
+ * and the rate is worked out from it. Null while either is missing.
+ */
+export function rateSum(p: { amount: string; currency: string; rate: string; base: string; moved?: string | null; fromMoved?: boolean }): string | null {
+  const a = safe(p.amount);
+  const r = cleanRate(p.rate);
+  if (a <= 0n || r === null) return null;
+  if (p.fromMoved && p.moved) {
+    const m = safe(p.moved);
+    return m > 0n ? `${formatMoney(toString(m), p.base)} for ${formatMoney(toString(a), p.currency)}: ${shortRate(r)} for 1 ${p.currency}` : null;
+  }
+  const inBase = p.moved ? safe(p.moved) : toBase(a, r);
+  return inBase === null ? null : `${formatMoney(toString(a), p.currency)} × ${shortRate(r)} = ${formatMoney(toString(inBase), p.base)}`;
+}
+
+/** A payment as its entry will be posted, to work out the exchange difference before it is saved. */
+export interface PaymentExchange {
+  /** "in": received from a customer; "out": paid to a supplier. */
+  direction: "in" | "out";
+  amount: string;
+  fee: string;
+  withholding: string;
+  /** The payment's rate: the company's currency for 1 of the payment's. */
+  rate: string;
+  /** Through an account in the company's currency: what it moved there (before the bank's fee); null otherwise. */
+  moved: string | null;
+  /** What each invoice or bill settles, with the rate it was entered at. */
+  settled: readonly { amount: string; rate: string }[];
+}
+
+/**
+ * The exchange gain (above zero) or loss (below) the payment's own entry will book, in hundredths of the company's
+ * currency: each invoice or bill is cleared at the rate it was entered at, the money at the payment's. Worked out line
+ * by line and rounded as the API posts it (PaymentPostingBuilder::received, BillPaymentPostingBuilder::paid). Null while
+ * something it needs is missing, or more is allocated than the payment settles.
+ */
+export function exchangeOnPayment(p: PaymentExchange): bigint | null {
+  const rate = cleanRate(p.rate);
+  const amount = safe(p.amount);
+  if (rate === null || amount <= 0n) return null;
+  if (p.moved !== null && safe(p.moved) <= 0n) return null;
+  const at = (v: bigint, r: string) => (v === 0n ? 0n : toBase(v, r) ?? 0n);
+  let allocated = 0n;
+  let cleared = 0n;
+  for (const s of p.settled) {
+    const a = safe(s.amount);
+    if (a === 0n) continue;
+    const r = cleanRate(s.rate);
+    if (r === null) return null;
+    allocated += a;
+    cleared += at(a, r);
+  }
+  const fee = safe(p.fee);
+  const withholding = safe(p.withholding);
+  const unallocated = amount + withholding - allocated;
+  if (unallocated < 0n) return null;
+  const moved = p.moved === null ? null : safe(p.moved);
+  const feeBase = at(fee, rate);
+  if (p.direction === "in") {
+    const received = amount - fee;
+    const bank = received === 0n ? 0n : moved !== null ? moved - feeBase : at(received, rate);
+    return bank + feeBase + at(withholding, rate) - (cleared + at(unallocated, rate));
+  }
+  const bank = moved !== null ? moved + feeBase : at(amount + fee, rate);
+  return cleared + at(unallocated, rate) + feeBase - (bank + at(withholding, rate));
+}
+
+/**
+ * The line under the rate when the payment books an exchange difference: "Exchange gain ETB 1,250.00: INV-0012 was
+ * entered at 131.25." Null when there is none, or nothing is settled yet.
+ */
+export function exchangeNote(difference: bigint | null, base: string, settled: readonly { number: string | null; amount: string; rate: string }[], noun: "invoice" | "bill"): string | null {
+  if (difference === null || difference === 0n) return null;
+  const used = settled.filter((s) => safe(s.amount) !== 0n);
+  if (used.length === 0) return null;
+  const rates = [...new Set(used.map((s) => shortRate(s.rate)))];
+  const why = used.length === 1 ? `${used[0].number ?? `the ${noun}`} was entered at ${rates[0]}`
+    : rates.length === 1 ? `the ${noun}s were entered at ${rates[0]}`
+      : `each ${noun} is settled at the rate it was entered at (${rates.join(", ")})`;
+  const size = difference < 0n ? -difference : difference;
+  return `Exchange ${difference > 0n ? "gain" : "loss"} ${formatMoney(toString(size), base)}: ${why}.`;
 }
 
 function safe(value: string): bigint {

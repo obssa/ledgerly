@@ -8,7 +8,8 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { ReceiveOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { bankRate, openAmounts, openingCurrency, otherCurrencies, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed } from "@/lib/payments";
+import { exchangeNote, exchangeOnPayment, openAmounts, openingCurrency, otherCurrencies, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed } from "@/lib/payments";
+import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
 import { itemLabel } from "@/lib/applications";
 import { editPayment, receivePayment } from "../actions";
@@ -51,7 +52,6 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
   // the person has changed something.
   const [changed, setChanged] = useState(false);
   const [paidOn, setPaidOn] = useState(kept("payment_date") ?? today);
-  const [typedRate, setTypedRate] = useState(kept("fx_rate") ?? "");
   // The customer's currency, or that of their open invoices (a customer with no currency of their own may still owe in dollars).
   const owedByJournal = editing ? [] : (options.openItems?.owed ?? []).filter((o) => o.kind === "journal");
   const choices = editing ? [kept("currency") ?? options.baseCurrency] : paymentCurrencies(options.customer.currency, [...options.invoices, ...owedByJournal], options.baseCurrency, options.currencies);
@@ -74,8 +74,11 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
   // An edit never falls back to the first account: the payment's own is in the list (the page puts it there), or one is chosen.
   const account = accounts.find((a) => a.id === accountId) ?? (editing ? undefined : accounts[0]);
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
-  const [moved, setMoved] = useState(groupAmount(kept("account_amount")));
-  const rate = cross ? bankRate(moved, amount) : null;
+  // In another currency: the rate for the date, filled in; through a birr account, the birr amount at it (or the rate
+  // worked out from the birr amount typed from the bank slip). components/PaymentRate.tsx.
+  const rate = usePaymentRate({ base: options.baseCurrency, currency, date: paidOn, amount, cross,
+    keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing) });
+  const [fee, setFee] = useState(groupAmount(kept("fee")));
   const [withholding, setWithholding] = useState(groupAmount(kept("withholding")));
   // What is typed against each row is kept by its id (lib/allocations.ts): when a credit is applied above and the list
   // is drawn again with what is left, every amount stays with its own row and nothing typed in the form is lost.
@@ -93,8 +96,15 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
   const setAlloc = (list: string[]) => setAllocBy(typedById(invoices.map((i) => i.id), list));
   const setItemAlloc = (list: string[]) => setItemBy(typedById(journals.map((j) => j.id), list));
   // Another currency, from the select or the note: its own accounts and open items, nothing typed against the last one's.
-  const switchTo = (c: string) => { setCurrency(c); setAccountId(""); setMoved(""); setAllocBy({}); setItemBy({}); };
+  const switchTo = (c: string) => { setCurrency(c); setAccountId(""); rate.reset(); setAllocBy({}); setItemBy({}); };
   const totals = paymentTotals(amount, withholding, [...alloc, ...itemAlloc]);
+  // The exchange gain or loss the payment will book: each invoice cleared at the rate it was entered at.
+  const settledAt = [
+    ...invoices.map((inv, i) => ({ number: inv.number, amount: alloc[i] ?? "", rate: inv.fx_rate ?? "" })),
+    ...journals.map((j, i) => ({ number: itemLabel(j), amount: itemAlloc[i] ?? "", rate: j.fx_rate })),
+  ];
+  const fxNote = rate.foreign ? exchangeNote(exchangeOnPayment({ direction: "in", amount, fee, withholding, rate: rate.rate,
+    moved: rate.cross ? rate.moved : null, settled: settledAt }), options.baseCurrency, settledAt, "invoice") : null;
   const [keepAsCredit, setKeepAsCredit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Submitted by hand: the fields keep what was typed when a save is refused, and an empty Settle column is caught first.
@@ -127,11 +137,7 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4" onChangeCapture={(e) => {
-      if (!changed) setChanged(true);
-      const t = e.target as unknown as HTMLInputElement;
-      if (t.name === "fx_rate") setTypedRate(t.value);
-    }}>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4" onChangeCapture={() => { if (!changed) setChanged(true); }}>
       {/* A posted payment that is reconciled, matched or in closed books: asked on Save if the server still asks. */}
       <ConfirmOnSave confirm={confirm} />
       {(problem ?? state?.error) && <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{problem ?? state?.error}</p>}
@@ -161,7 +167,7 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
           <Field name="amount" label={`Amount received (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount")} />
           <Field name="withholding" label="Tax withheld by the customer" value={withholding} onChange={setWithholding} hint="On their withholding certificate" invalid={bad("withholding")} />
           {withholding.trim() !== "" && <Field name="withholding_certificate" label="Their certificate number" hint="Keep the certificate: it backs the credit against profit tax" invalid={bad("withholding_certificate")} defaultValue={kept("withholding_certificate")} />}
-          <Field name="fee" label="Bank fee kept" invalid={bad("fee")} defaultValue={groupAmount(kept("fee"))} />
+          <Field name="fee" label="Bank fee kept" invalid={bad("fee")} value={fee} onChange={setFee} />
           <div>
             <label className="field-label" htmlFor="payment_date">Date</label>
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />
@@ -184,9 +190,10 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
           </div>
           <Field name="cheque_number" label="Cheque number (cheques only)" invalid={bad("cheque_number")} defaultValue={kept("cheque_number")} />
           <Field name="reference" label="Reference (transfer number)" defaultValue={kept("reference")} />
-          {cross && <Field name="account_amount" label={`Amount received in ${options.baseCurrency}`} value={moved} onChange={setMoved} invalid={bad("account_amount")}
-            hint={rate ? `The bank's rate: ${rate} ${options.baseCurrency} for 1 ${currency}; each invoice is settled at its own rate, the difference an exchange gain or loss` : `What ${account?.name ?? "the account"} received for the ${currency} payment`} />}
-          {currency !== options.baseCurrency && !cross && <Field name="fx_rate" label={`Rate (${options.baseCurrency} for 1 ${currency})`} hint="Empty: the company's rate for the date" invalid={bad("fx_rate")} defaultValue={kept("fx_rate")} />}
+          <PaymentRateFields r={rate} base={options.baseCurrency} currency={currency} amount={amount} verb="received" accountName={account?.name}
+            invalidRate={bad("fx_rate")} invalidMoved={bad("account_amount")}>
+            {fxNote && <p className="mt-1 text-muted" data-exchange-note="">{fxNote}</p>}
+          </PaymentRateFields>
         </div>
       </Card>
 
@@ -254,7 +261,7 @@ export function PaymentForm({ options, draft, editing, askedCurrency }: { option
 
       <ThingsToCheck form="payment_received" values={changed && /^\d{4}-\d{2}-\d{2}$/.test(paidOn) ? {
         contact_id: options.customer.id, date: paidOn, total: amount.trim() ? plainAmount(amount) : null, currency,
-        fx_rate: currency === options.baseCurrency ? null : cross ? rate : typedRate.trim() ? plainAmount(typedRate) : null,
+        fx_rate: currency === options.baseCurrency || !rate.rate.trim() ? null : plainAmount(rate.rate),
       } : null} />
       {!options.demo && (
         <EntryBar>

@@ -7,12 +7,14 @@ import { Card } from "@/components/ui";
 import type { WithholdingAdvice } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { paymentTotals, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 import { cancelScheduledPayment, confirmScheduledPayment } from "../actions";
 
 /**
  * The money went out: confirm it, and the payment made is recorded for the planned bills. The day (today unless it went
  * out earlier), any tax withheld with its receipt number, a bank fee and a cheque number are entered now. What leaves
- * the account is the planned amount less the tax withheld.
+ * the account is the planned amount less the tax withheld. In another currency the rate for the day is filled in and,
+ * through a birr account, the birr amount at it (components/PaymentRate.tsx).
  */
 export function ConfirmForm({ id, planned, currency, baseCurrency, method, today, bills, advice, throughBase = false }: {
   id: string; planned: string; currency: string; baseCurrency: string; method: string; today: string; throughBase?: boolean;
@@ -24,6 +26,8 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
   const suggestion = advice?.applies ? suggestedWithholding(advice, basis) : "";
   const [withholding, setWithholding] = useState(suggestion);
   const leaves = paymentTotals(planned, "0", [withholding || "0"]).credit;
+  const [paidOn, setPaidOn] = useState(today);
+  const rate = usePaymentRate({ base: baseCurrency, currency, date: paidOn, amount: leaves, cross: throughBase });
   const bad = (name: string) => Boolean(state?.fields?.[name]);
   // Submitted by hand, so what was typed stays when the save is refused.
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -42,7 +46,7 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
         <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4">
           <div>
             <label className="field-label" htmlFor="payment_date">Payment date</label>
-            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" max={today} defaultValue={today} />
+            <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" max={today} defaultValue={today} onValue={setPaidOn} />
           </div>
           <div>
             <label className="field-label" htmlFor="withholding">Tax withheld</label>
@@ -71,19 +75,7 @@ export function ConfirmForm({ id, planned, currency, baseCurrency, method, today
             <label className="field-label" htmlFor="reference">Reference (transfer number)</label>
             <input className="field" id="reference" name="reference" maxLength={100} placeholder="Empty: the plan's reference" />
           </div>
-          {throughBase && (
-            <div>
-              <label className="field-label" htmlFor="account_amount">Amount paid in {baseCurrency}</label>
-              <input className={`field num ${bad("account_amount") ? "!border-bad" : ""}`} id="account_amount" name="account_amount" inputMode="decimal" />
-              <p className="mt-1.5 text-[13px] text-muted">What the {baseCurrency} account paid for the {currency} payment: each bill at its own rate, the difference an exchange gain or loss.</p>
-            </div>
-          )}
-          {currency !== baseCurrency && !throughBase && (
-            <div>
-              <label className="field-label" htmlFor="fx_rate">Rate ({baseCurrency} for 1 {currency})</label>
-              <input className={`field num ${bad("fx_rate") ? "!border-bad" : ""}`} id="fx_rate" name="fx_rate" inputMode="decimal" data-format="off" placeholder="The company's rate" />
-            </div>
-          )}
+          <PaymentRateFields r={rate} base={baseCurrency} currency={currency} amount={leaves} verb="paid" invalidRate={bad("fx_rate")} invalidMoved={bad("account_amount")} />
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <button type="submit" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Recording…" : "Confirm payment"}</button>
