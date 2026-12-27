@@ -5,6 +5,7 @@ import type { PickedRange } from "./periodParams";
  * by default so nothing disappears, and pages of 50 that keep the period as they go (the API's cursor).
  */
 import type { ListQuery } from "./api";
+import { CURRENCIES } from "./decimal";
 export type { ListQuery };
 
 /** A page of a list: its rows, and where the pages before and after it start. */
@@ -39,13 +40,14 @@ export interface ContactFilter {
 
 /**
  * What a list's address asks of it (?customer= or ?supplier=, ?currency=, and ?open=1 where the list has `open`), each
- * checked: an id that is not one, or a currency that is not three capitals, is not sent (the API checks again, and finds
- * only the company's own).
+ * checked: an id that is not one, or a currency the app does not know as written (the API's list), is not sent, so the
+ * list shows as if it had not been asked rather than an error (the API checks again, and finds only the company's own).
  */
 export function contactFilter(q: Query, key: "customer" | "supplier", { open: opens = true }: { open?: boolean } = {}): ContactFilter {
   const asked = q[key];
   const contact = typeof asked === "string" && UUID.test(asked) ? asked : undefined;
-  const currency = typeof q.currency === "string" && /^[A-Z]{3}$/.test(q.currency) ? q.currency : undefined;
+  const code = typeof q.currency === "string" ? q.currency : "";
+  const currency = (CURRENCIES as readonly string[]).includes(code) ? code : undefined;
   const open = opens && q.open === "1" ? "1" : undefined;
   return {
     api: { ...(contact ? { contact_id: contact } : {}), ...(currency ? { currency } : {}), ...(open ? { open } : {}) },

@@ -199,7 +199,7 @@ final class CustomerController extends Controller
         $membership = app(CurrentCompany::class)->membership();
 
         return ['create' => (bool) $membership?->can('contacts.create'), 'edit' => (bool) $membership?->can('contacts.edit'),
-            'receive' => (bool) $membership?->can('payments.receive')];
+            'receive' => (bool) $membership?->can('payments.receive'), 'invoice' => (bool) $membership?->can('invoices.create')];
     }
 
     /** The customer as it will be saved: an exemption always names its reason (also a database rule, 015). */

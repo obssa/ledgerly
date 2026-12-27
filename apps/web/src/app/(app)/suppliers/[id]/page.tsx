@@ -43,8 +43,8 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
             {supplier.withholding_exempt && <p className="mt-1 text-sm text-muted">Exempt from withholding · {supplier.withholding_exempt_reason}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               <Link href={`/suppliers/${encodeURIComponent(supplier.id)}/statement`} className="btn">Statement</Link>
-              {supplier.can?.bill && supplier.is_active && !supplier.demo && <Link href="/bills/new" className="btn">New bill</Link>}
-              {Number(balance.owes) > 0 && !supplier.demo && <Link href={`/payments-made/new?supplier=${encodeURIComponent(supplier.id)}`} className="btn">Pay</Link>}
+              {supplier.can?.bill && supplier.is_active && !supplier.demo && <Link href={`/bills/new?supplier=${encodeURIComponent(supplier.id)}`} className="btn">New bill</Link>}
+              {Number(balance.owes) > 0 && canPay && <Link href={`/payments-made/new?supplier=${encodeURIComponent(supplier.id)}`} className="btn">Pay</Link>}
             </div>
             <OpenByCurrency rows={supplier.open_by_currency} base={base} side="payable" id={supplier.id} canPay={canPay} />
             <h2 className="mb-2 mt-5 text-[15px] font-bold">Recent bills</h2>

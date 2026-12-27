@@ -392,8 +392,8 @@ export interface Customer {
   /** What is open in each currency, the company's own first, each in it (customers and suppliers, one at a time). */
   open_by_currency?: OpenInCurrency[];
   recent_invoices?: { id: string; number: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
-  /** receive: may record a payment from them (payments.receive). */
-  can?: { create: boolean; edit: boolean; receive?: boolean };
+  /** receive: may record a payment from them (payments.receive); invoice: may write them an invoice (invoices.create). */
+  can?: { create: boolean; edit: boolean; receive?: boolean; invoice?: boolean };
 }
 
 /** A count of open documents and what they come to, a decimal string in the row's currency. */

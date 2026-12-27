@@ -87,9 +87,10 @@ Click a supplier's name in the list. Their page shows:
   currency** lists every currency on its own row (see below).
 - **Statement**: what you owed before a period, every bill and payment in it, and what you owe at the end. See
   [Supplier statements](guide:purchases/supplier-statements).
-- **New bill**: starts a bill (shown while the supplier is active).
-- **Pay**: opens **Pay bills** with this supplier already chosen (shown while a bill of theirs is open, even when
-  credits cover it).
+- **New bill**: starts a bill with this supplier already chosen (shown to a role that may enter bills, while the
+  supplier is active).
+- **Pay**: opens **Pay bills** with this supplier already chosen (shown to a role that may pay suppliers, while a bill
+  of theirs is open, even when credits cover it).
 - **Recent bills**: their latest posted bills, each with what is still due.
 - **Open purchase orders**: the orders you have issued to them, until they are **Billed** or cancelled (see below).
 - **Supplier details**: the same form as above. Change anything and click **Save supplier**.
