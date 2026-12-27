@@ -8,6 +8,7 @@ use App\Domain\Tenancy\Support\CountryPack;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Support\Countries;
 use App\Support\Website;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /** What customers and suppliers share: an address shape, a website, and a tax ID checked against their own country. */
@@ -30,6 +31,42 @@ trait ContactRules
                 }
             }],
         ];
+    }
+
+    /**
+     * A phone value that is only some country's calling code ("+251", "+1 268", "+"): no number has at most four digits
+     * after its "+". The web form sends none for it; any other caller's is read the same way (27 Dec 2026).
+     */
+    public static function isOnlyCallingCode(mixed $value): bool
+    {
+        if (! is_string($value)) {
+            return false;
+        }
+        $v = trim($value);
+
+        return preg_match('/^\+[0-9 ]*$/', $v) === 1 && strlen((string) preg_replace('/\D/', '', $v)) <= 4;
+    }
+
+    /**
+     * Before the rules run: each named phone field ("phone", "payout.mobile_money_number") that holds only a calling
+     * code is taken as none, so it is cleared rather than refused as too short.
+     *
+     * @param list<string> $fields
+     */
+    protected static function withoutBareCallingCodes(Request $request, array $fields): void
+    {
+        foreach ($fields as $field) {
+            [$top, $part] = array_pad(explode('.', $field, 2), 2, null);
+            $value = $request->input($top);
+            if ($part === null) {
+                if (self::isOnlyCallingCode($value)) {
+                    $request->merge([$top => null]);
+                }
+            } elseif (is_array($value) && self::isOnlyCallingCode($value[$part] ?? null)) {
+                $value[$part] = null;
+                $request->merge([$top => $value]);
+            }
+        }
     }
 
     /**

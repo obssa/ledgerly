@@ -334,6 +334,22 @@ export async function getTaxCentre(q: { kind?: string; from?: string; to?: strin
   }
 }
 
+/**
+ * The names of the company's tax codes, for a saved document's totals ("VAT 15% on 1,000.00", components/DocumentTotals).
+ * Never in the way: without them the totals show one Tax row.
+ */
+export async function getTaxRateNames(): Promise<{ id: string; name: string }[] | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return (await shared.taxRates({ token, companyId })).data.map((r) => ({ id: r.id, name: r.name }));
+  } catch {
+    return null;
+  }
+}
+
 /** Tax › Tax rates: the company's rates, newest version first, and whether this person may add one (tax.manage). */
 export async function getTaxRates(): Promise<{ rates: TaxRate[]; can: { manage: boolean; reverse_charge: boolean } } | null> {
   await connection();

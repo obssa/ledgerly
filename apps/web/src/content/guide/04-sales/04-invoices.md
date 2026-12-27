@@ -94,6 +94,30 @@ When turned on in Customize, the **Totals** card also offers:
 - **Deposit**: money the customer paid with the order. Choose where it went in **Deposit received into**. When the
   invoice is approved, the deposit is recorded as a payment and applied to it, and the **Balance due** is the rest.
 
+### A line below zero
+
+A line can be below zero: a discount on one product, bottles or crates returned, a deposit already taken. Type a minus
+before the **Qty** or the **Unit price**, for example **−1** × 200.00 or **1** × **−200.00**. The form counts it as you
+type, before anything is saved:
+
+- The line's **Amount** shows −200.00, and under it what the line does, for example **Takes 200.00 off the subtotal and
+  30.00 off VAT 15%**. With amounts that include tax: **Takes 230.00 off the total: 200.00 before tax and 30.00 of VAT
+  15%**.
+- The **Totals** card (the subtotal, the tax of each rate and the total) and the **Posting preview** include it at once,
+  in the same rows the saved invoice shows.
+- A **Discount** on the whole invoice is worked out on the lines above zero only. A line below zero keeps its full
+  amount and its tax, and the card says so under the discount.
+
+Two things are refused, with the reason under the line or in the **Totals** card. **Save** stays off until it is
+changed:
+
+| Refused | What to do instead |
+| --- | --- |
+| A total below zero: **The total is −200.00. Record a credit note instead.** | Issue a [credit note](guide:sales/credit-notes-and-refunds) on the invoice it corrects. It takes the amount off what the customer owes. |
+| A stock product at a quantity below zero: **Goods coming back go on a credit note, so stock and cost stay right.** | Issue a credit note and tick **The goods came back into stock**: the goods come back in at their cost. A stock product at a price below zero (a price corrected) is allowed. |
+
+The same holds on quotes, sales orders and cash sales. A cash sale's total is above zero, as it is money received.
+
 ### VAT and your registration
 
 If your company is not registered for VAT, the **Tax** list offers no VAT rate and the form says so, and an invoice
@@ -295,6 +319,7 @@ posted invoice, the form shows the files already kept, and each file you add is 
 | Approve an invoice | Accounts receivable (total) | Sales or the line's income account (before tax); VAT payable (tax) |
 | Stock product on the invoice | Cost of goods sold | Inventory (at cost) |
 | Discount on the invoice | Discounts given (the discount) | Sales is credited before the discount; Accounts receivable takes the total after it |
+| A line below zero | The line's income account (its amount) and VAT payable (its tax) | Accounts receivable takes the total after it |
 | Void | The approval entry is reversed on the invoice date | |
 | Edit a posted invoice | The entry keeps its number and shows the new figures; no reversal is shown | |
 | Write off a bad debt | Bad debts | Accounts receivable |
