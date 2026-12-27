@@ -22,6 +22,10 @@ describe("the set-up form kept as a draft", () => {
     expect(draftFrom(form({ track_classes: "on", track_locations: "" }))).toEqual({ track_classes: "1" });
   });
 
+  it("does not keep a phone that is only a calling code", () => {
+    expect(draftFrom(form({ phone: "+251 ", legal_name: "Abebe Trading" }))).toEqual({ legal_name: "Abebe Trading" });
+  });
+
   it("keeps the chart of accounts chosen: the standard one or the company's own", () => {
     expect(draftFrom(form({ chart: "own", industry: "services" }))).toEqual({ chart: "own", industry: "services" });
   });

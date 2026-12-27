@@ -2409,7 +2409,11 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "which boxes must i fill in for a new customer",
    "are customer notes printed on invoices",
    "customer phone number for whatsapp",
-   "choose payment terms on a customer"
+   "choose payment terms on a customer",
+   "the phone shows plus 251 by itself on a new customer",
+   "customer saved with a phone number i never typed",
+   "how do i type a customer phone number",
+   "do i have to enter the country code for a phone"
   ],
   "a-customer-s-page": [
    "see all invoices of one client",
@@ -3497,7 +3501,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what is default account for their bills",
    "supplier that bills me in usd",
    "can i add a supplier with just a name",
-   "are supplier notes printed on anything"
+   "are supplier notes printed on anything",
+   "supplier phone shows a code i did not type",
+   "wallet number filled with +251 by itself",
+   "how do i enter a supplier phone number"
   ],
   "a-supplier-s-page": [
    "see all bills of one vendor",

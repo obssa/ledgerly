@@ -7,6 +7,7 @@ import { clearHandoff, fieldsFor, take, type Fill } from "@/lib/assist/handoff";
 import type { FormId } from "@/lib/assist/intents";
 import { PREPARED_FIELD } from "@/lib/assist/prepared";
 import { shownAll } from "@/lib/shownPage";
+import { phoneOrEmpty } from "@/lib/validate";
 
 /**
  * Unfinished forms, kept in this browser until they are saved (lib/formDraft.ts says what is kept and for how long).
@@ -86,7 +87,7 @@ export function collect(form: HTMLFormElement, only?: readonly string[]): DraftE
     if (!keepable(el.name, type, el.getAttribute("autocomplete") ?? "")) continue;
     if (el instanceof HTMLInputElement && (type === "checkbox" || type === "radio")) out.push([el.name, el.value, el.checked]);
     else if (el instanceof HTMLSelectElement && el.multiple) continue;
-    else out.push([el.name, el.value]);
+    else out.push([el.name, type === "tel" ? phoneOrEmpty(el.value) : el.value]); // only a calling code is no number
   }
   return out;
 }
@@ -111,10 +112,12 @@ export function apply(form: HTMLFormElement, fields: DraftEntry[]) {
       if (el.checked !== Boolean(want[2])) el.click();
       continue;
     }
-    if (el.value === want[1]) continue;
-    if (el instanceof HTMLSelectElement && !Array.from(el.options).some((o) => o.value === want[1])) continue; // a choice gone since
+    // A phone kept as only its calling code (a draft from before 27 Dec 2026) comes back as no number.
+    const value = el instanceof HTMLInputElement && el.type === "tel" ? phoneOrEmpty(want[1]) : want[1];
+    if (el.value === value) continue;
+    if (el instanceof HTMLSelectElement && !Array.from(el.options).some((o) => o.value === value)) continue; // a choice gone since
     const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, want[1]);
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
   }

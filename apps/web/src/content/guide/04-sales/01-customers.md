@@ -63,7 +63,7 @@ the credit limit, the statements and the AR ageing all agree, because they all r
 | --- | --- |
 | **Name** | The name to print on invoices, for example "Sheger Grand Hotel". Required. |
 | **Email** | Where invoices, statements and reminders are sent. Without it, you can still print or share by WhatsApp. |
-| **Phone** | The customer's number. The country code follows the country you choose below. WhatsApp messages go to this number. |
+| **Phone** | The customer's number. Type it as you dial it: 0911 234 567 becomes +251 911 234 567 when you leave the field, with the code of the country you choose below. The grey +251 is only an example: a customer without a phone keeps the field empty. WhatsApp messages go to this number. |
 | **Website** | Optional, for example `example.com`. |
 | **Terms** | The payment terms that set the due date on their invoices, for example Net 30. |
 | **Credit limit** | The most they should owe you. Empty means no limit. Going over it warns; it does not block. |

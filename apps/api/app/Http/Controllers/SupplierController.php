@@ -134,6 +134,7 @@ final class SupplierController extends Controller
     private function validated(Request $request, CurrentCompany $current, bool $creating, ?Contact $supplier = null): array
     {
         $req = $creating ? 'required' : 'sometimes';
+        self::withoutBareCallingCodes($request, ['phone', 'payout.mobile_money_number']);
         $data = $request->validate([
             'name' => [$req, 'string', 'max:200'],
             'tax_id' => ['sometimes', 'nullable', 'string', 'max:30'],

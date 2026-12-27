@@ -3,6 +3,8 @@
  * addresses are sent as objects without empty parts; amounts keep their decimal string, thousands separators removed.
  */
 
+import { phoneOrEmpty } from "./validate";
+
 const OPTIONAL = ["tax_id", "email", "phone", "website", "currency", "notes", "tax_exempt_reason", "price_list_id"] as const;
 const ADDRESS = ["line1", "line2", "city", "region", "postal_code", "country"] as const;
 
@@ -20,7 +22,11 @@ export function customerBody(form: FormData): Record<string, unknown> {
   const body: Record<string, unknown> = {};
 
   if (form.has("name")) body.name = value("name");
-  for (const name of OPTIONAL) if (form.has(name)) body[name] = value(name) === "" ? null : value(name);
+  for (const name of OPTIONAL) {
+    // A phone holding only a calling code ("+251") is no number.
+    const v = name === "phone" ? phoneOrEmpty(value(name)) : value(name);
+    if (form.has(name)) body[name] = v === "" ? null : v;
+  }
   if (form.has("payment_terms_days")) body.payment_terms_days = Number(value("payment_terms_days") || 0);
   // 109: their usual term; "None" keeps the days they had.
   if (form.has("payment_terms_id")) body.payment_terms_id = value("payment_terms_id") === "" ? null : value("payment_terms_id");

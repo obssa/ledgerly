@@ -131,6 +131,7 @@ final class CustomerController extends Controller
     private function validated(Request $request, CurrentCompany $current, bool $creating): array
     {
         $req = $creating ? 'required' : 'sometimes';
+        self::withoutBareCallingCodes($request, ['phone']);
         $data = $request->validate([
             'name' => [$req, 'string', 'max:200'],
             'tax_id' => ['sometimes', 'nullable', 'string', 'max:30'],

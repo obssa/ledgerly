@@ -37,6 +37,11 @@ describe("customerBody", () => {
     expect(customerBody(form([["delivery_address.line1", ""], ["delivery_address.country", "ET"]]))).toEqual({ delivery_address: {} });
   });
 
+  it("sends a phone holding only a calling code as none", () => {
+    expect(customerBody(form([["phone", "+251 "]]))).toEqual({ phone: null });
+    expect(customerBody(form([["phone", " +44 20 7946 0958 "]]))).toEqual({ phone: "+44 20 7946 0958" });
+  });
+
   it("reads the exemption box only when it was shown, and an empty credit limit as none", () => {
     expect(customerBody(form([[EXEMPT_SHOWN, "1"], ["credit_limit", ""]]))).toEqual({ tax_exempt: false, credit_limit: null });
     expect(customerBody(form([[EXEMPT_SHOWN, "1"], ["tax_exempt", "on"], ["tax_exempt_reason", "Embassy"]]))).toEqual({ tax_exempt: true, tax_exempt_reason: "Embassy" });

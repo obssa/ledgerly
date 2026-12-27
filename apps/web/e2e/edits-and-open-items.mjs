@@ -19,6 +19,9 @@
 //   F. Closing a form. A form opened from a list, and one opened from a customer: Close at the top right of the header
 //      bar goes back to the page it was opened from, and the side menu is there at once, every time (27 Dec 2026: the
 //      router keeps the pages just left in the document, hidden, and the closed form kept the menu away).
+//   G. A phone nobody typed. A new customer added without a phone: the phone field is empty as the form opens, after a
+//      click in it, after another country is picked, after only a country's code is typed and left, and on the saved
+//      customer's page (27 Dec 2026: the field used to fill "+251 " in by itself, as if a number had been entered).
 //   H. A line below zero (27 Dec 2026). An invoice with a line of −200.00: the line says what it takes off, the totals
 //      follow as it is typed, a total below zero is refused on the form with Save off, and the saved invoice shows the
 //      same subtotal and total as the form did.
@@ -978,6 +981,37 @@ try {
       (u) => u.pathname === customer, "from a customer");
     return `a bill from the list four times, an invoice from ${customer}`;
   });
+
+  // ----- G. A phone nobody typed -----
+
+  await step("G1", "a new customer with no phone: the phone field stays empty as it opens, after a click, after another country, and once saved", async () => {
+    const phone = $('main input[name="phone"]').first();
+    const name = $('main input[name="name"]').first();
+    const empty = async (when) => {
+      const held = await phone.inputValue();
+      check(held === "", `${when}, the phone field holds "${held}" though nobody typed a number`);
+    };
+    await open("/customers/new");
+    await discardKept("New customer");
+    await empty("as the form opens");
+    await phone.click();
+    await empty("after a click in it");
+    await name.click(); // leaves the phone field
+    await empty("after leaving it");
+    await choose('main select[name="address.country"]', /Kenya/);
+    await page.waitForTimeout(300);
+    await empty("after Kenya is picked");
+    check(/\+254/.test((await phone.getAttribute("placeholder")) ?? ""), "the grey example does not show Kenya's code once Kenya is picked");
+    await phone.fill("+254 ");
+    await name.click();
+    await empty("after only Kenya's code is typed and the field is left");
+    await name.fill(`E2E G1 ${stamp}`);
+    await send($("[data-entry-bar]").getByRole("button", { name: "Add customer" }), at(`/customers/${UUID}`));
+    await empty("on the saved customer's page");
+    return `${pathOf()} saved with no phone`;
+  });
+
+  // ----- H. A line below zero -----
 
   await step("H1", "an invoice with a line below zero: the line says what it takes off, the totals follow as it is typed, the saved invoice shows the same", async () => {
     await open("/invoices/new");
