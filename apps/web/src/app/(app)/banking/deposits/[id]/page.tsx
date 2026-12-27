@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { Card, Pill } from "@/components/ui";
-import { getBankDeposit } from "@/lib/data";
+import { getBankDeposit, getPaymentMethods } from "@/lib/data";
 import { MONEY_KIND } from "@/lib/deposit";
 import { methodLabel } from "@/lib/docStatus";
 import { parse, toString } from "@/lib/decimal";
@@ -26,7 +26,7 @@ export const metadata = { title: "Bank deposit" };
  */
 export default async function BankDepositPage({ params }: PageProps<"/banking/deposits/[id]">) {
   const { id } = await params;
-  const d = await getBankDeposit(id);
+  const [d, methods] = await Promise.all([getBankDeposit(id), getPaymentMethods()]);
   if (!d) notFound();
   const account = (a: { code: string | null; name: string | null } | null) => (a ? `${a.code ?? ""} ${a.name ?? ""}`.trim() : "—");
   const linesTotal = toString(d.lines.reduce((t, l) => t + parse(l.amount), 0n));
@@ -124,7 +124,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
                     // Money from another of the company's bank, wallet or cash accounts: it moved from there into this one.
                     : l.account?.kind ? <>From {account(l.account)} <span className="text-[13px] text-muted">({MONEY_KIND[l.account.kind]})</span></> : account(l.account)}</td>
                   <td>{l.description ?? "—"}</td>
-                  <td>{l.method ? methodLabel(l.method) : "—"}</td>
+                  <td>{l.method ? methodLabel(l.method, l.payment_method_id, methods.data) : "—"}</td>
                   <td className="num">{l.reference ?? "—"}</td>
                   {dims && <td className="text-[13px]">{[l.class, l.location, l.project].filter(Boolean).join(" · ") || "—"}</td>}
                   {taxed && <td>{l.tax_code ? <>{l.tax_code} <span className="num text-[13px] text-muted">{formatAmount(l.tax_amount ?? "0")}</span></> : "—"}</td>}

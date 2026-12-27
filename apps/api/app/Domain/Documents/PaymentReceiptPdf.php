@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Documents;
 
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Tenancy\Models\Company;
 use App\Support\AmountInWords;
@@ -53,7 +54,7 @@ final class PaymentReceiptPdf
         // 1. What it is.
         $heading = '<h1>Payment receipt</h1>'
             . '<div>Date ' . $date($payment->payment_date) . '</div>'
-            . '<div>Payment method ' . $e(DocumentPdf::METHODS[$payment->method] ?? (string) $payment->method) . '</div>'
+            . '<div>Payment method ' . $e(PaymentMethods::name($payment->payment_method_id, $payment->method)) . '</div>'   // 173: by the company's name for it
             . ($payment->reference ? '<div>Reference ' . $e((string) $payment->reference) . '</div>' : '')
             . ($payment->cheque_number ? '<div>Cheque no. ' . $e((string) $payment->cheque_number) . '</div>' : '')
             . '<div>Currency ' . $e($currency) . '</div>';

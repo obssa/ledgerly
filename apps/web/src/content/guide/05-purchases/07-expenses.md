@@ -33,8 +33,9 @@ Go to **Purchases › Expenses**. Every expense is listed, newest first: **Date*
 2. In **Paid to**, choose the supplier.
 3. Type the **Receipt number** as printed on the receipt.
 4. In **Paid from**, choose the account the money left, for example 1000 Cash on hand.
-5. In **Payment method**, choose how it was paid: **Cash**, **Card**, **Bank transfer**, **Mobile money (telebirr, M-PESA …)**,
-   **Cheque** or **Other**.
+5. In **Payment method**, choose how it was paid: **Cash**, **Card**, **Bank transfer**, **Mobile money**, **Cheque**,
+   **Other**, or one of your company's own, such as **CBE Birr**. **+ Add new** adds another: see
+   [Payment methods of your own](guide:purchases/pay-suppliers#payment-methods-of-your-own).
 6. Set the **Payment date**. It cannot be in the future.
 7. Check the **Currency** and whether **Amounts are** **Exclusive of tax**, **Inclusive of tax** or **Out of scope of
    tax**.

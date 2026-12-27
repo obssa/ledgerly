@@ -22,8 +22,9 @@ money went into. If you are not ready to post it yet, save it as a draft and pos
 2. In **Customer**, choose the customer.
 3. In **Till slip or transaction number**, enter the card or wallet transaction number if you have one (optional).
 4. In **Received into**, choose the account the money went into, for example the cash box or the bank account.
-5. In **Payment method**, choose how they paid: **Cash**, **Card**, **Bank transfer**, **Mobile money (telebirr,
-   M-PESA …)**, **Cheque** or **Other**.
+5. In **Payment method**, choose how they paid: **Cash**, **Card**, **Bank transfer**, **Mobile money**, **Cheque**,
+   **Other**, or one of your company's own, such as **Telebirr**. **+ Add new** adds another: see
+   [Payment methods of your own](guide:sales/payments-received#payment-methods-of-your-own).
 6. Check the **Sales receipt no.** and the **Sale date**.
 7. Add the lines: **Product/service**, **Qty**, **Unit price** and **Tax** on each. Click **+ Add line** for more.
    For a customer exempt from VAT, new lines start on **VAT exempt**.

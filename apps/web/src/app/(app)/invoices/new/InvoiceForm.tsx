@@ -23,7 +23,7 @@ import { unitFor } from "@/lib/assist/match";
 import { useRouter } from "next/navigation";
 import { addressText } from "@/lib/address";
 import { Card } from "@/components/ui";
-import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddDimension, AddItem, DimensionSelect, moneyLine, withAccount, withBank, withDimension } from "@/components/QuickAdd";
+import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddDimension, AddItem, DimensionSelect, PaymentMethodSelect, moneyLine, withAccount, withBank, withDimension } from "@/components/QuickAdd";
 import { BILL_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
 import { mayUse, takesTax, withholdingLineProblem } from "@/lib/purchaseAccounts";
 import { documentBasis, isGoods, WITHHELD, withheldAmount, withheldProblem, withheldRows, type SpotKind } from "@/lib/documentWithholding";
@@ -109,15 +109,12 @@ const KIND = {
 type Draft = Pick<InvoiceDetail, "id" | "contact" | "issue_date" | "due_date" | "payment_terms_id" | "tax_mode" | "class_id" | "location_id" | "custom_fields" | "billing_address" | "shipping_address" | "email_to" | "email_cc" | "email_bcc" | "ship_via" | "ship_date" | "tracking_number" | "message_on_statement" | "discount_type" | "discount_value" | "deposit_amount" | "deposit_account_id" | "currency" | "fx_rate" | "prices_include_tax" | "salesperson_id"
   | "warehouse_id" | "number" | "notes" | "lines" | "lock_version"> & { status: string; reference?: string | null;
   /** A draft expense or cash sale (E1): the money account and how it was paid. */
-  paid_from_account_id?: string | null; payment_method?: string | null;
+  paid_from_account_id?: string | null; payment_method?: string | null; payment_method_id?: string | null;
   /** 172: the tax withheld on the spot (an expense's from the supplier, a cash sale's by the customer) and its certificate. */
   withholding?: string | null; withholding_certificate?: string | null;
   /** A requisition's own: what it is for, and when it is needed (132). */
   purpose?: string | null; needed_by?: string | null };
 
-const METHODS: Record<string, string> = {
-  cash: "Cash", card: "Card", bank_transfer: "Bank transfer", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", other: "Other",
-};
 
 /** Kept for callers and tests that pass tax rates on their own. */
 export interface TaxRateOption {
@@ -129,7 +126,7 @@ export interface TaxRateOption {
 
 /** The fields typed straight into the form (the rest is the form's state, kept with useStateDraft). */
 const KEPT_FIELDS = ["email_cc", "email_bcc", "ship_via", "ship_date", "ship_date__typed", "tracking_number", "reference", "number", "notes",
-  "message_on_statement", "paid_from_account_id", "payment_method", "salesperson_id", "warehouse_id", "deposit_account_id", "reason", "needed_by", "needed_by__typed",
+  "message_on_statement", "paid_from_account_id", "payment_method_choice", "salesperson_id", "warehouse_id", "deposit_account_id", "reason", "needed_by", "needed_by__typed",
   "withholding_certificate"] as const;
 
 interface Line {
@@ -1040,12 +1037,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                   </select>
                   <AccountBalanceHint accounts={paidFromList} selectId="paid_from_account_id" amount={toString(totals.total - withheldNow)} currency={currency} direction={kind === "expense" ? "out" : "in"} />
                 </div>
-                <div>
-                  <label className="field-label" htmlFor="payment_method">Payment method</label>
-                  <select className="field" id="payment_method" name="payment_method" defaultValue={draft?.payment_method ?? "cash"} required>
-                    {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                  </select>
-                </div>
+                {/* 173: one of the company's payment methods ("Telebirr business"), sent with the kind it works like. */}
+                <PaymentMethodSelect id="payment_method" kindName="payment_method" methods={options.paymentMethods?.data ?? []} canAdd={Boolean(options.paymentMethods?.can.add) && !options.demo}
+                  defaultId={draft?.payment_method_id} defaultKind={draft?.payment_method ?? "cash"} invalid={bad("payment_method") || bad("payment_method_id")} />
               </>
             )}
             {/* A bill shows the supplier's number only: ours (BILL-…) is given in the background, for the records. */}

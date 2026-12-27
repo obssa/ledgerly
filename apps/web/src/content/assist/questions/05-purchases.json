@@ -623,6 +623,15 @@
       "record payment is off on pay bills",
       "bill owes only less than what i typed"
     ],
+    "payment-methods-of-your-own": [
+      "add dashen cheque as a payment method",
+      "my own payment method for paying suppliers",
+      "a cheque method of our own asks for the cheque number",
+      "our own transfer method in the bank file",
+      "why is my cheque method missing in pay many bills",
+      "name the bank we pay suppliers through on each payment",
+      "add a payment method while paying bills"
+    ],
     "use-a-credit": [
       "apply an advance to a bill",
       "supplier credit available when paying",

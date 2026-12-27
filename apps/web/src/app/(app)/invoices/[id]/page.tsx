@@ -5,7 +5,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getLineDimensions, getMoneyAccounts, getOpenInvoices, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft, getTaxRateNames } from "@/lib/data";
+import { getAttachments, getCompanySettings, getCompanyToday, getDocumentBooks, getDocumentHistory, getInvoice, getLineDimensions, getMoneyAccounts, getOpenInvoices, getPaymentMethods, getLateInterest, getTransactionTags, getWriteOffs, getCustomerChoices, getRefundDraft, getTaxRateNames } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
@@ -61,7 +61,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
   const canApply = creditNote && invoice.can.apply && owed && Number(invoice.amount_due) > 0 && live;
   const canRefund = creditNote && Boolean(invoice.can.refund) && owed && invoice.amount_due !== "0.00" && live;
   // Everything else the page needs, asked for at once once the invoice is known: one round, not seven (speed, 21 Dec 2026).
-  const [books, writeOffs, customers, interest, today, openInvoices, moneyAccounts, refundDraft] = await Promise.all([
+  const [books, writeOffs, customers, interest, today, openInvoices, moneyAccounts, refundDraft, paymentMethods] = await Promise.all([
     getDocumentBooks(invoice),   // multicurrency: the rate as "1 USD = … ETB", the total as booked, and the Transaction journal
     !creditNote && live && booked ? getWriteOffs(invoice.id) : null,
     batchable ? getCustomerChoices() : [],
@@ -71,6 +71,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
     canRefund ? getMoneyAccounts(invoice.currency) : [],
     // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
     canRefund ? getRefundDraft(draft, "customer", { credit_id: invoice.id }) : null,
+    canRefund ? getPaymentMethods() : undefined,
   ]);
   await connection();
   // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a credit note "Unapplied" or "Applied".
@@ -349,7 +350,7 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
       )}
       {canRefund && (
         <ActionDialog name="refund" title={refundDraft ? "Pay the credit back (draft)" : "Pay the credit back"} startOpen={Boolean(refundDraft)}>
-          <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} />
+          <RefundPanel key={refundDraft?.id ?? "new"} side="customer" contactId={invoice.contact.id} currency={invoice.currency} left={invoice.amount_due} creditId={invoice.id} accounts={moneyAccounts} draft={refundDraft} paymentMethods={paymentMethods} />
         </ActionDialog>
       )}
       <BarSpace />

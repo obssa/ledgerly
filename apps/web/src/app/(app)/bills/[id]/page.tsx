@@ -5,7 +5,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getLineDimensions, getMoneyAccounts, getOpenBills, getRefundDraft, getTaxRateNames, getTransactionTags } from "@/lib/data";
+import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getLineDimensions, getMoneyAccounts, getOpenBills, getPaymentMethods, getRefundDraft, getTaxRateNames, getTransactionTags } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
@@ -52,7 +52,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const canRefund = credit && Boolean(bill.can.refund) && owed && bill.amount_due !== "0.00" && live;
   const postedBill = !credit && live && booked;
   // Everything else the page needs, asked for at once once the bill is known: one round, not six (speed, 21 Dec 2026).
-  const [books, today, openBills, moneyAccounts, refundDraft, landed] = await Promise.all([
+  const [books, today, openBills, moneyAccounts, refundDraft, landed, paymentMethods] = await Promise.all([
     getDocumentBooks(bill),
     credit ? null : getCompanyToday(),
     canApply ? getOpenBills(bill.contact.id, bill.currency) : { open: [], elsewhere: [] },
@@ -60,6 +60,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
     // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
     canRefund ? getRefundDraft(draft, "supplier", { credit_id: bill.id }) : null,
     postedBill ? getLandedCosts(bill.id) : null,
+    canRefund ? getPaymentMethods() : undefined,
   ]);
   // In the usual words: "Overdue 12 days", "Due in 30 days", "Partially paid"; a supplier credit "Unapplied" or "Applied".
   const status = credit || today === null ? creditStatus(bill) : paymentStatus(bill, today);
@@ -289,7 +290,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
       )}
       {canRefund && (
         <ActionDialog name="refund" title={refundDraft ? "Record the supplier's refund (draft)" : "Record the supplier's refund"} startOpen={Boolean(refundDraft)}>
-          <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={bill.contact.id} currency={bill.currency} left={bill.amount_due} creditId={bill.id} accounts={moneyAccounts} draft={refundDraft} />
+          <RefundPanel key={refundDraft?.id ?? "new"} side="supplier" contactId={bill.contact.id} currency={bill.currency} left={bill.amount_due} creditId={bill.id} accounts={moneyAccounts} draft={refundDraft} paymentMethods={paymentMethods} />
         </ActionDialog>
       )}
       <BarSpace />

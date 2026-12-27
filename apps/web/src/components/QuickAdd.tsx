@@ -6,9 +6,10 @@ import { dialOf } from "@/lib/countries";
 import Link from "@/components/Link";
 import { useEffect, useId, useRef, useState, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { accountPlaces, bankAccountPlaces, quickAddAccount, quickAddBankAccount, quickAddContact, quickAddDimension, quickAddItem, type AccountPlaces, type Added, type BankAccountOption, type BankPlaces } from "@/app/(app)/quick-add-actions";
+import { accountPlaces, bankAccountPlaces, quickAddAccount, quickAddBankAccount, quickAddContact, quickAddDimension, quickAddItem, quickAddPaymentMethod, type AccountPlaces, type Added, type BankAccountOption, type BankPlaces } from "@/app/(app)/quick-add-actions";
 import type { DimensionKind, DimensionOption } from "@/lib/dimensions";
-import type { PaymentTerm } from "@/lib/api";
+import type { PaymentMethod, PaymentTerm } from "@/lib/api";
+import { KINDS, WORKS_LIKE, methodKey, offeredMethods, startingMethod, withMethod, type PaymentKind } from "@/lib/paymentMethods";
 import { NEW_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, type NewAccountChoice } from "@/lib/chart";
 import type { AccountOption, ContactOption, ItemOption } from "@/lib/options";
 import type { NamedAccount } from "@/lib/accountTree";
@@ -356,6 +357,99 @@ export function DimensionSelect({ id, name, kind, options, defaultValue = "", ca
             setValue(d.id);
             setAdding(false);
             onAdded?.(d);
+          }} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * 173: the "+ Add new" in a payment method list: a method of the company's own, named as it is known ("Telebirr
+ * business"), working like one of the kinds the form takes, for good. Renamed or switched off in Settings, Sales.
+ */
+export function AddPaymentMethod({ kinds = KINDS, worksLike, onAdded, onClose }: {
+  kinds?: readonly string[]; worksLike?: string; onAdded: (m: PaymentMethod) => void; onClose: () => void;
+}) {
+  const [state, setState] = useState<Added<PaymentMethod>>();
+  const [pending, start] = useTransition();
+  const id = useId();
+  const offered = KINDS.filter((k) => kinds.includes(k));
+  const bad = Boolean(state?.fields?.works_like);
+  return (
+    <QuickDialog title="New payment method" intro="Added to your company's payment methods and chosen here. What it works like stays for good."
+      submit="Save method" pending={pending} state={state} onClose={onClose}
+      more={<Link href="/settings/sales#payment-methods" target="_blank" className="text-[13px] font-semibold text-primary hover:underline">All payment methods ↗</Link>}
+      onSave={(form) => start(async () => {
+        const result = await quickAddPaymentMethod(form);
+        if (result.added) onAdded(result.added);
+        else setState(result);
+      })}>
+      <Text id={`${id}-name`} name="name" label="Method name" state={state} wide required maxLength={40} placeholder="Telebirr business, CBE Birr, Dashen cheque …" />
+      <div className="col-span-full">
+        <label className="field-label" htmlFor={`${id}-works`}>Works like</label>
+        <select className={`field ${bad ? "!border-bad" : ""}`} id={`${id}-works`} name="works_like" defaultValue={worksLike && offered.includes(worksLike as PaymentKind) ? worksLike : "mobile_money"}
+          aria-invalid={bad || undefined} aria-describedby={`${id}-works-hint`}>
+          {offered.map((k) => <option key={k} value={k}>{WORKS_LIKE[k]}</option>)}
+        </select>
+        <p id={`${id}-works-hint`} className="mt-1 text-[12px] text-muted">
+          {bad ? state?.fields?.works_like?.[0] : "It follows that kind's rules: a cheque needs its number, a bank transfer goes in the bank file, cash gets the cash limit's warning."}
+        </p>
+      </div>
+    </QuickDialog>
+  );
+}
+
+/**
+ * 173: how money was paid, as one of the company's payment methods, with the "+ Add new" for whoever may add one. The
+ * form sends the method's id (payment_method_id) and its kind (`kindName`: "method", or an expense's and a cash sale's
+ * "payment_method"), so every rule tied to a cheque or to cash reads the kind as it always has. Without the company's
+ * list (the demo, or a role that cannot read it) it offers the six kinds and sends the kind alone. `kinds` are those the
+ * form takes; a method the row already has stays offered, switched off since or not. Controlled with `value` (a
+ * method's key) and `onChange`, else it starts on `defaultId`, or the built-in of `defaultKind`. The list itself is sent
+ * as `payment_method_choice` (the method's key), which no action reads: it is there so a form kept in this browser
+ * until it is saved (components/FormDrafts.tsx) opens again on the method chosen.
+ */
+export function PaymentMethodSelect({ id, label = "Payment method", ariaLabel, kindName = "method", methods, kinds = KINDS, value, defaultId, defaultKind, onChange,
+  canAdd = false, invalid, className, describedBy }: {
+  id: string; label?: string | null; ariaLabel?: string; kindName?: string; methods: readonly PaymentMethod[]; kinds?: readonly string[];
+  value?: string; defaultId?: string | null; defaultKind?: string | null; onChange?: (m: PaymentMethod) => void;
+  canAdd?: boolean; invalid?: boolean; className?: string; describedBy?: string;
+}) {
+  const [added, setAdded] = useState<PaymentMethod[]>([]);
+  const all = added.reduce((list, m) => withMethod(list, m), [...methods]);
+  const offered = offeredMethods(all, kinds, defaultId);
+  const [own, setOwn] = useState(() => {
+    const start = startingMethod(offered, defaultId, defaultKind);
+    return start ? methodKey(start) : "";
+  });
+  const [adding, setAdding] = useState(false);
+  const key = value ?? own;
+  const chosen = offered.find((m) => methodKey(m) === key) ?? startingMethod(offered, defaultId, defaultKind);
+  const choose = (m: PaymentMethod) => {
+    setOwn(methodKey(m));
+    onChange?.(m);
+  };
+  return (
+    <div className={className}>
+      {label && <label className="field-label" htmlFor={id}>{label}</label>}
+      <select className={`field ${invalid ? "!border-bad" : ""}`} id={id} name="payment_method_choice" value={chosen ? methodKey(chosen) : ""} aria-label={label ? undefined : ariaLabel}
+        aria-invalid={invalid || undefined} aria-describedby={describedBy} required
+        onChange={(e) => {
+          if (e.target.value === ADD_NEW) return setAdding(true);
+          const m = offered.find((o) => methodKey(o) === e.target.value);
+          if (m) choose(m);
+        }}>
+        {canAdd && methods.length > 0 && <option value={ADD_NEW}>+ Add new</option>}
+        {offered.map((m) => <option key={methodKey(m)} value={methodKey(m)}>{m.name}{m.active ? "" : " (switched off)"}</option>)}
+      </select>
+      <input type="hidden" name="payment_method_id" value={chosen?.id ?? ""} />
+      <input type="hidden" name={kindName} value={chosen?.works_like ?? ""} />
+      {adding && (
+        <AddPaymentMethod kinds={kinds} worksLike={chosen?.works_like} onClose={() => setAdding(false)}
+          onAdded={(m) => {
+            setAdded((list) => withMethod(list, m));
+            choose(m);
+            setAdding(false);
           }} />
       )}
     </div>

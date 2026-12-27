@@ -3,7 +3,8 @@ import { LineTracking } from "@/components/LineTracking";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getDocumentBooks, getExpense, getLineDimensions, getRecordHistory, getTaxRateNames, getTransactionTags } from "@/lib/data";
+import { getAttachments, getDocumentBooks, getExpense, getLineDimensions, getPaymentMethods, getRecordHistory, getTaxRateNames, getTransactionTags } from "@/lib/data";
+import { methodLabel } from "@/lib/docStatus";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
@@ -31,8 +32,8 @@ export const metadata = { title: "Expense" };
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
   const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
-  const [expense, history, files, tags, dims, rateNames] = await Promise.all([
-    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(), getTaxRateNames(),
+  const [expense, history, files, tags, dims, rateNames, methods] = await Promise.all([
+    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(), getTaxRateNames(), getPaymentMethods(),
   ]);
   if (!expense) notFound();
   const books = await getDocumentBooks(expense);
@@ -102,7 +103,7 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
             <div><dt className="text-muted">Date</dt><dd className="num"><Dt v={expense.issue_date} /></dd></div>
             <div><dt className="text-muted">Receipt</dt><dd className="num">{expense.reference ?? "—"}</dd></div>
             <div><dt className="text-muted">Paid from</dt><dd>{expense.paid_from ? `${expense.paid_from.code} ${expense.paid_from.name}` : "—"}</dd></div>
-            <div><dt className="text-muted">Payment method</dt><dd>{expense.payment_method.replace("_", " ")}</dd></div>
+            <div><dt className="text-muted">Payment method</dt><dd>{methodLabel(expense.payment_method, expense.payment_method_id, methods.data)}</dd></div>
             {books.foreign && <div><dt className="text-muted">Exchange rate</dt><dd className="num">1 {expense.currency} = {expense.fx_rate} {books.baseCurrency}</dd></div>}
             {withheld > 0n && (
               <div><dt className="text-muted">Tax withheld</dt><dd className="num">{formatAmount(expense.withholding ?? "0")}{expense.withholding_certificate ? ` · receipt ${expense.withholding_certificate}` : ""}

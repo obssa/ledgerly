@@ -44,6 +44,7 @@ export async function payBatch(_: FormState | undefined, form: FormData): Promis
   try {
     await ledgerly.payBatch({
       account_id: text(form, "account_id") ?? "", payment_date: text(form, "payment_date") ?? "", method: text(form, "method") ?? "",
+      payment_method_id: text(form, "payment_method_id") ?? null,
       reference: text(form, "reference") || null, currency: text(form, "currency") ?? "", bills, withholding,
     }, ctx);
   } catch (error) {

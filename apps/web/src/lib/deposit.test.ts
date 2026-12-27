@@ -39,6 +39,22 @@ describe("bank deposit form", () => {
     expect(back[0]).toMatchObject({ account_id: "eq", description: "Owner put in", method: "cash", amount: "125,000.00", location_id: "hq", contact_id: "" });
     expect(depositLinesBody(back)[0].amount).toBe("125000.00");
   });
+
+  it("keeps a line's own payment method, and sends it with its kind (173)", () => {
+    const back = depositLinesFrom([
+      { kind: "other", contact_id: null, account: { id: "eq" }, description: "Owner put in", method: "mobile_money", payment_method_id: "pm-telebirr", reference: null, amount: "5000.00", location_id: null, class_id: null, project_id: null },
+      { kind: "other", contact_id: null, account: { id: "eq" }, description: null, method: "cash", reference: null, amount: "10.00", location_id: null, class_id: null, project_id: null },
+    ]);
+    expect(depositLinesBody(back)).toEqual([
+      { account_id: "eq", amount: "5000.00", description: "Owner put in", method: "mobile_money", payment_method_id: "pm-telebirr" },
+      { account_id: "eq", amount: "10.00", method: "cash" },
+    ]);
+    // A line kept in this browser before 173 has no method id: still sent, by its kind.
+    const old = line({ account_id: "eq", amount: "1", method: "cheque" });
+    delete old.payment_method_id;
+    expect(depositLinesBody([old])).toEqual([{ account_id: "eq", amount: "1", method: "cheque" }]);
+    expect(blankDepositLine(line({ payment_method_id: "pm-telebirr" }))).toBe(false);
+  });
 });
 
 describe("tax codes on other money (171)", () => {
