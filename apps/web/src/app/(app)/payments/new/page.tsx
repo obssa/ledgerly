@@ -1,3 +1,4 @@
+import { EntryPage } from "@/components/entry/EntryPage";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getReceiveOptions, getTransactionDraft } from "@/lib/data";
 import { field } from "@/lib/transactionDrafts";
@@ -8,10 +9,12 @@ export const metadata = { title: "Receive a payment" };
 
 /**
  * Step 1 picks the customer (a plain GET form, so it works without JavaScript); step 2 records the payment. With
- * ?draft=, a payment saved as a draft (E2) opens again for its customer, as it was saved.
+ * ?draft=, a payment saved as a draft (E2) opens again for its customer, as it was saved. With ?currency=, a new payment
+ * opens in that currency when the customer may be paid in it.
  */
 export default async function ReceivePaymentPage({ searchParams }: PageProps<"/payments/new">) {
-  const { customer, draft: draftId } = await searchParams;
+  const { customer, draft: draftId, currency } = await searchParams;
+  const asked = typeof currency === "string" ? currency : null;
   const found = typeof draftId === "string" ? await getTransactionDraft(draftId) : null;
   const saved = found?.kind === "receive_payment" ? found : null;
   const who = typeof customer === "string" ? customer : field(saved?.payload, "contact_id") ?? null;
@@ -20,11 +23,11 @@ export default async function ReceivePaymentPage({ searchParams }: PageProps<"/p
   const draft = saved && field(saved.payload, "contact_id") === options.customer?.id ? saved : null;
 
   return (
-    <>
+    <EntryPage>
       <PageTitle title={draft ? <>Receive a payment <Pill>Draft</Pill></> : "Receive a payment"} />
-      <Card className="mb-4 max-w-[720px]" label="Customer">
+      <Card className="mb-4" label="Customer">
         <form className="flex flex-wrap items-end gap-2.5">
-          <div className="min-w-[240px] flex-1">
+          <div className="min-w-[240px] max-w-[36rem] flex-1">
             <label className="field-label" htmlFor="customer">Customer</label>
             <select className="field" id="customer" name="customer" defaultValue={options.customer?.id ?? ""}>
               <option value="">Choose a customer</option>
@@ -38,7 +41,7 @@ export default async function ReceivePaymentPage({ searchParams }: PageProps<"/p
       {options.customer && options.openItems && !options.demo && <CreditsAvailable items={options.openItems} />}
       {/* Not keyed by what is owed: after a credit is applied the list is drawn again with what is left, and the form
           keeps everything typed in it (each amount by the id of its row). */}
-      {options.customer && <PaymentForm key={`${options.customer.id}-${draft?.id ?? "new"}`} options={{ ...options, customer: options.customer }} draft={draft} />}
-    </>
+      {options.customer && <PaymentForm key={`${options.customer.id}-${draft?.id ?? "new"}-${asked ?? ""}`} options={{ ...options, customer: options.customer }} draft={draft} askedCurrency={asked} />}
+    </EntryPage>
   );
 }

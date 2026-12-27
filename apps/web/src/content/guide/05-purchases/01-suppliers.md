@@ -18,7 +18,10 @@ supplier record also tells Evenbooks how to treat withholding tax and where the 
 
 Go to **Purchases › Suppliers**. The list shows each supplier's **Name**, **TIN**, **Terms** and **We owe**: what is
 still unpaid on their posted bills, less anything of yours with them that is not applied yet, in your company's
-currency. A supplier you owe in another currency shows that amount under it as well.
+currency. A supplier with something open in another currency shows it under the total as well, in that currency,
+with how many bills are open in it. **USD 950.00 · 2** means two bills are open in dollars, and USD 950.00 is what they
+come to, less anything of yours with them in dollars that is not applied yet. An amount a journal entry put on their
+account counts as a bill here.
 
 Every page that shows what you owe a supplier reads the same three figures from their open items:
 
@@ -57,7 +60,7 @@ A payment that was recorded by a journal entry shows here as **Not applied** unt
 | Field | What to enter |
 | --- | --- |
 | **Name** | The supplier's name as it appears on their invoices. Required. |
-| **Email**, **Phone**, **Website** | How to reach them. The phone takes the dialling code of the supplier's country. |
+| **Email**, **Phone**, **Website** | How to reach them. Type the phone as you dial it: the dialling code of the supplier's country is added when you leave the field. The grey code is only an example: left empty, the supplier has no phone. |
 | **Address** | **Address**, **Address line 2**, **City**, **Region**, **Postal code** and **Country**. |
 | **Terms** | How long you have to pay, for example Net 30. It sets the due date on their bills. |
 | **Bill currency** | Leave as **The company's currency** unless they bill you in another currency, for example USD. |
@@ -78,18 +81,46 @@ A payment that was recorded by a journal entry shows here as **Not applied** unt
 
 Click a supplier's name in the list. Their page shows:
 
-- **We owe on open bills**: the open balance, with any foreign-currency amounts listed under it. When something is not
-  applied, the label reads **We owe, less what is not applied**, and **We owe**, **Not applied** and **Use credits**
-  show under the figure. **Overdue** shows what is past its due date.
+- **We owe on open bills**: the open balance, in your company's currency. When something is not applied, the label
+  reads **We owe, less what is not applied**, and **We owe**, **Not applied** and **Use credits** show under the
+  figure. **Overdue** shows what is past its due date. When something is open in another currency, **Open in each
+  currency** lists every currency on its own row (see below).
 - **Statement**: what you owed before a period, every bill and payment in it, and what you owe at the end. See
   [Supplier statements](guide:purchases/supplier-statements).
-- **New bill**: starts a bill (shown while the supplier is active).
-- **Pay**: opens **Pay bills** with this supplier already chosen (shown while a bill of theirs is open, even when
-  credits cover it).
+- **New bill**: starts a bill with this supplier already chosen (shown to a role that may enter bills, while the
+  supplier is active).
+- **Pay**: opens **Pay bills** with this supplier already chosen (shown to a role that may pay suppliers, while a bill
+  of theirs is open, even when credits cover it).
 - **Recent bills**: their latest posted bills, each with what is still due.
+- **Open purchase orders**: the orders you have issued to them, until they are **Billed** or cancelled (see below).
 - **Supplier details**: the same form as above. Change anything and click **Save supplier**.
 
 ![A supplier's page, with what is owed, recent bills and the supplier's details](shot:purchases-supplier-detail)
+
+### Open in more than one currency
+
+The main figure is all of it in your company's currency, each bill at its own rate. When you also owe the supplier
+something in another currency, or have a credit or an advance with them in it, the **Balance** card adds **Open in
+each currency**: one row for each currency, your company's own first, saying what is open in it and how many. For
+example **USD · 2 bills, USD 1,000.00, less USD 50.00 not applied**: two dollar bills are open for USD 1,000.00, and
+USD 50.00 of yours with them (a supplier credit or an advance) is waiting to be used. Each row has two buttons:
+
+- **Pay in USD** opens **Pay bills** for the supplier with USD chosen, so the form lists their dollar bills. It shows
+  only to a role that may pay suppliers.
+- **See them** opens **Purchases › Bills** with only this supplier's open bills in USD. The list says so above it,
+  for example **Open bills of Ethio Telecom in USD**. Click **Show all** to see every bill again.
+
+When nothing is open in your company's currency but something is in another, the card says so first, for example
+"Nothing open in ETB. Open in USD: 2 bills, USD 1,000.00." That way a supplier you owe only in dollars never looks
+settled. An amount a journal entry put on their account in that currency counts as well, for example **1 bill and
+1 amount owed by journal**; **See them** lists the bills.
+
+### Open purchase orders
+
+When you have issued purchase orders to the supplier, **Open purchase orders** shows under **Balance**, one row for
+each currency, for example **1 purchase order, USD 400.00**. Click it to open **Purchases › Purchase orders** with only
+this supplier's, in that currency. An order counts once it is **Issued**, at its whole amount, until it is **Billed**
+or cancelled; drafts do not count. Orders are not part of what you owe: nothing is owed until their bills come in.
 
 ## Archive or restore a supplier
 

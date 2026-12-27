@@ -59,6 +59,8 @@ export interface CompanySettings {
   books_closed_until: string | null;
   /** True once anything is posted: the fields in locked_fields can no longer change. */
   books_started: boolean;
+  /** 168: when the opening balances were finished and locked (the conversion date is then locked with them); null while open. */
+  opening_locked_at?: string | null;
   /** 100: whether the company has a logo (served at /company-logo). */
   has_logo?: boolean;
   locked_fields: string[];
@@ -230,7 +232,28 @@ export interface OpeningBalances {
   documents?: OpeningDocument[];
   /** Customers' credits and advances to suppliers brought in at conversion (140): open items of journals, not documents. */
   credits?: { id: string; journal_entry_id: string; number: string | null; side: "receivable" | "payable"; contact: { id: string; name: string }; currency: string; amount: string; amount_open: string }[];
-  can: { enter: boolean };
+  /** 168: when and by whom they were finished and locked; null while they are open. Once locked nothing on the page changes. */
+  locked?: { at: string; by: { id: string; name: string | null } } | null;
+  /** What was brought in, for the check before locking. */
+  summary?: OpeningSummary;
+  /** Opening balance equity as at the conversion date, credit less debit: offered to be moved to zero as they are locked. */
+  equity_left?: string;
+  /** Where it may be moved: active equity accounts in the company's currency, Retained earnings first. Empty once locked. */
+  equity_accounts?: { id: string; code: string; name: string; system_key: string | null }[];
+  /** enter and lock: allowed now; take_part: the role enters or locks them at all, locked or not. */
+  can: { enter: boolean; lock?: boolean; take_part?: boolean };
+}
+
+/** 168: what the opening balances brought in from the old books, by kind. */
+export interface OpeningSummary {
+  lines: number;
+  invoices: { count: number; open: { currency: string; amount: string }[] };
+  bills: { count: number; open: { currency: string; amount: string }[] };
+  credits: { count: number; open: { currency: string; amount: string }[] };
+  stock: { items: number; value: string };
+  fixed_assets: { count: number; cost: string };
+  /** Nothing at all: a new business whose books start on the conversion date. */
+  nothing: boolean;
 }
 
 /** A control account's balance on the conversion date, from the detail behind it (open invoices, bills, stock). */
@@ -361,10 +384,37 @@ export interface Customer {
   not_applied?: string;
   /** Of what is owed, what is past its due date. */
   overdue?: string;
-  /** The net in other currencies, in them (the open balance above is all of it, in the company's currency). */
-  open_foreign?: { currency: string; amount: string }[];
+  /**
+   * The net in other currencies, in them (the open balance above is all of it, in the company's currency), with how
+   * many items are owed in each (invoices or bills, and amounts owed by journal).
+   */
+  open_foreign?: { currency: string; amount: string; count?: number }[];
+  /** What is open in each currency, the company's own first, each in it (customers and suppliers, one at a time). */
+  open_by_currency?: OpenInCurrency[];
   recent_invoices?: { id: string; number: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
-  can?: { create: boolean; edit: boolean };
+  /** receive: may record a payment from them (payments.receive); invoice: may write them an invoice (invoices.create). */
+  can?: { create: boolean; edit: boolean; receive?: boolean; invoice?: boolean };
+}
+
+/** A count of open documents and what they come to, a decimal string in the row's currency. */
+export interface OpenCount {
+  count: number;
+  amount: string;
+}
+
+/**
+ * GET customers/{id} and suppliers/{id}: what is open in one currency, in it. owed: invoices or bills still open, and
+ * amounts owed by journal (by_journal of them); credits: what is not applied (credit notes or supplier credits,
+ * payments not applied, credits by journal); net: owed less credits; quotes (customers only): sent and still valid, or
+ * accepted; orders: sales orders sent or confirmed, or purchase orders issued, and not yet closed (each at its total).
+ */
+export interface OpenInCurrency {
+  currency: string;
+  owed: OpenCount & { by_journal: number };
+  credits: OpenCount & { by_journal: number };
+  net: string;
+  quotes?: OpenCount;
+  orders: OpenCount;
 }
 
 export interface Contact {
@@ -885,6 +935,8 @@ export interface JournalDetail {
   edit_blocked?: string | null;
   /** What an edit or a reversal asks the person to confirm first (reconciled, matched, closed books); not refusals. */
   edit_warnings?: EditWarning[];
+  /** 168: the conversion date, when the opening balances are locked and this entry is dated on or before it: it stands as it is. */
+  opening_locked?: string | null;
   /** apply: who may use this journal's open items against invoices, bills and payments, by side (141). */
   can: { reverse: boolean; edit?: boolean; apply?: { receivable: boolean; payable: boolean } };
 }
@@ -1308,10 +1360,16 @@ export interface Supplier {
   not_applied?: string;
   /** Of what is owed, what is past its due date. */
   overdue?: string;
-  /** The net in other currencies, in them (the open balance above is all of it, in the company's currency). */
-  open_foreign?: { currency: string; amount: string }[];
+  /**
+   * The net in other currencies, in them (the open balance above is all of it, in the company's currency), with how
+   * many items are owed in each (invoices or bills, and amounts owed by journal).
+   */
+  open_foreign?: { currency: string; amount: string; count?: number }[];
+  /** What is open in each currency, the company's own first, each in it (customers and suppliers, one at a time). */
+  open_by_currency?: OpenInCurrency[];
   recent_bills?: { id: string; number: string | null; reference: string | null; issue_date: string; due_date: string | null; currency: string; total: string; amount_due: string; status: string }[];
-  can?: { create: boolean; edit: boolean; bill?: boolean };
+  /** pay: may pay their bills (payments.pay). */
+  can?: { create: boolean; edit: boolean; bill?: boolean; pay?: boolean };
 }
 
 export interface InvoiceLine {
@@ -1391,6 +1449,8 @@ export interface Invoice {
   deposit_amount?: string;
   deposit_account_id?: string | null;
   currency: string;
+  /** The company's currency for 1 of the document's, as it was booked (1 in the company's own). */
+  fx_rate?: string;
   subtotal: string;
   tax_total: string;
   total: string;
@@ -1427,6 +1487,8 @@ export interface Bill extends Invoice {
 }
 
 export interface BillDetail extends Bill {
+  /** 168: brought in from the old books, and the opening balances are locked: never voided; a supplier credit corrects it. */
+  opening_locked?: boolean;
   /** 141: the settlements standing on it (payments, credits, journals' open items), each un-applied on its own. */
   applications?: Application[];
   /** A supplier credit (vendor_credit) is read and approved through the bill routes, like a credit note through invoices. */
@@ -1495,6 +1557,8 @@ export interface SalesReceipt extends Invoice {
 }
 
 export interface InvoiceDetail extends Invoice {
+  /** 168: brought in from the old books, and the opening balances are locked: never voided or renumbered; a credit note corrects it. */
+  opening_locked?: boolean;
   /** 141: the settlements standing on it (payments, credits, journals' open items), each un-applied on its own. */
   applications?: Application[];
   type: "invoice" | "credit_note";
@@ -1788,6 +1852,8 @@ export interface PaymentReceived {
   /** Through an account in the company's currency: what it moved there (107). The supplier's or customer's withholding certificate. */
   account_amount?: string | null;
   withholding_certificate?: string | null;
+  /** In another currency: what it came to in the company's, what the account moved there, and the exchange gain (above zero) or loss its entry booked. */
+  in_base?: { base_currency: string; base_amount: string; account_amount: string | null; exchange_difference: string } | null;
   /** 147: why a posted one cannot be edited in place as it is (null when it can), and what it is as read: sent back with an edit. */
   correct_blocked?: string | null;
   lock_version?: string;
@@ -1806,7 +1872,9 @@ export type PaymentEdit = Record<string, unknown> & { reason: string; lock_versi
 /** A list's period and page (lib/lists.ts), and where the pages around it start (the API's cursor pagination). */
 export type ListQuery = { from?: string; to?: string; cursor?: string; search?: string;
   /** Expenses and cash sales: drafts only (E1). */
-  status?: string };
+  status?: string;
+  /** Invoices, bills, quotes and orders: one customer's or supplier's, in one currency, open only ("1"). */
+  contact_id?: string; currency?: string; open?: string };
 export type ListCursor = { next_cursor?: string | null; prev_cursor?: string | null };
 
 /** The ageing periods as query fields (only when not the standard 30 days, four periods). */
@@ -2741,6 +2809,9 @@ export const ledgerly = {
     api<{ moved: Moved }>(`accounts/${encodeURIComponent(id)}/move-to-control`, { ...ctx, method: "POST", body }),
   enterOpeningDocument: (type: "invoice" | "bill", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<{ id: string; number: string }>(`opening-balances/${type === "bill" ? "bills" : "invoices"}`, { ...ctx, method: "POST", body }),
+  /** 168: finished, locked for good; with move_equity_to, Opening balance equity is first moved to zero against that account. */
+  lockOpeningBalances: (body: { confirm: true; move_equity_to?: string }, ctx: RequestOptions) =>
+    api<OpeningBalances>("opening-balances/lock", { ...ctx, method: "POST", body }),
   /** Entered again, the opening entry is replaced: what that touches (a reconciled bank line, closed books) is confirmed first (150: 409). */
   saveOpeningBalances: (lines: { account_id: string; debit?: string; credit?: string; foreign_debit?: string; foreign_credit?: string; fx_rate?: string }[], ctx: RequestOptions, acknowledge?: AckKind[]) =>
     api<OpeningBalances>("opening-balances", { ...ctx, method: "PUT", body: { lines, ...(acknowledge?.length ? { acknowledge } : {}) } }),

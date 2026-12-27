@@ -6,9 +6,10 @@ import type { PurchaseRequisition } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { orderRequisition } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
-import { ActionProblem, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import { DANGER_BUTTON } from "@/components/document/ReasonForm";
+import { LineText } from "@/components/LineText";
 
 /*
  * The steps on a requisition's page (084, 132), each in its pop-up; writing and changing one is the purchase form
@@ -25,12 +26,11 @@ export function RejectRequisition({ id }: { id: string }) {
       <input type="hidden" name="decision" value="reject" />
       <div>
         <label className="field-label" htmlFor="reject-note">Reason</label>
-        <input className="field" id="reject-note" name="note" maxLength={500} required />
+        <LineText className="field" id="reject-note" name="note" maxLength={500} required />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className={DANGER_BUTTON} disabled={pending}>{pending ? "Rejecting…" : "Reject"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -43,10 +43,9 @@ export function WithdrawRequisition({ id, draft }: { id: string; draft: boolean 
       <ActionProblem state={state} />
       <input type="hidden" name="id" value={id} />
       <p className="text-sm text-muted">{draft ? "The draft is kept, marked Withdrawn. Nobody is asked to decide on it." : "Nobody is asked to decide on it any more. It is kept, marked Withdrawn."}</p>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className={DANGER_BUTTON} disabled={pending}>{pending ? "Withdrawing…" : draft ? "Withdraw the draft" : "Withdraw the request"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -82,10 +81,9 @@ export function OrderRequisition({ r }: { r: PurchaseRequisition }) {
           <input className="field num" id={`oprice-${i}`} name={`price.${i}`} inputMode="decimal" placeholder={formatAmount(l.unit_price)} />
         </div>
       ))}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || options.suppliers.length === 0}>{pending ? "Ordering…" : "Make the purchase order"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

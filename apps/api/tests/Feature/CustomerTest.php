@@ -42,7 +42,7 @@ final class CustomerTest extends TestCase
             'credit_limit' => '250000', 'address' => ['line1' => 'Bole Road', 'city' => 'Addis Ababa', 'country' => 'ET'],
         ], $this->h)->assertCreated()
             ->assertJsonPath('is_active', true)
-            ->assertJsonPath('can', ['create' => true, 'edit' => false])
+            ->assertJsonPath('can', ['create' => true, 'edit' => false, 'receive' => true, 'invoice' => true])
             ->assertJsonPath('open_balance', '0.00');
         // jsonb keeps the keys, not their order.
         $this->assertEquals(['line1' => 'Bole Road', 'city' => 'Addis Ababa', 'country' => 'ET'], $id->json('address'));
@@ -74,6 +74,22 @@ final class CustomerTest extends TestCase
         // 0 days is the company's Due on receipt term (109), recorded with it.
         $this->assertSame($this->owner()->table('payment_terms')->where(['company_id' => $this->c['company'], 'name' => 'Due on receipt'])->value('id'),
             json_decode($trail[0]->after, true)['payment_terms_id']);
+    }
+
+    /** 27 Dec 2026: a phone that is only a country's calling code is no number, for customers and suppliers alike. */
+    public function test_a_phone_holding_only_a_calling_code_is_kept_as_none(): void
+    {
+        $id = $this->postJson('/api/v1/customers', ['name' => 'Sheger Grand Hotel', 'phone' => '+251 '], $this->h)->assertCreated()
+            ->assertJsonPath('phone', null)->json('id');
+        $this->putJson("/api/v1/customers/{$id}", ['phone' => '+251 911 234 567'], $this->h)->assertOk()->assertJsonPath('phone', '+251 911 234 567');
+        // Emptied down to a code (any country's, "+1 268" too): cleared, not refused as too short.
+        $this->putJson("/api/v1/customers/{$id}", ['phone' => '+1 268'], $this->h)->assertOk()->assertJsonPath('phone', null);
+        // More than a code is still checked as a number: five digits is too short to be one.
+        $this->putJson("/api/v1/customers/{$id}", ['phone' => '12345'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('phone');
+
+        $supplier = $this->postJson('/api/v1/suppliers', ['name' => 'Selam Supplies', 'phone' => '+', 'payout' => ['mobile_money_provider' => 'Telebirr', 'mobile_money_number' => '+251']], $this->h)
+            ->assertCreated()->assertJsonPath('phone', null);
+        $this->assertEquals(['mobile_money_provider' => 'Telebirr'], $supplier->json('payout'));
     }
 
     public function test_the_open_balance_is_what_posted_invoices_still_owe(): void

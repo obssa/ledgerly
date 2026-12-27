@@ -1,5 +1,6 @@
 import { getCompanySettings, getShellContext } from "@/lib/data";
 import { footerLine, preparedLabel } from "@/lib/reportHeader";
+import { PageMark } from "./PageMark";
 
 /**
  * The top of every report, on screen and on paper: the company's logo and name (and
@@ -13,6 +14,7 @@ export async function ReportHeader({ title, period, filters }: { title: string; 
   const shown = (filters ?? []).filter((f): f is string => Boolean(f));
   return (
     <header className="report-header mb-4 text-center">
+      <PageMark attr="data-report-page" />
       {settings?.has_logo && (
         // eslint-disable-next-line @next/next/no-img-element -- the company's own logo, served by this app with its own cache rules
         <img src="/company-logo" alt="" className="mx-auto mb-2 max-h-[48px] max-w-[180px] object-contain" />

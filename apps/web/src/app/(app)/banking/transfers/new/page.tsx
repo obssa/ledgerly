@@ -19,7 +19,7 @@ export default async function NewTransferPage() {
         : !can.transfer ? <p className="text-[14px] text-muted">Your role cannot make transfers.</p>
           : money.length < 2 ? <p className="text-[14px] text-muted">A transfer needs two bank, wallet or cash accounts. <Link href="/banking?tab=new" className="font-semibold text-brand hover:underline">Add account</Link></p>
             : (
-              <Card className="max-w-[1000px]" label="Transfer">
+              <Card label="Transfer">
                 <h2 className="mb-2 text-[15px] font-bold">Move money between accounts</h2>
                 <TransferMoney accounts={money} base={currencies.base_currency} entry />
               </Card>

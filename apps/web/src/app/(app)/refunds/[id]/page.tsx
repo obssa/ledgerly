@@ -14,7 +14,7 @@ import { FixOptions } from "@/components/document/FixOptions";
 import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
-import { paymentFixes, paymentRows } from "../../payments/paymentPage";
+import { InBaseRows, paymentFixes, paymentRows } from "../../payments/paymentPage";
 import { reverseRefund } from "../actions";
 
 export const metadata = { title: "Refund" };
@@ -71,6 +71,7 @@ export default async function RefundPage({ params }: PageProps<"/refunds/[id]">)
             <div><dt className="text-muted">Way</dt><dd>{out ? "Paid to the customer" : "Received from the supplier"}</dd></div>
             <div><dt className="text-muted">Payment method</dt><dd>{refund.method.replace("_", " ")}</dd></div>
             <div><dt className="text-muted">Reference</dt><dd className="num">{refund.reference ?? "—"}</dd></div>
+            <InBaseRows payment={refund} verb={out ? "paid" : "received"} />
             <div>
               <dt className="text-muted">Gives back</dt>
               <dd>

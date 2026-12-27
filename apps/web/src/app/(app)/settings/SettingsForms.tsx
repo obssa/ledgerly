@@ -264,7 +264,7 @@ export function BooksForm({ settings, today }: { settings: Settings; today?: str
         </Select>
         <FiscalStartFields calendars={settings.options.calendars} defaultCalendar={settings.calendar} defaultMonth={settings.fiscal_year_start_month}
           calendarDisabled={locked("calendar")} monthDisabled={locked("fiscal_year_start_month")} calendarRequired monthRequired today={today} />
-        {field("conversion_date", "Conversion date", { type: "date", hint: "Last bank statement date before Evenbooks" })}
+        {field("conversion_date", "Conversion date", { type: "date", hint: settings.opening_locked_at ? "Locked with the opening balances" : "Last bank statement date before Evenbooks" })}
         <Select name="accounting_basis" label="Profit and loss defaults to" defaultValue={settings.accounting_basis} disabled={locked("accounting_basis")} required>
           <option value="accrual">Accrual basis</option>
           <option value="cash">Cash basis (a view of the same books)</option>
@@ -851,7 +851,7 @@ export function FormContentPanel({ settings }: { settings: Settings }) {
         </div>
         <p className="mt-2 text-[13px] text-muted">
           <strong>On each line</strong>: every line of an invoice, bill or expense gets its own class or location, so one sale for two
-          departments, or goods from two branches, is split right in the reports. Each column has <strong>Set for all lines</strong>.{" "}
+          departments, or goods from two branches, is split right in the reports. One choice beside <strong>+ Add line</strong> sets every line at once.{" "}
           <strong>One for the whole transaction</strong>: one choice at the top of the form for all its lines.{" "}
           <strong>Off</strong>: not asked. Changing this keeps what was recorded: a line without its own takes its document&apos;s.
         </p>

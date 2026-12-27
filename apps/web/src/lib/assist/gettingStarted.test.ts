@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { tourById } from "@/content/assist/tours";
 import { pathOfStart } from "./tours";
-import { CHART_MONEY_ACCOUNTS, madeOwn, SKIPPABLE, skippedAfter, startProgress, startSteps, type StartFacts } from "./gettingStarted";
+import { CHART_MONEY_ACCOUNTS, madeOwn, openingFact, SKIPPABLE, skippedAfter, startProgress, startSteps, type StartFacts } from "./gettingStarted";
 
 const nothing: StartFacts = { banks: false, opening: false, tax: false, team: false, invoice: false };
 const keys = (facts: StartFacts, skipped: string[] = []) => startSteps(facts, skipped).map((s) => `${s.key}:${s.state}`);
@@ -53,6 +53,22 @@ describe("Getting started", () => {
     expect(startProgress(startSteps(all, []))).toEqual({ settled: 5, of: 5, next: null });
     expect(startProgress(startSteps({ ...all, opening: false, team: false }, ["team", "opening"]))).toMatchObject({ settled: 5, next: null });
     expect(startProgress(startSteps({ ...all, opening: false }, []))).toMatchObject({ settled: 4, next: { key: "opening" } });
+  });
+
+  it("counts the opening balances as done only once they are locked, and asks to finish them once they are in (168)", () => {
+    expect(openingFact({ entered: false, locked: false, canLock: true })).toBe(false);
+    expect(openingFact({ entered: true, locked: true, canLock: false })).toBe(true);
+    // Nothing was brought in, and locked so: done all the same.
+    expect(openingFact({ entered: false, locked: true, canLock: false })).toBe(true);
+    expect(openingFact({ entered: true, locked: false, canLock: true })).toMatchObject({ href: "/opening-balances?do=lock-opening", action: "Finish" });
+    expect(openingFact({ entered: true, locked: false, canLock: false })).toMatchObject({ href: "/opening-balances#finish", action: "Check" });
+    const begun = openingFact({ entered: true, locked: false, canLock: true });
+    const steps = startSteps({ ...nothing, banks: true, opening: begun }, []);
+    expect(steps[1]).toMatchObject({ key: "opening", state: "todo", action: "Finish", note: "Your opening balances are in. Check them and lock them to finish." });
+    expect(startProgress(steps)).toMatchObject({ settled: 1, next: { key: "opening" } });
+    // Begun counts before "not needed": what is in the books is still to finish.
+    expect(startSteps({ ...nothing, opening: begun }, ["opening"])[1]).toMatchObject({ state: "todo", action: "Finish" });
+    expect(startSteps({ ...nothing, opening: true }, [])[1]).toMatchObject({ state: "done", note: "Your opening balances are in and locked." });
   });
 
   it("keeps the marks in the steps' own order, whatever is marked or taken back", () => {

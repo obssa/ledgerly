@@ -23,3 +23,13 @@ export function ListPager({ path, picked, next, prev, keep = {} }: {
     </nav>
   );
 }
+
+/** What a list is narrowed to (one customer or supplier, a currency, open only), with Show all: the whole list for its period. */
+export function ListFilterNote({ text, path, picked }: { text: string; path: string; picked: PickedRange }) {
+  return (
+    <p role="status" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[#cfe3dc] bg-[#f0faf7] px-3 py-2 text-[13px] text-ink">
+      <span className="font-semibold">{text}</span>
+      <Link href={`${path}?${new URLSearchParams(periodQuery(picked))}`} className="font-semibold text-brand hover:underline print:hidden">Show all</Link>
+    </p>
+  );
+}

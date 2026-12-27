@@ -223,7 +223,7 @@ export function OpeningBalancesForm({ opening, accounts }: { opening: OpeningBal
       )}
 
       {readOnly ? (
-        <p className="mt-4 text-sm text-muted">Only an accountant, owner or admin can enter opening balances.</p>
+        <p className="mt-4 text-sm text-muted">{opening.locked ? "Locked: these figures stand as they are." : "Only an accountant, owner or admin can enter opening balances."}</p>
       ) : (
         <button type="submit" className="btn btn-primary mt-4 min-w-[200px] justify-center" disabled={pending}>
           {pending ? "Posting…" : opening.journal_entry ? "Replace opening balances" : "Post opening balances"}

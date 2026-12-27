@@ -53,6 +53,7 @@ export const SOURCE_FILTERS: readonly (readonly [key: string, label: string, gro
   ["manual", "Manual journals", "Journals and period end"],
   ["reversal", "Reversals", "Journals and period end"],
   ["opening", "Opening balances", "Journals and period end"],
+  ["opening_equity", "Opening balance equity moved", "Journals and period end"],
   ["adjustment", "Audit adjustments", "Journals and period end"],
   ["closing", "Year-end close", "Journals and period end"],
 ];

@@ -4,6 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { useActionState } from "react";
 import { emailStatements } from "@/app/(app)/customers/statements/actions";
 import type { StatementType } from "@/lib/api";
+import { LineText } from "@/components/LineText";
 
 /** Send each customer shown their statement by email (Create statements, Send); those without an address are named. */
 export function EmailStatements({ ids, type, from, to, withEmail }: { ids: string[]; type: StatementType; from: string; to: string; withEmail: number }) {
@@ -16,7 +17,7 @@ export function EmailStatements({ ids, type, from, to, withEmail }: { ids: strin
       <input type="hidden" name="to" value={to} />
       <div className="min-w-[240px] flex-1">
         <label className="field-label" htmlFor="statement_note">Message with the statements</label>
-        <input className="field" id="statement_note" name="note" maxLength={1000} />
+        <LineText className="field" id="statement_note" name="note" maxLength={1000} />
       </div>
       <button type="submit" data-assist="email-statements" className="btn btn-primary" disabled={pending || withEmail === 0}>
         {pending ? "Sending…" : `Email ${withEmail} ${withEmail === 1 ? "statement" : "statements"}`}

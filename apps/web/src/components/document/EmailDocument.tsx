@@ -3,8 +3,9 @@
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { EmailNotSaved } from "@/components/EmailNotSaved";
-import { ActionMessages, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import type { FormState } from "@/lib/forms";
+import { LineText } from "@/components/LineText";
 
 type Props = {
   /** The server action that sends it: reads id, to and note. */
@@ -44,12 +45,11 @@ export function EmailDocument({ send, id, what, name, saved, to, hint }: Props) 
       </div>
       <div>
         <label className="field-label" htmlFor={`${key}-note`}>Message</label>
-        <input className="field" id={`${key}-note`} name="note" maxLength={500} />
+        <LineText className="field" id={`${key}-note`} name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || mailTo.trim() === ""}>{pending ? "Sending…" : "Send"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

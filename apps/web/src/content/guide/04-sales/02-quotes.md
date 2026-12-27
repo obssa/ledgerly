@@ -52,7 +52,7 @@ Go to **Sales › Quotes**. Each quote shows its **Date**, **No.**, **Customer**
 ![A new quote with the customer, dates and one line filled in](shot:sales-quote-new)
 
 The quote form is the same as the invoice form; see [the invoice form fields](guide:sales/invoices#the-invoice-form) for
-every field. The card **A quote posts nothing** on the right reminds you that nothing reaches the books.
+every field. A line can be below zero, and its total cannot: see [A line below zero](guide:sales/invoices#a-line-below-zero). The card **A quote posts nothing** on the right reminds you that nothing reaches the books.
 
 > [!NOTE]
 > If your company is not registered for VAT, the **Tax** list offers no VAT rate on quotes. See

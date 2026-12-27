@@ -134,6 +134,7 @@ final class SupplierController extends Controller
     private function validated(Request $request, CurrentCompany $current, bool $creating, ?Contact $supplier = null): array
     {
         $req = $creating ? 'required' : 'sometimes';
+        self::withoutBareCallingCodes($request, ['phone', 'payout.mobile_money_number']);
         $data = $request->validate([
             'name' => [$req, 'string', 'max:200'],
             'tax_id' => ['sometimes', 'nullable', 'string', 'max:30'],
@@ -172,10 +173,15 @@ final class SupplierController extends Controller
             ->whereIn('status', ['posted', 'part_paid', 'paid'])
             ->orderByDesc('issue_date')->limit(20)
             ->get(['id', 'number', 'reference', 'issue_date', 'due_date', 'currency', 'total', 'amount_due', 'status']);
+        $current = app(CurrentCompany::class);
+        $balance = $this->balances([$supplier->getKey()])[$supplier->getKey()] ?? null;
+        $orders = app(OpenItems::class)->quotesAndOrders($current->id(), 'payable', $current->today(), [$supplier->getKey()])[$supplier->getKey()] ?? [];
 
         return [
             ...$supplier->only(['id', 'is_customer', ...self::FIELDS]),
-            ...OpenItems::figures($this->balances([$supplier->getKey()])[$supplier->getKey()] ?? null),
+            ...OpenItems::figures($balance),
+            // What is open in each currency, in it: bills, supplier credits and advances not applied, and issued purchase orders.
+            'open_by_currency' => OpenItems::byCurrency($balance, $orders, (string) $current->get()->base_currency, 'payable'),
             'recent_bills' => $bills,
             'can' => $this->can(),
         ];
@@ -195,7 +201,10 @@ final class SupplierController extends Controller
         return app(OpenItems::class)->balances($current->id(), 'payable', (string) $current->get()->base_currency, $current->today(), $ids);
     }
 
-    /** What the signed-in member may do, so the screen offers only that; the API checks again on every call. */
+    /**
+     * What the signed-in member may do, so the screen offers only that; the API checks again on every call. pay: pay the
+     * supplier's bills (payments.pay).
+     */
     private function can(): array
     {
         $membership = app(CurrentCompany::class)->membership();
@@ -204,6 +213,7 @@ final class SupplierController extends Controller
             'create' => (bool) $membership?->can('contacts.create'),
             'edit' => (bool) $membership?->can('contacts.edit'),
             'bill' => (bool) $membership?->can('bills.create'),
+            'pay' => (bool) $membership?->can('payments.pay'),
         ];
     }
 

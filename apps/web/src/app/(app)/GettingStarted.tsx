@@ -2,7 +2,7 @@ import Link from "@/components/Link";
 import { Card } from "@/components/ui";
 import { Icon } from "@/components/app-shell/Icon";
 import { tourById } from "@/content/assist/tours";
-import { startProgress, startSteps, type StartFacts, type StartStep } from "@/lib/assist/gettingStarted";
+import { openingFact, startProgress, startSteps, type StartFacts, type StartStep } from "@/lib/assist/gettingStarted";
 import { getOpeningState } from "@/lib/data";
 import { hideGettingStarted, markStartStep } from "./getting-started-actions";
 
@@ -63,12 +63,13 @@ export function GettingStarted({ facts, skipped, canManage, may }: Shown) {
 }
 
 /**
- * The same, for a person who enters opening balances: whether they are in is the one thing the Overview has not
- * loaded already, so it is asked here, in a part of the page of its own, while the rest is on the screen.
+ * The same, for a person who enters or locks opening balances: where they stand is the one thing the Overview has not
+ * loaded already, so it is asked here, in a part of the page of its own, while the rest is on the screen. 168: done
+ * once they are locked; entered and not locked, the step asks to finish them.
  */
 export async function GettingStartedWithOpening(props: Shown) {
   const opening = await getOpeningState();
-  return <GettingStarted {...props} facts={{ ...props.facts, opening: opening?.canEnter ? opening.entered : null }} />;
+  return <GettingStarted {...props} facts={{ ...props.facts, opening: opening?.takePart ? openingFact(opening) : null }} />;
 }
 
 function Step({ step, number, isNext, canManage, may }: { step: StartStep; number: number; isNext: boolean; canManage: boolean; may: string[] }) {
@@ -108,7 +109,7 @@ function Step({ step, number, isNext, canManage, may }: { step: StartStep; numbe
           <Link href={showMe} className="btn min-h-9 px-3 text-[13px]" aria-label={`Show me: ${step.title}`}><Icon name="play" className="size-4" />Show me</Link>
         )}
         {step.state === "todo" && (
-          <Link href={step.href} className={`btn min-h-9 px-3 text-[13px] ${isNext ? "btn-primary" : ""}`} aria-label={`Open: ${step.title}`}>Open<Icon name="arrowRight" className="size-3.5" /></Link>
+          <Link href={step.href} className={`btn min-h-9 px-3 text-[13px] ${isNext ? "btn-primary" : ""}`} aria-label={`${step.action ?? "Open"}: ${step.title}`}>{step.action ?? "Open"}<Icon name="arrowRight" className="size-3.5" /></Link>
         )}
       </span>
     </li>

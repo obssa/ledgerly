@@ -26,7 +26,7 @@ done.
 | Step | Ticked when |
 | --- | --- |
 | **Add your bank accounts** | One of the company's bank, mobile money or cash accounts is its own: added, renamed, or given its bank's details or a float. |
-| **Enter your opening balances** | The opening trial balance is posted, or an open invoice, bill or credit has been brought in. |
+| **Enter your opening balances** | The opening balances are [finished and locked](guide:moving-your-books/opening-balances#finish-and-lock). |
 | **Check your tax set-up** | The company's tax number is on file, and its VAT number if it is registered for VAT. |
 | **Invite your team** | Somebody else is in the company, or has been invited. |
 | **Create your first invoice** | The company has an invoice. |
@@ -36,6 +36,11 @@ next step to do is highlighted.
 
 Every chart of accounts starts with **Bank account**, **Mobile money**, **Cash on hand** and **Petty cash**. They
 are there to rename or add to, so they do not tick the first step by themselves.
+
+Once the opening trial balance is posted, or an open invoice, bill or credit is brought in, the opening step reads
+"Your opening balances are in. Check them and lock them to finish." An owner or admin clicks **Finish**, which opens
+the lock pop-up on the opening balances page. An accountant clicks **Check**: the step tells them an owner or admin
+locks them.
 
 - **Open** takes you to the page where the step is done.
 - **Show me** opens that page and starts a [guided tour](guide:help/the-assistant#follow-a-guided-tour) of it.

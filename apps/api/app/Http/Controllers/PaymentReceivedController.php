@@ -69,6 +69,8 @@ final class PaymentReceivedController extends Controller
         $blocked = $payment->status === 'posted' ? $edit->blockedReason($payment) : null;
 
         return response()->json([...$payment->toArray(), 'unallocated' => $payment->unallocated(),
+            // In another currency: what it came to in the company's, what the bank moved, and the exchange difference booked.
+            'in_base' => \App\Domain\Ledger\PaymentAccount::inBase($payment, app(CurrentCompany::class)->get()),
             // 141: what it is applied to (invoices, amounts owed by journal), each with what un-applies it.
             'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($payment),
             'correct_blocked' => $blocked,

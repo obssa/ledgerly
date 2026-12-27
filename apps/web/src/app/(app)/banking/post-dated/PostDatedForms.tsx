@@ -11,6 +11,7 @@ import { formatAmount } from "@/lib/format";
 import type { FormState } from "@/lib/forms";
 import { cancelPostDatedCheque, presentPostDatedCheque, recordPostDatedCheque } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { LineText } from "@/components/LineText";
 
 type Option = { id: string; name: string };
 
@@ -65,7 +66,7 @@ export function RecordPostDatedCheque({ customers, suppliers, banks, currencies,
         </div>
         <div><label className="field-label" htmlFor="pdc_amount">Amount</label><input className="field num w-[140px]" id="pdc_amount" name="amount" inputMode="decimal" required /></div>
       </div>
-      <div><label className="field-label" htmlFor="pdc_note">Note</label><input className="field" id="pdc_note" name="note" maxLength={300} /></div>
+      <div><label className="field-label" htmlFor="pdc_note">Note</label><LineText className="field" id="pdc_note" name="note" maxLength={300} /></div>
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the cheque"}</button></div>
       <p className="text-[13px] text-muted">It is held, not booked, until its date. A cheque dated today or earlier is recorded as a payment received or made.</p>
     </ActionForm>
@@ -128,7 +129,7 @@ export function ChequeStep({ cheque }: { cheque: Cheque }) {
         <summary className="cursor-pointer text-[12px] text-muted">Cancel</summary>
         <ActionForm action={cancel} state={cancelled} pending={cancelling} className="mt-1 grid gap-1">
           <input type="hidden" name="id" value={id} />
-          <input className="field text-[13px]" name="reason" placeholder="Returned to the customer" maxLength={300} required aria-label="Why it is cancelled" />
+          <LineText className="field text-[13px]" name="reason" placeholder="Returned to the customer" maxLength={300} required aria-label="Why it is cancelled" />
           <button type="submit" className="btn !py-1 text-[13px]" disabled={cancelling}>Cancel the cheque</button>
         </ActionForm>
       </details>

@@ -35,6 +35,8 @@ final class InvoiceController extends Controller
         $membership = $this->current->membership();
         // Worked out per call: the route keeps one controller across requests, so nothing about a document is kept on it.
         $blocked = $invoice->isPosted() ? app(EditPostedInvoice::class)->blockedReason($invoice) : null;
+        // 168: brought in from the old books, and the opening balances are locked: it is never voided or renumbered.
+        $openingLocked = $invoice->opening && \App\Domain\Ledger\OpeningLock::until((string) $invoice->company_id) !== null;
 
         return response()->json([
             ...$invoice->toArray(),
@@ -62,7 +64,7 @@ final class InvoiceController extends Controller
                 // Another number, kept in its history (117): paid ones too; not once registered with the tax authority.
                 'renumber' => (bool) $membership?->can('transactions.edit') && \App\Domain\Sales\Actions\RenumberDocument::possible($invoice),
                 'approve' => (bool) $membership?->can('invoices.approve'),
-                'void' => (bool) $membership?->can('transactions.edit'),
+                'void' => ! $openingLocked && (bool) $membership?->can('transactions.edit'),
                 'credit' => (bool) $membership?->can('invoices.create'),
                 'apply' => (bool) $membership?->can('payments.receive'),
                 'refund' => (bool) $membership?->can('payments.pay'),   // paying a customer's credit back
@@ -72,6 +74,7 @@ final class InvoiceController extends Controller
             ],
             // Why it cannot be corrected in place (a payment, stock, the tax authority…); null when it can.
             'correct_blocked' => $blocked,
+            'opening_locked' => $openingLocked,
             // 150: what an edit or a void asks the person to confirm first (reconciled, matched, closed books). Not refusals.
             'edit_warnings' => $invoice->isPosted() ? $this->editWarnings($invoice->journal_entry_id) : [],
             'retentions' => $invoice->type === 'invoice' ? app(\App\Domain\Sales\Retention::class)->of($invoice->getKey()) : [],
@@ -87,6 +90,7 @@ final class InvoiceController extends Controller
             'status' => ['nullable', 'in:draft,awaiting_approval,posted,part_paid,paid,void'],
             'contact_id' => ['nullable', 'uuid'],
             'open' => ['nullable', 'boolean'],   // posted and not fully paid: what a payment can settle
+            'currency' => ['nullable', \Illuminate\Validation\Rule::in(\App\Domain\Ledger\Currency::all())],   // only documents in that currency
         ]);
 
         $invoices = Document::query()
@@ -94,6 +98,7 @@ final class InvoiceController extends Controller
             ->with('contact:id,name')
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['contact_id'] ?? null, fn ($q, $id) => $q->where('contact_id', $id))
+            ->when($filters['currency'] ?? null, fn ($q, $currency) => $q->where('currency', $currency))
             ->when($filters['open'] ?? false, fn ($q) => $q->whereIn('status', ['posted', 'part_paid']))
             ->when($request->boolean('overdue'), fn ($q) => $q->where('amount_due', '>', 0)->whereDate('due_date', '<', now()))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)

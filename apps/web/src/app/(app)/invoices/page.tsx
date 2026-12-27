@@ -1,6 +1,6 @@
 import { Dt } from "@/components/Dt";
-import { ListPager, ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListFilterNote, ListPager, ListPeriod } from "@/components/ListPeriod";
+import { contactFilter, filterText, listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
 import { connection } from "next/server";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -24,7 +24,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   const q = await searchParams;
   // All dates unless a period is chosen: nothing disappears from the list.
   const period = await getReportPeriod(q, "all");
-  const invoices = await getInvoices(listQuery(q, period.picked));
+  // A customer's page leads here for their open invoices in one currency (See them): ?customer=, ?currency=, ?open=1.
+  const filter = contactFilter(q, "customer");
+  const invoices = await getInvoices({ ...listQuery(q, period.picked), ...filter.api });
   await connection();
   const today = await getCompanyToday();
   // The e-invoice column only where the country clears invoices with the tax authority.
@@ -37,7 +39,8 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         title="Invoices"
         actions={<Link href="/invoices/new" className="btn btn-primary">+ New invoice</Link>}
       />
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={filter.keep} />
+      {filter.active && <ListFilterNote text={filterText(filter, "invoices", invoices[0]?.contact.name ?? "this customer")} path="/invoices" picked={period.picked} />}
       <Card className="!p-2" label="Invoices">
         <div className="overflow-x-auto">
           <table className="tbl">
@@ -75,7 +78,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
           </table>
         </div>
       </Card>
-      <ListPager path="/invoices" picked={period.picked} next={invoices.next} prev={invoices.prev} />
+      <ListPager path="/invoices" picked={period.picked} next={invoices.next} prev={invoices.prev} keep={filter.keep} />
     </>
   );
 }

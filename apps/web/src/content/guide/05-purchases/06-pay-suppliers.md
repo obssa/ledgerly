@@ -114,11 +114,36 @@ unchanged, and the owner's capital is ETB 1,000.00 higher.
 
 ### Foreign-currency bills
 
-If the supplier bills you in another currency, choose it in **Currency**. Paying from an account in that currency, you
-can type the **Rate**; leave it empty for the company's rate for the date, or the official rate when the company
-entered none. Paying from a birr account, type **Amount
-paid in ETB**: what the bank actually took. Each bill is settled at its own rate, and the difference is an exchange
-gain or loss.
+If the supplier bills you in another currency, choose it in **Currency**. The **Rate** is filled in for the payment's
+date and says whose it is: your company's own rate of that day, otherwise the official rate with its source and day.
+It follows the date until you type your own.
+
+Paying from a birr account, **Amount paid in ETB, before the bank's fee** is the amount at the rate, with the sum under
+it, for example **USD 2,000.00 × 132.50 = ETB 265,000.00**. When the bank took another ETB amount, type it from the
+bank slip and the rate is worked out from it. Whichever you typed last stays.
+
+Each bill is settled at the rate it was entered at, and the difference is an exchange gain or loss. The form shows it
+before you save, for example "Exchange loss ETB 2,500.00: BILL-0042 was entered at 131.25." The payment's page shows the
+rate, the amount in ETB and the gain or loss booked. **Confirm** on a scheduled payment, and a refund in another
+currency, fill in the rate the same way.
+
+### Open in more than one currency
+
+A supplier can have bills open in more than one currency, for example one in ETB and two in USD. The form shows one
+currency at a time, so Evenbooks points to the others:
+
+- The form opens on a currency with something open: the supplier's own currency if anything is open in it, otherwise
+  the currency of the bill due first.
+- Above the bills, a note names what is open in each other currency, for example "Also open in USD: 2 bills,
+  USD 1,200.00". Click **Switch to USD** to see those bills instead. It does the same as choosing USD in **Currency**:
+  **Paid from** starts again from an account that can pay in USD, and the **Pay now** amounts are cleared.
+- When nothing is open in the currency shown, "No open bills in ETB" is followed by the currencies that have open
+  bills, each with its switch.
+
+A supplier credit or an advance is used only in its own currency. When a USD supplier credit has nothing open in USD
+to go to, **Apply credit** says so and how many bills are open in other currencies, for example "No other open bill in
+USD. 1 is open in ETB; a credit applies only in its own currency." A USD payment with an advance left says the same on
+its page.
 
 ## Use a credit
 
@@ -286,6 +311,13 @@ first (see [Use a credit](#use-a-credit)), then come back for the rest.
 
 ![Pay many bills, with open bills grouped by supplier](shot:purchases-pay-many-bills)
 
+### Bills open in other currencies
+
+A run pays only in your company's currency. When bills are open in another currency, a note above the suppliers says
+how many and how much in each, for example "Also open in USD: 3 bills, USD 4,500.00", with a link for each supplier,
+such as **Pay Abay Freight in USD**. The link opens **Pay bills** for that supplier, already in USD. Pay them there,
+one supplier at a time.
+
 ## Schedule a payment for later
 
 A scheduled payment is a plan, not money: nothing is in the books until someone confirms the money went out.
@@ -299,6 +331,9 @@ A scheduled payment is a plan, not money: nothing is in the books until someone 
 6. Click **Schedule payment**.
 
 A bill can be in only one scheduled payment at a time. The bill's page shows the plan, with **Pay now instead**.
+
+A plan is in one currency. When the supplier's bills are open in more than one, choose it in **Currency**; the form
+opens on one as **Pay bills** does, and a note names what is open in the others, each with its switch.
 
 ![Scheduled payments still to pay](shot:purchases-scheduled-payments)
 

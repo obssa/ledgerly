@@ -39,8 +39,8 @@ credit. The payment also records the tax the customer withheld and any fee the b
 | **Received into** | The bank, cash or mobile money account. Its balance shows under the list, and what it will be after this payment. |
 | **Cheque number (cheques only)** | The cheque's number. |
 | **Reference (transfer number)** | The bank or wallet transaction number, to find it later on the statement. |
-| **Rate** | For a foreign-currency payment into an account in the same currency. Empty uses your company's rate for the date. |
-| **Amount received in ETB** | For a foreign-currency payment into an ETB account: what the account actually received. The difference from each invoice's own rate is an exchange gain or loss. |
+| **Rate** | For a payment in another currency. Filled in with the rate for the payment's date, and it says whose it is. Type your own to use it. |
+| **Amount received in ETB, before the bank's fee** | For a payment in another currency into an ETB account: the amount at the rate, worked out for you. Type what the account received, from the bank slip, and the rate is worked out from it instead. |
 
 ### How much a payment settles
 
@@ -54,11 +54,48 @@ See [Withholding](guide:tax/withholding) for how withholding receivable is used.
 > nothing now: keep it all as the customer's credit**. Left empty, no invoice would be marked as paid, so Evenbooks
 > asks you first.
 
+### A payment in another currency
+
+A USD payment goes into an account kept in USD, or into one in your company's currency (ETB). The form fills in the
+**Rate** for the payment's date and says whose it is, for example "Official rate of 27 Dec 2026 (National Bank of
+Ethiopia, weighted average). Type another to use your own." A rate your company entered for a day comes before the
+official rate of that day. Change the date and the rate follows it, until you type one.
+
+Into an ETB account, **Amount received in ETB, before the bank's fee** is the amount at the rate, and the sum shows
+under it, for example **USD 1,000.00 × 132.50 = ETB 132,500.00**. It follows the amount, the rate and the date. When
+the bank slip shows another ETB amount, type that: what the bank gave is what you received, so the rate is worked out
+from it. Whichever of the two you typed last stays.
+
+Each invoice is cleared at the rate it was entered at, so a payment at another rate books an exchange gain or loss. The
+form shows it before you save, for example "Exchange gain ETB 1,250.00: INV-0012 was entered at 131.25." The payment's
+page shows the rate, the amount in ETB and the gain or loss its entry booked.
+
+Editing a posted payment's amount works the ETB amount out again at its rate, unless you type the bank's.
+
 ### Overpayments and advances
 
 What you do not allocate stays as the **Customer credit**. A customer with no open invoice in that currency sees "No
 open invoices": the whole payment becomes their credit. Use it later on the payment's page (below), or pay it back with
 a refund.
+
+### Open in more than one currency
+
+A customer can owe in more than one currency, for example one invoice in ETB and two in USD. The form shows one
+currency at a time, so Evenbooks points to the others:
+
+- The form opens on a currency with something open: the customer's own currency if anything is open in it, otherwise
+  the currency of the invoice due first.
+- Above the invoices, a note names what is open in each other currency, for example "Also open in USD: 2 invoices,
+  USD 1,200.00". Click **Switch to USD** to see those invoices instead. It does the same as choosing USD in
+  **Currency**: **Received into** starts again from an account that can take USD, and the **Settle** amounts are
+  cleared.
+- When nothing is open in the currency shown, "No open invoices in ETB" is followed by the currencies that have open
+  invoices, each with its switch.
+
+A credit is used only in its own currency. When a USD credit note has nothing open in USD to go to, **Apply credit**
+says so and how many invoices are open in other currencies, for example "No other open invoice in USD. 2 are open in
+ETB; a credit applies only in its own currency." A USD payment with a part not applied says the same on its page. The
+credit waits for the next USD invoice, or you can refund it.
 
 ## Use a credit
 
