@@ -11938,6 +11938,211 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T218: withholding on an expense or a cash sale (172). Only those two documents carry it or its certificate; it is never
+-- below zero and always less than the total; the certificate number is within its limit. One transaction, rolled back.
+-- Company A as f1, supplier c8, customer c1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';   -- a customer
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';   -- a supplier (T40)
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  ex   constant uuid := '00000000-0000-0000-0000-000000218d01';
+  sr   constant uuid := '00000000-0000-0000-0000-000000218d02';
+BEGIN
+  -- a: an invoice, a bill or a quote keeps no withholding and no certificate.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding)
+      VALUES (a, 'invoice', c1, '2027-07-03', 'ETB', 1150, 30);
+    RAISE EXCEPTION 'FAIL T218a: an invoice kept withholding of its own';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding_certificate)
+      VALUES (a, 'bill', c8, '2027-07-03', 'ETB', 1150, 'WHT-218');
+    RAISE EXCEPTION 'FAIL T218a: a bill kept a withholding certificate (it is taken when the bill is paid)';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, withholding)
+      VALUES (a, 'quote', c1, '2027-07-03', 'ETB', 1150, 30);
+    RAISE EXCEPTION 'FAIL T218a: a quote kept withholding';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- b: never below zero, never the whole total or more.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', -30);
+    RAISE EXCEPTION 'FAIL T218b: an expense kept withholding below zero';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 1150);
+    RAISE EXCEPTION 'FAIL T218b: an expense withheld its whole total';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'sales_receipt', c1, '2027-07-03', 'ETB', 100, bank, 'cash', 120);
+    RAISE EXCEPTION 'FAIL T218b: a cash sale had more withheld than its total';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- c: the certificate number is one to sixty characters.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding, withholding_certificate)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, repeat('9', 61));
+    RAISE EXCEPTION 'FAIL T218c: a certificate number of 61 characters was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding, withholding_certificate)
+      VALUES (a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, '');
+    RAISE EXCEPTION 'FAIL T218c: an empty certificate number was kept';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  -- d: an expense and a cash sale keep it.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding, withholding_certificate)
+    VALUES (ex, a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, 'WHT-218'),
+           (sr, a, 'sales_receipt', c1, '2027-07-03', 'ETB', 1150, bank, 'cash', 30, 'C-218');
+  IF (SELECT withholding FROM documents WHERE id = ex) <> 30 OR (SELECT withholding_certificate FROM documents WHERE id = sr) <> 'C-218' THEN
+    RAISE EXCEPTION 'FAIL T218d: an expense or a cash sale lost its withholding';
+  END IF;
+  -- e: lowering the total under the amount withheld is refused.
+  BEGIN
+    UPDATE documents SET total = 25 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T218e: an expense''s total went below the tax withheld';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T218 only an expense or a cash sale keeps withholding, never below zero and always less than its total';
+END $$;
+ROLLBACK;
+
+-- T219: no tax is withheld on an expense from a supplier holding a withholding exemption certificate (172), as 020 rules
+-- for payments: not when it is stored, not when it is raised, not by moving the expense to that supplier. A cash sale is
+-- not refused for its customer's certificate: the customer withholds from the company. One transaction, rolled back.
+-- Company A as f1, exempt supplier c7 (T46), supplier c8, customer c1.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c7   constant uuid := '00000000-0000-0000-0000-0000000000c7';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  e7   constant uuid := '00000000-0000-0000-0000-000000219d01';   -- an expense from the exempt supplier
+  e8   constant uuid := '00000000-0000-0000-0000-000000219d02';   -- an expense from an ordinary supplier
+  sr   constant uuid := '00000000-0000-0000-0000-000000219d03';
+BEGIN
+  IF NOT (SELECT withholding_exempt FROM contacts WHERE id = c7) THEN
+    RAISE EXCEPTION 'FAIL T219: the fixture supplier c7 is not exempt';
+  END IF;
+  -- a: stored with withholding from the exempt supplier.
+  BEGIN
+    INSERT INTO documents (company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+      VALUES (a, 'expense', c7, '2027-07-03', 'ETB', 1150, bank, 'cash', 30);
+    RAISE EXCEPTION 'FAIL T219a: tax was withheld on an expense from an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: stored without, then raised.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method)
+    VALUES (e7, a, 'expense', c7, '2027-07-03', 'ETB', 1150, bank, 'cash');
+  BEGIN
+    UPDATE documents SET withholding = 30 WHERE id = e7;
+    RAISE EXCEPTION 'FAIL T219b: withholding was raised on an expense from an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: an ordinary supplier's expense keeps it, but cannot be moved to the exempt supplier with it.
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+    VALUES (e8, a, 'expense', c8, '2027-07-03', 'ETB', 1150, bank, 'cash', 30);
+  BEGIN
+    UPDATE documents SET contact_id = c7 WHERE id = e8;
+    RAISE EXCEPTION 'FAIL T219c: an expense with tax withheld was moved to an exempt supplier';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- the exempt supplier's expense still changes in every other way.
+  UPDATE documents SET notes = 'T219', total = 1200 WHERE id = e7;
+  -- d: a customer's own exemption certificate does not refuse what it withheld from a cash sale.
+  UPDATE contacts SET withholding_exempt = true, withholding_exempt_reason = 'T219' WHERE id = c1;
+  INSERT INTO documents (id, company_id, type, contact_id, issue_date, currency, total, paid_from_account_id, payment_method, withholding)
+    VALUES (sr, a, 'sales_receipt', c1, '2027-07-03', 'ETB', 1150, bank, 'cash', 30);
+  RAISE NOTICE 'PASS T219 no tax is withheld on an expense from an exempt supplier; a cash sale''s customer is not refused';
+END $$;
+ROLLBACK;
+
+-- T220: a posted expense or cash sale keeps its withholding (172 with 155): it changes only with an edit that saves the
+-- current version and posts a new entry; the version keeps what was withheld; another company sees none of it. One
+-- transaction, rolled back. Company A as f1, supplier c8, customer c1; company B as f2.
+BEGIN;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000a', true) \gset ignore_
+DO $$
+DECLARE
+  a    constant uuid := '00000000-0000-0000-0000-00000000000a';
+  c1   constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  c8   constant uuid := '00000000-0000-0000-0000-0000000000c8';
+  bank constant uuid := '00000000-0000-0000-0000-000000000a10';
+  sal  constant uuid := '00000000-0000-0000-0000-000000000a40';
+  vat  constant uuid := '00000000-0000-0000-0000-000000000a22';
+  ex   constant uuid := '00000000-0000-0000-0000-000000220d01';
+  sr   constant uuid := '00000000-0000-0000-0000-000000220d02';
+  e1   constant uuid := '00000000-0000-0000-0000-000000220e01';
+  e2   constant uuid := '00000000-0000-0000-0000-000000220e02';
+  e3   constant uuid := '00000000-0000-0000-0000-000000220e03';
+BEGIN
+  -- An expense of 1,150.00 with 30.00 withheld: 1,120.00 paid from the bank (the VAT account stands in for the payable).
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES
+    (e1, a, 92201, '2027-07-03', 'ETB', 'expense'), (e3, a, 92203, '2027-07-03', 'ETB', 'sales_receipt');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e1, 1, sal, 1150, 0), (a, e1, 2, bank, 0, 1120), (a, e1, 3, vat, 0, 30),
+    (a, e3, 1, bank, 1120, 0), (a, e3, 2, vat, 30, 0), (a, e3, 3, sal, 0, 1150);
+  INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, total, amount_due, paid_from_account_id, payment_method, withholding, withholding_certificate) VALUES
+    (ex, a, 'expense', 'EXP-T220', c8, '2027-07-03', 'ETB', 1150, 1150, bank, 'cash', 30, 'WHT-220'),
+    (sr, a, 'sales_receipt', 'SR-T220', c1, '2027-07-03', 'ETB', 1150, 1150, bank, 'cash', 30, 'C-220');
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e1 WHERE id = ex;
+  UPDATE documents SET status = 'posted', amount_due = 0, journal_entry_id = e3 WHERE id = sr;
+
+  -- a: not changed in place.
+  BEGIN
+    UPDATE documents SET withholding = 0 WHERE id = ex;
+    RAISE EXCEPTION 'FAIL T220a: a posted expense''s withholding changed in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    UPDATE documents SET withholding_certificate = 'WHT-OTHER' WHERE id = sr;
+    RAISE EXCEPTION 'FAIL T220a: a posted cash sale''s certificate number changed in place';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  -- b: the edit path takes it: current version saved, a new entry posted.
+  INSERT INTO document_versions (company_id, document_id, version, journal_entry_id, snapshot, reason, edited_by)
+  SELECT a, d.id, 1, d.journal_entry_id, to_jsonb(d), 'T220', app_user_id() FROM documents d WHERE d.id = ex;
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type) VALUES (e2, a, 92202, '2027-07-03', 'ETB', 'expense');
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
+    (a, e2, 1, sal, 1150, 0), (a, e2, 2, bank, 0, 1150);
+  UPDATE documents SET withholding = 0, withholding_certificate = NULL, journal_entry_id = e2 WHERE id = ex;
+  IF (SELECT withholding FROM documents WHERE id = ex) <> 0 THEN
+    RAISE EXCEPTION 'FAIL T220b: the edit did not take the withholding off';
+  END IF;
+  IF (SELECT (snapshot->>'withholding')::numeric FROM document_versions WHERE document_id = ex) <> 30
+     OR (SELECT snapshot->>'withholding_certificate' FROM document_versions WHERE document_id = ex) <> 'WHT-220' THEN
+    RAISE EXCEPTION 'FAIL T220b: the saved version lost what was withheld';
+  END IF;
+  -- the void still goes through (only the status moves).
+  UPDATE documents SET status = 'void' WHERE id = sr;
+END $$;
+-- c: another company sees none of it and changes none of it.
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f2', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-00000000000b', true) \gset ignore_
+DO $$
+DECLARE n int;
+BEGIN
+  IF EXISTS (SELECT 1 FROM documents WHERE id IN ('00000000-0000-0000-0000-000000220d01', '00000000-0000-0000-0000-000000220d02')) THEN
+    RAISE EXCEPTION 'FAIL T220c: another company saw an expense or a cash sale with tax withheld';
+  END IF;
+  UPDATE documents SET withholding = 5 WHERE id = '00000000-0000-0000-0000-000000220d01';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN
+    RAISE EXCEPTION 'FAIL T220c: another company changed what was withheld';
+  END IF;
+  RAISE NOTICE 'PASS T220 a posted expense or cash sale keeps its withholding but for an edit that saves its version';
+END $$;
+ROLLBACK;
+
 -- T45: demo accounts are written only by the owner role, each is an active member of its demo company with its
 -- role, and never joins another company (018). Uses c3 of company C (a bookkeeper since T26).
 DO $$ BEGIN

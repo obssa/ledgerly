@@ -146,7 +146,7 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
     const fullItems = journals.map((j) => j.open);
     setAlloc(full);
     setItemAlloc(fullItems);
-    const wht = advice?.applies ? suggestedWithholding(advice, withholdingBasis(full, bills)) : "";
+    const wht = advice?.applies ? suggestedWithholding(advice, withholdingBasis(full, bills), rate.foreign ? rate.rate : null) : "";   // 172: thresholds in birr
     setWithholding(wht);
     const due = paymentTotals("0", "0", [...full, ...fullItems]).allocated;
     setAmount(paymentTotals(due, "0", [wht || "0"]).credit);   // what leaves the bank: the bills less the tax withheld
@@ -254,7 +254,7 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
           <Field name="amount" label={`Amount paid (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount")} hint="What reaches the supplier" />
           <Field name="withholding" label="Tax withheld" value={withholding} onChange={setWithholding} invalid={bad("withholding")}
-            hint={advice?.applies ? withholdingHint(advice, basis) : advice?.note}
+            hint={advice?.applies ? withholdingHint(advice, basis, rate.foreign ? rate.rate : null) : advice?.note}
             disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
           <Field name="withholding_certificate" label="Withholding receipt number" invalid={bad("withholding_certificate")} hint="Given to the supplier" defaultValue={kept("withholding_certificate")} />
           {!noBank && <Field name="fee" label="Bank fee" invalid={bad("fee")} value={fee} onChange={setFee} />}

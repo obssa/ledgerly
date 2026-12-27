@@ -78,6 +78,12 @@ export function invoiceBody(form: FormData): Record<string, unknown> {
     const deposit = value("deposit_amount").replace(/[,\s]/g, "");
     Object.assign(body, deposit === "" || Number(deposit) === 0 ? { deposit_amount: "0", deposit_account_id: null } : { deposit_amount: deposit, deposit_account_id: value("deposit_account_id") || null });
   }
+  // 172: an expense's or cash sale's tax withheld (none when empty or zero, which clears the certificate too).
+  if (form.has("withholding")) {
+    const withheld = value("withholding").replace(/[,\s]/g, "");
+    Object.assign(body, withheld === "" || Number(withheld) === 0 ? { withholding: "0", withholding_certificate: null }
+      : { withholding: withheld, withholding_certificate: value("withholding_certificate") || null });
+  }
   // 111: the class and location of the whole document (when tracked so), and the company's custom fields.
   for (const name of ["class_id", "location_id"]) if (value(name) !== "") body[name] = value(name);
   // 112: shown on the form, they are sent even when emptied (an empty one clears it).

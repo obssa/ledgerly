@@ -271,6 +271,7 @@ const SOURCE_WORDS: Record<string, string> = {
   // Every kind the ledger writes has a word here (lib/journalSources.test.ts checks it against the API's list).
   open_item_application: "Credit applied", stock_count: "Stock count", stock_issue: "Stock issue", landed_cost: "Landed cost",
   fx_remainder: "Exchange difference cleared", bad_debt: "Bad debt written off", retention: "Retention",
+  withholding_cleared: "Withholding tax cleared",
 };
 
 /** Whether a kind of entry has a word of its own here (every kind the ledger writes must: lib/journalSources.test.ts). */

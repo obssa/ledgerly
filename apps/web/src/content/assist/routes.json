@@ -71,6 +71,7 @@
   "/expenses": "purchases/expenses#the-expenses-list",
   "/expenses/[id]": "purchases/expenses#an-expense-s-page",
   "/expenses/[id]/edit": "purchases/expenses#fix-a-mistake",
+  "/expenses/[id]/withholding-certificate": "tax/withholding#withhold-tax-on-an-expense",
   "/expenses/new": "purchases/expenses#record-an-expense",
 
   "/fixed-assets": "accounting/fixed-assets#the-register",

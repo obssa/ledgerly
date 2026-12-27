@@ -104,7 +104,8 @@ final class BillLineAccountsTest extends TestCase
     public function test_the_accounts_a_bill_line_may_not_use_are_refused_with_the_reason(): void
     {
         $refused = ['1000' => 'money account', '1100' => 'money account', '1200' => 'invoices and customer payments', '2000' => 'owes the supplier',
-            '1300' => 'choose the product', '1350' => 'tax code on the line', '2300' => 'tax code on the line', '2310' => 'when the bill is paid',
+            '1300' => 'choose the product', '1350' => 'tax code on the line', '2300' => 'tax code on the line',
+            // 172: withholding payable and receivable take a line above zero now (DocumentWithholdingTest).
             '2050' => 'order', '1050' => 'deposit', '3100' => 'year-end', '3200' => 'Opening balances', '2400' => 'customer advances', '1590' => 'reduces another asset'];
         foreach ($refused as $code => $why) {
             $response = $this->postJson('/api/v1/bills', $this->bill("R-{$code}", [['unit_price' => '100', 'account_id' => $this->account((string) $code)]]), $this->h)

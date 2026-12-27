@@ -59,7 +59,12 @@ final class TaxReturnController extends Controller
         return response()->json([
             ...$this->returns->worksheet($this->current->get(), $kind, $from, $to),
             'filed' => $this->filedOver($kind, $from, $to),
-            'can' => ['file' => (bool) $this->current->membership()?->can('tax.file') && $to < $this->current->today()],
+            'can' => ['file' => (bool) $this->current->membership()?->can('tax.file') && $to < $this->current->today(),
+                // 172: clearing tax customers withheld, from a withholding worksheet, whatever the period.
+                'clear' => $kind === 'withholding' && (bool) $this->current->membership()?->can('tax.file')],
+            // 172: the accounts the clearing offers (the profit tax owed, an expense), for whoever may clear.
+            'clearing_accounts' => $kind === 'withholding' && (bool) $this->current->membership()?->can('tax.file')
+                ? TaxReturns::clearingAccounts($this->current->get()->base_currency) : null,
             // The assistant's look over the period before filing (step 8): only while it is offered to this person.
             'pre_check' => AssistantSetting::offered($this->current->membership(), $this->current->get())
                 ? ['findings' => $precheck->for($this->current->get(), $kind, $from, $to), 'adviser' => TaxPreCheck::adviserNote()] : null,
@@ -134,6 +139,51 @@ final class TaxReturnController extends Controller
             ['date' => $data['date'], 'paid' => $result['paid'], 'entry' => $result['entry']['number']], userId: $request->user()->getKey());
 
         return $this->show($r->id);
+    }
+
+    /**
+     * 172: clear tax customers withheld (withholding receivable): used against profit tax, to the account the profit
+     * tax is owed on, or written off to an expense. Up to what the account holds; one entry, audited.
+     */
+    public function clear(Request $request): JsonResponse
+    {
+        $this->authorizeCompany('tax.file');
+        $data = $request->validate([
+            'how' => ['required', Rule::in(['use', 'write_off'])],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
+            'amount' => ['required', 'decimal:0,2', 'gt:0'],
+            'account_id' => ['required', 'uuid'],
+            'note' => ['required', 'string', 'min:3', 'max:300'],
+        ], ['note.required' => 'Say why: the note is kept with the entry.', 'date.before_or_equal' => 'A clearing is dated today or before.']);
+        $base = $this->current->get()->base_currency;
+        // Through the company-scoped model (CLAUDE.md rule 4): another company's account is not found.
+        $account = \App\Domain\Ledger\Models\Account::query()->find($data['account_id']);
+        if ($account === null || ! TaxReturns::clearsTo($account, $data['how'], $base)) {
+            throw ValidationException::withMessages(['account_id' => [$data['how'] === 'use'
+                ? "Choose the account the profit tax is owed on (Income tax payable), kept in {$base}."
+                : "Choose an expense account kept in {$base}."]]);
+        }
+        $result = $this->returns->clearReceivable($this->current->get(), $data['how'], $data['date'], $data['amount'], $account, trim($data['note']), $request->user()->getKey());
+        $this->audit->record($this->current->id(), 'withholding_receivable_cleared', 'journal_entry', $result['entry']['id'], null,
+            ['how' => $data['how'], 'date' => $data['date'], 'amount' => $data['amount'], 'account' => "{$account->code} {$account->name}",
+                'entry' => $result['entry']['number'], 'balance_after' => $result['balance']], trim($data['note']), $request->user()->getKey());
+
+        return response()->json($result, 201);
+    }
+
+    /** 172: undo a clearing of tax customers withheld: reversed on the day given, with a reason, audited. */
+    public function undoClear(Request $request, \App\Domain\Ledger\Models\JournalEntry $entry): JsonResponse
+    {
+        $this->authorizeCompany('tax.file');
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
+            'reason' => ['required', 'string', 'min:3', 'max:300'],
+        ]);
+        $reversal = $this->returns->undoClearing($entry, $data['date'], $request->user()->getKey());
+        $this->audit->record($this->current->id(), 'withholding_clearing_undone', 'journal_entry', $entry->getKey(), null,
+            ['date' => $data['date'], 'reversal_entry_id' => $reversal['id'], 'reversal' => $reversal['number']], trim($data['reason']), $request->user()->getKey());
+
+        return response()->json(['reversal' => $reversal]);
     }
 
     /** @return array{0: string, 1: string, 2: string} kind, from, to (to defaults to the end of last month) */

@@ -189,6 +189,8 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/tax-returns' => 'tax.file',
         'GET api/v1/tax-returns/{taxReturn}' => 'tax.view',
         'POST api/v1/tax-returns/{taxReturn}/settle' => 'tax.file',
+        'POST api/v1/tax/withholding/clear' => 'tax.file',   // 172: tax customers withheld, cleared
+        'POST api/v1/tax/withholding/cleared/{entry}/reverse' => 'tax.file',
 
         'GET api/v1/customers' => 'contacts.view',
         'POST api/v1/customers' => 'contacts.create',
@@ -422,6 +424,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/suppliers/{supplier}/statement' => 'contacts.view',
         'GET api/v1/expenses' => 'expenses.view',
         'POST api/v1/expenses' => 'expenses.create',
+        'GET api/v1/expenses/withholding/{supplier}' => 'expenses.create',   // 172: the suggestion on the form
         'GET api/v1/expenses/{expense}' => 'expenses.view',
         'PUT api/v1/expenses/{expense}' => 'transactions.edit',   // the fixture's is posted: edited in place, as here; a draft asks for expenses.create
         'POST api/v1/expenses/{expense}/post' => 'expenses.create',
@@ -448,6 +451,7 @@ final class PermissionMatrixTest extends TestCase
 
         'GET api/v1/payments-received' => 'payments.view',
         'POST api/v1/payments-received' => 'payments.receive',
+        'GET api/v1/payments-received/withholding' => 'payments.receive',   // 172: the suggestion on Receive payment and a cash sale
         'GET api/v1/payments-received/{payment}' => 'payments.view',
         'PUT api/v1/payments-received/{payment}' => 'transactions.edit',   // 147
         'GET api/v1/payments-received/{payment}/history' => 'payments.view',
