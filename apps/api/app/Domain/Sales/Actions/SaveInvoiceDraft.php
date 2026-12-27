@@ -77,7 +77,9 @@ final class SaveInvoiceDraft
             }
             \App\Domain\Tax\ReverseCharge::assertLines($type, $data['lines'] ?? []);   // 164: purchases only, and only once switched on
             \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
+            \App\Domain\Sales\LineSigns::assertStockQuantities($type, $data['lines'] ?? []);   // goods coming back go on a credit
             $calc = $this->calculate($data);
+            \App\Domain\Sales\LineSigns::assertTotal($type, $calc['totals']['total']);   // negative lines, never a negative total
             if (in_array($type, ['bill', 'expense'], true)) {   // step 10: an expense buys stock items as a bill does
                 $calc['lines'] = $this->stockLinesToInventory($calc['lines']);
             }

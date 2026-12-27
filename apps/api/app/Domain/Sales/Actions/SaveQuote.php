@@ -67,7 +67,9 @@ final class SaveQuote
             \App\Domain\Tax\VatRegistration::assertSale($this->company->get(), $type, $data, $document?->issue_date?->format('Y-m-d'));
             // 151: a quote or an order with stock lines names its warehouse from the start, the main one when none is chosen.
             $data['warehouse_id'] = $this->warehouses->resolve($data['lines'], $data['warehouse_id'] ?? null);
+            \App\Domain\Sales\LineSigns::assertStockQuantities($type, $data['lines']);
             $calc = $this->drafts->calculate($data);
+            \App\Domain\Sales\LineSigns::assertTotal($type, $calc['totals']['total']);   // a line may be below zero, the total not
             // Once it has gone to the customer (or been confirmed) its number stays; a draft takes a typed number in manual mode.
             $calc['header']['number'] = $document !== null && $document->status !== 'draft'
                 ? $document->number

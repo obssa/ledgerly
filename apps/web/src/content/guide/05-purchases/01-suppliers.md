@@ -60,7 +60,7 @@ A payment that was recorded by a journal entry shows here as **Not applied** unt
 | Field | What to enter |
 | --- | --- |
 | **Name** | The supplier's name as it appears on their invoices. Required. |
-| **Email**, **Phone**, **Website** | How to reach them. The phone takes the dialling code of the supplier's country. |
+| **Email**, **Phone**, **Website** | How to reach them. Type the phone as you dial it: the dialling code of the supplier's country is added when you leave the field. The grey code is only an example: left empty, the supplier has no phone. |
 | **Address** | **Address**, **Address line 2**, **City**, **Region**, **Postal code** and **Country**. |
 | **Terms** | How long you have to pay, for example Net 30. It sets the due date on their bills. |
 | **Bill currency** | Leave as **The company's currency** unless they bill you in another currency, for example USD. |

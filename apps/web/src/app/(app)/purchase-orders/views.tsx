@@ -6,7 +6,8 @@ import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { PurchaseOrderStatus } from "@/lib/api";
-import { getAttachments, getBillOptions, getCompanyToday, getLineDimensions, getPurchaseOrder, getPurchaseOrders, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getBillOptions, getCompanyToday, getLineDimensions, getPurchaseOrder, getPurchaseOrders, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
+import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
@@ -111,8 +112,8 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
 }
 
 export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boolean }) {
-  const [doc, today, history, files, dims] = await Promise.all([
-    getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id), getLineDimensions(),
+  const [doc, today, history, files, dims, rateNames] = await Promise.all([
+    getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id), getLineDimensions(), getTaxRateNames(),
   ]);
   if (!doc) notFound();
   // 151: the goods received note names where its goods arrived, starting on the order's warehouse.
@@ -253,11 +254,8 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
               </tbody>
             </table>
           </div>
-          <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>
-            <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(doc.tax_total)}</dd></div>
-            <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(doc.total, doc.currency)}</dd></div>
-          </dl>
+          {/* The same rows as the form (components/DocumentTotals), tax by code. */}
+          <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(doc, rateNames)} />
           {doc.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{doc.notes}</p>}
           {doc.status === "converted" && left && <p className="mt-4 text-[13px] text-muted">Closed before everything came: what is left is no longer on order.</p>}
         </Card>

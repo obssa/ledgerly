@@ -41,7 +41,8 @@ the money.
 ![The credit note form with the reason, the restock box and the lines copied from the invoice](shot:sales-credit-note-new)
 
 The customer, currency and exchange rate are the invoice's, and each line keeps the invoice line's tax (a customer
-exempt from VAT keeps **VAT exempt**). The credit notes of one invoice can never add up to more
+exempt from VAT keeps **VAT exempt**). Its lines are above zero, as the credit note itself takes the amount away: a minus
+in **Qty** or **Unit price** is refused as you type, with Save off. The credit notes of one invoice can never add up to more
 than the invoice: if you try, Evenbooks says how much can still be credited.
 
 In the demo company, Addis Conference Centre's invoice for three coffee ceremony events was credited for one cancelled

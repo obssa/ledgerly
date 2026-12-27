@@ -51,7 +51,10 @@
       "what is default account for their bills",
       "supplier that bills me in usd",
       "can i add a supplier with just a name",
-      "are supplier notes printed on anything"
+      "are supplier notes printed on anything",
+      "supplier phone shows a code i did not type",
+      "wallet number filled with +251 by itself",
+      "how do i enter a supplier phone number"
     ],
     "a-supplier-s-page": [
       "see all bills of one vendor",
@@ -386,7 +389,9 @@
       "why is the tax box greyed on a bill line",
       "bill line for a loan repayment",
       "owner drawings paid by a supplier bill",
-      "why can't i choose the bank account on a bill"
+      "why can't i choose the bank account on a bill",
+      "enter a negative line on a supplier bill",
+      "deduct the deposit the supplier already had on the bill"
     ],
     "approve-a-bill": [
       "post a bill",
@@ -773,7 +778,8 @@
       "why is the paid from balance red",
       "can an expense have a payment date in the future",
       "which category do i choose for an expense line",
-      "buy a fixed asset and pay for it at once"
+      "buy a fixed asset and pay for it at once",
+      "a discount line below zero on an expense receipt"
     ],
     "save-a-draft-and-post-it-later": [
       "receipt not back yet",

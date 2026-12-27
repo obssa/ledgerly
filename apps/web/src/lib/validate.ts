@@ -76,10 +76,24 @@ export function normalisePhone(raw: string, dial?: string): string {
   return `+${code} ${local}`;
 }
 
-/** Only a country code, as the phone field is filled before the number is typed: "+251 " counts as empty. */
+/** Only a country code: "+251 " counts as empty, as no number has been typed after it. */
 export function isBarePrefix(value: string, dial?: string): boolean {
   const v = value.trim();
   return v === "" || v === "+" || (dial !== undefined && digits(v) === digits(dial) && v.startsWith("+"));
+}
+
+/**
+ * A phone value that is only some country's calling code ("+251", "+1 268", "+"), whichever country: no number has at
+ * most four digits after its "+". Sent and kept as no number at all (the API reads it the same way).
+ */
+export function isOnlyCallingCode(value: string): boolean {
+  const v = value.trim();
+  return /^\+[0-9 ]*$/.test(v) && digits(v).length <= 4;
+}
+
+/** A phone value as it is sent: only a calling code is no number. */
+export function phoneOrEmpty(value: string): string {
+  return isOnlyCallingCode(value) ? "" : value;
 }
 
 export function phoneProblem(raw: string, dial?: string): string | null {
