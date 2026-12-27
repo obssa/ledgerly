@@ -235,7 +235,9 @@ final class SalesReceiptController extends Controller
             'salesperson_id' => ['nullable', 'uuid'],   // an active member of the company: checked in SaveInvoiceDraft (044)
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.description' => ['required', 'string', 'max:500'],
-            'lines.*.quantity' => ['required', 'decimal:0,2', 'gt:0'],
+            // As on an invoice, a line may be below zero; the total is above zero and a stock item's quantity is not below it
+            // (LineSigns, in SaveInvoiceDraft).
+            'lines.*.quantity' => ['required', 'decimal:0,2', 'not_in:0'],
             'lines.*.unit_price' => ['required', 'decimal:0,2'],
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where(fn (Builder $q) => $q->where('is_active', true)->where('type', 'income'))],

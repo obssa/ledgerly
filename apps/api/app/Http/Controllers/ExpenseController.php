@@ -191,8 +191,10 @@ final class ExpenseController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
             'lines.*.description' => ['required', 'string', 'max:500'],
-            'lines.*.quantity' => ['required', 'decimal:0,2', 'gt:0'],
-            'lines.*.unit_price' => ['required', 'decimal:0,2', 'gt:0'],
+            // As on a bill, a line may be below zero (a discount, a deposit returned); the total is above zero and a stock
+            // item's quantity is not below it (LineSigns, in SaveInvoiceDraft).
+            'lines.*.quantity' => ['required', 'decimal:0,2', 'not_in:0'],
+            'lines.*.unit_price' => ['required', 'decimal:0,2'],
             // As a bill's line (LineAccounts): kept in the company's currency (137), each refusal saying why.
             'lines.*.account_id' => ['required', 'uuid', \App\Domain\Purchases\LineAccounts::rule(\App\Domain\Purchases\LineAccounts::BILL, $base)],
             'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')->whereIn('kind', ['vat', 'tot'])],

@@ -21,6 +21,12 @@ describe("supplierBody", () => {
     ]))).toEqual({ payout: { bank_name: "Commercial Bank of Ethiopia", account_number: "1000123456789" } });
   });
 
+  it("sends a phone or wallet number holding only a calling code as none", () => {
+    expect(supplierBody(form([["phone", "+251 "], ["payout.mobile_money_provider", "Telebirr"], ["payout.mobile_money_number", "+251 "]])))
+      .toEqual({ phone: null, payout: { mobile_money_provider: "Telebirr" } });
+    expect(supplierBody(form([["phone", "+251 911 234 567"]]))).toEqual({ phone: "+251 911 234 567" });
+  });
+
   it("reads the withholding box only when it was shown", () => {
     expect(supplierBody(form([[WITHHOLDING_SHOWN, "1"]]))).toEqual({ withholding_exempt: false });
     expect(supplierBody(form([[WITHHOLDING_SHOWN, "1"], ["withholding_exempt", "on"], ["withholding_exempt_reason", "WHT-EX-114"]])))

@@ -125,12 +125,16 @@ export function lineAmounts(line: LineInput, _currency?: string, inclusive = fal
 /** A discount on the whole document (113): a percentage of the subtotal, or an amount. */
 export interface DocumentDiscount { type: "percent" | "amount"; value: string }
 
+/** One line after the document's discount: what it adds before tax, its tax, and the discount it took. */
+export interface DiscountedLine { subtotal: Scaled; tax: Scaled; share: Scaled }
+
 /**
  * The discount before tax, as the API gives it (TaxCalculator::discount): shared out over the positive lines in
  * proportion, the last one taking the rounding, each line's tax worked out again on what is left. `subtotal` is before
- * the discount; `total` is what is charged.
+ * the discount; `total` is what is charged. `lines` is each line as saved: its amount after its share of the discount,
+ * its tax, and the share. A negative line (a discount given, a deposit taken off) takes no share and keeps its own tax.
  */
-export function discountedAmounts(lines: LineInput[], currency?: string, inclusive = false, discount?: DocumentDiscount | null): Amounts & { discount: Scaled; taxable: Scaled } {
+export function discountedAmounts(lines: LineInput[], currency?: string, inclusive = false, discount?: DocumentDiscount | null): Amounts & { discount: Scaled; taxable: Scaled; lines: DiscountedLine[] } {
   const each = lines.map((l) => lineAmounts(l, currency, inclusive));
   const subtotal = each.reduce((t, a) => t + a.subtotal, 0n);
   const base = each.reduce((t, a) => (a.subtotal > 0n ? t + a.subtotal : t), 0n);
@@ -141,18 +145,21 @@ export function discountedAmounts(lines: LineInput[], currency?: string, inclusi
   const off = wanted > base ? base : wanted;
   if (off === 0n) {
     const tax = each.reduce((t, a) => t + a.tax, 0n);
-    return { subtotal, discount: 0n, taxable: subtotal, tax, total: subtotal + tax };
+    return { subtotal, discount: 0n, taxable: subtotal, tax, total: subtotal + tax, lines: each.map((a) => ({ subtotal: a.subtotal, tax: a.tax, share: 0n })) };
   }
   const positive = each.map((a, i) => (a.subtotal > 0n ? i : -1)).filter((i) => i >= 0);
   const last = positive[positive.length - 1];
   let given = 0n;
   let tax = 0n;
+  const out: DiscountedLine[] = [];
   each.forEach((a, i) => {
     const share = !positive.includes(i) ? 0n : i === last ? off - given : divRound(off * a.subtotal, base);
     given += share;
-    tax += divRound((a.subtotal - share) * parseRate(lines[i].taxRate ?? "0"), RATE_FACTOR);
+    const lineTax = divRound((a.subtotal - share) * parseRate(lines[i].taxRate ?? "0"), RATE_FACTOR);
+    tax += lineTax;
+    out.push({ subtotal: a.subtotal - share, tax: lineTax, share });
   });
-  return { subtotal, discount: off, taxable: subtotal - off, tax, total: subtotal - off + tax };
+  return { subtotal, discount: off, taxable: subtotal - off, tax, total: subtotal - off + tax, lines: out };
 }
 
 /**
