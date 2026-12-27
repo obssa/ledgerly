@@ -592,9 +592,10 @@ try {
     await landed();
     made.supplierPath = pathOf();
     const balance = await textOf($('section[aria-label="Balance"]').first());
-    check(balance.includes("We owe, less what is not applied"), `the supplier's balance is not headed "We owe, less what is not applied": "${balance.slice(0, 200)}"`);
+    // Paid ahead and used on no bill yet: the balance names it an advance, never a bare minus (27 Dec 2026).
+    check(balance.includes("Paid in advance: not used on a bill yet"), `the supplier's balance is not headed "Paid in advance: not used on a bill yet": "${balance.slice(0, 200)}"`);
     check(/We owe 0\.00 · Not applied [−-]?1,000\.00/.test(balance), `the supplier does not show "We owe 0.00 · Not applied 1,000.00": "${balance.slice(0, 200)}"`);
-    check(/[−-]\s?1,000\.00 ?ETB/.test(balance), `the supplier's net balance is not −1,000.00 ETB: "${balance.slice(0, 200)}"`);
+    check(/1,000\.00 ?ETB advance/.test(balance) && !/[−-]\s?1,000\.00/.test(balance), `the supplier's balance does not read "1,000.00 ETB advance", with no minus: "${balance.slice(0, 200)}"`);
     return `journal ${made.journal}, 1,000.00 not applied for ${OPEN_ITEM_SUPPLIER}`;
   });
 
