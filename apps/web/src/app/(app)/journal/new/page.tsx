@@ -1,6 +1,7 @@
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getJournalOptions, getNextJournalReference, getTransactionDraft } from "@/lib/data";
 import { JournalForm } from "../JournalForms";
+import { FormValue } from "@/components/entry/FormValue";
 
 export const metadata = { title: "New journal entry" };
 
@@ -16,7 +17,7 @@ export default async function NewJournalPage({ searchParams }: PageProps<"/journ
 
   return (
     <>
-      <PageTitle title={draft ? <>Journal entry <Pill>Draft</Pill></> : "Journal entry"} />
+      <PageTitle title={<>Journal entry <FormValue field="reference" initial={next ?? ""} />{draft && <> <Pill>Draft</Pill></>}</>} />
       {!options ? <p className="text-[14px] text-muted">Not available in the demo.</p> : (
         <Card label="Entry">
           {/* A fresh form after "Save and new": the key drops what the last one held. */}

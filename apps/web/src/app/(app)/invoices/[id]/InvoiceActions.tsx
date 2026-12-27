@@ -10,6 +10,7 @@ import type { EditWarning } from "@/lib/editWarnings";
 import type { FormState } from "@/lib/forms";
 import { billAction } from "../../bills/actions";
 import { invoiceAction } from "../actions";
+import { LineText } from "@/components/LineText";
 
 type Go = { action: (data: FormData) => void; state: FormState | undefined; pending: boolean };
 
@@ -60,7 +61,7 @@ export function InvoiceWorkflow({ id, flow, warnings, children }: {
             <input type="hidden" name="action" value="reject" />
             <div>
               <label className="field-label" htmlFor="reject-reason">Reason</label>
-              <input className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder={flow.bill ? "Wrong supplier" : "Wrong customer"} />
+              <LineText className="field" id="reject-reason" name="reason" minLength={3} maxLength={500} required placeholder={flow.bill ? "Wrong supplier" : "Wrong customer"} />
             </div>
             <DialogFooter cancelDisabled={rejecting}>
               <button type="submit" className="btn btn-primary" disabled={rejecting}>{rejecting ? "Rejecting…" : "Reject"}</button>
@@ -85,7 +86,7 @@ export function InvoiceWorkflow({ id, flow, warnings, children }: {
             </p>
             <div>
               <label className="field-label" htmlFor="void-reason">Reason</label>
-              <input className="field" id="void-reason" name="reason" minLength={3} maxLength={500} required />
+              <LineText className="field" id="void-reason" name="reason" minLength={3} maxLength={500} required />
             </div>
             <DialogFooter cancelDisabled={voiding}>
               {/* A posted one the bank statement agrees with, or dated in closed books, asks first; a draft has nothing to ask. */}

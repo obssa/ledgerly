@@ -6,6 +6,7 @@ import { DateInput } from "@/components/DateInput";
 import { useActionState } from "react";
 import { todayIn } from "@/lib/dates";
 import { countStock } from "../../products/actions";
+import { LineText } from "@/components/LineText";
 
 /**
  * The count sheet: what the books say, and what was counted (an empty line is not counted). 098: of one bin, or showing
@@ -58,7 +59,7 @@ export function CountForm({ warehouseId, binId, showBins, lines }: {
       </div>
       <div className="flex flex-wrap items-end gap-2.5 px-3 pb-3">
         <div><label className="field-label" htmlFor="date">Counted on</label><DateInput className="field" id="date" name="date" max={today} defaultValue={today} required /></div>
-        <div className="min-w-[220px] flex-1"><label className="field-label" htmlFor="note">Note</label><input className="field" id="note" name="note" maxLength={300} placeholder="Month-end count" /></div>
+        <div className="min-w-[220px] flex-1"><label className="field-label" htmlFor="note">Note</label><LineText className="field" id="note" name="note" maxLength={300} placeholder="Month-end count" /></div>
       </div>
       <EntryBar cancel="/inventory"><button type="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the count"}</button></EntryBar>
       <p className="px-3 pb-3 text-[13px] text-muted">Each difference is adjusted at cost and posted in one entry to inventory adjustment.</p>
