@@ -16,7 +16,7 @@ import { ApiError, isDemoMode, ledgerly, type Account, type BankRule, type Recur
 import { paged, type ListQuery, type Paged } from "./lists";
 import { refusalOf } from "./tax";
 import { keptInBase } from "./moneyPair";
-import type { MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
+import type { ListAgreement, MoveOffer, PayablesReceivablesCheck, RealizedGains, UnrealizedGains, TransactionReportData, BankPaymentFile, Bin, LeaseDetail, LeaseRegister, Tag, TagKind, TagReport, TransactionTags, DonorReport, IndustryTemplates, StandardChart, DirectCashFlow, FinancialNotes, ItemAssembly, ExpenseClaim, ExpenseClaimList, PurchaseRequisition, RequisitionList, RequisitionOptions, InvoiceWriteOffs, LateInterestPreview, PriceList, PriceListDetail, ScheduledPayments, ScheduledPaymentDetail, Budget, BudgetSummary, BudgetVsActuals, FiscalYearOption, DraftKind, TransactionDraft, TransactionDraftDetail, Insight, Collections } from "./api";
 import { demoCompany, demoCompanySettings, demoCurrencies, demoCustomers, demoDimensions, demoTaxRates, demoNumbering, demoPaymentTerms, demoInvoices, demoProfitAndLoss } from "./demo";
 import { getSession } from "./session";
 import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
@@ -571,7 +571,7 @@ export async function getNumbering(): Promise<Numbering[]> {
   return (await withApi((ctx) => shared.numbering(ctx))).data.filter((n) => types.includes(n.doc_type));
 }
 
-export async function getCustomers(q: { search?: string; archived?: boolean }): Promise<{ data: Customer[]; can: { create: boolean; edit: boolean }; demo: boolean }> {
+export async function getCustomers(q: { search?: string; archived?: boolean }): Promise<{ data: Customer[]; can: { create: boolean; edit: boolean }; demo: boolean; agreement?: ListAgreement | null }> {
   await connection();
   if (isDemoMode()) {
     const s = q.search?.toLowerCase();
@@ -1324,7 +1324,7 @@ export async function getSupplierChoices(): Promise<{ id: string; name: string }
   });
 }
 
-export async function getSuppliers(q: { search?: string; archived?: boolean }): Promise<{ data: Supplier[]; can: { create: boolean; edit: boolean; bill: boolean }; demo: boolean }> {
+export async function getSuppliers(q: { search?: string; archived?: boolean }): Promise<{ data: Supplier[]; can: { create: boolean; edit: boolean; bill: boolean }; demo: boolean; agreement?: ListAgreement | null }> {
   await connection();
   if (isDemoMode()) return { data: [], can: { create: false, edit: false, bill: false }, demo: true };
   const result = await withApi((ctx) => ledgerly.suppliers({ search: q.search || undefined, include_archived: q.archived ? "1" : undefined }, ctx));

@@ -115,11 +115,15 @@ final class ApproveInvoice
                 $due = Money::of((string) $original->amount_due, $invoice->currency);
                 $apply = $due->minus($apply)->isNegative() ? $due : $apply;
                 if (! $apply->isZero()) {
+                    $applicationId = (string) Str::uuid7();
+                    // 139: applied as it is posted, from its own date (never before what it credits).
+                    $on = \App\Domain\Receivables\ApplicationDates::latest($invoice->issue_date?->format('Y-m-d'), $original->issue_date?->format('Y-m-d'));
+                    // 169: in another currency at another rate than its invoice's, with the exchange difference.
+                    $fx = app(\App\Domain\Receivables\ApplyCredit::class)->difference($invoice, $original, $apply, $applicationId, $on, $userId);
                     DB::table('credit_applications')->insert([
-                        'id' => (string) Str::uuid7(), 'company_id' => $company->getKey(), 'credit_note_id' => $invoice->getKey(),
+                        'id' => $applicationId, 'company_id' => $company->getKey(), 'credit_note_id' => $invoice->getKey(),
                         'invoice_id' => $original->getKey(), 'amount' => $apply->toDecimalString(), 'created_by' => $userId,
-                        // 139: applied as it is posted, from its own date (never before what it credits).
-                        'applied_on' => \App\Domain\Receivables\ApplicationDates::latest($invoice->issue_date?->format('Y-m-d'), $original->issue_date?->format('Y-m-d')),
+                        'applied_on' => $on, 'fx_entry_id' => $fx?->getKey(),
                     ]);
                 }
             }

@@ -56,13 +56,18 @@ final class SupplierController extends Controller
             ->orderBy('name')->limit(500)
             ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'default_expense_account_id', 'is_active', 'address']);   // 112: the mailing address a new bill shows
 
-        $balances = $this->balances($suppliers->pluck('id')->all());
+        // 169: unsearched, every name's balance is worked out once, so the list can say whether it agrees with the ledger.
+        $current = app(CurrentCompany::class);
+        $all = ($q['search'] ?? null) === null ? \App\Domain\Reports\ControlAgreement::balances($current->id(), 'payable', (string) $current->get()->base_currency, $current->today()) : null;
+        $balances = $all ?? $this->balances($suppliers->pluck('id')->all());
 
         return response()->json([
             // open_balance is the net figure in the company's currency: owes less not_applied (credits and payments waiting to
             // be used). overdue is the part of owes past due; open_foreign, the net in each other currency, in it.
             'data' => $suppliers->map(fn (Contact $c) => [...$c->toArray(), ...OpenItems::figures($balances[$c->getKey()] ?? null)]),
             'can' => $this->can(),
+            // The control account at today against every supplier's balance, archived ones included (null when searched).
+            'agreement' => $all === null ? null : \App\Domain\Reports\ControlAgreement::forList($current->id(), 'payable', (string) $current->get()->base_currency, $current->today(), $all),
         ]);
     }
 

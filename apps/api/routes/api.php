@@ -333,6 +333,8 @@ Route::prefix('v1')->group(function () {
             Route::post('revaluations', [RevaluationController::class, 'store']);
             // 137: the value left in the company's currency at a nil foreign balance, to exchange gain or loss (accounting.revalue).
             Route::post('accounts/{account}/clear-remainder', [RevaluationController::class, 'clearRemainder']);
+            // 169: a credit applied across two rates before its exchange difference was booked with it (accounting.revalue).
+            Route::post('credit-applications/{application}/exchange-difference', [RevaluationController::class, 'creditDifference'])->whereUuid('application');
             Route::get('journal-requests/{journalRequest}', [JournalRequestController::class, 'show'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/approve', [JournalRequestController::class, 'approve'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/reject', [JournalRequestController::class, 'reject'])->whereUuid('journalRequest');

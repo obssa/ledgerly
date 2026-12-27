@@ -924,7 +924,10 @@
       "credit note is bigger than what the invoice still owes",
       "customer has no other open invoice for the credit note",
       "invoice not offered when applying a credit note",
-      "set off a cn against the customer's next invoice"
+      "set off a cn against the customer's next invoice",
+      "apply a dollar credit note to an invoice at a different rate",
+      "exchange gain when applying a usd credit note",
+      "credit note and invoice have different exchange rates"
     ],
     "use-a-credit": [
       "apply credit note while receiving a payment",

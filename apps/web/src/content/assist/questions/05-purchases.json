@@ -546,7 +546,10 @@
       "offset a debit note against what we owe",
       "take a supplier credit off a bill without voiding it",
       "save a supplier refund as a draft",
-      "why is a bill not offered when applying a supplier credit"
+      "why is a bill not offered when applying a supplier credit",
+      "apply a usd supplier credit to a bill at another rate",
+      "exchange difference when using a supplier credit",
+      "supplier credit and bill at different exchange rates"
     ],
     "who-can-do-this": [
       "who can record a supplier credit",

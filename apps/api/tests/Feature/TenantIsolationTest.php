@@ -55,11 +55,13 @@ final class TenantIsolationTest extends TestCase
         $this->b['bank_deposit'] = $this->depositIn($this->b);
         $this->b['transfer'] = $this->transferIn($this->b);
         $this->b['transaction_draft'] = $this->draftIn($this->b);
+        $this->b['credit_application'] = $this->creditAppliedIn($this->b);
         $this->b['assist_event'] = $this->preparedIn($this->b);
         $this->a = $this->companyWithRecords('a@example.test', 'Company A Trading');
         $this->a['bank_deposit'] = $this->depositIn($this->a);
         $this->a['transfer'] = $this->transferIn($this->a);
         $this->a['transaction_draft'] = $this->draftIn($this->a);
+        $this->a['credit_application'] = $this->creditAppliedIn($this->a);
         $this->userA = $this->lastUser;
         $this->actingAs($this->userA, 'sanctum');
     }
@@ -89,6 +91,22 @@ final class TenantIsolationTest extends TestCase
 
         return $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-10', 'from_account_id' => $ids['bank'], 'to_account_id' => $cash, 'amount' => '5'],
             ['X-Company-Id' => $ids['company']])->assertCreated()->json('id');
+    }
+
+    /**
+     * A credit applied in the company (169 names one in its route), by its owner: a credit note of 5.00 on the fixture's
+     * invoice, approved, which applies it to that invoice. Made here, not in the shared fixture, for the same reason.
+     *
+     * @param  array<string, string>  $ids
+     */
+    private function creditAppliedIn(array $ids): string
+    {
+        $h = ['X-Company-Id' => $ids['company']];
+        $credit = $this->postJson("/api/v1/invoices/{$ids['invoice']}/credit-notes", ['issue_date' => '2026-11-05',
+            'lines' => [['description' => 'Allowance', 'quantity' => '1', 'unit_price' => '5', 'account_id' => $ids['sales']]]], $h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/invoices/{$credit}/approve", [], $h)->assertOk();
+
+        return (string) $this->owner()->table('credit_applications')->where(['company_id' => $ids['company'], 'credit_note_id' => $credit])->value('id');
     }
 
     /**

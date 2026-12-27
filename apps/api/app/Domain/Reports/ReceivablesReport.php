@@ -53,12 +53,14 @@ final class ReceivablesReport
      * in `not_applied`) shown apart, never in a period; and the total, which equals the customer's balance on the
      * receivable account. A manual journal's line on the account for a customer (140) is an open item as well: one that
      * raises the balance is aged by its due date (the journal's date when it has none) with the invoices, type `journal`
-     * with its journal number; one that lowers it is listed in `not_applied`. What the ledger holds for a customer beyond
-     * those (a revaluation) is its own figure, `other`. A document issued after the date is not counted: it was not owed yet. Payables read the same with the
+     * with its journal number; one that lowers it is listed in `not_applied`. A revaluation of foreign balances on the date
+     * (169) is its own figure, `unrealised`: the unrealised exchange difference (Unrealised). Anything else the ledger holds
+     * for a customer beyond those is `other`, which the payables and receivables check explains. A document issued after the date is not counted: it was not owed yet. Payables read the same with the
      * sign turned (what is owed to the supplier is a credit balance).
      *
-     * Per party: each period, not_applied (a credit, so negative), other, credits (not_applied + other: kept for
-     * readers from before) and total = periods + not_applied + other.
+     * Per party: each period, not_applied (a credit, so negative), unrealised, other, credits (not_applied + unrealised +
+     * other: kept for readers from before) and total = periods + not_applied + unrealised + other. With no filter, `ledger`
+     * is the control account in the trial balance at the date (ControlAgreement), lines with no name included.
      *
      * @return array<string, mixed>
      */
@@ -76,6 +78,7 @@ final class ReceivablesReport
              WHERE l.company_id = ?::uuid AND l.account_id = ?::uuid AND l.contact_id IS NOT NULL AND l.entry_date <= ?::date
              GROUP BY l.contact_id
             SQL, [$companyId, $receivableAccountId, $asOf]))->pluck('balance', 'contact_id');
+        $unrealised = $dims !== [] ? [] : Unrealised::byContact($companyId, $receivableAccountId, $asOf);
 
         $zero = fn () => Money::zero($currency);
         $blank = fn () => ['buckets' => array_fill_keys($buckets, $zero()), 'not_applied' => $zero()];
@@ -113,7 +116,7 @@ final class ReceivablesReport
 
         $names = DB::table('contacts')->where('company_id', $companyId)->whereIn('id', array_keys($rows))->pluck('name', 'id');
         $out = [];
-        $totals = array_fill_keys([...$buckets, 'not_applied', 'other', 'credits', 'total'], $zero());
+        $totals = array_fill_keys([...$buckets, 'not_applied', 'unrealised', 'other', 'credits', 'total'], $zero());
         foreach ($rows as $contactId => $r) {
             $owed = array_reduce($r['buckets'], fn (Money $s, Money $m) => $s->plus($m), $zero());
             $total = Money::of((string) ($ledger[$contactId] ?? '0'), $currency);
@@ -123,8 +126,12 @@ final class ReceivablesReport
             if ($dims !== []) {
                 $total = $owed;
             }
-            // Anything else on the control account for the party (a revaluation): shown, never hidden.
-            $other = $total->minus($owed)->minus($r['not_applied']);
+            // A revaluation on the date, then anything else on the control account for the party: shown, never hidden.
+            $u = Money::of((string) ($unrealised[$contactId] ?? '0'), $currency);
+            if ($payable) {
+                $u = $u->negated();
+            }
+            $other = $total->minus($owed)->minus($r['not_applied'])->minus($u);
             if ($owed->isZero() && $total->isZero() && $r['not_applied']->isZero()) {
                 continue;
             }
@@ -134,19 +141,23 @@ final class ReceivablesReport
                 $totals[$b] = $totals[$b]->plus($r['buckets'][$b]);
             }
             $row['not_applied'] = $r['not_applied']->toDecimalString();
+            $row['unrealised'] = $u->toDecimalString();
             $row['other'] = $other->toDecimalString();
-            $row['credits'] = $r['not_applied']->plus($other)->toDecimalString();
+            $row['credits'] = $r['not_applied']->plus($u)->plus($other)->toDecimalString();
             $row['total'] = $total->toDecimalString();
             $totals['not_applied'] = $totals['not_applied']->plus($r['not_applied']);
+            $totals['unrealised'] = $totals['unrealised']->plus($u);
             $totals['other'] = $totals['other']->plus($other);
-            $totals['credits'] = $totals['credits']->plus($r['not_applied'])->plus($other);
+            $totals['credits'] = $totals['credits']->plus($r['not_applied'])->plus($u)->plus($other);
             $totals['total'] = $totals['total']->plus($total);
             $out[] = $row;
         }
         usort($out, fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
 
         return ['as_of' => $asOf, 'currency' => $currency, 'interval' => $interval, 'periods' => $periods, 'buckets' => $buckets, 'rows' => $out,
-            'totals' => array_map(fn (Money $m) => $m->toDecimalString(), $totals), 'documents' => $documents, 'not_applied' => $credits];
+            'totals' => array_map(fn (Money $m) => $m->toDecimalString(), $totals), 'documents' => $documents, 'not_applied' => $credits,
+            // 169: the control account in the trial balance at the date, every line counted (null filtered by class or location).
+            'ledger' => $dims !== [] ? null : ControlAgreement::ledger($companyId, $receivableAccountId, $currency, $asOf, $payable)];
     }
 
     /**

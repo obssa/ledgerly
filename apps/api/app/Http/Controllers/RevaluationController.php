@@ -87,6 +87,18 @@ final class RevaluationController extends Controller
         return response()->json($result, 201);
     }
 
+    /**
+     * 169: the exchange difference of a credit applied across two rates before it was booked with the application, listed
+     * on the payables and receivables check. Posted only when asked, dated the day it was applied or the first open day,
+     * and audited (PostCreditDifference).
+     */
+    public function creditDifference(Request $request, string $application, \App\Domain\Receivables\PostCreditDifference $post): JsonResponse
+    {
+        $this->authorizeCompany('accounting.revalue');
+
+        return response()->json($post->handle($application, $request->user()->getKey()), 201);
+    }
+
     /** @return array{as_of: string, rates?: array<string, string>} a date before today (it is reversed the next day) and rates by currency */
     private function validated(Request $request): array
     {

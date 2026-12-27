@@ -3285,7 +3285,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "credit note is bigger than what the invoice still owes",
    "customer has no other open invoice for the credit note",
    "invoice not offered when applying a credit note",
-   "set off a cn against the customer's next invoice"
+   "set off a cn against the customer's next invoice",
+   "apply a dollar credit note to an invoice at a different rate",
+   "exchange gain when applying a usd credit note",
+   "credit note and invoice have different exchange rates"
   ],
   "use-a-credit": [
    "apply credit note while receiving a payment",
@@ -4001,7 +4004,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "offset a debit note against what we owe",
    "take a supplier credit off a bill without voiding it",
    "save a supplier refund as a draft",
-   "why is a bill not offered when applying a supplier credit"
+   "why is a bill not offered when applying a supplier credit",
+   "apply a usd supplier credit to a bill at another rate",
+   "exchange difference when using a supplier credit",
+   "supplier credit and bill at different exchange rates"
   ],
   "who-can-do-this": [
    "who can record a supplier credit",
@@ -8085,7 +8091,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "accounts receivable aging",
    "who has not paid me",
    "other ledger movement column",
-   "is a customer's overdue amount growing"
+   "is a customer's overdue amount growing",
+   "does the aged receivables report agree with the trial balance",
+   "ar ageing total is different from accounts receivable in the trial balance",
+   "ap ageing does not match accounts payable on the trial balance",
+   "what does no difference mean at the bottom of the ageing",
+   "trade receivables in the ledger line on the ageing report",
+   "why does the ageing say differs",
+   "aging report and trial balance show different receivables",
+   "customer list total does not match accounts receivable",
+   "unrealised exchange difference column on the ageing",
+   "revaluation shows on the aged receivables"
   ],
   "ar-ageing-detail": [
    "list every unpaid invoice by how late it is",
@@ -8149,7 +8165,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "reconcile accounts receivable to its open items",
    "move to accounts payable button",
    "does the check change anything in my books",
-   "subledger does not agree with the control account"
+   "subledger does not agree with the control account",
+   "post the difference button on the payables and receivables check",
+   "credit note applied at a different exchange rate left a difference",
+   "old usd credit applied with no exchange gain or loss",
+   "fix exchange difference on a credit applied before",
+   "supplier credit in dollars applied to a bill at another rate",
+   "credits applied with no exchange difference",
+   "who can post the missing exchange difference",
+   "what date is the exchange difference posted on"
   ],
   "the-same-balance-everywhere": [
    "customer balance differs between two pages",
