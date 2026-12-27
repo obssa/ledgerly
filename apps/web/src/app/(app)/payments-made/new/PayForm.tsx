@@ -8,8 +8,9 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import { Card } from "@/components/ui";
 import type { PayOptions } from "@/lib/data";
 import { formatAmount } from "@/lib/format";
-import { exchangeNote, exchangeOnPayment, openAmounts, openingCurrency, otherCurrencies, paymentAccounts, paymentCurrencies, paymentTotals, settleProblem, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
+import { allocationBlock, allocationCheck, amountFollowing, exchangeNote, exchangeOnPayment, keptLeftOver, openAmounts, openingCurrency, otherCurrencies, paymentAccounts, paymentCurrencies, paymentTotals, spreadOverOwed, suggestedWithholding, withholdingBasis, withholdingHint } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
+import { AllocationSummary } from "@/components/AllocationSummary";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
 import { itemLabel } from "@/lib/applications";
 import { editPaymentMade, payBills } from "../actions";
@@ -66,7 +67,13 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   const owedCount = bills.length + journals.length;
   const advice = options.advice;
 
-  const [amount, setAmount] = useState(groupAmount(kept("amount")));
+  // The amount as typed. Until something is typed in it, it follows what is allocated (amountFollowing, below).
+  const [typedAmount, setTypedAmount] = useState(groupAmount(kept("amount")));
+  const [amountTyped, setAmountTyped] = useState(Boolean(kept("amount")));
+  const [amountAsked, setAmountAsked] = useState(false);
+  // Money left over is kept as an advance to the supplier only on purpose: the tick, for at least what is left. An
+  // edited payment's advance was kept once already, and a draft saved ticked keeps its tick.
+  const [keptUpTo, setKeptUpTo] = useState<string | null>(() => keptLeftOver(saved, Boolean(editing)));
   // An account in the payment's currency, or in the company's: through a birr account, what it moved is entered.
   // With any opened here by "+ Add new" (Banking's form in a dialog).
   const [addedBanks, setAddedBanks] = useState<PayOptions["accounts"]>([]);
@@ -78,10 +85,6 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   // An edit never falls back to the first account: the payment's own is in the list (the page puts it there), or one is chosen.
   const account = accounts.find((a) => a.id === accountId) ?? (editing ? undefined : accounts[0]);
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
-  // In another currency: the rate for the date, filled in; through a birr account, the birr amount at it (or the rate
-  // worked out from the birr amount typed from the bank slip). components/PaymentRate.tsx.
-  const rate = usePaymentRate({ base: options.baseCurrency, currency, date: paidOn, amount, cross,
-    keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing) });
   const [fee, setFee] = useState(groupAmount(kept("fee")));
   const [withholding, setWithholding] = useState(groupAmount(kept("withholding")));
   const [chosenMethod, setMethod] = useState(kept("method") ?? "bank_transfer");
@@ -103,9 +106,22 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   const itemAlloc = typedList(itemBy, journals.map((j) => j.id));
   const setAlloc = (list: string[]) => setAllocBy(typedById(bills.map((b) => b.id), list));
   const setItemAlloc = (list: string[]) => setItemBy(typedById(journals.map((j) => j.id), list));
+  // What each row still owes and what is typed against it: allocated against paid, checked while typing.
+  const settleRows = [
+    ...bills.map((b, i) => ({ label: b.number ?? "The bill", owed: b.amount_due, typed: alloc[i] ?? "" })),
+    ...journals.map((j, i) => ({ label: itemLabel(j), owed: j.open, typed: itemAlloc[i] ?? "" })),
+  ];
+  const amount = amountTyped ? typedAmount : amountFollowing(allocationCheck("0", "0", settleRows).allocated, withholding);
+  const setAmount = (v: string) => { setTypedAmount(v); setAmountTyped(true); setAmountAsked(false); };
+  // In another currency: the rate for the date, filled in; through a birr account, the birr amount at it (or the rate
+  // worked out from the birr amount typed from the bank slip). components/PaymentRate.tsx.
+  const rate = usePaymentRate({ base: options.baseCurrency, currency, date: paidOn, amount, cross,
+    keptRate: kept("fx_rate"), keptMoved: kept("account_amount"), editing: Boolean(editing) });
   // Another currency, from the select or the note: its own accounts and open items, nothing typed against the last one's.
-  const switchTo = (c: string) => { setCurrency(c); setAccountId(""); rate.reset(); setAllocBy({}); setItemBy({}); };
-  const totals = paymentTotals(amount, withholding, [...alloc, ...itemAlloc]);
+  const switchTo = (c: string) => { setCurrency(c); setAccountId(""); rate.reset(); setAllocBy({}); setItemBy({}); setKeptUpTo(null); };
+  const totals = allocationCheck(amount, withholding, settleRows);
+  const blocked = allocationBlock(totals, keptUpTo, "bill");
+  const over = new Map(totals.rowsOver.map((r) => [r.index, r.text]));
   // The exchange gain or loss the payment will book: each bill cleared at the rate it was entered at.
   const settledAt = [
     ...bills.map((b, i) => ({ number: b.number, amount: alloc[i] ?? "", rate: b.fx_rate ?? "" })),
@@ -113,22 +129,24 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   ];
   const fxNote = rate.foreign ? exchangeNote(exchangeOnPayment({ direction: "out", amount, fee: noBank ? "" : fee, withholding, rate: rate.rate,
     moved: rate.cross ? rate.moved : null, settled: settledAt }), options.baseCurrency, settledAt, "bill") : null;
-  const [keepAsCredit, setKeepAsCredit] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // Submitted by hand: the fields keep what was typed when a save is refused, and an empty Settle column is caught first.
-  // Save draft keeps it as it stands, finished or not.
+  // Submitted by hand: the fields keep what was typed when a save is refused. Recording needs an amount (asked for
+  // beside it) and the money allocated, or what is left kept on purpose (Record is off until then); Save draft keeps it
+  // as it stands, finished or not.
   // The save may be asked to be confirmed first: the same data is then sent again with what was confirmed.
   const confirm = useConfirmResubmit(state, (data) => startTransition(() => action(data)));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const by = (e.nativeEvent as unknown as SubmitEvent).submitter;
     const keeping = by instanceof HTMLButtonElement && by.value === "draft";
-    const missing = keeping ? null : settleProblem([...alloc, ...itemAlloc], owedCount, keepAsCredit, "bill");
-    setProblem(missing);
-    if (missing) {
-      e.currentTarget.querySelector<HTMLInputElement>('input[name^="alloc:"], input[name^="item:"]')?.focus();
+    if (!keeping && amount.trim() === "") {
+      setAmountAsked(true);
+      e.currentTarget.querySelector<HTMLInputElement>("#amount")?.focus();
       return;
     }
+    const why = keeping ? null : allocationBlock(totals, keptUpTo, "bill");
+    setProblem(why);
+    if (why) return;
     const data = formDataOf(e.currentTarget, by);
     confirm.sent(data);
     startTransition(() => action(data));
@@ -191,7 +209,7 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
         {owedCount > 0 && <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} className="m-1 mb-2" />}
         {owedCount === 0 ? (
           <div className="p-3">
-            <p className="text-sm text-muted">No open bills in {currency}. A payment now is an advance to the supplier.</p>
+            <p className="text-sm text-muted">No open bills in {currency}: the payment becomes an advance to the supplier.</p>
             <OtherCurrencies items={others} noun="bill" onSwitch={switchTo} empty className="mt-2" />
           </div>
         ) : (
@@ -208,8 +226,10 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
                     <td className={`num ${b.due_date !== null && b.due_date < today ? "font-semibold text-bad" : ""}`}><Dt v={b.due_date} /></td>
                     <td className="num text-right">{formatAmount(b.amount_due)}</td>
                     <td className="text-right">
-                      <input aria-label={`Pay ${b.number}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${problem ? "!border-bad" : ""}`} name={`alloc:${b.id}`}
-                        value={alloc[i] ?? ""} onChange={(e) => setAllocBy((a) => ({ ...a, [b.id]: e.target.value }))} />
+                      <input aria-label={`Pay ${b.number}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${over.has(i) ? "!border-bad" : ""}`} name={`alloc:${b.id}`}
+                        aria-invalid={over.has(i) || undefined} aria-describedby={over.has(i) ? `over-${b.id}` : undefined}
+                        value={alloc[i] ?? ""} onChange={(e) => { setAllocBy((a) => ({ ...a, [b.id]: e.target.value })); setProblem(null); }} />
+                      {over.has(i) && <p id={`over-${b.id}`} className="mt-1 text-[12px] font-semibold text-bad">{over.get(i)}</p>}
                     </td>
                   </tr>
                 ))}
@@ -220,8 +240,10 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
                     <td className={`num ${j.due_date !== null && j.due_date < today ? "font-semibold text-bad" : ""}`}><Dt v={j.due_date} /></td>
                     <td className="num text-right">{formatAmount(j.open)}</td>
                     <td className="text-right">
-                      <input aria-label={`Pay ${itemLabel(j)}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${problem ? "!border-bad" : ""}`} name={`item:${j.id}`}
-                        value={itemAlloc[i] ?? ""} onChange={(e) => setItemBy((a) => ({ ...a, [j.id]: e.target.value }))} />
+                      <input aria-label={`Pay ${itemLabel(j)}`} inputMode="decimal" className={`field num ml-auto w-[130px] text-right ${over.has(bills.length + i) ? "!border-bad" : ""}`} name={`item:${j.id}`}
+                        aria-invalid={over.has(bills.length + i) || undefined} aria-describedby={over.has(bills.length + i) ? `over-${j.id}` : undefined}
+                        value={itemAlloc[i] ?? ""} onChange={(e) => { setItemBy((a) => ({ ...a, [j.id]: e.target.value })); setProblem(null); }} />
+                      {over.has(bills.length + i) && <p id={`over-${j.id}`} className="mt-1 text-[12px] font-semibold text-bad">{over.get(bills.length + i)}</p>}
                     </td>
                   </tr>
                 ))}
@@ -229,30 +251,21 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
             </table>
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-3 pb-2 pt-3 text-sm">
+        <AllocationSummary c={totals} currency={currency} kind="bill" contactName={options.supplier.name} keptUpTo={keptUpTo}
+          onKeep={(upTo) => { setKeptUpTo(upTo); setProblem(null); }}>
           {owedCount > 0 && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" data-assist="pay-all" className="btn" onClick={payAll}>Pay all, with withholding</button>
-              <button type="button" className="btn" onClick={spread}>Spread the amount</button>
+              <button type="button" data-assist="pay-all" className="btn" onClick={() => { payAll(); setProblem(null); }}>Pay all, with withholding</button>
+              <button type="button" className="btn" onClick={() => { spread(); setProblem(null); }}>Spread the amount</button>
             </div>
           )}
-          {owedCount > 0 && (
-            <label className="flex items-center gap-2 text-[13px]">
-              <input type="checkbox" data-state="" name="keep_as_credit" className="size-4" checked={keepAsCredit} onChange={(e) => { setKeepAsCredit(e.target.checked); setProblem(null); }} />
-              Pay no bill now: keep it all as an advance to the supplier
-            </label>
-          )}
-          <dl className="ml-auto flex gap-5">
-            <div><dt className="text-muted">Settles</dt><dd className="num font-semibold">{formatAmount(totals.settles)}</dd></div>
-            <div><dt className="text-muted">Allocated</dt><dd className="num font-semibold">{formatAmount(totals.allocated)}</dd></div>
-            <div><dt className="text-muted">Advance</dt><dd className={`num font-semibold ${totals.credit.startsWith("-") ? "text-bad" : ""}`}>{formatAmount(totals.credit)}</dd></div>
-          </dl>
-        </div>
+        </AllocationSummary>
       </Card>
 
       <Card label="Payment">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-          <Field name="amount" label={`Amount paid (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount")} hint="What reaches the supplier" />
+          <Field name="amount" label={`Amount paid (${currency})`} value={amount} onChange={setAmount} required invalid={bad("amount") || amountAsked}
+            hint={amountAsked ? "Type the amount paid." : !amountTyped && amount !== "" ? "What is paid above, less the tax withheld, until you type it" : "What reaches the supplier"} />
           <Field name="withholding" label="Tax withheld" value={withholding} onChange={setWithholding} invalid={bad("withholding")}
             hint={advice?.applies ? withholdingHint(advice, basis) : advice?.note}
             disabled={advice !== null && !advice.applies && advice.note.startsWith("Exempt")} />
@@ -295,10 +308,10 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
         fx_rate: currency === options.baseCurrency || !rate.rate.trim() ? null : plainAmount(rate.rate),
       } : null} />
       {!options.demo && (
-        <EntryBar>
+        <EntryBar info={blocked && <span role="status" className="text-[13px] font-semibold text-bad" data-save-blocked="">{blocked}</span>}>
           {/* E2: kept to finish later; nothing is in the books until it is recorded. A posted payment being edited is saved or left as it is. */}
           {!editing && <button type="submit" name="intent" value="draft" formNoValidate className="btn" disabled={pending}>Save draft</button>}
-          <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : "Record payment"}</button>
+          <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || accounts.length === 0 || Boolean(blocked)}>{editing ? (pending ? "Saving…" : "Save changes") : pending ? "Recording…" : "Record payment"}</button>
         </EntryBar>
       )}
       {accounts.length === 0 && <p className="text-sm text-muted">No bank, cash or mobile-money account in {currency} or {options.baseCurrency}.</p>}

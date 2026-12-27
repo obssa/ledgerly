@@ -156,7 +156,7 @@ final class PurchaseAndReceiptPdfTest extends TestCase
         $this->assertStringContainsString('filename="Receipt-2026-11-03-', (string) $file->headers->get('Content-Disposition'));
 
         // What is not applied is the customer's credit; a reversed payment prints VOID.
-        $credit = $this->postJson('/api/v1/payments-received', ['contact_id' => $c['contact'], 'account_id' => $c['bank'], 'payment_date' => '2026-11-14', 'method' => 'bank_transfer',
+        $credit = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $c['contact'], 'account_id' => $c['bank'], 'payment_date' => '2026-11-14', 'method' => 'bank_transfer',
             'currency' => 'ETB', 'amount' => '75', 'reference' => 'CBE-889'], $h)->assertCreated()->json('id');
         $html = $page($credit);
         $this->assertStringContainsString("Not applied to an invoice: it is the customer&#039;s credit.", $html);

@@ -35,7 +35,9 @@
       "ap balance per vendor",
       "supplier i owe in another currency",
       "what does the number after the dollar amount mean on suppliers",
-      "how many usd bills do i owe a supplier"
+      "how many usd bills do i owe a supplier",
+      "supplier balance shows a minus",
+      "what does advance mean next to a supplier's balance"
     ],
     "add-a-supplier": [
       "create a new vendor",
@@ -608,7 +610,12 @@
       "pay a usd bill from the birr account",
       "which rate does paying a dollar bill use",
       "exchange loss on paying a foreign bill",
-      "the bank took a different birr amount for the dollar bill"
+      "the bank took a different birr amount for the dollar bill",
+      "amount paid and allocated to bills differ",
+      "keep the rest as an advance to the supplier",
+      "allocated more than i paid the supplier",
+      "record payment is off on pay bills",
+      "bill owes only less than what i typed"
     ],
     "use-a-credit": [
       "apply an advance to a bill",

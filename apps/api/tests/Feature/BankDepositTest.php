@@ -53,7 +53,8 @@ final class BankDepositTest extends TestCase
     private function received(string $amount, array $more = []): string
     {
         return $this->postJson('/api/v1/payments-received', [...['contact_id' => $this->c['contact'], 'account_id' => $this->undeposited,
-            'payment_date' => '2026-11-06', 'method' => 'cheque', 'reference' => 'CHQ-' . $amount, 'currency' => 'ETB', 'amount' => $amount], ...$more], $this->h)
+            'payment_date' => '2026-11-06', 'method' => 'cheque', 'reference' => 'CHQ-' . $amount, 'currency' => 'ETB', 'amount' => $amount,
+            'acknowledge' => ['unallocated']], ...$more], $this->h)
             ->assertCreated()->json('id');
     }
 

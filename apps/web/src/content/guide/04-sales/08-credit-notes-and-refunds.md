@@ -68,7 +68,8 @@ already paid (or the credit is bigger than what was owed), the rest stays on the
 1. Open the credit note from **Sales › Credit notes** and click **Apply credit**, at the top of the page. The pop-up
    shows the **Credit left**.
 2. Choose the **Invoice** (open invoices of the same customer, in the same currency).
-3. Check the **Amount** and click **Apply credit**.
+3. Check the **Amount** and click **Apply credit**. More than the credit left, or than the invoice owes, shows in red
+   with the reason, and the button stays off.
 
 If the customer has no other open invoice, the credit simply waits on their account.
 
@@ -132,7 +133,7 @@ When the customer wants their money back rather than a credit:
 
 1. Open the credit note and click **More**, then **Pay the credit back**. For an overpayment, open the payment and
    find the panel **Pay the credit back**.
-2. Check the **Amount**: at most what is left.
+2. Check the **Amount**: at most what is left. More shows in red, and **Record refund** stays off.
 3. Choose the account it is **Paid from**, the **Payment method** and the **Date**.
 4. Add a **Cheque number (cheques only)** or a **Reference**.
 5. Click **Record refund**. The refund opens.

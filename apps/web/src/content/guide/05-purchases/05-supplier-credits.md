@@ -104,7 +104,8 @@ The summary beside it shows the **Remaining credit**.
 
 1. Click **Apply credit**, at the top of the page. The pop-up shows the **Credit left**.
 2. Choose the **Bill**. Only the same supplier's open bills in the same currency are offered.
-3. Type the **Amount** to apply.
+3. Type the **Amount** to apply. More than the credit left, or than the bill owes, shows in red with the reason, and
+   the button stays off.
 4. Click **Apply credit**.
 
 If the supplier has no other open bill, the pop-up says so and the credit waits for their next bill.
@@ -134,7 +135,7 @@ on dates and closed books.
 When the supplier pays you the money back instead:
 
 1. Open the credit and click **More**, then **Record a refund**.
-2. Type the **Amount** (at most what is left).
+2. Type the **Amount** (at most what is left: more shows in red, and the button stays off).
 3. Choose where it went in **Received into**: a bank, cash or mobile money account.
 4. Choose the **Payment method** and **Date**. For a cheque, type the **Cheque number (cheques only)**.
 5. Add a **Reference** and click **Record refund received**.
