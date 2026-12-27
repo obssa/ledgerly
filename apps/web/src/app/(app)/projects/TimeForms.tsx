@@ -8,6 +8,7 @@ import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { billTime, changeTime, logTime, removeTime } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { LineText } from "@/components/LineText";
 
 type Option = { id: string; code: string; name: string; parent_id?: string | null };
 
@@ -37,7 +38,7 @@ export function LogTime({ projects, projectId }: { projects: Option[]; projectId
         <div><label className="field-label" htmlFor="hours">Hours</label><input className={`field num w-[90px] ${bad("hours") ? "!border-bad" : ""}`} id="hours" name="hours" inputMode="decimal" required placeholder="2.5" /></div>
         <div><label className="field-label" htmlFor="rate">Rate</label><input className={`field num w-[110px] ${bad("rate") ? "!border-bad" : ""}`} id="rate" name="rate" inputMode="decimal" /></div>
         <label className="flex items-center gap-2 pb-2 text-[14px]"><input type="checkbox" name="billable" defaultChecked /> Billable</label>
-        <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="note">What was done</label><input className="field" id="note" name="note" maxLength={500} /></div>
+        <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="note">What was done</label><LineText className="field" id="note" name="note" maxLength={500} /></div>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Logging…" : "Log hours"}</button>
       </div>
     </ActionForm>
@@ -96,7 +97,7 @@ export function EditTime({ entry, projects }: { entry: TimeEntry; projects: Opti
         <div><label className="field-label" htmlFor={id("hours")}>Hours</label><input className={`field num w-[90px] ${bad("hours") ? "!border-bad" : ""}`} id={id("hours")} name="hours" inputMode="decimal" defaultValue={entry.hours} required /></div>
         <div><label className="field-label" htmlFor={id("rate")}>Rate</label><input className={`field num w-[110px] ${bad("rate") ? "!border-bad" : ""}`} id={id("rate")} name="rate" inputMode="decimal" defaultValue={entry.rate ?? ""} /></div>
         <label className="flex items-center gap-2 pb-2 text-[14px]"><input type="checkbox" name="billable" defaultChecked={entry.billable} /> Billable</label>
-        <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor={id("note")}>What was done</label><input className="field" id={id("note")} name="note" maxLength={500} defaultValue={entry.note ?? ""} /></div>
+        <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor={id("note")}>What was done</label><LineText className="field" id={id("note")} name="note" maxLength={500} defaultValue={entry.note ?? ""} /></div>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       </div>
     </ActionForm>

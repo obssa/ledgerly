@@ -10,6 +10,7 @@ import { countCash, saveBankAccount, transferMoney } from "./actions";
 import { todayIn } from "@/lib/dates";
 import { AccountOptions } from "@/components/AccountOptions";
 import type { AccountLine } from "@/lib/accountTree";
+import { LineText } from "@/components/LineText";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -102,7 +103,7 @@ export function CashCountForm({ account }: { account: BankAccount }) {
       {values.length > 0 && <p className="text-[13px]">Notes and coins add up to <span className="num font-semibold">{total}</span>.</p>}
       <div>
         <label className="field-label" htmlFor="count_note">Note</label>
-        <input className="field" id="count_note" name="note" maxLength={300} />
+        <LineText className="field" id="count_note" name="note" maxLength={300} />
       </div>
       <p className="text-[13px] text-muted">Anything different from the books is posted to cash over and short on the day of the count. A count is kept as made: to correct it, count again.</p>
       <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record count"}</button></div>

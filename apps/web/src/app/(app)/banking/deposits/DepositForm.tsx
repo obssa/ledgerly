@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { Fragment, useActionState, useMemo, useState } from "react";
 import { EntryBar } from "@/components/entry/EntryBar";
 import { ActionForm } from "@/components/ActionForm";
 import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { DateInput } from "@/components/DateInput";
 import { LineText } from "@/components/LineText";
+import { LineTable } from "@/components/entry/LineTable";
 import { Dt } from "@/components/Dt";
 import { useStateDraft } from "@/components/FormDrafts";
 import Link from "@/components/Link";
@@ -252,13 +253,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
           <h2 className="text-[15px] font-bold">Add funds to this deposit</h2>
           <p className="text-[13px] text-muted">Other money banked on the same slip: a loan, a refund from a supplier, money the owner put in. A negative amount takes money out (a bank fee).</p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="tbl">
+        {/* The lines never scroll sideways (28 Dec 2026): the figures and lists keep a set width, the name, the account
+            and the description share the rest, and tracking goes on a row under its line. */}
+        <LineTable>
+          <table className="tbl tbl-tight line-cards">
             <thead><tr>
-              <th scope="col" className="w-8">#</th><th scope="col">Received from</th><th scope="col">Account</th><th scope="col">Description</th>
-              <th scope="col">Method</th><th scope="col">Ref no.</th><th scope="col" className="!text-right">Amount</th>
-              {dimCols.map((k) => <th key={k} scope="col">{k === "class" ? "Class" : k === "location" ? "Location" : "Project"}</th>)}
-              <th scope="col"><span className="sr-only">Remove</span></th>
+              <th scope="col" className="w-8">#</th><th scope="col" className="w-[17%]">Received from</th><th scope="col" className="w-[22%]">Account</th><th scope="col">Description</th>
+              <th scope="col" className="w-[9rem]">Method</th><th scope="col" className="w-[8rem]">Ref no.</th><th scope="col" className="w-[9.5rem] !text-right">Amount</th>
+              <th scope="col" className="w-10"><span className="sr-only">Remove</span></th>
             </tr></thead>
             <tbody>
               {lines.map((l, i) => {
@@ -267,10 +269,11 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 const nameBad = lineError(l.key, "contact_id");
                 const note = moneyLineNote(accountById.get(l.account_id), bank, l.description);
                 return (
-                  <tr key={l.key}>
-                    <td className="num text-muted">{i + 1}</td>
-                    <td>
-                      <select className={`field min-w-[160px] ${nameBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} received from`} value={l.contact_id}
+                  <Fragment key={l.key}>
+                  <tr className={dimCols.length > 0 ? "line-has-more" : undefined}>
+                    <td className="num text-muted max-sm:hidden">{i + 1}</td>
+                    <td data-label="Received from">
+                      <select className={`field min-w-[140px] ${nameBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} received from`} value={l.contact_id}
                         onChange={(e) => setLine(l.key, { contact_id: e.target.value })}>
                         <option value="">—</option>
                         {(["customer", "supplier", "other"] as const).map((k) => {
@@ -280,8 +283,8 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                       </select>
                       {nameBad && <div className="mt-1 text-[12px] text-bad">{nameBad}</div>}
                     </td>
-                    <td>
-                      <select className={`field min-w-[200px] ${accountBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} account`} value={l.account_id}
+                    <td data-label="Account" className="line-wide">
+                      <select className={`field min-w-[180px] ${accountBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} account`} value={l.account_id}
                         aria-invalid={Boolean(accountBad) || undefined}
                         onChange={(e) => (e.target.value === ADD_NEW ? setAddingFor(l.key) : setLine(l.key, { account_id: e.target.value }))}>
                         <option value="">Choose an account</option>
@@ -297,44 +300,56 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                         </div>
                       )}
                     </td>
-                    <td><LineText className="min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
+                    <td data-label="Description" className="line-wide"><LineText className="min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
                       onChange={(e) => setLine(l.key, { description: e.target.value })} /></td>
-                    <td>
-                      <select className="field min-w-[130px]" aria-label={`Line ${i + 1} method`} value={l.method} onChange={(e) => setLine(l.key, { method: e.target.value })}>
+                    <td data-label="Method">
+                      <select className="field" aria-label={`Line ${i + 1} method`} value={l.method} onChange={(e) => setLine(l.key, { method: e.target.value })}>
                         <option value="">—</option>
                         {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
                       </select>
                     </td>
-                    <td><input className="field min-w-[100px]" aria-label={`Line ${i + 1} reference`} value={l.reference} maxLength={60}
+                    <td data-label="Ref no."><input className="field" aria-label={`Line ${i + 1} reference`} value={l.reference} maxLength={60}
                       onChange={(e) => setLine(l.key, { reference: e.target.value })} /></td>
-                    <td>
-                      <input className={`field num min-w-[110px] text-right ${amountBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} amount`} inputMode="decimal" autoComplete="off"
+                    <td data-label="Amount">
+                      <input className={`field num text-right ${amountBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} amount`} inputMode="decimal" autoComplete="off"
                         value={l.amount} aria-invalid={Boolean(amountBad) || undefined} onChange={(e) => setLine(l.key, { amount: e.target.value })} />
                       {amountBad && <div className="mt-1 text-[12px] text-bad">{amountBad}</div>}
                     </td>
-                    {dimCols.map((k) => {
-                      const col = `${k}_id` as "location_id" | "class_id" | "project_id";
-                      return (
-                        <td key={k}>
-                          <select className={`field min-w-[120px] ${lineError(l.key, col) ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} ${k}`} value={l[col]}
-                            onChange={(e) => setLine(l.key, { [col]: e.target.value })}>
-                            <option value="">—</option>
-                            {dims[k].map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                          </select>
-                        </td>
-                      );
-                    })}
-                    <td>
+                    <td className="line-remove">
                       <button type="button" className="rounded px-2 text-lg text-muted hover:text-bad" aria-label={`Remove line ${i + 1}`}
                         onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [newDepositLine()]))}>×</button>
                     </td>
                   </tr>
+                  {/* Tracking on a row of its own under the line. */}
+                  {dimCols.length > 0 && (
+                    <tr className="line-more">
+                      <td className="max-sm:hidden" />
+                      <td colSpan={7} className="line-wide">
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                          {dimCols.map((k) => {
+                            const col = `${k}_id` as "location_id" | "class_id" | "project_id";
+                            return (
+                              <label key={k} className="line-tag">
+                                <span>{k === "class" ? "Class" : k === "location" ? "Location" : "Project"}</span>
+                                <select className={`field ${lineError(l.key, col) ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} ${k}`} value={l[col]}
+                                  onChange={(e) => setLine(l.key, { [col]: e.target.value })}>
+                                  <option value="">—</option>
+                                  {dims[k].map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                </select>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>
-            <tfoot><tr className="font-semibold"><td colSpan={6}>Other funds total</td><td className="num text-right">{formatAmount(totals.other)}</td><td colSpan={dimCols.length + 1} /></tr></tfoot>
+            <tfoot><tr className="font-semibold"><td colSpan={6} className="max-sm:hidden">Other funds total</td><td data-label="Other funds total" className="num text-right">{formatAmount(totals.other)}</td><td className="max-sm:hidden" /></tr></tfoot>
           </table>
-        </div>
+        </LineTable>
         <div className="flex flex-wrap gap-2 px-3 pb-2">
           <button type="button" className="btn" onClick={() => setLines((ls) => [...ls, newDepositLine(), newDepositLine()])}>Add lines</button>
           <button type="button" className="btn" onClick={() => setLines([newDepositLine(), newDepositLine(), newDepositLine()])}>Clear all lines</button>

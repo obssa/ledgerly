@@ -71,7 +71,7 @@ A bill has two tables. Use whichever fits each line, or both.
 | **Category details** | Costs and services: internet, rent, repairs, transport. | **Category** (the account), **Description**, **Amount**, **Tax** |
 | **Item details** | Products and services from your list, including stock you keep. | **Product/service**, **Description**, **Qty**, **Rate**, **Tax**, **Amount** |
 
-If your company tracks classes, projects or locations, a column for each appears on the line. A stock product line
+If your company tracks classes, projects or locations, they appear on a row under each line. A stock product line
 needs a warehouse in **Goods arrive in**. Click **Clear all lines** to start a table again.
 
 A line can be below zero, for example a deposit the supplier already had, or a discount they gave on one line: type a

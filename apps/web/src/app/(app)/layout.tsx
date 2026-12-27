@@ -12,6 +12,7 @@ import { subscriptionNotice } from "@/lib/subscription";
 import { SessionTimer } from "@/components/SessionTimer";
 import { ReportIssue } from "@/components/issues/ReportIssue";
 import { PageMemory } from "@/components/entry/EntryShell";
+import { EntryFrame } from "@/components/entry/EntryFrame";
 
 /**
  * Signs a person out after an hour without activity, and when the session's 12 hours are up, warning first. The hour
@@ -106,6 +107,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <PageMemory />
         </Suspense>
+        {/* How far the bars at the top reach, for an entry page's title to stay under the header bar. */}
+        <EntryFrame />
         <main id="content" className="mx-auto max-w-[1440px] px-4 pb-12 pt-5 sm:px-6 lg:px-8 print:p-0">
           <div className="print:hidden">
             <Suspense fallback={null}>

@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 import type { BankRule } from "@/lib/api";
 import { formatAmount } from "@/lib/format";
 import { bankRuleStep, saveBankRule } from "../actions";
+import { LineText } from "@/components/LineText";
 
 const DIRECTION = { any: "Money in or out", in: "Money in", out: "Money out" } as const;
 
@@ -105,7 +106,7 @@ export function BankRuleForm({ money, targets, contacts = [], contains, account,
       )}
       <div>
         <label className="field-label" htmlFor={`${p}-memo`}>Memo</label>
-        <input className="field" id={`${p}-memo`} name="memo" maxLength={255} defaultValue={rule?.memo ?? ""} placeholder="The line's own words" />
+        <LineText className="field" id={`${p}-memo`} name="memo" maxLength={255} defaultValue={rule?.memo ?? ""} placeholder="The line's own words" />
       </div>
       {classOptions.length > 0 && (
         <div>

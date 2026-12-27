@@ -16,6 +16,7 @@ import { AccountOptions } from "@/components/AccountOptions";
 import { AcknowledgedFields } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { afterCurrencyChange, currencyChoices, currencyInName, currencyNote, mainAccountsFor, movedNote } from "@/lib/bankAccountForm";
+import { LineText } from "@/components/LineText";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="mb-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -229,7 +230,7 @@ export function TransferMoney({ accounts, base, draft, editing, acknowledged = [
       {editing && (
         <div className="col-span-full">
           <label className="field-label" htmlFor="reason">Reason for the change</label>
-          <input className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500} aria-describedby="reason-hint" />
+          <LineText className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500} aria-describedby="reason-hint" />
           <p id="reason-hint" className="mt-1.5 text-[13px] text-muted">Kept in the history of transfer {editing.number} with the version before.</p>
         </div>
       )}

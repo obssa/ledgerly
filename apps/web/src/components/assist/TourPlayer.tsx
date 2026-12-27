@@ -133,9 +133,11 @@ function Playing({ tour, index }: { tour: Tour; index: number }) {
       setStanding(now);
 
       // The bar at the top of the window stays in place from a tablet up, and the page moves under it: how far down
-      // it reaches. Not under a pop-up window, which lies over the bar.
+      // it reaches. On a form, the form's title bar stays under it too (PageTitle on an entry page). Not under a pop-up
+      // window, which lies over both.
       const bar = dialog ? null : document.querySelector<HTMLElement>("[data-topbar]");
-      const under = bar && getComputedStyle(bar).position === "sticky" ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+      const title = dialog ? null : Array.from(document.querySelectorAll<HTMLElement>("[data-page-title]")).find((t) => t.getClientRects().length > 0 && getComputedStyle(t).position === "sticky");
+      const under = Math.max(0, bar && getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().bottom : 0, title && !(el && title.contains(el)) ? title.getBoundingClientRect().bottom : 0);
 
       const shown = now === "found" && el ? el : null;
       if (shown && !brought) {
