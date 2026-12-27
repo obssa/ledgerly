@@ -1,6 +1,7 @@
 import { Dt } from "@/components/Dt";
 import { ListFilterNote, ListPager, ListPeriod } from "@/components/ListPeriod";
-import { contactFilter, filterText, listQuery } from "@/lib/lists";
+import { ListSearch } from "@/components/ListSearch";
+import { contactFilter, filterText, listQuery, listSearch } from "@/lib/lists";
 import Link from "@/components/Link";
 import { connection } from "next/server";
 import { Card, PageTitle, Pill } from "@/components/ui";
@@ -27,6 +28,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
   // A customer's page leads here for their open invoices in one currency (See them): ?customer=, ?currency=, ?open=1.
   const filter = contactFilter(q, "customer");
   const invoices = await getInvoices({ ...listQuery(q, period.picked), ...filter.api });
+  // Find by number (step 13): ours, the customer's PO number, or the customer's name; kept in the address.
+  const search = listSearch(q);
+  const keep = { ...filter.keep, search: search || undefined };
   await connection();
   const today = await getCompanyToday();
   // The e-invoice column only where the country clears invoices with the tax authority.
@@ -39,8 +43,9 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
         title="Invoices"
         actions={<Link href="/invoices/new" className="btn btn-primary">+ New invoice</Link>}
       />
-      <ListPeriod picked={period.picked} keep={filter.keep} />
+      <ListPeriod picked={period.picked} keep={keep} />
       {filter.active && <ListFilterNote text={filterText(filter, "invoices", invoices[0]?.contact.name ?? "this customer")} path="/invoices" picked={period.picked} />}
+      <ListSearch path="/invoices" picked={period.picked} keep={keep} search={search} label="Number, PO no. or customer" name="Find an invoice" />
       <Card className="!p-2" label="Invoices">
         <div className="overflow-x-auto">
           <table className="tbl">
@@ -53,7 +58,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
               </tr>
             </thead>
             <tbody>
-              {invoices.length === 0 && <tr><td colSpan={einvoicing ? 8 : 7} className="text-muted">No invoices in this period.</td></tr>}
+              {invoices.length === 0 && <tr><td colSpan={einvoicing ? 8 : 7} className="text-muted">{search ? `No invoice found for "${search}" in this period.` : "No invoices in this period."}</td></tr>}
               {invoices.map((inv) => {
                 const s = paymentStatus(inv, today);
                 return (
@@ -78,7 +83,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/invoice
           </table>
         </div>
       </Card>
-      <ListPager path="/invoices" picked={period.picked} next={invoices.next} prev={invoices.prev} keep={filter.keep} />
+      <ListPager path="/invoices" picked={period.picked} next={invoices.next} prev={invoices.prev} keep={keep} />
     </>
   );
 }

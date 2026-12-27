@@ -21,6 +21,7 @@ use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Ledger\Standing;
 use App\Domain\Receivables\JournalItems;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
 use Illuminate\Database\QueryException;
@@ -67,6 +68,7 @@ final class JournalController extends Controller
         ]);
         $companyId = $this->current->id();
         $page = (int) ($q['page'] ?? 1);
+        $search = ListSearch::text($q['search'] ?? null);   // the memo or the journal number
         $rows = DB::table('journal_entries as e')
             ->leftJoin('users as u', 'u.id', '=', 'e.posted_by')
             ->where('e.company_id', $companyId)
@@ -74,8 +76,7 @@ final class JournalController extends Controller
             ->when($q['from'] ?? null, fn ($b, $v) => $b->where('e.entry_date', '>=', $v))
             ->when($q['to'] ?? null, fn ($b, $v) => $b->where('e.entry_date', '<=', $v))
             ->when($q['source'] ?? null, fn ($b, $v) => JournalSources::narrow($b, $v, 'e'))
-            ->when($q['search'] ?? null, fn ($b, $v) => $b->where(fn ($w) => $w->where('e.memo', 'ilike', '%' . addcslashes($v, '%_\\') . '%')
-                ->orWhere('e.reference', 'ilike', '%' . addcslashes($v, '%_\\') . '%')))
+            ->when($search !== '', fn ($b) => ListSearch::apply($b, $search, ['e.memo', 'e.reference']))
             ->orderByDesc('e.number')->offset(($page - 1) * 50)->limit(51)
             ->get(['e.id', 'e.number', 'e.reference', 'e.entry_date', 'e.memo', 'e.source_type', 'e.source_id', 'e.status', 'e.currency', 'u.name as posted_by']);
         $totals = DB::table('journal_lines')->where('company_id', $companyId)->whereIn('journal_entry_id', $rows->pluck('id')->all())

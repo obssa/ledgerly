@@ -14,6 +14,7 @@ use App\Domain\Sales\Actions\InvoiceWorkflow;
 use App\Domain\Sales\Actions\SaveInvoiceDraft;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\DocumentVersion;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Requests\SaveBillRequest;
 use Illuminate\Http\JsonResponse;
@@ -84,11 +85,10 @@ final class BillController extends Controller
             'status' => ['nullable', 'in:draft,awaiting_approval,posted,part_paid,paid,void'],
             'contact_id' => ['nullable', 'uuid'],
             'open' => ['nullable', 'boolean'],   // posted and not fully paid: what a payment can settle
-            'search' => ['nullable', 'string', 'max:60'],   // our bill number or the supplier's invoice number
+            'search' => ['nullable', 'string', 'max:60'],   // our bill number, the supplier's invoice number or the supplier's name
             'currency' => ['nullable', \Illuminate\Validation\Rule::in(\App\Domain\Ledger\Currency::all())],   // only documents in that currency
         ]);
-        $search = trim((string) ($filters['search'] ?? ''));
-        $like = '%' . addcslashes($search, '%_\\') . '%';
+        $search = ListSearch::text($filters['search'] ?? null);
 
         $bills = Document::query()
             ->where('type', 'bill')
@@ -97,7 +97,7 @@ final class BillController extends Controller
             ->when($filters['contact_id'] ?? null, fn ($q, $id) => $q->where('contact_id', $id))
             ->when($filters['currency'] ?? null, fn ($q, $currency) => $q->where('currency', $currency))
             ->when($filters['open'] ?? false, fn ($q) => $q->whereIn('status', ['posted', 'part_paid']))
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->where('reference', 'ilike', $like)->orWhere('number', 'ilike', $like)))
+            ->when($search !== '', fn ($q) => ListSearch::apply($q, $search, ['reference', 'number'], ['contact' => ['name']]))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
             // Open bills by due date (the order they are paid in); otherwise newest first.
             ->when($filters['open'] ?? false,

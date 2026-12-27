@@ -116,8 +116,9 @@ export interface ListSpec {
   may: string;
   /**
    * The field of its own search box, for a list that has one: customers, suppliers and products are searched by name
-   * (?q=), bills by our number or the supplier's (?search=), journal entries by their words (?search=). The other
-   * lists have none, and the assistant never pretends they do.
+   * (?q=); the lists of documents and payments by number, the customer's or supplier's reference, the name and, for a
+   * payment, its reference (?search=, step 13); journal entries by their words or number (?search=). A list without one
+   * is opened as it is, and the assistant never pretends it has one.
    */
   search?: "q" | "search";
   /**
@@ -135,16 +136,16 @@ export const LISTS: ListSpec[] = [
   { id: "customers", href: "/customers", label: "Customers", may: "contacts.view", search: "q", period: false, names: ["customer", "client", "debtor"] },
   { id: "suppliers", href: "/suppliers", label: "Suppliers", may: "contacts.view", search: "q", period: false, names: ["supplier", "vendor", "creditor"] },
   { id: "products", href: "/products", label: "Products and services", may: "inventory.view", search: "q", period: false, names: ["product", "service", "item", "product and service"] },
-  { id: "invoices", href: "/invoices", label: "Invoices", may: "invoices.view", by: { report: "/reports/invoice-list", party: "customer" }, period: true, names: ["invoice", "sales invoice"] },
-  { id: "quotes", href: "/quotes", label: "Quotes", may: "invoices.view", period: true, names: ["quote", "quotation", "estimate"] },
-  { id: "sales_orders", href: "/sales-orders", label: "Sales orders", may: "invoices.view", period: true, names: ["sales order", "customer order"] },
-  { id: "cash_sales", href: "/sales-receipts", label: "Cash sales", may: "invoices.view", period: true, names: ["cash sale", "sales receipt"] },
-  { id: "payments", href: "/payments", label: "Payments received", may: "payments.view", by: { report: "/reports/payments-received", party: "customer" }, period: true, names: ["payment received", "customer payment"] },
-  { id: "credit_notes", href: "/credit-notes", label: "Credit notes", may: "invoices.view", period: true, names: ["credit note", "credit memo"] },
+  { id: "invoices", href: "/invoices", label: "Invoices", may: "invoices.view", search: "search", by: { report: "/reports/invoice-list", party: "customer" }, period: true, names: ["invoice", "sales invoice"] },
+  { id: "quotes", href: "/quotes", label: "Quotes", may: "invoices.view", search: "search", period: true, names: ["quote", "quotation", "estimate"] },
+  { id: "sales_orders", href: "/sales-orders", label: "Sales orders", may: "invoices.view", search: "search", period: true, names: ["sales order", "customer order"] },
+  { id: "cash_sales", href: "/sales-receipts", label: "Cash sales", may: "invoices.view", search: "search", period: true, names: ["cash sale", "sales receipt"] },
+  { id: "payments", href: "/payments", label: "Payments received", may: "payments.view", search: "search", by: { report: "/reports/payments-received", party: "customer" }, period: true, names: ["payment received", "customer payment"] },
+  { id: "credit_notes", href: "/credit-notes", label: "Credit notes", may: "invoices.view", search: "search", period: true, names: ["credit note", "credit memo"] },
   { id: "bills", href: "/bills", label: "Bills", may: "bills.view", search: "search", by: { report: "/reports/bill-list", party: "supplier" }, period: true, names: ["bill", "supplier invoice", "vendor invoice", "purchase invoice"] },
-  { id: "purchase_orders", href: "/purchase-orders", label: "Purchase orders", may: "bills.view", period: true, names: ["purchase order", "lpo", "po"] },
-  { id: "expenses", href: "/expenses", label: "Expenses", may: "expenses.view", period: true, names: ["expense"] },
-  { id: "payments_made", href: "/payments-made", label: "Payments made", may: "payments.view", by: { report: "/reports/payments-made", party: "supplier" }, period: true, names: ["payment made", "supplier payment", "vendor payment"] },
+  { id: "purchase_orders", href: "/purchase-orders", label: "Purchase orders", may: "bills.view", search: "search", period: true, names: ["purchase order", "lpo", "po"] },
+  { id: "expenses", href: "/expenses", label: "Expenses", may: "expenses.view", search: "search", period: true, names: ["expense"] },
+  { id: "payments_made", href: "/payments-made", label: "Payments made", may: "payments.view", search: "search", by: { report: "/reports/payments-made", party: "supplier" }, period: true, names: ["payment made", "supplier payment", "vendor payment"] },
   { id: "journal", href: "/journal", label: "Journal entries", may: "accounting.view", search: "search", period: true, names: ["journal entry", "journal", "manual journal"] },
 ];
 

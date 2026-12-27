@@ -50,6 +50,8 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/assist/questions' => 'assistant.use',
         // The assistant's lookup of a document by number, for every role; each kind's own view permission is asked for next.
         'GET api/v1/assist/documents' => 'assistant.use',
+        // Ctrl+K's lookup by number (step 13), for every role; each kind is read only for a role that may open its list (DocumentSearchTest).
+        'GET api/v1/search/documents' => 'company.view',
         // Suggestions for a form, and the answer to one, for every role; the form's own create permission is asked for next.
         'GET api/v1/assist/suggestions' => 'assistant.use&bills.create',   // the fixture asks for a bill's
         'POST api/v1/assist/suggestions/answer' => 'assistant.use',
@@ -647,6 +649,34 @@ final class PermissionMatrixTest extends TestCase
         $this->getJson('/api/v1/reports/trial-balance?as_of=2026-12-31', $headers)->assertOk();
         $this->getJson('/api/v1/accounts', $headers)->assertForbidden();
         $this->postJson('/api/v1/invoices', [], $headers)->assertForbidden();
+    }
+
+    /**
+     * Ctrl+K's lookup by number (step 13), role by role: the posted bill, by the supplier's number R-100 or by ours, is
+     * found only by a role that may open the list of bills; a role that may not finds no bill, and nothing else either.
+     */
+    public function test_finding_by_number_names_no_bill_to_a_role_that_may_not_see_bills(): void
+    {
+        $headers = ['X-Company-Id' => $this->company['company']];
+        $bill = $this->company['posted_bill'];
+        $ours = (string) $this->owner()->table('documents')->where('id', $bill)->value('number');
+        $withoutBills = 0;
+        foreach (array_keys(config('permissions.roles')) as $role) {
+            $this->actingAs($this->member($role), 'sanctum');
+            $grants = config("permissions.roles.{$role}");
+            foreach (['R-100', $ours] as $number) {
+                $response = $this->getJson('/api/v1/search/documents?' . http_build_query(['number' => $number]), $headers);
+                if (! self::grants($grants, 'company.view')) {
+                    $response->assertForbidden();
+                    $this->assertStringNotContainsString($bill, (string) $response->getContent());
+                    continue;
+                }
+                $found = array_map(fn (array $r) => [$r['kind'], $r['id']], $response->assertOk()->json('data'));
+                $this->assertSame(self::grants($grants, 'bills.view') ? [['bill', $bill]] : [], $found, "{$role} for {$number}");
+            }
+            $withoutBills += self::grants($grants, 'company.view') && ! self::grants($grants, 'bills.view') ? 1 : 0;
+        }
+        $this->assertGreaterThan(0, $withoutBills, 'control: some role may not see bills (sales)');
     }
 
     public function test_a_member_of_another_company_has_no_role_here(): void

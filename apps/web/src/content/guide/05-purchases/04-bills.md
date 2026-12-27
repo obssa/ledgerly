@@ -23,7 +23,8 @@ Go to **Purchases › Bills**. The page is called **Bills and purchases** and li
 **Bill no.** (the supplier's number), **Supplier**, **Our no.**, **Due date**, **Amount**, **Open balance** and
 **Status**.
 
-- To find a bill, type the supplier's number or ours in **Find by bill no. or ref** and click **Find**.
+- To find a bill, type the supplier's number, ours or the supplier's name in **Bill no., our no. or supplier** and
+  click **Find** (see [Find by number](guide:getting-started/find-your-way-around#find-by-number)).
 - Choose a period above the list to see only bills dated in it. Click **Show all** to clear a search.
 
 ![The bill list with each bill's supplier, open balance and status](shot:purchases-bills-list)

@@ -2332,6 +2332,13 @@ export interface Invitation { company_name: string; role: string; email: string;
 /** A document the assistant's lookup found by its number: enough to tell two apart and to open its page. */
 export interface AssistDocument { id: string; type: string; number: string; reference: string | null; issue_date: string | null; status: string; contact: string | null }
 
+/**
+ * GET /search/documents (step 13, Ctrl+K): a record that carries the number typed, of a kind the role may open. `number`:
+ * the document's number, the payment's or refund's reference, DEP- or TRF- and the number, the journal's number; `reference`:
+ * a bill's supplier number; `name`: the customer or supplier, the bank account, "From to To" for a transfer, a journal's memo.
+ */
+export interface FoundRecord { kind: string; id: string; number: string | null; reference: string | null; date: string | null; status: string; name: string | null }
+
 /** How many of the documents read agreed on a suggestion. */
 export interface AssistAgreed { uses: number; of: number }
 /** GET /assist/suggestions: what a form is likely to need for one customer or supplier, from their posted documents. */
@@ -2827,6 +2834,8 @@ export const ledgerly = {
   saveNumbering: (body: Omit<Numbering, "next_number" | "include_year">, ctx: RequestOptions) => api<Numbering>("numbering", { ...ctx, method: "PUT", body }),
   /** The assistant: the documents that carry a number, of the kinds the role may open (read only). */
   assistDocuments: (q: { number: string; type?: string }, ctx: RequestOptions) => api<{ data: AssistDocument[]; more: boolean }>("assist/documents", { ...ctx, query: q }),
+  /** Ctrl+K: what carries a number, of the kinds the role may open (read only; it does not need the assistant). */
+  searchDocuments: (q: { number: string }, ctx: RequestOptions) => api<{ data: FoundRecord[]; more: boolean }>("search/documents", { ...ctx, query: q }),
   /** The assistant: suggestions for a form from the contact's posted documents (read only). */
   assistSuggestions: (q: { form: string; contact_id: string }, ctx: RequestOptions) => api<{ data: AssistSuggestions }>("assist/suggestions", { ...ctx, query: q }),
   /** The assistant: a suggestion used or dismissed, kept for the person (nothing in the books changes). */

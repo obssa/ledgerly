@@ -18,6 +18,7 @@ use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReversePayment;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Payment;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,10 +45,14 @@ final class PaymentMadeController extends Controller
     {
         $this->authorizeCompany('payments.view');
         $range = $this->dateRange($request);
-        $q = $request->validate(['contact_id' => ['nullable', 'uuid']]);
+        // The payment's reference or cheque number, the supplier's name, or a number of the bills it paid (ours or theirs).
+        $q = $request->validate(['contact_id' => ['nullable', 'uuid'], 'search' => ['nullable', 'string', 'max:60']]);
+        $search = ListSearch::text($q['search'] ?? null);
 
         return response()->json(Payment::query()->where(['direction' => 'out', 'kind' => 'payment'])
             ->when($q['contact_id'] ?? null, fn ($b, $id) => $b->where('contact_id', $id))
+            ->when($search !== '', fn ($b) => ListSearch::apply($b, $search, ['reference', 'cheque_number'],
+                ['contact' => ['name'], 'allocations.document' => ['number', 'reference']]))
             ->with('contact:id,name')->withCount('allocations')
             ->when(true, fn ($q) => $this->withinDates($q, 'payment_date', $range))   // the period asked for (FiltersByDate)
             ->orderByDesc('payment_date')->orderByDesc('created_at')

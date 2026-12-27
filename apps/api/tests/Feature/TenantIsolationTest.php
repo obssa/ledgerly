@@ -172,6 +172,36 @@ final class TenantIsolationTest extends TestCase
         $this->assertSame([$this->a['company']], array_column($companies->json('data'), 'id'));
     }
 
+    /**
+     * Ctrl+K's lookup by number (step 13) and the search box of the lists: both companies hold the same numbers (the
+     * first invoice, deposit, transfer and manual journal, the supplier's R-100) and the same kinds of names. A's owner,
+     * in company A, finds A's alone; B's owner, in company B, finds B's alone.
+     */
+    public function test_finding_by_number_names_only_this_companys_records(): void
+    {
+        $ha = ['X-Company-Id' => $this->a['company']];
+        $numberOf = fn (string $table, string $id): string => (string) $this->owner()->table($table)->where('id', $id)->value('number');
+        $typed = ['1', 'R-100', $numberOf('documents', $this->a['invoice']), 'DEP-' . $numberOf('bank_deposits', $this->a['bank_deposit']),
+            'TRF-' . $numberOf('transfers', $this->a['transfer'])];
+        foreach ($typed as $number) {
+            $found = $this->getJson('/api/v1/search/documents?' . http_build_query(['number' => $number]), $ha)->assertOk();
+            $this->assertNotEmpty($found->json('data'), "control: A finds its own for {$number}");
+            $this->assertNoDataOf($this->b, $found, null, "search/documents for {$number}");
+        }
+        foreach (['invoices', 'bills', 'payments-received', 'payments-made', 'bank-deposits', 'banking/transfers', 'journal-entries'] as $list) {
+            foreach (['1', 'R-100', 'Company'] as $search) {
+                $this->assertNoDataOf($this->b, $this->getJson("/api/v1/{$list}?" . http_build_query(['search' => $search]), $ha)->assertOk(), null, "{$list} searched for {$search}");
+            }
+        }
+
+        // Control: B's owner, in company B, finds B's own bill by the same number, and nothing of A's.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::query()->findOrFail($this->b['user']), 'sanctum');
+        $own = $this->getJson('/api/v1/search/documents?number=R-100', ['X-Company-Id' => $this->b['company']])->assertOk();
+        $this->assertSame([$this->b['posted_bill']], array_column($own->json('data'), 'id'));
+        $this->assertStringNotContainsString($this->a['posted_bill'], (string) $own->getContent());
+    }
+
     public function test_another_companys_ids_in_the_body_are_refused_and_nothing_is_written(): void
     {
         $headers = ['X-Company-Id' => $this->a['company']];

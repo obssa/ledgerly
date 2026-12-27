@@ -60,7 +60,9 @@ describe("what the assistant can be asked for, held to the app", () => {
   it("names only lists the app has, and says of each only the search it really has", () => {
     expect(new Set(LISTS.map((l) => l.id)).size).toBe(LISTS.length);
     const api = (controller: string) => readFileSync(`../api/app/Http/Controllers/${controller}.php`, "utf8");
-    const searched: Record<string, string> = { customers: "CustomerController", suppliers: "SupplierController", products: "ItemController", bills: "BillController", journal: "JournalController" };
+    const searched: Record<string, string> = { customers: "CustomerController", suppliers: "SupplierController", products: "ItemController", bills: "BillController", journal: "JournalController",
+      invoices: "InvoiceController", quotes: "QuoteController", sales_orders: "QuoteController", cash_sales: "SalesReceiptController", payments: "PaymentReceivedController",
+      credit_notes: "CreditNoteController", purchase_orders: "PurchaseOrderController", expenses: "ExpenseController", payments_made: "PaymentMadeController" };
     for (const l of LISTS) {
       const file = pageFile(l.href);
       expect(file, l.href).not.toBeNull();

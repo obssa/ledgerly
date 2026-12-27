@@ -33,6 +33,7 @@ use App\Http\Controllers\StaffAssistQuestionController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\AssistEventController;
 use App\Http\Controllers\AssistLookupController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\AssistCheckController;
 use App\Http\Controllers\AssistExplainController;
 use App\Http\Controllers\AssistCollectionsController;
@@ -244,6 +245,8 @@ Route::prefix('v1')->group(function () {
             Route::post('assist/questions', [AssistQuestionController::class, 'store']);
             // The assistant's lookup of a document by its number: read-only, the kinds the role may open.
             Route::get('assist/documents', [AssistLookupController::class, 'documents']);
+            // Ctrl+K's lookup by number (step 13): read-only, each kind only for a role that may open its list; no assistant needed.
+            Route::get('search/documents', [SearchController::class, 'documents']);
             // Suggestions for a form from the company's own books, asked for when its customer or supplier is chosen;
             // and the person's answer to one (used or dismissed), kept for them.
             Route::get('assist/suggestions', [AssistSuggestionController::class, 'show']);

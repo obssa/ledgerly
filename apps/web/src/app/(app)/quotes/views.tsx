@@ -2,7 +2,8 @@ import { DocumentFields } from "@/components/DocumentFields";
 import { Dt } from "@/components/Dt";
 import { LineTracking } from "@/components/LineTracking";
 import { ListFilterNote, ListPager, ListPeriod } from "@/components/ListPeriod";
-import { contactFilter, filterText, listQuery } from "@/lib/lists";
+import { ListSearch } from "@/components/ListSearch";
+import { contactFilter, filterText, listQuery, listSearch } from "@/lib/lists";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { ShareWhatsApp } from "@/components/ShareWhatsApp";
@@ -56,6 +57,9 @@ export async function QuoteList({ kind, q = {} }: { kind: QuoteKind; q?: Record<
   const filter = contactFilter(q, "customer", { open: false });
   const rows = await getQuotes(kind, { ...listQuery(q, period.picked), ...filter.api });
   const w = WORDS[kind];
+  // Find by number (step 13): ours, the customer's reference, or the customer's name; kept in the address.
+  const search = listSearch(q);
+  const keep = { ...filter.keep, search: search || undefined };
 
   return (
     <>
@@ -63,12 +67,13 @@ export async function QuoteList({ kind, q = {} }: { kind: QuoteKind; q?: Record<
         {kind === "sales_order" && <Link href="/sales-orders/back-orders" className="btn">Back-orders</Link>}
         <Link href={`${w.path}/new`} className="btn btn-primary">{w.newLabel}</Link>
       </>} />
-      <ListPeriod picked={period.picked} keep={filter.keep} />
+      <ListPeriod picked={period.picked} keep={keep} />
       {filter.active && <ListFilterNote text={filterText(filter, w.title.toLowerCase(), rows[0]?.contact.name ?? "this customer")} path={w.path} picked={period.picked} />}
+      <ListSearch path={w.path} picked={period.picked} keep={keep} search={search} label="Number, PO no. or customer" name={kind === "quote" ? "Find a quote" : "Find a sales order"} />
       <Card className="!p-2" label={w.title}>
         {rows.length === 0 ? (
           <p className="p-3 text-sm text-muted">
-            {filter.active ? `No ${w.title.toLowerCase()} in this period.` : kind === "quote" ? "No quotes yet. A quote posts nothing; once accepted it becomes a sales order or an invoice." : "No sales orders yet. Make one here or from an accepted quote."}
+            {search ? `No ${kind === "quote" ? "quote" : "sales order"} found for "${search}" in this period.` : filter.active ? `No ${w.title.toLowerCase()} in this period.` : kind === "quote" ? "No quotes yet. A quote posts nothing; once accepted it becomes a sales order or an invoice." : "No sales orders yet. Make one here or from an accepted quote."}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -95,7 +100,7 @@ export async function QuoteList({ kind, q = {} }: { kind: QuoteKind; q?: Record<
           </div>
         )}
       </Card>
-      <ListPager path={kind === "quote" ? "/quotes" : "/sales-orders"} picked={period.picked} next={rows.next} prev={rows.prev} keep={filter.keep} />
+      <ListPager path={kind === "quote" ? "/quotes" : "/sales-orders"} picked={period.picked} next={rows.next} prev={rows.prev} keep={keep} />
     </>
   );
 }

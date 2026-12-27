@@ -11,6 +11,7 @@ use App\Domain\Sales\Actions\SaveInvoiceDraft;
 use App\Domain\Sales\CreditCheck;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\DocumentVersion;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use App\Http\Requests\SaveInvoiceRequest;
 use Illuminate\Http\JsonResponse;
@@ -91,7 +92,9 @@ final class InvoiceController extends Controller
             'contact_id' => ['nullable', 'uuid'],
             'open' => ['nullable', 'boolean'],   // posted and not fully paid: what a payment can settle
             'currency' => ['nullable', \Illuminate\Validation\Rule::in(\App\Domain\Ledger\Currency::all())],   // only documents in that currency
+            'search' => ['nullable', 'string', 'max:60'],   // the invoice number, the customer's PO number or the customer's name
         ]);
+        $search = ListSearch::text($filters['search'] ?? null);
 
         $invoices = Document::query()
             ->where('type', 'invoice')
@@ -101,6 +104,7 @@ final class InvoiceController extends Controller
             ->when($filters['currency'] ?? null, fn ($q, $currency) => $q->where('currency', $currency))
             ->when($filters['open'] ?? false, fn ($q) => $q->whereIn('status', ['posted', 'part_paid']))
             ->when($request->boolean('overdue'), fn ($q) => $q->where('amount_due', '>', 0)->whereDate('due_date', '<', now()))
+            ->when($search !== '', fn ($q) => ListSearch::apply($q, $search, ['number', 'reference'], ['contact' => ['name']]))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
             // Open invoices oldest first (the order a payment settles them in); otherwise newest first.
             ->orderBy('issue_date', ($filters['open'] ?? false) ? 'asc' : 'desc')->orderBy('id')

@@ -1,6 +1,6 @@
 ---
 title: Find your way around
-summary: The main menu, the tabs of each section, the search, the New menu, the company switcher and your own menu.
+summary: The main menu, the tabs of each section, the search, finding a record by its number, the New menu, the company switcher and your own menu.
 ---
 
 Every page in Evenbooks has the same frame: the main menu down the left side, a bar across the top, and under it the
@@ -53,18 +53,76 @@ such as one invoice, the part before is a link back to the list.
 
 ## Search or jump to any page
 
-The search box in the top bar opens any page or form by name, and finds customers, suppliers and products.
+The search box in the top bar opens any page or form by name, finds a record by its number, and finds customers,
+suppliers and products.
 
 1. Click **Search or jump to…**, or press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) on any page.
-2. Type a few letters: "trial", "vat", "new bill", or a customer's name.
+2. Type a few letters: "trial", "vat", "new bill", a customer's name, or a number such as "INV-0012".
 3. Move through the results with <kbd>↑</kbd> and <kbd>↓</kbd> and press <kbd>Enter</kbd>, or click a result.
 
-Before you type, the box suggests the pages people open most. As you type, it lists matching pages, the forms that
-create something (**New invoice**, **New bill**) and four searches: **Find customers**, **Find suppliers**, **Find
-products** and **Search the journal**, each opening that list already filtered by what you typed. Press <kbd>Esc</kbd>
-to close the box.
+Before you type, the box suggests the pages people open most. As you type, it lists the records that carry a number
+you typed (see [Find by number](#find-by-number)), matching pages, the forms that create something (**New invoice**,
+**New bill**) and four searches: **Find customers**, **Find suppliers**, **Find products** and **Search the journal**,
+each opening that list already filtered by what you typed. Press <kbd>Esc</kbd> to close the box.
 
 ![The search box open with "invoice" typed and the matching pages and forms listed](shot:getting-started-search)
+
+## Find by number
+
+A number is often all you have: the one on a supplier's statement, a customer's payment slip or a line of the bank
+statement. There are two ways to find the record that carries it: the search in the top bar, from any page, and the
+search box at the top of each list.
+
+### From the search in the top bar
+
+1. Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) on any page, or click **Search or jump to…**.
+2. Type the number, for example "INV-0012", "R-100", "DEP-3" or "TRF-2".
+3. A moment after you stop typing, the records that carry it are listed first, each with what it is, the customer or
+   supplier and its date: **INV-0012**, with **Invoice · Sheger Grand Hotel** and the invoice's date beside it. Press
+   <kbd>Enter</kbd> or click one to open it.
+
+| You type | It finds |
+| --- | --- |
+| The whole number, capitals or not: "inv-0012" | Invoice INV-0012, and nothing else |
+| Only the figure: "12" or "0012" | Every record whose number ends in 12: INV-0012, QT-0012, DEP-12 and TRF-12, but not INV-0112 |
+| A supplier's bill number: "R-100" | The bill they numbered R-100, shown as **R-100 (our BILL-0007)** |
+| A payment's reference: "FT26311" | The payment received or made, or the refund, with that reference |
+| "DEP-3" or "TRF-2" | Deposit 3 or transfer 2 |
+| A journal number: "JV-1809-001" | That manual journal entry |
+
+Part of a number is not the number: "INV-00" finds nothing. At most 10 records are listed; when more carry the number,
+the search says so, and typing more of it narrows them down. You are shown only what your role may open: someone who
+may not see bills is never shown a bill, so someone in sales finds no bills, purchase orders or expenses. It works
+whether or not your company has the assistant switched on.
+
+### From a list's search box
+
+Every list of documents and payments has a search box under its dates, named for what it finds there, for example
+**Number, PO no. or customer** on **Invoices**.
+
+1. Type all or part of a number, a reference or a name: "0012", "PO-77" or "sheger".
+2. Click **Find**. The list shows only what matches, in the period chosen above it, and its pages keep the search.
+3. Click **Show all** to clear the search. The period stays as it was.
+
+Capitals do not matter, and part of any of them is enough: on **Bills**, "r-10" finds the bills numbered R-100 and
+R-101. What you type is only text, so "5%" finds a reference with "5%" in it.
+
+| List | Its search box finds |
+| --- | --- |
+| **Invoices**, **Quotes**, **Sales orders** | The number, the customer's PO number, the customer's name |
+| **Cash sales** | The number, the till slip or transaction number, the customer's name |
+| **Credit notes** | The number, the customer's name, the number of the invoice it corrects |
+| **Payments received** | The payment's reference or cheque number, the number of an invoice it paid, the customer's name |
+| **Bills** | The supplier's bill number, ours, the supplier's name |
+| **Supplier credits** | Our number, the supplier's credit note number, either number of the bill it corrects, the supplier's name |
+| **Purchase orders** | The number, the supplier's name |
+| **Expenses** | The number, the receipt number, the supplier's name |
+| **Payments made** | The payment's reference or cheque number, either number of a bill it paid, the supplier's name |
+| **Journal entries** | The memo or the journal number |
+| **Deposits** | The deposit's number, "DEP-3" or "3", the slip number, the memo |
+| **Transfers** | The transfer's number, "TRF-2" or "2", the memo, the name of either account |
+
+A search only reads: nothing is changed by finding a record.
 
 ## Get help on any page
 

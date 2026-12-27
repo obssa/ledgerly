@@ -10,6 +10,7 @@ use App\Domain\Ledger\ManualJournal;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Models\Dimension;
 use App\Domain\Sales\Models\Contact;
+use App\Domain\Search\ListSearch;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,10 @@ final class BankDepositController extends Controller
             'status' => ['nullable', 'in:posted,voided'],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
-        $search = isset($q['search']) ? mb_strtolower(trim($q['search'])) : '';
+        $search = ListSearch::text($q['search'] ?? null);
+        // "DEP-12" and "12" both find deposit 12. A figure alone is also looked for in the slip number; anything else in
+        // the slip number and the memo.
+        $number = ListSearch::numbered($search, 'DEP-');
         $rows = DB::table('bank_deposits as d')->where('d.company_id', $this->current->id())
             ->join('accounts as a', 'a.id', '=', 'd.bank_account_id')
             ->leftJoin('journal_entries as e', fn ($j) => $j->on('e.company_id', '=', 'd.company_id')->on('e.id', '=', 'd.journal_entry_id'))
@@ -47,9 +51,8 @@ final class BankDepositController extends Controller
             ->when(isset($q['to']), fn ($w) => $w->where('d.deposit_date', '<=', $q['to']))
             ->when(isset($q['bank_account_id']), fn ($w) => $w->where('d.bank_account_id', $q['bank_account_id']))
             ->when(isset($q['status']), fn ($w) => $w->where('d.status', $q['status']))
-            ->when($search !== '', fn ($w) => $w->where(fn ($s) => ctype_digit($search)
-                ? $s->where('d.number', (int) $search)->orWhere('d.slip_number', 'ilike', '%' . addcslashes($search, '%_\\') . '%')
-                : $s->where('d.slip_number', 'ilike', '%' . addcslashes($search, '%_\\') . '%')->orWhere('d.memo', 'ilike', '%' . addcslashes($search, '%_\\') . '%')))
+            ->when($search !== '', fn ($w) => ListSearch::apply($w, $search, ctype_digit($search) ? ['d.slip_number'] : ['d.slip_number', 'd.memo'],
+                exact: $number === null ? [] : ['d.number' => $number]))
             ->orderByDesc('d.deposit_date')->orderByDesc('d.number')->limit(500)
             ->get(['d.id', 'd.number', 'd.version', 'd.deposit_date', 'd.status', 'd.slip_number', 'd.memo', 'd.total', 'd.currency',
                 'a.code as account_code', 'a.name as account_name', 'd.bank_account_id', 'e.number as entry_number']);
