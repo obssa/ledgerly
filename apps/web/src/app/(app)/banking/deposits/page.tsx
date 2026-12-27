@@ -76,7 +76,9 @@ export default async function BankDepositsPage({ searchParams }: PageProps<"/ban
                     {d.version > 1 && <span className="ml-2"><Pill>Edited</Pill></span>}
                   </td>
                   <td className="num text-right">{d.lines}</td>
-                  <td className={`num text-right ${d.status === "voided" ? "text-muted line-through" : "font-semibold"}`}>{formatAmount(d.total)}</td>
+                  <td className={`num text-right ${d.status === "voided" ? "text-muted line-through" : "font-semibold"}`}>
+                    {formatAmount(d.total)}{deposits?.base_currency && d.currency !== deposits.base_currency && <span className="text-[13px] font-normal text-muted"> {d.currency}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

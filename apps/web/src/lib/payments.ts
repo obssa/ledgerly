@@ -63,9 +63,29 @@ export function spreadOverOwed(settles: string, lists: readonly (readonly { due:
  * The money accounts a payment in `currency` may go through: one in that currency, or one in the
  * company's (a dollar invoice paid into a birr account); those in the payment's own currency first.
  */
-export function paymentAccounts<T extends { currency: string | null }>(accounts: T[], currency: string, base: string): T[] {
+export function paymentAccounts<T extends { currency?: string | null }>(accounts: T[], currency: string, base: string): T[] {
   const held = (a: T) => a.currency ?? base;
   return accounts.filter((a) => held(a) === currency || held(a) === base).sort((a, b) => Number(held(b) === currency) - Number(held(a) === currency));
+}
+
+/**
+ * Why a money account kept in `kept` cannot take a payment in `currency` (owner's decision, 27 Dec 2026): a payment's
+ * account is in the payment's currency or the company's, and money moves between currencies with a transfer.
+ */
+export function paymentAccountRefusal(kept: string, currency: string, base: string): string {
+  return currency === base
+    ? `Kept in ${kept}: a payment in ${base} goes through an account in ${base}. Move money between currencies with a transfer.`
+    : `Kept in ${kept}: a payment in ${currency} goes through an account in ${currency} or ${base}. Move money between currencies with a transfer.`;
+}
+
+/**
+ * A payment's account list (27 Dec 2026): the accounts that may take it (`usable`, as paymentAccounts gives them) and,
+ * after them, those kept in another currency, shown greyed (`listed`, with why in `refused`) rather than hidden.
+ */
+export function paymentAccountChoices<T extends { id: string; currency?: string | null }>(accounts: T[], currency: string, base: string): { usable: T[]; listed: T[]; refused: Record<string, string> } {
+  const usable = paymentAccounts(accounts, currency, base);
+  const others = accounts.filter((a) => !usable.includes(a));
+  return { usable, listed: [...usable, ...others], refused: Object.fromEntries(others.map((a) => [a.id, paymentAccountRefusal(a.currency ?? base, currency, base)])) };
 }
 
 /** The currencies a contact may be paid in: their own, any of their open documents', and the company's. */

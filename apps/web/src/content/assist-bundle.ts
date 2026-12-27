@@ -3168,7 +3168,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "enter money received from a customer",
    "record a receipt against an invoice",
    "customer owes in two currencies",
-   "no open invoices but the customer owes in dollars"
+   "no open invoices but the customer owes in dollars",
+   "why is a bank account greyed out in received into"
   ],
   "use-a-credit": [
    "use customer's credit on a new invoice",
@@ -4081,7 +4082,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "mark a bill as paid",
    "record that i paid a supplier",
    "supplier has bills in two currencies",
-   "no open bills shown but the supplier's bill is in dollars"
+   "no open bills shown but the supplier's bill is in dollars",
+   "why is my euro account greyed out in paid from"
   ],
   "use-a-credit": [
    "apply an advance to a bill",
@@ -5148,8 +5150,21 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "make a deposit of cash and cheques",
    "i deposited the day's cash",
    "loan or supplier refund banked on the same slip",
-   "can i deposit into a dollar account",
    "what entry does a deposit post"
+  ],
+  "a-deposit-in-another-currency": [
+   "can i deposit into a dollar account",
+   "deposit dollars into my usd bank account",
+   "bank a usd payment into a birr account",
+   "exchange rate on a bank deposit",
+   "deposit foreign currency cash or cheques",
+   "the bank gave a different birr amount for my dollar payment",
+   "exchange gain or loss when i bank dollars",
+   "why is my euro payment not on the dollar deposit",
+   "make a deposit in another currency",
+   "an account is greyed out on my dollar deposit",
+   "see the deposit total in birr as well as dollars",
+   "bank converted my dollars to birr when i deposited"
   ],
   "save-a-draft": [
    "save a deposit and finish later",

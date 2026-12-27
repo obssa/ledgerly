@@ -7000,6 +7000,242 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 
+-- T213: a deposit's rate (170). A deposit in the company's currency is at 1; one in another currency is at its entry's
+-- rate, its entry in its currency; the rate of a posted deposit never changes, for the owner role too. Company A as f1,
+-- a dollar bank account and a birr one. One transaction, rolled back.
+BEGIN;
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  usd constant uuid := '00000000-0000-0000-0000-000000213a01';   -- a dollar bank account
+  etb constant uuid := '00000000-0000-0000-0000-000000213a02';   -- a birr bank account
+  inc constant uuid := '00000000-0000-0000-0000-000000213a03';   -- other income
+  d1  constant uuid := '00000000-0000-0000-0000-000000213d01';   -- USD 100.00 at 150
+  d2  constant uuid := '00000000-0000-0000-0000-000000213d02';   -- ETB 500.00
+  e1  constant uuid := '00000000-0000-0000-0000-000000213e01';   -- d1's entry: in USD at 150
+  e2  constant uuid := '00000000-0000-0000-0000-000000213e02';   -- d2's entry: in ETB
+  e3  constant uuid := '00000000-0000-0000-0000-000000213e03';   -- an entry for d1 in birr
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, currency) VALUES
+    (usd, a, 'T213-1', 'Dollar account T213', 'asset', 'bank', 'USD'),
+    (etb, a, 'T213-2', 'Birr account T213', 'asset', 'bank', NULL),
+    (inc, a, 'T213-3', 'Other income T213', 'income', NULL, NULL);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92131, '2027-08-02', 'USD', 150, 'deposit', d1),
+    (e2, a, 92132, '2027-08-02', 'ETB', 1, 'deposit', d2),
+    (e3, a, 92133, '2027-08-02', 'ETB', 1, 'deposit', d1);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, usd, 15000, 0, 100), (a, e1, 2, inc, 0, 15000, -100),
+    (a, e2, 1, etb, 500, 0, 500), (a, e2, 2, inc, 0, 500, -500),
+    (a, e3, 1, etb, 100, 0, 100), (a, e3, 2, inc, 0, 100, -100);
+  -- a: a deposit in the company's currency at any rate but 1 is refused.
+  BEGIN
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+    VALUES (d2, a, 2131, '2027-08-02', etb, 'ETB', 1.5, 500, e2, f1);
+    RAISE EXCEPTION 'FAIL T213a: a deposit in the company''s currency was made at a rate other than 1';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%at the rate 1%' THEN RAISE; END IF;
+  END;
+  -- b: a dollar deposit at another rate than its entry's, or on an entry in birr, is refused.
+  BEGIN
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+    VALUES (d1, a, 2132, '2027-08-02', usd, 'USD', 155, 100, e1, f1);
+    RAISE EXCEPTION 'FAIL T213b: a dollar deposit was made at another rate than its entry''s';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%at its rate%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+    VALUES (d1, a, 2132, '2027-08-02', usd, 'USD', 1, 100, e3, f1);
+    RAISE EXCEPTION 'FAIL T213b: a dollar deposit was made on an entry in birr';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%in the deposit''s currency (USD)%' THEN RAISE; END IF;
+  END;
+  -- c: the dollar deposit at its entry's rate is kept at that rate; the birr one is at 1 without saying so; both add up.
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+  VALUES (d1, a, 2132, '2027-08-02', usd, 'USD', 150, 100, e1, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, description, amount) VALUES (a, d1, 1, 'other', inc, 'Sample sale', 100);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+  VALUES (d2, a, 2131, '2027-08-02', etb, 'ETB', 500, e2, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount) VALUES (a, d2, 1, 'other', inc, 500);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  IF (SELECT fx_rate FROM bank_deposits WHERE id = d1) <> 150 OR (SELECT fx_rate FROM bank_deposits WHERE id = d2) <> 1 THEN
+    RAISE EXCEPTION 'FAIL T213c: a deposit was not kept at its rate';
+  END IF;
+  -- d: the rate of a posted deposit never changes.
+  BEGIN
+    UPDATE bank_deposits SET fx_rate = 151 WHERE id = d1;
+    RAISE EXCEPTION 'FAIL T213d: the rate of a posted deposit changed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+END $$;
+-- e: nor for the owner role.
+RESET ROLE;
+DO $$ BEGIN
+  BEGIN
+    UPDATE bank_deposits SET fx_rate = 151 WHERE id = '00000000-0000-0000-0000-000000213d01';
+    RAISE EXCEPTION 'FAIL T213e: the owner role changed the rate of a posted deposit';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RAISE NOTICE 'PASS T213 a deposit is at 1 in the company''s currency and at its entry''s rate in another, and the rate never changes';
+END $$;
+ROLLBACK;
+
+-- T214: a waiting payment on a deposit in its own currency (170). A dollar payment put in undeposited funds keeps what
+-- it came to in birr (107) and still goes on a dollar deposit, for its amount less the fee and nothing else; it never
+-- goes on a deposit in a third currency, and a birr payment never goes on a dollar deposit (on a birr one as before:
+-- T175). The line takes the payment's payer and method, and the deposit adds up in dollars. Company A as f1. Rolled back.
+BEGIN;
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1  constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  usd constant uuid := '00000000-0000-0000-0000-000000214a01';   -- a dollar bank account
+  eur constant uuid := '00000000-0000-0000-0000-000000214a02';   -- a euro bank account
+  uf  constant uuid := '00000000-0000-0000-0000-000000214a03';   -- undeposited funds, in birr
+  inc constant uuid := '00000000-0000-0000-0000-000000214a04';   -- other income
+  p1  constant uuid := '00000000-0000-0000-0000-000000214b01';   -- USD 100.00, a USD 2.00 fee, ETB 15,500.00 into undeposited funds
+  p2  constant uuid := '00000000-0000-0000-0000-000000214b02';   -- ETB 1,000.00 into undeposited funds
+  d1  constant uuid := '00000000-0000-0000-0000-000000214d01';   -- a dollar deposit at 156: USD 98.00
+  d2  constant uuid := '00000000-0000-0000-0000-000000214d02';   -- a euro deposit: EUR 100.00 of other money
+  e1  constant uuid := '00000000-0000-0000-0000-000000214e01';
+  e2  constant uuid := '00000000-0000-0000-0000-000000214e02';
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key, currency) VALUES
+    (usd, a, 'T214-1', 'Dollar account T214', 'asset', 'bank', NULL, 'USD'),
+    (eur, a, 'T214-2', 'Euro account T214', 'asset', 'bank', NULL, 'EUR'),
+    (uf, a, 'T214-3', 'Undeposited funds T214', 'asset', NULL, 'undeposited_funds', NULL),
+    (inc, a, 'T214-4', 'Other income T214', 'income', NULL, NULL, NULL);
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, fee, account_amount) VALUES
+    (p1, a, 'in', c1, uf, '2027-08-01', 'cheque', 'USD', 155, 100, 2, 15500),
+    (p2, a, 'in', c1, uf, '2027-08-01', 'cash', 'ETB', 1, 1000, 0, NULL);
+  -- The dollar deposit moves the payment at what it was booked at (ETB 15,190.00 for USD 98.00), whatever its own rate.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92141, '2027-08-02', 'USD', 156, 'deposit', d1),
+    (e2, a, 92142, '2027-08-02', 'EUR', 170, 'deposit', d2);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, usd, 15190, 0, 98), (a, e1, 2, uf, 0, 15190, -98),
+    (a, e2, 1, eur, 17000, 0, 100), (a, e2, 2, inc, 0, 17000, -100);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by) VALUES
+    (d1, a, 2141, '2027-08-02', usd, 'USD', 156, 98, e1, f1),
+    (d2, a, 2142, '2027-08-02', eur, 'EUR', 170, 100, e2, f1);
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, account_id, amount) VALUES (a, d2, 1, 'other', inc, 100);
+  -- a: for another amount than the payment less its fee, it is refused.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 100);
+    RAISE EXCEPTION 'FAIL T214a: a dollar payment was deposited for more than it put in undeposited funds';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%for what it put in undeposited funds (USD 98.00)%' THEN RAISE; END IF;
+  END;
+  -- b: a birr payment does not go on the dollar deposit.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p2, 1000);
+    RAISE EXCEPTION 'FAIL T214b: a birr payment went on a dollar deposit';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%company''s currency (ETB) goes on a deposit in ETB, not in USD%' THEN RAISE; END IF;
+  END;
+  -- c: the dollar payment does not go on a euro deposit.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d2, 2, 'payment', p1, 98);
+    RAISE EXCEPTION 'FAIL T214c: a dollar payment went on a euro deposit';
+  EXCEPTION WHEN check_violation THEN
+    IF SQLERRM NOT LIKE '%USD payment goes on a deposit in USD or in the company''s currency (ETB), not in EUR%' THEN RAISE; END IF;
+  END;
+  -- d: on the dollar deposit, for USD 98.00, it is kept, with its payer and method; the deposit adds up.
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 98);
+  IF (SELECT contact_id FROM bank_deposit_lines WHERE deposit_id = d1) IS DISTINCT FROM c1
+     OR (SELECT method FROM bank_deposit_lines WHERE deposit_id = d1) IS DISTINCT FROM 'cheque' THEN
+    RAISE EXCEPTION 'FAIL T214d: the line did not take the payment''s payer and method';
+  END IF;
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  RAISE NOTICE 'PASS T214 a payment goes on a deposit in its own currency for its amount less the fee, booked value or not, and never on one in a third currency';
+END $$;
+ROLLBACK;
+
+-- T215: a waiting payment in another currency on a deposit in the company's currency (170). A dollar payment goes on a
+-- birr deposit for what the bank gave for it, here more than it was booked at (the entry's exchange line takes the
+-- difference), never for nothing or less; while that deposit stands it goes on no other, in either currency; once the
+-- deposit is voided it goes on a dollar one. Company B sees none of it and adds nothing to it. Company A as f1. Rolled
+-- back.
+BEGIN;
+DO $$
+DECLARE
+  a   constant uuid := '00000000-0000-0000-0000-00000000000a';
+  b   constant uuid := '00000000-0000-0000-0000-00000000000b';
+  f1  constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  c1  constant uuid := '00000000-0000-0000-0000-0000000000c1';
+  etb constant uuid := '00000000-0000-0000-0000-000000215a01';   -- a birr bank account
+  usd constant uuid := '00000000-0000-0000-0000-000000215a02';   -- a dollar bank account
+  uf  constant uuid := '00000000-0000-0000-0000-000000215a03';   -- undeposited funds, in birr
+  fx  constant uuid := '00000000-0000-0000-0000-000000215a04';   -- exchange gains and losses
+  p1  constant uuid := '00000000-0000-0000-0000-000000215b01';   -- USD 100.00, a USD 2.00 fee: booked ETB 15,190.00
+  d1  constant uuid := '00000000-0000-0000-0000-000000215d01';   -- the birr deposit: the bank gave ETB 15,800.00
+  d2  constant uuid := '00000000-0000-0000-0000-000000215d02';   -- a dollar deposit: USD 98.00
+  e1  constant uuid := '00000000-0000-0000-0000-000000215e01';
+  e2  constant uuid := '00000000-0000-0000-0000-000000215e02';
+  n   int;
+BEGIN
+  PERFORM set_config('app.company_id', a::text, true), set_config('app.user_id', f1::text, true);
+  INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key, currency) VALUES
+    (etb, a, 'T215-1', 'Birr account T215', 'asset', 'bank', NULL, NULL),
+    (usd, a, 'T215-2', 'Dollar account T215', 'asset', 'bank', NULL, 'USD'),
+    (uf, a, 'T215-3', 'Undeposited funds T215', 'asset', NULL, 'undeposited_funds', NULL),
+    (fx, a, 'T215-4', 'Exchange gains and losses T215', 'income', NULL, NULL, NULL);
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, fx_rate, amount, fee, account_amount)
+  VALUES (p1, a, 'in', c1, uf, '2027-08-01', 'bank_transfer', 'USD', 155, 100, 2, 15500);
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e1, a, 92151, '2027-08-02', 'ETB', 1, 'deposit', d1),
+    (e2, a, 92152, '2027-08-03', 'USD', 157, 'deposit', d2);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, etb, 15800, 0, 15800), (a, e1, 2, uf, 0, 15190, -15190), (a, e1, 3, fx, 0, 610, -610),
+    (a, e2, 1, usd, 15190, 0, 98), (a, e2, 2, uf, 0, 15190, -98);
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, total, journal_entry_id, created_by)
+  VALUES (d1, a, 2151, '2027-08-02', etb, 'ETB', 15800, e1, f1);
+  -- a: never for nothing, nor for less than nothing.
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 0);
+    RAISE EXCEPTION 'FAIL T215a: a dollar payment was deposited for nothing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, -15800);
+    RAISE EXCEPTION 'FAIL T215a: a dollar payment was deposited for less than nothing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: for what the bank gave for it, ETB 15,800.00, it is kept, and the deposit adds up.
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d1, 1, 'payment', p1, 15800);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  SET CONSTRAINTS bank_deposits_add_up DEFERRED;
+  -- c: while the birr deposit stands, the payment goes on no other.
+  INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by)
+  VALUES (d2, a, 2152, '2027-08-03', usd, 'USD', 157, 98, e2, f1);
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d2, 1, 'payment', p1, 98);
+    RAISE EXCEPTION 'FAIL T215c: one payment went on a birr deposit and a dollar one';
+  EXCEPTION WHEN unique_violation THEN
+    IF SQLERRM NOT LIKE '%already on deposit 2151%' THEN RAISE; END IF;
+  END;
+  -- d: company B sees none of it and adds no line to it.
+  PERFORM set_config('app.company_id', b::text, true);
+  SELECT count(*) INTO n FROM bank_deposit_lines WHERE payment_id = p1;
+  IF n <> 0 OR EXISTS (SELECT 1 FROM bank_deposits WHERE id IN (d1, d2)) THEN
+    RAISE EXCEPTION 'FAIL T215d: company B saw company A''s deposits';
+  END IF;
+  BEGIN
+    INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (b, d2, 1, 'payment', p1, 98);
+    RAISE EXCEPTION 'FAIL T215d: company B put company A''s payment on a deposit';
+  EXCEPTION WHEN check_violation OR insufficient_privilege OR foreign_key_violation THEN NULL; END;
+  PERFORM set_config('app.company_id', a::text, true);
+  -- e: the birr deposit voided, the payment goes on the dollar deposit for USD 98.00, and that adds up too.
+  UPDATE journal_entries SET status = 'reversed' WHERE company_id = a AND id = e1;
+  UPDATE bank_deposits SET status = 'voided', voided_at = now(), voided_by = f1, void_reason = 'Banked in dollars' WHERE id = d1;
+  INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount) VALUES (a, d2, 1, 'payment', p1, 98);
+  SET CONSTRAINTS bank_deposits_add_up IMMEDIATE;
+  RAISE NOTICE 'PASS T215 a payment in another currency goes on a deposit in the company''s currency for what the bank gave for it, above nothing, on one standing deposit at a time; company B sees and adds none of it';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,

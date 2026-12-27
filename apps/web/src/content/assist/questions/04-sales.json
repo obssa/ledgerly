@@ -785,7 +785,8 @@
       "enter money received from a customer",
       "record a receipt against an invoice",
       "customer owes in two currencies",
-      "no open invoices but the customer owes in dollars"
+      "no open invoices but the customer owes in dollars",
+      "why is a bank account greyed out in received into"
     ],
     "use-a-credit": [
       "use customer's credit on a new invoice",

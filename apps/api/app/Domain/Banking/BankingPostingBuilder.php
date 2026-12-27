@@ -120,7 +120,14 @@ final class BankingPostingBuilder
      * money taken out on another line, a debit) per line: each payment back out of undeposited funds, other money to the
      * account it came from. One line per payment, named, so undeposited funds shows what left it and for whom.
      *
-     * @param list<array{account_id: string, amount: Money, description?: ?string, contact_id?: ?string, dimensions?: array<string, string>}> $lines
+     * In the deposit's currency, its account's (170). Each line's amount is in that currency; its value in the company's
+     * currency is `base` when given (a waiting payment, at the value it was booked at), else the amount at $rate.
+     *   - A deposit in another currency: the bank takes what the lines are worth, less the cash back; taking money to
+     *     the bank is no exchange, so there is no gain or loss.
+     *   - A deposit in the company's currency: the bank takes what it was given. A payment in another currency comes off
+     *     undeposited funds at its booked value; what the bank gave differs by an exchange gain or loss ($fxAccountId).
+     *
+     * @param list<array{account_id: string, amount: Money, base?: ?Money, description?: ?string, contact_id?: ?string, dimensions?: array<string, string>}> $lines
      */
     public function deposit(
         string $companyId,
@@ -132,11 +139,19 @@ final class BankingPostingBuilder
         ?Money $cashBack = null,
         ?string $memo = null,
         ?string $cashBackMemo = null,
+        ?string $baseCurrency = null,
+        string $rate = '1',
+        ?string $fxAccountId = null,
     ): JournalDraft {
         if ($lines === []) {
             throw new InvalidArgumentException('A deposit needs at least one line.');
         }
         $currency = $lines[0]['amount']->currency;
+        $baseCurrency ??= $currency;
+        $foreign = $currency !== $baseCurrency;
+        if (! $foreign && $rate !== '1') {
+            throw new InvalidArgumentException('A deposit in the company\'s currency is at the rate 1.');
+        }
         $total = array_reduce($lines, fn (Money $sum, array $l) => $sum->plus($l['amount']), Money::zero($currency));
         $cashBack ??= Money::zero($currency);
         $banked = $total->minus($cashBack);
@@ -145,16 +160,39 @@ final class BankingPostingBuilder
             throw new InvalidArgumentException('Cash back cannot be negative.');
         }
 
-        $draft = new JournalDraft($companyId, $date, $currency, $currency, '1', $memo ?? 'Bank deposit', 'deposit', $depositId);
-        $draft->add(JournalLineDraft::debit($bankAccountId, $banked, description: 'Deposit'));
+        // Each amount's value in the company's currency: as booked when given, else at the deposit's rate, rounded once
+        // to the cent (as a journal in another currency is, and as the form previews it).
+        $value = fn (Money $m, ?Money $booked = null): Money => $booked
+            ?? ($foreign ? Money::of($m->amount->multipliedBy($rate)->toScale(2, \App\Domain\Ledger\Rounding::halfUp()), $baseCurrency) : $m);
+        $lineValues = array_map(fn (array $l) => $value($l['amount'], $l['base'] ?? null), $lines);
+        $cashBackValue = $value($cashBack);
+        $credited = array_reduce($lineValues, fn (Money $sum, Money $v) => $sum->plus($v), Money::zero($baseCurrency));
+        // In another currency the bank takes the lines' value; in the company's, what it was given.
+        $bankValue = $foreign ? $credited->minus($cashBackValue) : $banked;
+        $this->assertPositive($bankValue);
+
+        $draft = new JournalDraft($companyId, $date, $baseCurrency, $currency, $rate, $memo ?? 'Bank deposit', 'deposit', $depositId);
+        $draft->add(JournalLineDraft::debit($bankAccountId, $bankValue, $banked, 'Deposit'));
         if (! $cashBack->isZero()) {
-            $draft->add(JournalLineDraft::debit($cashBackAccountId ?? throw new InvalidArgumentException('Cash back needs an account'), $cashBack,
-                description: $cashBackMemo ?? 'Cash back'));
+            $draft->add(JournalLineDraft::debit($cashBackAccountId ?? throw new InvalidArgumentException('Cash back needs an account'), $cashBackValue, $cashBack,
+                $cashBackMemo ?? 'Cash back'));
         }
-        foreach ($lines as $l) {
+        foreach ($lines as $i => $l) {
+            // A payment in another currency than this birr deposit leaves undeposited funds at its booked value: in birr.
+            $txn = ! $foreign && isset($l['base']) ? $lineValues[$i] : $l['amount'];
             $draft->add($l['amount']->isNegative()
-                ? JournalLineDraft::debit($l['account_id'], $l['amount']->negated(), null, $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? [])
-                : JournalLineDraft::credit($l['account_id'], $l['amount'], null, $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? []));
+                ? JournalLineDraft::debit($l['account_id'], $lineValues[$i]->negated(), $txn->negated(), $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? [])
+                : JournalLineDraft::credit($l['account_id'], $lineValues[$i], $txn, $l['description'] ?? null, $l['contact_id'] ?? null, $l['dimensions'] ?? []));
+        }
+        // A birr deposit of a payment in another currency: what the bank gave, against what the payment was booked at. Only
+        // a deposit in the company's currency has one, so the line's amount in the entry's currency is its value.
+        $gap = $draft->totalDebit()->minus($draft->totalCredit());
+        if (! $gap->isZero()) {
+            $fx = $fxAccountId ?? throw new InvalidArgumentException('An exchange difference needs the exchange gain or loss account.');
+            $txn = $foreign ? Money::zero($currency) : null;
+            $draft->add($gap->isNegative()
+                ? JournalLineDraft::debit($fx, $gap->negated(), $txn, 'Exchange loss on deposit')
+                : JournalLineDraft::credit($fx, $gap, $txn, 'Exchange gain on deposit'));
         }
 
         $draft->assertBalanced();

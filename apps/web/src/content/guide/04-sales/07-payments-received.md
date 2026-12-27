@@ -36,7 +36,7 @@ credit. The payment also records the tax the customer withheld and any fee the b
 | **Bank fee kept** | A fee the bank or wallet took off the amount. The account receives the amount less the fee. |
 | **Date** | The day the money arrived. |
 | **Payment method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Card** or **Other**. |
-| **Received into** | The bank, cash or mobile money account. Its balance shows under the list, and what it will be after this payment. |
+| **Received into** | The bank, cash or mobile money account, in the payment's currency or your company's. Its balance shows under the list, and what it will be after this payment. An account in another currency is greyed: point at it to see why. Money moves between currencies with a [transfer](guide:banking/transfers-and-cash-counts). |
 | **Cheque number (cheques only)** | The cheque's number. |
 | **Reference (transfer number)** | The bank or wallet transaction number, to find it later on the statement. |
 | **Rate** | For a foreign-currency payment into an account in the same currency. Empty uses your company's rate for the date. |

@@ -273,8 +273,10 @@ final class TransactionDraftController extends Controller
             'deposit' => (function () use ($p, $text, $account, $lines, $base) {
                 $bank = $account('bank_account_id');
                 $payments = is_array($p['payments'] ?? null) ? array_values(array_filter($p['payments'], fn ($id) => is_string($id) && Str::isUuid($id))) : [];
-                $received = $payments === [] ? [] : Payment::query()->whereIn('id', array_slice($payments, 0, 500))->get(['amount', 'fee'])
-                    ->map(fn ($pay) => bcsub((string) $pay->amount, (string) ($pay->fee ?? '0'), 2))->all();
+                // 170: a payment in another currency counts for what the bank gave for it, as the form sent it.
+                $banked = is_array($p['banked'] ?? null) ? $p['banked'] : [];
+                $received = $payments === [] ? [] : Payment::query()->whereIn('id', array_slice($payments, 0, 500))->get(['id', 'amount', 'fee'])
+                    ->map(fn ($pay) => self::decimal($banked[$pay->id] ?? null) ?? bcsub((string) $pay->amount, (string) ($pay->fee ?? '0'), 2))->all();
                 $total = self::sum([...array_column($lines, 'amount'), ...$received]);
                 $cashBack = self::decimal($p['cash_back_amount'] ?? null);
 

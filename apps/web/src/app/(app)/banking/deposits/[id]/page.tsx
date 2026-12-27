@@ -79,7 +79,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
                 idle: d.status === "voided" ? "void" : null,
                 total: d.total,
               }}
-              facts={<>Into {account(d.bank_account)}</>} />
+              facts={<>Into {account(d.bank_account)}{d.total_base && <> · {d.base_currency} <span className="num">{formatAmount(d.total_base)}</span> at <span className="num">{d.fx_rate}</span></>}</>} />
           } />
       }>
       <Card label="Deposit">
@@ -88,7 +88,10 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
           <div><dt className="text-[13px] text-muted">Date</dt><dd className="num"><Dt v={d.date} /></dd></div>
           <div><dt className="text-[13px] text-muted">Deposit slip no.</dt><dd className="num">{d.slip_number ?? "—"}</dd></div>
           <div><dt className="text-[13px] text-muted">Journal no.</dt><dd className="num">{d.journal_entry ? <Link href={`/journal/${encodeURIComponent(d.journal_entry.id)}${d.status === "replaced" ? "?as_was=1" : ""}`} className="hover:underline">DEP-{d.number}</Link> : "—"}</dd></div>
-          <div className="text-right"><dt className="text-[13px] text-muted">Amount</dt><dd className="num text-[22px] font-bold">{formatAmount(d.total)} <span className="text-[13px] text-muted">{d.currency}</span></dd></div>
+          {/* 170: into an account in another currency, at its rate; what the account took in the company's currency. */}
+          {d.total_base && <div><dt className="text-[13px] text-muted">Exchange rate</dt><dd className="num">1 {d.currency} = {d.fx_rate} {d.base_currency}</dd></div>}
+          <div className="text-right"><dt className="text-[13px] text-muted">Amount</dt><dd className="num text-[22px] font-bold">{formatAmount(d.total)} <span className="text-[13px] text-muted">{d.currency}</span></dd>
+            {d.total_base && <dd className="num text-[13px] text-muted">{d.base_currency} {formatAmount(d.total_base)}</dd>}</div>
         </dl>
         {d.memo && <p className="mt-4 whitespace-pre-line text-sm"><span className="text-[13px] text-muted">Memo: </span>{d.memo}</p>}
       </Card>
@@ -105,7 +108,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
                 <tr key={l.line_no}>
                   <td className="num text-muted">{l.line_no}</td>
                   <td>{l.received_from ?? "—"}</td>
-                  <td>{l.kind === "payment" ? <>Undeposited funds{l.payment_date && <span className="text-[13px] text-muted"> · payment of <Dt v={l.payment_date} /></span>}</>
+                  <td>{l.kind === "payment" ? <>Undeposited funds{l.payment_date && <span className="text-[13px] text-muted"> · {l.payment ? `${l.payment.currency} ${formatAmount(l.payment.amount)} ` : ""}payment of <Dt v={l.payment_date} /></span>}</>
                     // Money from another of the company's bank, wallet or cash accounts: it moved from there into this one.
                     : l.account?.kind ? <>From {account(l.account)} <span className="text-[13px] text-muted">({MONEY_KIND[l.account.kind]})</span></> : account(l.account)}</td>
                   <td>{l.description ?? "—"}</td>

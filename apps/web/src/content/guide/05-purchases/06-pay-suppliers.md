@@ -114,7 +114,9 @@ unchanged, and the owner's capital is ETB 1,000.00 higher.
 
 ### Foreign-currency bills
 
-If the supplier bills you in another currency, choose it in **Currency**. Paying from an account in that currency, you
+If the supplier bills you in another currency, choose it in **Currency**. **Paid from** offers the accounts in that
+currency and in your company's; one in a third currency is greyed, and pointing at it says why (money moves between
+currencies with a [transfer](guide:banking/transfers-and-cash-counts)). Paying from an account in that currency, you
 can type the **Rate**; leave it empty for the company's rate for the date, or the official rate when the company
 entered none. Paying from a birr account, type **Amount
 paid in ETB**: what the bank actually took. Each bill is settled at its own rate, and the difference is an exchange
@@ -289,6 +291,7 @@ the change.
 
 1. Go to **Purchases › Pay many bills**.
 2. Choose **Pay from**, the **Date**, the **Payment method** and a **Reference** for the run, for example RUN-11.
+   **Pay from** offers the accounts in your company's currency; one in another currency is greyed.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
 4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
 5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills

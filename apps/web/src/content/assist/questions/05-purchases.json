@@ -609,7 +609,8 @@
       "mark a bill as paid",
       "record that i paid a supplier",
       "supplier has bills in two currencies",
-      "no open bills shown but the supplier's bill is in dollars"
+      "no open bills shown but the supplier's bill is in dollars",
+      "why is my euro account greyed out in paid from"
     ],
     "use-a-credit": [
       "apply an advance to a bill",

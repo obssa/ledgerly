@@ -1,5 +1,6 @@
 import { groupAmount } from "./amountFormat";
-import { parse, toString, type Scaled } from "./decimal";
+import { parse, toBase, toString, type Scaled } from "./decimal";
+import { formatAmount } from "./format";
 
 /** One "other funds" line of a deposit as the form holds it (amounts as typed). */
 export interface DepositLineInput {
@@ -75,6 +76,108 @@ export function depositLinesFrom(lines: { kind: string; contact_id: string | nul
     ...newDepositLine(), contact_id: l.contact_id ?? "", account_id: l.account?.id ?? "", description: l.description ?? "", method: l.method ?? "",
     reference: l.reference ?? "", amount: groupAmount(l.amount), location_id: l.location_id ?? "", class_id: l.class_id ?? "", project_id: l.project_id ?? "",
   }));
+}
+
+/** A payment waiting in undeposited funds, as the deposit form weighs it: its currency, its amount in it, and what that was booked at. */
+type Waiting = { id: string; currency: string; amount: string; booked: string };
+
+/**
+ * Which waiting payments a deposit in `currency` takes (170). Those in its own currency (`here`), for what they put in
+ * undeposited funds. Into an account in the company's currency, also those in any other (`cross`), for what the bank
+ * gave for them. The rest wait for a deposit in their own currency (`elsewhere`), and the form names them.
+ */
+export function depositablePayments<T extends Waiting>(waiting: T[], currency: string, base: string): { here: T[]; cross: T[]; elsewhere: T[] } {
+  const here = waiting.filter((p) => p.currency === currency);
+  const others = waiting.filter((p) => p.currency !== currency);
+  return currency === base ? { here, cross: others, elsewhere: [] } : { here, cross: [], elsewhere: others };
+}
+
+/**
+ * The note under the payments of a deposit in another currency than the company's: what waits in other currencies,
+ * each with its sum and count, and where it goes ("Also waiting in other currencies: ETB 1,500.00 (3 payments), EUR
+ * 200.00 (1 payment). …"). Null when nothing does.
+ */
+export function waitingElsewhereNote(elsewhere: Waiting[], base: string): string | null {
+  if (elsewhere.length === 0) return null;
+  const by = new Map<string, { sum: Scaled; count: number }>();
+  for (const p of elsewhere) {
+    const g = by.get(p.currency) ?? { sum: 0n, count: 0 };
+    by.set(p.currency, { sum: g.sum + scaled(p.amount), count: g.count + 1 });
+  }
+  const order = [...by.keys()].sort((a, b) => (a === base ? -1 : b === base ? 1 : a.localeCompare(b)));
+  const parts = order.map((c) => {
+    const g = by.get(c) as { sum: Scaled; count: number };
+    return `${c} ${formatAmount(g.sum)} (${g.count} ${g.count === 1 ? "payment" : "payments"})`;
+  });
+  const where = elsewhere.some((p) => p.currency !== base)
+    ? `Deposit them into an account in their own currency, or into one in ${base} for what the bank gave.`
+    : `Deposit them into an account in ${base}.`;
+  return `Also waiting in other currencies: ${parts.join(", ")}. ${where}`;
+}
+
+/**
+ * What a payment counts for on the deposit, in the deposit's currency: its amount; or, for one in another currency on a
+ * deposit in the company's, what the bank gave as typed, else what it was booked at (no difference).
+ */
+export function paymentAmount(p: Waiting, currency: string, banked: Record<string, string>): string {
+  if (p.currency === currency) return p.amount;
+  const typed = banked[p.id]?.trim() ?? "";
+  return typed === "" ? p.booked : typed;
+}
+
+/** Whether what the bank gave, as typed for a payment in another currency, is not an amount above zero. */
+export function bankedBad(p: Waiting, currency: string, banked: Record<string, string>): boolean {
+  if (p.currency === currency) return false;
+  const s = cleanAmount(paymentAmount(p, currency, banked));
+  return s === null || parse(s) <= 0n;
+}
+
+/** What the API is sent as `banked`, by payment id: what the bank gave for each payment chosen in another currency. */
+export function bankedBody(chosen: Waiting[], currency: string, banked: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of chosen) {
+    if (p.currency === currency) continue;
+    const typed = paymentAmount(p, currency, banked);
+    out[p.id] = cleanAmount(typed) ?? typed;
+  }
+  return out;
+}
+
+/**
+ * The exchange difference a deposit in the company's currency books (170): what the bank gave for its payments in
+ * other currencies less what they were booked at. Above zero a gain, below a loss.
+ */
+export function exchangeDifference(chosen: Waiting[], currency: string, banked: Record<string, string>): string {
+  return toString(chosen.filter((p) => p.currency !== currency).reduce((t, p) => t + scaled(paymentAmount(p, currency, banked)) - scaled(p.booked), 0n));
+}
+
+/**
+ * A deposit into an account in another currency, in the company's, as the API books it: each payment at what it was
+ * booked at, each other line and the cash back at the deposit's rate, each rounded once to the cent. Null without a rate.
+ */
+export function depositInBase(booked: string[], lines: DepositLineInput[], cashBack: string, rate: string): string | null {
+  const at = (typed: string) => toBase(scaled(typed), rate);
+  const back = at(cashBack);
+  if (back === null) return null;
+  const other = lines.reduce((t, l) => t + (at(l.amount) ?? 0n), 0n);
+  return toString(booked.reduce((t, b) => t + scaled(b), 0n) + other - back);
+}
+
+/**
+ * The accounts a deposit in `currency` cannot use, by id, with why (170): those kept in a third currency. A deposit
+ * takes accounts in its own currency or the company's, as a journal in that currency does; money between currencies
+ * moves with a transfer.
+ */
+export function refusedForDeposit(accounts: { id: string; currency?: string | null }[], currency: string, base: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const a of accounts) {
+    const kept = a.currency ?? base;
+    if (kept === base || kept === currency) continue;
+    out[a.id] = currency === base
+      ? `Kept in ${kept}: a deposit in ${base} takes accounts in ${base}. Move money between currencies with a transfer.`
+      : `Kept in ${kept}: a deposit in ${currency} takes accounts in ${currency} or ${base}. Move money between currencies with a transfer.`;
+  }
+  return out;
 }
 
 /** The kinds of money account, as the deposit form names them. */

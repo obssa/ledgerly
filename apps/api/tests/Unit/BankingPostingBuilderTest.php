@@ -109,6 +109,47 @@ final class BankingPostingBuilderTest extends TestCase
         $this->assertSame('20.00', $charge->debit->toDecimalString());
     }
 
+    public function test_a_dollar_deposit_moves_payments_at_their_booked_value_and_the_rest_at_its_rate(): void
+    {
+        // USD 98.00 booked at ETB 15,190.00; USD 50.00 of other money and USD 20.00 cash back at 156.
+        $draft = (new BankingPostingBuilder())->deposit(
+            'co', new DateTimeImmutable('2026-11-10'), 'dep', 'usd', [
+                ['account_id' => 'undeposited', 'amount' => Money::of('98', 'USD'), 'base' => Money::of('15190', 'ETB')],
+                ['account_id' => 'capital', 'amount' => Money::of('50', 'USD')],
+            ],
+            'till', Money::of('20', 'USD'), baseCurrency: 'ETB', rate: '156', fxAccountId: 'fx',
+        );
+
+        $this->assertSame(['ETB', 'USD', '156'], [$draft->baseCurrency, $draft->currency, $draft->fxRate]);
+        $this->assertCount(4, $draft->lines(), 'no exchange line: taking money to the bank is no exchange');
+        [$bank, $till, $undeposited, $capital] = $draft->lines();
+        $this->assertSame(['19870.00', '128.00'], [$bank->debit->toDecimalString(), $bank->amountTxn->toDecimalString()]);
+        $this->assertSame(['3120.00', '20.00'], [$till->debit->toDecimalString(), $till->amountTxn->toDecimalString()]);
+        $this->assertSame(['15190.00', '-98.00'], [$undeposited->credit->toDecimalString(), $undeposited->amountTxn->toDecimalString()]);
+        $this->assertSame(['7800.00', '-50.00'], [$capital->credit->toDecimalString(), $capital->amountTxn->toDecimalString()]);
+    }
+
+    public function test_a_birr_deposit_of_a_dollar_payment_books_what_the_bank_gave_against_its_booked_value(): void
+    {
+        $deposit = fn (string $banked) => (new BankingPostingBuilder())->deposit(
+            'co', new DateTimeImmutable('2026-11-10'), 'dep', 'cbe', [
+                ['account_id' => 'undeposited', 'amount' => Money::of($banked, 'ETB'), 'base' => Money::of('15190', 'ETB')],
+                ['account_id' => 'undeposited', 'amount' => Money::of('300', 'ETB'), 'base' => Money::of('300', 'ETB')],
+            ],
+            baseCurrency: 'ETB', fxAccountId: 'fx',
+        );
+
+        [$bank, $usd, $birr, $gain] = $deposit('15800')->lines();
+        $this->assertSame('16100.00', $bank->debit->toDecimalString());
+        $this->assertSame(['15190.00', '-15190.00'], [$usd->credit->toDecimalString(), $usd->amountTxn->toDecimalString()]);
+        $this->assertSame('300.00', $birr->credit->toDecimalString());
+        $this->assertSame(['fx', '610.00', '-610.00', 'Exchange gain on deposit'], [$gain->accountId, $gain->credit->toDecimalString(), $gain->amountTxn->toDecimalString(), $gain->description]);
+
+        $loss = $deposit('15000')->lines()[3];
+        $this->assertSame(['fx', '190.00', 'Exchange loss on deposit'], [$loss->accountId, $loss->debit->toDecimalString(), $loss->description]);
+        $this->assertCount(3, $deposit('15190')->lines(), 'banked at its booked value: no difference');
+    }
+
     public function test_a_deposit_must_put_something_in_the_bank(): void
     {
         $this->expectException(InvalidArgumentException::class);

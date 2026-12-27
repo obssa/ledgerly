@@ -1,6 +1,6 @@
 ---
 title: Bank deposits
-summary: Bank the payments waiting in undeposited funds and other money on one deposit slip, add a bank account as you go, edit a deposit with its history kept, or void it.
+summary: Bank the payments waiting in undeposited funds and other money on one deposit slip, into an account in any currency, add a bank account as you go, edit a deposit with its history kept, or void it.
 ---
 
 When you receive cash or a cheque and record it into **Undeposited funds** (shown as **Not yet banked**), it waits
@@ -16,9 +16,11 @@ same slip, into the bank in one line, so your books match the bank's deposit sli
 
 1. Go to **Banking › Bank deposits** and click **Make a deposit** (or click **Make a deposit** on **Banking › Bank and
    cash**).
-2. In **Account**, choose where the money is banked. Its balance shows under it. If the account is missing, choose
-   **+ Add new**: give its name and kind, tick **Is a sub-account** to put it under another account of the same kind
-   (a savings account under its current account), and save. It is added and chosen.
+2. In **Account**, choose where the money is banked. Each account shows its kind and its currency, and its balance
+   shows under it. If the account is missing, choose **+ Add new**: give its name, kind and currency, tick **Is a
+   sub-account** to put it under another account of the same kind (a savings account under its current account), and
+   save. It is added and chosen. For an account in another currency, see
+   [A deposit in another currency](#a-deposit-in-another-currency).
 3. Check the **Date** and type the **Deposit slip no.** from the bank's slip.
 4. Under **Select the payments included in this deposit**, tick each payment you are banking. The box at the top ticks
    every payment shown. If you bank cheques and cash separately, choose a **Payment method** to show only those.
@@ -47,13 +49,55 @@ A deposit posts one entry: **Dr** the account (the total), **Dr** the cash back 
 each payment (named, so its register shows who each one was from) and **Cr** each other line's account. A payment is
 on one deposit only: once banked, it is no longer offered.
 
-Deposits are in your company's currency, into its bank, wallet and cash accounts. An account kept in another currency is
-filled with a [transfer](guide:banking/transfers-and-cash-counts).
-
 > [!NOTE]
 > Deposits made before December 2026 were typed amounts, not linked to payments. Those payments may still show as
 > waiting. To clear them, put the matching amount on a line from **Undeposited funds** instead of ticking them, or ask
 > your accountant.
+
+## A deposit in another currency
+
+A deposit is in the currency of the account it goes into. Bank dollars into a dollar account and the deposit is in
+dollars; bank them into a birr account and it is in birr.
+
+### Into an account in another currency
+
+Choose the dollar account in **Account**. The form then:
+
+- shows the **Exchange rate** (1 USD = … ETB), filled in with your company's rate for the date, or the official rate
+  when you entered none. Type another to use the bank's;
+- lists the payments waiting in dollars. Each goes in at what it was booked at when it was received, so taking it to
+  the bank makes no exchange gain or loss;
+- takes other money and cash back in dollars, at the deposit's rate. Their accounts are in dollars or in your company's
+  currency. An account in a third currency is greyed: point at it to see why;
+- shows the totals in dollars, with what they come to in birr under them;
+- says under the payments what is waiting in other currencies, for example "Also waiting in other currencies: ETB
+  1,500.00 (3 payments)". Those go on a deposit into an account in their own currency.
+
+For example, a USD 98.00 payment (USD 100.00 less a USD 2.00 fee) was booked at ETB 15,190.00 when it was received.
+You bank it with USD 50.00 the owner put in, and keep USD 20.00 back for the cash box, at 156:
+
+| Account | Debit (ETB) | Credit (ETB) | USD |
+| --- | --- | --- | --- |
+| Dollar account | 19,870.00 | | 128.00 |
+| Cash box | 3,120.00 | | 20.00 |
+| Undeposited funds | | 15,190.00 | 98.00 |
+| Owner's capital | | 7,800.00 | 50.00 |
+
+The dollar account takes USD 128.00, worth ETB 19,870.00: the payment at its booked ETB 15,190.00, plus ETB 7,800.00 of
+capital, less ETB 3,120.00 of cash back.
+
+### A payment in another currency into a birr account
+
+A deposit into an account in your company's currency also lists the payments waiting in other currencies. Tick one and
+type what the bank gave for it in **Banked (ETB)**. It starts at what the payment was booked at, shown under it. The
+difference is an exchange gain or loss, and the totals say which.
+
+For example, the same USD 98.00 payment, booked at ETB 15,190.00, is banked into a birr account and the bank gives
+ETB 15,800.00: **Dr** the bank 15,800.00, **Cr** Undeposited funds 15,190.00 and **Cr** Foreign exchange gains and losses
+610.00. Had it given ETB 15,000.00, the 190.00 would be a loss, a debit.
+
+Money already in one of your accounts moves to an account in another currency with a
+[transfer](guide:banking/transfers-and-cash-counts).
 
 ## Save a draft
 
@@ -87,7 +131,8 @@ Filter by date, by status (**Posted** or **Voided**), or by number, slip or memo
 ## Edit a deposit
 
 1. Open the deposit and click **Edit**.
-2. Change what was wrong: tick or untick payments, change a line, the account, the date or the cash back.
+2. Change what was wrong: tick or untick payments, change a line, the account, the date, the cash back, the rate, or
+   what the bank gave for a payment in another currency.
 3. In **What changed and why**, give the reason. It is required.
 4. Click **Save changes**.
 
