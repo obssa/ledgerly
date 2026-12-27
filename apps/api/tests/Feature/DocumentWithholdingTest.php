@@ -155,7 +155,7 @@ final class DocumentWithholdingTest extends TestCase
         $this->postJson('/api/v1/tax-returns', ['kind' => 'withholding', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'filed_on' => '2026-12-05'], $this->h)
             ->assertCreated();
         $refused = $this->postJson('/api/v1/expenses', $this->expense(['issue_date' => '2026-11-20']), $this->h)->assertUnprocessable();
-        $this->assertStringContainsString('withholding tax return for 2026-11-01 to 2026-11-30 was filed', (string) $refused->json('message'));
+        $this->assertStringContainsString('withholding tax return for 01/11/2026 to 30/11/2026 was filed', (string) $refused->json('message'));
         $this->postJson('/api/v1/expenses', $this->expense(['issue_date' => '2026-11-20', 'withholding' => '0']), $this->h)->assertCreated();   // nothing withheld: no tax account moves
         $this->postJson('/api/v1/sales-receipts', $this->cashSale(['issue_date' => '2026-11-20']), $this->h)->assertUnprocessable();
         $this->postJson('/api/v1/expenses', $this->expense(['issue_date' => '2026-12-01']), $this->h)->assertCreated();

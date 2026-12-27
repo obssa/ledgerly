@@ -150,23 +150,29 @@ final class WithholdingSettleTest extends TestCase
 
     public function test_a_vat_return_settles_as_before(): void
     {
-        // Output 300.00 on a cash sale, input 150.00 on an expense: 150.00 due.
+        // Output 300.00 on a cash sale, input 150.00 on an expense, on top of what the fixture already has in November.
+        $sheet = $this->getJson('/api/v1/tax/worksheet?kind=vat&from=2026-11-01&to=2026-11-30', $this->h)->assertOk();
+        [$outputBefore, $inputBefore] = [(string) $sheet->json('output_tax'), (string) $sheet->json('input_tax')];
         $this->postJson('/api/v1/sales-receipts', ['contact_id' => $this->c['contact'], 'paid_from_account_id' => $this->c['bank'], 'payment_method' => 'bank_transfer',
             'issue_date' => '2026-11-10', 'currency' => 'ETB',
             'lines' => [['description' => 'Roasted coffee', 'quantity' => '4', 'unit_price' => '500', 'account_id' => $this->c['sales'], 'tax_rate_id' => $this->taxRate('VAT15')]]], $this->h)
             ->assertCreated();
         $this->withheld('2026-11-11', '0', 'R-0093', '1000');
+        $output = bcadd($outputBefore, '300.00', 2);
+        $input = bcadd($inputBefore, '150.00', 2);
+        $due = bcsub($output, $input, 2);
+        $this->assertSame(1, bccomp($due, '0', 2), 'the fixture leaves VAT due in November');
         $vat = $this->postJson('/api/v1/tax-returns', ['kind' => 'vat', 'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'filed_on' => '2026-12-05'], $this->h)
-            ->assertCreated()->assertJsonPath('output_tax', '300.00')->assertJsonPath('input_tax', '150.00')->assertJsonPath('due', '150.00')
-            ->assertJsonPath('settle_preview.paid', '150.00')->json('id');
+            ->assertCreated()->assertJsonPath('output_tax', $output)->assertJsonPath('input_tax', $input)->assertJsonPath('due', $due)
+            ->assertJsonPath('settle_preview.paid', $due)->json('id');
         $this->getJson("/api/v1/tax-returns/{$vat}/settle-preview?date=2026-12-15", $this->h)->assertOk()
-            ->assertJsonPath('paid', '150.00')->assertJsonPath('payments', [])->assertJsonPath('covered', null);
+            ->assertJsonPath('paid', $due)->assertJsonPath('payments', [])->assertJsonPath('covered', null);
         $payable = $this->account('2300');
         $before = $this->balance($payable);
 
-        $this->assertSame([[$payable, '300.00', '0.00'], [$this->account('1350'), '0.00', '150.00'], [$this->c['bank'], '0.00', '150.00']],
+        $this->assertSame([[$payable, $output, '0.00'], [$this->account('1350'), '0.00', $input], [$this->c['bank'], '0.00', $due]],
             $this->settle($vat, '2026-12-15'));
-        $this->assertSame(bcadd($before, '300.00', 2), $this->balance($payable));
+        $this->assertSame(bcadd($before, $output, 2), $this->balance($payable));
     }
 
     /** An expense dated $date with $withheld withheld from the fixture supplier (2,000.00 of cleaning, VAT 15%). */
