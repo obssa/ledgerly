@@ -36,7 +36,8 @@
       "green line says the period is already filed",
       "what is the by rate and documents part",
       "why does the worksheet open on last month",
-      "what are the cards on the tax centre"
+      "what are the cards on the tax centre",
+      "why is a bank deposit listed on my tax page"
     ],
     "choose-the-period": [
       "tax for last month",
@@ -225,7 +226,9 @@
       "where is the vat report",
       "sales and purchases at each vat rate",
       "what does due to the authority mean",
-      "vat declaration figures for last month"
+      "vat declaration figures for last month",
+      "bank deposit on the vat return",
+      "what is bank deposit dep on the vat worksheet"
     ],
     "record-the-return-as-filed": [
       "i filed my vat return, now what",

@@ -163,7 +163,7 @@ final class PaymentReceivedTest extends TestCase
     {
         return $this->postJson('/api/v1/payments-received', [
             'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10', 'method' => 'bank_transfer',
-            'reference' => 'TRF-1', 'currency' => 'ETB', 'amount' => '100', ...$over,
+            'reference' => 'TRF-1', 'currency' => 'ETB', 'amount' => '100', 'acknowledge' => ['unallocated'], ...$over,
         ], $this->h);
     }
 

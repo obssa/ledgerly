@@ -13,7 +13,7 @@ export const metadata = { title: "Pay bills in a batch" };
 export default async function BatchPaymentsPage() {
   const settings = await getCompanySettings();
   const currency = settings.base_currency;
-  const [bills, { accounts, above }] = await Promise.all([getBills(), getPayingAccounts(currency)]);
+  const [bills, { accounts, above }] = await Promise.all([getBills(), getPayingAccounts()]);
   const open = bills.filter((b) => ["posted", "part_paid"].includes(b.status) && b.currency === currency && Number(b.amount_due) > 0)
     .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
   // The withholding suggested for each supplier, as on a single payment (lib/payments.ts).

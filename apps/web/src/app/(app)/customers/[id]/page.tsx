@@ -1,9 +1,9 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { BalanceParts } from "@/components/BalanceFigures";
+import { BalanceParts, NetBalance } from "@/components/BalanceFigures";
 import { NothingInBase, OpenByCurrency, OpenQuotesAndOrders } from "@/components/OpenByCurrency";
-import { balanceParts } from "@/lib/balances";
+import { balanceParts, netBalanceText } from "@/lib/balances";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { getBaseCurrency, getCompanyCountry, getCompanyToday, getCustomer, getPaymentTerms, getPriceListChoices } from "@/lib/data";
 import { paymentStatus } from "@/lib/docStatus";
@@ -44,8 +44,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
           <Card className="min-w-0" label="Balance">
             <NothingInBase rows={customer.open_by_currency} base={base} side="receivable" />
-            <div className="text-[13px] text-muted">{balance.hasCredits ? "Owes, less what is not applied" : "Owes on open invoices"}</div>
-            <div className="num mt-1 text-[28px] font-extrabold">{formatAmount(customer.open_balance)}{base && <span className="ml-1.5 text-[15px] font-semibold text-muted">{base}</span>}</div>
+            <div className="text-[13px] text-muted">{netBalanceText(customer.open_balance, "receivable") ? "In credit: payments and credit notes not used yet" : balance.hasCredits ? "Owes, less what is not applied" : "Owes on open invoices"}</div>
+            <div className="num mt-1 text-[28px] font-extrabold"><NetBalance value={customer.open_balance} side="receivable" id={customer.id} link={!customer.demo}
+              unit={base && <span className="ml-1.5 text-[15px] font-semibold text-muted">{base}</span>} /></div>
             <BalanceParts party={customer} side="receivable" id={customer.id} link={!customer.demo} className="mt-1 text-[13px]" />
             {Number(balance.overdue) > 0 && <p className="mt-1 text-[13px] font-semibold text-warn">Overdue <span className="num">{formatAmount(balance.overdue)}</span></p>}
             {customer.credit_limit && (

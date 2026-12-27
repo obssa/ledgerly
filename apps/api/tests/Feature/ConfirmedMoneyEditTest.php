@@ -85,7 +85,7 @@ final class ConfirmedMoneyEditTest extends TestCase
     {
         // A cheque into undeposited funds on 4 Nov, banked on a deposit on 5 Nov; then the bank reconciled to 8 Nov.
         $undeposited = (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'system_key' => 'undeposited_funds'])->value('id');
-        $cheque = (string) $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $undeposited, 'payment_date' => '2026-11-04',
+        $cheque = (string) $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $undeposited, 'payment_date' => '2026-11-04',
             'method' => 'cheque', 'cheque_number' => 'CH-1', 'currency' => 'ETB', 'amount' => '300'], $this->h)->assertCreated()->json('id');
         $body = ['date' => '2026-11-05', 'bank_account_id' => $this->c['bank'], 'payments' => [$cheque], 'slip_number' => 'SL-1'];
         $deposit = $this->postJson('/api/v1/bank-deposits', $body, $this->h)->assertCreated()->json();

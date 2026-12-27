@@ -1750,13 +1750,18 @@ export async function getMoneyAccounts(currency: string): Promise<(AccountLine &
     .sort((x, y) => Number(y.currency === currency) - Number(x.currency === currency));
 }
 
-/** Where a pay run is paid from, in one currency: the money accounts, then the others marked as able to pay bills (152). */
-export async function getPayingAccounts(currency: string): Promise<{ accounts: (AccountLine & { subtype?: string; bank: boolean })[]; above: AccountLine[] }> {
+/** Where a pay run is paid from: the money accounts, then the others marked as able to pay bills (152), in any currency. */
+export async function getPayingAccounts(): Promise<{ accounts: (AccountLine & { subtype?: string; bank: boolean; currency: string })[]; above: AccountLine[] }> {
   await connection();
   if (isDemoMode()) return { accounts: [], above: [] };
   const [{ data }, currencies] = await withApi((ctx) => Promise.all([shared.accounts(ctx), shared.currencies(ctx)]));
-  const paying = payingAccounts(data).filter((a) => (a.currency ?? currencies.base_currency) === currency);
-  return { accounts: paying.map((a) => ({ ...accountLine(a), subtype: a.subtype ?? undefined, bank: isMoneyAccount(a) })), above: ancestorsOf(paying, data) };
+  // Every account that may pay, each with its currency: a form takes those in its payment's currency or the company's,
+  // as the other payment forms do, and lists the rest greyed with why (27 Dec 2026).
+  const paying = payingAccounts(data);
+  return {
+    accounts: paying.map((a) => ({ ...accountLine(a), subtype: a.subtype ?? undefined, bank: isMoneyAccount(a), currency: a.currency ?? currencies.base_currency })),
+    above: ancestorsOf(paying, data),
+  };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */

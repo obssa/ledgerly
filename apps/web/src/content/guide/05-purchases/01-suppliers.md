@@ -29,7 +29,7 @@ Every page that shows what you owe a supplier reads the same three figures from 
 | --- | --- |
 | **We owe** (small type) | What is still open on their posted bills, and on amounts a journal entry put on their account as owed |
 | **Not applied** | What is waiting to be used: supplier credits, advances and payments not applied to a bill, and credits a journal entry put on their account |
-| The main figure | **We owe** less **Not applied**. It is below zero when more is waiting than you owe |
+| The main figure | **We owe** less **Not applied**. When more is waiting than you owe, it reads as your advance, for example **2,000.00 advance**, never as a minus |
 
 When nothing is waiting, only the main figure shows. When something is, the two parts show under it with **Use
 credits**, which opens **Pay bills** for that supplier (see [Pay suppliers](guide:purchases/pay-suppliers#use-a-credit)).

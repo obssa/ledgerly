@@ -39,12 +39,13 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 3. In **Pay now**, type what you are paying on each bill. Or click **Pay all, with withholding** to pay every bill in
    full with the suggested withholding, or type the amount first and click **Spread the amount** to share it over the
    oldest bills.
-4. Under **Payment**, check **Amount paid**: what reaches the supplier.
+4. Under **Payment**, check **Amount paid**: what reaches the supplier. Until you type it, it follows what you put in
+   **Pay now**, less the tax withheld.
 5. Check **Tax withheld** and type the **Withholding receipt number** you give the supplier (see below).
 6. Type any **Bank fee** the bank charged you.
 7. Set the **Date**, the **Payment method** and **Paid from**: the account the money left.
 8. Type the transfer number in **Reference (transfer number)**. For a cheque, type the **Cheque number**.
-9. Check the totals above the form, then click **Record payment**.
+9. Check the summary under the bills, then click **Record payment**.
 
 ![Paying Ethio Telecom's open bills, with the amounts filled in](shot:purchases-pay-bills)
 
@@ -60,13 +61,25 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 | **Cheque number** | For a cheque: from the cheque book. Each number is used once per account. |
 | **Reference** | The bank's transfer number, or anything that identifies the payment. |
 
-Above the **Payment** section, three totals keep you right:
+### When allocated and paid differ
 
-- **Settles**: the amount paid plus the tax withheld. That is what comes off the bills.
-- **Allocated**: what you typed against bills.
-- **Advance**: what settles but is not allocated. It stays with the supplier as an advance for their next bill.
+Above the **Payment** section, the summary shows **Paid**, **Tax withheld** (when there is), **Allocated** and **Not
+allocated**. The amount paid plus the tax withheld is what comes off the bills. While it differs from what you
+allocated, a note says why, the reason shows beside **Record payment**, and the button stays off.
 
-To pay a supplier in advance with no bill, tick **Pay no bill now: keep it all as an advance to the supplier**.
+- **More allocated than paid** (red): "ETB 500.00 more is allocated than was paid and withheld. Lower an allocation or
+  raise the amount."
+- **More than a bill owes** (red, on its row): "BILL-0031 owes only 3,000.00."
+- **Less allocated than paid** (amber): "ETB 2,000.00 is not allocated. Saved like this it becomes an advance to Selam
+  Supplies, and their balance shows 2,000.00 advance until it is used." Click **Spread the amount**, or tick **Keep
+  ETB 2,000.00 as an advance** to keep it on purpose, for their next bill.
+
+To pay a supplier in advance with no bill, type the amount and tick **Keep … as an advance**. The tick keeps the amount
+it names: leave more over after ticking it and it clears, so you confirm the new amount. Evenbooks checks again when
+you save, and a payment that leaves money over without the tick is not recorded.
+
+The supplier list and the supplier's page show an advance as **2,000.00 advance**, never as a minus, linked to **Pay
+bills**, where **Credits available** lists the payments it comes from.
 
 ### Withholding tax
 
@@ -114,7 +127,9 @@ unchanged, and the owner's capital is ETB 1,000.00 higher.
 
 ### Foreign-currency bills
 
-If the supplier bills you in another currency, choose it in **Currency**. The **Rate** is filled in for the payment's
+If the supplier bills you in another currency, choose it in **Currency**. **Paid from** offers the accounts in that
+currency and in your company's; one in a third currency is greyed, and pointing at it says why (money moves between
+currencies with a [transfer](guide:banking/transfers-and-cash-counts)). The **Rate** is filled in for the payment's
 date and says whose it is: your company's own rate of that day, otherwise the official rate with its source and day.
 It follows the date until you type your own.
 
@@ -258,7 +273,8 @@ A recorded payment with a wrong date, account, method, reference, amount, withho
 1. Open the payment and click **Edit** (in the bar, or in **More › Fix a mistake**).
 2. In **Reason for the change**, say why, for example "The transfer was 5,000, on the 13th". Required.
 3. In **Bills to pay**, each bill shows what it would owe without this payment. Change the **Pay** amounts, or move
-   the payment to another of the supplier's bills. What you do not allocate is an advance to the supplier.
+   the payment to another of the supplier's bills. What you do not allocate is an advance to the supplier: the tick
+   starts set for what the payment already left over, and leaving more over asks you to tick it again.
 4. Change the amount, the tax withheld and its receipt number, the bank fee, the date, the method, the account, the
    cheque number or the reference.
 5. Click **Save changes**.
@@ -296,6 +312,7 @@ the change.
 
 1. Go to **Purchases › Pay many bills**.
 2. Choose **Pay from**, the **Date**, the **Payment method** and a **Reference** for the run, for example RUN-11.
+   **Pay from** offers the accounts in your company's currency; one in another currency is greyed.
 3. Open bills in your company's currency are listed by supplier, earliest due first. Tick each bill to pay.
 4. To pay part of a bill, type the amount in **Pay**. Empty, the whole amount owed is paid.
 5. For each supplier, check **Tax withheld** and type its **Withholding receipt**. The tax is suggested from the bills

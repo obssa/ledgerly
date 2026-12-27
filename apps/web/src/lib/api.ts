@@ -512,7 +512,10 @@ export interface BankDepositRow {
   lines: number;
 }
 
-/** A payment received into undeposited funds, waiting to be banked. amount: what it put there (less the bank's fee). */
+/**
+ * A payment received into undeposited funds, waiting to be banked. amount: what it put there (less the bank's fee), in
+ * its own currency; booked: what that was worth in the company's currency when it was received.
+ */
 export interface WaitingPayment {
   id: string;
   date: string;
@@ -520,7 +523,9 @@ export interface WaitingPayment {
   received_from: string | null;
   method: string;
   reference: string | null;
+  currency: string;
   amount: string;
+  booked: string;
 }
 
 /** An account named on a deposit; kind when it is a bank, wallet or cash account (money from another of the company's own). */
@@ -531,13 +536,21 @@ export interface BankDepositLine {
   kind: "payment" | "other";
   payment_id: string | null;
   payment_date: string | null;
+  /** A payment in another currency than the deposit's: what it was in its own (less the fee). amount is what the bank gave. */
+  payment?: { currency: string; amount: string } | null;
   contact_id: string | null;
   received_from: string | null;
   account: DepositAccount | null;
   description: string | null;
   method: string | null;
   reference: string | null;
+  /** Before tax when the line has a tax code (171); its tax beside it, of its sign ("0.00" without a code). */
   amount: string;
+  tax_rate_id?: string | null;
+  tax_code?: string | null;
+  /** 0.15 = 15% */
+  tax_rate?: string | null;
+  tax_amount?: string;
   location_id: string | null;
   class_id: string | null;
   project_id: string | null;
@@ -546,18 +559,31 @@ export interface BankDepositLine {
   project: string | null;
 }
 
+/** A deposit's tax at one rate (171): what its lines at it are before tax, and their tax. */
+export interface BankDepositTax { tax_rate_id: string; code: string; name: string; rate: string; taxable: string; tax: string }
+
 export interface BankDepositDetail {
   id: string;
   number: number;
   version: number;
   status: "posted" | "voided" | "replaced";
   date: string;
+  /** The account's currency; with its rate to the company's (1 in the company's own). */
   currency: string;
+  fx_rate?: string;
+  base_currency?: string;
+  /** In another currency: what the account took, in the company's currency. */
+  total_base?: string | null;
   bank_account: DepositAccount;
   memo: string | null;
   slip_number: string | null;
   cash_back: { account: DepositAccount | null; amount: string; memo: string | null } | null;
   total: string;
+  /** 171: whether its other money was typed before tax or including it; its lines before tax; the tax by rate and in all. */
+  amounts_are?: "exclusive" | "inclusive";
+  subtotal?: string;
+  tax_total?: string;
+  taxes?: BankDepositTax[];
   lines: BankDepositLine[];
   journal_entry: { id: string; number: number } | null;
   created_by: string | null;
@@ -576,15 +602,22 @@ export interface BankDepositDetail {
 export interface BankDepositOptions {
   base_currency: string;
   next_number: number;
-  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance?: string }[];
-  /** Only for whoever may see balances (160). */
+  /** Each in its currency; balance in that currency, only for whoever may see balances (160). */
+  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; currency: string; balance?: string }[];
+  /** In the company's currency; only for whoever may see balances (160). */
   undeposited_balance?: string;
+  /** Every payment waiting, in any currency. */
   waiting: WaitingPayment[];
-  accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null }[];
+  /** Every account a line may use, with the currency it is kept in: a deposit takes those in its currency or the company's. */
+  accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null; currency: string }[];
   /** The main accounts above those of accounts that a deposit may not use (archived, kept by documents): headings. */
   accounts_above?: ListedAccount[];
   names: { id: string; name: string; kind: "customer" | "supplier" | "other" }[];
   dimensions: { id: string; kind: "location" | "class" | "project"; name: string }[];
+  /** 171: the VAT and turnover tax rates other money may take (the form offers those in force on the deposit's date). */
+  tax_rates?: { id: string; code: string; name: string; kind: string; rate: string; effective_from: string; effective_to: string | null }[];
+  /** How a new deposit's other money is typed, as the company's documents are; an edit's own. */
+  amounts_are?: "exclusive" | "inclusive";
   can: { create: boolean };
 }
 
@@ -3203,7 +3236,7 @@ export const ledgerly = {
   reviewStatementLine: (id: string, step: "match" | "categorise" | "split" | "exclude" | "undo", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<StatementLine>(`statement-lines/${encodeURIComponent(id)}/${step}`, { ...ctx, method: "POST", body }),
   bankDeposits: (query: { from?: string; to?: string; bank_account_id?: string; status?: string; search?: string }, ctx: RequestOptions) =>
-    api<{ data: BankDepositRow[]; waiting: { count: number; total: string }; can: { create: boolean } }>("bank-deposits", { ...ctx, query }),
+    api<{ data: BankDepositRow[]; waiting: { count: number; total: string }; base_currency?: string; can: { create: boolean } }>("bank-deposits", { ...ctx, query }),
   bankDepositOptions: (depositId: string | undefined, ctx: RequestOptions) =>
     api<BankDepositOptions>("bank-deposits/options", { ...ctx, query: depositId ? { deposit_id: depositId } : {} }),
   bankDeposit: (id: string, ctx: RequestOptions) => api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}`, ctx),

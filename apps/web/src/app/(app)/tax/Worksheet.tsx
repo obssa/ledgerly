@@ -11,9 +11,9 @@ import { documentsAtRate, rateDrillable, type TaxSide } from "@/lib/taxDrill";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
 
-const DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", journal: "Journal" };
+const DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", journal: "Journal", deposit: "Bank deposit" };
 
-/** Where a document of the return opens: a journal with a tax code (step 12) on its journal page. */
+/** Where a document of the return opens: a journal with a tax code (step 12) on its journal page; a bank deposit (171) on its own. */
 const docHref = (d: { type: string; id: string }) => (d.type === "journal" ? `/journal/${encodeURIComponent(d.id)}` : sourceHref({ type: d.type, id: d.id }));
 
 /** `href`: where a rate's amounts open (the documents at that rate, further down the page); none when they cannot be listed. */

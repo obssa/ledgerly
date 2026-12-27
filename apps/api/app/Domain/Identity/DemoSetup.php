@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Identity;
 
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Models\User;
 use App\Support\FiscalCalendar;
 use DateTimeImmutable;
@@ -585,10 +586,12 @@ final class DemoSetup
             $account = fn (string $code): string => $accounts->firstWhere('code', $code)['id'];
             $bank = $account('1100');
 
-            // The hotel paid an invoice twice; the second payment goes back to it.
+            // The hotel paid an invoice twice; the second payment goes back to it. Left unallocated on purpose, as a credit
+            // until the refund, so the API's question about money left over is answered (UnallocatedMoney).
             $hotel = collect($this->call('GET', 'customers')['data'])->firstWhere('name', 'Sheger Grand Hotel')['id'];
             $twice = $this->call('POST', 'payments-received', ['contact_id' => $hotel, 'account_id' => $bank, 'payment_date' => $day(0.62),
-                'method' => 'bank_transfer', 'reference' => 'SGH-TT-7781', 'currency' => 'ETB', 'amount' => '5000.00'])['id'];
+                'method' => 'bank_transfer', 'reference' => 'SGH-TT-7781', 'currency' => 'ETB', 'amount' => '5000.00',
+                'acknowledge' => [UnallocatedMoney::KIND]])['id'];
             $this->call('POST', 'refunds/customer', ['contact_id' => $hotel, 'account_id' => $bank, 'payment_date' => $day(0.64), 'method' => 'bank_transfer',
                 'reference' => 'Paid twice, returned', 'currency' => 'ETB', 'amount' => '5000.00', 'payment_id' => $twice]);
 
