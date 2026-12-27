@@ -95,7 +95,7 @@ export function FilterFields({ report, filters, choices, accounts, rates, hide =
   const nameOption = (n: ReportFilterChoices["names"][number]) => <option key={n.id} value={n.id}>{n.name}{n.active ? "" : " (inactive)"}</option>;
   return (
     <details data-filter className="open:basis-full">
-      <summary className="btn cursor-pointer select-none" aria-label={count ? `Filter, ${count} in use` : "Filter"}>Filter{count ? ` (${count})` : ""}</summary>
+      <summary data-assist="show-filter" className="btn cursor-pointer select-none" aria-label={count ? `Filter, ${count} in use` : "Filter"}>Filter{count ? ` (${count})` : ""}</summary>
       {/* What an amount's drill-down set and the fields here do not show: kept as they were. */}
       {(["contact_id", "leave_out", "moved_cash"] as const).filter((k) => has(k) && filters[k]).map((k) => <input key={k} type="hidden" name={k} value={filters[k]} />)}
       <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
