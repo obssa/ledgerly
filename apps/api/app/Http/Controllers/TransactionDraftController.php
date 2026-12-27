@@ -8,6 +8,7 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Drafts\Models\TransactionDraft;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Exceptions\StaleDocument;
+use App\Domain\Ledger\LineTax;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Payment;
@@ -277,11 +278,21 @@ final class TransactionDraftController extends Controller
                 $banked = is_array($p['banked'] ?? null) ? $p['banked'] : [];
                 $received = $payments === [] ? [] : Payment::query()->whereIn('id', array_slice($payments, 0, 500))->get(['id', 'amount', 'fee'])
                     ->map(fn ($pay) => self::decimal($banked[$pay->id] ?? null) ?? bcsub((string) $pay->amount, (string) ($pay->fee ?? '0'), 2))->all();
-                $total = self::sum([...array_column($lines, 'amount'), ...$received]);
+                // 171: other money typed before tax counts with its tax, at its line's rate (included already otherwise).
+                $inCurrency = $bank?->currency ?? $base;
+                $rates = ($p['amounts_are'] ?? null) === 'inclusive' ? collect() : LineTax::rates($this->current->get(), $lines);
+                $taxes = [];
+                foreach ($lines as $l) {
+                    $rate = is_string($l['tax_rate_id'] ?? null) ? ($rates[$l['tax_rate_id']] ?? null) : null;
+                    if ($rate !== null && ($typed = self::decimal($l['amount'] ?? null)) !== null) {
+                        $taxes[] = (string) LineTax::split($typed, (string) $rate->rate, false, $inCurrency)[1];
+                    }
+                }
+                $total = self::sum([...array_column($lines, 'amount'), ...$received, ...$taxes]);
                 $cashBack = self::decimal($p['cash_back_amount'] ?? null);
 
                 return [$text('memo') ?? ($bank ? "Deposit to {$bank->name}" : null),
-                    $total !== null && $cashBack !== null ? bcsub($total, $cashBack, 2) : $total, $bank?->currency ?? $base];
+                    $total !== null && $cashBack !== null ? bcsub($total, $cashBack, 2) : $total, $inCurrency];
             })(),
             'transfer' => (function () use ($text, $account, $p, $base) {
                 $from = $account('from_account_id');

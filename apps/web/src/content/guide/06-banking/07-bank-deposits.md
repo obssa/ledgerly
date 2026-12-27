@@ -1,6 +1,6 @@
 ---
 title: Bank deposits
-summary: Bank the payments waiting in undeposited funds and other money on one deposit slip, into an account in any currency, add a bank account as you go, edit a deposit with its history kept, or void it.
+summary: Bank the payments waiting in undeposited funds and other money on one deposit slip, into an account in any currency, with VAT or turnover tax on other money, add a bank account as you go, edit a deposit with its history kept, or void it.
 ---
 
 When you receive cash or a cheque and record it into **Undeposited funds** (shown as **Not yet banked**), it waits
@@ -28,11 +28,13 @@ same slip, into the bank in one line, so your books match the bank's deposit sli
    **Received from**, the **Account** it comes from (a loan, the owner's capital, a supplier's refund), a
    **Description**, the **Method**, the **Ref no.** and the **Amount**. Typing on the last line opens another;
    **Add lines** adds two more and **Clear all lines** starts again. A negative amount takes money out, such as a fee
-   the bank kept.
+   the bank kept. Money with VAT or turnover tax in it, such as takings with no invoice behind them, takes a **Tax**
+   code: see [Tax on a deposit line](#tax-on-a-deposit-line).
 6. If you kept some cash back, choose where it goes in **Cash back goes to** (petty cash, for example), and type the
    **Cash back amount** and a **Cash back memo**.
 7. Type a **Memo** if the deposit needs one. It can run to several lines.
-8. Check the **Total**: the payments, plus the other funds, less the cash back. It is what reaches the account.
+8. Check the **Total banked**: the payments, plus the other funds and their tax, less the cash back. It is what
+   reaches the account.
 9. Click **Save and close** to open the deposit, or **Save and new** to start the next one.
 
 ![A deposit of two waiting payments, with other money on a line](shot:banking-deposit)
@@ -46,8 +48,8 @@ under the line: for money between your banks, use a [transfer](guide:banking/tra
 from a cash account (the cash box) is an ordinary deposit, and saved deposits show such lines as **From** that account.
 
 A deposit posts one entry: **Dr** the account (the total), **Dr** the cash back account, **Cr** Undeposited funds once for
-each payment (named, so its register shows who each one was from) and **Cr** each other line's account. A payment is
-on one deposit only: once banked, it is no longer offered.
+each payment (named, so its register shows who each one was from) and **Cr** each other line's account, a line with a
+tax code followed by its tax. A payment is on one deposit only: once banked, it is no longer offered.
 
 > [!NOTE]
 > Deposits made before December 2026 were typed amounts, not linked to payments. Those payments may still show as
@@ -99,6 +101,57 @@ ETB 15,800.00: **Dr** the bank 15,800.00, **Cr** Undeposited funds 15,190.00 and
 Money already in one of your accounts moves to an account in another currency with a
 [transfer](guide:banking/transfers-and-cash-counts).
 
+## Tax on a deposit line
+
+Other money on a deposit can carry VAT or turnover tax, as a journal's line can: takings banked with no invoice behind
+them, a refund from a supplier with its VAT, or a bank charge with VAT on it. A ticked payment never takes a tax code,
+because its tax was on the invoice it paid. Neither does the cash back.
+
+1. In **Amounts are**, beside **Add funds to this deposit**, choose **Exclusive of tax** (the amounts you type are
+   before tax, and the tax is added to them) or **Inclusive of tax** (they include the tax, as a till receipt does). A
+   new deposit starts as your company's invoices do.
+2. On each line with tax, choose its rate in **Tax**. The VAT and turnover tax rates in force on the deposit's date are
+   offered. Withholding is recorded on payments, and a reverse charge from the bill of the service bought.
+3. Under the line, the form shows its tax: **+ tax** when the amount is before tax, **of which tax** when it includes
+   it, **less tax** on money taken out.
+4. Check the totals: **Other funds before tax**, the **Subtotal**, the tax at each rate (for example **VAT 15% on
+   1,000.00**), the cash back and the **Total banked**.
+
+For example, takings of ETB 1,150.00 including VAT 15% are banked with no invoice behind them. With **Inclusive of
+tax**, the line is ETB 1,000.00 before tax and ETB 150.00 of VAT, and the deposit posts:
+
+| Account | Debit | Credit |
+| --- | --- | --- |
+| Bank | 1,150.00 | |
+| Sales | | 1,000.00 |
+| VAT payable | | 150.00 |
+
+Typed as ETB 1,000.00 with **Exclusive of tax**, the same takings post the same entry. An amount that includes tax is
+split once, as an invoice's line is: ETB 0.96 including VAT 15% is 0.83 and 0.13 of VAT.
+
+The tax goes where a journal's goes:
+
+- On money from sales (an income account, or money in from any account that is not an expense or an asset), to **VAT
+  payable**, or **Turnover tax payable** for a turnover tax rate.
+- On money taken out for a purchase (a negative amount on an expense, such as a bank charge with VAT), to **VAT
+  receivable** when your company is registered for VAT on the deposit's date. Otherwise the VAT is part of the cost, on
+  the line's own account.
+
+So ETB 1,000.00 of takings plus VAT, less a bank charge of ETB 200.00 plus VAT taken out of them, banks ETB 920.00:
+**Cr** Sales 1,000.00 and VAT payable 150.00, **Dr** Bank charges 200.00 and VAT receivable 30.00.
+
+A deposit with tax is on the [VAT return](guide:tax/vat#check-the-vat-return-worksheet) as **Bank deposit DEP-2**, with
+what its lines come to before tax and their tax at each rate. Click it to open the deposit.
+
+In another currency, the tax is worked out in the deposit's currency, and each line and its tax are valued at the
+deposit's rate, as a journal in that currency is. USD 100.00 at VAT 15%, at 156, credits Sales ETB 15,600.00 and VAT
+payable ETB 2,340.00, and the dollar account takes USD 115.00, worth ETB 17,940.00.
+
+A draft keeps the tax codes and **Amounts are**, and the list of drafts shows its amount with the tax. An edit posts the
+tax again as it now is, and a void reverses it. Once the VAT return for the deposit's period is filed, an edit that
+changes the tax in it is refused, while one that keeps it (the slip number, a description, the memo) goes through. A
+void is refused too, as a journal's is: correct the tax in a later return instead.
+
 ## Save a draft
 
 If the deposit is not ready yet, click **Save draft** instead of **Save and close**. Nothing is in the books until it is
@@ -131,8 +184,8 @@ Filter by date, by status (**Posted** or **Voided**), or by number, slip or memo
 ## Edit a deposit
 
 1. Open the deposit and click **Edit**.
-2. Change what was wrong: tick or untick payments, change a line, the account, the date, the cash back, the rate, or
-   what the bank gave for a payment in another currency.
+2. Change what was wrong: tick or untick payments, change a line or its tax code, **Amounts are**, the account, the
+   date, the cash back, the rate, or what the bank gave for a payment in another currency.
 3. In **What changed and why**, give the reason. It is required.
 4. Click **Save changes**.
 
@@ -162,4 +215,5 @@ the deposit to untick it, or void the deposit, then reverse the payment.
 ## Print a deposit
 
 Open the deposit and click **Print**, then **Print**, for a deposit summary: the account, date, slip number, every line, the cash back
-and the total.
+and the total. A deposit with tax also shows each line's tax code and tax, the subtotal before tax and the tax at each
+rate.

@@ -1,6 +1,7 @@
 import { groupAmount } from "./amountFormat";
 import { parse, toBase, toString, type Scaled } from "./decimal";
 import { formatAmount } from "./format";
+import { lineTax, type JournalTaxRate } from "./journal";
 
 /** One "other funds" line of a deposit as the form holds it (amounts as typed). */
 export interface DepositLineInput {
@@ -14,13 +15,18 @@ export interface DepositLineInput {
   location_id: string;
   class_id: string;
   project_id: string;
+  /** 171: a VAT or turnover tax rate ("" for none). The amount is then before tax, or includes it, as the deposit says. */
+  tax_rate_id: string;
 }
+
+/** Whether a deposit's other money is typed before tax (the tax added to it) or including its tax (171). */
+export type AmountsAre = "exclusive" | "inclusive";
 
 let next = 0;
 /** A blank line, with a key of its own for React. */
 export function newDepositLine(): DepositLineInput {
   next += 1;
-  return { key: `l${Date.now().toString(36)}${next}`, contact_id: "", account_id: "", description: "", method: "", reference: "", amount: "", location_id: "", class_id: "", project_id: "" };
+  return { key: `l${Date.now().toString(36)}${next}`, contact_id: "", account_id: "", description: "", method: "", reference: "", amount: "", location_id: "", class_id: "", project_id: "", tax_rate_id: "" };
 }
 
 /** Whether a line has nothing in it yet (a blank row of the form): it is left out when the deposit is sent. */
@@ -39,21 +45,57 @@ const scaled = (typed: string): Scaled => {
 };
 
 /**
- * The deposit's sums, as the totals block shows them: the payments chosen, the other funds, the cash back, and what goes
- * into the account (payments + other funds − cash back).
+ * 171: a line's amount as typed, split into what it is before tax and its tax, in hundredths and of the amount's sign, as
+ * the API splits it (LineTax::split): before tax, the tax is the amount at the rate; including tax, the amount over
+ * (1 + rate) is what it is before tax and the rest is the tax. Without a rate (or one not offered), all of it, no tax.
  */
-export function depositTotals(payments: string[], lines: DepositLineInput[], cashBack: string): { payments: string; other: string; cashBack: string; total: string } {
+export function depositLineTax(l: Pick<DepositLineInput, "amount" | "tax_rate_id">, rates: JournalTaxRate[], inclusive: boolean): { net: Scaled; tax: Scaled } {
+  const typed = scaled(l.amount);
+  const negative = typed < 0n;
+  const size = negative ? -typed : typed;
+  const tax = l.tax_rate_id ? lineTax({ account_id: "", debit: "", credit: toString(size), description: "", tax_rate_id: l.tax_rate_id }, rates, inclusive) : 0n;
+  const net = inclusive ? size - tax : size;
+  return negative ? { net: -net, tax: -tax } : { net, tax };
+}
+
+/** The tax of a deposit at one rate (171): what its lines at it are before tax, and their tax. */
+export interface DepositTaxShare { id: string; code: string; name: string; taxable: string; tax: string }
+
+/**
+ * The deposit's sums, as the totals block shows them: the payments chosen, the other funds before tax, the subtotal
+ * (both), the tax by rate and in all (171), the cash back, and what goes into the account (subtotal + tax − cash back).
+ * Without tax codes the other funds are the amounts typed, and the total is payments + other funds − cash back.
+ */
+export function depositTotals(payments: string[], lines: DepositLineInput[], cashBack: string, rates: JournalTaxRate[] = [], inclusive = false): {
+  payments: string; other: string; subtotal: string; taxes: DepositTaxShare[]; tax: string; cashBack: string; total: string;
+} {
   const p = payments.reduce((t, a) => t + scaled(a), 0n);
-  const o = lines.reduce((t, l) => t + scaled(l.amount), 0n);
+  let o = 0n;
+  let t = 0n;
+  const by = new Map<string, { taxable: Scaled; tax: Scaled }>();
+  for (const l of lines) {
+    const { net, tax } = depositLineTax(l, rates, inclusive);
+    o += net;
+    t += tax;
+    const rate = l.tax_rate_id ? rates.find((r) => r.id === l.tax_rate_id) : undefined;
+    if (rate) {
+      const g = by.get(rate.id) ?? { taxable: 0n, tax: 0n };
+      by.set(rate.id, { taxable: g.taxable + net, tax: g.tax + tax });
+    }
+  }
   const c = scaled(cashBack);
-  return { payments: toString(p), other: toString(o), cashBack: toString(c), total: toString(p + o - c) };
+  const taxes = rates.filter((r) => by.has(r.id)).map((r) => {
+    const g = by.get(r.id) as { taxable: Scaled; tax: Scaled };
+    return { id: r.id, code: r.code, name: r.name, taxable: toString(g.taxable), tax: toString(g.tax) };
+  });
+  return { payments: toString(p), other: toString(o), subtotal: toString(p + o), taxes, tax: toString(t), cashBack: toString(c), total: toString(p + o + t - c) };
 }
 
 /** The lines the API is sent (blank rows left out), in the API's shape. */
 export function depositLinesBody(lines: DepositLineInput[]): Record<string, string>[] {
   return lines.filter((l) => !blankDepositLine(l)).map((l) => {
     const out: Record<string, string> = { account_id: l.account_id, amount: cleanAmount(l.amount) ?? l.amount.trim() };
-    for (const k of ["contact_id", "description", "method", "reference", "location_id", "class_id", "project_id"] as const) {
+    for (const k of ["contact_id", "description", "method", "reference", "location_id", "class_id", "project_id", "tax_rate_id"] as const) {
       const v = l[k].trim();
       if (v) out[k] = v;
     }
@@ -69,12 +111,17 @@ export function rowOfSentLine(lines: DepositLineInput[], index: number): string 
   return lines.filter((l) => !blankDepositLine(l))[index]?.key ?? null;
 }
 
-/** The lines a deposit had, back in the form for its edit, amounts grouped as typed ones are ("1,200.50"). */
+/**
+ * The lines a deposit had, back in the form for its edit, amounts grouped as typed ones are ("1,200.50"). A line is kept
+ * before tax (171): on a deposit whose amounts include tax it opens as it was typed, with its tax.
+ */
 export function depositLinesFrom(lines: { kind: string; contact_id: string | null; account: { id: string } | null; description: string | null; method: string | null;
-  reference: string | null; amount: string; location_id: string | null; class_id: string | null; project_id: string | null }[]): DepositLineInput[] {
+  reference: string | null; amount: string; location_id: string | null; class_id: string | null; project_id: string | null; tax_rate_id?: string | null; tax_amount?: string }[],
+  inclusive = false): DepositLineInput[] {
   return lines.filter((l) => l.kind === "other").map((l) => ({
     ...newDepositLine(), contact_id: l.contact_id ?? "", account_id: l.account?.id ?? "", description: l.description ?? "", method: l.method ?? "",
-    reference: l.reference ?? "", amount: groupAmount(l.amount), location_id: l.location_id ?? "", class_id: l.class_id ?? "", project_id: l.project_id ?? "",
+    reference: l.reference ?? "", amount: groupAmount(inclusive ? toString(scaled(l.amount) + scaled(l.tax_amount ?? "0")) : l.amount),
+    location_id: l.location_id ?? "", class_id: l.class_id ?? "", project_id: l.project_id ?? "", tax_rate_id: l.tax_rate_id ?? "",
   }));
 }
 
@@ -153,13 +200,16 @@ export function exchangeDifference(chosen: Waiting[], currency: string, banked: 
 
 /**
  * A deposit into an account in another currency, in the company's, as the API books it: each payment at what it was
- * booked at, each other line and the cash back at the deposit's rate, each rounded once to the cent. Null without a rate.
+ * booked at, each other line and the cash back at the deposit's rate, each rounded once to the cent; a line with tax
+ * (171) as two, before tax and its tax, each at the rate, as its entry has them. Null without a rate.
  */
-export function depositInBase(booked: string[], lines: DepositLineInput[], cashBack: string, rate: string): string | null {
-  const at = (typed: string) => toBase(scaled(typed), rate);
-  const back = at(cashBack);
+export function depositInBase(booked: string[], lines: DepositLineInput[], cashBack: string, rate: string, rates: JournalTaxRate[] = [], inclusive = false): string | null {
+  const back = toBase(scaled(cashBack), rate);
   if (back === null) return null;
-  const other = lines.reduce((t, l) => t + (at(l.amount) ?? 0n), 0n);
+  const other = lines.reduce((t, l) => {
+    const { net, tax } = depositLineTax(l, rates, inclusive);
+    return t + (toBase(net, rate) ?? 0n) + (toBase(tax, rate) ?? 0n);
+  }, 0n);
   return toString(booked.reduce((t, b) => t + scaled(b), 0n) + other - back);
 }
 

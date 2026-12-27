@@ -544,7 +544,13 @@ export interface BankDepositLine {
   description: string | null;
   method: string | null;
   reference: string | null;
+  /** Before tax when the line has a tax code (171); its tax beside it, of its sign ("0.00" without a code). */
   amount: string;
+  tax_rate_id?: string | null;
+  tax_code?: string | null;
+  /** 0.15 = 15% */
+  tax_rate?: string | null;
+  tax_amount?: string;
   location_id: string | null;
   class_id: string | null;
   project_id: string | null;
@@ -552,6 +558,9 @@ export interface BankDepositLine {
   class: string | null;
   project: string | null;
 }
+
+/** A deposit's tax at one rate (171): what its lines at it are before tax, and their tax. */
+export interface BankDepositTax { tax_rate_id: string; code: string; name: string; rate: string; taxable: string; tax: string }
 
 export interface BankDepositDetail {
   id: string;
@@ -570,6 +579,11 @@ export interface BankDepositDetail {
   slip_number: string | null;
   cash_back: { account: DepositAccount | null; amount: string; memo: string | null } | null;
   total: string;
+  /** 171: whether its other money was typed before tax or including it; its lines before tax; the tax by rate and in all. */
+  amounts_are?: "exclusive" | "inclusive";
+  subtotal?: string;
+  tax_total?: string;
+  taxes?: BankDepositTax[];
   lines: BankDepositLine[];
   journal_entry: { id: string; number: number } | null;
   created_by: string | null;
@@ -600,6 +614,10 @@ export interface BankDepositOptions {
   accounts_above?: ListedAccount[];
   names: { id: string; name: string; kind: "customer" | "supplier" | "other" }[];
   dimensions: { id: string; kind: "location" | "class" | "project"; name: string }[];
+  /** 171: the VAT and turnover tax rates other money may take (the form offers those in force on the deposit's date). */
+  tax_rates?: { id: string; code: string; name: string; kind: string; rate: string; effective_from: string; effective_to: string | null }[];
+  /** How a new deposit's other money is typed, as the company's documents are; an edit's own. */
+  amounts_are?: "exclusive" | "inclusive";
   can: { create: boolean };
 }
 

@@ -20,6 +20,9 @@ export const metadata = { title: "Bank deposit" };
 /**
  * One bank deposit: where it went, what was on it and the entry it posted; beside it the amount and every version under
  * its number (who made each, when and why). An earlier version or a voided deposit is shown as it was, marked.
+ * Other money with a tax code (171) shows its code and tax, each line's amount as it was typed (before tax, or including
+ * it), and the totals as a document's: the subtotal before tax, the tax by rate, the cash back and the total banked. The
+ * page is also what prints.
  */
 export default async function BankDepositPage({ params }: PageProps<"/banking/deposits/[id]">) {
   const { id } = await params;
@@ -28,6 +31,13 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
   const account = (a: { code: string | null; name: string | null } | null) => (a ? `${a.code ?? ""} ${a.name ?? ""}`.trim() : "—");
   const linesTotal = toString(d.lines.reduce((t, l) => t + parse(l.amount), 0n));
   const dims = d.lines.some((l) => l.location || l.class || l.project);
+  // 171: a line's amount as typed; the tax by rate, on what is at it.
+  const taxes = d.taxes ?? [];
+  const taxed = taxes.length > 0;
+  const inclusive = taxed && d.amounts_are === "inclusive";
+  const typed = (l: (typeof d.lines)[number]) => (inclusive ? toString(parse(l.amount) + parse(l.tax_amount ?? "0")) : l.amount);
+  const span = 6 + (dims ? 1 : 0) + (taxed ? 1 : 0);
+  const taxRows = taxes.map((t) => ({ label: `${t.name} on ${formatAmount(t.taxable)}`, amount: t.tax }));
 
   const groups = menus(
     menu("Print", { kind: "print", label: "Print", title: `Deposit ${d.number}` }),
@@ -75,11 +85,13 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
             <DocumentSummary currency={d.currency}
               summary={{
                 open: { label: "Amount deposited", amount: d.total },
-                rows: d.cash_back ? [{ label: "Deposit subtotal", amount: linesTotal }, { label: "Cash back", amount: d.cash_back.amount }] : [],
+                rows: taxed ? [{ label: "Subtotal", amount: d.subtotal ?? linesTotal }, ...taxRows, ...(d.cash_back ? [{ label: "Cash back", amount: d.cash_back.amount }] : [])]
+                  : d.cash_back ? [{ label: "Deposit subtotal", amount: linesTotal }, { label: "Cash back", amount: d.cash_back.amount }] : [],
                 idle: d.status === "voided" ? "void" : null,
                 total: d.total,
               }}
-              facts={<>Into {account(d.bank_account)}{d.total_base && <> · {d.base_currency} <span className="num">{formatAmount(d.total_base)}</span> at <span className="num">{d.fx_rate}</span></>}</>} />
+              facts={<>Into {account(d.bank_account)}{d.total_base && <> · {d.base_currency} <span className="num">{formatAmount(d.total_base)}</span> at <span className="num">{d.fx_rate}</span></>}
+                {taxed && <> · Amounts {inclusive ? "inclusive" : "exclusive"} of tax</>}</>} />
           } />
       }>
       <Card label="Deposit">
@@ -101,7 +113,7 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
           <table className="tbl">
             <thead><tr>
               <th scope="col">#</th><th scope="col">Received from</th><th scope="col">Account</th><th scope="col">Description</th><th scope="col">Method</th><th scope="col">Ref no.</th>
-              {dims && <th scope="col">Class, location, project</th>}<th scope="col" className="!text-right">Amount</th>
+              {dims && <th scope="col">Class, location, project</th>}{taxed && <th scope="col">Tax</th>}<th scope="col" className="!text-right">Amount</th>
             </tr></thead>
             <tbody>
               {d.lines.map((l) => (
@@ -115,19 +127,23 @@ export default async function BankDepositPage({ params }: PageProps<"/banking/de
                   <td>{l.method ? methodLabel(l.method) : "—"}</td>
                   <td className="num">{l.reference ?? "—"}</td>
                   {dims && <td className="text-[13px]">{[l.class, l.location, l.project].filter(Boolean).join(" · ") || "—"}</td>}
-                  <td className="num text-right">{formatAmount(l.amount)}</td>
+                  {taxed && <td>{l.tax_code ? <>{l.tax_code} <span className="num text-[13px] text-muted">{formatAmount(l.tax_amount ?? "0")}</span></> : "—"}</td>}
+                  <td className="num text-right">{formatAmount(typed(l))}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              {d.cash_back && (
+              {taxed ? (
                 <>
-                  <tr><td colSpan={dims ? 7 : 6} className="text-muted">Deposit subtotal</td><td className="num text-right">{formatAmount(linesTotal)}</td></tr>
-                  <tr><td colSpan={dims ? 7 : 6}>Cash back to {account(d.cash_back.account)}{d.cash_back.memo && <span className="text-muted"> · {d.cash_back.memo}</span>}</td>
-                    <td className="num text-right">−{formatAmount(d.cash_back.amount)}</td></tr>
+                  <tr><td colSpan={span} className="text-muted">Subtotal</td><td className="num text-right">{formatAmount(d.subtotal ?? linesTotal)}</td></tr>
+                  {taxRows.map((t) => <tr key={t.label}><td colSpan={span} className="text-muted">{t.label}</td><td className="num text-right">{formatAmount(t.amount)}</td></tr>)}
                 </>
+              ) : d.cash_back && <tr><td colSpan={span} className="text-muted">Deposit subtotal</td><td className="num text-right">{formatAmount(linesTotal)}</td></tr>}
+              {d.cash_back && (
+                <tr><td colSpan={span}>Cash back to {account(d.cash_back.account)}{d.cash_back.memo && <span className="text-muted"> · {d.cash_back.memo}</span>}</td>
+                  <td className="num text-right">−{formatAmount(d.cash_back.amount)}</td></tr>
               )}
-              <tr className="border-t-2 border-ink font-bold"><td colSpan={dims ? 7 : 6}>Total</td><td className="num text-right">{formatAmount(d.total)}</td></tr>
+              <tr className="border-t-2 border-ink font-bold"><td colSpan={span}>Total banked</td><td className="num text-right">{formatAmount(d.total)}</td></tr>
             </tfoot>
           </table>
         </div>
