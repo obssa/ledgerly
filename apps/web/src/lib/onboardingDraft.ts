@@ -1,4 +1,5 @@
 import { text } from "./forms";
+import { phoneOrEmpty } from "./validate";
 
 /**
  * The company set-up form's fields kept as a draft (115), with the longest value the API keeps for each
@@ -21,7 +22,9 @@ export function draftFrom(form: FormData): Partial<Record<Field, string>> {
       if (form.get(name) === "on") out[name] = "1";
       continue;
     }
-    const v = name === "conversion_date" ? text(form, name) : form.get(name);
+    const got = name === "conversion_date" ? text(form, name) : form.get(name);
+    // A phone holding only a calling code ("+251") is no number, and is not kept.
+    const v = name === "phone" && typeof got === "string" ? phoneOrEmpty(got) : got;
     if (typeof v !== "string" || v.trim() === "") continue;
     // A date is kept only once it reads as one; half-typed, it would be refused, and is not worth keeping.
     if (name === "conversion_date" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) continue;

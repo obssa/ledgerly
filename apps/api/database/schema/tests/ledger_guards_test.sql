@@ -7027,6 +7027,9 @@ INSERT INTO journal_entries (id, company_id, number, entry_date, currency, sourc
 INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000002110ea', 1, '00000000-0000-0000-0000-000000000a40', 1, 0, 1),
   ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000002110ea', 2, '00000000-0000-0000-0000-000000000a22', 0, 1, -1);
+-- Its deferred checks run now, as the owner: under the web role, company A's lines are out of sight.
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
 SET ROLE ledgerly_web;
 SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
        set_config('app.company_id', '00000000-0000-0000-0000-0000002110c0', true) \gset ignore_

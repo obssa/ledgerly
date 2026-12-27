@@ -77,7 +77,8 @@ final class SupplierCreditController extends Controller
         return response()->json($credit->load('lines'));
     }
 
-    private const MESSAGES = ['notes.required' => 'Say why: goods returned, a price corrected.'];
+    private const MESSAGES = ['notes.required' => 'Say why: goods returned, a price corrected.',
+        'lines.*.quantity.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE, 'lines.*.unit_price.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE];
 
     /**
      * What a supplier credit of this bill is made of, when it is recorded and each time its draft is changed.
