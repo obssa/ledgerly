@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { isBarePrefix, normalisePhone, normaliseWebsite, problemFor, type FieldFacts } from "@/lib/validate";
+import { isBarePrefix, isOnlyCallingCode, normalisePhone, normaliseWebsite, problemFor, type FieldFacts } from "@/lib/validate";
 
 /**
  * Live checks on every form in the app, as a person fills it in. Mounted once in the root layout, like
@@ -80,16 +80,21 @@ function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
 }
 
 /**
- * "example.com" → "https://example.com", "0911 234 567" → "+251 911 234 567", when the field is left. When the form is
- * sent, a phone field holding only its country's code ("+251 ") is sent empty.
+ * A phone field holding only a calling code ("+251 ", or "251" typed alone) is no number: it is emptied, so it never
+ * reads as one someone entered and is never sent. True when it was.
  */
-function tidy(el: Control, sending = false) {
-  if (!(el instanceof HTMLInputElement)) return;
+function emptyBareCode(el: Control): boolean {
+  if (!(el instanceof HTMLInputElement) || el.dataset.validate !== "phone" || el.value === "") return false;
+  const written = normalisePhone(el.value, el.dataset.dial);
+  if (!isBarePrefix(written, el.dataset.dial) && !isOnlyCallingCode(written)) return false;
+  setValue(el, "");
+  return true;
+}
+
+/** "example.com" → "https://example.com", "0911 234 567" → "+251 911 234 567", when the field is left or sent. */
+function tidy(el: Control) {
+  if (!(el instanceof HTMLInputElement) || emptyBareCode(el)) return;
   const v = el.value;
-  if (sending && el.dataset.validate === "phone" && v !== "" && isBarePrefix(v, el.dataset.dial)) {
-    setValue(el, "");
-    return;
-  }
   const website = el.dataset.validate === "website" || el.type === "url";
   const next = website ? normaliseWebsite(v) : el.dataset.validate === "phone" ? normalisePhone(v, el.dataset.dial) : v;
   if (next !== v && problemFor({ ...facts(el), value: next }) === null) setValue(el, next);
@@ -211,7 +216,12 @@ export function LiveValidation() {
       if (e.submitter instanceof HTMLInputElement && e.submitter.formNoValidate) return;
       let first: Control | null = null;
       for (const el of Array.from(form.elements)) {
-        if (!isControl(el) || !checkable(el) || el.getClientRects().length === 0) continue;
+        if (!isControl(el) || !checkable(el)) continue;
+        // Out of sight (a closed section): not checked, but a phone holding only its code is still sent as none.
+        if (el.getClientRects().length === 0) {
+          emptyBareCode(el);
+          continue;
+        }
         if (el.dataset.validate === "self") {
           // a field that checks itself (DateInput): let it say its message by leaving it
           if (el.required && el.value.trim() === "") {
@@ -220,7 +230,7 @@ export function LiveValidation() {
           } else if (el.getAttribute("aria-invalid") === "true") first ??= el;
           continue;
         }
-        tidy(el, true);
+        tidy(el);
         if (!check(el)) first ??= el;
       }
       if (first) {
