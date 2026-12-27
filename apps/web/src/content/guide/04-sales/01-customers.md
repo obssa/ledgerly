@@ -37,7 +37,7 @@ Every page that shows what a customer owes reads the same three figures from the
 | --- | --- |
 | **Owes** | What is still open on their posted invoices, and on amounts a journal entry put on their account as owed |
 | **Not applied** | What they have that is waiting to be used: credit notes, payments not applied to an invoice, and credits a journal entry put on their account |
-| The main figure | **Owes** less **Not applied**. It is below zero when more is waiting than they owe |
+| The main figure | **Owes** less **Not applied**. When more is waiting than they owe, it reads as their credit, for example **2,000.00 credit**, never as a minus |
 
 When nothing is waiting, only the main figure shows. When something is, **Owes** and **Not applied** show in small type
 under it, with **Use credits**: it opens **Receive a payment** for that customer, where the credit is applied to an

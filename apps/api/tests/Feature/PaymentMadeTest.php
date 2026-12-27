@@ -135,7 +135,7 @@ final class PaymentMadeTest extends TestCase
         $this->postJson('/api/v1/payments-made', $this->payment(['amount' => '23000', 'fee' => '0', 'withholding' => '0', 'withholding_certificate' => null]), $this->h)->assertCreated();
 
         // Cash above the country's limit is warned about, not refused.
-        $this->postJson('/api/v1/payments-made', $this->payment(['method' => 'cash', 'amount' => '60000', 'fee' => '0', 'withholding' => '0', 'withholding_certificate' => null, 'allocations' => []]), $this->h)
+        $this->postJson('/api/v1/payments-made', $this->payment(['method' => 'cash', 'amount' => '60000', 'fee' => '0', 'withholding' => '0', 'withholding_certificate' => null, 'allocations' => [], 'acknowledge' => ['unallocated']]), $this->h)
             ->assertCreated()->assertJsonPath('warnings.0.type', 'cash_limit');
     }
 

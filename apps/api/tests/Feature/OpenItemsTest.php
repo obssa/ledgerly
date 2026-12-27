@@ -85,7 +85,7 @@ final class OpenItemsTest extends TestCase
 
     public function test_a_payment_applied_later_counts_from_the_day_it_was_applied(): void
     {
-        $pay = $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
+        $pay = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-10',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '300'], $this->h)->assertCreated()->json('id');
         $this->postJson("/api/v1/payments-received/{$pay}/allocate", ['allocations' => [['invoice_id' => $this->c['invoice'], 'amount' => '300']]], $this->h)->assertOk();
         $this->assertSame($this->today(), (string) $this->owner()->table('payment_allocations')->where('payment_id', $pay)->value('applied_on'));
@@ -189,7 +189,7 @@ final class OpenItemsTest extends TestCase
     {
         // A little of everything: a payment applied later, a credit note posted, a payment received and not applied.
         $this->postJson("/api/v1/invoices/{$this->c['credit_note']}/approve", [], $this->h)->assertOk();
-        $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-12',
+        $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-12',
             'method' => 'cash', 'currency' => 'ETB', 'amount' => '250'], $this->h)->assertCreated();
 
         foreach (['ar-ageing' => ['invoice', 'credit_note', 'in'], 'ap-ageing' => ['bill', 'vendor_credit', 'out']] as $report => [$owed, $credit, $direction]) {

@@ -15,6 +15,7 @@ use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
 use App\Domain\Purchases\Actions\PayBills;
 use App\Domain\Receivables\ApplicationDates;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Tenancy\Models\Membership;
@@ -200,6 +201,8 @@ final class EditPostedPayment
             }
             $currency = (string) $payment->currency;
             $in = $payment->direction === 'in';
+            // What it leaves unallocated as it stands: an edit that leaves more asks for it to be kept (UnallocatedMoney).
+            $leftBefore = $refund ? null : Money::of($payment->unallocated(), $currency);
 
             $settled = DB::table('payment_allocations')->where(['company_id' => $companyId, 'payment_id' => $id])->orderBy('id')
                 ->get(['id', 'document_id', 'amount', 'applied_on']);
@@ -284,6 +287,13 @@ final class EditPostedPayment
                 $this->refund->writeAllocations($id, $c);
             } else {
                 $recorder->writeAllocations($id, $c, $settled->mapWithKeys(fn (object $a) => [(string) $a->document_id => substr((string) $a->applied_on, 0, 10)])->all());
+            }
+
+            // Asked after every refusal above: an edit that leaves more unallocated than the payment did is kept only once
+            // confirmed (UnallocatedMoney); unconfirmed, the transaction undoes all of the above.
+            if (! $refund) {
+                $refunded = Money::of((string) Payment::query()->where(['refunds_payment_id' => $id, 'status' => 'posted'])->sum('amount'), $currency);
+                UnallocatedMoney::confirm(UnallocatedMoney::left($c, $refunded), $in ? 'in' : 'out', (string) $c['contact']->name, $acknowledge, $leftBefore);
             }
 
             // 6. Audit: every changed field, the reason and the three linked entries.

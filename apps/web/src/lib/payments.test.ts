@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { allocateOldestFirst, paymentBody, paymentTotals, settleProblem as problemOf, suggestedWithholding, withholdingBasis, withholdingHint, withholdingRate } from "./payments";
 import { exchangeNote, exchangeOnPayment, movedAt, rateSum, shortRate } from "./payments";
+import { allocationBlock, allocationCheck, allocationNote, amountFollowing, applyDefault, applyProblem, keepLabel, keepsLeft, keptLeftOver, paymentAcknowledge } from "./payments";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -256,5 +257,79 @@ describe("a payment in another currency", () => {
       .toBe("Exchange gain ETB 1.00: each bill is settled at the rate it was entered at (150.00, 151.25).");
     expect(exchangeNote(0n, "ETB", [{ number: "B-1", amount: "30", rate: "150" }], "bill")).toBeNull();
     expect(exchangeNote(500n, "ETB", [{ number: "B-1", amount: "", rate: "150" }], "bill")).toBeNull();
+  });
+});
+
+describe("allocated against received, while typing", () => {
+  const rows = (...typed: [string, string][]) => typed.map(([owed, t], i) => ({ label: `INV-000${i + 1}`, owed, typed: t }));
+
+  it("is even, under or over, and names a row typed above what it owes", () => {
+    const even = allocationCheck("970", "30", rows(["1000", "1000"]));
+    expect(even).toMatchObject({ received: "970.00", withheld: "30.00", settles: "1000.00", allocated: "1000.00", left: "0.00", state: "even", rowsOver: [] });
+    expect(allocationCheck("1,500", "", rows(["1000", "1000"]))).toMatchObject({ left: "500.00", state: "under" });
+    const over = allocationCheck("100", "", rows(["3000", "3000.01"], ["50", "50"]));
+    expect(over).toMatchObject({ allocated: "3050.01", left: "-2950.01", state: "over" });
+    expect(over.rowsOver).toEqual([{ index: 0, text: "INV-0001 owes only 3,000.00." }]);
+    expect(allocationCheck("", "", [])).toMatchObject({ settles: "0.00", state: "even" });
+  });
+
+  it("says what happens to money left over, and what is too much", () => {
+    const under = allocationCheck("2500", "", rows(["500", "500"]));
+    expect(allocationNote(under, "ETB", "invoice", "Abebe Trading")).toEqual({ tone: "warn",
+      text: "ETB 2,000.00 is not allocated. Saved like this it becomes a credit for Abebe Trading, and their balance shows 2,000.00 credit until it is used." });
+    expect(allocationNote(under, "ETB", "bill", "Selam Supplies")).toEqual({ tone: "warn",
+      text: "ETB 2,000.00 is not allocated. Saved like this it becomes an advance to Selam Supplies, and their balance shows 2,000.00 advance until it is used." });
+    const over = allocationCheck("1000", "", rows(["2000", "1500"]));
+    expect(allocationNote(over, "ETB", "invoice", "Abebe Trading")).toEqual({ tone: "bad", text: "ETB 500.00 more is allocated than was received. Lower an allocation or raise the amount." });
+    expect(allocationNote(over, "USD", "bill", "Selam Supplies", true)?.text).toBe("USD 500.00 more is allocated than was paid and withheld. Lower an allocation or raise the amount.");
+    expect(allocationNote(allocationCheck("500", "", rows(["500", "500"])), "ETB", "invoice", "A")).toBeNull();
+  });
+
+  it("keeps money left over only when ticked for at least that much, and keeps Save off until then", () => {
+    const under = allocationCheck("2500", "", rows(["500", "500"]));
+    expect(keepLabel(under, "ETB", "invoice")).toBe("Keep ETB 2,000.00 as a credit");
+    expect(keepLabel(under, "ETB", "bill")).toBe("Keep ETB 2,000.00 as an advance");
+    expect(keepsLeft(under, null)).toBe(false);
+    expect(keepsLeft(under, "2000.00")).toBe(true);
+    expect(keepsLeft(under, "1999.99")).toBe(false);   // more left than was ticked: asked again
+    expect(keepsLeft(allocationCheck("500", "", rows(["500", "500"])), "10.00")).toBe(false);
+
+    expect(allocationBlock(under, null, "invoice")).toBe("Allocate the rest, or tick Keep as a credit.");
+    expect(allocationBlock(under, null, "bill")).toBe("Allocate the rest, or tick Keep as an advance.");
+    expect(allocationBlock(under, "2000", "invoice")).toBeNull();
+    expect(allocationBlock(allocationCheck("100", "", rows(["50", "60"])), null, "invoice")).toBe("INV-0001 owes only 50.00.");
+    expect(allocationBlock(allocationCheck("100", "", rows(["500", "200"])), null, "invoice")).toBe("More is allocated than the payment settles.");
+    expect(allocationBlock(allocationCheck("200", "", rows(["500", "200"])), null, "invoice")).toBeNull();
+  });
+
+  it("follows the allocations until an amount is typed, less the tax withheld", () => {
+    expect(amountFollowing("1000.00", "30")).toBe("970.00");
+    expect(amountFollowing("12500.00", "")).toBe("12,500.00");
+    expect(amountFollowing("0.00", "")).toBe("");
+    expect(amountFollowing("20.00", "30")).toBe("");
+  });
+
+  it("starts the tick set for what an edited payment, or a draft saved ticked, left over", () => {
+    expect(keptLeftOver(null, true)).toBeNull();
+    expect(keptLeftOver({ amount: "1500", allocations: [{ amount: "1000" }] }, true)).toBe("500.00");
+    expect(keptLeftOver({ amount: "1500", allocations: [{ amount: "1000" }] }, false)).toBeNull();
+    expect(keptLeftOver({ amount: "1500", withholding: "30", allocations: [{ amount: "1000" }], items: [{ amount: "30" }], acknowledge: ["unallocated"] }, false)).toBe("500.00");
+    expect(keptLeftOver({ amount: "1000", allocations: [{ amount: "1000" }] }, true)).toBeNull();
+  });
+
+  it("limits what is applied to what is left and to what the document owes", () => {
+    expect(applyProblem("600", "500", "1000", "INV-0003")).toBe("Only 500.00 is left to apply.");
+    expect(applyProblem("400", "500", "300", "INV-0003")).toBe("INV-0003 owes only 300.00.");
+    expect(applyProblem("1,000", "2000", null, "")).toBeNull();
+    expect(applyProblem("2,000.01", "2000", null, "")).toBe("Only 2,000.00 is left to apply.");
+    expect(applyDefault("500", "300")).toBe("300.00");
+    expect(applyDefault("1500", "3000")).toBe("1,500.00");
+  });
+
+  it("confirms money left over only when the tick is set, beside what an edit confirmed", () => {
+    expect(paymentAcknowledge(form([]))).toEqual({});
+    expect(paymentAcknowledge(form([["keep_as_credit", "on"]]))).toEqual({ acknowledge: ["unallocated"] });
+    expect(paymentAcknowledge(form([["acknowledge", "matched"], ["keep_as_credit", "on"]]))).toEqual({ acknowledge: ["matched", "unallocated"] });
+    expect(paymentAcknowledge(form([["acknowledge", "closed_period"]]))).toEqual({ acknowledge: ["closed_period"] });
   });
 });
