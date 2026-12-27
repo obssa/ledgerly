@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { EmailNotSaved } from "@/components/EmailNotSaved";
-import { ActionMessages, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import type { FormState } from "@/lib/forms";
 
 type Props = {
@@ -46,10 +46,9 @@ export function EmailDocument({ send, id, what, name, saved, to, hint }: Props) 
         <label className="field-label" htmlFor={`${key}-note`}>Message</label>
         <input className="field" id={`${key}-note`} name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || mailTo.trim() === ""}>{pending ? "Sending…" : "Send"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

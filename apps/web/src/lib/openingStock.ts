@@ -1,7 +1,10 @@
 /* Module 4: what a new stock product has on hand, typed on the form that adds it. The API checks and posts it. */
 
-/** What the form needs to ask for it; absent when the person may not record stock. */
-export interface OpeningStockChoices { warehouses: { id: string; name: string; main?: boolean }[]; today: string }
+/**
+ * What the form needs to ask for it; absent when the person may not record stock. locked (168): the opening balances
+ * are locked, so stock no longer comes in against Opening balance equity: a bill or a stock count brings it in.
+ */
+export interface OpeningStockChoices { warehouses: { id: string; name: string; main?: boolean }[]; today: string; locked?: boolean }
 
 const bare = (v: string | undefined) => (v ?? "").replace(/[,\s]/g, "");
 

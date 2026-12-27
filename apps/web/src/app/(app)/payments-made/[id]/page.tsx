@@ -15,8 +15,8 @@ import { FixOptions } from "@/components/document/FixOptions";
 import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
-import { AllocateLeft } from "../../payments/[id]/AllocateLeft";
-import { paymentFixes, paymentRows } from "../../payments/paymentPage";
+import { AllocateLeft, NothingOpen } from "../../payments/[id]/AllocateLeft";
+import { InBaseRows, paymentFixes, paymentRows } from "../../payments/paymentPage";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { allocatePaymentMade, reversePaymentMade } from "../actions";
 
@@ -37,8 +37,8 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
   const canAllocate = posted && payment.can.allocate && left;
   const canRefund = posted && payment.can.refund && left && Boolean(payment.contact);
   // At once, not one after another (speed, 21 Dec 2026). A refund saved as a draft (E2) opens again as it was saved.
-  const [bills, moneyAccounts, refundDraft] = await Promise.all([
-    canAllocate && payment.contact ? getOpenBills(payment.contact.id, payment.currency) : [],
+  const [{ open: bills, elsewhere }, moneyAccounts, refundDraft] = await Promise.all([
+    canAllocate && payment.contact ? getOpenBills(payment.contact.id, payment.currency) : { open: [], elsewhere: [] },
     canRefund ? getMoneyAccounts(payment.currency) : [],
     canRefund ? getRefundDraft(draft, "supplier", { payment_id: payment.id }) : null,
   ]);
@@ -97,7 +97,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
             <div><dt className="text-muted">Withholding receipt</dt><dd className="num">{payment.withholding_certificate ?? "—"}
               {payment.withholding !== "0.00" && <> <Link href={`${base}/withholding-certificate`} className="text-[13px] font-semibold text-brand hover:underline print:hidden">Print it</Link></>}</dd></div>
             <div><dt className="text-muted">Bank fee</dt><dd className="num">{formatAmount(payment.fee)}</dd></div>
-            {Number(payment.fx_rate) !== 1 && <div><dt className="text-muted">Rate</dt><dd className="num">{payment.fx_rate}</dd></div>}
+            <InBaseRows payment={payment} verb="paid" />
           </dl>
           {/* 141: what it is applied to (bills, amounts owed by journal), each un-applied on its own. */}
           {(payment.applications ?? []).length > 0 ? (
@@ -120,6 +120,8 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
               </ul>
             )}
           </>}
+          {/* Nothing open in its currency, so no Apply button: what is open in another, where the advance cannot go. */}
+          {canAllocate && bills.length === 0 && elsewhere.length > 0 && <div className="mt-3"><NothingOpen made currency={payment.currency} elsewhere={elsewhere} /></div>}
         </Card>
       </DocumentColumns>
 
@@ -135,7 +137,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
       )}
       {canAllocate && (
         <ActionDialog name="allocate" title="Apply to a bill" intro={<>Not applied yet: <span className="num">{formatAmount(payment.unallocated)}</span></>}>
-          <AllocateLeft id={payment.id} left={payment.unallocated} documents={bills} made />
+          <AllocateLeft id={payment.id} left={payment.unallocated} documents={bills} made currency={payment.currency} elsewhere={elsewhere} />
         </ActionDialog>
       )}
       {canRefund && payment.contact && (

@@ -40,6 +40,7 @@ Everyone else sees **Ask an owner or admin** in the box, or "Books are closed un
 
 | Checklist item | Done when |
 | --- | --- |
+| **Opening balances finished and locked** | The [opening balances](guide:moving-your-books/opening-balances#finish-and-lock) are locked, or there is no conversion date (nothing was brought in). Click **Open** to finish them |
 | **Bank and wallet accounts reconciled** | Every bank and wallet account with entries is reconciled through the period end. The ones behind are listed with how far they are reconciled |
 | **Statement lines reviewed** | No imported bank statement line is still waiting to be matched or categorised |
 | **Stock valued** | Stock on hand agrees with the inventory account |

@@ -45,6 +45,7 @@ final class QuoteController extends Controller
         $filters = $request->validate([
             'status' => ['nullable', 'in:draft,sent,accepted,declined,expired,converted,void'],
             'contact_id' => ['nullable', 'uuid'],
+            'currency' => ['nullable', \Illuminate\Validation\Rule::in(\App\Domain\Ledger\Currency::all())],   // only documents in that currency
         ]);
 
         return response()->json(Document::query()
@@ -52,6 +53,7 @@ final class QuoteController extends Controller
             ->with('contact:id,name')
             ->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->when($filters['contact_id'] ?? null, fn ($q, $id) => $q->where('contact_id', $id))
+            ->when($filters['currency'] ?? null, fn ($q, $currency) => $q->where('currency', $currency))
             ->when(true, fn ($q) => $this->withinDates($q, 'issue_date', $range))   // the period asked for (FiltersByDate)
             ->orderBy('issue_date', 'desc')->orderBy('id')
             ->cursorPaginate(50));

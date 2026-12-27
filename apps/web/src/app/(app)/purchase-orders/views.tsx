@@ -1,12 +1,13 @@
 import { Dt } from "@/components/Dt";
 import { LineTracking } from "@/components/LineTracking";
-import { ListPager, ListPeriod } from "@/components/ListPeriod";
-import { listQuery } from "@/lib/lists";
+import { ListFilterNote, ListPager, ListPeriod } from "@/components/ListPeriod";
+import { contactFilter, filterText, listQuery } from "@/lib/lists";
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import type { PurchaseOrderStatus } from "@/lib/api";
-import { getAttachments, getBillOptions, getCompanyToday, getLineDimensions, getPurchaseOrder, getPurchaseOrders, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getBillOptions, getCompanyToday, getLineDimensions, getPurchaseOrder, getPurchaseOrders, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
+import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
@@ -38,17 +39,20 @@ const eyebrow = (last?: string) => last;
 
 export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string | string[] | undefined> } = {}) {
   const period = await getReportPeriod(q, "all");
-  const rows = await getPurchaseOrders(listQuery(q, period.picked));
+  // A supplier's page leads here for their purchase orders in one currency: ?supplier=, ?currency=.
+  const filter = contactFilter(q, "supplier", { open: false });
+  const rows = await getPurchaseOrders({ ...listQuery(q, period.picked), ...filter.api });
   return (
     <>
       <PageTitle crumbs={eyebrow()} title="Purchase orders" actions={<>
         <Link href="/purchase-orders/open" className="btn">Still to come</Link>
         <Link href="/purchase-orders/new" className="btn btn-primary">+ New purchase order</Link>
       </>} />
-      <ListPeriod picked={period.picked} />
+      <ListPeriod picked={period.picked} keep={filter.keep} />
+      {filter.active && <ListFilterNote text={filterText(filter, "purchase orders", rows[0]?.contact.name ?? "this supplier")} path="/purchase-orders" picked={period.picked} />}
       <Card className="!p-2" label="Purchase orders">
         {rows.length === 0 ? (
-          <p className="p-3 text-sm text-muted">No purchase orders yet. An order posts nothing; issue it to the supplier, then bill it as their invoices come in.</p>
+          <p className="p-3 text-sm text-muted">{filter.active ? "No purchase orders in this period." : <>No purchase orders yet. An order posts nothing; issue it to the supplier, then bill it as their invoices come in.</>}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="tbl">
@@ -74,7 +78,7 @@ export async function PurchaseOrderList({ q = {} }: { q?: Record<string, string 
           </div>
         )}
       </Card>
-      <ListPager path="/purchase-orders" picked={period.picked} next={rows.next} prev={rows.prev} />
+      <ListPager path="/purchase-orders" picked={period.picked} next={rows.next} prev={rows.prev} keep={filter.keep} />
     </>
   );
 }
@@ -108,8 +112,8 @@ export async function EditPurchaseOrder({ id }: { id: string }) {
 }
 
 export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boolean }) {
-  const [doc, today, history, files, dims] = await Promise.all([
-    getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id), getLineDimensions(),
+  const [doc, today, history, files, dims, rateNames] = await Promise.all([
+    getPurchaseOrder(id), getCompanyToday(), getRecordHistory("purchase_order", id), getAttachments("purchase_order", id), getLineDimensions(), getTaxRateNames(),
   ]);
   if (!doc) notFound();
   // 151: the goods received note names where its goods arrived, starting on the order's warehouse.
@@ -250,11 +254,8 @@ export async function PurchaseOrderView({ id, saved }: { id: string; saved?: boo
               </tbody>
             </table>
           </div>
-          <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>
-            <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(doc.tax_total)}</dd></div>
-            <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(doc.total, doc.currency)}</dd></div>
-          </dl>
+          {/* The same rows as the form (components/DocumentTotals), tax by code. */}
+          <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(doc, rateNames)} />
           {doc.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{doc.notes}</p>}
           {doc.status === "converted" && left && <p className="mt-4 text-[13px] text-muted">Closed before everything came: what is left is no longer on order.</p>}
         </Card>

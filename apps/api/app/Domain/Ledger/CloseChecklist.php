@@ -30,6 +30,7 @@ final class CloseChecklist
         $id = $company->getKey();
         $base = $company->base_currency;
         $items = [
+            $this->openingLocked($company),
             $this->banksReconciled($id, $periodEnd),
             $this->statementLines($id, $periodEnd),
             $this->stockValued($id, $base, $periodEnd),
@@ -140,6 +141,19 @@ final class CloseChecklist
     }
 
     /** Documents of the period still drafts or waiting for approval: not in the books yet. */
+    /** 168: the opening balances finished and locked, so the figures the books start from stay as they are. */
+    private function openingLocked(Company $company): array
+    {
+        $date = $company->conversion_date?->format('Y-m-d');
+        $open = $date !== null && $company->opening_locked_at === null;
+
+        return ['key' => 'opening_locked', 'label' => 'Opening balances finished and locked', 'status' => $open ? 'warn' : 'ok',
+            'detail' => $date === null ? 'No conversion date: nothing was brought in from old books.'
+                : ($open ? 'They can still be changed. Check them against the old books and lock them, so the figures the books start from stay as they are.'
+                    : 'Locked as at ' . $this->day($date) . '.'),
+            'items' => [], 'link' => '/opening-balances'];
+    }
+
     private function openDocuments(string $company, string $end): array
     {
         $rows = DB::table('documents')->where('company_id', $company)->whereIn('status', ['draft', 'awaiting_approval'])->where('issue_date', '<=', $end)

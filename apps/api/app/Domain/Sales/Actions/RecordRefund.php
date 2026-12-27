@@ -102,11 +102,12 @@ final class RecordRefund
         if ($account === null || ! in_array($account->subtype, self::MONEY_SUBTYPES, true)) {
             throw ValidationException::withMessages(['account_id' => ['Choose a bank, cash or mobile-money account of this company.']]);
         }
-        // An account in the payment's currency, or in the company's with what it moved (107).
-        $moved = PaymentAccount::amountMoved($account, $company, $currency, $data['account_amount'] ?? null);
         $amount = Money::of($data['amount'], $currency);
         $fee = Money::of($data['fee'] ?? '0', $currency);
-        $rate = $moved !== null ? PaymentAccount::rate($moved, $amount) : $this->rates->forDocument($company, $currency, $data['payment_date'], $data['fx_rate'] ?? null);
+        // An account in the payment's currency, or in the company's (107): through the company's, what the bank moved wins
+        // and its rate is the payment's; given only the rate, what it moved is the amount at that rate.
+        ['moved' => $moved, 'rate' => $rate] = PaymentAccount::through($this->rates, $account, $company, $currency, $amount, $data['payment_date'],
+            $data['account_amount'] ?? null, $data['fx_rate'] ?? null);
 
         // What is given back, and the rate it sits at in the books.
         [$credit, $original, $bookedRate] = $this->source($data, $contact, $currency, $amount, $customer, $editing);

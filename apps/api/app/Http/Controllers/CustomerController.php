@@ -131,6 +131,7 @@ final class CustomerController extends Controller
     private function validated(Request $request, CurrentCompany $current, bool $creating): array
     {
         $req = $creating ? 'required' : 'sometimes';
+        self::withoutBareCallingCodes($request, ['phone']);
         $data = $request->validate([
             'name' => [$req, 'string', 'max:200'],
             'tax_id' => ['sometimes', 'nullable', 'string', 'max:30'],
@@ -162,10 +163,15 @@ final class CustomerController extends Controller
             ->whereIn('status', ['posted', 'part_paid', 'paid'])
             ->orderByDesc('issue_date')->limit(20)
             ->get(['id', 'number', 'issue_date', 'due_date', 'currency', 'total', 'amount_due', 'status']);
+        $current = app(CurrentCompany::class);
+        $balance = $this->balances([$customer->getKey()])[$customer->getKey()] ?? null;
+        $orders = app(OpenItems::class)->quotesAndOrders($current->id(), 'receivable', $current->today(), [$customer->getKey()])[$customer->getKey()] ?? [];
 
         return [
             ...$customer->only(['id', ...self::FIELDS]),
-            ...OpenItems::figures($this->balances([$customer->getKey()])[$customer->getKey()] ?? null),
+            ...OpenItems::figures($balance),
+            // What is open in each currency, in it: invoices, credits not applied, live quotes and open sales orders.
+            'open_by_currency' => OpenItems::byCurrency($balance, $orders, (string) $current->get()->base_currency, 'receivable'),
             'recent_invoices' => $invoices,
             'can' => $this->can(),
         ];
@@ -185,12 +191,16 @@ final class CustomerController extends Controller
         return app(OpenItems::class)->balances($current->id(), 'receivable', (string) $current->get()->base_currency, $current->today(), $ids);
     }
 
-    /** What the signed-in member may do, so the screen offers only that; the API checks again on every call. */
+    /**
+     * What the signed-in member may do, so the screen offers only that; the API checks again on every call. receive:
+     * record a payment from the customer (payments.receive).
+     */
     private function can(): array
     {
         $membership = app(CurrentCompany::class)->membership();
 
-        return ['create' => (bool) $membership?->can('contacts.create'), 'edit' => (bool) $membership?->can('contacts.edit')];
+        return ['create' => (bool) $membership?->can('contacts.create'), 'edit' => (bool) $membership?->can('contacts.edit'),
+            'receive' => (bool) $membership?->can('payments.receive'), 'invoice' => (bool) $membership?->can('invoices.create')];
     }
 
     /** The customer as it will be saved: an exemption always names its reason (also a database rule, 015). */

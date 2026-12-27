@@ -22,6 +22,7 @@ import { getSession } from "./session";
 import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
 import { api } from "./api";
 import type { PartyOpenItems } from "./applications";
+import { openAmounts, otherCurrencies, type OtherCurrency } from "./payments";
 import type { IssueGroup, IssueReport, IssueReportList, IssueStatusSummary } from "./issues";
 import { DEFAULT_DATE_PREFS, formatDate, formatDateTime, pickDateFormat, todayIn, type DatePrefs } from "@/lib/dates";
 import type { AsOfPreset, PeriodContext, RangePreset } from "./periods";
@@ -330,6 +331,22 @@ export async function getTaxCentre(q: { kind?: string; from?: string; to?: strin
     if (error instanceof ApiError && error.status === 422) return refusalOf(error.body);
     if (error instanceof ApiError && error.status === 403) return null;
     throw error;
+  }
+}
+
+/**
+ * The names of the company's tax codes, for a saved document's totals ("VAT 15% on 1,000.00", components/DocumentTotals).
+ * Never in the way: without them the totals show one Tax row.
+ */
+export async function getTaxRateNames(): Promise<{ id: string; name: string }[] | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  const { token, companyId } = await getSession();
+  if (!token || !companyId) return null;
+  try {
+    return (await shared.taxRates({ token, companyId })).data.map((r) => ({ id: r.id, name: r.name }));
+  } catch {
+    return null;
   }
 }
 
@@ -709,7 +726,7 @@ export async function getInvoiceOptions(numberedAs: "invoice" | "quote" | "sales
         .map((r) => ({ id: r.id, code: r.code, name: r.name, rate: r.rate, kind: r.kind })),
       vatRegistered,
       canApprove: canApproveInvoices,
-      openingStock: canAdjustStock ? { today, warehouses: warehouseChoices(warehouses.data) } : undefined,
+      openingStock: canAdjustStock ? { today, warehouses: warehouseChoices(warehouses.data), locked: day.openingLocked } : undefined,
       currencies: [currencies.base_currency, ...currencies.data.filter((c) => c.is_enabled).map((c) => c.currency)],
       baseCurrency: currencies.base_currency,
       country,
@@ -1101,8 +1118,8 @@ export async function getItem(id: string): Promise<Item | null> {
 
 /** What a new stock product asks for what is on hand with; undefined for a person who may not record stock. */
 export async function getOpeningStockChoices(): Promise<OpeningStockChoices | undefined> {
-  const { today, canAdjustStock } = await getCompanyDay();
-  return canAdjustStock ? { today, warehouses: warehouseChoices(await getWarehouses()) } : undefined;
+  const { today, canAdjustStock, openingLocked } = await getCompanyDay();
+  return canAdjustStock ? { today, warehouses: warehouseChoices(await getWarehouses()), locked: openingLocked } : undefined;
 }
 
 export async function getWarehouses(): Promise<Warehouse[]> {
@@ -1400,11 +1417,15 @@ export async function getSupplierCredits(q: ListQuery = {}) {
   return paged(isDemoMode() ? { data: [] } : await withApi((ctx) => ledgerly.supplierCredits(ctx, q)));
 }
 
-/** A supplier's open bills in one currency, by due date: what a supplier credit can be applied to. */
-export async function getOpenBills(contactId: string, currency: string): Promise<Bill[]> {
+/**
+ * A supplier's open bills in one currency, by due date: what a supplier credit (or an advance) can be applied to; and,
+ * counted per currency, those open in any other, where it cannot go.
+ */
+export async function getOpenBills(contactId: string, currency: string): Promise<{ open: Bill[]; elsewhere: OtherCurrency[] }> {
   await connection();
-  if (isDemoMode()) return [];
-  return (await withApi((ctx) => everyPage((cursor) => ledgerly.openBills(contactId, ctx, cursor)))).filter((b) => b.currency === currency);
+  if (isDemoMode()) return { open: [], elsewhere: [] };
+  const all = await withApi((ctx) => everyPage((cursor) => ledgerly.openBills(contactId, ctx, cursor)));
+  return { open: all.filter((b) => b.currency === currency), elsewhere: otherCurrencies(openAmounts(all), currency) };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
@@ -1826,11 +1847,15 @@ export async function getCreditNotes(q: ListQuery = {}): Promise<Paged<(Invoice 
   return paged(isDemoMode() ? { data: [] } : await withApi((ctx) => ledgerly.creditNotes(ctx, q)));
 }
 
-/** A customer's open invoices in one currency, oldest first: where a credit note's leftover credit can go. */
-export async function getOpenInvoices(contactId: string, currency: string): Promise<Invoice[]> {
+/**
+ * A customer's open invoices in one currency, oldest first: where a credit note's leftover credit (or a payment's) can
+ * go; and, counted per currency, those open in any other, where it cannot.
+ */
+export async function getOpenInvoices(contactId: string, currency: string): Promise<{ open: Invoice[]; elsewhere: OtherCurrency[] }> {
   await connection();
-  if (isDemoMode()) return [];
-  return (await withApi((ctx) => everyPage((cursor) => ledgerly.openInvoices(contactId, ctx, cursor)))).filter((i) => i.currency === currency);
+  if (isDemoMode()) return { open: [], elsewhere: [] };
+  const all = await withApi((ctx) => everyPage((cursor) => ledgerly.openInvoices(contactId, ctx, cursor)));
+  return { open: all.filter((i) => i.currency === currency), elsewhere: otherCurrencies(openAmounts(all), currency) };
 }
 
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
@@ -1980,7 +2005,10 @@ export async function getQuote(kind: QuoteKind, id: string): Promise<QuoteDetail
 /** A page of the list for a period (lib/lists.ts); every row, newest first, when none is given. */
 export async function getInvoices(q: ListQuery = {}): Promise<Paged<Invoice>> {
   await connection();
-  return paged(isDemoMode() ? { data: demoInvoices } : await withApi((ctx) => ledgerly.invoices(ctx, q)));
+  // The demo narrows its own rows as the API would (one customer's, in one currency, open only).
+  const demo = () => demoInvoices.filter((i) => (!q.contact_id || i.contact.id === q.contact_id) && (!q.currency || i.currency === q.currency)
+    && (!q.open || i.status === "posted" || i.status === "part_paid"));
+  return paged(isDemoMode() ? { data: demo() } : await withApi((ctx) => ledgerly.invoices(ctx, q)));
 }
 
 /** The general ledger for a period (one account, or all; optionally one location, class or project). null in the demo. */
@@ -2359,12 +2387,14 @@ export async function getStartSettings(): Promise<{ shown: boolean; skipped: str
  * books) and whether this person may enter them; null for a role that does not see them. Asked for only while
  * Getting started is shown, and inside its own part of the page, so the Overview does not wait for it.
  */
-export async function getOpeningState(): Promise<{ entered: boolean; canEnter: boolean } | null> {
+export async function getOpeningState(): Promise<{ entered: boolean; canEnter: boolean; locked: boolean; canLock: boolean; takePart: boolean } | null> {
   await connection();
   if (isDemoMode()) return null;
   try {
     const opening = await withApi((ctx) => ledgerly.openingBalances(ctx), { frame: true });
-    return { entered: opening.journal_entry !== null || (opening.documents?.length ?? 0) > 0 || (opening.credits?.length ?? 0) > 0, canEnter: opening.can.enter };
+    return { entered: opening.journal_entry !== null || (opening.documents?.length ?? 0) > 0 || (opening.credits?.length ?? 0) > 0, canEnter: opening.can.enter,
+      // 168: locked for good, who may lock them now, and whether the role enters or locks them at all (locked or not).
+      locked: Boolean(opening.locked), canLock: opening.can.lock === true, takePart: opening.can.take_part ?? opening.can.enter };
   } catch (error) {
     if (error instanceof ApiError) return null;
     throw error;
@@ -2376,7 +2406,7 @@ export async function getCompanyToday(): Promise<string> {
 }
 
 /** Today in the company's time zone, the calendar its dates are shown in and how it writes them, from one settings request. */
-export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; missingContact?: boolean; deliveryNotes?: boolean; canSeeBalances?: boolean; assistant?: boolean; assistantMay?: string[]; assistantOnDevice?: boolean; assistantQuestions?: boolean }> {
+export async function getCompanyDay(): Promise<{ today: string; calendar: CompanySettings["calendar"]; dateFormat: DatePrefs["dateFormat"]; timezone: string; amountsAre?: TaxMode; formContent?: FormContent; baseCurrency?: string; vatRegistered?: boolean; canApproveInvoices?: boolean; canApproveBills?: boolean; canAdjustStock?: boolean; openingLocked?: boolean; missingContact?: boolean; deliveryNotes?: boolean; canSeeBalances?: boolean; assistant?: boolean; assistantMay?: string[]; assistantOnDevice?: boolean; assistantQuestions?: boolean }> {
   await connection();
   if (isDemoMode()) return { today: todayIn(demoCompanySettings.timezone), calendar: demoCompanySettings.calendar, dateFormat: pickDateFormat(demoCompanySettings.date_format), timezone: demoCompanySettings.timezone, baseCurrency: demoCompanySettings.base_currency, vatRegistered: demoCompanySettings.vat_registered, assistant: true, assistantMay: ["*"] };
   try {
@@ -2384,6 +2414,7 @@ export async function getCompanyDay(): Promise<{ today: string; calendar: Compan
     const settings = await withApi((ctx) => settingsOf(ctx.token, ctx.companyId), { frame: true });
     return { today: todayIn(settings.timezone), calendar: settings.calendar, dateFormat: pickDateFormat(settings.date_format), timezone: settings.timezone, amountsAre: settings.amounts_are, formContent: settings.form_content, baseCurrency: settings.base_currency, vatRegistered: settings.vat_registered,
       canApproveInvoices: settings.can?.approve_invoices, canApproveBills: settings.can?.approve_bills, canAdjustStock: settings.can?.adjust_stock,
+      openingLocked: Boolean(settings.opening_locked_at),   // 168: a new product's stock comes in by bill or stock count
       canSeeBalances: settings.can?.see_balances === true,   // 160: who sees an account's balance when choosing it
       deliveryNotes: settings.delivery_notes === true,   // 153: Sales › Delivery notes in the menu
       assistant: settings.can?.assistant === true,   // Help in the top bar: on for the deployment and the company, and the role has it

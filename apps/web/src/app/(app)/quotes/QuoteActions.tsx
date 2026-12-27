@@ -16,7 +16,7 @@ import { GoodsWarehouse } from "@/components/GoodsWarehouse";
 import { stockNeeds } from "@/lib/onHand";
 import { pickWarehouse, type WarehouseChoice } from "@/lib/warehouses";
 import { OnHandHint, useStockOnHand } from "@/components/StockOnHand";
-import { ActionMessages, ActionProblem, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionMessages, ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import { DANGER_BUTTON } from "@/components/document/ReasonForm";
 
@@ -70,10 +70,9 @@ export function QuoteStepForm({ doc, step, intro, button, busy, note, until, dan
           <input className="field" id={`${step}-note`} name="note" maxLength={500} />
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className={danger ? DANGER_BUTTON : "btn btn-primary"} disabled={pending}>{pending ? busy : button}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -102,10 +101,9 @@ export function QuoteEmail({ doc }: { doc: QuoteDetail }) {
         <label className="field-label" htmlFor="quote-note">Message</label>
         <input className="field" id="quote-note" name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || mailTo.trim() === ""}>{pending ? "Sending…" : "Send"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -153,11 +151,10 @@ export function QuoteConvert({ doc }: { doc: QuoteDetail }) {
         <label className="field-label mt-2" htmlFor="convert-number">Number of the new document</label>
         <input className="field" id="convert-number" name="number" maxLength={40} />
       </details>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" name="to" value="invoice" className="btn btn-primary" disabled={pending}>{pending ? "Making…" : quote ? "Make an invoice" : "Make the invoice"}</button>
         {quote && <button type="submit" name="to" value="sales_order" className="btn" disabled={pending}>Make a sales order</button>}
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -227,10 +224,9 @@ export function QuoteDeposit({ doc, accounts }: { doc: QuoteDetail; accounts: De
           <input className="field" id="deposit-reference" name="reference" maxLength={100} placeholder={`Deposit on ${doc.number ?? "the order"}`} />
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the deposit"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -305,10 +301,9 @@ export function QuoteDeliver({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
         <label className="field-label" htmlFor="delivered-note">Note</label>
         <input className="field" id="delivered-note" name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the delivery note"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }

@@ -301,11 +301,17 @@ final class OpenItems
      *               journals' credit items;
      *   net         owes less not_applied (below zero when more is waiting than is owed);
      *   overdue     of what is owed, what is past its due date (a credit is never overdue);
-     *   foreign     the same three figures for each other currency, in that currency.
+     *   foreign     the same three figures for each other currency, in that currency, with count: how many items
+     *               are owed in it;
+     *   currencies  every currency with something open, the company's own included, in that currency: what is owed
+     *               (owed) and what is not applied (credits), each with how many items (count) and how many of them a
+     *               journal entry put on the account (by_journal). What byCurrency() reads.
      * Amounts are in the company's currency, each item at its own rate. Names with nothing open are left out.
      *
      * @param ?list<string> $contactIds only these names (null: every one)
-     * @return array<string, array{owes: string, not_applied: string, net: string, overdue: string, foreign: list<array{currency: string, amount: string, owes: string, not_applied: string}>}>
+     * @return array<string, array{owes: string, not_applied: string, net: string, overdue: string,
+     *     foreign: list<array{currency: string, amount: string, owes: string, not_applied: string, count: int}>,
+     *     currencies: array<string, array{owed: array{count: int, amount: string, by_journal: int}, credits: array{count: int, amount: string, by_journal: int}}>}>
      */
     public function balances(string $companyId, string $side, string $base, string $asOf, ?array $contactIds = null): array
     {
@@ -314,64 +320,148 @@ final class OpenItems
         }
         $s = self::SIDES[$side];
         $zero = Money::zero($base);
-        $sum = [];       // contact => [owes, not_applied, overdue] as Money
-        $foreign = [];   // contact => currency => [owes, not_applied] as Money
-        $add = function (string $contact, bool $owed, string $baseOpen, string $open, string $currency, bool $late) use (&$sum, &$foreign, $zero, $base): void {
+        $sum = [];    // contact => [owes, not_applied, overdue] as Money
+        $each = [];   // contact => currency => owes and not_applied as Money, with how many items (and by journal), in that currency
+        $add = function (string $contact, bool $owed, string $baseOpen, string $open, string $currency, bool $late, bool $journal) use (&$sum, &$each, $zero, $base): void {
             $sum[$contact] ??= ['owes' => $zero, 'not_applied' => $zero, 'overdue' => $zero];
             $key = $owed ? 'owes' : 'not_applied';
             $sum[$contact][$key] = $sum[$contact][$key]->plus(Money::of($baseOpen, $base));
             if ($owed && $late) {
                 $sum[$contact]['overdue'] = $sum[$contact]['overdue']->plus(Money::of($baseOpen, $base));
             }
-            if ($currency !== $base) {
-                $foreign[$contact][$currency] ??= ['owes' => Money::zero($currency), 'not_applied' => Money::zero($currency)];
-                $foreign[$contact][$currency][$key] = $foreign[$contact][$currency][$key]->plus(Money::of($open, $currency));
+            $each[$contact][$currency] ??= ['owes' => Money::zero($currency), 'not_applied' => Money::zero($currency), 'owes_count' => 0, 'not_applied_count' => 0,
+                'owes_by_journal' => 0, 'not_applied_by_journal' => 0];
+            $each[$contact][$currency][$key] = $each[$contact][$currency][$key]->plus(Money::of($open, $currency));
+            $each[$contact][$currency]["{$key}_count"]++;
+            if ($journal) {
+                $each[$contact][$currency]["{$key}_by_journal"]++;
             }
         };
         foreach ($this->documents($companyId, [$s['owed'], $s['credit']], $asOf, [], null, $contactIds) as $d) {
             if ($d->contact_id !== null) {
-                $add((string) $d->contact_id, $d->type === $s['owed'], self::inBase($d->open, $d->currency, $d->fx_rate, $base), (string) $d->open, (string) $d->currency, (int) $d->days > 0);
+                $add((string) $d->contact_id, $d->type === $s['owed'], self::inBase($d->open, $d->currency, $d->fx_rate, $base), (string) $d->open, (string) $d->currency, (int) $d->days > 0, false);
             }
         }
         foreach ($this->payments($companyId, $asOf, $s['direction'], null, $contactIds) as $p) {
-            $add((string) $p->contact_id, false, self::inBase($p->open, $p->currency, $p->fx_rate, $base), (string) $p->open, (string) $p->currency, false);
+            $add((string) $p->contact_id, false, self::inBase($p->open, $p->currency, $p->fx_rate, $base), (string) $p->open, (string) $p->currency, false, false);
         }
         foreach ($this->journalItems($companyId, $asOf, $side, [], null, $contactIds) as $j) {
-            $add((string) $j->contact_id, $j->direction === 'owed', self::journalBaseOpen($j, $base), (string) $j->open, trim((string) $j->currency), (int) $j->days > 0);
+            $add((string) $j->contact_id, $j->direction === 'owed', self::journalBaseOpen($j, $base), (string) $j->open, trim((string) $j->currency), (int) $j->days > 0, true);
         }
 
         $out = [];
         foreach ($sum as $contact => $m) {
             $other = [];
-            foreach ($foreign[$contact] ?? [] as $currency => $f) {
-                if ($f['owes']->isZero() && $f['not_applied']->isZero()) {
+            $currencies = [];
+            foreach ($each[$contact] ?? [] as $currency => $f) {
+                $currencies[$currency] = [
+                    'owed' => ['count' => $f['owes_count'], 'amount' => $f['owes']->toDecimalString(), 'by_journal' => $f['owes_by_journal']],
+                    'credits' => ['count' => $f['not_applied_count'], 'amount' => $f['not_applied']->toDecimalString(), 'by_journal' => $f['not_applied_by_journal']],
+                ];
+                if ($currency === $base || ($f['owes']->isZero() && $f['not_applied']->isZero())) {
                     continue;
                 }
                 $other[] = ['currency' => $currency, 'amount' => $f['owes']->minus($f['not_applied'])->toDecimalString(),
-                    'owes' => $f['owes']->toDecimalString(), 'not_applied' => $f['not_applied']->toDecimalString()];
+                    'owes' => $f['owes']->toDecimalString(), 'not_applied' => $f['not_applied']->toDecimalString(), 'count' => $f['owes_count']];
             }
             usort($other, fn (array $a, array $b) => $a['currency'] <=> $b['currency']);
             $out[$contact] = ['owes' => $m['owes']->toDecimalString(), 'not_applied' => $m['not_applied']->toDecimalString(),
-                'net' => $m['owes']->minus($m['not_applied'])->toDecimalString(), 'overdue' => $m['overdue']->toDecimalString(), 'foreign' => $other];
+                'net' => $m['owes']->minus($m['not_applied'])->toDecimalString(), 'overdue' => $m['overdue']->toDecimalString(), 'foreign' => $other,
+                'currencies' => $currencies];
         }
 
         return $out;
     }
 
     /**
+     * The quotes and orders of these customers (receivable: quotes and sales orders) or suppliers (payable: purchase
+     * orders) still live at the date, per name, currency and kind, in one grouped query: sent or accepted (a sales order
+     * confirmed, a purchase order issued), not yet converted, declined, expired or cancelled. A sent quote whose valid
+     * until date (due_date) is before the date no longer counts, even before it is marked expired. Each kind: how many
+     * and their total, in that currency. Nothing here is on the ledger.
+     *
+     * @param list<string> $contactIds
+     * @return array<string, array<string, array{quotes?: array{count: int, amount: string}, orders?: array{count: int, amount: string}}>>
+     */
+    public function quotesAndOrders(string $companyId, string $side, string $asOf, array $contactIds): array
+    {
+        if ($contactIds === []) {
+            return [];
+        }
+        $types = $side === 'receivable' ? ['quote', 'sales_order'] : ['purchase_order'];
+        $in = implode(', ', array_fill(0, count($types), '?'));
+
+        $rows = DB::select(<<<SQL
+            SELECT d.contact_id, d.currency, d.type, count(*) AS n, sum(d.total)::text AS amount
+              FROM documents d
+             WHERE d.company_id = ?::uuid AND d.contact_id = ANY(?::uuid[]) AND d.type IN ({$in})
+               AND d.status IN ('sent', 'accepted')
+               AND NOT (d.type = 'quote' AND d.status = 'sent' AND d.due_date IS NOT NULL AND d.due_date < ?::date)
+             GROUP BY d.contact_id, d.currency, d.type
+            SQL, [$companyId, self::uuids($contactIds), ...$types, $asOf]);
+
+        $out = [];
+        foreach ($rows as $r) {
+            $currency = trim((string) $r->currency);
+            $out[(string) $r->contact_id][$currency][$r->type === 'quote' ? 'quotes' : 'orders'] = ['count' => (int) $r->n, 'amount' => Money::of($r->amount, $currency)->toDecimalString()];
+        }
+
+        return $out;
+    }
+
+    /**
+     * What a customer or supplier has open in each currency, as the customer and supplier endpoints give it
+     * (open_by_currency): one row for each currency with anything open, the company's own first, then the others by
+     * code. Every amount is in the row's currency.
+     *   owed     invoices (receivable) or bills (payable) still open, and journals' owed items: how many, what is open,
+     *            and how many of them are a journal's (by_journal); the same open items the ageing and the balance read;
+     *   credits  what is not applied: credit notes or supplier credits, payments (advances) not applied, and journals'
+     *            credit items, the same way;
+     *   net      owed less credits;
+     *   quotes   live quotes (receivable only), and orders: open sales orders or purchase orders (quotesAndOrders()).
+     *
+     * @param ?array<string, mixed> $balance the name's row of balances(), or null when nothing is open
+     * @param array<string, array<string, array{count: int, amount: string}>> $orders the name's row of quotesAndOrders()
+     * @return list<array<string, mixed>>
+     */
+    public static function byCurrency(?array $balance, array $orders, string $base, string $side): array
+    {
+        $none = ['count' => 0, 'amount' => '0.00'];
+        $open = $balance['currencies'] ?? [];
+        $codes = array_values(array_unique([...array_keys($open), ...array_keys($orders)]));
+        usort($codes, fn (string $a, string $b) => [$a !== $base, $a] <=> [$b !== $base, $b]);
+
+        $rows = [];
+        foreach ($codes as $currency) {
+            $owed = $open[$currency]['owed'] ?? [...$none, 'by_journal' => 0];
+            $credits = $open[$currency]['credits'] ?? [...$none, 'by_journal' => 0];
+            $row = ['currency' => $currency, 'owed' => $owed, 'credits' => $credits,
+                'net' => Money::of($owed['amount'], $currency)->minus(Money::of($credits['amount'], $currency))->toDecimalString()];
+            if ($side === 'receivable') {
+                $row['quotes'] = $orders[$currency]['quotes'] ?? $none;
+            }
+            $row['orders'] = $orders[$currency]['orders'] ?? $none;
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
      * A name's balance as the customer and supplier endpoints give it. open_balance is the net figure (what the lists
      * and exports always read); owes and not_applied are its two parts, overdue the part of owes past due; open_foreign
-     * is the net in each other currency, in that currency (left out when it nets to nothing).
+     * is the net in each other currency, in that currency (left out when it nets to nothing), with count: how many
+     * items are owed in it (invoices or bills, and journals' owed items).
      *
      * @param ?array<string, mixed> $balance one row of balances(), or null for a name with nothing open
-     * @return array{open_balance: string, owes: string, not_applied: string, overdue: string, open_foreign: list<array{currency: string, amount: string}>}
+     * @return array{open_balance: string, owes: string, not_applied: string, overdue: string, open_foreign: list<array{currency: string, amount: string, count: int}>}
      */
     public static function figures(?array $balance): array
     {
         $foreign = [];
         foreach ($balance['foreign'] ?? [] as $f) {
             if ($f['amount'] !== '0.00') {
-                $foreign[] = ['currency' => $f['currency'], 'amount' => $f['amount']];
+                $foreign[] = ['currency' => $f['currency'], 'amount' => $f['amount'], 'count' => $f['count']];
             }
         }
 

@@ -48,6 +48,7 @@ final class RenumberDocument
     public static function possible(Document $document): bool
     {
         return isset(self::FIELDS[$document->type]) && $document->isPosted()
+            && ! ($document->opening && \App\Domain\Ledger\OpeningLock::until((string) $document->company_id) !== null)   // 168
             && ! EInvoiceSubmission::query()->where('document_id', $document->getKey())->whereIn('status', ['cleared', 'submitted'])->exists();
     }
 
@@ -63,6 +64,9 @@ final class RenumberDocument
             throw new LedgerException(
                 $document->status === 'void' ? "A void {$noun} keeps its number." : "A draft {$noun} takes its number where it is edited."
             );
+        }
+        if ($document->opening && \App\Domain\Ledger\OpeningLock::until((string) $document->company_id) !== null) {
+            throw new LedgerException("{$document->number} came from the old books, and the opening balances are locked: it keeps the {$label} it was brought in with.");
         }
         if ($to === (string) $document->{$field}) {
             throw ValidationException::withMessages(['number' => ["The {$noun} is already {$to}."]]);

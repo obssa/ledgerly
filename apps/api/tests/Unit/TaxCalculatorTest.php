@@ -95,4 +95,34 @@ final class TaxCalculatorTest extends TestCase
         // None: as it was.
         $this->assertSame(['0.00', ['0.00'], '600.00', '90.00', '690.00'], $sum($calc->discount([$l('600')], ['0.15'], null, null, 'ETB')));
     }
+
+    /**
+     * Worked examples shared with the web app (tests/fixtures/document-totals.json, also run by lib/decimal.test.ts):
+     * negative lines, with and without VAT, included in the price or not, with a document discount. What the form shows
+     * while it is typed is what is saved.
+     */
+    public function test_the_shared_worked_examples_give_the_same_totals_here_as_on_the_form(): void
+    {
+        $fixture = json_decode((string) file_get_contents(__DIR__ . '/../fixtures/document-totals.json'), true, flags: JSON_THROW_ON_ERROR);
+        $calc = new TaxCalculator();
+        $this->assertNotEmpty($fixture['cases']);
+        foreach ($fixture['cases'] as $case) {
+            $lines = array_map(fn (array $l) => $calc->line(Money::of($l['unit_price'], 'ETB'), $l['quantity'], '0', $l['tax_rate'], $case['inclusive']), $case['lines']);
+            $before = $calc->document($lines, 'ETB');
+            $discount = $calc->discount($lines, array_column($case['lines'], 'tax_rate'), $case['discount']['type'] ?? null, $case['discount']['value'] ?? null, 'ETB');
+            $doc = $calc->document($discount['lines'], 'ETB');
+            $name = $case['name'];
+
+            $this->assertSame($case['subtotal'], $before->subtotal->toDecimalString(), "{$name}: subtotal");
+            $this->assertSame($case['discount_total'], $discount['discount']->toDecimalString(), "{$name}: discount");
+            $this->assertSame($case['taxable'], $doc->subtotal->toDecimalString(), "{$name}: taxable subtotal");
+            $this->assertSame($case['tax'], $doc->tax->toDecimalString(), "{$name}: tax");
+            $this->assertSame($case['total'], $doc->total->toDecimalString(), "{$name}: total");
+            foreach ($case['lines'] as $i => $want) {
+                $this->assertSame($want['subtotal'], $discount['lines'][$i]->subtotal->toDecimalString(), "{$name}: line {$i} amount");
+                $this->assertSame($want['tax'], $discount['lines'][$i]->tax->toDecimalString(), "{$name}: line {$i} tax");
+                $this->assertSame($want['share'] ?? '0.00', $discount['shares'][$i]->toDecimalString(), "{$name}: line {$i} share of the discount");
+            }
+        }
+    }
 }

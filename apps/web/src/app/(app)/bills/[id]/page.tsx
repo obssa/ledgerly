@@ -5,10 +5,12 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getLineDimensions, getMoneyAccounts, getOpenBills, getRefundDraft, getTransactionTags } from "@/lib/data";
+import { getAttachments, getBill, getCompanySettings, getDocumentBooks, getCompanyToday, getDocumentHistory, getLandedCosts, getLineDimensions, getMoneyAccounts, getOpenBills, getRefundDraft, getTaxRateNames, getTransactionTags } from "@/lib/data";
+import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { creditStatus, paymentStatus } from "@/lib/docStatus";
 import { menu, menus, summaryOf, workflowOf } from "@/lib/documentActions";
-import { formatAmount, formatMoney } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
+import { parse } from "@/lib/decimal";
 import { ApiError } from "@/lib/api";
 import { ApplyCredit } from "../../invoices/[id]/ApplyCredit";
 import { AppliedList } from "@/components/AppliedList";
@@ -38,9 +40,9 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const { id } = await params;
   const { posted, attachment, corrected, draft } = await searchParams;
   // The company's settings give the base currency for landed costs; a role without company.view still sees the bill.
-  const [bill, history, settings, files, tags, dims] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
+  const [bill, history, settings, files, tags, dims, rateNames] = await Promise.all([getBill(id), getDocumentHistory("bill", id),
     getCompanySettings().catch((error: unknown) => { if (error instanceof ApiError) return null; throw error; }),
-    getAttachments("bill", id), getTransactionTags("bill", id), getLineDimensions()]);
+    getAttachments("bill", id), getTransactionTags("bill", id), getLineDimensions(), getTaxRateNames()]);
   if (!bill) notFound();
   const live = !bill.demo;
   const credit = bill.type === "vendor_credit";
@@ -53,7 +55,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
   const [books, today, openBills, moneyAccounts, refundDraft, landed] = await Promise.all([
     getDocumentBooks(bill),
     credit ? null : getCompanyToday(),
-    canApply ? getOpenBills(bill.contact.id, bill.currency) : [],
+    canApply ? getOpenBills(bill.contact.id, bill.currency) : { open: [], elsewhere: [] },
     canRefund ? getMoneyAccounts(bill.currency) : [],
     // A refund saved as a draft (E2) opens again in the refund form, as it was saved.
     canRefund ? getRefundDraft(draft, "supplier", { credit_id: bill.id }) : null,
@@ -225,13 +227,11 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
               </tbody>
             </table>
           </div>
-          <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(bill.subtotal)}</dd></div>
-            <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(bill.tax_total)}</dd></div>
-            <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(bill.total, bill.currency)}</dd></div>
-            {books.baseTotal && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total in {books.baseCurrency}</dt><dd className="num">{formatMoney(books.baseTotal, books.baseCurrency)}</dd></div>}
-            <div className="flex justify-between py-1 font-semibold"><dt>{credit ? "Remaining credit" : "Balance due"}</dt><dd className="num">{formatMoney(bill.amount_due, bill.currency)}</dd></div>
-          </dl>
+          {/* The same rows as the form (components/DocumentTotals), tax by code. */}
+          <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(bill, rateNames, {
+            inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
+            balance: { label: credit ? "Remaining credit" : "Balance due", amount: parse(bill.amount_due) },
+          })} />
           {bill.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{bill.notes}</p>}
           {bill.match && bill.match.lines.length > 0 && (
             <section className="mt-6 border-t border-line pt-4" aria-label="Three-way match">
@@ -284,7 +284,7 @@ export default async function BillPage({ params, searchParams }: PageProps<"/bil
       )}
       {applies && (
         <ActionDialog name="apply" title="Apply credit" intro={<>Credit left: <span className="num">{formatAmount(bill.amount_due)}</span></>}>
-          <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills} bills available={canApply} />
+          <ApplyCredit creditNoteId={bill.id} left={bill.amount_due} invoices={openBills.open} bills available={canApply} currency={bill.currency} elsewhere={openBills.elsewhere} />
         </ActionDialog>
       )}
       {canRefund && (

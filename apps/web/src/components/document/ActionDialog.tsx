@@ -135,6 +135,26 @@ export function CloseDialog({ children = "Cancel", disabled = false }: { childre
 }
 
 /**
+ * The buttons of a form in a pop-up, pinned to the foot of the pop-up while its body scrolls, so they are always in
+ * view (25 Dec 2026): Cancel on the left, the form's own buttons on the right with the main one last, as on an entry
+ * page's save bar. Outside a pop-up (the same form in a card) it is a plain row of the form's buttons.
+ */
+export function DialogFooter({ children, cancelDisabled = false, cancel = "Cancel" }: {
+  children: ReactNode;
+  cancelDisabled?: boolean;
+  cancel?: ReactNode;
+}) {
+  const hosted = useInDialog();
+  if (!hosted) return <div className="flex flex-wrap gap-2">{children}</div>;
+  return (
+    <div data-dialog-footer="" className="sticky bottom-0 z-10 -mx-5 -mb-4 mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-5 py-3">
+      <CloseDialog disabled={cancelDisabled}>{cancel}</CloseDialog>
+      <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+/**
  * After an action in a pop-up went through: the pop-up closes and the page says what was done, once. A refusal stays
  * in the pop-up, beside what was typed. Outside a pop-up this does nothing: the form shows its own notice.
  */

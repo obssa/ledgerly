@@ -367,7 +367,11 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "how do i cancel a new bill",
    "keyboard shortcut to save a form",
    "full screen form for entering bills",
-   "get back to the menu from a new invoice"
+   "get back to the menu from a new invoice",
+   "where is the close button on a form",
+   "how do i close the bill form",
+   "close goes back to the customer i came from",
+   "the side menu stays hidden after i close a form"
   ],
   "typing-amounts": [
    "comma or point for decimals",
@@ -2238,6 +2242,31 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "use an opening credit on an invoice later",
    "fix a wrong opening credit or advance",
    "customer has a credit balance on the conversion date"
+  ],
+  "finish-and-lock": [
+   "lock opening balances",
+   "lock the opening balances for good",
+   "finish my opening balances",
+   "i have entered all my opening balances what next",
+   "confirm the opening balances are complete",
+   "close the old books at the conversion date",
+   "move opening balance equity to retained earnings",
+   "clear opening balance equity to zero when locking",
+   "who can lock the opening balances",
+   "finish and lock button",
+   "opening balances still say check them and lock them"
+  ],
+  "after-the-lock": [
+   "why cant i change my opening balances any more",
+   "opening balances are locked",
+   "correct an opening balance after the lock",
+   "unlock the opening balances",
+   "mistake found in opening balances after locking",
+   "cannot void an invoice brought in from the old books",
+   "journal refused because the opening balances are locked",
+   "fix a wrong opening balance now",
+   "product form has no stock on hand fields",
+   "conversion date says locked with the opening balances"
   ]
  },
  "moving-your-books/after-you-import": {
@@ -2362,7 +2391,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what is the use credits link beside a customer balance",
    "how is the amount a customer owes worked out",
    "customer owes in another currency shown in small type",
-   "does the customer list agree with the ar ageing"
+   "does the customer list agree with the ar ageing",
+   "what does the number after usd mean in the customer list",
+   "how many dollar invoices a customer has open"
   ],
   "add-a-customer": [
    "add a new client",
@@ -2378,7 +2409,11 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "which boxes must i fill in for a new customer",
    "are customer notes printed on invoices",
    "customer phone number for whatsapp",
-   "choose payment terms on a customer"
+   "choose payment terms on a customer",
+   "the phone shows plus 251 by itself on a new customer",
+   "customer saved with a phone number i never typed",
+   "how do i type a customer phone number",
+   "do i have to enter the country code for a phone"
   ],
   "a-customer-s-page": [
    "see all invoices of one client",
@@ -2390,7 +2425,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "rename a customer",
    "how much does one customer owe me",
    "what do the buttons at the top of a customer do",
-   "recent invoices on a customer with paid or overdue status"
+   "recent invoices on a customer with paid or overdue status",
+   "customer owes in dollars but the balance shows birr",
+   "nothing open in etb but the customer owes in usd",
+   "receive payment in usd from a customer's page",
+   "see a customer's open dollar invoices",
+   "what does open in each currency mean on a customer",
+   "customer has open invoices in two currencies",
+   "open quotes and orders on a customer",
+   "which quotes of a customer are still live",
+   "see a customer's open sales orders in usd",
+   "does an expired quote count on the customer page"
   ],
   "credit-limits": [
    "stop selling to a customer who owes too much",
@@ -2790,7 +2835,12 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "invoice is titled tax invoice or just invoice why",
    "salesperson field on an invoice",
    "ship to and tracking number boxes are not showing",
-   "what is message on statement"
+   "what is message on statement",
+   "how do i put a negative line on an invoice",
+   "take returned bottles off an invoice with a minus line",
+   "the totals do not count my minus line until i save",
+   "why is an invoice with a total below zero refused",
+   "take a deposit already paid off as an invoice line"
   ],
   "approve-and-post-an-invoice": [
    "post a draft invoice",
@@ -3094,7 +3144,14 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "a customer paid their invoice",
    "mark an invoice as paid",
    "enter money received from a customer",
-   "record a receipt against an invoice"
+   "record a receipt against an invoice",
+   "customer owes in two currencies",
+   "no open invoices but the customer owes in dollars",
+   "customer paid in dollars into the birr account",
+   "what rate does a usd payment use",
+   "the bank gave a different rate for the dollar payment",
+   "exchange gain when a customer pays in usd",
+   "work out the birr amount of a foreign payment"
   ],
   "use-a-credit": [
    "use customer's credit on a new invoice",
@@ -3216,7 +3273,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "raise a credit note against an invoice",
    "new credit note",
    "credit only part of an invoice",
-   "approve and post a credit note"
+   "approve and post a credit note",
+   "why can a credit note line not be negative"
   ],
   "use-the-credit": [
    "credit note after approval settles the invoice",
@@ -3430,7 +3488,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is the amount owed less than the open bills",
    "difference between we owe and the main figure",
    "ap balance per vendor",
-   "supplier i owe in another currency"
+   "supplier i owe in another currency",
+   "what does the number after the dollar amount mean on suppliers",
+   "how many usd bills do i owe a supplier"
   ],
   "add-a-supplier": [
    "create a new vendor",
@@ -3446,7 +3506,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "what is default account for their bills",
    "supplier that bills me in usd",
    "can i add a supplier with just a name",
-   "are supplier notes printed on anything"
+   "are supplier notes printed on anything",
+   "supplier phone shows a code i did not type",
+   "wallet number filled with +251 by itself",
+   "how do i enter a supplier phone number"
   ],
   "a-supplier-s-page": [
    "see all bills of one vendor",
@@ -3461,7 +3524,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "new bill button missing on a supplier",
    "recent bills of one supplier",
    "vendor profile page",
-   "everything about one supplier in one place"
+   "everything about one supplier in one place",
+   "we owe a supplier in dollars and in birr",
+   "pay a supplier in usd from their page",
+   "see a supplier's open bills in another currency",
+   "nothing open in etb but we owe the supplier in usd",
+   "what does open in each currency mean on a supplier",
+   "open purchase orders on a supplier's page",
+   "which purchase orders to a supplier are still open",
+   "why is the pay in usd button missing"
   ],
   "archive-or-restore-a-supplier": [
    "delete a supplier",
@@ -3773,7 +3844,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is the tax box greyed on a bill line",
    "bill line for a loan repayment",
    "owner drawings paid by a supplier bill",
-   "why can't i choose the bank account on a bill"
+   "why can't i choose the bank account on a bill",
+   "enter a negative line on a supplier bill",
+   "deduct the deposit the supplier already had on the bill"
   ],
   "approve-a-bill": [
    "post a bill",
@@ -3989,7 +4062,13 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "pay a bill",
    "record a payment to a supplier",
    "mark a bill as paid",
-   "record that i paid a supplier"
+   "record that i paid a supplier",
+   "supplier has bills in two currencies",
+   "no open bills shown but the supplier's bill is in dollars",
+   "pay a usd bill from the birr account",
+   "which rate does paying a dollar bill use",
+   "exchange loss on paying a foreign bill",
+   "the bank took a different birr amount for the dollar bill"
   ],
   "use-a-credit": [
    "apply an advance to a bill",
@@ -4068,7 +4147,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "pay part of a bill in a payment run",
    "tax withheld for each supplier in a run",
    "can i write cheques from pay many bills",
-   "pay all the bills due from one account"
+   "pay all the bills due from one account",
+   "dollar bills are missing from the payment run"
   ],
   "schedule-a-payment-for-later": [
    "plan a payment for next week",
@@ -4153,7 +4233,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is the paid from balance red",
    "can an expense have a payment date in the future",
    "which category do i choose for an expense line",
-   "buy a fixed asset and pay for it at once"
+   "buy a fixed asset and pay for it at once",
+   "a discount line below zero on an expense receipt"
   ],
   "save-a-draft-and-post-it-later": [
    "receipt not back yet",

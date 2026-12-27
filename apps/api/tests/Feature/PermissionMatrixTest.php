@@ -102,6 +102,7 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/opening-balances/invoices' => 'accounting.opening',
         'POST api/v1/opening-balances/bills' => 'accounting.opening',
         'POST api/v1/opening-balances/credits' => 'accounting.opening',
+        'POST api/v1/opening-balances/lock' => 'company.lock_opening',   // 168: owner and admin only
 
         'GET api/v1/accounts' => 'company.view',
         'GET api/v1/chart' => 'accounting.view',

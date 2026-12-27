@@ -1,0 +1,86 @@
+{
+  "about": "Worked examples of a document's totals, run by both calculators: apps/api/tests/Unit/TaxCalculatorTest.php (TaxCalculator, what is saved) and apps/web/src/lib/decimal.test.ts (lib/decimal.ts, what the form shows while typing). If the two ever disagree, one of these fails. Amounts in the document's currency; rates as fractions.",
+  "cases": [
+    {
+      "name": "a negative price line takes its amount off the subtotal and its VAT off the tax",
+      "inclusive": false,
+      "discount": null,
+      "lines": [
+        { "quantity": "2", "unit_price": "1000", "tax_rate": "0.15", "subtotal": "2000.00", "tax": "300.00" },
+        { "quantity": "1", "unit_price": "-500", "tax_rate": "0.15", "subtotal": "-500.00", "tax": "-75.00" }
+      ],
+      "subtotal": "1500.00", "discount_total": "0.00", "taxable": "1500.00", "tax": "225.00", "total": "1725.00"
+    },
+    {
+      "name": "a negative quantity works as a negative price",
+      "inclusive": false,
+      "discount": null,
+      "lines": [
+        { "quantity": "2", "unit_price": "1000", "tax_rate": "0.15", "subtotal": "2000.00", "tax": "300.00" },
+        { "quantity": "-1", "unit_price": "500", "tax_rate": "0.15", "subtotal": "-500.00", "tax": "-75.00" }
+      ],
+      "subtotal": "1500.00", "discount_total": "0.00", "taxable": "1500.00", "tax": "225.00", "total": "1725.00"
+    },
+    {
+      "name": "a negative line in amounts that include VAT splits into net and VAT like any other",
+      "inclusive": true,
+      "discount": null,
+      "lines": [
+        { "quantity": "1", "unit_price": "1150", "tax_rate": "0.15", "subtotal": "1000.00", "tax": "150.00" },
+        { "quantity": "1", "unit_price": "-115", "tax_rate": "0.15", "subtotal": "-100.00", "tax": "-15.00" }
+      ],
+      "subtotal": "900.00", "discount_total": "0.00", "taxable": "900.00", "tax": "135.00", "total": "1035.00"
+    },
+    {
+      "name": "a negative line with no tax takes nothing off the VAT",
+      "inclusive": false,
+      "discount": null,
+      "lines": [
+        { "quantity": "1", "unit_price": "1000", "tax_rate": "0.15", "subtotal": "1000.00", "tax": "150.00" },
+        { "quantity": "1", "unit_price": "-100", "tax_rate": "0", "subtotal": "-100.00", "tax": "0.00" }
+      ],
+      "subtotal": "900.00", "discount_total": "0.00", "taxable": "900.00", "tax": "150.00", "total": "1050.00"
+    },
+    {
+      "name": "a percentage discount is worked out on the positive lines only, and a negative line keeps its VAT",
+      "inclusive": false,
+      "discount": { "type": "percent", "value": "10" },
+      "lines": [
+        { "quantity": "1", "unit_price": "1000", "tax_rate": "0.15", "subtotal": "900.00", "tax": "135.00", "share": "100.00" },
+        { "quantity": "1", "unit_price": "-200", "tax_rate": "0.15", "subtotal": "-200.00", "tax": "-30.00", "share": "0.00" }
+      ],
+      "subtotal": "800.00", "discount_total": "100.00", "taxable": "700.00", "tax": "105.00", "total": "805.00"
+    },
+    {
+      "name": "an amount discount is shared over the positive lines only",
+      "inclusive": false,
+      "discount": { "type": "amount", "value": "100" },
+      "lines": [
+        { "quantity": "1", "unit_price": "600", "tax_rate": "0.15", "subtotal": "500.00", "tax": "75.00", "share": "100.00" },
+        { "quantity": "1", "unit_price": "-100", "tax_rate": "0.15", "subtotal": "-100.00", "tax": "-15.00", "share": "0.00" }
+      ],
+      "subtotal": "500.00", "discount_total": "100.00", "taxable": "400.00", "tax": "60.00", "total": "460.00"
+    },
+    {
+      "name": "half a cent below zero rounds away from zero, as above it",
+      "inclusive": false,
+      "discount": null,
+      "lines": [
+        { "quantity": "1", "unit_price": "10", "tax_rate": "0", "subtotal": "10.00", "tax": "0.00" },
+        { "quantity": "0.5", "unit_price": "-0.01", "tax_rate": "0", "subtotal": "-0.01", "tax": "0.00" },
+        { "quantity": "1", "unit_price": "-0.05", "tax_rate": "0.15", "subtotal": "-0.05", "tax": "-0.01" }
+      ],
+      "subtotal": "9.94", "discount_total": "0.00", "taxable": "9.94", "tax": "-0.01", "total": "9.93"
+    },
+    {
+      "name": "lines that cancel out leave a total of zero",
+      "inclusive": false,
+      "discount": null,
+      "lines": [
+        { "quantity": "1", "unit_price": "500", "tax_rate": "0.15", "subtotal": "500.00", "tax": "75.00" },
+        { "quantity": "1", "unit_price": "-500", "tax_rate": "0.15", "subtotal": "-500.00", "tax": "-75.00" }
+      ],
+      "subtotal": "0.00", "discount_total": "0.00", "taxable": "0.00", "tax": "0.00", "total": "0.00"
+    }
+  ]
+}

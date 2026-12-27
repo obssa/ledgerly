@@ -12,7 +12,8 @@ import Link from "@/components/Link";
 import { DimensionSelect, withDimension } from "@/components/QuickAdd";
 import type { DimensionOption } from "@/lib/dimensions";
 import type { BillDetail, InvoiceDetail, InvoiceLine, SalesReceipt } from "@/lib/api";
-import { documentAmounts, taxByRate } from "@/lib/decimal";
+import { documentAmounts, parse, taxByRate } from "@/lib/decimal";
+import { CREDIT_LINE, isSignedDecimal } from "@/lib/lineSigns";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { createSupplierCredit } from "../../../bills/actions";
 import { createCreditNote, editCreditNote } from "../../actions";
@@ -85,6 +86,9 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
     [lines, inclusive],
   );
   const byRate = taxByRate(inputs, inclusive).filter((g) => g.tax !== 0n || g.base !== 0n);
+  // Its lines are above zero (the API's rules, LineSigns::CREDIT_LINE): a minus typed here is refused at once, not on Save.
+  const negative = (l: Line) => [l.quantity, l.unitPrice].some((v) => isSignedDecimal(v) && parse(v.replace(/,/g, "")) < 0n);
+  const anyNegative = lines.some(negative);
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const json = JSON.stringify(lines.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unitPrice, account_id: l.accountId, tax_rate_id: l.taxRateId || null, project_id: l.projectId || null, item_id: l.itemId || null, class_id: classesBy === "line" ? l.classId || null : null, location_id: locationsBy === "line" ? l.locationId || null : null, ...(l.batchNumber.trim() ? { batch_number: l.batchNumber.trim() } : {}) })));
   // Lines that name an item: those goods may have come back into stock (058), or gone back to the supplier (059).
@@ -207,7 +211,8 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
                 <tr key={l.key}>
                   <td data-label="Description" className="line-wide"><LineText aria-label="Description" className="min-w-[200px]" value={l.description} onChange={(e) => update(l.key, { description: e.target.value })} /></td>
                   <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[80px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
-                  <td data-label="Unit price"><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} /></td>
+                  <td data-label="Unit price"><input aria-label="Unit price" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} />
+                    {negative(l) && <span role="alert" className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-semibold text-bad">{CREDIT_LINE}</span>}</td>
                   {batches && <td data-label="Batch"><input aria-label="Batch" className="field num w-[110px]" value={l.batchNumber} maxLength={60} onChange={(e) => update(l.key, { batchNumber: e.target.value })} /></td>}
                   {classesBy === "line" && (
                     <td data-label="Class">
@@ -253,7 +258,7 @@ export function CreditNoteForm({ invoice, taxRates, projects = [], tracking, cla
         </dl>
       </Card>
       <EntryBar info={<p><span className="text-muted">Credit</span> <strong className="num text-[18px]">{formatMoney(totals.total, invoice.currency)}</strong></p>}>
-        <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button>
+        <button type="submit" data-assist="save-credit" data-entry-main="" className="btn btn-primary min-w-[200px] justify-center" disabled={pending || anyNegative}>{pending ? "Saving…" : editing ? "Save changes" : bill ? "Save supplier credit" : "Save credit note"}</button>
       </EntryBar>
     </ActionForm>
   );

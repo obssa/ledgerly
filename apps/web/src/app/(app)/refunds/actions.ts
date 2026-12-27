@@ -37,6 +37,8 @@ export async function recordRefund(_: FormState | undefined, form: FormData): Pr
   for (const name of ["reference", "credit_id", "payment_id"]) if (text(form, name)) body[name] = text(form, name);
   // Through an account in the company's currency: what it moved (107).
   if (text(form, "account_amount")) body.account_amount = (text(form, "account_amount") ?? "").replace(/[,\s]/g, "");
+  // In another currency, the rate shown on the form; with what the account moved, that wins (PaymentAccount::through).
+  if (text(form, "fx_rate")) body.fx_rate = (text(form, "fx_rate") ?? "").replace(/[,\s]/g, "");
   if (text(form, "method") === "cheque" && text(form, "cheque_number")) body.cheque_number = text(form, "cheque_number");
   let to: string;
   try {
@@ -61,6 +63,8 @@ export async function editRefund(_: FormState | undefined, form: FormData): Prom
   };
   if (text(form, "reference")) body.reference = text(form, "reference");
   if (text(form, "account_amount")) body.account_amount = (text(form, "account_amount") ?? "").replace(/[,\s]/g, "");
+  // In another currency, the rate shown on the form; with what the account moved, that wins (PaymentAccount::through).
+  if (text(form, "fx_rate")) body.fx_rate = (text(form, "fx_rate") ?? "").replace(/[,\s]/g, "");
   if (text(form, "method") === "cheque" && text(form, "cheque_number")) body.cheque_number = text(form, "cheque_number");
   try {
     await ledgerly.updateRefund(id, { ...body, reason: text(form, "reason") ?? "", ...acknowledgeOf(form), ...(text(form, "lock_version") ? { lock_version: text(form, "lock_version") } : {}) }, ctx);

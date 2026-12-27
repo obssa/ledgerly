@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { DateInput } from "@/components/DateInput";
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
-import { ActionMessages } from "@/components/document/ActionDialog";
+import { ActionMessages, DialogFooter } from "@/components/document/ActionDialog";
 import { useActionState } from "react";
 import type { LandedCosts } from "@/lib/api";
 import { todayIn } from "@/lib/dates";
@@ -76,7 +76,7 @@ export function LandedCostPanel({ billId, landed, base }: { billId: string; land
               <DateInput className="field" id="lc_date" name="date" defaultValue={todayIn()} max={todayIn()} />
             </div>
           </div>
-          <div><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add to the cost of the goods"}</button></div>
+          <DialogFooter cancelDisabled={pending}><button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Adding…" : "Add to the cost of the goods"}</button></DialogFooter>
         </ActionForm>
       ) : !listed ? (
         <p className="text-sm text-muted">

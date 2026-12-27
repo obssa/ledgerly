@@ -7,7 +7,7 @@ import type { PurchaseOrderDetail } from "@/lib/api";
 import { GoodsWarehouse } from "@/components/GoodsWarehouse";
 import type { WarehouseChoice } from "@/lib/warehouses";
 import { billPurchaseOrder, receiveGoods } from "./actions";
-import { ActionProblem, CloseDialog } from "@/components/document/ActionDialog";
+import { ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import { DANGER_BUTTON } from "@/components/document/ReasonForm";
 
@@ -31,10 +31,9 @@ export function PurchaseOrderStepForm({ id, step, intro, button, busy, danger = 
         <label className="field-label" htmlFor={`${step}-note`}>Reason</label>
         <input className="field" id={`${step}-note`} name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className={danger ? DANGER_BUTTON : "btn btn-primary"} disabled={pending}>{pending ? busy : button}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -80,10 +79,9 @@ export function ReceiveGoods({ doc, today, warehouses = [] }: { doc: PurchaseOrd
         <label className="field-label" htmlFor="received-note">Note</label>
         <input className="field" id="received-note" name="note" maxLength={500} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the goods received"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
@@ -114,10 +112,9 @@ export function BillPurchaseOrder({ doc }: { doc: PurchaseOrderDetail }) {
         })}
         <p id="bill-help" className="mt-1 text-[12px] text-muted">Type 0 for a line this invoice does not cover.</p>
       </fieldset>
-      <div className="flex flex-wrap gap-2">
+      <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Making…" : "Make the bill"}</button>
-        <CloseDialog disabled={pending} />
-      </div>
+      </DialogFooter>
     </ActionForm>
   );
 }
