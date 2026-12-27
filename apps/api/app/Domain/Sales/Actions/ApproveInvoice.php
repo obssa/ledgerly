@@ -118,12 +118,16 @@ final class ApproveInvoice
                     $applicationId = (string) Str::uuid7();
                     // 139: applied as it is posted, from its own date (never before what it credits).
                     $on = \App\Domain\Receivables\ApplicationDates::latest($invoice->issue_date?->format('Y-m-d'), $original->issue_date?->format('Y-m-d'));
-                    // 169: in another currency at another rate than its invoice's, with the exchange difference.
-                    $fx = app(\App\Domain\Receivables\ApplyCredit::class)->difference($invoice, $original, $apply, $applicationId, $on, $userId);
+                    // 169: in another currency at another rate than its invoice's, with the exchange difference; 175: each side
+                    // with what it moved, the side left with nothing due clearing what the ledger still holds for it.
+                    $bases = \App\Domain\Receivables\ApplyCredit::bases($invoice, $original, $apply, (string) $company->base_currency);
+                    $fx = app(\App\Domain\Receivables\ApplyCredit::class)->difference($invoice, $original, $apply, $applicationId, $on, $userId,
+                        $bases['credit'], $bases['owed']);
                     DB::table('credit_applications')->insert([
                         'id' => $applicationId, 'company_id' => $company->getKey(), 'credit_note_id' => $invoice->getKey(),
                         'invoice_id' => $original->getKey(), 'amount' => $apply->toDecimalString(), 'created_by' => $userId,
                         'applied_on' => $on, 'fx_entry_id' => $fx?->getKey(),
+                        'owed_base' => $bases['owed']->toDecimalString(), 'credit_base' => $bases['credit']->toDecimalString(),
                     ]);
                 }
             }

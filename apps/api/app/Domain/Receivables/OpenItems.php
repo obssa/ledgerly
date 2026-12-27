@@ -72,7 +72,8 @@ final class OpenItems
      *
      * Each item: kind (invoice, bill, credit_note, vendor_credit, payment_received, payment_made, journal), side (owed,
      * credit), id, journal_entry_id (a journal's item only: id is then the item's), number (a journal's: its journal number), reference, memo, date, due_date, contact_id, currency, fx_rate, original and open (its own currency),
-     * base_original and base_open ($base, at its own rate), days_past_due and bucket (owed only), location, created_by,
+     * base_original and base_open ($base, at its own rate; a document in another currency: what it posted and what the
+     * ledger held for it on the date, documentBaseOpen), days_past_due and bucket (owed only), location, created_by,
      * posted_by. Amounts are positive; a credit reduces what is owed.
      *
      * @param array{class_id?: string, location_id?: string} $dims only documents of that class or location (no payments then)
@@ -87,8 +88,10 @@ final class OpenItems
         $s = self::SIDES[$side];
         $owed = [];
         $credits = [];
-        foreach ($this->documents($companyId, [$s['owed'], $s['credit']], $asOf, $dims) as $d) {
-            $item = $this->documentItem($d, $base, $interval, $periods);
+        $documents = $this->documents($companyId, [$s['owed'], $s['credit']], $asOf, $dims);
+        $held = SettledBase::at($companyId, $base, $asOf, self::foreign($documents, $base));
+        foreach ($documents as $d) {
+            $item = $this->documentItem($d, $base, $interval, $periods, $held[(string) $d->id] ?? null);
             if ($d->type === $s['owed']) {
                 $owed[] = $item;
             } else {
@@ -306,7 +309,8 @@ final class OpenItems
      *   currencies  every currency with something open, the company's own included, in that currency: what is owed
      *               (owed) and what is not applied (credits), each with how many items (count) and how many of them a
      *               journal entry put on the account (by_journal). What byCurrency() reads.
-     * Amounts are in the company's currency, each item at its own rate. Names with nothing open are left out.
+     * Amounts are in the company's currency, each item at its own rate (a document in another currency as the ledger
+     * holds it, documentBaseOpen). Names with nothing open are left out.
      *
      * @param ?list<string> $contactIds only these names (null: every one)
      * @return array<string, array{owes: string, not_applied: string, net: string, overdue: string,
@@ -337,9 +341,12 @@ final class OpenItems
                 $each[$contact][$currency]["{$key}_by_journal"]++;
             }
         };
-        foreach ($this->documents($companyId, [$s['owed'], $s['credit']], $asOf, [], null, $contactIds) as $d) {
+        $documents = $this->documents($companyId, [$s['owed'], $s['credit']], $asOf, [], null, $contactIds);
+        $held = SettledBase::at($companyId, $base, $asOf, self::foreign($documents, $base));
+        foreach ($documents as $d) {
             if ($d->contact_id !== null) {
-                $add((string) $d->contact_id, $d->type === $s['owed'], self::inBase($d->open, $d->currency, $d->fx_rate, $base), (string) $d->open, (string) $d->currency, (int) $d->days > 0, false);
+                $add((string) $d->contact_id, $d->type === $s['owed'], self::documentBaseOpen($d, $base, $held[(string) $d->id] ?? null), (string) $d->open,
+                    (string) $d->currency, (int) $d->days > 0, false);
             }
         }
         foreach ($this->payments($companyId, $asOf, $s['direction'], null, $contactIds) as $p) {
@@ -477,8 +484,12 @@ final class OpenItems
         return '{' . implode(',', $ids) . '}';
     }
 
-    /** @return array<string, mixed> */
-    private function documentItem(object $d, string $base, int $interval, int $periods): array
+    /**
+     * @param ?array{posted: Money, held: Money} $held a document in another currency: what it posted and what the ledger
+     *        held for it on the date (SettledBase)
+     * @return array<string, mixed>
+     */
+    private function documentItem(object $d, string $base, int $interval, int $periods, ?array $held = null): array
     {
         $owed = in_array($d->type, ['invoice', 'bill'], true);
         $days = (int) $d->days;
@@ -487,10 +498,34 @@ final class OpenItems
             'kind' => $d->type, 'side' => $owed ? 'owed' : 'credit', 'id' => $d->id, 'number' => $d->number, 'reference' => $d->reference, 'memo' => $d->notes,
             'date' => $d->issue_date, 'due_date' => $d->due_date, 'contact_id' => $d->contact_id, 'currency' => $d->currency, 'fx_rate' => $d->fx_rate,
             'original' => $d->total, 'open' => Money::of($d->open, $d->currency)->toDecimalString(),
-            'base_original' => self::inBase($d->total, $d->currency, $d->fx_rate, $base), 'base_open' => self::inBase($d->open, $d->currency, $d->fx_rate, $base),
+            'base_original' => $held !== null ? $held['posted']->toDecimalString() : self::inBase($d->total, $d->currency, $d->fx_rate, $base),
+            'base_open' => self::documentBaseOpen($d, $base, $held),
             'days_past_due' => $owed ? $days : null, 'bucket' => $owed ? self::bucket($days, $interval, $periods) : null,
             'location' => $d->location, 'created_by' => $d->created_by, 'posted_by' => $d->posted_by,
         ];
+    }
+
+    /**
+     * What a document has open, in the base currency (175): in another currency, what the ledger held for it on the date,
+     * which is what it posted less every part that settled it by then, each as it moved (SettledBase); so a document paid
+     * in parts is valued as the trial balance holds it, to the cent. In the company's currency, the open amount itself.
+     *
+     * @param ?array{posted: Money, held: Money} $held
+     */
+    public static function documentBaseOpen(object $d, string $base, ?array $held): string
+    {
+        return $held !== null ? $held['held']->toDecimalString() : self::inBase((string) $d->open, (string) $d->currency, (string) $d->fx_rate, $base);
+    }
+
+    /**
+     * The ids of the documents in another currency than the company's.
+     *
+     * @param list<object> $documents
+     * @return list<string>
+     */
+    private static function foreign(array $documents, string $base): array
+    {
+        return array_values(array_map(fn (object $d) => (string) $d->id, array_filter($documents, fn (object $d) => trim((string) $d->currency) !== $base)));
     }
 
     /** @return array<string, mixed> */

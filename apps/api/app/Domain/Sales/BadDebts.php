@@ -11,6 +11,7 @@ use App\Domain\Ledger\JournalLineDraft;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Ledger\PostingService;
+use App\Domain\Receivables\SettledBase;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
@@ -21,8 +22,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * Module 2: bad debts (078). What an invoice still owes, or part of it, is written off: one entry, Dr Bad debts,
  * Cr Accounts receivable (the customer), in the invoice's currency at its own rate, so nothing is left in exchange
- * differences; the invoice owes that much less. It is not a credit note: nothing goes to the customer or the tax
- * authority. Reversed (the customer paid after all), the entry is reversed and the invoice is owed again.
+ * differences; the invoice owes that much less. Writing off all it still owes takes off what the ledger still holds for
+ * it (175, SettledBase), so nothing of it stays on the receivable, not a cent; the write-off keeps what it took off. It is
+ * not a credit note: nothing goes to the customer or the tax authority. Reversed (the customer paid after all), the
+ * entry is reversed and the invoice is owed again.
  */
 final class BadDebts
 {
@@ -52,7 +55,7 @@ final class BadDebts
             $id = (string) Str::uuid7();
             $base = $company->base_currency;
             $txn = Money::of($amount, $invoice->currency);
-            $size = $invoice->currency === $base ? Money::of($amount, $base) : $txn->convertTo($base, (string) $invoice->fx_rate)->roundToCurrency();
+            $size = SettledBase::part($invoice, $txn, $base);
             $draft = new JournalDraft($company->getKey(), new DateTimeImmutable($date), $base, $invoice->currency, (string) $invoice->fx_rate,
                 mb_substr("Bad debt written off: {$invoice->number}", 0, 255), 'bad_debt', $id);
             $draft->add(JournalLineDraft::debit(Account::system('bad_debt')->getKey(), $size, $txn, "Bad debt, {$invoice->number}", (string) $invoice->contact_id));
@@ -60,7 +63,8 @@ final class BadDebts
             $entry = $this->posting->post($draft, $userId);
 
             DB::table('invoice_write_offs')->insert(['id' => $id, 'company_id' => $company->getKey(), 'document_id' => $invoice->getKey(), 'amount' => $amount,
-                'written_off_on' => $date, 'reason' => $reason, 'entry_id' => $entry->getKey(), 'written_off_by' => $userId]);
+                'written_off_on' => $date, 'reason' => $reason, 'entry_id' => $entry->getKey(), 'written_off_by' => $userId,
+                'base_amount' => $size->toDecimalString()]);   // 175
             $this->audit->record($company->getKey(), 'bad_debt_written_off', 'invoice', $invoice->getKey(), ['amount_due' => $owed],
                 ['write_off_id' => $id, 'amount' => $amount, 'date' => $date, 'journal_entry' => $entry->number, 'amount_due' => bcsub($owed, $amount, 2)], $reason, $userId);
 

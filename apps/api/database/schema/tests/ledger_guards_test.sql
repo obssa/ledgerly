@@ -7222,6 +7222,189 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- T230: a payment allocation keeps what it moved in the company's currency (175, base_amount), never below zero; the
+-- application log keeps it with the allocation, + when applied and - when removed (an allocation made with none logs
+-- none), and the application role never changes it.
+-- T231: a credit application keeps what each side moved (175, owed_base and credit_base), both or neither, never below
+-- zero. At one rate, two sides a cent apart are applied with the exchange difference made for it and refused without;
+-- two sides the same name none and are refused with one. The application role never changes them.
+-- T232: a write-off keeps what it moved (175), never below zero, and keeps it as made when it is reversed.
+-- A company of its own, T230, owner f1, birr with dollars at 130.005. One transaction, rolled back.
+BEGIN;
+RESET ROLE;
+INSERT INTO companies (id, organisation_id, legal_name, country_code, base_currency) VALUES
+  ('00000000-0000-0000-0000-0000002300c0', '00000000-0000-0000-0000-0000000000a0', 'Company T230', 'ET', 'ETB');
+INSERT INTO memberships (company_id, user_id, role) VALUES
+  ('00000000-0000-0000-0000-0000002300c0', '00000000-0000-0000-0000-0000000000f1', 'owner');
+INSERT INTO company_currencies (company_id, currency) VALUES ('00000000-0000-0000-0000-0000002300c0', 'USD');
+INSERT INTO accounts (id, company_id, code, name, type, subtype, system_key) VALUES
+  ('00000000-0000-0000-0000-0000002300a1', '00000000-0000-0000-0000-0000002300c0', 'T230-AR', 'Receivable T230', 'asset', 'receivable', 'accounts_receivable'),
+  ('00000000-0000-0000-0000-0000002300a2', '00000000-0000-0000-0000-0000002300c0', 'T230-S', 'Sales T230', 'income', NULL, NULL),
+  ('00000000-0000-0000-0000-0000002300a3', '00000000-0000-0000-0000-0000002300c0', 'T230-FX', 'Exchange differences T230', 'income', NULL, 'fx_gain_loss'),
+  ('00000000-0000-0000-0000-0000002300a4', '00000000-0000-0000-0000-0000002300c0', 'T230-B', 'Bank T230', 'asset', 'bank', NULL),
+  ('00000000-0000-0000-0000-0000002300a5', '00000000-0000-0000-0000-0000002300c0', 'T230-BD', 'Bad debts T230', 'expense', NULL, NULL);
+INSERT INTO contacts (id, company_id, name, is_customer) VALUES
+  ('00000000-0000-0000-0000-0000002300d1', '00000000-0000-0000-0000-0000002300c0', 'Customer T230', true);
+SET ROLE ledgerly_web;
+SELECT set_config('app.user_id', '00000000-0000-0000-0000-0000000000f1', true),
+       set_config('app.company_id', '00000000-0000-0000-0000-0000002300c0', true) \gset ignore_
+DO $$
+DECLARE
+  co     constant uuid := '00000000-0000-0000-0000-0000002300c0';
+  f1     constant uuid := '00000000-0000-0000-0000-0000000000f1';
+  ar     constant uuid := '00000000-0000-0000-0000-0000002300a1';
+  sales  constant uuid := '00000000-0000-0000-0000-0000002300a2';
+  fx     constant uuid := '00000000-0000-0000-0000-0000002300a3';
+  bank   constant uuid := '00000000-0000-0000-0000-0000002300a4';
+  bad    constant uuid := '00000000-0000-0000-0000-0000002300a5';
+  cust   constant uuid := '00000000-0000-0000-0000-0000002300d1';
+  inv_e  constant uuid := '00000000-0000-0000-0000-0000002300f1';   -- ETB 1,000.00
+  inv    constant uuid := '00000000-0000-0000-0000-0000002300f2';   -- USD 301.00 at 130.005: ETB 39,131.51
+  cn     constant uuid := '00000000-0000-0000-0000-0000002300f3';   -- USD 101.00 at 130.005: ETB 13,130.51
+  cn2    constant uuid := '00000000-0000-0000-0000-0000002300f4';   -- USD 50.00 at 130.005: ETB 6,500.25
+  inv_w  constant uuid := '00000000-0000-0000-0000-0000002300f5';   -- USD 99.00 at 130.005: ETB 12,870.50
+  p1     constant uuid := '00000000-0000-0000-0000-0000002300b1';
+  p2     constant uuid := '00000000-0000-0000-0000-0000002300b2';
+  app    constant uuid := '00000000-0000-0000-0000-000000230aa1';
+  app2   constant uuid := '00000000-0000-0000-0000-000000230aa2';
+  w1     constant uuid := '00000000-0000-0000-0000-000000230ab1';
+  e_fx   constant uuid := '00000000-0000-0000-0000-0000002300e1';   -- made for app: 13,130.51 off the credit, 13,130.50 off the invoice
+  e_w    constant uuid := '00000000-0000-0000-0000-0000002300e2';   -- w1's bad-debt entry
+  e_wr   constant uuid := '00000000-0000-0000-0000-0000002300e3';   -- its reversal
+  a1     uuid;
+  a2     uuid;
+  n      int := 92300;
+  d      record;
+BEGIN
+  -- The documents, each posted with its entry.
+  FOR d IN SELECT * FROM (VALUES
+      (inv_e, 'invoice', 'INV-T230-E', 'ETB', 1::numeric, 1000::numeric, 1000::numeric, NULL::uuid),
+      (inv, 'invoice', 'INV-T230', 'USD', 130.005, 301, 39131.51, NULL),
+      (cn, 'credit_note', 'CN-T230', 'USD', 130.005, 101, 13130.51, inv),
+      (cn2, 'credit_note', 'CN-T230-2', 'USD', 130.005, 50, 6500.25, inv),
+      (inv_w, 'invoice', 'INV-T230-W', 'USD', 130.005, 99, 12870.50, NULL)) AS x(id, type, number, currency, rate, total, base, original) LOOP
+    INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type)
+      VALUES (('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid, co, n, '2027-07-01', d.currency, d.rate, d.type);
+    INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+      (co, ('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid, 1, ar,
+       CASE WHEN d.type = 'invoice' THEN d.base ELSE 0 END, CASE WHEN d.type = 'invoice' THEN 0 ELSE d.base END,
+       CASE WHEN d.type = 'invoice' THEN d.total ELSE -d.total END, cust),
+      (co, ('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid, 2, sales,
+       CASE WHEN d.type = 'invoice' THEN 0 ELSE d.base END, CASE WHEN d.type = 'invoice' THEN d.base ELSE 0 END,
+       CASE WHEN d.type = 'invoice' THEN -d.total ELSE d.total END, NULL);
+    INSERT INTO documents (id, company_id, type, number, contact_id, issue_date, currency, fx_rate, total, amount_due, original_document_id)
+      VALUES (d.id, co, d.type, d.number, cust, '2027-07-01', d.currency, d.rate, d.total, d.total, d.original);
+    UPDATE documents SET status = 'posted', journal_entry_id = ('00000000-0000-0000-0000-0000002301' || right(d.id::text, 2))::uuid WHERE id = d.id;
+    n := n + 1;
+  END LOOP;
+  INSERT INTO payments (id, company_id, direction, contact_id, account_id, payment_date, method, currency, amount) VALUES
+    (p1, co, 'in', cust, bank, '2027-07-02', 'cash', 'ETB', 300), (p2, co, 'in', cust, bank, '2027-07-02', 'cash', 'ETB', 200);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+
+  -- T230a: below zero: refused.
+  BEGIN
+    INSERT INTO payment_allocations (company_id, payment_id, document_id, amount, base_amount) VALUES (co, p1, inv_e, 300, -1);
+    RAISE EXCEPTION 'FAIL T230a: an allocation kept less than nothing as what it moved';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: kept, it is logged with the allocation; made with none, the log keeps none.
+  INSERT INTO payment_allocations (company_id, payment_id, document_id, amount, base_amount) VALUES (co, p1, inv_e, 300, 300) RETURNING id INTO a1;
+  INSERT INTO payment_allocations (company_id, payment_id, document_id, amount) VALUES (co, p2, inv_e, 200) RETURNING id INTO a2;
+  IF (SELECT base_amount FROM application_log WHERE allocation_id = a1 AND event = 'applied') IS DISTINCT FROM 300.00
+     OR (SELECT count(*) FROM application_log WHERE allocation_id = a2 AND event = 'applied' AND base_amount IS NULL) <> 1 THEN
+    RAISE EXCEPTION 'FAIL T230b: the log does not keep what an allocation moved as it was applied';
+  END IF;
+  -- c: the application role never changes it.
+  BEGIN
+    UPDATE payment_allocations SET base_amount = 1 WHERE id = a1;
+    RAISE EXCEPTION 'FAIL T230c: the application role changed what an allocation moved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- d: removed, the log keeps it back, as a minus.
+  PERFORM set_config('ledgerly.removed_on', '2027-07-03', true);
+  DELETE FROM payment_allocations WHERE id IN (a1, a2);
+  PERFORM set_config('ledgerly.removed_on', '', true);
+  IF (SELECT base_amount FROM application_log WHERE allocation_id = a1 AND event = 'removed') IS DISTINCT FROM -300.00
+     OR (SELECT base_amount FROM application_log WHERE allocation_id = a2 AND event = 'removed') IS NOT NULL
+     OR (SELECT amount_due FROM documents WHERE id = inv_e) <> 1000 THEN
+    RAISE EXCEPTION 'FAIL T230d: removing the allocations did not log what came back';
+  END IF;
+  RAISE NOTICE 'PASS T230 a payment allocation keeps what it moved, never below zero; the log keeps it as applied and as removed; the application role never changes it';
+
+  -- T231. The exchange difference made for app: the credit's 13,130.51 off, the invoice's 13,130.50 off, a cent gained.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_fx, co, 92320, '2027-07-02', 'USD', 130.005, 'credit_application', app);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_fx, 1, ar, 13130.51, 0, 101, cust), (co, e_fx, 2, ar, 0, 13130.50, -101, cust), (co, e_fx, 3, fx, 0, 0.01, 0, NULL);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- a: at one rate, two sides a cent apart with no entry: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base) VALUES (app, co, cn, inv, 101, 13130.50, 13130.51);
+    RAISE EXCEPTION 'FAIL T231a: a credit moving a cent more than the invoice took off was applied with no exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: one side kept without the other, or below zero: refused.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base) VALUES (app, co, cn, inv, 101, 13130.51);
+    RAISE EXCEPTION 'FAIL T231b: a credit application kept one side only';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base, fx_entry_id)
+      VALUES (app, co, cn, inv, 101, -13130.50, 13130.51, e_fx);
+    RAISE EXCEPTION 'FAIL T231b: a credit application kept less than nothing on a side';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- c: with the entry made for it: in, both amounts due move.
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base, fx_entry_id)
+    VALUES (app, co, cn, inv, 101, 13130.50, 13130.51, e_fx);
+  IF (SELECT amount_due FROM documents WHERE id = inv) <> 200 OR (SELECT amount_due FROM documents WHERE id = cn) <> 0 THEN
+    RAISE EXCEPTION 'FAIL T231c: applying the credit with its exchange difference did not move both amounts due';
+  END IF;
+  -- d: both sides the same: refused with an entry, in with none.
+  BEGIN
+    INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base, fx_entry_id)
+      VALUES (app2, co, cn2, inv, 50, 6500.25, 6500.25, e_fx);
+    RAISE EXCEPTION 'FAIL T231d: a credit moving the same on both sides named an exchange difference';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  INSERT INTO credit_applications (id, company_id, credit_note_id, invoice_id, amount, owed_base, credit_base) VALUES (app2, co, cn2, inv, 50, 6500.25, 6500.25);
+  -- e: the application role never changes what a side moved.
+  BEGIN
+    UPDATE credit_applications SET owed_base = 13130.51 WHERE id = app;
+    RAISE EXCEPTION 'FAIL T231e: the application role changed what a credit application moved';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RAISE NOTICE 'PASS T231 a credit application keeps what each side moved, both or neither, never below zero; at one rate a cent apart it names its exchange difference, the same on both sides it names none; the application role never changes them';
+
+  -- T232. The write-off of the 99.00 the invoice owes, which the ledger holds at 12,870.50 (here 12,870.49 is kept, as
+  -- the last part of an invoice paid in parts keeps it), and the reversal of its entry.
+  INSERT INTO journal_entries (id, company_id, number, entry_date, currency, fx_rate, source_type, source_id) VALUES
+    (e_w, co, 92321, '2027-07-03', 'USD', 130.005, 'bad_debt', w1),
+    (e_wr, co, 92322, '2027-07-04', 'USD', 130.005, 'reversal', e_w);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn, contact_id) VALUES
+    (co, e_w, 1, bad, 12870.49, 0, 99, cust), (co, e_w, 2, ar, 0, 12870.49, -99, cust),
+    (co, e_wr, 1, ar, 12870.49, 0, 99, cust), (co, e_wr, 2, bad, 0, 12870.49, -99, cust);
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
+  -- a: below zero: refused.
+  BEGIN
+    INSERT INTO invoice_write_offs (id, company_id, document_id, amount, written_off_on, reason, entry_id, written_off_by, base_amount)
+      VALUES (w1, co, inv_w, 99, '2027-07-03', 'Customer closed', e_w, f1, -1);
+    RAISE EXCEPTION 'FAIL T232a: a write-off kept less than nothing as what it moved';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- b: kept: in, and the invoice owes nothing.
+  INSERT INTO invoice_write_offs (id, company_id, document_id, amount, written_off_on, reason, entry_id, written_off_by, base_amount)
+    VALUES (w1, co, inv_w, 99, '2027-07-03', 'Customer closed', e_w, f1, 12870.49);
+  IF (SELECT amount_due FROM documents WHERE id = inv_w) <> 0 THEN RAISE EXCEPTION 'FAIL T232b: the write-off did not take what the invoice owed'; END IF;
+  -- c: reversed, it keeps what it moved: changing it with the reversal is refused; the reversal alone goes in.
+  BEGIN
+    UPDATE invoice_write_offs SET reversed_on = '2027-07-04', reversal_entry_id = e_wr, reversed_by = f1, base_amount = 12870.50 WHERE id = w1;
+    RAISE EXCEPTION 'FAIL T232c: a write-off changed what it moved as it was reversed';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE invoice_write_offs SET reversed_on = '2027-07-04', reversal_entry_id = e_wr, reversed_by = f1 WHERE id = w1;
+  IF (SELECT base_amount FROM invoice_write_offs WHERE id = w1) IS DISTINCT FROM 12870.49 OR (SELECT amount_due FROM documents WHERE id = inv_w) <> 99 THEN
+    RAISE EXCEPTION 'FAIL T232c: the reversed write-off did not keep what it moved, or the invoice does not owe again';
+  END IF;
+  RAISE NOTICE 'PASS T232 a write-off keeps what it moved, never below zero, and keeps it as made when it is reversed';
+END $$;
+ROLLBACK;
+
 -- T170: a posted supplier credit is voided (124). Its applications stay as made (no UPDATE, no DELETE); each is reversed
 -- by a row appended to credit_application_reversals, once, only for a posted supplier credit, only as part of voiding
 -- it or while both documents stand (141), and both amounts due move back. A reversal is never changed or removed,
