@@ -123,14 +123,18 @@ final class ReportFilterEverywhereTest extends TestCase
         $this->assertSame(['expense'], array_values(array_unique(array_column($expense, 'type'))));
         $this->assertSame(collect($all['lines'])->firstWhere('line_id', $expense[0]['line_id'])['balance'], $expense[0]['balance']);
 
-        // A customer's statement by type: the credit note's lines, each with its running balance; the balances its own.
+        // A customer's statement by type: the payment of 3 Nov, with the running balance it has on the whole statement;
+        // the balances before and after are the customer's own. The fixture's credit note is a draft: nothing posted.
         $statement = "customers/{$this->c['contact']}/statement?" . self::PERIOD;
         $whole = $this->report($statement);
-        $credit = $this->report("{$statement}&source=credit_note");
-        $this->assertTrue($credit['filtered']);
-        $this->assertNotEmpty($credit['lines']);
-        $this->assertSame([$whole['opening'], $whole['closing']], [$credit['opening'], $credit['closing']]);
-        $this->assertSame(['credit_note'], array_values(array_unique(array_column($credit['lines'], 'source_type'))));
+        $paid = $this->report("{$statement}&source=payment_received");
+        $this->assertTrue($paid['filtered']);
+        $this->assertNotEmpty($paid['lines']);
+        $this->assertSame([$whole['opening'], $whole['closing']], [$paid['opening'], $paid['closing']]);
+        $this->assertSame(['payment'], array_values(array_unique(array_column($paid['lines'], 'source_type'))));
+        $this->assertSame(['payment_received'], array_values(array_unique(array_column($paid['lines'], 'type'))));
+        $this->assertSame(collect($whole['lines'])->firstWhere('line_id', $paid['lines'][0]['line_id'])['balance'], $paid['lines'][0]['balance']);
+        $this->assertSame([], $this->report("{$statement}&source=credit_note")['lines']);
         // A supplier's statement by amount; realized gains by words. A statement takes no tag.
         $this->assertTrue($this->report("suppliers/{$this->c['supplier']}/statement?" . self::PERIOD . '&amount_max=50')['filtered']);
         $this->assertSame('0.00', $this->report('reports/exchange-gains/realized?' . self::PERIOD . '&words=nothing-like-this')['total']);
