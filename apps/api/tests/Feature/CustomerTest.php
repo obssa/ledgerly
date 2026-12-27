@@ -84,7 +84,8 @@ final class CustomerTest extends TestCase
         $this->putJson("/api/v1/customers/{$id}", ['phone' => '+251 911 234 567'], $this->h)->assertOk()->assertJsonPath('phone', '+251 911 234 567');
         // Emptied down to a code (any country's, "+1 268" too): cleared, not refused as too short.
         $this->putJson("/api/v1/customers/{$id}", ['phone' => '+1 268'], $this->h)->assertOk()->assertJsonPath('phone', null);
-        $this->putJson("/api/v1/customers/{$id}", ['phone' => '+251 91'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('phone');
+        // More than a code is still checked as a number: five digits is too short to be one.
+        $this->putJson("/api/v1/customers/{$id}", ['phone' => '12345'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('phone');
 
         $supplier = $this->postJson('/api/v1/suppliers', ['name' => 'Selam Supplies', 'phone' => '+', 'payout' => ['mobile_money_provider' => 'Telebirr', 'mobile_money_number' => '+251']], $this->h)
             ->assertCreated()->assertJsonPath('phone', null);
