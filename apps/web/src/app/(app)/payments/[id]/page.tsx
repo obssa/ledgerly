@@ -17,7 +17,7 @@ import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
 import { RefundPanel } from "../../refunds/RefundPanel";
-import { paymentFixes, paymentRows } from "../paymentPage";
+import { InBaseRows, paymentFixes, paymentRows } from "../paymentPage";
 import { allocatePayment, bounceCheque, reversePayment } from "../actions";
 import { AllocateLeft, NothingOpen } from "./AllocateLeft";
 
@@ -92,7 +92,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
             {payment.bounced_on && <div><dt className="text-muted">Bounced on</dt><dd className="num"><Dt v={payment.bounced_on} /></dd></div>}
             <div><dt className="text-muted">Tax withheld</dt><dd className="num">{formatAmount(payment.withholding)}</dd></div>
             <div><dt className="text-muted">Bank fee</dt><dd className="num">{formatAmount(payment.fee)}</dd></div>
-            {Number(payment.fx_rate) !== 1 && <div><dt className="text-muted">Rate</dt><dd className="num">{payment.fx_rate}</dd></div>}
+            <InBaseRows payment={payment} verb="received" />
           </dl>
           {/* 141: what it is applied to (invoices, amounts owed by journal), each un-applied on its own. */}
           {(payment.applications ?? []).length > 0 ? (
