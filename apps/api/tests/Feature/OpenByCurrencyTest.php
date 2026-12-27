@@ -100,9 +100,13 @@ final class OpenByCurrencyTest extends TestCase
         }
         $this->getJson('/api/v1/quotes?currency=XXX', $this->h)->assertUnprocessable()->assertJsonValidationErrors('currency');
 
-        // A role that cannot record payments is not offered the button (the API refuses the payment anyway).
+        // A role that cannot record payments or write invoices is not offered the buttons (the API refuses them anyway).
         $this->actingAs($this->member('purchasing'), 'sanctum');
-        $this->getJson("/api/v1/customers/{$customer}", $this->h)->assertOk()->assertJsonPath('can.receive', false)->assertJsonPath('open_by_currency.1.currency', 'USD');
+        $this->getJson("/api/v1/customers/{$customer}", $this->h)->assertOk()->assertJsonPath('can.receive', false)->assertJsonPath('can.invoice', false)
+            ->assertJsonPath('open_by_currency.1.currency', 'USD');
+        // One that writes invoices and records payments (sales) is offered both.
+        $this->actingAs($this->member('sales'), 'sanctum');
+        $this->getJson("/api/v1/customers/{$customer}", $this->h)->assertOk()->assertJsonPath('can.receive', true)->assertJsonPath('can.invoice', true);
     }
 
     public function test_a_supplier_shows_what_is_open_in_each_currency_with_issued_purchase_orders(): void

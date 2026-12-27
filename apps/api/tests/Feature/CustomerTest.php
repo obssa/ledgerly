@@ -42,7 +42,7 @@ final class CustomerTest extends TestCase
             'credit_limit' => '250000', 'address' => ['line1' => 'Bole Road', 'city' => 'Addis Ababa', 'country' => 'ET'],
         ], $this->h)->assertCreated()
             ->assertJsonPath('is_active', true)
-            ->assertJsonPath('can', ['create' => true, 'edit' => false, 'receive' => true])
+            ->assertJsonPath('can', ['create' => true, 'edit' => false, 'receive' => true, 'invoice' => true])
             ->assertJsonPath('open_balance', '0.00');
         // jsonb keeps the keys, not their order.
         $this->assertEquals(['line1' => 'Bole Road', 'city' => 'Addis Ababa', 'country' => 'ET'], $id->json('address'));

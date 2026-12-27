@@ -24,6 +24,8 @@ describe("a list's period and pages", () => {
     expect(filterText(f, "invoices", "Hamburg Kaffee Import GmbH")).toBe("Open invoices of Hamburg Kaffee Import GmbH in USD");
     // Not an id, not a currency code, another list's key: not sent.
     expect(contactFilter({ supplier: "1 OR 1=1", currency: "usd", open: "yes" }, "supplier")).toEqual({ api: {}, keep: { supplier: undefined, currency: undefined, open: undefined }, active: false });
+    // Three capitals that are no currency (the API would refuse them, and the list would not open): not sent either.
+    for (const currency of ["ZZZ", "XXX", "ABC"]) expect(contactFilter({ currency }, "customer").api).toEqual({});
     expect(contactFilter({ customer: id }, "supplier").active).toBe(false);
     // A list with no open filter (quotes, orders) leaves ?open= out.
     const orders = contactFilter({ supplier: id, currency: "EUR", open: "1" }, "supplier", { open: false });

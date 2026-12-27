@@ -25,6 +25,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const balance = balanceParts(customer);
   // Receive payment in USD on a currency's row: for a role that may record payments, on an active customer.
   const canReceive = Boolean(customer.can?.receive) && customer.is_active && !customer.demo;
+  const canInvoice = Boolean(customer.can?.invoice) && customer.is_active && !customer.demo;
 
   return (
     <>
@@ -32,11 +33,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
        
         title={<>{customer.name} {!customer.is_active && <Pill>Archived</Pill>}</>}
         actions={<>
-          {/* New transaction, on the customer: the forms open with this customer chosen. */}
-          {!customer.demo && customer.is_active && <>
-            <Link href={`/invoices/new?customer=${encodeURIComponent(customer.id)}`} className="btn btn-primary">New invoice</Link>
-            <Link href={`/payments/new?customer=${encodeURIComponent(customer.id)}`} className="btn">Receive payment</Link>
-          </>}
+          {/* New transaction, on the customer: the forms open with this customer chosen, each for a role that may. */}
+          {canInvoice && <Link href={`/invoices/new?customer=${encodeURIComponent(customer.id)}`} className="btn btn-primary">New invoice</Link>}
+          {canReceive && <Link href={`/payments/new?customer=${encodeURIComponent(customer.id)}`} className="btn">Receive payment</Link>}
           <Link href={`/customers/${encodeURIComponent(customer.id)}/statement`} className="btn">Statement</Link>
           {editable && <ArchiveCustomer customer={customer} />}
         </>}

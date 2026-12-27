@@ -101,7 +101,8 @@ Click a customer's name in the list to open their page.
   **Due in 12 days** or **Overdue 5 days**.
 - **Customer details** is the same form as above. Change what you need and click **Save customer**.
 
-The buttons at the top start new work with this customer already chosen:
+The buttons at the top start new work with this customer already chosen. Each shows only to a role that may do that
+work, and not on an archived customer:
 
 - **New invoice** opens a new invoice for them.
 - **Receive payment** opens the payment form with their open invoices.
