@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { OpenAction } from "@/components/document/ActionDialog";
 import { ASK_ADMIN, type FixOption } from "@/components/document/FixOptions";
 import type { Summary } from "@/lib/documentActions";
+import { parse, toString } from "@/lib/decimal";
+import { formatAmount, formatMoney } from "@/lib/format";
+import { shortRate } from "@/lib/payments";
 
 /*
  * What the pages of a payment received, a payment made and a refund share: the figures beside it, and the ways to put
@@ -38,4 +41,32 @@ export function paymentFixes({ noun, canCorrect, blocked, canReverse, editButton
       : { title: `Edit this ${noun}`, text: ASK_ADMIN(noun) },
     canReverse && { title: `Reverse the ${noun}`, action: <OpenAction name="reverse">Reverse</OpenAction>, text: reverse },
   ];
+}
+
+/**
+ * A payment in another currency, in the company's: the rate it is booked at, what it came to (through an account in the
+ * company's currency, what that account moved, before the bank's fee), and the exchange gain or loss its own entry booked
+ * against the rates the invoices or bills were entered at. Rows of the page's list; nothing in the company's currency.
+ */
+export function InBaseRows({ payment, verb }: {
+  payment: { currency: string; fx_rate: string; in_base?: { base_currency: string; base_amount: string; account_amount: string | null; exchange_difference: string } | null };
+  verb: "received" | "paid";
+}) {
+  const b = payment.in_base;
+  if (!b) return null;
+  const difference = parse(b.exchange_difference);
+  return (
+    <>
+      <div><dt className="text-muted">Rate</dt><dd className="num">1 {payment.currency} = {shortRate(payment.fx_rate)} {b.base_currency}</dd></div>
+      {b.account_amount
+        ? <div><dt className="text-muted">{verb === "received" ? "Received" : "Paid"} in {b.base_currency}</dt><dd className="num">{formatAmount(b.account_amount)}</dd></div>
+        : <div><dt className="text-muted">In {b.base_currency}</dt><dd className="num">{formatAmount(b.base_amount)}</dd></div>}
+      {difference !== 0n && (
+        <div data-exchange-booked="">
+          <dt className="text-muted">Exchange {difference > 0n ? "gain" : "loss"}</dt>
+          <dd className="num">{formatMoney(toString(difference > 0n ? difference : -difference), b.base_currency)}</dd>
+        </div>
+      )}
+    </>
+  );
 }

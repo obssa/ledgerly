@@ -72,6 +72,8 @@ final class PaymentMadeController extends Controller
         return response()->json([
             ...$paymentMade->load(['contact:id,name,tax_id,payout', 'allocations.document:id,number,reference,issue_date,due_date,total,amount_due,status'])->toArray(),
             'unallocated' => $paymentMade->unallocated(),
+            // In another currency: what it came to in the company's, what the bank moved, and the exchange difference booked.
+            'in_base' => \App\Domain\Ledger\PaymentAccount::inBase($paymentMade, $this->current->get()),
             // 141: what it is applied to (bills, amounts owed by journal), each with what un-applies it.
             'applications' => app(\App\Domain\Receivables\Applications::class)->ofPayment($paymentMade),
             // What the tax withheld is on: the price before VAT of what was paid, as goods and services (the certificate's base).

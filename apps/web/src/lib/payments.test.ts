@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allocateOldestFirst, paymentBody, paymentTotals, settleProblem as problemOf, suggestedWithholding, withholdingBasis, withholdingHint, withholdingRate } from "./payments";
+import { exchangeNote, exchangeOnPayment, movedAt, rateSum, shortRate } from "./payments";
 
 const form = (entries: [string, string][]) => {
   const f = new FormData();
@@ -202,5 +203,58 @@ describe("open in more than one currency", () => {
     expect(openingCurrency(choices, [], "ETB")).toBe("ETB");
     expect(openingCurrency(choices, openAmounts([invoice("USD", "0.00", null)]), null)).toBe("ETB");
     expect(openingCurrency([], [], null)).toBeUndefined();
+  });
+});
+
+// Step 3 (27 Dec 2026): the rate is filled in, the birr amount is worked out from it, and the exchange difference shows
+// before saving. The figures are those of the API's PaymentReceivedTest and PaymentMadeTest, so both sides agree.
+describe("a payment in another currency", () => {
+  it("works out what a birr account moved from the rate, to the cent, half up, as the ledger books it", () => {
+    expect(movedAt("100", "140.123456")).toBe("14012.35");
+    expect(movedAt("1,000.00", "132.5")).toBe("132500.00");
+    expect(movedAt("50", "155.5")).toBe("7775.00");
+    expect(movedAt("", "140")).toBeNull();
+    expect(movedAt("10", "")).toBeNull();
+    expect(movedAt("10", "1.1234567")).toBeNull();   // more than 6 decimals: the API refuses it too
+    expect(movedAt("10", "0")).toBeNull();
+  });
+
+  it("writes a rate as people read it, and the payment as a sum", () => {
+    expect(shortRate("131.250000")).toBe("131.25");
+    expect(shortRate("134.523333")).toBe("134.523333");
+    expect(shortRate("140")).toBe("140.00");
+    expect(rateSum({ amount: "1,000.00", currency: "USD", rate: "132.5", base: "ETB" })).toBe("USD 1,000.00 × 132.50 = ETB 132,500.00");
+    expect(rateSum({ amount: "1000", currency: "USD", rate: "132.12346", base: "ETB", moved: "132,123.46", fromMoved: true }))
+      .toBe("ETB 132,123.46 for USD 1,000.00: 132.12346 for 1 USD");
+    expect(rateSum({ amount: "", currency: "USD", rate: "132.5", base: "ETB" })).toBeNull();
+  });
+
+  it("shows the gain or loss the payment's entry will book, line by line as the API posts it", () => {
+    const invoice = [{ amount: "100", rate: "134.523333" }];
+    // Only the rate typed: 14,012.35 into the birr bank against 13,452.33 receivable.
+    expect(exchangeOnPayment({ direction: "in", amount: "100", fee: "", withholding: "", rate: "140.123456", moved: "14012.35", settled: invoice })).toBe(56002n);
+    // 14,000.00 received for 100 USD less a 2 USD fee at 140: the bank gets 13,720.00, the gain is still 547.67.
+    expect(exchangeOnPayment({ direction: "in", amount: "100", fee: "2", withholding: "", rate: "140.000000", moved: "14000", settled: invoice })).toBe(54767n);
+    // Into a dollar account, at the rate alone.
+    expect(exchangeOnPayment({ direction: "in", amount: "100", fee: "", withholding: "", rate: "140", moved: null, settled: invoice })).toBe(54767n);
+    // A 50 USD bill at 150 paid from the birr bank at 155.5: a loss of 275.00.
+    expect(exchangeOnPayment({ direction: "out", amount: "50", fee: "", withholding: "", rate: "155.5", moved: "7775.00", settled: [{ amount: "50", rate: "150" }] })).toBe(-27500n);
+    // What is not allocated stays at the payment's rate: no difference.
+    expect(exchangeOnPayment({ direction: "in", amount: "100", fee: "", withholding: "", rate: "140", moved: null, settled: [] })).toBe(0n);
+    // Not worked out while something is missing, or more is allocated than the payment settles.
+    expect(exchangeOnPayment({ direction: "in", amount: "100", fee: "", withholding: "", rate: "", moved: null, settled: invoice })).toBeNull();
+    expect(exchangeOnPayment({ direction: "in", amount: "100", fee: "", withholding: "", rate: "140", moved: "", settled: invoice })).toBeNull();
+    expect(exchangeOnPayment({ direction: "in", amount: "50", fee: "", withholding: "", rate: "140", moved: null, settled: invoice })).toBeNull();
+  });
+
+  it("says what the difference comes from", () => {
+    expect(exchangeNote(56002n, "ETB", [{ number: "INV-11-2026-0001", amount: "100", rate: "134.523333" }], "invoice"))
+      .toBe("Exchange gain ETB 560.02: INV-11-2026-0001 was entered at 134.523333.");
+    expect(exchangeNote(-27500n, "ETB", [{ number: "B-1", amount: "30", rate: "150.000000" }, { number: "B-2", amount: "20", rate: "150" }, { number: "B-3", amount: "", rate: "151" }], "bill"))
+      .toBe("Exchange loss ETB 275.00: the bills were entered at 150.00.");
+    expect(exchangeNote(100n, "ETB", [{ number: "B-1", amount: "30", rate: "150" }, { number: "B-2", amount: "20", rate: "151.25" }], "bill"))
+      .toBe("Exchange gain ETB 1.00: each bill is settled at the rate it was entered at (150.00, 151.25).");
+    expect(exchangeNote(0n, "ETB", [{ number: "B-1", amount: "30", rate: "150" }], "bill")).toBeNull();
+    expect(exchangeNote(500n, "ETB", [{ number: "B-1", amount: "", rate: "150" }], "bill")).toBeNull();
   });
 });

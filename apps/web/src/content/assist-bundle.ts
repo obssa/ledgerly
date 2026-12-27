@@ -3169,6 +3169,11 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "record a receipt against an invoice",
    "customer owes in two currencies",
    "no open invoices but the customer owes in dollars",
+   "customer paid in dollars into the birr account",
+   "what rate does a usd payment use",
+   "the bank gave a different rate for the dollar payment",
+   "exchange gain when a customer pays in usd",
+   "work out the birr amount of a foreign payment",
    "why is a bank account greyed out in received into"
   ],
   "use-a-credit": [
@@ -4083,6 +4088,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "record that i paid a supplier",
    "supplier has bills in two currencies",
    "no open bills shown but the supplier's bill is in dollars",
+   "pay a usd bill from the birr account",
+   "which rate does paying a dollar bill use",
+   "exchange loss on paying a foreign bill",
+   "the bank took a different birr amount for the dollar bill",
    "why is my euro account greyed out in paid from"
   ],
   "use-a-credit": [

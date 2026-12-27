@@ -1464,6 +1464,8 @@ export interface Invoice {
   deposit_amount?: string;
   deposit_account_id?: string | null;
   currency: string;
+  /** The company's currency for 1 of the document's, as it was booked (1 in the company's own). */
+  fx_rate?: string;
   subtotal: string;
   tax_total: string;
   total: string;
@@ -1865,6 +1867,8 @@ export interface PaymentReceived {
   /** Through an account in the company's currency: what it moved there (107). The supplier's or customer's withholding certificate. */
   account_amount?: string | null;
   withholding_certificate?: string | null;
+  /** In another currency: what it came to in the company's, what the account moved there, and the exchange gain (above zero) or loss its entry booked. */
+  in_base?: { base_currency: string; base_amount: string; account_amount: string | null; exchange_difference: string } | null;
   /** 147: why a posted one cannot be edited in place as it is (null when it can), and what it is as read: sent back with an edit. */
   correct_blocked?: string | null;
   lock_version?: string;

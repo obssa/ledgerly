@@ -16,7 +16,7 @@ import { PageActions } from "@/components/document/PageActions";
 import { ReasonForm } from "@/components/document/ReasonForm";
 import { activityTab, railTabs } from "@/components/document/tabs";
 import { AllocateLeft, NothingOpen } from "../../payments/[id]/AllocateLeft";
-import { paymentFixes, paymentRows } from "../../payments/paymentPage";
+import { InBaseRows, paymentFixes, paymentRows } from "../../payments/paymentPage";
 import { RefundPanel } from "../../refunds/RefundPanel";
 import { allocatePaymentMade, reversePaymentMade } from "../actions";
 
@@ -97,7 +97,7 @@ export default async function PaymentMadePage({ params, searchParams }: PageProp
             <div><dt className="text-muted">Withholding receipt</dt><dd className="num">{payment.withholding_certificate ?? "—"}
               {payment.withholding !== "0.00" && <> <Link href={`${base}/withholding-certificate`} className="text-[13px] font-semibold text-brand hover:underline print:hidden">Print it</Link></>}</dd></div>
             <div><dt className="text-muted">Bank fee</dt><dd className="num">{formatAmount(payment.fee)}</dd></div>
-            {Number(payment.fx_rate) !== 1 && <div><dt className="text-muted">Rate</dt><dd className="num">{payment.fx_rate}</dd></div>}
+            <InBaseRows payment={payment} verb="paid" />
           </dl>
           {/* 141: what it is applied to (bills, amounts owed by journal), each un-applied on its own. */}
           {(payment.applications ?? []).length > 0 ? (
