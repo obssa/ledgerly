@@ -474,7 +474,12 @@
       "invoice is titled tax invoice or just invoice why",
       "salesperson field on an invoice",
       "ship to and tracking number boxes are not showing",
-      "what is message on statement"
+      "what is message on statement",
+      "how do i put a negative line on an invoice",
+      "take returned bottles off an invoice with a minus line",
+      "the totals do not count my minus line until i save",
+      "why is an invoice with a total below zero refused",
+      "take a deposit already paid off as an invoice line"
     ],
     "approve-and-post-an-invoice": [
       "post a draft invoice",
@@ -902,7 +907,8 @@
       "raise a credit note against an invoice",
       "new credit note",
       "credit only part of an invoice",
-      "approve and post a credit note"
+      "approve and post a credit note",
+      "why can a credit note line not be negative"
     ],
     "use-the-credit": [
       "credit note after approval settles the invoice",

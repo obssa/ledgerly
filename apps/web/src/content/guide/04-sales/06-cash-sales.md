@@ -33,7 +33,9 @@ money went into. If you are not ready to post it yet, save it as a draft and pos
 ![The cash sale form with the customer, the account the money went into and a line of roasted coffee](shot:sales-cash-sale-new)
 
 The other fields (currency, amounts inclusive or exclusive of tax, salesperson, warehouse, message, tags and
-attachments) work as on an invoice: see [the invoice form](guide:sales/invoices#the-invoice-form).
+attachments) work as on an invoice: see [the invoice form](guide:sales/invoices#the-invoice-form). A line can be below
+zero, for example bottles returned, and the total counts it as you type; the total of a cash sale is above zero, as it
+is money received. See [A line below zero](guide:sales/invoices#a-line-below-zero).
 
 > [!TIP]
 > Selling from stock at a counter? When your products have barcodes, the form shows **Scan or type a barcode**. Click
