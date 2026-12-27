@@ -9,7 +9,7 @@ use App\Domain\Ledger\BalanceAccess;
 use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
-use App\Domain\Reports\LedgerFilter;
+use App\Domain\Reports\ReportFilter;
 use App\Domain\Reports\ReceivablesReport;
 use App\Domain\Reports\ReportService;
 use App\Domain\Sales\Models\Contact;
@@ -79,26 +79,29 @@ final class LedgerController extends Controller
      * General ledger for a period (Module 6): every account's opening, lines with running balance and closing; or one
      * account (account transactions), by id or code, with its sub-accounts, or a list of accounts or a kind of account;
      * optionally one location, class or project, one customer or supplier, one tag, one kind of entry, and with what a
-     * statement leaves out left out, so an amount on a report opens exactly its lines (LedgerFilter). Ids are loaded
-     * through the company scope; every other choice is a key of a fixed list.
+     * statement leaves out left out, so an amount on a report opens exactly its lines; and the Filter bar's number,
+     * their reference, names, types, words, amount, currency, method and who entered it (ReportFilter). Ids are loaded
+     * through the company scope; every other choice is a key of a fixed list, and a filter it does not take is refused.
      */
     public function generalLedger(Request $request, ReportService $reports): JsonResponse
     {
         $this->authorizeCompany('reports.view');
+        ReportFilter::refuseOthers($request->query(), 'general-ledger');
         $q = $request->validate([
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
-            ...LedgerFilter::rules(),
+            ...ReportFilter::rulesFor('general-ledger'),
         ]);
         $company = $this->current->get();
-        $filter = LedgerFilter::from($q, (string) $company->getKey(), $reports);
+        $filter = ReportFilter::from($q, (string) $company->getKey(), $reports);
         // The one account asked for by name is listed even with nothing on it.
-        $named = ($q['account_id'] ?? null) ?: (isset($q['account_code']) ? $filter->accountIds[0] ?? null : null);
+        $one = isset($q['account_ids']) && ! str_contains((string) $q['account_ids'], ',') ? strtolower((string) $q['account_ids']) : null;
+        $named = ($q['account_id'] ?? null) ?: (isset($q['account_code']) ? $filter->accountIds[0] ?? null : $one);
 
         return response()->json(['from' => $q['from'], 'to' => $q['to'], 'currency' => $company->base_currency,
             // The names behind the ids, for the page to say what narrows the list.
             'filters' => [
-                'contact' => $filter->contactId !== null && $filter->contactId !== LedgerFilter::NONE
+                'contact' => $filter->contactId !== null && $filter->contactId !== ReportFilter::NONE
                     ? Contact::query()->whereKey($filter->contactId)->first(['id', 'name'])?->only(['id', 'name']) : null,
                 'tag' => $filter->tagId !== null
                     ? (array) DB::table('tags')->where(['company_id' => $company->getKey(), 'id' => $filter->tagId])->first(['id', 'name']) : null,
@@ -109,20 +112,24 @@ final class LedgerController extends Controller
 
     /**
      * The Journal report (Module 6): every entry of a period with its lines. All dates when no
-     * dates are given; one kind of entry (manual journals, invoices, payments ...) when asked.
+     * dates are given; narrowed by the Filter bar (ReportFilter) as the general ledger is: the entry's number, type
+     * (manual journals, invoices, payments ...), currency, method, tag or who entered it; the line's account, name,
+     * words, amount, location, class or project.
      */
     public function journal(Request $request, ReportService $reports): JsonResponse
     {
         $this->authorizeCompany('reports.view');
+        ReportFilter::refuseOthers($request->query(), 'journal');
         $q = $request->validate([
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'source' => ['nullable', Rule::in(JournalSources::filters())],
+            ...ReportFilter::rulesFor('journal'),
         ]);
         $company = $this->current->get();
+        $filter = ReportFilter::from($q, (string) $company->getKey(), $reports);
 
         return response()->json(['from' => $q['from'] ?? null, 'to' => $q['to'] ?? null, 'currency' => $company->base_currency,
-            ...$reports->journal($company->getKey(), $company->base_currency, $q['from'] ?? null, $q['to'] ?? null, $q['source'] ?? null, \App\Domain\Reports\DimensionFilter::from($request))]);
+            ...$reports->journal((string) $company->getKey(), $company->base_currency, $q['from'] ?? null, $q['to'] ?? null, $filter)]);
     }
 
     /** Balance sheet; `equation.balanced` reports whether Assets = Liabilities + Equity holds. */

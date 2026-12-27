@@ -1,5 +1,5 @@
-import { ledgerFilters } from "./drill";
 import "server-only";
+import { apiQuery, pickFilters, type FilterReport } from "./reportFilters";
 import { TX_REPORTS, column, pickColumns, pickSort, sortRows, statusLabel, totals, typeLabel, type TxColumn, type TxRow } from "./transactionColumns";
 import { ApiError, ledgerly } from "./api";
 import { entryLabel } from "./journal";
@@ -44,7 +44,12 @@ type Params = { mode?: string; cq?: Record<string, string>; periodCtx?: PeriodCo
   /** The general ledger as a drill-down narrowed it (lib/drill.ts LedgerFilters). */
   account_code?: string; account_codes?: string; tag_id?: string; leave_out?: string; moved_cash?: string;
   /** The ageing detail narrowed to one column (with contact_id, one customer or supplier). */
-  age?: string };
+  age?: string;
+  /** The Filter bar of the ledger reports and the transaction lists (lib/reportFilters.ts). */
+  number?: string; ref?: string; account_ids?: string; names?: string; words?: string; amount_min?: string; amount_max?: string;
+  currency?: string; payment_method?: string; created_by?: string };
+/** The filters of a report with the Filter bar, as its page sends them (lib/reportFilters.ts). */
+const filtersOf = (report: FilterReport, p: Params) => apiQuery(report, pickFilters(report, p as unknown as Record<string, string | undefined>));
 /** A report's rows; a heading or period line when the report names them itself (a statement's customer, a forecast's weeks). */
 export type Export = { title: string; rows: Cell[][]; heading?: string; period?: string;
   /** The currency of the figures when it is not the company's (a foreign bank account); null when the rows mix currencies. */
@@ -208,10 +213,9 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
         [...(codes ? [""] : []), "Total", ...(fx ? [null, null] : []), ...results.flatMap((r) => { const t = trialTotals(r); return [t.debit, t.credit]; })]] };
     }
     case "general-ledger": {
-      // The same lines as on screen: the location, class and project filters too.
+      // The same lines as on screen: the Filter bar and what an amount's drill-down narrowed the list by (lib/reportFilters.ts).
       // And the columns chosen on screen (Customize), after the account each line is on.
-      // And what an amount's drill-down narrowed the list by (lib/drill ledgerFilters): the file is the list as seen.
-      const gl = await ledgerly.generalLedger({ from: p.from, to: p.to, ...ledgerFilters(p as unknown as Record<string, string | undefined>) }, ctx);
+      const gl = await ledgerly.generalLedger({ from: p.from, to: p.to, ...filtersOf("general-ledger", p) }, ctx);
       const q = { cols: p.cols };
       const cols = withoutUnusedForeign(chooseColumns(q, GL_COLUMNS, GL_DEFAULTS), gl.accounts.flatMap((a) => a.lines).map((l) => ({ currency: l.currency ?? null })), q, GL_FOREIGN);
       const value = (v: string | null, c: GlColumn): Cell => (v === "" ? null : c === "type" && v ? typeLabel(v) : v);
@@ -230,7 +234,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     }
     case "journal": {
       // Every entry with its lines, in the columns chosen on screen, each entry followed by its totals.
-      const j = await ledgerly.journalReport({ from: p.from, to: p.to, ...(p.source ? { source: p.source } : {}), ...dimsOf(p) }, ctx);
+      const j = await ledgerly.journalReport({ from: p.from, to: p.to, ...filtersOf("journal", p) }, ctx);
       const q = { cols: p.cols };
       const cols = withoutUnusedForeign(chooseColumns(q, JOURNAL_COLUMNS, JOURNAL_DEFAULTS), j.lines.map((l) => ({ currency: l.currency ?? null })), q, JOURNAL_FOREIGN);
       const rows: Cell[][] = [cols.map((c) => JOURNAL_COLUMNS.find((d) => d.key === c)!.label)];
@@ -275,8 +279,7 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
     case "transaction-list": case "invoice-list": case "open-invoices": case "bill-list": case "unpaid-bills": case "payments-received": case "payments-made": {
       // The columns, order and sort chosen on screen (Customize), and a total of the amount columns.
       const def = TX_REPORTS[report];
-      const data = await ledgerly.transactionReport({ report: def.api, from: p.from, to: p.to, ...(p.status ? { status: p.status } : {}), ...dimsOf(p),
-        ...(report === "transaction-list" ? sourceOf(p) : {}) }, ctx);
+      const data = await ledgerly.transactionReport({ report: def.api, from: p.from, to: p.to, ...(p.status ? { status: p.status } : {}), ...filtersOf(report, p) }, ctx);
       const cols = pickColumns({ cols: p.cols }, def.columns);
       const order = pickSort({ sort: p.sort, dir: p.dir }, cols);
       const list = sortRows(data.rows, order.sort, order.dir);

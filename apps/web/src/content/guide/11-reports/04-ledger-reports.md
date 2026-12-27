@@ -29,7 +29,8 @@ filters, and ends in the amount you clicked. Click **‹ Back to …** at the to
 | A line of a ledger, journal, statement, list or bank register | The transaction itself. |
 
 In the general ledger, the filters that the report set are shown as chips above the list, for example
-**Without year-end closing entries** or **Name: Selam Trading**. Click the **×** on a chip to take that filter away.
+**Without year-end closing entries** or **Name on the line: Selam Trading**, beside any you chose under **Filter**.
+Click the **×** on a chip to take that filter away, or **Clear all** to see the whole ledger for the period.
 The **Change in the period** row under each account is the figure a profit and loss amount opens; the balance at the
 end is the figure a balance sheet or trial balance amount opens. The ledger shows it as a debit or a credit, so
 income, liabilities and equity appear as credits.
@@ -105,12 +106,12 @@ Every line posted to each account in a period, with the running balance.
 
 1. Go to **Reports › General ledger**.
 2. Choose the **Report period**.
-3. In **Account**, keep **Every account** or choose one account. Tick **With its sub-accounts** to add the accounts
-   under it, each with its own lines.
-4. If your company uses them, narrow it by **Location**, **Class** or **Project**.
-5. To see one kind of transaction only, choose it in **Transaction type**, for example **Payments received** or
-   **Manual journals**. The full list is in [Journal entries](guide:accounting/journal-entries#find-an-entry).
-6. Click **Run report**.
+3. To narrow it, click **Filter**. In **Account**, choose one account or several (hold <kbd>Ctrl</kbd>) and tick
+   **With their sub-accounts** to add the accounts under them, each with its own lines. You can also choose a
+   **Number**, a **Name**, a **Transaction type** (for example **Payments received** or **Manual journals**; the full
+   list is in [Journal entries](guide:accounting/journal-entries#find-an-entry)), an **Amount from** and **to**, and
+   the other filters in [Filter a report](guide:reports/running-reports#filter-a-report).
+4. Click **Run report**.
 
 ![The general ledger, each account with its opening balance, its lines and the running balance](shot:reports-general-ledger)
 
@@ -126,8 +127,11 @@ Open **Customize: columns** to add columns such as **Journal no.** (the entry's 
 the document's number, or JE- and a number), **Due date**, **Location**, **Class**, **Project**,
 **Created by**, **Posted by** or **Last modified by**, and to change their order.
 
-A long period with every account may show only its first lines; Evenbooks says so. Choose a shorter period or one
-account.
+A long period with every account may show only its first lines; Evenbooks says so. Choose a shorter period, or an
+account under **Filter**.
+
+With a filter, each account's opening balance, lines and balance count only the lines that match: the general ledger
+for **Name: Abebe Trading** shows, in each account, what was posted for Abebe Trading.
 
 > [!NOTE]
 > Lines posted to the wrong account? **Reclassify lines**, next to each account's name, moves them to another account
@@ -140,9 +144,10 @@ Every journal entry of a period with all its lines: the books as a list of debit
 
 1. Open **All reports** and click **Journal report** (under Ledger and trial balance).
 2. Choose the **Report period**.
-3. In **Transaction type**, keep **All types** or choose one, for example **Manual journals**, **Invoices**,
-   **Payments received**, **Depreciation** or **Year-end close**. The full list is in
-   [Journal entries](guide:accounting/journal-entries#find-an-entry).
+3. To narrow it, click **Filter**. In **Transaction type**, choose one or several, for example **Manual journals**,
+   **Invoices**, **Payments received**, **Depreciation** or **Year-end close** (the full list is in
+   [Journal entries](guide:accounting/journal-entries#find-an-entry)), or use the other filters: **Number**,
+   **Account**, **Name**, **Amount from** and **to**, and so on.
 4. Click **Run report**.
 
 Each entry shows its lines with **Date**, **Transaction type**, **No.**, **Name**, **Memo/Description**, **Account**,
@@ -150,13 +155,18 @@ Each entry shows its lines with **Date**, **Transaction type**, **No.**, **Name*
 **Reversals** lists the entries made by **Reverse** and **Void**. An edited entry is listed once, as it stands; to see
 the versions before, tick **Show earlier versions of edited entries** on **Accounting › Journal entries**.
 
+A filter picks lines, as on the general ledger: the journal for an account shows only the lines on it, so a filtered
+entry may not balance.
+
 ## Transaction list by date
 
 Every transaction of a period, in date order, one row each.
 
 1. Open **All reports** and click **Transaction list by date** (under Transactions).
 2. It opens on **This month**. Choose the **Report period**.
-3. To list one kind of transaction only, choose it in **Transaction type**.
+3. To narrow it, click **Filter** and choose, for example, a **Transaction type**, a **Name** or an **Amount from**.
+   A transaction is listed whole when any of its lines matches the account, name, location, class or project; its
+   **Amount** is what **Amount from** and **to** compare.
 4. Click **Run report**.
 
 The columns are **Date**, **Transaction type**, **No.**, **Name**, **Memo**, **Account**, **Amount** and **Posted by**.
@@ -194,8 +204,8 @@ accountants; others see "Shown to owners, admins and accountants."
 ## Export and save
 
 The trial balance, general ledger, journal report and transaction list each have **Download CSV**, **Download Excel**
-and **Print or save as PDF**. The trial balance, general ledger and transaction list can also be saved (a saved general
-ledger is for one account). The Changes report has no export; for a full export of the history, use the
+and **Print or save as PDF**. The trial balance, general ledger and transaction list can also be saved, with their
+filters (a saved general ledger is for an account or has a filter). The Changes report has no export; for a full export of the history, use the
 [audit log](guide:settings/audit-log).
 
 ## Related

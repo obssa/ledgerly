@@ -4,11 +4,11 @@ import { OPEN_FROM, OPEN_TO } from "./periodParams";
 import type { Dims } from "./dims";
 import { pickSource } from "./journalSources";
 
-/** What a statement leaves out of its movements, and the ledger then leaves out too (the API's LedgerFilter::LEAVE_OUT). */
+/** What a statement leaves out of its movements, and the ledger then leaves out too (the API's ReportFilter::LEAVE_OUT). */
 export const LEAVE_OUT = ["closing", "revaluation", "opening"] as const;
 export type LeaveOut = (typeof LEAVE_OUT)[number];
 
-/** A kind of account: a type, or a section of the profit and loss (the API's LedgerFilter::ACCOUNT_TYPES). */
+/** A kind of account: a type, or a section of the profit and loss (the API's ReportFilter::ACCOUNT_TYPES). */
 export const LEDGER_ACCOUNT_TYPES = ["asset", "liability", "equity", "income", "expense", "cost_of_sales", "other_expenses", "income_and_expenses"] as const;
 export type LedgerAccountType = (typeof LEDGER_ACCOUNT_TYPES)[number];
 
@@ -98,11 +98,11 @@ export function ledgerFilters(q: Query): LedgerFilters {
   return Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined)) as LedgerFilters;
 }
 
-const ACCOUNT_TYPE_WORDS: Record<LedgerAccountType, string> = {
+export const ACCOUNT_TYPE_WORDS: Record<LedgerAccountType, string> = {
   asset: "Asset accounts", liability: "Liability accounts", equity: "Equity accounts", income: "Income accounts", expense: "Expense accounts",
   cost_of_sales: "Cost of sales accounts", other_expenses: "Expense accounts other than cost of sales", income_and_expenses: "Income and expense accounts",
 };
-const LEAVE_OUT_WORDS: Record<LeaveOut, string> = {
+export const LEAVE_OUT_WORDS: Record<LeaveOut, string> = {
   closing: "Without year-end closing entries", revaluation: "Without revaluations of fixed assets", opening: "Without the opening position",
 };
 

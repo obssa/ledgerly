@@ -689,6 +689,7 @@ Route::prefix('v1')->group(function () {
             Route::get('reports/trial-balance', [LedgerController::class, 'trialBalance']);
             Route::get('reports/general-ledger', [LedgerController::class, 'generalLedger']);
             Route::get('reports/journal', [LedgerController::class, 'journal']);   // every entry with its lines
+            Route::get('reports/filter-choices', [\App\Http\Controllers\ReportFilterController::class, 'choices']);   // step 11: the Filter bar's names, tags, people
             Route::get('reports/exchange-gains/realized', [\App\Http\Controllers\ExchangeGainsController::class, 'realized']);
             Route::get('reports/exchange-gains/unrealized', [\App\Http\Controllers\ExchangeGainsController::class, 'unrealized']);
             Route::get('reports/balance-sheet', [LedgerController::class, 'balanceSheet']);

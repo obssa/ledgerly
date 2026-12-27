@@ -1967,6 +1967,16 @@ export interface JournalReport {
   lines: (LedgerLine & { account_id: string; account_code: string; account_name: string })[];
 }
 
+/** The choices of the reports' Filter bar (step 11). */
+export interface FilterChoices {
+  names: { id: string; name: string; customer: boolean; supplier: boolean; active: boolean }[];
+  names_truncated: boolean;
+  tags: { id: string; name: string; active: boolean }[];
+  people: { id: string; name: string }[];
+  currencies: string[];
+  methods: string[];
+}
+
 export interface GeneralLedger {
   from: string;
   to: string;
@@ -2939,7 +2949,8 @@ export const ledgerly = {
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/bounce`, { ...ctx, method: "POST", body }),
   reversePayment: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-received/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
-  transactionReport: (q: { report: string; from?: string; to?: string; contact_id?: string; status?: string; created_by?: string; source?: string } & Dims, ctx: RequestOptions) =>
+  /** A transaction report, narrowed by the Filter bar (lib/reportFilters.ts: every field the report takes). */
+  transactionReport: (q: { report: string; from?: string; to?: string; status?: string } & Record<string, string | undefined>, ctx: RequestOptions) =>
     api<TransactionReportData>("reports/transactions", { ...ctx, query: q }),
   arAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
     api<ArAgeing>("reports/ar-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
@@ -3312,7 +3323,9 @@ export const ledgerly = {
   payablesReceivablesCheck: (asOf: string | undefined, ctx: RequestOptions) =>
     api<PayablesReceivablesCheck>("reports/payables-receivables-check", { ...ctx, query: { as_of: asOf } }),
   generalLedger: (q: Record<string, string | undefined>, ctx: RequestOptions) => api<GeneralLedger>("reports/general-ledger", { ...ctx, query: q }),
-  journalReport: (q: { from?: string; to?: string; source?: string } & Dims, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
+  journalReport: (q: { from?: string; to?: string } & Record<string, string | undefined>, ctx: RequestOptions) => api<JournalReport>("reports/journal", { ...ctx, query: q }),
+  /** Step 11: the Filter bar's names, tags, people, currencies and methods. */
+  filterChoices: (ctx: RequestOptions) => api<FilterChoices>("reports/filter-choices", ctx),
   trialBalance: (asOf: string, ctx: RequestOptions, dims: Dims = {}, rows?: "all" | "active" | "non_zero") =>
     api<{ data: TrialBalanceRow[] }>("reports/trial-balance", { ...ctx, query: { as_of: asOf, ...dims, ...(rows ? { rows } : {}) } }),
   /** For a period: each account with its balance brought forward, its debits and credits in the period, and its balance at the end. */

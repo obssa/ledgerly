@@ -4,6 +4,7 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { getSavedReports, getDateFormatter } from "@/lib/data";
 import { isDate } from "@/lib/reports";
 import { SAVEABLE, SCHEDULES, savedReportUrl, savedReportInitial, OPTION_KEYS } from "@/lib/saved-reports";
+import { ALL_FILTER_FIELDS, isFilterReport, savedFilters } from "@/lib/reportFilters";
 import { ReportsNav } from "../ReportsNav";
 import { RemoveSavedReport, SavedReportForm } from "./SavedReportForms";
 
@@ -24,12 +25,16 @@ export default async function SavedReportsPage({ searchParams }: PageProps<"/rep
   const { date: fmtDate } = await getDateFormatter();
   const q = await searchParams;
   const one = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : undefined);
-  const options = Object.fromEntries(OPTION_KEYS.map((k) => [k, one(k)]).filter(([, v]) => v && OPTION.test(v))) as Record<string, string>;
+  const report = one("report");
+  // A report with the Filter bar keeps its filters as its page reads them (lib/reportFilters.ts); its other options as words.
+  const filtered = isFilterReport(report);
+  const options = { ...Object.fromEntries(OPTION_KEYS.filter((k) => !filtered || !ALL_FILTER_FIELDS.includes(k)).map((k) => [k, one(k)]).filter(([, v]) => v && OPTION.test(v))),
+    ...(filtered ? savedFilters(report, q) : {}) } as Record<string, string>;
   const asOf = one("as_of");
   // A report at a date keeps its rolling date: "As of today" is saved as today, "End of last month" as last month (its end).
   const range = one("range");
   const rolling = range && range in AS_OF_TO_RANGE ? AS_OF_TO_RANGE[range] : range;
-  const initial = { report: one("report"), range: rolling, from: isDate(one("from")) ? one("from") : undefined, to: isDate(one("to")) ? one("to") : isDate(asOf) ? asOf : undefined, options };
+  const initial = { report, range: rolling, from: isDate(one("from")) ? one("from") : undefined, to: isDate(one("to")) ? one("to") : isDate(asOf) ? asOf : undefined, options };
   const saved = await getSavedReports();
   const schedule = Object.fromEntries(SCHEDULES);
   // ?edit=<id>: one of your saved reports, changed in the form at the top (name, period, schedule).

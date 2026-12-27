@@ -124,7 +124,10 @@ reads **We owe**. The total equals Accounts payable in the trial balance.
 Every invoice not yet fully paid, grouped by customer.
 
 1. Open **All reports** and click **Open invoices** (under Transactions).
-2. It opens on **All dates**. Narrow the **Report period** if you want, and click **Run report**.
+2. It opens on **All dates**. Narrow the **Report period** if you want. To see one customer's, or only invoices over
+   an amount, click **Filter** and choose a **Name** or type an **Amount from** (see
+   [Filter a report](guide:reports/running-reports#filter-a-report)).
+3. Click **Run report**.
 
 Each row shows the date, type, number, customer, due date, days past due, amount and open balance, with a subtotal per
 customer. Click a number to open the invoice.

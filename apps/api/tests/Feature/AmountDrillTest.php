@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * An amount opens the lines behind it, and the list that opens ends in the amount that was clicked. Here, the reports
- * that do not open the general ledger (those are in LedgerDrillTest): the ageing (a period of a customer or supplier
+ * that do not open the general ledger (those are in ReportFilterTest): the ageing (a period of a customer or supplier
  * is their open items of that period), the VAT worksheet (a rate is its documents' amounts at that rate), the sales and
  * purchases analysis (a row is its documents), the stock valuation (a value is where the bin card ends) and the
  * payables and receivables check (a ledger figure is the account's balance for that name). The fixture company's
