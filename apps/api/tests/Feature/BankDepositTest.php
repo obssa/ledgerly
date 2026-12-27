@@ -560,4 +560,68 @@ final class BankDepositTest extends TestCase
         $this->assertSame(['1150.00', 'inclusive'], [(string) $deposit->total, $deposit->amounts_are]);
         $this->assertSame(['1000.00', '150.00'], array_values(array_map('strval', (array) $this->owner()->table('bank_deposit_lines')->where('deposit_id', $deposit->id)->first(['amount', 'tax_amount']))));
     }
+
+    /**
+     * Step 8: the customer chosen on a deposit's line has an invoice open, and the form records a payment received
+     * against it into undeposited funds, as Receive payment does. It then waits on the deposit, and is deposited.
+     */
+    public function test_a_payment_received_from_a_deposit_line_waits_in_undeposited_funds_and_is_deposited(): void
+    {
+        // What the form reads once the name is chosen: the fixture's invoice, 1,050.00 with 50.00 paid, owes 1,000.00.
+        $owed = collect($this->getJson("/api/v1/customers/{$this->c['contact']}/open-items", $this->h)->assertOk()->json('owed'));
+        $this->assertSame(['invoice', '1000.00'], [$owed->firstWhere('id', $this->c['invoice'])['kind'], $owed->firstWhere('id', $this->c['invoice'])['open']]);
+        $payments = fn () => $this->owner()->table('payments')->where('company_id', $this->c['company'])->count();
+        $before = $payments();
+
+        // ETB 1,200.00 on a line: 1,000.00 to the invoice and 200.00 over, which is asked about first and writes nothing.
+        $body = ['contact_id' => $this->c['contact'], 'account_id' => $this->undeposited, 'payment_date' => '2026-11-10', 'method' => 'cheque',
+            'reference' => 'CHQ-77', 'currency' => 'ETB', 'amount' => '1200', 'allocations' => [['invoice_id' => $this->c['invoice'], 'amount' => '1000']]];
+        $this->postJson('/api/v1/payments-received', $body, $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
+            ->assertJsonPath('warnings.0.kind', 'unallocated')->assertJsonPath('warnings.0.amount', '200.00');
+        $this->assertSame($before, $payments(), 'asked, nothing is written');
+
+        // Kept as a credit, as the dialog's tick sends it: the invoice is paid and the payment waits to be deposited.
+        $paid = $this->postJson('/api/v1/payments-received', [...$body, 'acknowledge' => ['unallocated']], $this->h)->assertCreated()->json('id');
+        $this->assertSame('0.00', (string) $this->owner()->table('documents')->where('id', $this->c['invoice'])->value('amount_due'));
+        $waiting = collect($this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->json('waiting'))->firstWhere('id', $paid);
+        $this->assertSame(['1200.00', '1200.00', $this->c['contact'], 'Abyssinia Coffee customer', 'cheque', 'CHQ-77'],
+            [$waiting['amount'], $waiting['booked'], $waiting['contact_id'], $waiting['received_from'], $waiting['method'], $waiting['reference']]);
+
+        // Deposited with the deposit's other money: 1,200.00 and 50.00 reach the bank, and nothing waits any more.
+        $bankBefore = $this->balance($this->c['bank']);
+        $this->deposit(['payments' => [$paid], 'lines' => [['account_id' => $this->c['equity'], 'amount' => '50', 'description' => 'Owner put in']]])
+            ->assertCreated()->assertJsonPath('total', '1250.00')->assertJsonPath('lines.0.kind', 'payment')->assertJsonPath('lines.0.reference', 'CHQ-77');
+        $this->assertSame($this->plus($bankBefore, '1250'), $this->balance($this->c['bank']));
+        $this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->assertJsonCount(0, 'waiting');
+    }
+
+    /**
+     * Step 8: the supplier chosen on a deposit's line holds an advance of ours, and the form records their refund of it
+     * into undeposited funds (an account of the cash kind, which a refund may take). It waits like a payment received, and
+     * is deposited the same way (171 takes any posted money in through undeposited funds).
+     */
+    public function test_a_suppliers_refund_from_a_deposit_line_waits_in_undeposited_funds_and_is_deposited(): void
+    {
+        // The fixture's advance of 100.00 had 10.00 back on 8 Nov: the supplier holds 90.00.
+        $credits = collect($this->getJson("/api/v1/suppliers/{$this->c['supplier']}/open-items", $this->h)->assertOk()->json('credits'));
+        $this->assertSame(['payment_made', '90.00'], [$credits->firstWhere('id', $this->c['payment_made'])['kind'], $credits->firstWhere('id', $this->c['payment_made'])['open']]);
+        $undepositedBefore = $this->balance($this->undeposited);
+
+        $refund = $this->postJson('/api/v1/refunds/supplier', ['contact_id' => $this->c['supplier'], 'account_id' => $this->undeposited, 'payment_date' => '2026-11-10',
+            'method' => 'cash', 'reference' => 'RF-60', 'currency' => 'ETB', 'amount' => '60', 'payment_id' => $this->c['payment_made']], $this->h)
+            ->assertCreated()->json('id');
+        $this->getJson("/api/v1/refunds/{$refund}", $this->h)->assertOk()->assertJsonPath('direction', 'in')->assertJsonPath('refunds_payment_id', $this->c['payment_made']);
+        $this->getJson("/api/v1/payments-made/{$this->c['payment_made']}", $this->h)->assertJsonPath('unallocated', '30.00');
+        $this->assertSame($this->plus($undepositedBefore, '60'), $this->balance($this->undeposited));
+
+        $waiting = collect($this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->json('waiting'))->firstWhere('id', $refund);
+        $this->assertSame(['60.00', '60.00', $this->c['supplier'], 'Abyssinia Coffee supplier', 'cash', 'RF-60'],
+            [$waiting['amount'], $waiting['booked'], $waiting['contact_id'], $waiting['received_from'], $waiting['method'], $waiting['reference']]);
+
+        $bankBefore = $this->balance($this->c['bank']);
+        $this->deposit(['payments' => [$refund]])->assertCreated()->assertJsonPath('total', '60.00')->assertJsonPath('lines.0.kind', 'payment');
+        $this->assertSame($this->plus($bankBefore, '60'), $this->balance($this->c['bank']));
+        $this->assertSame($undepositedBefore, $this->balance($this->undeposited));
+        $this->getJson('/api/v1/bank-deposits/options', $this->h)->assertOk()->assertJsonCount(0, 'waiting');
+    }
 }

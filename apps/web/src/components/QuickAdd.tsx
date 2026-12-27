@@ -25,10 +25,12 @@ export const ADD_NEW = "__add_new__";
  * The "+ Add new": a small dialog over the form that adds what is missing and hands it back, chosen.
  * It is rendered at the end of the page, not inside the document's form (a form cannot hold another form), and its
  * submit stops here so the document is not saved with it.
+ * Also a small payment recorded from a deposit line (step 8): `focus` names the field a person starts in, and `blocked`
+ * keeps the save button off while the form says why.
  */
-function QuickDialog({ title, intro, submit, pending, state, onSave, onClose, more, children }: {
+export function QuickDialog({ title, intro, submit, pending, state, onSave, onClose, more, focus = "input[name=name]", blocked = false, children }: {
   title: string; intro: string; submit: string; pending: boolean; state: Added<unknown> | undefined;
-  onSave: (form: FormData) => void; onClose: () => void; more?: ReactNode; children: ReactNode;
+  onSave: (form: FormData) => void; onClose: () => void; more?: ReactNode; focus?: string; blocked?: boolean; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -37,8 +39,8 @@ function QuickDialog({ title, intro, submit, pending, state, onSave, onClose, mo
     if (!d || d.open) return;
     d.showModal();
     // showModal focuses the first control, the close button; the name is where a person starts.
-    d.querySelector<HTMLInputElement>("input[name=name]")?.focus();
-  }, []);
+    d.querySelector<HTMLInputElement>(focus)?.focus();
+  }, [focus]);
   return createPortal(
     // React passes a dialog's close up through portals too: a New account dialog over New product or service closing
     // must not close the one under it, so each dialog answers only its own.
@@ -64,7 +66,7 @@ function QuickDialog({ title, intro, submit, pending, state, onSave, onClose, mo
           {more}
           <span className="ml-auto" />
           <button type="button" className="btn" onClick={() => dialog.current?.close()}>Cancel</button>
-          <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : submit}</button>
+          <button type="submit" className="btn btn-primary" disabled={pending || blocked}>{pending ? "Saving…" : submit}</button>
         </div>
       </form>
     </dialog>,

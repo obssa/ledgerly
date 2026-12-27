@@ -22,6 +22,7 @@ import { getSession } from "./session";
 import { AT_ONCE, healthOfError, limited, type CompanyHealth } from "./practice";
 import { api } from "./api";
 import type { PartyOpenItems } from "./applications";
+import { nameOpenFromDocuments, nameOpenFromItems, type NameOpen } from "./depositNames";
 import { openAmounts, otherCurrencies, type OtherCurrency } from "./payments";
 import type { IssueGroup, IssueReport, IssueReportList, IssueStatusSummary } from "./issues";
 import { DEFAULT_DATE_PREFS, formatDate, formatDateTime, pickDateFormat, todayIn, type DatePrefs } from "@/lib/dates";
@@ -1643,6 +1644,30 @@ async function partyOpenItems(side: "customer" | "supplier", id: string, ctx: Pa
     if (error instanceof ApiError && [403, 404].includes(error.status)) return null;
     throw error;
   }
+}
+
+/**
+ * Step 8: what is open for a name chosen on a deposit's other-money line, read once it is chosen (a server action of the
+ * deposit form). The customer's or supplier's open items (141): their open invoices, or the bills owed to them and the
+ * supplier credits and advances of ours they hold. A role that may not use those (payments.receive on a customer,
+ * payments.pay on a supplier) is given the open invoices or bills alone, from their lists (invoices.view, bills.view);
+ * null when it may see neither, and in the demo. Read only.
+ */
+export async function getOpenForName(side: "customer" | "supplier", contactId: string): Promise<NameOpen | null> {
+  await connection();
+  if (isDemoMode()) return null;
+  return withApi(async (ctx) => {
+    const items = await partyOpenItems(side, contactId, ctx);
+    if (items) return nameOpenFromItems(side, items);
+    try {
+      return side === "customer"
+        ? nameOpenFromDocuments(side, await everyPage((cursor) => ledgerly.openInvoices(contactId, ctx, cursor)))
+        : nameOpenFromDocuments(side, await everyPage((cursor) => ledgerly.openBills(contactId, ctx, cursor)));
+    } catch (error) {
+      if (error instanceof ApiError && [403, 404].includes(error.status)) return null;
+      throw error;
+    }
+  }, { frame: true });
 }
 
 export interface ReceiveOptions {

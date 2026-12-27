@@ -15,7 +15,7 @@ import { ADD_NEW, AddAccount, AddBankAccount, withAccount } from "@/components/Q
 import { CurrencyRateFields } from "@/components/CurrencyRateFields";
 import { Card } from "@/components/ui";
 import type { BankAccountOption } from "@/app/(app)/quick-add-actions";
-import type { BankDepositDetail, BankDepositOptions, TransactionDraftDetail } from "@/lib/api";
+import type { BankDepositDetail, BankDepositOptions, TransactionDraftDetail, WaitingPayment } from "@/lib/api";
 import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import {
@@ -31,7 +31,9 @@ import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
 import { groupAmount } from "@/lib/amountFormat";
 import { field, rows } from "@/lib/transactionDrafts";
+import { afterQuickPayment, dismissNote, nameNote, noteDismissed, recordedNotice, waitingFrom, waitingWith, type RecordedPayment } from "@/lib/depositNames";
 import { saveDeposit } from "./actions";
+import { NameNoteView, QuickReceive, QuickRefund, useOpenForNames } from "./DepositNames";
 
 const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
 /** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
@@ -46,6 +48,9 @@ const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "oper
  * one in the company's currency it also takes payments in any other, for what the bank gave for them.
  * Other money may carry a VAT or turnover tax code (171), its amounts typed before tax or including it ("Amounts are"):
  * the tax is shown under the line and by rate in the totals, and the API posts it on its own line, as a journal's.
+ * A customer or supplier chosen on an other-money line is looked up (step 8): what they have open shows under the line,
+ * with Receive against them (a customer's invoices) or Record a refund against it (a supplier's credit or advance), a
+ * real payment into undeposited funds that then takes the line's place, ticked; or Keep as other money.
  */
 export function DepositForm({ options, deposit, saved, draft, acknowledged = [] }: {
   options: BankDepositOptions; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
@@ -92,6 +97,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   const [tried, setTried] = useState(false);
   // Lines (by key, or "cash_back") whose account was taken off because it became the account deposited into: why, said there.
   const [cleared, setCleared] = useState<Record<string, string>>({});
+  // Step 8: what is open for the names chosen on the lines; the notes put away (by line, for its name); the payment or
+  // refund being recorded from a line; those recorded since the form opened, waiting now; and what was last recorded.
+  const { openBy, lookUp, forget } = useOpenForNames(lines);
+  const [dismissed, setDismissed] = useState<Record<string, string>>({});
+  const [quick, setQuick] = useState<{ kind: "receive" | "refund"; key: string } | null>(null);
+  const [added, setAdded] = useState<WaitingPayment[]>([]);
+  const [recordedSays, setRecordedSays] = useState<string | null>(null);
+  const allWaiting = waitingWith(options.waiting, added);
   // Kept in this browser until posted; a reopened draft shows what was saved instead.
   const drafts = [
     useStateDraft("deposit-payments", selected, setSelected, !draft),
@@ -103,8 +116,8 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   // The deposit's currency is its account's (170).
   const currency = bank?.currency ?? base;
   const foreign = currency !== base;
-  const { cross, elsewhere } = depositablePayments(options.waiting, currency, base);
-  const waiting = options.waiting.filter((p) => !elsewhere.includes(p));
+  const { cross, elsewhere } = depositablePayments(allWaiting, currency, base);
+  const waiting = allWaiting.filter((p) => !elsewhere.includes(p));
   const elsewhereNote = waitingElsewhereNote(elsewhere, base);
   const shown = waiting.filter((p) => !method || p.method === method);
   const methods = [...new Set(waiting.map((p) => p.method))];
@@ -208,6 +221,35 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   const dims = { location: options.dimensions.filter((d) => d.kind === "location"), class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project") };
   const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
+  // Step 8: the name on a line, and what the deposit says about what is open for them in its currency.
+  const nameOn = (l: DepositLineInput) => (l.contact_id ? options.names.find((n) => n.id === l.contact_id) : undefined);
+  const noteFor = (l: DepositLineInput) => {
+    const named = nameOn(l);
+    const open = named && named.kind !== "other" ? openBy[named.id] : undefined;
+    return named && open && !noteDismissed(dismissed, l.key, named.id) ? nameNote(open, named.name, currency) : null;
+  };
+  const chooseName = (key: string, id: string) => {
+    setLine(key, { contact_id: id });
+    const kind = options.names.find((n) => n.id === id)?.kind;
+    if (kind === "customer" || kind === "supplier") lookUp(id, kind);
+  };
+  const quickLine = quick ? lines.find((l) => l.key === quick.key) : undefined;
+  const quickName = quickLine ? nameOn(quickLine) : undefined;
+  const quickNote = quickLine ? noteFor(quickLine) : null;
+  // The payment or refund just recorded waits in undeposited funds: it is ticked here in the line's place (or the line
+  // keeps what is over), and what the name has open is asked for again.
+  const recorded = (kind: "payment" | "refund", key: string, who: { id: string; name: string; kind: "customer" | "supplier" }) => (p: RecordedPayment) => {
+    const payment = waitingFrom(p, base);
+    const next = afterQuickPayment({ lines, selected, waiting: added }, key, payment);
+    setAdded(next.waiting);
+    setSelected(next.selected);
+    setLines(next.lines);
+    if (method && method !== payment.method) setMethod("");
+    setQuick(null);
+    setRecordedSays(recordedNotice(kind, who.name, payment, next.rest));
+    forget(who.id);
+    if (next.lines.some((l) => l.contact_id === who.id)) lookUp(who.id, who.kind);
+  };
 
   return (
     <ActionForm action={action} state={state} pending={pending} resetOnSuccess={false} draft={!draft} drafts={draft ? [] : drafts} className="flex flex-col gap-4"
@@ -296,6 +338,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
           )}
         </div>
         {fields.payments && <p role="alert" className="mx-3 mt-2 text-[13px] text-bad">{fields.payments[0]}</p>}
+        {recordedSays && <p role="status" className="mx-3 mt-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{recordedSays}</p>}
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr>
@@ -382,13 +425,15 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 const taxBad = lineError(l.key, "tax_rate_id");
                 const lineTaxed = depositLineTax(l, rates, inclusive).tax;
                 const note = moneyLineNote(accountById.get(l.account_id), bank, l.description);
+                const says = noteFor(l);
+                const named = nameOn(l);
                 return (
                   <Fragment key={l.key}>
-                  <tr className={dimCols.length > 0 ? "line-has-more" : undefined}>
+                  <tr className={dimCols.length > 0 || says ? "line-has-more" : undefined}>
                     <td className="num text-muted max-sm:hidden">{i + 1}</td>
                     <td data-label="Received from">
                       <select className={`field min-w-[140px] ${nameBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} received from`} value={l.contact_id}
-                        onChange={(e) => setLine(l.key, { contact_id: e.target.value })}>
+                        aria-describedby={says ? `name-note-${l.key}` : undefined} onChange={(e) => chooseName(l.key, e.target.value)}>
                         <option value="">—</option>
                         {(["customer", "supplier", "other"] as const).map((k) => {
                           const names = options.names.filter((n) => n.kind === k);
@@ -449,12 +494,12 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                         onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [newDepositLine()]))}>×</button>
                     </td>
                   </tr>
-                  {/* Tracking on a row of its own under the line. */}
-                  {dimCols.length > 0 && (
+                  {/* Tracking on a row of its own under the line, and what is open for its name (step 8). */}
+                  {(dimCols.length > 0 || says) && (
                     <tr className="line-more">
                       <td className="max-sm:hidden" />
                       <td colSpan={showTax ? 8 : 7} className="line-wide">
-                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                        {dimCols.length > 0 && <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${says ? "mb-2" : ""}`}>
                           {dimCols.map((k) => {
                             const col = `${k}_id` as "location_id" | "class_id" | "project_id";
                             return (
@@ -468,7 +513,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                               </label>
                             );
                           })}
-                        </div>
+                        </div>}
+                        {says && named && (
+                          <div id={`name-note-${l.key}`}>
+                            <NameNoteView note={says} contactId={named.id} currency={currency}
+                              onReceive={() => setQuick({ kind: "receive", key: l.key })} onRefund={() => setQuick({ kind: "refund", key: l.key })}
+                              onKeep={() => setDismissed((d) => dismissNote(d, l.key, named.id))} />
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )}
@@ -572,6 +624,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
             chooseBank(b.id, b);
             setAddingBank(false);
           }} />
+      )}
+      {quick?.kind === "receive" && quickLine && quickName && quickName.kind === "customer" && quickNote && (
+        <QuickReceive customer={quickName} owed={quickNote.owed} currency={currency} base={base} date={date} rate={rate} line={quickLine}
+          onClose={() => setQuick(null)} onRecorded={recorded("payment", quickLine.key, { id: quickName.id, name: quickName.name, kind: "customer" })} />
+      )}
+      {quick?.kind === "refund" && quickLine && quickName && quickName.kind === "supplier" && quickNote && quickNote.credits.length > 0 && (
+        <QuickRefund supplier={quickName} credits={quickNote.credits} currency={currency} base={base} date={date} rate={rate} line={quickLine}
+          onClose={() => setQuick(null)} onRecorded={recorded("refund", quickLine.key, { id: quickName.id, name: quickName.name, kind: "supplier" })} />
       )}
       {addingFor && (
         <AddAccount choices={LINE_ACCOUNT_CHOICES} onClose={() => setAddingFor(null)}
