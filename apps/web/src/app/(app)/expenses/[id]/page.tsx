@@ -3,12 +3,14 @@ import { LineTracking } from "@/components/LineTracking";
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Card, Pill } from "@/components/ui";
-import { getAttachments, getDocumentBooks, getExpense, getLineDimensions, getRecordHistory, getTransactionTags } from "@/lib/data";
+import { getAttachments, getDocumentBooks, getExpense, getLineDimensions, getRecordHistory, getTaxRateNames, getTransactionTags } from "@/lib/data";
+import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { TransactionJournal } from "@/components/TransactionJournal";
 import { ConfirmLink } from "@/components/ConfirmEdit";
 import { StampLine } from "@/components/RecordStamp";
 import { menu, menus } from "@/lib/documentActions";
-import { formatAmount, formatMoney } from "@/lib/format";
+import { formatAmount } from "@/lib/format";
+import { parse } from "@/lib/decimal";
 import { ActionDialog, OpenAction } from "@/components/document/ActionDialog";
 import { BarSpace, DocumentHeader } from "@/components/document/DocumentHeader";
 import { DocumentColumns, DocumentRail, DocumentSummary } from "@/components/document/DocumentRail";
@@ -28,8 +30,8 @@ export const metadata = { title: "Expense" };
  */
 export default async function ExpensePage({ params, searchParams }: PageProps<"/expenses/[id]">) {
   const [{ id }, { attachment, corrected }] = await Promise.all([params, searchParams]);
-  const [expense, history, files, tags, dims] = await Promise.all([
-    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(),
+  const [expense, history, files, tags, dims, rateNames] = await Promise.all([
+    getExpense(id), getRecordHistory("expense", id), getAttachments("expense", id), getTransactionTags("expense", id), getLineDimensions(), getTaxRateNames(),
   ]);
   if (!expense) notFound();
   const books = await getDocumentBooks(expense);
@@ -115,12 +117,11 @@ export default async function ExpensePage({ params, searchParams }: PageProps<"/
               </tbody>
             </table>
           </div>
-          <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(expense.subtotal)}</dd></div>
-            <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(expense.tax_total)}</dd></div>
-            <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total paid</dt><dd className="num">{formatMoney(expense.total, expense.currency)}</dd></div>
-            {books.baseTotal && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total paid in {books.baseCurrency}</dt><dd className="num">{formatMoney(books.baseTotal, books.baseCurrency)}</dd></div>}
-          </dl>
+          {/* The same rows as the form (components/DocumentTotals), tax by code. */}
+          <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(expense, rateNames, {
+            totalLabel: "Total paid",
+            inBase: books.baseTotal ? { currency: books.baseCurrency, total: parse(books.baseTotal) } : undefined,
+          })} />
           {expense.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{expense.notes}</p>}
         </Card>
         {books.journal && <TransactionJournal found={books.journal} />}

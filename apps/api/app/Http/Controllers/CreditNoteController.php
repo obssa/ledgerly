@@ -89,7 +89,8 @@ final class CreditNoteController extends Controller
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')],   // the company's own (row-level security)
             'restock' => ['sometimes', 'boolean'],   // the goods came back into stock (058)
-        ], ['notes.required' => 'Say why: the reason is printed on the credit note.']);
+        ], ['notes.required' => 'Say why: the reason is printed on the credit note.',
+            'lines.*.quantity.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE, 'lines.*.unit_price.gt' => \App\Domain\Sales\LineSigns::CREDIT_LINE]);
 
         // The customer is the invoice's: exempt from VAT, a line sent without a tax choice takes the exempt rate (CustomerExemption).
         $data = \App\Domain\Tax\CustomerExemption::withDefaults(app(CurrentCompany::class)->get(), [...$data, 'tax_mode' => $invoice->tax_mode], (string) $invoice->contact_id);

@@ -19,10 +19,10 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { FormValue } from "@/components/entry/FormValue";
 import { suggestedNumber } from "@/lib/numbering";
 import type { Dimension, QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getQuote, getQuotes, getRecordHistory, getReportPeriod, getWarehouses } from "@/lib/data";
+import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getQuote, getQuotes, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
+import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { parse, toString } from "@/lib/decimal";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
 import { QuoteConvert, QuoteDeliver, QuoteDeposit, QuoteEmail, QuoteStepForm } from "./QuoteActions";
 
@@ -133,7 +133,8 @@ export async function EditQuote({ kind, id }: { kind: QuoteKind; id: string }) {
 }
 
 export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: string; saved?: boolean }) {
-  const [doc, history, files, company, dims] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id), getCompanySettings(), getLineDimensions()]);
+  const [doc, history, files, company, dims, rateNames] = await Promise.all([getQuote(kind, id), getRecordHistory(kind, id), getAttachments(kind, id), getCompanySettings(),
+    getLineDimensions(), getTaxRateNames()]);
   if (!doc) notFound();
   const w = WORDS[kind];
   const s = statusOf(kind, doc.status);
@@ -222,7 +223,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
               </>} />
           } />
       }>
-        <QuoteBody doc={doc} dims={dims} terms={company.invoice_template?.[quote ? "terms_quote" : "terms_sales_order"]} />
+        <QuoteBody doc={doc} dims={dims} rateNames={rateNames} terms={company.invoice_template?.[quote ? "terms_quote" : "terms_sales_order"]} />
       </DocumentColumns>
 
       {doc.can.email && <ActionDialog name="email" title={`Email the ${quote ? "quote" : "sales order"}`}><QuoteEmail doc={doc} /></ActionDialog>}
@@ -341,9 +342,8 @@ function Linked({ doc }: { doc: QuoteDetail }) {
  * The quote or order as it prints: Bill to and Ship to, its dates and the customer's PO number, the lines, the totals
  * with the discount before tax, the notes and the terms for its kind (the company's template).
  */
-function QuoteBody({ doc, dims, terms }: { doc: QuoteDetail; dims: Dimension[]; terms?: string | null }) {
+function QuoteBody({ doc, dims, terms, rateNames }: { doc: QuoteDetail; dims: Dimension[]; terms?: string | null; rateNames?: { id: string; name: string }[] | null }) {
   const w = WORDS[doc.type];
-  const discounted = Number(doc.discount_total ?? 0) > 0;
   const shipTo = doc.shipping_address || doc.ship_via || doc.tracking_number;
   // 067: a sales order shows, line by line, what its invoices delivered and what is left (its back-order).
   const delivery = doc.type === "sales_order" && doc.status !== "draft" ? doc.delivery : null;
@@ -402,22 +402,11 @@ function QuoteBody({ doc, dims, terms }: { doc: QuoteDetail; dims: Dimension[]; 
           </tbody>
         </table>
       </div>
-      <dl className="ml-auto mt-4 max-w-[320px] text-sm">
-        {discounted ? (
-          <>
-            <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(toString(parse(doc.subtotal) + parse(doc.discount_total ?? "0")))}</dd></div>
-            <div className="flex justify-between py-1"><dt>Discount{doc.discount_type === "percent" && doc.discount_value ? ` (${Number(doc.discount_value)}%)` : ""}</dt><dd className="num">−{formatAmount(doc.discount_total ?? "0")}</dd></div>
-            <div className="flex justify-between py-1"><dt>Taxable subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>
-          </>
-        ) : <div className="flex justify-between py-1"><dt>Subtotal</dt><dd className="num">{formatAmount(doc.subtotal)}</dd></div>}
-        <div className="flex justify-between py-1"><dt>Tax</dt><dd className="num">{formatAmount(doc.tax_total)}</dd></div>
-        <div className="mt-1 flex justify-between border-t-2 border-ink pt-2 text-lg font-extrabold"><dt>Total</dt><dd className="num">{formatMoney(doc.total, doc.currency)}</dd></div>
-        {/* 161: what the customer paid ahead, and what is still to be paid. */}
-        {Number(doc.deposits?.received ?? 0) > 0 && <>
-          <div className="flex justify-between py-1"><dt>Deposit received</dt><dd className="num">−{formatAmount(doc.deposits?.received ?? "0")}</dd></div>
-          <div className="flex justify-between border-t border-line pt-1 font-semibold"><dt>Still to pay</dt><dd className="num">{formatMoney(doc.deposits?.still_to_pay ?? "0", doc.currency)}</dd></div>
-        </>}
-      </dl>
+      {/* The same rows as the form (components/DocumentTotals): the discount (113), tax by code, then 161's deposits. */}
+      <DocumentTotals className="ml-auto mt-4 max-w-[320px] text-sm" figures={savedTotals(doc, rateNames)} rows={Number(doc.deposits?.received ?? 0) > 0 && <>
+        <div className="flex justify-between py-1"><dt>Deposit received</dt><dd className="num">−{formatAmount(doc.deposits?.received ?? "0")}</dd></div>
+        <div className="flex justify-between border-t border-line pt-1 font-semibold"><dt>Still to pay</dt><dd className="num">{formatMoney(doc.deposits?.still_to_pay ?? "0", doc.currency)}</dd></div>
+      </>} />
       {doc.notes && <p className="mt-4 whitespace-pre-line text-sm text-muted">{doc.notes}</p>}
       {terms && <div className="mt-4 text-[13px]"><strong>Terms and conditions</strong><p className="whitespace-pre-line text-muted">{terms}</p></div>}
       {delivery && left && doc.status === "converted" && (

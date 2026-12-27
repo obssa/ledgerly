@@ -2857,7 +2857,12 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "invoice is titled tax invoice or just invoice why",
    "salesperson field on an invoice",
    "ship to and tracking number boxes are not showing",
-   "what is message on statement"
+   "what is message on statement",
+   "how do i put a negative line on an invoice",
+   "take returned bottles off an invoice with a minus line",
+   "the totals do not count my minus line until i save",
+   "why is an invoice with a total below zero refused",
+   "take a deposit already paid off as an invoice line"
   ],
   "approve-and-post-an-invoice": [
    "post a draft invoice",
@@ -3285,7 +3290,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "raise a credit note against an invoice",
    "new credit note",
    "credit only part of an invoice",
-   "approve and post a credit note"
+   "approve and post a credit note",
+   "why can a credit note line not be negative"
   ],
   "use-the-credit": [
    "credit note after approval settles the invoice",
@@ -3855,7 +3861,9 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is the tax box greyed on a bill line",
    "bill line for a loan repayment",
    "owner drawings paid by a supplier bill",
-   "why can't i choose the bank account on a bill"
+   "why can't i choose the bank account on a bill",
+   "enter a negative line on a supplier bill",
+   "deduct the deposit the supplier already had on the bill"
   ],
   "approve-a-bill": [
    "post a bill",
@@ -4238,7 +4246,8 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why is the paid from balance red",
    "can an expense have a payment date in the future",
    "which category do i choose for an expense line",
-   "buy a fixed asset and pay for it at once"
+   "buy a fixed asset and pay for it at once",
+   "a discount line below zero on an expense receipt"
   ],
   "save-a-draft-and-post-it-later": [
    "receipt not back yet",

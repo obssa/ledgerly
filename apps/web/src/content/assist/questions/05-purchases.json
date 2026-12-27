@@ -389,7 +389,9 @@
       "why is the tax box greyed on a bill line",
       "bill line for a loan repayment",
       "owner drawings paid by a supplier bill",
-      "why can't i choose the bank account on a bill"
+      "why can't i choose the bank account on a bill",
+      "enter a negative line on a supplier bill",
+      "deduct the deposit the supplier already had on the bill"
     ],
     "approve-a-bill": [
       "post a bill",
@@ -772,7 +774,8 @@
       "why is the paid from balance red",
       "can an expense have a payment date in the future",
       "which category do i choose for an expense line",
-      "buy a fixed asset and pay for it at once"
+      "buy a fixed asset and pay for it at once",
+      "a discount line below zero on an expense receipt"
     ],
     "save-a-draft-and-post-it-later": [
       "receipt not back yet",

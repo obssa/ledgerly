@@ -29,7 +29,9 @@ import { mayUse, takesTax } from "@/lib/purchaseAccounts";
 import type { ContactOption, ItemOption } from "@/lib/options";
 import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
-import { convertPrice, discountedAmounts, lineAmounts, parse, taxByRate, timesFactor, toBase, toString, type Amounts } from "@/lib/decimal";
+import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase, toString, type Amounts } from "@/lib/decimal";
+import { isSignedDecimal, lineSignProblem, negativeLineNote, totalProblem, type SignedKind } from "@/lib/lineSigns";
+import { DocumentTotals, taxShares } from "@/components/DocumentTotals";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { checkBillNumber, createBill } from "../../bills/actions";
 import { createExpense } from "../../expenses/actions";
@@ -429,16 +431,21 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   };
   /** The tax code a line goes with: none on a settlement line, whatever was chosen before its account changed. */
   const taxOf = (l: Line) => (taxFree(l) ? "" : l.taxRateId);
-  const valid = lines.filter((l) => isDecimal(l.quantity) && isDecimal(l.unitPrice));
+  // A line below zero (a discount given, a deposit taken off) counts as typed, in every figure on the form (27 Dec 2026).
+  const valid = lines.filter((l) => isSignedDecimal(l.quantity) && isSignedDecimal(l.unitPrice));
   const totals = useMemo(
     () => discountedAmounts(valid.map((l) => ({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) })), currency, inclusive,
       discountable && discountValue.trim() !== "" ? { type: discountType, value: plain(discountValue).replace(/%/g, "") } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lines, mode, currency, discountable, discountType, discountValue],
   );
-  // The tax of each rate, for the totals: VAT 15% on 1,000.00 (taken out of the amounts when they include it).
-  const byRate = untaxed ? [] : taxByRate(valid.map((l) => ({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)), taxRateId: taxOf(l) })), inclusive)
-    .filter((g) => g.tax !== 0n || g.base !== 0n);
+  // The tax of each rate, for the totals: VAT 15% on 1,000.00, after the discount (taken out of the amounts when they
+  // include it), each line as it will be saved, so the saved page (savedTotals) shows the same rows.
+  const byRate = untaxed ? [] : taxShares(valid.map((l, i) => ({ taxRateId: taxOf(l) || null, subtotal: totals.lines[i]?.subtotal ?? 0n, tax: totals.lines[i]?.tax ?? 0n })),
+    (id) => options.taxRates.find((t) => t.id === id)?.name);
+  // The discount is on the lines above zero only (TaxCalculator::discount): said under it when a line is below zero.
+  const discountBase = totals.lines.reduce((t, x) => (x.subtotal + x.share > 0n ? t + x.subtotal + x.share : t), 0n);
+  const someBelowZero = totals.lines.some((x) => x.subtotal < 0n);
   const rateName = (id: string) => options.taxRates.find((t) => t.id === id)?.name ?? "Tax";
   /** Under a line's amount: the tax on it, and with amounts that include tax, what is left before it. */
   const taxNote = (amt: Amounts | null, taxRateId: string) => (amt && amt.tax !== 0n ? (
@@ -629,6 +636,19 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     const i = sent.indexOf(l);
     return i >= 0 && Boolean(state?.fields && Object.keys(state.fields).some((k) => k.startsWith(`lines.${i}.`)));
   };
+  // Negative lines (lib/lineSigns.ts, the API's LineSigns): refused while typing, with the reason, never only on Save.
+  const stockItem = (l: Line) => ["inventory", "bundle"].includes(items.find((i) => i.id === l.itemId)?.type ?? "");
+  const signOf = (l: Line) => (filled(l) ? lineSignProblem(kind as SignedKind, { quantity: l.quantity, unitPrice: l.unitPrice, stock: stockItem(l) }) : null);
+  // A total below zero (an expense's or a cash sale's at zero too), once a line has an amount.
+  const totalWrong = totals.lines.some((x) => x.subtotal !== 0n) ? totalProblem(kind as SignedKind, totals.total) : null;
+  const signBlocked = Boolean(totalWrong) || lines.some((l) => signOf(l) !== null);
+  /** Under a line's amount: why its sign is refused, what a negative line takes off the totals, or the tax on it. */
+  const lineNote = (l: Line, amt: Amounts | null) => {
+    const problem = signOf(l);
+    if (problem) return <span role="alert" data-sign-problem="" className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-semibold text-bad">{problem}</span>;
+    const off = amt ? negativeLineNote(amt, taxOf(l) ? rateName(taxOf(l)) : null, inclusive) : null;
+    return off ? <span className="mt-0.5 block min-w-[180px] whitespace-normal text-[12px] font-normal text-muted">{off}</span> : taxNote(amt, taxOf(l));
+  };
   const accountName = (id: string) => { const a = accounts.find((x) => x.id === id); return a ? `${a.code} ${a.name}` : ""; };
   /** Where an Item details line posts: a stock product to inventory, else the product's (or the line's) account. */
   const postsTo = (l: Line) => (items.find((it) => it.id === l.itemId)?.type === "inventory" ? "Inventory (stock product)" : accountName(l.accountId));
@@ -644,6 +664,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const owing = depositable && isDecimal(deposit) && Number(plain(deposit)) > 0;
   const footerLabel = owing ? "Balance due" : "Total";
   const footerAmount = owing ? totals.total - parse(plain(deposit)) : totals.total;
+  const balanceDue = isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total;
   /** What a purchase's category line puts on its account, for the things to check; nothing on a sale or in a foreign currency. */
   const lineDebit = (l: Line): { debit?: string } => {
     if (!purchase_ || foreign || l.section !== "category" || !isDecimal(l.quantity) || !isDecimal(l.unitPrice)) return {};
@@ -775,6 +796,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     // customer and the typed fields whenever a save was refused, so the corrected retry was refused again.
     <form ref={formRef} onChangeCapture={() => { if (!changed) setChanged(true); }} onSubmit={(e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      // A line or a total refused for its sign: shown where it is, and nothing is sent (the buttons are off too).
+      if (signBlocked) { e.currentTarget.querySelector<HTMLElement>("[data-sign-problem]")?.scrollIntoView({ block: "center" }); return; }
       keptState.sending(true);
       keptFields.sending(true);
       const data = formDataOf(e.currentTarget, (e.nativeEvent as unknown as SubmitEvent).submitter);
@@ -1127,7 +1150,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 </thead>
                 <tbody>
                   {lines.filter((l) => t.mode === "sale" || l.section === t.mode).map((l, i) => {
-                    const ok = isDecimal(l.quantity) && isDecimal(l.unitPrice);
+                    const ok = isSignedDecimal(l.quantity) && isSignedDecimal(l.unitPrice);
                     // The line's cells, for its tracking row to span them.
                     const columns = (show.service_date ? 1 : 0)
                       + (t.mode === "category" ? 1 : (itemsShown ? 1 : 0) + (show.sku && itemsShown ? 1 : 0))
@@ -1188,7 +1211,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                           )}
                         </td>
                         {t.mode === "category" ? (
-                          <td data-label="Amount" className="text-right"><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} />{taxNote(amt, taxOf(l))}</td>
+                          <td data-label="Amount" className="text-right"><input aria-label="Amount" inputMode="decimal" className="field num w-[120px] text-right" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value, quantity: "1", auto: false })} />{lineNote(l, amt)}</td>
                         ) : (
                           <>
                             <td data-label="Qty"><input aria-label="Quantity" inputMode="decimal" className="field num w-[72px] text-right" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value })} /></td>
@@ -1222,7 +1245,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
-                        {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{taxNote(amt, taxOf(l))}</> : <span className="text-muted">—</span>}</td>}
+                        {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{lineNote(l, amt)}</> : <><span className="text-muted">—</span>{lineNote(l, null)}</>}</td>}
                         <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
                       </tr>
                       {/* Tracking (class, project, location) on a row of its own under the line (28 Dec 2026), so the
@@ -1408,41 +1431,28 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         )}
         </div>
         <Card className="order-first lg:order-none" label="Totals">
-            <dl className="text-sm">
-              <div className="flex justify-between py-1.5"><dt>{inclusive ? "Subtotal before tax" : "Subtotal"}</dt><dd className="num">{formatAmount(totals.subtotal, currency)}</dd></div>
-              {discountable && (
-                <div className="flex items-center justify-between gap-2 py-1.5">
-                  <dt className="flex items-center gap-2">
-                    <label htmlFor="discount_type" className="sr-only">Discount as</label>
-                    <select className="field !w-auto !py-1 text-[13px]" id="discount_type" name="discount_type" value={discountType} onChange={(e) => setDiscountType(e.target.value as "percent" | "amount")}>
-                      <option value="percent">Discount percent</option>
-                      <option value="amount">Discount value</option>
-                    </select>
-                    <label htmlFor="discount_value" className="sr-only">Discount</label>
-                    <input className={`field num !w-[90px] !py-1 text-right ${bad("discount_value") ? "!border-bad" : ""}`} id="discount_value" name="discount_value" inputMode="decimal"
-                      data-format={discountType === "percent" ? "off" : undefined}
-                      value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder={discountType === "percent" ? "%" : "0.00"} />
-                  </dt>
-                  <dd className="num">{totals.discount > 0n ? `−${formatAmount(totals.discount, currency)}` : "—"}</dd>
-                </div>
-              )}
-              {totals.discount > 0n && <div className="flex justify-between py-1.5"><dt>Taxable subtotal</dt><dd className="num">{formatAmount(totals.taxable, currency)}</dd></div>}
-              {untaxed
-                ? <div className="flex justify-between py-1.5 text-muted"><dt>Out of scope of tax</dt><dd>No tax</dd></div>
-                : totals.discount === 0n && byRate.length > 0
-                  // Each rate's tax, and what it is on (before tax): VAT 15% on 1,000.00.
-                  ? byRate.map((g) => (
-                    <div key={g.taxRateId} className="flex justify-between gap-3 py-1.5">
-                      <dt>{rateName(g.taxRateId)} <span className="text-muted">on {formatAmount(g.base, currency)}</span></dt><dd className="num">{formatAmount(g.tax, currency)}</dd>
-                    </div>
-                  ))
-                  : <div className="flex justify-between py-1.5"><dt>Tax</dt><dd className="num">{formatAmount(totals.tax, currency)}</dd></div>}
-              <div className="mt-1.5 flex justify-between border-t-2 border-ink pt-3 text-lg font-extrabold"><dt>Total</dt><dd className="num font-semibold">{formatMoney(totals.total, currency)}</dd></div>
-              {inclusive && totals.tax !== 0n && <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Tax included in the amounts</dt><dd className="num">{formatAmount(totals.tax, currency)}</dd></div>}
-              {foreign && inBase(totals.total) !== null && (
-                <div className="flex justify-between py-1 text-[13px] text-muted"><dt>Total in {options.baseCurrency}</dt><dd className="num">{formatMoney(inBase(totals.total)!, options.baseCurrency)}</dd></div>
-              )}
-              {depositable && (
+            {/* The same rows as the saved page (components/DocumentTotals): what this says before Save, the page says after. */}
+            <DocumentTotals figures={{
+              currency, inclusive, outOfScope: untaxed, subtotal: totals.subtotal, discount: totals.discount, taxes: byRate, tax: totals.tax, total: totals.total,
+              inBase: foreign ? { currency: options.baseCurrency, total: inBase(totals.total), balance: depositable ? inBase(balanceDue) : null } : undefined,
+              balance: depositable ? { label: "Balance due", amount: balanceDue } : null,
+            }}
+              discountControl={discountable ? (
+                <>
+                  <label htmlFor="discount_type" className="sr-only">Discount as</label>
+                  <select className="field !w-auto !py-1 text-[13px]" id="discount_type" name="discount_type" value={discountType} onChange={(e) => setDiscountType(e.target.value as "percent" | "amount")}>
+                    <option value="percent">Discount percent</option>
+                    <option value="amount">Discount value</option>
+                  </select>
+                  <label htmlFor="discount_value" className="sr-only">Discount</label>
+                  <input className={`field num !w-[90px] !py-1 text-right ${bad("discount_value") ? "!border-bad" : ""}`} id="discount_value" name="discount_value" inputMode="decimal"
+                    data-format={discountType === "percent" ? "off" : undefined}
+                    value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder={discountType === "percent" ? "%" : "0.00"} />
+                </>
+              ) : undefined}
+              discountNote={totals.discount > 0n && someBelowZero
+                ? `On the lines above zero, ${formatAmount(discountBase, currency)}: a line below zero takes no discount.` : undefined}
+              depositControl={depositable ? (
                 <>
                   <div className="mt-2 flex items-center justify-between gap-2 py-1.5">
                     <dt><label htmlFor="deposit_amount">Deposit</label></dt>
@@ -1458,19 +1468,10 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                       </select>
                     </div>
                   )}
-                  <div className="flex justify-between py-1.5 font-semibold">
-                    <dt>Balance due</dt>
-                    <dd className="num">{formatMoney(isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total, currency)}</dd>
-                  </div>
-                  {foreign && inBase(isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total) !== null && (
-                    <div className="flex justify-between py-1 text-[13px] text-muted">
-                      <dt>Balance due in {options.baseCurrency}</dt>
-                      <dd className="num">{formatMoney(inBase(isDecimal(deposit) ? totals.total - parse(plain(deposit)) : totals.total)!, options.baseCurrency)}</dd>
-                    </div>
-                  )}
                 </>
-              )}
-            </dl>
+              ) : undefined}>
+              {totalWrong && <p role="alert" data-sign-problem="" className="mt-3 rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{totalWrong}</p>}
+            </DocumentTotals>
         </Card>
         </div>
       </div>
@@ -1491,37 +1492,37 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
           ) : (
             <div className="flex flex-wrap gap-2">
               {correcting ? (
-                <button type="submit" name="intent" value="correct" data-entry-main="" className="btn btn-primary" disabled={pending || (onTheSpot && moneyAccounts.length === 0)}>{pending ? "Saving…" : "Save changes"}</button>
+                <button type="submit" name="intent" value="correct" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked || (onTheSpot && moneyAccounts.length === 0)}>{pending ? "Saving…" : "Save changes"}</button>
               ) : onTheSpot ? (
                 <>
                   {/* E1: kept unposted to finish later, or saved and posted at once (the money has already moved). */}
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || moneyAccounts.length === 0}>Save draft</button>
-                  <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending || moneyAccounts.length === 0}>
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked || moneyAccounts.length === 0}>Save draft</button>
+                  <button type="submit" name="intent" value="post" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked || moneyAccounts.length === 0}>
                     {pending ? "Saving…" : "Save and post"}
                   </button>
                 </>
               ) : revision ? (
-                <button type="submit" name="intent" value="draft" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save the revision"}</button>
+                <button type="submit" name="intent" value="draft" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Save the revision"}</button>
               ) : requisition ? (
                 <>
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
-                  <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Submit for approval"}</button>
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked}>Save draft</button>
+                  <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Submit for approval"}</button>
                 </>
               ) : quote ? (
                 <>
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
-                  <button type="submit" name="intent" value={kind === "quote" ? "send" : "accept"} data-entry-main="" className="btn btn-primary" disabled={pending}>
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked}>Save draft</button>
+                  <button type="submit" name="intent" value={kind === "quote" ? "send" : "accept"} data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>
                     {pending ? "Saving…" : kind === "quote" ? "Save and mark as sent" : purchase ? "Save and issue" : "Save and confirm"}
                   </button>
                 </>
               ) : (
                 <>
-                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending}>Save draft</button>
+                  <button type="submit" name="intent" value="draft" className="btn" disabled={pending || signBlocked}>Save draft</button>
                   {/* Only for those who may post it; anyone else sends it to someone who can (the same flow as on its page). */}
                   {(kind === "invoice" || kind === "bill") && options.canApprove === false ? (
-                    <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and send for approval"}</button>
+                    <button type="submit" name="intent" value="submit" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Save and send for approval"}</button>
                   ) : (
-                    <button type="submit" name="intent" value="approve" data-entry-main="" className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save and approve"}</button>
+                    <button type="submit" name="intent" value="approve" data-entry-main="" className="btn btn-primary" disabled={pending || signBlocked}>{pending ? "Saving…" : "Save and approve"}</button>
                   )}
                 </>
               )}

@@ -31,7 +31,9 @@ bill, see [Fix a mistake](guide:purchases/bills#fix-a-mistake).
 The credit opens on its own page as a draft. Approve it as you would a bill: click **Approve and post**, or **Send for
 approval** if your role does not approve bills.
 
-A credit can never take back more than the bill still has to credit: Evenbooks refuses a credit larger than that.
+A credit can never take back more than the bill still has to credit: Evenbooks refuses a credit larger than that. Its
+lines are above zero, as the credit itself takes the amount away: a minus in **Qty** or **Unit price** is refused as you
+type.
 
 ## Fix a mistake
 

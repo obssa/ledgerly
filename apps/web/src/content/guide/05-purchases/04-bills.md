@@ -74,6 +74,13 @@ A bill has two tables. Use whichever fits each line, or both.
 If your company tracks classes, projects or locations, they appear on a row under each line. A stock product line
 needs a warehouse in **Goods arrive in**. Click **Clear all lines** to start a table again.
 
+A line can be below zero, for example a deposit the supplier already had, or a discount they gave on one line: type a
+minus before the **Amount**, the **Qty** or the **Rate**. The totals and the **Posting preview** count it as you type,
+and the line says what it takes off, as on an invoice: see [A line below zero](guide:sales/invoices#a-line-below-zero).
+A total below zero is refused (**Record a supplier credit instead.**), and so is a stock product at a quantity below
+zero (**Goods going back go on a supplier credit, so stock and cost stay right.**): see
+[Supplier credits](guide:purchases/supplier-credits).
+
 ### Which accounts a line can use
 
 The **Category** list is grouped under **Expenses**, **Assets**, **Liabilities**, **Equity** and **Income**, expenses
