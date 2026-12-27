@@ -17,6 +17,7 @@ use App\Domain\Sales\Models\Contact;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Sales\PaymentPostingBuilder;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Tenancy\Support\CurrentCompany;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -48,16 +49,19 @@ final class ReceivePayment
      *              currency: string, fx_rate?: ?string, amount: string, fee?: ?string, withholding?: ?string,
      *              provider_txn_id?: ?string, allocations?: list<array{invoice_id: string, amount: string}>,
      *              items?: list<array{item_id: string, amount: string}>} $data  items: amounts the customer owes by journal (141), paid like invoices
+     *
+     * @param list<string>|null $acknowledge asked by the payment form's route: money left unallocated is kept as the
+     *                                       customer's credit only once confirmed (`unallocated`, UnallocatedMoney). Null, as an
+     *                                       order's deposit or a post-dated cheque records it on purpose: not asked.
      */
-    public function handle(array $data, string $userId): Payment
+    public function handle(array $data, string $userId, ?array $acknowledge = null): Payment
     {
         $company = $this->current->get();
 
-        return DB::transaction(function () use ($data, $userId, $company) {
+        return DB::transaction(function () use ($data, $userId, $company, $acknowledge) {
             $c = $this->compute($data);
             $customer = $c['contact'];
             $currency = $c['currency'];
-
             $paymentId = (string) Str::uuid7();
             DB::table('payments')->insert([
                 'id' => $paymentId, 'company_id' => $company->getKey(), 'direction' => 'in', 'contact_id' => $customer->getKey(),
@@ -77,9 +81,16 @@ final class ReceivePayment
                 'customer' => $customer->name, 'amount' => $c['amount']->toDecimalString(), 'currency' => $currency,
                 ...($c['moved'] !== null ? ['account_amount' => $c['moved']->toDecimalString(), 'rate' => $c['rate']] : []),
                 'withholding' => $c['withholding']->toDecimalString(), 'fee' => $c['fee']->toDecimalString(), 'journal_entry' => $entry->number,
+                // What it left unallocated: the customer's credit, kept on purpose when the payment form asked (UnallocatedMoney).
+                ...(($left = UnallocatedMoney::left($c))->isZero() ? [] : ['unallocated' => $left->toDecimalString()]),
                 'allocations' => array_map(fn (array $a) => ['invoice' => $a['invoice']->number, 'amount' => $a['amount']->toDecimalString()], $c['allocations']),
                 ...($c['items'] === [] ? [] : ['journal_items' => array_map(fn (array $a) => ['journal' => $a['item']['number'], 'amount' => $a['amount']->toDecimalString()], $c['items'])]),
             ], userId: $userId);
+
+            // Asked last, after every refusal above: unconfirmed, the transaction undoes it all (UnallocatedMoney).
+            if ($acknowledge !== null) {
+                UnallocatedMoney::confirm($left, 'in', (string) $customer->name, $acknowledge);
+            }
 
             return Payment::query()->with(['allocations.document:id,number,total,amount_due,status', 'contact:id,name'])->findOrFail($paymentId);
         });

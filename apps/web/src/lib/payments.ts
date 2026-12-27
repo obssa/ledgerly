@@ -1,5 +1,6 @@
 import { parse, parseRate, toBase, toString } from "./decimal";
 import { formatAmount, formatMoney } from "./format";
+import { acknowledgeOf } from "./editWarnings";
 
 /**
  * The payment forms (received and made): header fields, one allocation field per open invoice or bill named
@@ -200,6 +201,128 @@ export function paymentTotals(amount: string, withholding: string, allocations: 
   const settles = safe(amount) + safe(withholding);
   const allocated = allocations.reduce((s, a) => s + safe(a), 0n);
   return { settles: toString(settles), allocated: toString(allocated), credit: toString(settles - allocated) };
+}
+
+/** A row a payment can settle, as its form shows it: the number, what it still owes, and what is typed against it. */
+export interface SettleRow {
+  label: string;
+  owed: string;
+  typed: string;
+}
+
+/** Allocated against received, while typing. */
+export interface AllocationCheck {
+  /** The amount, as received or paid. */
+  received: string;
+  withheld: string;
+  /** The amount plus the tax withheld: what the payment settles. */
+  settles: string;
+  allocated: string;
+  /** settles less allocated: above zero is not allocated, below zero is allocated more than there is. */
+  left: string;
+  state: "even" | "over" | "under";
+  /** Rows typed above what they owe, each with its sentence: "INV-0012 owes only 3,000.00." */
+  rowsOver: { index: number; text: string }[];
+}
+
+export function allocationCheck(amount: string, withholding: string, rows: readonly SettleRow[]): AllocationCheck {
+  const settles = safe(amount) + safe(withholding);
+  const allocated = rows.reduce((s, r) => s + safe(r.typed), 0n);
+  const left = settles - allocated;
+  const rowsOver = rows.flatMap((r, index) => (safe(r.typed) > safe(r.owed) ? [{ index, text: `${r.label} owes only ${formatAmount(safe(r.owed))}.` }] : []));
+  return { received: toString(safe(amount)), withheld: toString(safe(withholding)), settles: toString(settles), allocated: toString(allocated),
+    left: toString(left), state: left > 0n ? "under" : left < 0n ? "over" : "even", rowsOver };
+}
+
+/**
+ * What a payment opened again left unallocated on purpose, for the tick to start set at: an edited payment's credit
+ * (kept once already: the API asks only when an edit leaves more), or a draft's when it was saved ticked.
+ */
+export function keptLeftOver(saved: Record<string, unknown> | null | undefined, editing: boolean): string | null {
+  if (!saved) return null;
+  const acknowledged = Array.isArray(saved.acknowledge) && saved.acknowledge.includes("unallocated");
+  if (!editing && !acknowledged) return null;
+  const typed = (["allocations", "items"] as const).flatMap((k) => (Array.isArray(saved[k]) ? (saved[k] as unknown[]) : []))
+    .map((a) => (typeof a === "object" && a !== null ? String((a as { amount?: unknown }).amount ?? "") : ""));
+  const c = allocationCheck(String(saved.amount ?? ""), String(saved.withholding ?? ""), typed.map((t) => ({ label: "", owed: t, typed: t })));
+  return c.state === "under" ? c.left : null;
+}
+
+/**
+ * While the amount has not been typed, it follows what is allocated: the allocations less the tax withheld (which
+ * settles its share without passing through the bank). Empty while that is nothing.
+ */
+export function amountFollowing(allocated: string, withholding: string): string {
+  const v = safe(allocated) - safe(withholding);
+  return v > 0n ? formatAmount(v) : "";
+}
+
+/**
+ * The note under the totals. Red: more is allocated than the payment settles. Amber: some is not allocated, and
+ * saved like that it becomes the customer's credit (an advance to the supplier) that their balance shows.
+ */
+export function allocationNote(c: AllocationCheck, currency: string, kind: "invoice" | "bill", contactName: string, withheld = false): { tone: "bad" | "warn"; text: string } | null {
+  if (c.state === "over") {
+    const verb = kind === "invoice" ? "received" : "paid";
+    return { tone: "bad", text: `${currency} ${formatAmount(-safe(c.left))} more is allocated than was ${verb}${withheld ? " and withheld" : ""}. Lower an allocation or raise the amount.` };
+  }
+  if (c.state === "under") {
+    const left = formatAmount(safe(c.left));
+    return { tone: "warn", text: kind === "invoice"
+      ? `${currency} ${left} is not allocated. Saved like this it becomes a credit for ${contactName}, and their balance shows ${left} credit until it is used.`
+      : `${currency} ${left} is not allocated. Saved like this it becomes an advance to ${contactName}, and their balance shows ${left} advance until it is used.` };
+  }
+  return null;
+}
+
+/**
+ * An amount applied from what is left (a credit note's or supplier credit's credit, what a payment did not allocate,
+ * what a refund gives back) to one document: no more than is left, and no more than the document owes (`owed`, null
+ * when there is no document, as for a refund). The sentence to show, or null.
+ */
+export function applyProblem(amount: string, left: string, owed: string | null, label: string): string | null {
+  const a = safe(amount);
+  if (a > safe(left)) return `Only ${formatAmount(safe(left))} is left to apply.`;
+  if (owed !== null && a > safe(owed)) return `${label} owes only ${formatAmount(safe(owed))}.`;
+  return null;
+}
+
+/** What to apply to a document until something is typed: what is left, or what it owes when that is less. */
+export function applyDefault(left: string, owed: string): string {
+  return formatAmount(safe(owed) < safe(left) ? safe(owed) : safe(left));
+}
+
+/** The tick that keeps what is left over on purpose: "Keep ETB 2,000.00 as a credit". */
+export function keepLabel(c: AllocationCheck, currency: string, kind: "invoice" | "bill"): string {
+  return `Keep ${currency} ${formatAmount(safe(c.left) > 0n ? safe(c.left) : 0n)} as ${kind === "invoice" ? "a credit" : "an advance"}`;
+}
+
+/**
+ * Whether what is left over is kept on purpose: ticked for at least this much (`keptUpTo`, what was left when the tick
+ * was set, or what an edited payment already left). Leaving more unticks it, as the API asks again then.
+ */
+export function keepsLeft(c: AllocationCheck, keptUpTo: string | null): boolean {
+  return c.state === "under" && keptUpTo !== null && safe(c.left) <= safe(keptUpTo);
+}
+
+/** Why the payment cannot be recorded as it stands, or null: shown by the Save button, which is off meanwhile. */
+export function allocationBlock(c: AllocationCheck, keptUpTo: string | null, kind: "invoice" | "bill"): string | null {
+  if (c.rowsOver.length > 0) return c.rowsOver[0].text;
+  if (c.state === "over") return "More is allocated than the payment settles.";
+  if (c.state === "under" && !keepsLeft(c, keptUpTo)) {
+    return kind === "invoice" ? "Allocate the rest, or tick Keep as a credit." : "Allocate the rest, or tick Keep as an advance.";
+  }
+  return null;
+}
+
+/**
+ * What a payment's save confirms (the API's `acknowledge`): what an edit confirmed (reconciled, matched, closed
+ * books), and `unallocated` when the money left over is kept on purpose (the tick, named keep_as_credit).
+ */
+export function paymentAcknowledge(form: FormData): { acknowledge?: string[] } {
+  const kinds: string[] = acknowledgeOf(form).acknowledge ?? [];
+  if (form.get("keep_as_credit") === "on") kinds.push("unallocated");
+  return kinds.length > 0 ? { acknowledge: kinds } : {};
 }
 
 /** What is being paid, before VAT, as goods and as services: each has its own withholding threshold. */

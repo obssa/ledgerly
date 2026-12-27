@@ -4,35 +4,29 @@ import { ActionForm } from "@/components/ActionForm";
 import { ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import type { Invoice } from "@/lib/api";
-import { formatAmount } from "@/lib/format";
 import { openElsewhere, type OtherCurrency } from "@/lib/payments";
+import { ApplyAmountFields, useApplyAmount } from "@/components/ApplyAmount";
 
 /**
  * What a payment has not settled yet (a customer's credit, an advance to a supplier), applied to an open invoice or
- * bill: the page's "allocate" action (PageActions), in its pop-up.
+ * bill: the page's "allocate" action (PageActions), in its pop-up. The amount is held while typing to what is left and
+ * to what the chosen document owes (components/ApplyAmount.tsx).
  */
 export function AllocateLeft({ id, left, documents, made = false, currency, elsewhere = [] }: {
   id: string; left: string; documents: Invoice[]; made?: boolean; currency?: string; elsewhere?: OtherCurrency[];
 }) {
   const { action, state, pending } = usePageAction("allocate");
   const noun = made ? "bill" : "invoice";
+  const apply = useApplyAmount(documents, left, noun);
   if (documents.length === 0) return <NothingOpen made={made} currency={currency} elsewhere={elsewhere} />;
   return (
     <ActionForm action={action} state={state} pending={pending} className="grid gap-3">
       <ActionProblem state={state} />
       <input type="hidden" name="id" value={id} />
-      <div>
-        <label className="field-label" htmlFor="document_id">{made ? "Bill" : "Invoice"}</label>
-        <select className="field" id="document_id" name="document_id" required>
-          {documents.map((d) => <option key={d.id} value={d.id}>{d.number} · {made ? "to pay" : "owes"} {formatAmount(d.amount_due)}</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="field-label" htmlFor="alloc_amount">Amount</label>
-        <input className={`field num ${state?.fields?.amount ? "!border-bad" : ""}`} id="alloc_amount" name="amount" inputMode="decimal" defaultValue={left} required />
-      </div>
+      <ApplyAmountFields a={apply} documents={documents} noun={noun} selectName="document_id" selectId="document_id" amountId="alloc_amount"
+        invalid={Boolean(state?.fields?.amount)} />
       <DialogFooter cancelDisabled={pending}>
-        <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Applying…" : `Apply to the ${noun}`}</button>
+        <button type="submit" className="btn btn-primary" disabled={pending || Boolean(apply.problem)}>{pending ? "Applying…" : `Apply to the ${noun}`}</button>
       </DialogFooter>
     </ActionForm>
   );

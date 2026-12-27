@@ -1,3 +1,5 @@
+import { formatAmount } from "./format";
+
 /**
  * The one balance of a customer or a supplier, as the API gives it from their open items: what is owed and open
  * (owes), what is waiting to be used (not_applied: credits, payments not applied, credits by journal), and the net of
@@ -28,6 +30,16 @@ export function balanceParts(p: PartyBalance): BalanceParts {
   const notApplied = p.not_applied ?? "0.00";
   const hasCredits = !isZero(notApplied);
   return { net: p.open_balance, owes, notApplied, overdue: p.overdue ?? "0.00", hasCredits, canUseCredits: hasCredits && Number(owes) > 0 };
+}
+
+/**
+ * A net balance below zero, as words: what the customer holds is a credit, what the company paid a supplier ahead is
+ * an advance. Null when it is zero or above (something is owed): that is shown as the amount alone.
+ */
+export function netBalanceText(value: string, side: "receivable" | "payable"): { amount: string; word: "credit" | "advance" } | null {
+  const v = value.trim();
+  if (!v.startsWith("-") || /^-0*(\.0*)?$/.test(v)) return null;
+  return { amount: formatAmount(v.slice(1)), word: side === "receivable" ? "credit" : "advance" };
 }
 
 /** Where a name's credits are applied: Receive a payment for a customer, Pay bills for a supplier (Credits available). */

@@ -1,8 +1,8 @@
 import Link from "@/components/Link";
 import { notFound } from "next/navigation";
-import { BalanceParts } from "@/components/BalanceFigures";
+import { BalanceParts, NetBalance } from "@/components/BalanceFigures";
 import { NothingInBase, OpenByCurrency, OpenQuotesAndOrders } from "@/components/OpenByCurrency";
-import { balanceParts } from "@/lib/balances";
+import { balanceParts, netBalanceText } from "@/lib/balances";
 import { Card, PageTitle, Pill } from "@/components/ui";
 import { isDemoMode } from "@/lib/api";
 import { getBaseCurrency, getCompanyCountry, getCostAccounts, getPaymentTerms, getSupplier } from "@/lib/data";
@@ -36,8 +36,9 @@ export default async function SupplierPage({ params }: PageProps<"/suppliers/[id
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
           <Card className="min-w-0" label="Balance">
             <NothingInBase rows={supplier.open_by_currency} base={base} side="payable" />
-            <div className="text-[13px] text-muted">{balance.hasCredits ? "We owe, less what is not applied" : "We owe on open bills"}</div>
-            <div className="num mt-1 text-[28px] font-extrabold">{formatAmount(supplier.open_balance)}{base && <span className="ml-1.5 text-[15px] font-semibold text-muted">{base}</span>}</div>
+            <div className="text-[13px] text-muted">{netBalanceText(supplier.open_balance, "payable") ? "Paid in advance: not used on a bill yet" : balance.hasCredits ? "We owe, less what is not applied" : "We owe on open bills"}</div>
+            <div className="num mt-1 text-[28px] font-extrabold"><NetBalance value={supplier.open_balance} side="payable" id={supplier.id} link={!supplier.demo}
+              unit={base && <span className="ml-1.5 text-[15px] font-semibold text-muted">{base}</span>} /></div>
             <BalanceParts party={supplier} side="payable" id={supplier.id} link={!supplier.demo} className="mt-1 text-[13px]" />
             {Number(balance.overdue) > 0 && <p className="mt-1 text-[13px] font-semibold text-warn">Overdue <span className="num">{formatAmount(balance.overdue)}</span></p>}
             {supplier.withholding_exempt && <p className="mt-1 text-sm text-muted">Exempt from withholding · {supplier.withholding_exempt_reason}</p>}

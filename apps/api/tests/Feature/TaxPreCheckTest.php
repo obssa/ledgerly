@@ -53,9 +53,9 @@ final class TaxPreCheckTest extends TestCase
         $invoice = (string) $this->postJson('/api/v1/invoices', $sale, $this->h)->assertCreated()->json('id');
         $this->postJson("/api/v1/invoices/{$invoice}/approve", [], $this->h)->assertOk();
         $this->postJson('/api/v1/invoices', [...$sale, 'issue_date' => '2026-11-20'], $this->h)->assertCreated();   // left a draft
-        $paid = (string) $this->postJson('/api/v1/payments-made', ['contact_id' => $withTin, 'account_id' => $this->system('bank'), 'payment_date' => '2026-11-25',
+        $paid = (string) $this->postJson('/api/v1/payments-made', ['acknowledge' => ['unallocated'], 'contact_id' => $withTin, 'account_id' => $this->system('bank'), 'payment_date' => '2026-11-25',
             'method' => 'bank_transfer', 'currency' => 'ETB', 'amount' => '15000'], $this->h)->assertCreated()->json('id');
-        $this->postJson('/api/v1/payments-made', ['contact_id' => $withTin, 'account_id' => $this->system('bank'), 'payment_date' => '2026-11-26',
+        $this->postJson('/api/v1/payments-made', ['acknowledge' => ['unallocated'], 'contact_id' => $withTin, 'account_id' => $this->system('bank'), 'payment_date' => '2026-11-26',
             'method' => 'bank_transfer', 'currency' => 'ETB', 'amount' => '900'], $this->h)->assertCreated();   // below the threshold
         $before = $this->written();
 
