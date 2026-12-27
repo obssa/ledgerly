@@ -12,6 +12,7 @@ import { METHOD_LABEL } from "@/lib/scheduledPayments";
 import { schedulePayment, updateScheduledPayment } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
 import { OtherCurrencies } from "@/components/OtherCurrencies";
+import { LineText } from "@/components/LineText";
 
 export interface ScheduleBill { id: string; number: string | null; reference: string | null; due_date: string | null; amount_due: string; currency: string }
 
@@ -149,7 +150,7 @@ export function ScheduleForm({ supplier, currency, bills, accounts, today, initi
           </div>
           <div className="col-span-full">
             <label className="field-label" htmlFor="note">Note</label>
-            <input className="field" id="note" name="note" maxLength={300} defaultValue={initial?.note ?? ""} placeholder="For whoever confirms it, such as who approved it" />
+            <LineText className="field" id="note" name="note" maxLength={300} defaultValue={initial?.note ?? ""} placeholder="For whoever confirms it, such as who approved it" />
           </div>
         </div>
         <p className="mt-3 text-[13px] text-muted">Nothing goes into the books now. When the money has gone out, open the payment and press Confirm: then it is recorded and the bills are marked as paid. Tax withheld and any bank fee are entered then.</p>

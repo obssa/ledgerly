@@ -26,7 +26,7 @@ export default async function BatchPaymentsPage() {
   return (
     <>
       <PageTitle title="Pay bills in a batch" actions={<Link href="/payments-made/new" className="btn">Pay one supplier</Link>} />
-      <Card className="max-w-[1000px]" label="Pay run">
+      <Card label="Pay run">
         <p className="mb-4 text-sm text-muted">
           Tick the bills to pay now, all or part of each. Each supplier gets one payment from the account chosen, with the tax withheld from them:
           the country&apos;s rule is suggested from the bills ticked, and you can change it. Cheques are written one supplier at a time.

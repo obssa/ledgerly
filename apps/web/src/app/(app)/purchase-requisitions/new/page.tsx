@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { PageTitle, Pill } from "@/components/ui";
 import { getRequisitionOptions } from "@/lib/data";
 import { InvoiceForm } from "../../invoices/new/InvoiceForm";
+import { FormValue } from "@/components/entry/FormValue";
+import { suggestedNumber } from "@/lib/numbering";
 
 export const metadata = { title: "New purchase requisition" };
 
@@ -11,7 +13,7 @@ export default async function NewRequisitionPage() {
   if (!options) redirect("/no-access");
   return (
     <>
-      <PageTitle crumbs="New" title={<>New purchase requisition <Pill>Draft</Pill></>} />
+      <PageTitle crumbs="New" title={<>New purchase requisition <FormValue field="number" initial={suggestedNumber(options, "purchase_requisition")} /> <Pill>Draft</Pill></>} />
       <InvoiceForm options={options} kind="purchase_requisition" />
     </>
   );

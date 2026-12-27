@@ -55,7 +55,7 @@ export function EntryBar({ info, children, cancel }: {
   return (
     <div ref={bar} data-sticky-actions="" data-entry-bar="" data-entry-page=""
       className="entry-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 shadow-[0_-8px_20px_-14px_rgba(12,36,32,0.35)] backdrop-blur print:hidden">
-      <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
           {back !== false && <Link href={back} className="btn">Cancel</Link>}
           {info && <div className="min-w-0 text-sm">{info}</div>}
