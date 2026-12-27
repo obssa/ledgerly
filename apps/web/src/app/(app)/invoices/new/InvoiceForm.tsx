@@ -7,7 +7,7 @@ import { DateInput } from "@/components/DateInput";
 import { EmailNotSaved } from "@/components/EmailNotSaved";
 
 import Link from "@/components/Link";
-import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apply, AssistNotice, DraftNotice, useAssistFill, useFormDraft, useStateDraft } from "@/components/FormDrafts";
 import { known } from "@/lib/formDraft";
 import { FormSuggestions, type SuggestionUses } from "@/components/assist/FormSuggestions";
@@ -54,6 +54,7 @@ import { EntryBar } from "@/components/entry/EntryBar";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
+import { LineTable } from "@/components/entry/LineTable";
 import { AttachFiles } from "@/components/document/AttachFiles";
 import { FileChip, isPicture } from "@/components/document/FileParts";
 import { FilePicker } from "@/components/document/FilePicker";
@@ -280,6 +281,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const [locations, setLocations] = useState(options.locations ?? []);
   const classesBy = options.demo && classes.length === 0 ? "off" : content?.track_classes ?? "off";
   const locationsBy = options.demo && locations.length === 0 ? "off" : content?.track_locations ?? "off";
+  // A line's tracking goes on a row of its own under it.
+  const tracked = classesBy === "line" || projects.length > 0 || locationsBy === "line";
   const customFields = (content?.custom_fields ?? []).filter((f) => (purchase_ ? f.purchases : f.sales));
   // 112: who it goes to and where, filled from the customer (or supplier) and changed per document.
   const sale = !purchase_;
@@ -655,7 +658,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // Line columns for class, project and location come last, each its own column (stacked on a phone, as every cell is).
   // Step 8: with more than one currency in use, the money columns name the document's ("Unit price (USD)").
   const cur = options.currencies.length > 1 ? ` (${currency})` : "";
-  /** The class or location chosen in a column's heading, given to every line of that table. */
+  /** The class or location chosen beside + Add line (Class for every line…), given to every line of that table. */
   const setAll = (section: Line["section"], change: Partial<Line>) => setLines((ls) => ls.map((l) => (l.section === section ? { ...l, ...change } : l)));
   // What the bar at the bottom shows: the balance due after a deposit, otherwise the total.
   const owing = depositable && isDecimal(deposit) && Number(plain(deposit)) > 0;
@@ -881,7 +884,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         {revision && (
           <Card label="What changed">
             <label className="field-label" htmlFor="reason">What changed (kept with the earlier version)</label>
-            <input className="field max-w-[640px]" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
+            <LineText className="field max-w-[640px]" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
           </Card>
         )}
         {!requisition && (
@@ -896,7 +899,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               <>
                 <div className="sm:col-span-2">
                   <label className="field-label" htmlFor="reason">What it is for</label>
-                  <input className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
+                  <LineText className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
                     defaultValue={draft?.purpose ?? ""} placeholder="For the cafe counter" aria-invalid={bad("reason") || undefined} />
                 </div>
                 <Field name="needed_by" label="Needed by" type="date" defaultValue={draft?.needed_by ?? ""} invalid={bad("needed_by")} />
@@ -1124,47 +1127,35 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         {tables.map((t) => (
           <Card key={t.key} className="!p-2" label={t.title}>
             {t.heading && <h2 className="px-3 pb-1 pt-2 text-[15px] font-bold">{t.heading}</h2>}
-            <div className="overflow-x-auto">
+            <LineTable>
               <table className="tbl tbl-tight line-cards">
                 <thead>
                   <tr>
-                    {show.service_date && <th scope="col">Service date</th>}
-                    {t.mode === "category" && <th scope="col">Category</th>}
-                    {t.mode !== "category" && itemsShown && <th scope="col">Product/service</th>}
-                    {t.mode !== "category" && show.sku && itemsShown && <th scope="col">SKU</th>}
-                    <th scope="col" className="w-[34%]">Description</th>
-                    {t.mode !== "category" && <th scope="col">Qty</th>}
-                    {t.mode !== "category" && withUnits && <th scope="col">Unit</th>}
-                    {t.mode !== "category" && <th scope="col">{t.mode === "item" ? "Rate" : "Unit price"}{cur}</th>}
-                    {t.mode === "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
-                    {!untaxed && <th scope="col">Tax</th>}
-                    {t.mode === "sale" && accountColumn && <th scope="col">{words.account}</th>}
-                    {t.mode !== "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
-                    {classesBy === "line" && (
-                      <th scope="col">Class
-                        <select aria-label={`Set the class for all ${t.noun || ""} lines`.replace("  ", " ")} className="field mt-1 !py-0.5 text-[12px] font-normal" value=""
-                          onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { classId: e.target.value })}>
-                          <option value="">Set for all lines</option>
-                          {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                        </select>
-                      </th>
-                    )}
-                    {projects.length > 0 && <th scope="col">Project</th>}
-                    {locationsBy === "line" && (
-                      <th scope="col">Location
-                        <select aria-label={`Set the location for all ${t.noun || ""} lines`.replace("  ", " ")} className="field mt-1 !py-0.5 text-[12px] font-normal" value=""
-                          onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { locationId: e.target.value })}>
-                          <option value="">Set for all lines</option>
-                          {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                        </select>
-                      </th>
-                    )}
-                    <th scope="col"><span className="sr-only">Remove</span></th>
+                    {/* The figures, the tax and the buttons keep a set width; the product or account and the
+                        description share the rest of the window, the description most (28 Dec 2026). */}
+                    {show.service_date && <th scope="col" className="w-[10rem]">Service date</th>}
+                    {t.mode === "category" && <th scope="col" className="w-[26%]">Category</th>}
+                    {t.mode !== "category" && itemsShown && <th scope="col" className="w-[22%]">Product/service</th>}
+                    {t.mode !== "category" && show.sku && itemsShown && <th scope="col" className="w-[7rem]">SKU</th>}
+                    <th scope="col">Description</th>
+                    {t.mode !== "category" && <th scope="col" className="w-[5.5rem]">Qty</th>}
+                    {t.mode !== "category" && withUnits && <th scope="col" className="w-[9rem]">Unit</th>}
+                    {t.mode !== "category" && <th scope="col" className="w-[8.5rem]">{t.mode === "item" ? "Rate" : "Unit price"}{cur}</th>}
+                    {t.mode === "category" && <th scope="col" className="w-[9.5rem] !text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
+                    {!untaxed && <th scope="col" className="w-[11rem]">Tax</th>}
+                    {t.mode === "sale" && accountColumn && <th scope="col" className="w-[18%]">{words.account}</th>}
+                    {t.mode !== "category" && <th scope="col" className="w-[9rem] !text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
+                    <th scope="col" className="w-12"><span className="sr-only">Remove</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {lines.filter((l) => t.mode === "sale" || l.section === t.mode).map((l, i) => {
                     const ok = isSignedDecimal(l.quantity) && isSignedDecimal(l.unitPrice);
+                    // The line's cells, for its tracking row to span them.
+                    const columns = (show.service_date ? 1 : 0)
+                      + (t.mode === "category" ? 1 : (itemsShown ? 1 : 0) + (show.sku && itemsShown ? 1 : 0))
+                      + 1 + (t.mode === "category" ? 1 : 2 + (withUnits ? 1 : 0)) + (untaxed ? 0 : 1)
+                      + (t.mode === "sale" && accountColumn ? 1 : 0) + (t.mode !== "category" ? 1 : 0) + 1;
                     const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) }, currency, inclusive) : null;
                     const accountCell = (
                       <td data-label={t.mode === "category" ? "Category" : words.account} className="line-wide">
@@ -1178,7 +1169,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                       </td>
                     );
                     return (
-                      <tr key={l.key} className={lineError(l) ? "bg-bad-tint" : ""}>
+                      <Fragment key={l.key}>
+                      <tr className={`${lineError(l) ? "bg-bad-tint" : ""} ${tracked ? "line-has-more" : ""}`}>
                         {show.service_date && (
                           <td data-label="Service date"><DateInput className="field w-[140px]" aria-label="Service date" value={l.serviceDate ?? ""} onValue={(v) => update(l.key, { serviceDate: v })} /></td>
                         )}
@@ -1254,39 +1246,73 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
                         {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{lineNote(l, amt)}</> : <><span className="text-muted">—</span>{lineNote(l, null)}</>}</td>}
-                        {/* Tracking (class, project, location) comes last on the line, after the amount, a column each. */}
-                          {classesBy === "line" && (<td data-label="Class">
-                            <select aria-label="Class" className="field min-w-[140px]" value={l.classId ?? ""}
-                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
-                              <option value="">—</option>
-                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                              {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                            </select>
-                          </td>)}
-                          {projects.length > 0 && (<td data-label="Project">
-                            <select aria-label="Project" className="field min-w-[140px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
-                              <option value="">—</option>
-                              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
-                            </select>
-                          </td>)}
-                          {locationsBy === "line" && (<td data-label="Location">
-                            <select aria-label="Location" className="field min-w-[140px]" value={l.locationId ?? ""}
-                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
-                              <option value="">—</option>
-                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                              {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                            </select>
-                          </td>)}
                         <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
                       </tr>
+                      {/* Tracking (class, project, location) on a row of its own under the line (28 Dec 2026), so the
+                          line keeps to the width of the window however many are used. */}
+                      {tracked && (
+                        <tr className={`line-more ${lineError(l) ? "bg-bad-tint" : ""}`}>
+                          <td colSpan={columns} className="line-wide">
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                              {classesBy === "line" && (
+                                <label className="line-tag">
+                                  <span>Class</span>
+                                  <select aria-label="Class" className="field" value={l.classId ?? ""}
+                                    onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
+                                    <option value="">—</option>
+                                    {canAdd && <option value={ADD_NEW}>+ Add new</option>}
+                                    {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                                  </select>
+                                </label>
+                              )}
+                              {projects.length > 0 && (
+                                <label className="line-tag">
+                                  <span>Project</span>
+                                  <select aria-label="Project" className="field" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                                    <option value="">—</option>
+                                    {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
+                                  </select>
+                                </label>
+                              )}
+                              {locationsBy === "line" && (
+                                <label className="line-tag">
+                                  <span>Location</span>
+                                  <select aria-label="Location" className="field" value={l.locationId ?? ""}
+                                    onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
+                                    <option value="">—</option>
+                                    {canAdd && <option value={ADD_NEW}>+ Add new</option>}
+                                    {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                                  </select>
+                                </label>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
               </table>
-            </div>
-            <div className="flex flex-wrap gap-2 px-3 pb-2 pt-3">
+            </LineTable>
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-3">
               <button type="button" data-assist="add-line" className="btn" onClick={() => addLine(t.mode === "sale" ? undefined : t.mode)}>+ Add line</button>
               {t.mode !== "sale" && <button type="button" className="btn" onClick={() => clearLines(t.mode as Line["section"])}>Clear all lines</button>}
+              {/* The same class or location on every line at once. */}
+              {classesBy === "line" && (
+                <select aria-label={`Set the class for all ${t.noun || ""} lines`.replace("  ", " ")} className="field !w-auto max-w-full text-[13px]" value=""
+                  onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { classId: e.target.value })}>
+                  <option value="">Class for every line…</option>
+                  {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                </select>
+              )}
+              {locationsBy === "line" && (
+                <select aria-label={`Set the location for all ${t.noun || ""} lines`.replace("  ", " ")} className="field !w-auto max-w-full text-[13px]" value=""
+                  onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { locationId: e.target.value })}>
+                  <option value="">Location for every line…</option>
+                  {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                </select>
+              )}
             </div>
           </Card>
         ))}

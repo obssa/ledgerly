@@ -11,6 +11,7 @@ import { todayIn } from "@/lib/dates";
 import type { FormState } from "@/lib/forms";
 import { disposeAsset, impairAsset, revalueAsset, runDepreciation, saveAsset } from "./actions";
 import { AccountOptions } from "@/components/AccountOptions";
+import { LineText } from "@/components/LineText";
 
 function Message({ state }: { state: FormState | undefined }) {
   if (state?.error) return <p role="alert" className="rounded-lg bg-bad-tint px-3 py-2 text-[13px] font-semibold text-bad">{state.error}</p>;
@@ -148,7 +149,7 @@ export function RevalueAsset({ id, bookValue, accounts, above, kept }: {
           {kept && <input type="hidden" name="surplus_account_id" value={kept} />}
         </div>
       </div>
-      <div><label className="field-label" htmlFor="rev-reason">How the fair value was found</label><input className="field" id="rev-reason" name="reason" maxLength={500} required placeholder="Valuer's report, 30 June" /></div>
+      <div><label className="field-label" htmlFor="rev-reason">How the fair value was found</label><LineText className="field" id="rev-reason" name="reason" maxLength={500} required placeholder="Valuer's report, 30 June" /></div>
       {accounts.length === 0 && <p className="text-[13px] text-muted">Add an equity account for the surplus first (for example 3400 Revaluation surplus) in the chart of accounts.</p>}
       <button type="submit" className="btn self-start" disabled={pending || accounts.length === 0}>{pending ? "Posting…" : "Revalue"}</button>
     </ActionForm>
@@ -168,7 +169,7 @@ export function ImpairAsset({ id, bookValue }: { id: string; bookValue: string }
         <div><label className="field-label" htmlFor="imp-date">Date</label><DateInput className="field num" id="imp-date" name="date" max={today} defaultValue={today} required /></div>
         <div><label className="field-label" htmlFor="imp-amount">Write down by</label><input className="field num" id="imp-amount" name="amount" inputMode="decimal" required /></div>
       </div>
-      <div><label className="field-label" htmlFor="imp-reason">Why it is worth less</label><input className="field" id="imp-reason" name="reason" maxLength={500} required placeholder="Dropped; board replaced" /></div>
+      <div><label className="field-label" htmlFor="imp-reason">Why it is worth less</label><LineText className="field" id="imp-reason" name="reason" maxLength={500} required placeholder="Dropped; board replaced" /></div>
       <button type="submit" className="btn self-start" disabled={pending}>{pending ? "Posting…" : "Write it down"}</button>
     </ActionForm>
   );
@@ -192,7 +193,7 @@ export function DisposeAsset({ id, bookValue, banks }: { id: string; bookValue: 
             <AccountOptions accounts={banks} />
           </select>
         </div>
-        <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="reason">Why</label><input className="field" id="reason" name="reason" maxLength={500} /></div>
+        <div className="min-w-[200px] flex-1"><label className="field-label" htmlFor="reason">Why</label><LineText className="field" id="reason" name="reason" maxLength={500} /></div>
         <button type="submit" className="btn" disabled={pending}>{pending ? "Posting…" : "Dispose of it"}</button>
       </div>
       <p className="text-[13px] text-muted">Book value now {bookValue}. Post this month&apos;s depreciation first if it is due; the gain or loss against the book value posts to Gain or loss on disposal of assets.</p>

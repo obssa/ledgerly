@@ -86,11 +86,20 @@ Opening a form creates nothing: the document is saved only when you save it on t
 
 ## Entering a record
 
-A form that adds or changes a record fills the window: a new invoice, bill, expense, quote, order or credit note, a
-payment received or made, a journal entry, a deposit or transfer, a new customer, supplier, product or project, a stock
-count, a reconciliation or an import. The side menu and the section's tabs are hidden while it is open, and only the bar at the top stays: your
-company, the search, **Help**, **New**, your own menu and, at the top right, **Close**. They come back the moment you
-leave the form.
+A form that adds or changes a record fills the window from edge to edge: a new invoice, bill, expense, quote, order or
+credit note, a payment received or made, a refund, a journal entry, a deposit or transfer, an expense claim, a new
+customer, supplier, product or project, a stock count, a reconciliation or an import. The side menu and the section's
+tabs are hidden while it is open, and only the bar at the top stays: your company, the search, **Help**, **New**, your
+own menu and, at the top right, **Close**. They come back the moment you leave the form.
+
+The form's title stays in view under the top bar while you scroll, and says what you are working on: **New invoice
+INV-0042**, **New bill** with the supplier's bill number, **Journal entry JE-0107**, with **Draft** beside a document
+not yet approved. The number is the one in the form, so when you type another the title follows. On a new customer,
+supplier, product or project, the title shows the name as you type it. On a phone the title moves up with the form, to
+leave the screen to the fields.
+
+On a wide screen, a long form uses the width: a new customer's or supplier's **Name and contact** sit beside the
+**Billing address**, and the other parts two by two under them.
 
 **Close**, at the top right, and **Cancel**, in the save bar, both leave the form and go back to the page you opened it
 from: the list as you left it, with its filters, or the customer, supplier or record you started from. A form opened
@@ -115,9 +124,27 @@ for decimals. Amounts already saved show the same way when you open a document t
 
 ## Long names and descriptions
 
-A line's description grows to show everything you type. Lists on a document's lines (account, class, location,
-project) widen to show the name you chose, and the table scrolls sideways if it needs to. When a field is still too
-narrow for what it holds, point at it to read it in full.
+Nothing on a form scrolls sideways. A line's description, and every memo, note and reason, wraps onto a new line when
+it reaches the edge of its box and grows downward as you type, so you read all of it at once. A message box grows the
+same way, up to about twenty lines, and then scrolls inside itself.
+
+Lists on a document's lines (account, product, tax) fill their column. A name too long for it is cut short; point at
+the list, or open it, to read it in full.
+
+- **Class, project and location** are on a row of their own under each line, labelled, so the line itself keeps room
+  for the description and the amounts. To give every line the same class or location, choose it in **Class for every
+  line…** or **Location for every line…**, beside **+ Add line**.
+- **When the columns still do not fit** across the window, for example a bill with many columns on a laptop, or with
+  the assistant open beside the form, each line is shown as a card: its fields side by side, as many as fit, each with
+  its name above it, and the description across the card. It goes back to a table as soon as there is room again. On a
+  phone the lines are always cards.
+
+## Pop-ups
+
+A pop-up that holds a list of lines, such as **Receive goods**, **Record a delivery**, **Landed cost** or **Write off a
+bad debt**, opens almost as wide as the window. A short one, such as a confirmation or **+ Add new** on a list, stays
+small in the middle of the screen. Either one closes with **Esc** or **Cancel**, and the page behind it stays as it
+was.
 
 ## Switch company
 

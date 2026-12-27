@@ -16,6 +16,8 @@ import { activityTab, filesTab, railTabs } from "@/components/document/tabs";
 import { quoteStep } from "./actions";
 import { pdfHref } from "@/lib/documentPdf";
 import { Card, PageTitle, Pill } from "@/components/ui";
+import { FormValue } from "@/components/entry/FormValue";
+import { suggestedNumber } from "@/lib/numbering";
 import type { Dimension, QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
 import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getQuote, getQuotes, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
@@ -104,7 +106,7 @@ export async function NewQuote({ kind }: { kind: QuoteKind }) {
   const options = await getInvoiceOptions(kind);
   return (
     <>
-      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <Pill>Draft</Pill></>} />
+      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <FormValue field="number" initial={suggestedNumber(options, kind)} /> <Pill>Draft</Pill></>} />
       <InvoiceForm options={options} kind={kind} />
     </>
   );

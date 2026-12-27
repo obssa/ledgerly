@@ -1,5 +1,6 @@
 import Link from "@/components/Link";
 import { notFound, redirect } from "next/navigation";
+import { EntryPage } from "@/components/entry/EntryPage";
 import { PageTitle, Pill } from "@/components/ui";
 import { getMoneyAccounts, getPaymentAccount, getRefund } from "@/lib/data";
 import { parseAcknowledged } from "@/lib/editWarnings";
@@ -28,8 +29,10 @@ export default async function EditRefundPage({ params, searchParams }: PageProps
   const base = offered[0]?.base ?? refund.currency;
   const accounts = withCurrentAccount(offered, current ? { ...current, currency: current.currency ?? base, base, subtype: "" } : null);
 
+  // An entry page like every other edit (the menus go, Close at the top); the panel keeps its width, which its few
+  // fields need.
   return (
-    <>
+    <EntryPage>
       <PageTitle
         crumbs={[<Link key="up" href={back} className="hover:underline">Refund</Link>, "Edit"]}
         title={<>Edit refund: {formatMoney(refund.amount, refund.currency)} {out ? "to" : "from"} {refund.contact?.name} <Pill tone="good">Recorded</Pill></>}
@@ -38,6 +41,6 @@ export default async function EditRefundPage({ params, searchParams }: PageProps
         <RefundPanel key={`${id}-${refund.lock_version ?? ""}`} side={out ? "customer" : "supplier"} contactId={refund.contact_id} currency={refund.currency}
           left={refund.refundable ?? refund.amount} accounts={accounts} editing={{ ...editingOf(refund), acknowledged }} />
       </div>
-    </>
+    </EntryPage>
   );
 }
