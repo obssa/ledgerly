@@ -12876,8 +12876,8 @@ BEGIN
 
   -- e: a deposit's payment line takes its payment's method, whatever was sent; another line's method fits its kind.
   INSERT INTO journal_entries (id, company_id, number, entry_date, currency, source_type, source_id) VALUES (e1, a, 92221, '2027-08-02', 'ETB', 'deposit', d1);
-  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit) VALUES
-    (a, e1, 1, bank, 255, 0), (a, e1, 2, uf, 0, 250), (a, e1, 3, inc, 0, 5);
+  INSERT INTO journal_lines (company_id, journal_entry_id, line_no, account_id, debit, credit, amount_txn) VALUES
+    (a, e1, 1, bank, 255, 0, 255), (a, e1, 2, uf, 0, 250, -250), (a, e1, 3, inc, 0, 5, -5);
   INSERT INTO bank_deposits (id, company_id, number, deposit_date, bank_account_id, currency, fx_rate, total, journal_entry_id, created_by) VALUES
     (d1, a, 2221, '2027-08-02', bank, 'ETB', 1, 255, e1, f1);
   INSERT INTO bank_deposit_lines (company_id, deposit_id, line_no, kind, payment_id, amount, method, payment_method_id) VALUES (a, d1, 1, 'payment', p1, 250, 'cash', NULL);
