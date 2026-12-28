@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The choices of the reports' Filter bar (step 11): the company's customers and suppliers (Name), tags, the people who
  * entered transactions (Entered by, former members too; a salesperson is one of them), the currencies it keeps, the
- * payment methods, and its items and warehouses (step 12). Accounts,
+ * payment methods (the six kinds as `methods`, as older screens read them; the company's own list, 173, as
+ * `payment_methods`), and its items and warehouses (step 12). Accounts,
  * locations, classes, projects and the kinds of entry come from where every form reads them. Names only: what a member
  * who may see reports already sees on them.
  */
@@ -47,6 +48,10 @@ final class ReportFilterController extends Controller
                 ->where('m.status', '<>', 'invited')->orderBy('u.name')->limit(500)->get(['u.id', 'u.name'])->all(),
             'currencies' => [(string) $company->base_currency, ...$currencies],
             'methods' => ReportFilter::PAYMENT_METHODS,
+            // 173: the company's methods as Settings lists them, built-in first; switched off too, since their payments stay.
+            'payment_methods' => DB::table('payment_methods')->where('company_id', $id)->orderByDesc('built_in')->orderBy('name')->orderBy('id')
+                ->get(['id', 'name', 'works_like', 'active'])
+                ->map(fn ($m) => ['id' => $m->id, 'name' => $m->name, 'works_like' => $m->works_like, 'active' => (bool) $m->active])->all(),
             // Step 12: the stock reports' and the sales and purchases' Item, and the stock reports' Warehouse (a salesperson is one of `people`).
             'items' => DB::table('items')->where('company_id', $id)->orderBy('name')->orderBy('id')->limit(self::MAX_NAMES)->get(['id', 'name', 'sku', 'is_active'])
                 ->map(fn ($i) => ['id' => $i->id, 'name' => $i->name, 'sku' => $i->sku, 'active' => (bool) $i->is_active])->all(),

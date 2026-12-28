@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Reports;
 
+use App\Domain\Banking\Models\PaymentMethod;
 use App\Domain\Ledger\EntryReference;
 use App\Domain\Ledger\JournalSources;
 use App\Domain\Ledger\Models\Account;
@@ -31,7 +32,8 @@ use Illuminate\Validation\ValidationException;
  *   Type             the kinds of entry (JournalSources), several.
  *   Words            the memo and the line descriptions, anywhere in them.
  *   Amount           from and to, in the company's currency, as the Amount column shows it.
- *   Also             currency, payment method, location, class, project (each one, or "none"), tag, entered by.
+ *   Also             currency, payment method (one of the company's, 173), location, class, project (each one, or
+ *                    "none"), tag, entered by.
  *
  * What an amount's drill-down sets is kept as it was: the account by id or code or a list of codes, the line's own
  * customer or supplier (as the reports by customer or supplier count it), and what a statement leaves out or keeps.
@@ -58,21 +60,25 @@ final class ReportFilter
     /** "The lines with none" of a customer or supplier, location, class or project. */
     public const NONE = 'none';
 
-    /** The payment methods a filter takes: the six built-in ones (step 10 adds a company's own). */
+    /**
+     * The kinds a filter takes as `payment_method`, as an older link names a method. The Filter itself names one of the
+     * company's methods, `payment_method_id` (173): its own ones too.
+     */
     public const PAYMENT_METHODS = PaymentReceivedController::METHODS;
 
     private const CASH = ['cash', 'bank', 'mobile_money'];
 
     /** The Filter bar of a ledger report (general ledger, journal, transaction list): the request's own field names. */
     private const LEDGER = ['number', 'ref', 'account_ids', 'subs', 'account_type', 'names', 'source', 'words', 'amount_min', 'amount_max',
-        'currency', 'payment_method', 'location_id', 'class_id', 'project_id', 'tag_id', 'created_by'];
+        'currency', 'payment_method', 'payment_method_id', 'location_id', 'class_id', 'project_id', 'tag_id', 'created_by'];
 
     /** The Filter bar of a list of invoices or bills. */
     private const DOCUMENTS = ['number', 'ref', 'account_ids', 'subs', 'names', 'words', 'amount_min', 'amount_max', 'currency',
         'location_id', 'class_id', 'project_id', 'tag_id', 'created_by'];
 
     /** The Filter bar of a list of payments (a payment carries no memo, location, class, project or tag). */
-    private const PAYMENTS = ['number', 'ref', 'account_ids', 'subs', 'names', 'amount_min', 'amount_max', 'currency', 'payment_method', 'created_by'];
+    private const PAYMENTS = ['number', 'ref', 'account_ids', 'subs', 'names', 'amount_min', 'amount_max', 'currency', 'payment_method',
+        'payment_method_id', 'created_by'];
 
     /** What an amount's drill-down narrows the general ledger by, besides the Filter bar's own. */
     private const DRILL = ['account_id', 'account_code', 'account_codes', 'contact_id', 'leave_out', 'moved_cash'];
@@ -187,6 +193,9 @@ final class ReportFilter
         public ?string $itemId = null,
         public ?string $warehouseId = null,
         public ?string $salespersonId = null,
+        // 173: one of the company's methods by id; a built-in one's kind as well, which the rows from before 173 carry alone.
+        public ?string $paymentMethodId = null,
+        public ?string $paymentMethodBuiltInKind = null,
     ) {
     }
 
@@ -219,6 +228,7 @@ final class ReportFilter
             'amount_max' => $amount,
             'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/'],
             'payment_method' => ['nullable', Rule::in(self::PAYMENT_METHODS)],
+            'payment_method_id' => ['nullable', 'uuid'],
             'location_id' => $idOrNone,
             'class_id' => $idOrNone,
             'project_id' => $idOrNone,
@@ -426,9 +436,20 @@ final class ReportFilter
             $salespersonId = strtolower((string) $q['salesperson_id']);
         }
 
+        $methodId = null;
+        $methodKind = null;
+        if (! empty($q['payment_method_id'])) {
+            // One of the company's methods, loaded through the company (CLAUDE.md rule 4), switched off or not: its rows stay.
+            $method = PaymentMethod::query()->find($q['payment_method_id'])
+                ?? throw ValidationException::withMessages(['payment_method_id' => ['Choose one of this company\'s payment methods.']]);
+            $methodId = strtolower((string) $method->getKey());
+            $methodKind = $method->built_in ? $method->works_like : null;
+        }
+
         return new self($accountIds, $q['account_type'] ?? null, $contactId, $tagId, $sources, $dimensions, $leaveOut, ! empty($q['moved_cash']),
             $names, self::text($q['number'] ?? null), self::text($q['ref'] ?? null), self::text($q['words'] ?? null), $min, $max,
-            $q['currency'] ?? null, $q['payment_method'] ?? null, $createdBy, $accountFrom, $accountTo, $itemId, $warehouseId, $salespersonId);
+            $q['currency'] ?? null, $q['payment_method'] ?? null, $createdBy, $accountFrom, $accountTo, $itemId, $warehouseId, $salespersonId,
+            $methodId, $methodKind);
     }
 
     /**
@@ -462,7 +483,7 @@ final class ReportFilter
     {
         return $this->contactId !== null || $this->tagId !== null || $this->sources !== [] || $this->dimensions !== [] || $this->leaveOut !== []
             || $this->movedCash || $this->names !== null || $this->number !== null || $this->reference !== null || $this->words !== null
-            || $this->amountMin !== null || $this->amountMax !== null || $this->currency !== null || $this->paymentMethod !== null || $this->createdBy !== null
+            || $this->amountMin !== null || $this->amountMax !== null || $this->currency !== null || $this->narrowsByMethod() || $this->createdBy !== null
             || $this->itemId !== null || $this->warehouseId !== null || $this->salespersonId !== null;
     }
 
@@ -772,12 +793,13 @@ final class ReportFilter
         if ($this->currency !== null) {
             $q->where("{$alias}.currency", $this->currency);
         }
-        if ($this->paymentMethod !== null) {
+        if ($this->narrowsByMethod()) {
             // A payment's method, or an expense's or cash sale's (paid at once).
-            $method = $this->paymentMethod;
-            $q->where(fn (Builder $w) => $w->whereIn("{$alias}.id", DB::table('payments as mp')->where(['mp.company_id' => $companyId, 'mp.method' => $method])->select('mp.journal_entry_id'))
+            $payments = $this->byMethod(DB::table('payments as mp')->where('mp.company_id', $companyId), 'mp.payment_method_id', 'mp.method');
+            $paidAtOnce = $this->byMethod(DB::table('documents as md')->where('md.company_id', $companyId), 'md.payment_method_id', 'md.payment_method');
+            $q->where(fn (Builder $w) => $w->whereIn("{$alias}.id", $payments->select('mp.journal_entry_id'))
                 ->orWhere(fn (Builder $d) => $d->whereIn("{$alias}.source_type", ['expense', 'sales_receipt'])
-                    ->whereIn("{$alias}.source_id", DB::table('documents as md')->where(['md.company_id' => $companyId, 'md.payment_method' => $method])->select('md.id'))));
+                    ->whereIn("{$alias}.source_id", $paidAtOnce->select('md.id'))));
         }
         if ($this->createdBy !== null) {
             // As the Created by column: who made the document, else who posted the entry.
@@ -792,11 +814,37 @@ final class ReportFilter
         return $q;
     }
 
+    /** Whether a payment method narrows: a kind (an older link) or one of the company's methods. */
+    private function narrowsByMethod(): bool
+    {
+        return $this->paymentMethod !== null || $this->paymentMethodId !== null;
+    }
+
+    /**
+     * A query narrowed to the method asked for, on its table's method and kind columns (fixed names; the values are
+     * bound): a kind by the kind; one of the company's methods by the method, and a built-in one also by the rows of its
+     * kind from before 173, which name no method (as the transaction report names them).
+     */
+    private function byMethod(Builder $q, string $methodColumn, string $kindColumn): Builder
+    {
+        if ($this->paymentMethod !== null) {
+            $q->where($kindColumn, $this->paymentMethod);
+        }
+        if ($this->paymentMethodId !== null) {
+            $id = $this->paymentMethodId;
+            $kind = $this->paymentMethodBuiltInKind;
+            $q->where(fn (Builder $w) => $w->where($methodColumn, $id)
+                ->when($kind !== null, fn (Builder $w) => $w->orWhere(fn (Builder $old) => $old->whereNull($methodColumn)->where($kindColumn, $kind))));
+        }
+
+        return $q;
+    }
+
     /** Whether a condition on the entry itself narrows (entryConditions). */
     private function entryNarrows(): bool
     {
         return $this->number !== null || $this->reference !== null || $this->sources !== [] || $this->currency !== null
-            || $this->paymentMethod !== null || $this->createdBy !== null;
+            || $this->narrowsByMethod() || $this->createdBy !== null;
     }
 
     // The invoice and bill lists: documents.
@@ -844,9 +892,7 @@ final class ReportFilter
         if ($this->currency !== null) {
             $q->where('fd.currency', $this->currency);
         }
-        if ($this->paymentMethod !== null) {
-            $q->where('fd.payment_method', $this->paymentMethod);
-        }
+        $this->byMethod($q, 'fd.payment_method_id', 'fd.payment_method');
         foreach (Dimension::COLUMNS as $column) {   // fixed column names; the ids are bound
             if (! isset($this->dimensions[$column])) {
                 continue;
@@ -920,9 +966,7 @@ final class ReportFilter
         if ($this->currency !== null) {
             $q->where('fp.currency', $this->currency);
         }
-        if ($this->paymentMethod !== null) {
-            $q->where('fp.method', $this->paymentMethod);
-        }
+        $this->byMethod($q, 'fp.payment_method_id', 'fp.method');
         if ($this->createdBy !== null) {
             // Who posted the payment's entry (the list's Created by).
             $q->whereIn('fp.journal_entry_id', DB::table('journal_entries as fe')->where(['fe.company_id' => $companyId, 'fe.posted_by' => $this->createdBy])->select('fe.id'));

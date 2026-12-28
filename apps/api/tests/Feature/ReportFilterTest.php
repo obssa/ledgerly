@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Domain\Reports\ReportFilter;
 use Tests\CompanyFixtures;
 use Tests\RefreshLedgerDatabase;
 use Tests\TestCase;
@@ -429,6 +430,53 @@ final class ReportFilterTest extends TestCase
         $this->assertNotEmpty($by);
         $this->assertSame(['Abyssinia Coffee'], $by->pluck('created_by')->unique()->values()->all());
         $this->assertSame(['Abyssinia Coffee'], $this->rows('invoices', ['created_by' => $this->c['user']])->pluck('created_by')->unique()->values()->all());
+    }
+
+    public function test_payment_method_is_one_of_the_companys_methods_its_own_too(): void
+    {
+        $userA = $this->lastUser;
+        $b = $this->companyWithRecords('other@example.test', 'Harar Traders');
+        $this->actingAs($userA, 'sanctum');
+        $method = fn (string $company, string $name) => (string) $this->owner()->table('payment_methods')->where(['company_id' => $company, 'name' => $name])->value('id');
+
+        // The choices: the company's methods, built-in first, its own and the switched-off ones too, by name.
+        $business = $this->postJson('/api/v1/payment-methods', ['name' => 'Telebirr business', 'works_like' => 'mobile_money'], $this->h)->assertCreated()->json('id');
+        $paid = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'],
+            'payment_date' => '2026-11-12', 'currency' => 'ETB', 'amount' => '250', 'reference' => 'TB-5510', 'payment_method_id' => $business], $this->h)->assertCreated()->json('id');
+        $this->putJson("/api/v1/payment-methods/{$business}", ['active' => false], $this->h)->assertOk();
+        $choices = collect($this->getJson('/api/v1/reports/filter-choices', $this->h)->assertOk()->json('payment_methods'));
+        $this->assertSame(['id' => $business, 'name' => 'Telebirr business', 'works_like' => 'mobile_money', 'active' => false], $choices->firstWhere('id', $business));
+        $this->assertSame('Bank transfer', $choices->first()['name'], 'built-in first, by name');
+        $this->assertNull($choices->firstWhere('id', $method($b['company'], 'Cash')), 'never another company\'s');
+
+        // Its own method: that payment alone, on the list and in the ledger; switched off, it is still found.
+        $rows = $this->rows('payments_received', ['payment_method_id' => $business]);
+        $this->assertSame([$paid], $rows->pluck('id')->all());
+        $this->assertSame(['Telebirr business'], $rows->pluck('method')->all());
+        $this->assertSame([$this->entryOf('payments', $paid)], self::entries($this->lines(['payment_method_id' => $business])));
+        // A built-in method: the payments of that method, never the ones of a company's own method of the same kind.
+        $cash = $method($this->c['company'], 'Cash');
+        $cashRows = $this->rows('payments_received', ['payment_method_id' => $cash]);
+        $this->assertContains($this->c['payment'], $cashRows->pluck('id')->all());
+        $this->assertNotContains($paid, $cashRows->pluck('id')->all());
+        $this->assertNotContains($paid, $this->rows('payments_received', ['payment_method_id' => $method($this->c['company'], 'Mobile money')])->pluck('id')->all());
+
+        // A payment from before 173 names no method: a built-in method takes it by its kind, a company's own never does.
+        $builtIn = (new ReportFilter(paymentMethodId: $cash, paymentMethodBuiltInKind: 'cash'))->paymentIds($this->c['company']);
+        $this->assertStringContainsString('"fp"."payment_method_id" = ? or ("fp"."payment_method_id" is null and "fp"."method" = ?)', $builtIn->toSql());
+        $this->assertSame([$this->c['company'], $cash, 'cash'], $builtIn->getBindings());
+        $this->assertStringNotContainsString('is null', (new ReportFilter(paymentMethodId: $business))->paymentIds($this->c['company'])->toSql());
+
+        // Another company's method, or no method at all: refused, never an empty list.
+        foreach ([$method($b['company'], 'Cash'), '00000000-0000-0000-0000-000000000000'] as $id) {
+            $this->getJson('/api/v1/reports/transactions?' . http_build_query(['report' => 'payments_received', ...self::NOV, 'payment_method_id' => $id]), $this->h)
+                ->assertUnprocessable()->assertJsonValidationErrors('payment_method_id');
+        }
+        $this->getJson('/api/v1/reports/general-ledger?' . http_build_query([...self::NOV, 'payment_method_id' => 'cash']), $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('payment_method_id');
+        // A list of invoices takes no method.
+        $this->getJson('/api/v1/reports/transactions?' . http_build_query(['report' => 'invoices', ...self::NOV, 'payment_method_id' => $cash]), $this->h)
+            ->assertUnprocessable()->assertJsonValidationErrors('payment_method_id');
     }
 
     public function test_a_filter_a_report_does_not_take_a_bad_range_or_another_companys_id_is_refused(): void
