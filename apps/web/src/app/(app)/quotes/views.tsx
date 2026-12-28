@@ -24,6 +24,7 @@ import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 import { QuoteConvert, QuoteDeliver, QuoteDeposit, QuoteEmail, QuoteStepForm } from "./QuoteActions";
 
 /*
@@ -106,7 +107,7 @@ export async function NewQuote({ kind }: { kind: QuoteKind }) {
   const options = await getInvoiceOptions(kind);
   return (
     <>
-      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <FormValue field="number" initial={suggestedNumber(options, kind)} /> <Pill>Draft</Pill></>} />
+      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <FormValue field="number" initial={suggestedNumber(options, kind)} /> <Pill>Draft</Pill></>} actions={<CustomizeFormLink />} />
       <InvoiceForm options={options} kind={kind} />
     </>
   );
@@ -121,7 +122,7 @@ export async function EditQuote({ kind, id }: { kind: QuoteKind; id: string }) {
 
   return (
     <>
-      <PageTitle crumbs={eyebrow(kind, "Edit")} title={<>{doc.status === "draft" ? "Edit" : "Revise"} {WORDS[kind].one.toLowerCase()} {doc.number && <span className="num">{doc.number}</span>} <Pill tone={s.tone}>{s.label}</Pill></>} />
+      <PageTitle crumbs={eyebrow(kind, "Edit")} title={<>{doc.status === "draft" ? "Edit" : "Revise"} {WORDS[kind].one.toLowerCase()} {doc.number && <span className="num">{doc.number}</span>} <Pill tone={s.tone}>{s.label}</Pill></>} actions={<CustomizeFormLink />} />
       {doc.status !== "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
           {kind === "quote" ? "The customer has this quote." : "This order is confirmed."} Saving keeps the earlier version, with what changed, and the number stays.

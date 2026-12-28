@@ -38,6 +38,8 @@ import { NameNoteView, QuickReceive, QuickRefund, useOpenForNames } from "./Depo
 
 /** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
 const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "operating", "cogs", "fixed_asset", "prepayment"];
+/** A tracking column's heading, and its name on a phone's card. */
+const DIM_LABEL = { class: "Class", project: "Project", location: "Location" } as const;
 
 /**
  * A bank deposit, as on the bank's slip: the account it goes into, the payments waiting in undeposited funds that are
@@ -232,7 +234,8 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
     }
     setCleared(out);   // notes from an earlier choice of deposit account no longer apply
   };
-  const dims = { location: options.dimensions.filter((d) => d.kind === "location"), class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project") };
+  // Tracking columns, in the order every form's lines have them: class, project, location.
+  const dims = { class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project"), location: options.dimensions.filter((d) => d.kind === "location") };
   const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
   // Step 8: the name on a line, and what the deposit says about what is open for them in its currency.
@@ -422,13 +425,15 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
           )}
         </div>
         {/* The lines never scroll sideways (28 Dec 2026): the figures and lists keep a set width, the name, the account
-            and the description share the rest, and tracking goes on a row under its line. */}
+            and the description share the rest, and tracking (class, location, project) is columns of the line, so a
+            line is one row. With tracking columns the name and the account take a little less. */}
         <LineTable>
           <table className="tbl tbl-tight line-cards">
             <thead><tr>
-              <th scope="col" className="w-8">#</th><th scope="col" className="w-[17%]">Received from</th><th scope="col" className="w-[22%]">Account</th><th scope="col">Description</th>
+              <th scope="col" className="w-8">#</th><th scope="col" className={dimCols.length > 0 ? "w-[15%]" : "w-[17%]"}>Received from</th><th scope="col" className={dimCols.length > 0 ? "w-[18%]" : "w-[22%]"}>Account</th><th scope="col">Description</th>
               <th scope="col" className="w-[9rem]">Method</th><th scope="col" className="w-[8rem]">Ref no.</th><th scope="col" className="w-[9.5rem] !text-right">Amount</th>
               {showTax && <th scope="col" className="w-[10rem]">Tax</th>}
+              {dimCols.map((k) => <th key={k} scope="col" className="w-[9.5rem]">{DIM_LABEL[k]}</th>)}
               <th scope="col" className="w-10"><span className="sr-only">Remove</span></th>
             </tr></thead>
             <tbody>
@@ -444,7 +449,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 const named = nameOn(l);
                 return (
                   <Fragment key={l.key}>
-                  <tr className={dimCols.length > 0 || says ? "line-has-more" : undefined}>
+                  <tr className={says && named ? "line-has-more" : undefined}>
                     <td className="num text-muted max-sm:hidden">{i + 1}</td>
                     <td data-label="Received from">
                       <select className={`field min-w-[140px] ${nameBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} received from`} value={l.contact_id}
@@ -511,38 +516,34 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                         )}
                       </td>
                     )}
+                    {dimCols.map((k) => {
+                      const col = `${k}_id` as "location_id" | "class_id" | "project_id";
+                      return (
+                        <td key={k} data-label={DIM_LABEL[k]}>
+                          <select className={`field min-w-[8.5rem] ${lineError(l.key, col) ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} ${k}`} value={l[col]}
+                            onChange={(e) => setLine(l.key, { [col]: e.target.value })}>
+                            <option value="">—</option>
+                            {dims[k].map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                          </select>
+                        </td>
+                      );
+                    })}
                     <td className="line-remove">
                       <button type="button" className="rounded px-2 text-lg text-muted hover:text-bad" aria-label={`Remove line ${i + 1}`}
                         onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [newDepositLine()]))}>×</button>
                     </td>
                   </tr>
-                  {/* Tracking on a row of its own under the line, and what is open for its name (step 8). */}
-                  {(dimCols.length > 0 || says) && (
+                  {/* What is open for the line's name (step 8), on a row under the line it belongs to; only these lines have
+                      one. The line's tracking is columns of the line itself. */}
+                  {says && named && (
                     <tr className="line-more">
                       <td className="max-sm:hidden" />
-                      <td colSpan={showTax ? 8 : 7} className="line-wide">
-                        {dimCols.length > 0 && <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${says ? "mb-2" : ""}`}>
-                          {dimCols.map((k) => {
-                            const col = `${k}_id` as "location_id" | "class_id" | "project_id";
-                            return (
-                              <label key={k} className="line-tag">
-                                <span>{k === "class" ? "Class" : k === "location" ? "Location" : "Project"}</span>
-                                <select className={`field ${lineError(l.key, col) ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} ${k}`} value={l[col]}
-                                  onChange={(e) => setLine(l.key, { [col]: e.target.value })}>
-                                  <option value="">—</option>
-                                  {dims[k].map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                </select>
-                              </label>
-                            );
-                          })}
-                        </div>}
-                        {says && named && (
-                          <div id={`name-note-${l.key}`}>
-                            <NameNoteView note={says} contactId={named.id} currency={currency}
-                              onReceive={() => setQuick({ kind: "receive", key: l.key })} onRefund={() => setQuick({ kind: "refund", key: l.key })}
-                              onKeep={() => setDismissed((d) => dismissNote(d, l.key, named.id))} />
-                          </div>
-                        )}
+                      <td colSpan={(showTax ? 8 : 7) + dimCols.length} className="line-wide">
+                        <div id={`name-note-${l.key}`}>
+                          <NameNoteView note={says} contactId={named.id} currency={currency}
+                            onReceive={() => setQuick({ kind: "receive", key: l.key })} onRefund={() => setQuick({ kind: "refund", key: l.key })}
+                            onKeep={() => setDismissed((d) => dismissNote(d, l.key, named.id))} />
+                        </div>
                       </td>
                     </tr>
                   )}
@@ -550,7 +551,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 );
               })}
             </tbody>
-            <tfoot><tr className="font-semibold"><td colSpan={6} className="max-sm:hidden">Other funds total</td><td data-label="Other funds total" className="num text-right">{formatAmount(typed)}</td>{showTax && <td className="max-sm:hidden" />}<td className="max-sm:hidden" /></tr></tfoot>
+            <tfoot><tr className="font-semibold"><td colSpan={6} className="max-sm:hidden">Other funds total</td><td data-label="Other funds total" className="num text-right">{formatAmount(typed)}</td>{showTax && <td className="max-sm:hidden" />}<td colSpan={1 + dimCols.length} className="max-sm:hidden" /></tr></tfoot>
           </table>
         </LineTable>
         <div className="flex flex-wrap gap-2 px-3 pb-2">

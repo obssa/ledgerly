@@ -293,7 +293,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const [locations, setLocations] = useState(options.locations ?? []);
   const classesBy = options.demo && classes.length === 0 ? "off" : content?.track_classes ?? "off";
   const locationsBy = options.demo && locations.length === 0 ? "off" : content?.track_locations ?? "off";
-  // A line's tracking goes on a row of its own under it.
+  // A line's tracking: its own columns of the line (class, project, location), so the product column takes less.
   const tracked = classesBy === "line" || projects.length > 0 || locationsBy === "line";
   const customFields = (content?.custom_fields ?? []).filter((f) => (purchase_ ? f.purchases : f.sales));
   // 112: who it goes to and where, filled from the customer (or supplier) and changed per document.
@@ -704,7 +704,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // A sales form has no account column (the product says where its income goes); Customize brings it back.
   const accountColumn = !sale || Boolean(show.line_account);
   /** The amounts before tax by the account they post to (a stock product on a purchase: inventory), largest first. */
-  // Line columns for class, project and location come last, each its own column (stacked on a phone, as every cell is).
+  // Line columns for class, project and location come after the tax (and the account), before the line's amount, each
+  // its own column, so a line is one row (labelled fields of a card on a phone, as every cell is).
   // Step 8: with more than one currency in use, the money columns name the document's ("Unit price (USD)").
   const cur = options.currencies.length > 1 ? ` (${currency})` : "";
   /** The class or location chosen beside + Add line (Class for every line…), given to every line of that table. */
@@ -935,12 +936,6 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
             <label className="field-label" htmlFor="reason">What changed (kept with the earlier version)</label>
             <LineText className="field max-w-[640px]" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
           </Card>
-        )}
-        {!requisition && (
-          <div className="flex justify-end">
-            {/* Customize: which fields the form shows, in Settings. */}
-            <Link href="/settings/forms#form-content" className="text-[13px] font-semibold text-primary hover:underline">Customize this form</Link>
-          </div>
         )}
         <Card label={requisition ? "The request" : `${words.party} and terms`}>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
@@ -1177,11 +1172,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               <table className="tbl tbl-tight line-cards">
                 <thead>
                   <tr>
-                    {/* The figures, the tax and the buttons keep a set width; the product or account and the
-                        description share the rest of the window, the description most (28 Dec 2026). */}
+                    {/* The figures, the tax, the tracking and the buttons keep a set width; the product or account
+                        and the description share the rest of the window, the description most (28 Dec 2026). With
+                        tracking columns the product takes less, so a line still fits on one row on a laptop. */}
                     {show.service_date && <th scope="col" className="w-[10rem]">Service date</th>}
-                    {t.mode === "category" && <th scope="col" className="w-[26%]">Category</th>}
-                    {t.mode !== "category" && itemsShown && <th scope="col" className="w-[22%]">Product/service</th>}
+                    {t.mode === "category" && <th scope="col" className={tracked ? "w-[22%]" : "w-[26%]"}>Category</th>}
+                    {t.mode !== "category" && itemsShown && <th scope="col" className={tracked ? "w-[18%]" : "w-[22%]"}>Product/service</th>}
                     {t.mode !== "category" && show.sku && itemsShown && <th scope="col" className="w-[7rem]">SKU</th>}
                     <th scope="col">Description</th>
                     {t.mode !== "category" && <th scope="col" className="w-[5.5rem]">Qty</th>}
@@ -1190,6 +1186,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     {t.mode === "category" && <th scope="col" className="w-[9.5rem] !text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
                     {!untaxed && <th scope="col" className="w-[11rem]">Tax</th>}
                     {t.mode === "sale" && accountColumn && <th scope="col" className="w-[18%]">{words.account}</th>}
+                    {classesBy === "line" && <th scope="col" className="w-[9.5rem]">Class</th>}
+                    {projects.length > 0 && <th scope="col" className="w-[9.5rem]">Project</th>}
+                    {locationsBy === "line" && <th scope="col" className="w-[9.5rem]">Location</th>}
                     {t.mode !== "category" && <th scope="col" className="w-[9rem] !text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
                     <th scope="col" className="w-12"><span className="sr-only">Remove</span></th>
                   </tr>
@@ -1197,11 +1196,6 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                 <tbody>
                   {lines.filter((l) => t.mode === "sale" || l.section === t.mode).map((l, i) => {
                     const ok = isSignedDecimal(l.quantity) && isSignedDecimal(l.unitPrice);
-                    // The line's cells, for its tracking row to span them.
-                    const columns = (show.service_date ? 1 : 0)
-                      + (t.mode === "category" ? 1 : (itemsShown ? 1 : 0) + (show.sku && itemsShown ? 1 : 0))
-                      + 1 + (t.mode === "category" ? 1 : 2 + (withUnits ? 1 : 0)) + (untaxed ? 0 : 1)
-                      + (t.mode === "sale" && accountColumn ? 1 : 0) + (t.mode !== "category" ? 1 : 0) + 1;
                     const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) }, currency, inclusive) : null;
                     const accountCell = (
                       <td data-label={t.mode === "category" ? "Category" : words.account} className="line-wide">
@@ -1215,8 +1209,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                       </td>
                     );
                     return (
-                      <Fragment key={l.key}>
-                      <tr className={`${lineError(l) ? "bg-bad-tint" : ""} ${tracked ? "line-has-more" : ""}`}>
+                      <tr key={l.key} className={lineError(l) ? "bg-bad-tint" : undefined}>
                         {show.service_date && (
                           <td data-label="Service date"><DateInput className="field w-[140px]" aria-label="Service date" value={l.serviceDate ?? ""} onValue={(v) => update(l.key, { serviceDate: v })} /></td>
                         )}
@@ -1291,51 +1284,38 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                           </td>
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
+                        {/* Tracking (class, project, location): columns of the line, so a line is one row (28 Dec 2026). */}
+                        {classesBy === "line" && (
+                          <td data-label="Class">
+                            <select aria-label="Class" className="field min-w-[8.5rem]" value={l.classId ?? ""}
+                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
+                              <option value="">—</option>
+                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
+                              {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                            </select>
+                          </td>
+                        )}
+                        {projects.length > 0 && (
+                          <td data-label="Project">
+                            <select aria-label="Project" className="field min-w-[8.5rem]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                              <option value="">—</option>
+                              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
+                            </select>
+                          </td>
+                        )}
+                        {locationsBy === "line" && (
+                          <td data-label="Location">
+                            <select aria-label="Location" className="field min-w-[8.5rem]" value={l.locationId ?? ""}
+                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
+                              <option value="">—</option>
+                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
+                              {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                            </select>
+                          </td>
+                        )}
                         {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{lineNote(l, amt)}</> : <><span className="text-muted">—</span>{lineNote(l, null)}</>}</td>}
                         <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
                       </tr>
-                      {/* Tracking (class, project, location) on a row of its own under the line (28 Dec 2026), so the
-                          line keeps to the width of the window however many are used. */}
-                      {tracked && (
-                        <tr className={`line-more ${lineError(l) ? "bg-bad-tint" : ""}`}>
-                          <td colSpan={columns} className="line-wide">
-                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                              {classesBy === "line" && (
-                                <label className="line-tag">
-                                  <span>Class</span>
-                                  <select aria-label="Class" className="field" value={l.classId ?? ""}
-                                    onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
-                                    <option value="">—</option>
-                                    {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                                    {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                                  </select>
-                                </label>
-                              )}
-                              {projects.length > 0 && (
-                                <label className="line-tag">
-                                  <span>Project</span>
-                                  <select aria-label="Project" className="field" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
-                                    <option value="">—</option>
-                                    {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
-                                  </select>
-                                </label>
-                              )}
-                              {locationsBy === "line" && (
-                                <label className="line-tag">
-                                  <span>Location</span>
-                                  <select aria-label="Location" className="field" value={l.locationId ?? ""}
-                                    onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
-                                    <option value="">—</option>
-                                    {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                                    {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                                  </select>
-                                </label>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                      </Fragment>
                     );
                   })}
                 </tbody>
