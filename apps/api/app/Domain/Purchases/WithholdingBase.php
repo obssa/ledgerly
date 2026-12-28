@@ -80,6 +80,35 @@ final class WithholdingBase
     }
 
     /**
+     * 172: the base of each expense or cash sale, in its own currency: its subtotal (before VAT, after any discount: the
+     * lines keep their share of it) less what is not a purchase (a loan repaid, a payment to the tax authority), as goods
+     * and services.
+     *
+     * @param list<string> $documentIds the company's own
+     * @return array<string, array{base: string, goods: string, services: string}>
+     */
+    public function ofDocuments(string $companyId, array $documentIds): array
+    {
+        if ($documentIds === []) {
+            return [];
+        }
+        $documents = DB::table('documents')->where('company_id', $companyId)->whereIn('id', $documentIds)->get(['id', 'subtotal']);
+        $goodsOf = $this->goodsSubtotals($companyId, $documentIds);
+        $otherOf = $this->notPurchasedSubtotals($companyId, $documentIds);
+
+        $out = [];
+        foreach ($documents as $d) {
+            $base = BigDecimal::of((string) $d->subtotal)->minus($otherOf[$d->id] ?? '0');
+            $base = $base->isNegative() ? BigDecimal::zero() : $base;
+            $goods = BigDecimal::of($goodsOf[$d->id] ?? '0');
+            $goods = $goods->isGreaterThan($base) ? $base : $goods;
+            $out[$d->id] = ['base' => (string) $base->toScale(2), 'goods' => (string) $goods->toScale(2), 'services' => (string) $base->minus($goods)->toScale(2)];
+        }
+
+        return $out;
+    }
+
+    /**
      * The base of each payment, in the payment's currency: before VAT, as goods and services.
      *
      * @param list<string> $paymentIds the company's own

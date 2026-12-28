@@ -38,6 +38,18 @@ final class PaymentReceivedController extends Controller
 
     public const METHODS = ['cash', 'bank_transfer', 'cheque', 'card', 'mobile_money', 'other'];
 
+    /**
+     * 172: what the country's rules say about tax a customer withholds from the company (the usual rate and the
+     * threshold), for the suggestion on Receive payment and on a cash sale. The amount is the customer's certificate's.
+     */
+    public function withholding(\App\Domain\Purchases\WithholdingAdvice $advice): JsonResponse
+    {
+        $this->authorizeCompany('payments.receive');
+        $company = app(CurrentCompany::class)->get();
+
+        return response()->json($advice->received($company));
+    }
+
     public function index(Request $request): JsonResponse
     {
         $this->authorizeCompany('payments.view');

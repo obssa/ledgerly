@@ -286,6 +286,12 @@ final class TenantIsolationTest extends TestCase
             'reclassifying B\'s ledger line' => ['POST', '/api/v1/journal-entries/reclassify', ['line_ids' => [$this->b['bank_line']], 'to_account_id' => $this->a['rent'], 'date' => '2026-11-10']],
             'reclassifying onto B\'s account' => ['POST', '/api/v1/journal-entries/reclassify', ['line_ids' => [$this->a['bank_line']], 'to_account_id' => $this->b['rent'], 'date' => '2026-11-10']],
             'tax return settled from B\'s bank' => ['POST', "/api/v1/tax-returns/{$this->a['tax_return']}/settle", ['date' => '2026-11-10', 'bank_account_id' => $this->b['bank']]],
+            // 172: tax customers withheld, cleared to another company's account.
+            'withholding cleared to B\'s expense' => ['POST', '/api/v1/tax/withholding/clear', ['how' => 'write_off', 'date' => '2026-11-10', 'amount' => '1.00',
+                'account_id' => $this->b['rent'], 'note' => 'Planted']],
+            'expense with tax withheld from B\'s supplier' => ['POST', '/api/v1/expenses', ['contact_id' => $this->b['supplier'], 'paid_from_account_id' => $this->a['bank'],
+                'payment_method' => 'cash', 'issue_date' => '2026-11-10', 'currency' => 'ETB', 'withholding' => '1.00',
+                'lines' => [['description' => 'Planted', 'quantity' => '1', 'unit_price' => '10', 'account_id' => $this->a['rent']]]]],
             'invoice line on B\'s project' => ['POST', '/api/v1/invoices', $invoice([], ['project_id' => $this->b['project']])],
             'invoice at B\'s location' => ['POST', '/api/v1/invoices', [...$invoice(), 'location_id' => $this->b['dimension']]],
             'invoice line at B\'s location' => ['POST', '/api/v1/invoices', $invoice([], ['location_id' => $this->b['dimension']])],

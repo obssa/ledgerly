@@ -33,7 +33,7 @@ credit. The payment also records the tax the customer withheld and any fee the b
 | Field | What to enter |
 | --- | --- |
 | **Amount received (ETB)** | What the customer paid, in the payment's currency. Required. |
-| **Tax withheld by the customer** | The amount on the customer's withholding certificate, if they withheld tax. |
+| **Tax withheld by the customer** | The amount on the customer's withholding certificate, if they withheld tax. Once you enter what the payment settles, the hint shows the usual amount, for example "suggested 750.00". |
 | **Their certificate number** | Shown once you enter withholding. Keep the certificate: it backs your credit against profit tax. |
 | **Bank fee kept** | A fee the bank or wallet took off the amount. The account receives the amount less the fee. |
 | **Date** | The day the money arrived. |

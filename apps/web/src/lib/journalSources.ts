@@ -47,6 +47,7 @@ export const SOURCE_FILTERS: readonly (readonly [key: string, label: string, gro
   ["lease_payment", "Lease payments", "Fixed assets and leases"],
 
   ["tax_settlement", "Tax settlements", "Tax and currency"],
+  ["withholding_cleared", "Withholding tax cleared", "Tax and currency"],
   ["revaluation", "Currency revaluations", "Tax and currency"],
   ["fx_remainder", "Exchange differences cleared", "Tax and currency"],
 

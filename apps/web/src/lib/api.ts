@@ -1181,13 +1181,34 @@ export interface TaxWorksheet {
   credit_carried_forward?: string;
   sales?: { rates: TaxRateRow[]; documents: TaxDocumentRow[]; taxable: string; tax: string };
   purchases?: { rates: TaxRateRow[]; documents: TaxDocumentRow[]; taxable: string; tax: string };
-  withheld?: TaxWithholdingRegister;
-  withheld_by_customers?: TaxWithholdingRegister;
+  withheld?: TaxWithholdingRegister & {
+    /** 172: bill and expense lines that paid withholding payable to the authority: outside the period's withholding. */
+    paid_to_authority?: TaxWithholdingLines };
+  withheld_by_customers?: TaxWithholdingRegister & {
+    /** 172: tax paid in advance on a bill or an expense line (at customs, say), and what was cleared. */
+    paid_in_advance?: TaxWithholdingLines; cleared?: TaxWithholdingCleared };
+  /** 172: what each withholding account holds at the end of the period (withholding worksheets only). */
+  balances?: { payable: string; receivable: string };
+  /** 172: the accounts the clearing of tax customers withheld offers (for whoever may file). */
+  clearing_accounts?: { use: { id: string; code: string; name: string }[]; write_off: { id: string; code: string; name: string }[];
+    default_use: string | null; default_write_off: string | null } | null;
   other: { output: string; input: string; entries: { id: string; number: number; display_number?: string | null; date: string; memo: string | null; source_type: string; output: string; input: string }[] };
   filed?: { id: string; period_start: string; period_end: string; filed_on: string }[];
   /** The assistant's look over the period before filing (step 8); null while the assistant is not offered. */
   pre_check?: { findings: TaxPreFinding[]; adviser: string } | null;
-  can?: { file: boolean };
+  can?: { file: boolean; clear?: boolean };
+}
+
+/** 172: bill and expense lines on a withholding account, in the company's currency. */
+export interface TaxWithholdingLines {
+  lines: { id: string; type: string; number: string | null; date: string; contact: string | null; reference: string | null; amount: string }[];
+  total: string;
+}
+
+/** 172: tax customers withheld that was cleared (used against profit tax or written off), and clearings undone. */
+export interface TaxWithholdingCleared {
+  rows: { id: string; number: number; display_number?: string | null; date: string; memo: string | null; amount: string; undoing: boolean; undone: boolean }[];
+  total: string;
 }
 
 export type FilingStatus = "paid" | "filed" | "overdue" | "due_soon" | "due" | "open";
@@ -1202,7 +1223,9 @@ export interface TaxCalendar {
 
 export interface TaxWithholdingRegister {
   /** base: the price before VAT the tax was withheld on (missing on returns filed before it was kept). */
-  payments: { id: string; date: string; contact: string | null; tax_id: string | null; reference: string | null; certificate: string | null; gross: string; base?: string; withheld: string }[];
+  payments: { id: string; date: string; contact: string | null; tax_id: string | null; reference: string | null; certificate: string | null; gross: string; base?: string; withheld: string;
+    /** 172: payment, expense or sales_receipt (missing on returns filed before expenses and cash sales were in it: a payment), and the document's number. */
+    type?: string; number?: string | null }[];
   gross: string;
   base?: string;
   tax: string;
@@ -1225,6 +1248,25 @@ export interface TaxReturn {
   figures?: TaxWorksheet;
   settlement?: { id: string; number: number; date: string } | null;
   can?: { settle: boolean };
+  /** 172: what settling it today would pay (GET tax-returns/{id}/settle-preview for another day); null once settled. */
+  settle_preview?: TaxSettlePreview | null;
+}
+
+/**
+ * 172: what settling a return on a day pays. A withholding return pays only what is still owed: withholding payable at
+ * the end of its period less what was paid to the authority after it (`payments`: bill and expense lines, voids,
+ * earlier returns' settlements), at most its due; `covered` says why nothing is left, when nothing is. VAT and
+ * turnover tax pay their due.
+ */
+export interface TaxSettlePreview {
+  date: string;
+  due: string;
+  held_at_end: string | null;
+  paid_after: string;
+  still_owed: string;
+  paid: string;
+  payments: { id: string; number: number; display_number: string | null; source: { type: string; id: string | null; number?: string | null } | null; date: string; memo: string | null; amount: string }[];
+  covered: string | null;
 }
 
 /** Module 6, accountant tools: an entry the review queue flags, and its review once marked. */
@@ -1488,6 +1530,8 @@ export interface Invoice {
   tax_total: string;
   total: string;
   amount_due: string;
+  /** 172: on the open list Receive payment reads, the goods part of the subtotal (for the withholding thresholds). */
+  goods_subtotal?: string;
   /** The entry it posted (null while a draft). */
   journal_entry_id?: string | null;
   lines?: InvoiceLine[];
@@ -1558,6 +1602,10 @@ export interface Expense extends Bill {
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
+  /** 172: the tax withheld from the supplier (owed to the authority) and the withholding certificate's number; what it was worked out on. */
+  withholding?: string;
+  withholding_certificate?: string | null;
+  withholding_base?: { base: string; goods: string; services: string } | null;
   /** Why a posted expense cannot be edited in place (it came in with the opening balances…); null when it can. */
   correct_blocked?: string | null;
   /** What an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books); not refusals. */
@@ -1583,6 +1631,9 @@ export interface SalesReceipt extends Invoice {
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
+  /** 172: the tax the customer withheld (claimed back against profit tax) and their certificate's number; the total stays whole. */
+  withholding?: string;
+  withholding_certificate?: string | null;
   /** 082: registered with the tax authority like an invoice; once registered it is corrected with a credit note. */
   einvoice_submissions?: EInvoiceSubmission[];
   /** A draft (E1) is changed and posted by whoever may record cash sales. correct: a posted one edited in place, with a reason (155). */
@@ -1861,7 +1912,8 @@ export interface WithholdingAdvice {
   goods_above: string | null;
   services_above: string | null;
   note: string;
-  cash_limit: string | null;
+  /** Only on a payment to a supplier: the country's limit on one cash payment. */
+  cash_limit?: string | null;
 }
 
 /** A payment received (Module 2). Recorded once; reversed, never changed. */
@@ -2830,8 +2882,15 @@ export const ledgerly = {
   taxReturns: (ctx: RequestOptions) => api<{ data: TaxReturn[]; can: { file: boolean } }>("tax-returns", ctx),
   taxReturn: (id: string, ctx: RequestOptions) => api<TaxReturn>(`tax-returns/${encodeURIComponent(id)}`, ctx),
   fileTaxReturn: (body: Record<string, unknown>, ctx: RequestOptions) => api<TaxReturn>("tax-returns", { ...ctx, method: "POST", body }),
+  /** 172: clear tax customers withheld (used against profit tax, or written off), and undo a clearing. */
+  clearWithholding: (body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<{ entry: { id: string; number: number }; balance: string }>("tax/withholding/clear", { ...ctx, method: "POST", body }),
+  undoWithholdingClearing: (entryId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<{ reversal: { id: string; number: number } }>(`tax/withholding/cleared/${encodeURIComponent(entryId)}/reverse`, { ...ctx, method: "POST", body }),
   settleTaxReturn: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<TaxReturn>(`tax-returns/${encodeURIComponent(id)}/settle`, { ...ctx, method: "POST", body }),
+  taxSettlePreview: (id: string, date: string, ctx: RequestOptions) =>
+    api<TaxSettlePreview>(`tax-returns/${encodeURIComponent(id)}/settle-preview`, { ...ctx, query: { date } }),
   reviewQueue: (q: { from?: string; to?: string; reviewed?: string }, ctx: RequestOptions) => api<ReviewQueue>("journal-entries/review", { ...ctx, query: q }),
   reviewEntry: (id: string, note: string | null, ctx: RequestOptions) =>
     api<{ id: string; number: number; flags: string[] }>(`journal-entries/${encodeURIComponent(id)}/review`, { ...ctx, method: "POST", body: note ? { note } : {} }),
@@ -2958,6 +3017,9 @@ export const ledgerly = {
   reversePaymentMade: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-made/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   withholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`payments-made/withholding/${encodeURIComponent(supplierId)}`, ctx),
+  /** 172: the same for an expense (whoever records expenses may ask), and for what a customer withholds from the company. */
+  expenseWithholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`expenses/withholding/${encodeURIComponent(supplierId)}`, ctx),
+  receivedWithholdingAdvice: (ctx: RequestOptions) => api<WithholdingAdvice>("payments-received/withholding", ctx),
   apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: Dims = {}) =>
     api<ArAgeing>("reports/ap-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
   supplierStatement: (id: string, q: { from?: string; to?: string }, ctx: RequestOptions) =>

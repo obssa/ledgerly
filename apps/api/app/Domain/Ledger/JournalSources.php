@@ -61,6 +61,7 @@ final class JournalSources
         'lease_payment' => ['lease payment', 'Fixed assets and leases'],
 
         'tax_settlement' => ['tax settlement', 'Tax and currency'],
+        'withholding_cleared' => ['withholding tax cleared', 'Tax and currency'],   // 172: tax customers withheld, used or written off
         'revaluation' => ['currency revaluation', 'Tax and currency'],
         'fx_remainder' => ['exchange difference cleared', 'Tax and currency'],
 

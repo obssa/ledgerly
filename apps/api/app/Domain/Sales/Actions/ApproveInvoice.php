@@ -211,6 +211,7 @@ final class ApproveInvoice
             lines: $lines,
             isCreditNote: $invoice->type === 'credit_note',
             sourceType: $invoice->type === 'sales_receipt' ? 'sales_receipt' : null,
+            withheld: \App\Domain\Tax\DocumentWithholding::posting($invoice),   // 172: what the customer withheld from a cash sale
         );
     }
 
@@ -272,6 +273,7 @@ final class ApproveInvoice
             lines: $lines,
             sourceType: $bill->type,
             selfAssessed: $selfAssessed,
+            withheld: \App\Domain\Tax\DocumentWithholding::posting($bill),   // 172: what was withheld from an expense's supplier
         );
     }
 }
