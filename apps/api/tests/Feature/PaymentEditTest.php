@@ -43,14 +43,14 @@ final class PaymentEditTest extends TestCase
     private function received(array $over = []): array
     {
         return ['contact_id' => $this->c['contact'], 'account_id' => $this->account('1000'), 'payment_date' => '2026-11-12', 'method' => 'cash',
-            'reference' => 'RC-1', 'currency' => 'ETB', 'amount' => '300', ...$over];
+            'reference' => 'RC-1', 'currency' => 'ETB', 'amount' => '300', 'acknowledge' => ['unallocated'], ...$over];
     }
 
     /** @return array<string, mixed> a payment to the fixture's supplier: 150.00 from the bank on 12 Nov */
     private function paid(array $over = []): array
     {
         return ['contact_id' => $this->c['supplier'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-12', 'method' => 'bank_transfer',
-            'reference' => 'TT-1', 'currency' => 'ETB', 'amount' => '150', ...$over];
+            'reference' => 'TT-1', 'currency' => 'ETB', 'amount' => '150', 'acknowledge' => ['unallocated'], ...$over];
     }
 
     public function test_a_posted_payment_is_edited_in_place_and_listed_once_everywhere(): void
@@ -448,7 +448,7 @@ final class PaymentEditTest extends TestCase
         $this->putJson("/api/v1/payments-received/{$id}", $change, $this->h)->assertStatus(409)->assertJsonPath('type', 'NeedsConfirmation')
             ->assertJsonPath('warnings.0.kind', 'closed_period')->assertJsonPath('warnings.0.closed_until', '2026-11-30');
         $this->assertSame([$reopened, $relocked], [$moves('period_reopened'), $moves('period_relocked')]);
-        $this->putJson("/api/v1/payments-received/{$id}", [...$change, 'acknowledge' => ['closed_period']], $this->h)->assertOk()->assertJsonPath('amount', '310.00');
+        $this->putJson("/api/v1/payments-received/{$id}", [...$change, 'acknowledge' => ['closed_period', 'unallocated']], $this->h)->assertOk()->assertJsonPath('amount', '310.00');
         $this->assertSame('2026-11-30', substr((string) $this->owner()->table('companies')->where('id', $this->c['company'])->value('books_closed_until'), 0, 10));
         $this->assertSame([$reopened + 1, $relocked + 1], [$moves('period_reopened'), $moves('period_relocked')], 'the reopening and the closing again are both on record');
     }
@@ -490,7 +490,7 @@ final class PaymentEditTest extends TestCase
         $hb = ['X-Company-Id' => $b['company']];
         // A real payment in each company, so the same request on one's own succeeds.
         $theirs = $this->postJson('/api/v1/payments-received', ['contact_id' => $b['contact'], 'account_id' => $b['bank'], 'payment_date' => '2026-11-12', 'method' => 'cash',
-            'currency' => 'ETB', 'amount' => '80'], $hb)->assertCreated()->json();
+            'currency' => 'ETB', 'amount' => '80', 'acknowledge' => ['unallocated']], $hb)->assertCreated()->json();
         $this->actingAs(User::query()->findOrFail($this->c['user']), 'sanctum');
         $ours = $this->postJson('/api/v1/payments-received', $this->received(), $this->h)->assertCreated()->json();
 
@@ -525,7 +525,7 @@ final class PaymentEditTest extends TestCase
 
         // Their own edit succeeds, and ours stays as it was left.
         $this->putJson("/api/v1/payments-received/{$theirs['id']}", ['account_id' => $b['bank'], 'payment_date' => '2026-11-12', 'method' => 'cash', 'amount' => '90',
-            'reason' => 'The receipt says 90'], $hb)->assertOk()->assertJsonPath('amount', '90.00')->assertJsonPath('contact_id', $b['contact']);
+            'reason' => 'The receipt says 90', 'acknowledge' => ['unallocated']], $hb)->assertOk()->assertJsonPath('amount', '90.00')->assertJsonPath('contact_id', $b['contact']);
         $this->assertSame(1, $this->owner()->table('payment_versions')->where('company_id', $b['company'])->count());
         $this->assertSame($standing, (string) $this->owner()->table('payments')->where('id', $ours['id'])->value('journal_entry_id'));
         $this->assertSame('300.00', (string) $this->owner()->table('payments')->where('id', $ours['id'])->value('amount'));

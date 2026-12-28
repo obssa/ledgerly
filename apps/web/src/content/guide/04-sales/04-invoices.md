@@ -76,7 +76,7 @@ still saved, and its page says so. Click **Approve and post** there to see the r
 | **Customer's PO number** | The customer's own order number. It is printed on the invoice, and carried over from the quote or sales order the invoice was made from. |
 | **Goods leave from** | The warehouse, shown when a line is a stock product. It starts on your main warehouse. |
 | **Amounts are** | **Exclusive of tax** (tax is added to the prices), **Inclusive of tax** (prices include it), or **Out of scope of tax** (no tax on any line and left off the VAT return). |
-| **Class**, **Location**, custom fields | Shown when your company tracks them. Usually **Class** and **Location** are columns on each line, with **Set for all lines** in the heading; see [Tracking](guide:settings/tracking). |
+| **Class**, **Location**, custom fields | Shown when your company tracks them. Usually **Class** and **Location** are on a row under each line, with **Class for every line…** and **Location for every line…** beside **+ Add line**; see [Tracking](guide:settings/tracking). |
 | **Unit price (USD)**, **Amount (USD)** | When your company uses more than one currency, the line headings carry the invoice's currency. |
 | **Message on invoice** | Printed on the invoice. |
 | **Message on statement** | What the customer's statement says for this invoice. |

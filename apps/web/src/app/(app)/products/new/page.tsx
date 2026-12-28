@@ -1,4 +1,5 @@
 import { Card, PageTitle } from "@/components/ui";
+import { FormValue } from "@/components/entry/FormValue";
 import { getItemAccounts, getOpeningStockChoices, getSupplierChoices } from "@/lib/data";
 import { ItemForm } from "../ItemForms";
 
@@ -8,8 +9,8 @@ export default async function NewItemPage() {
   const [suppliers, accounts, stock] = await Promise.all([getSupplierChoices(), getItemAccounts(), getOpeningStockChoices()]);
   return (
     <>
-      <PageTitle title="New product or service" />
-      <Card className="max-w-[900px]" label="New product or service"><ItemForm suppliers={suppliers} accounts={accounts} stock={stock} /></Card>
+      <PageTitle title={<>New product or service <FormValue name="name" className="font-semibold text-muted" prefix="· " /></>} />
+      <Card label="New product or service"><ItemForm suppliers={suppliers} accounts={accounts} stock={stock} /></Card>
     </>
   );
 }

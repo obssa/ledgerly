@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineGroups, lineKind, mayUse, takesTax } from "./purchaseAccounts";
+import { lineGroups, lineKind, mayUse, takesTax, withholdingLineProblem } from "./purchaseAccounts";
 
 // The chart of the IFRS for SMEs pack, as the API's LineAccounts tests read it (BillLineAccountsTest).
 const A = {
@@ -24,6 +24,7 @@ const A = {
   vatIn: { type: "asset", subtype: "tax_receivable", system_key: "vat_receivable" },
   vatOut: { type: "liability", subtype: "tax_payable", system_key: "vat_payable" },
   whtOut: { type: "liability", subtype: "tax_payable", system_key: "withholding_payable" },
+  whtIn: { type: "asset", subtype: "tax_receivable", system_key: "withholding_receivable" },
   incomeTax: { type: "liability", subtype: "tax_payable", system_key: "income_tax_payable" },
   customerDeposits: { type: "liability", subtype: "deposit", system_key: "customer_deposits" },
   retained: { type: "equity", subtype: "retained_earnings", system_key: "retained_earnings" },
@@ -36,7 +37,18 @@ describe("which accounts a purchase line may use", () => {
   const allowed = (use: "bill" | "credit" | "supplier" | "cost") => (Object.keys(A) as Name[]).filter((n) => mayUse(A[n], use, "ETB"));
 
   it("lets a bill clear an accrual, repay a loan, record drawings, and refuses what the documents, money and tax keep", () => {
-    expect(allowed("bill")).toEqual(["expense", "cogs", "fixed", "prepaid", "rentDeposit", "accrued", "loan", "wages", "drawings", "sales", "incomeTax"]);
+    // 172: and pay the tax withheld to the authority, or tax in advance, on the two withholding accounts.
+    expect(allowed("bill")).toEqual(["expense", "cogs", "fixed", "prepaid", "rentDeposit", "accrued", "loan", "wages", "drawings", "sales", "whtOut", "whtIn", "incomeTax"]);
+  });
+
+  it("refuses a withholding line below zero, in the API's words, and keeps it a settlement without a tax code", () => {
+    expect(withholdingLineProblem({ ...A.whtOut, code: "2310", name: "Withholding tax payable" }, true))
+      .toBe("A line on 2310 Withholding tax payable is never below zero: tax withheld is not a line. Enter it in Tax withheld (under an expense's totals, or on Pay bills when a bill is paid).");
+    expect(withholdingLineProblem({ ...A.whtIn, code: "1250", name: "Withholding tax receivable" }, true)).toMatch(/on Receive payment or on a cash sale\.$/);
+    expect(withholdingLineProblem(A.whtOut, false)).toBeNull();
+    expect(withholdingLineProblem(A.loan, true)).toBeNull();
+    expect([lineKind(A.whtOut), lineKind(A.whtIn)]).toEqual(["settlement", "settlement"]);
+    expect(takesTax(A.whtIn)).toBe(false);
   });
 
   it("keeps the inventory account for a supplier credit and a supplier's usual account, never income for a supplier", () => {

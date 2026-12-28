@@ -1,6 +1,7 @@
 import { PageTitle, Pill } from "@/components/ui";
 import { getBillOptions } from "@/lib/data";
 import { InvoiceForm } from "../../invoices/new/InvoiceForm";
+import { FormValue } from "@/components/entry/FormValue";
 
 export const metadata = { title: "New bill" };
 
@@ -11,7 +12,7 @@ export default async function NewBillPage({ searchParams }: PageProps<"/bills/ne
 
   return (
     <>
-      <PageTitle title={<>New bill <Pill>Draft</Pill></>} />
+      <PageTitle title={<>New bill <FormValue field="reference" /> <Pill>Draft</Pill></>} />
       <InvoiceForm options={options} kind="bill" contactId={typeof supplier === "string" && /^[0-9a-f-]{36}$/i.test(supplier) ? supplier : undefined} />
     </>
   );

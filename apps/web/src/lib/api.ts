@@ -513,7 +513,10 @@ export interface BankDepositRow {
   lines: number;
 }
 
-/** A payment received into undeposited funds, waiting to be banked. amount: what it put there (less the bank's fee). */
+/**
+ * A payment received into undeposited funds, waiting to be banked. amount: what it put there (less the bank's fee), in
+ * its own currency; booked: what that was worth in the company's currency when it was received.
+ */
 export interface WaitingPayment {
   id: string;
   date: string;
@@ -521,7 +524,9 @@ export interface WaitingPayment {
   received_from: string | null;
   method: string;
   reference: string | null;
+  currency: string;
   amount: string;
+  booked: string;
 }
 
 /** An account named on a deposit; kind when it is a bank, wallet or cash account (money from another of the company's own). */
@@ -532,13 +537,21 @@ export interface BankDepositLine {
   kind: "payment" | "other";
   payment_id: string | null;
   payment_date: string | null;
+  /** A payment in another currency than the deposit's: what it was in its own (less the fee). amount is what the bank gave. */
+  payment?: { currency: string; amount: string } | null;
   contact_id: string | null;
   received_from: string | null;
   account: DepositAccount | null;
   description: string | null;
   method: string | null;
   reference: string | null;
+  /** Before tax when the line has a tax code (171); its tax beside it, of its sign ("0.00" without a code). */
   amount: string;
+  tax_rate_id?: string | null;
+  tax_code?: string | null;
+  /** 0.15 = 15% */
+  tax_rate?: string | null;
+  tax_amount?: string;
   location_id: string | null;
   class_id: string | null;
   project_id: string | null;
@@ -547,18 +560,31 @@ export interface BankDepositLine {
   project: string | null;
 }
 
+/** A deposit's tax at one rate (171): what its lines at it are before tax, and their tax. */
+export interface BankDepositTax { tax_rate_id: string; code: string; name: string; rate: string; taxable: string; tax: string }
+
 export interface BankDepositDetail {
   id: string;
   number: number;
   version: number;
   status: "posted" | "voided" | "replaced";
   date: string;
+  /** The account's currency; with its rate to the company's (1 in the company's own). */
   currency: string;
+  fx_rate?: string;
+  base_currency?: string;
+  /** In another currency: what the account took, in the company's currency. */
+  total_base?: string | null;
   bank_account: DepositAccount;
   memo: string | null;
   slip_number: string | null;
   cash_back: { account: DepositAccount | null; amount: string; memo: string | null } | null;
   total: string;
+  /** 171: whether its other money was typed before tax or including it; its lines before tax; the tax by rate and in all. */
+  amounts_are?: "exclusive" | "inclusive";
+  subtotal?: string;
+  tax_total?: string;
+  taxes?: BankDepositTax[];
   lines: BankDepositLine[];
   journal_entry: { id: string; number: number } | null;
   created_by: string | null;
@@ -577,15 +603,22 @@ export interface BankDepositDetail {
 export interface BankDepositOptions {
   base_currency: string;
   next_number: number;
-  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; balance?: string }[];
-  /** Only for whoever may see balances (160). */
+  /** Each in its currency; balance in that currency, only for whoever may see balances (160). */
+  bank_accounts: { id: string; code: string; name: string; kind: "bank" | "mobile_money" | "cash"; parent_id: string | null; currency: string; balance?: string }[];
+  /** In the company's currency; only for whoever may see balances (160). */
   undeposited_balance?: string;
+  /** Every payment waiting, in any currency. */
   waiting: WaitingPayment[];
-  accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null }[];
+  /** Every account a line may use, with the currency it is kept in: a deposit takes those in its currency or the company's. */
+  accounts: { id: string; code: string; name: string; type: string; subtype: string | null; system_key: string | null; parent_id: string | null; currency: string }[];
   /** The main accounts above those of accounts that a deposit may not use (archived, kept by documents): headings. */
   accounts_above?: ListedAccount[];
   names: { id: string; name: string; kind: "customer" | "supplier" | "other" }[];
   dimensions: { id: string; kind: "location" | "class" | "project"; name: string }[];
+  /** 171: the VAT and turnover tax rates other money may take (the form offers those in force on the deposit's date). */
+  tax_rates?: { id: string; code: string; name: string; kind: string; rate: string; effective_from: string; effective_to: string | null }[];
+  /** How a new deposit's other money is typed, as the company's documents are; an edit's own. */
+  amounts_are?: "exclusive" | "inclusive";
   can: { create: boolean };
 }
 
@@ -1151,13 +1184,34 @@ export interface TaxWorksheet {
   credit_carried_forward?: string;
   sales?: { rates: TaxRateRow[]; documents: TaxDocumentRow[]; taxable: string; tax: string };
   purchases?: { rates: TaxRateRow[]; documents: TaxDocumentRow[]; taxable: string; tax: string };
-  withheld?: TaxWithholdingRegister;
-  withheld_by_customers?: TaxWithholdingRegister;
+  withheld?: TaxWithholdingRegister & {
+    /** 172: bill and expense lines that paid withholding payable to the authority: outside the period's withholding. */
+    paid_to_authority?: TaxWithholdingLines };
+  withheld_by_customers?: TaxWithholdingRegister & {
+    /** 172: tax paid in advance on a bill or an expense line (at customs, say), and what was cleared. */
+    paid_in_advance?: TaxWithholdingLines; cleared?: TaxWithholdingCleared };
+  /** 172: what each withholding account holds at the end of the period (withholding worksheets only). */
+  balances?: { payable: string; receivable: string };
+  /** 172: the accounts the clearing of tax customers withheld offers (for whoever may file). */
+  clearing_accounts?: { use: { id: string; code: string; name: string }[]; write_off: { id: string; code: string; name: string }[];
+    default_use: string | null; default_write_off: string | null } | null;
   other: { output: string; input: string; entries: { id: string; number: number; display_number?: string | null; date: string; memo: string | null; source_type: string; output: string; input: string }[] };
   filed?: { id: string; period_start: string; period_end: string; filed_on: string }[];
   /** The assistant's look over the period before filing (step 8); null while the assistant is not offered. */
   pre_check?: { findings: TaxPreFinding[]; adviser: string } | null;
-  can?: { file: boolean };
+  can?: { file: boolean; clear?: boolean };
+}
+
+/** 172: bill and expense lines on a withholding account, in the company's currency. */
+export interface TaxWithholdingLines {
+  lines: { id: string; type: string; number: string | null; date: string; contact: string | null; reference: string | null; amount: string }[];
+  total: string;
+}
+
+/** 172: tax customers withheld that was cleared (used against profit tax or written off), and clearings undone. */
+export interface TaxWithholdingCleared {
+  rows: { id: string; number: number; display_number?: string | null; date: string; memo: string | null; amount: string; undoing: boolean; undone: boolean }[];
+  total: string;
 }
 
 export type FilingStatus = "paid" | "filed" | "overdue" | "due_soon" | "due" | "open";
@@ -1172,7 +1226,9 @@ export interface TaxCalendar {
 
 export interface TaxWithholdingRegister {
   /** base: the price before VAT the tax was withheld on (missing on returns filed before it was kept). */
-  payments: { id: string; date: string; contact: string | null; tax_id: string | null; reference: string | null; certificate: string | null; gross: string; base?: string; withheld: string }[];
+  payments: { id: string; date: string; contact: string | null; tax_id: string | null; reference: string | null; certificate: string | null; gross: string; base?: string; withheld: string;
+    /** 172: payment, expense or sales_receipt (missing on returns filed before expenses and cash sales were in it: a payment), and the document's number. */
+    type?: string; number?: string | null }[];
   gross: string;
   base?: string;
   tax: string;
@@ -1195,6 +1251,25 @@ export interface TaxReturn {
   figures?: TaxWorksheet;
   settlement?: { id: string; number: number; date: string } | null;
   can?: { settle: boolean };
+  /** 172: what settling it today would pay (GET tax-returns/{id}/settle-preview for another day); null once settled. */
+  settle_preview?: TaxSettlePreview | null;
+}
+
+/**
+ * 172: what settling a return on a day pays. A withholding return pays only what is still owed: withholding payable at
+ * the end of its period less what was paid to the authority after it (`payments`: bill and expense lines, voids,
+ * earlier returns' settlements), at most its due; `covered` says why nothing is left, when nothing is. VAT and
+ * turnover tax pay their due.
+ */
+export interface TaxSettlePreview {
+  date: string;
+  due: string;
+  held_at_end: string | null;
+  paid_after: string;
+  still_owed: string;
+  paid: string;
+  payments: { id: string; number: number; display_number: string | null; source: { type: string; id: string | null; number?: string | null } | null; date: string; memo: string | null; amount: string }[];
+  covered: string | null;
 }
 
 /** Module 6, accountant tools: an entry the review queue flags, and its review once marked. */
@@ -1462,6 +1537,8 @@ export interface Invoice {
   tax_total: string;
   total: string;
   amount_due: string;
+  /** 172: on the open list Receive payment reads, the goods part of the subtotal (for the withholding thresholds). */
+  goods_subtotal?: string;
   /** The entry it posted (null while a draft). */
   journal_entry_id?: string | null;
   lines?: InvoiceLine[];
@@ -1532,6 +1609,10 @@ export interface Expense extends Bill {
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
+  /** 172: the tax withheld from the supplier (owed to the authority) and the withholding certificate's number; what it was worked out on. */
+  withholding?: string;
+  withholding_certificate?: string | null;
+  withholding_base?: { base: string; goods: string; services: string } | null;
   /** Why a posted expense cannot be edited in place (it came in with the opening balances…); null when it can. */
   correct_blocked?: string | null;
   /** What an edit or a void asks the person to confirm first (reconciled, matched to a bank statement line, closed books); not refusals. */
@@ -1557,6 +1638,9 @@ export interface SalesReceipt extends Invoice {
   fx_rate: string;
   notes: string | null;
   lines?: InvoiceLine[];
+  /** 172: the tax the customer withheld (claimed back against profit tax) and their certificate's number; the total stays whole. */
+  withholding?: string;
+  withholding_certificate?: string | null;
   /** 082: registered with the tax authority like an invoice; once registered it is corrected with a credit note. */
   einvoice_submissions?: EInvoiceSubmission[];
   /** A draft (E1) is changed and posted by whoever may record cash sales. correct: a posted one edited in place, with a reason (155). */
@@ -1835,7 +1919,8 @@ export interface WithholdingAdvice {
   goods_above: string | null;
   services_above: string | null;
   note: string;
-  cash_limit: string | null;
+  /** Only on a payment to a supplier: the country's limit on one cash payment. */
+  cash_limit?: string | null;
 }
 
 /** A payment received (Module 2). Recorded once; reversed, never changed. */
@@ -2823,8 +2908,15 @@ export const ledgerly = {
   taxReturns: (ctx: RequestOptions) => api<{ data: TaxReturn[]; can: { file: boolean } }>("tax-returns", ctx),
   taxReturn: (id: string, ctx: RequestOptions) => api<TaxReturn>(`tax-returns/${encodeURIComponent(id)}`, ctx),
   fileTaxReturn: (body: Record<string, unknown>, ctx: RequestOptions) => api<TaxReturn>("tax-returns", { ...ctx, method: "POST", body }),
+  /** 172: clear tax customers withheld (used against profit tax, or written off), and undo a clearing. */
+  clearWithholding: (body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<{ entry: { id: string; number: number }; balance: string }>("tax/withholding/clear", { ...ctx, method: "POST", body }),
+  undoWithholdingClearing: (entryId: string, body: Record<string, unknown>, ctx: RequestOptions) =>
+    api<{ reversal: { id: string; number: number } }>(`tax/withholding/cleared/${encodeURIComponent(entryId)}/reverse`, { ...ctx, method: "POST", body }),
   settleTaxReturn: (id: string, body: Record<string, unknown>, ctx: RequestOptions) =>
     api<TaxReturn>(`tax-returns/${encodeURIComponent(id)}/settle`, { ...ctx, method: "POST", body }),
+  taxSettlePreview: (id: string, date: string, ctx: RequestOptions) =>
+    api<TaxSettlePreview>(`tax-returns/${encodeURIComponent(id)}/settle-preview`, { ...ctx, query: { date } }),
   reviewQueue: (q: { from?: string; to?: string; reviewed?: string }, ctx: RequestOptions) => api<ReviewQueue>("journal-entries/review", { ...ctx, query: q }),
   reviewEntry: (id: string, note: string | null, ctx: RequestOptions) =>
     api<{ id: string; number: number; flags: string[] }>(`journal-entries/${encodeURIComponent(id)}/review`, { ...ctx, method: "POST", body: note ? { note } : {} }),
@@ -2951,6 +3043,9 @@ export const ledgerly = {
   reversePaymentMade: (id: string, body: { date: string; reason: string; acknowledge?: string[] }, ctx: RequestOptions) =>
     api<PaymentReceived>(`payments-made/${encodeURIComponent(id)}/reverse`, { ...ctx, method: "POST", body }),
   withholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`payments-made/withholding/${encodeURIComponent(supplierId)}`, ctx),
+  /** 172: the same for an expense (whoever records expenses may ask), and for what a customer withholds from the company. */
+  expenseWithholdingAdvice: (supplierId: string, ctx: RequestOptions) => api<WithholdingAdvice>(`expenses/withholding/${encodeURIComponent(supplierId)}`, ctx),
+  receivedWithholdingAdvice: (ctx: RequestOptions) => api<WithholdingAdvice>("payments-received/withholding", ctx),
   apAgeing: (asOf: string | undefined, ctx: RequestOptions, periods: { interval?: number; periods?: number } = {}, dims: ReportQuery = {}) =>
     api<ArAgeing>("reports/ap-ageing", { ...ctx, query: { as_of: asOf, ...ageingQuery(periods), ...dims } }),
   supplierStatement: (id: string, q: { from?: string; to?: string } & ReportQuery, ctx: RequestOptions) =>
@@ -3190,7 +3285,7 @@ export const ledgerly = {
   reviewStatementLine: (id: string, step: "match" | "categorise" | "split" | "exclude" | "undo", body: Record<string, unknown>, ctx: RequestOptions) =>
     api<StatementLine>(`statement-lines/${encodeURIComponent(id)}/${step}`, { ...ctx, method: "POST", body }),
   bankDeposits: (query: { from?: string; to?: string; bank_account_id?: string; status?: string; search?: string }, ctx: RequestOptions) =>
-    api<{ data: BankDepositRow[]; waiting: { count: number; total: string }; can: { create: boolean } }>("bank-deposits", { ...ctx, query }),
+    api<{ data: BankDepositRow[]; waiting: { count: number; total: string }; base_currency?: string; can: { create: boolean } }>("bank-deposits", { ...ctx, query }),
   bankDepositOptions: (depositId: string | undefined, ctx: RequestOptions) =>
     api<BankDepositOptions>("bank-deposits/options", { ...ctx, query: depositId ? { deposit_id: depositId } : {} }),
   bankDeposit: (id: string, ctx: RequestOptions) => api<BankDepositDetail>(`bank-deposits/${encodeURIComponent(id)}`, ctx),

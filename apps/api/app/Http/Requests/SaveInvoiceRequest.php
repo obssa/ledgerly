@@ -64,7 +64,8 @@ final class SaveInvoiceRequest extends FormRequest
             'lines.*.unit_price' => ['required', 'decimal:0,2'],
             'lines.*.discount_rate' => ['nullable', 'decimal:0,6', 'between:0,1'],
             'lines.*.account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')->where('type', 'income')],
-            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id')],
+            // 172: a withholding code is not a sale's tax: what a customer withholds is entered when they pay.
+            'lines.*.tax_rate_id' => ['nullable', 'uuid', Rule::exists('tax_rates', 'id'), self::notWithholding()],
             'lines.*.item_id' => ['nullable', 'uuid', Rule::exists('items', 'id')->where('is_active', true)],
             'lines.*.unit_id' => ['nullable', 'uuid', Rule::exists('item_units', 'id')->where('is_active', true)],   // 072
             'lines.*.batch_number' => ['nullable', 'string', 'max:2000'],   // 074: the batch coming in (a bill) or back (a credit note)
@@ -76,5 +77,19 @@ final class SaveInvoiceRequest extends FormRequest
             'warehouse_id' => ['nullable', 'uuid', Rule::exists('warehouses', 'id')->where('is_active', true)],   // for stock lines
             'salesperson_id' => ['nullable', 'uuid'],   // an active member of the company: checked in SaveInvoiceDraft (044)
         ];
+    }
+
+    /**
+     * 172: a sale's line takes VAT or turnover tax, never a withholding code. Tax a customer withholds is what they keep
+     * back when they pay: it is entered on Receive payment, or under a cash sale's totals. The id is bound, never SQL.
+     */
+    public static function notWithholding(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (is_string($value) && \Illuminate\Support\Str::isUuid($value)
+                && \Illuminate\Support\Facades\DB::table('tax_rates')->where('id', $value)->value('kind') === 'withholding') {
+                $fail('A withholding code is not a tax on a sale: what the customer withholds is entered when they pay (Receive payment), or in Tax withheld on a cash sale.');
+            }
+        };
     }
 }

@@ -345,7 +345,7 @@ final class ApplyOpenItemsTest extends TestCase
         $owed = $this->customerOwed('250');
         $before = $this->check('2026-11-30', 'receivable');
         $pay = fn (array $items, string $amount = '400') => $this->postJson('/api/v1/payments-received', ['contact_id' => $customer, 'account_id' => $this->c['bank'],
-            'payment_date' => '2026-11-14', 'method' => 'cash', 'currency' => 'ETB', 'amount' => $amount, 'items' => $items], $this->h);
+            'payment_date' => '2026-11-14', 'method' => 'cash', 'currency' => 'ETB', 'amount' => $amount, 'items' => $items, 'acknowledge' => ['unallocated']], $this->h);
 
         // Not more than it owes; not a supplier's item; not a credit.
         $pay([['item_id' => $owed['item'], 'amount' => '300']])->assertUnprocessable()->assertJsonValidationErrors('items.0.amount');
@@ -513,7 +513,7 @@ final class ApplyOpenItemsTest extends TestCase
         // A payment in USD at 135 applied later to the same invoice books 500.00; one allocation un-applied takes it back.
         $usdCash = (string) $this->owner()->table('accounts')->where(['company_id' => $this->c['company'], 'code' => '1010'])->value('id');
         $this->owner()->table('accounts')->where('id', $usdCash)->update(['currency' => 'USD']);
-        $payment = $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $usdCash, 'payment_date' => '2026-11-12',
+        $payment = $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $usdCash, 'payment_date' => '2026-11-12',
             'method' => 'cash', 'currency' => 'USD', 'fx_rate' => '135', 'amount' => '100'], $this->h)->assertCreated()->json('id');
         $allocation = $this->applyCredit(['payment_received', $payment], [['invoice', $invoice, '100']], '2026-11-19')->assertOk()->json('applied.0');
         $this->assertSame('payment_allocation', $allocation['kind']);

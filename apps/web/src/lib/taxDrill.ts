@@ -1,12 +1,12 @@
 /* A rate's amount on a tax worksheet opens the documents behind it: the worksheet's own documents, narrowed to the rate. */
 
-import type { TaxDocumentRow, TaxRateRow, TaxWithholdingRegister, TaxWorksheet } from "./api";
+import type { TaxDocumentRow, TaxRateRow, TaxWithholdingCleared, TaxWithholdingLines, TaxWithholdingRegister, TaxWorksheet } from "./api";
 import { parse, toString } from "./decimal";
 
 export type TaxSide = "sales" | "purchases";
 
 /** What a document of a tax worksheet is called. */
-export const TAX_DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", journal: "Journal" };
+export const TAX_DOC_LABEL: Record<string, string> = { invoice: "Invoice", credit_note: "Credit note", sales_receipt: "Cash sale", bill: "Bill", vendor_credit: "Supplier credit", expense: "Expense", journal: "Journal", deposit: "Bank deposit" };
 
 /** The most documents a worksheet lists (the API's limit): at that many the list may be cut short, and no longer adds up to a rate. */
 export const MAX_TAX_DOCUMENTS = 2000;
@@ -52,6 +52,29 @@ export function matchWithholding(register: TaxWithholdingRegister, f: TaxFilter)
     && (!number || lower(p.certificate) === number || lower(p.reference).includes(number)));
   const sum = (k: "gross" | "withheld" | "base") => toString(payments.reduce((t, p) => t + parse(p[k] ?? p.gross), 0n));
   return { payments, gross: sum("gross"), ...(register.base !== undefined ? { base: sum("base") } : {}), tax: sum("withheld") };
+}
+
+/**
+ * The bill and expense lines on a withholding account the Filter keeps (paid to the authority, paid in advance): the
+ * name holds the words (any case); the number is the document's whole, or found in their reference. With their total.
+ */
+export function matchWithholdingLines(lines: TaxWithholdingLines, f: TaxFilter): TaxWithholdingLines {
+  const party = lower(f.party?.trim()), number = lower(f.number?.trim());
+  if (!party && !number) return lines;
+  const kept = lines.lines.filter((l) => (!party || lower(l.contact).includes(party))
+    && (!number || lower(l.number) === number || lower(l.reference).includes(number)));
+  return { lines: kept, total: toString(kept.reduce((t, l) => t + parse(l.amount), 0n)) };
+}
+
+/**
+ * The clearings of tax customers withheld the Filter keeps. A clearing is a journal of no customer or supplier, so a
+ * name keeps none of them; a number keeps the journal of that whole number. With their total.
+ */
+export function matchCleared(cleared: TaxWithholdingCleared, f: TaxFilter): TaxWithholdingCleared {
+  const party = lower(f.party?.trim()), number = lower(f.number?.trim());
+  if (!party && !number) return cleared;
+  const rows = party ? [] : cleared.rows.filter((r) => lower(r.display_number ?? String(r.number)) === number || String(r.number) === number);
+  return { rows, total: toString(rows.reduce((t, r) => t + parse(r.amount), 0n)) };
 }
 
 /** The side the Filter chose, when it is one. */

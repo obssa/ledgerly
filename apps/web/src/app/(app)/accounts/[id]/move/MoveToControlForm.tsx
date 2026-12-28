@@ -9,6 +9,7 @@ import { creditsHref } from "@/lib/balances";
 import { formatAmount } from "@/lib/format";
 import { moveNote } from "@/lib/moveToControl";
 import { changeAccount, moveToControl } from "../../actions";
+import { LineText } from "@/components/LineText";
 
 /**
  * The small form behind "Move to Accounts payable" (or receivable): whose account, the date and the amount (the whole
@@ -112,7 +113,7 @@ function MoveForm({ offer, people, today, back, onAgain }: { offer: MoveOffer; p
       </div>
       <div>
         <label className="field-label" htmlFor="memo">Memo</label>
-        <input className={`field ${bad("memo")}`} id="memo" name="memo" maxLength={500} placeholder={`Moved from ${offer.account.code} ${offer.account.name} to ${offer.label}${name ? ` for ${name}` : ""}`} />
+        <LineText className={`field ${bad("memo")}`} id="memo" name="memo" maxLength={500} placeholder={`Moved from ${offer.account.code} ${offer.account.name} to ${offer.label}${name ? ` for ${name}` : ""}`} />
       </div>
       <p className="rounded-lg bg-brand-tint/40 px-3 py-2 text-[13px]">{moveNote(offer, amount, name)}</p>
       {offer.approval_limit && <p className="text-[13px] text-muted">A journal entry above {formatAmount(offer.approval_limit)} waits for approval before it posts.</p>}

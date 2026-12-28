@@ -94,8 +94,9 @@ If no code is free, the form says so. You can re-code any account in the chart l
 Choose **+ Add new** at the top of the list. A small window asks for the name, the kind and its details, **Sub-account
 of** and the **Currency** (starting in the payment's currency, chosen as on the full form), and shows the code it will
 get. Click **Save account**:
-the account is opened as above, recorded the same way, and chosen in the list. On a deposit the currency stays the
-company's, as a deposit takes no other.
+the account is opened as above, recorded the same way, and chosen in the list. On a deposit it starts in the company's
+currency and can be any other: the deposit is then in the new account's currency (see
+[A deposit in another currency](guide:banking/bank-deposits#a-deposit-in-another-currency)).
 
 ## Opened in the chart by mistake
 

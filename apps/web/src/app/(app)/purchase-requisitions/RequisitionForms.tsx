@@ -9,6 +9,7 @@ import { AccountOptions } from "@/components/AccountOptions";
 import { ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import { DANGER_BUTTON } from "@/components/document/ReasonForm";
+import { LineText } from "@/components/LineText";
 
 /*
  * The steps on a requisition's page (084, 132), each in its pop-up; writing and changing one is the purchase form
@@ -25,7 +26,7 @@ export function RejectRequisition({ id }: { id: string }) {
       <input type="hidden" name="decision" value="reject" />
       <div>
         <label className="field-label" htmlFor="reject-note">Reason</label>
-        <input className="field" id="reject-note" name="note" maxLength={500} required />
+        <LineText className="field" id="reject-note" name="note" maxLength={500} required />
       </div>
       <DialogFooter cancelDisabled={pending}>
         <button type="submit" className={DANGER_BUTTON} disabled={pending}>{pending ? "Rejecting…" : "Reject"}</button>

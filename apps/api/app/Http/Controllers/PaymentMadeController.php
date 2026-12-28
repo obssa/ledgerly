@@ -13,6 +13,7 @@ use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Money;
 use App\Domain\Purchases\Actions\PayBills;
 use App\Domain\Purchases\WithholdingAdvice;
+use App\Domain\Receivables\UnallocatedMoney;
 use App\Domain\Sales\Actions\AllocatePayment;
 use App\Domain\Sales\Actions\EditPostedPayment;
 use App\Domain\Sales\Actions\ReversePayment;
@@ -174,7 +175,8 @@ final class PaymentMadeController extends Controller
         $data = $this->validated($request);
 
         ChequeNumbers::assertWritable($data);
-        $payment = $pay->handle($data, $request->user()->getKey());
+        // Money left unallocated becomes an advance to the supplier: kept only once confirmed (UnallocatedMoney).
+        $payment = $pay->handle($data, $request->user()->getKey(), $this->acknowledged($request, [UnallocatedMoney::KIND]));
 
         return response()->json([...$payment->toArray(), 'warnings' => $this->warnings($payment)], 201);
     }
@@ -194,7 +196,7 @@ final class PaymentMadeController extends Controller
         $data = $this->validated($request, editing: true);
 
         return $this->present($edit->handle($paymentMade, $data, $data['reason'], $request->user()->getKey(), $this->current->membership(),
-            $this->acknowledged($request)));
+            $this->acknowledged($request, [UnallocatedMoney::KIND])));
     }
 
     /**

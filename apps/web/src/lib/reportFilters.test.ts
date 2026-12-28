@@ -69,7 +69,7 @@ type Exportable = Parameters<typeof exportRows>[0];
 const { savedReportBody, savedReportUrl, SAVEABLE } = await import("./saved-reports");
 const { optionWords } = await import("./savedReportWords");
 const { TX_REPORTS } = await import("./transactionColumns");
-const { taxDocuments, matchWithholding } = await import("./taxDrill");
+const { taxDocuments, matchCleared, matchWithholding, matchWithholdingLines } = await import("./taxDrill");
 const {
   ALL_FILTER_FIELDS, FILTER_REPORTS, apiQuery, customizeKeep, exportFilters, fieldsOf, filterChips, filterFields, filterQuery, filterReport, pickFilters, printFilters,
   savedFilters, withFilters,
@@ -253,6 +253,23 @@ describe("the tax worksheet's Filter (in the web, page and file alike)", () => {
     expect(matchWithholding(reg, { party: "selam" })).toEqual({ payments: [reg.payments[0]], gross: "1150.00", base: "1000.00", tax: "20.00" });
     expect(matchWithholding(reg, { number: "wht-2" }).payments.map((x) => x.id)).toEqual(["p2"]);
     expect(matchWithholding(reg, {})).toBe(reg);
+  });
+
+  it("narrows the lines that paid the authority or paid in advance by name or number, and the clearings by number only", () => {
+    const lines = { total: "350.00", lines: [
+      { id: "d1", type: "expense", number: "EXP-4", date: "2026-11-05", contact: "Revenue office", reference: "RCPT-77", amount: "300.00" },
+      { id: "d2", type: "bill", number: "BILL-9", date: "2026-11-20", contact: "Customs", reference: null, amount: "50.00" }] };
+    expect(matchWithholdingLines(lines, { party: "customs" })).toEqual({ lines: [lines.lines[1]], total: "50.00" });
+    expect(matchWithholdingLines(lines, { number: "exp-4" }).lines.map((l) => l.id)).toEqual(["d1"]);
+    expect(matchWithholdingLines(lines, { number: "rcpt" }).total).toBe("300.00");
+    expect(matchWithholdingLines(lines, {})).toBe(lines);
+    const cleared = { total: "80.00", rows: [
+      { id: "j1", number: 41, display_number: "JE-41", date: "2026-11-28", memo: "Used against profit tax", amount: "100.00", undoing: false, undone: true },
+      { id: "j2", number: 42, display_number: null, date: "2026-11-29", memo: null, amount: "-20.00", undoing: true, undone: false }] };
+    expect(matchCleared(cleared, { number: "je-41" })).toEqual({ rows: [cleared.rows[0]], total: "100.00" });
+    expect(matchCleared(cleared, { number: "42" }).total).toBe("-20.00");
+    expect(matchCleared(cleared, { party: "selam" })).toEqual({ rows: [], total: "0.00" });
+    expect(matchCleared(cleared, {})).toBe(cleared);
   });
 });
 

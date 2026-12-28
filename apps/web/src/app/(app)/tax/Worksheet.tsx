@@ -1,18 +1,19 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { Card } from "@/components/ui";
-import type { TaxDocumentRow, TaxRateRow, TaxWithholdingRegister, TaxWorksheet } from "@/lib/api";
+import type { TaxDocumentRow, TaxRateRow, TaxWithholdingCleared, TaxWithholdingLines, TaxWithholdingRegister, TaxWorksheet } from "@/lib/api";
+import { ClearWithheld, UndoClearing } from "./TaxForms";
 import { formatAmount } from "@/lib/format";
 import { entryLabel, sourceHref } from "@/lib/journal";
 import { parse, toString } from "@/lib/decimal";
 import { DrillAmount } from "@/components/DrillAmount";
-import { TAX_DOC_LABEL, chosenSide, documentsTotal, matchWithholding, rateDrillable, taxDocuments, type TaxFilter, type TaxSide } from "@/lib/taxDrill";
+import { TAX_DOC_LABEL, chosenSide, documentsTotal, matchCleared, matchWithholding, matchWithholdingLines, rateDrillable, taxDocuments, type TaxFilter, type TaxSide } from "@/lib/taxDrill";
 
 /* A tax worksheet, live or as it was filed: the figures, rate by rate, document by document, and what no document explains. */
 
 const DOC_LABEL = TAX_DOC_LABEL;
 
-/** Where a document of the return opens: a journal with a tax code (step 12) on its journal page. */
+/** Where a document of the return opens: a journal with a tax code (step 12) on its journal page; a bank deposit (171) on its own. */
 const docHref = (d: { type: string; id: string }) => (d.type === "journal" ? `/journal/${encodeURIComponent(d.id)}` : sourceHref({ type: d.type, id: d.id }));
 
 /** `href`: where a rate's amounts open (the documents at that rate, further down the page); none when they cannot be listed. */
@@ -84,9 +85,17 @@ function Documents({ rows, caption, base, id, only, total }: { rows: TaxDocument
   );
 }
 
-/** The payments with tax withheld: what was paid (gross, with VAT), what the tax is on (before VAT) and the tax. */
+/** 172: where a register row opens: a payment on its own page, an expense or a cash sale on the document's. */
+const ROW_PATH: Record<string, string> = { expense: "expenses", sales_receipt: "sales-receipts" };
+
+/**
+ * The payments with tax withheld, and the expenses and cash sales with it (172): what was paid (gross, with VAT), what
+ * the tax is on (before VAT) and the tax. A row of a return filed before expenses and cash sales were in it is a payment.
+ */
 function Register({ register, caption, path, who }: { register: TaxWithholdingRegister; caption: string; path: string; who: string }) {
   const base = register.base !== undefined;   // returns filed before the base was kept show the gross only
+  const href = (p: TaxWithholdingRegister["payments"][number]) => `/${ROW_PATH[p.type ?? ""] ?? path}/${encodeURIComponent(p.id)}`;
+  const what = (p: TaxWithholdingRegister["payments"][number]) => (p.type && p.type !== "payment" ? `${DOC_LABEL[p.type] ?? p.type} ${p.number ?? ""}`.trim() : "Payment");
   return (
     <Card className="mb-4 !p-2" label={caption}>
       <div className="overflow-x-auto">
@@ -98,14 +107,64 @@ function Register({ register, caption, path, who }: { register: TaxWithholdingRe
             {register.payments.length === 0 && <tr><td colSpan={base ? 7 : 6} className="text-muted">None in the period.</td></tr>}
             {register.payments.map((p) => (
               <tr key={p.id}>
-                <td className="num"><Dt v={p.date} /></td><td><Link href={`/${path}/${encodeURIComponent(p.id)}`} className="hover:underline">{p.contact ?? "—"}</Link></td>
+                <td className="num"><Dt v={p.date} /></td><td><Link href={href(p)} className="hover:underline">{p.contact ?? "—"}</Link><span className="block text-[12px] text-muted">{what(p)}</span></td>
                 <td className="num">{p.tax_id ?? "—"}</td><td>{p.certificate ?? "—"}</td>
-                <td className="num text-right">{formatAmount(p.gross)}</td>{base && <td className="num text-right">{formatAmount(p.base ?? p.gross)}</td>}<td className="num text-right"><DrillAmount value={p.withheld} what="the transaction of" href={`/${path}/${encodeURIComponent(p.id)}`} /></td>
+                <td className="num text-right">{formatAmount(p.gross)}</td>{base && <td className="num text-right">{formatAmount(p.base ?? p.gross)}</td>}<td className="num text-right"><DrillAmount value={p.withheld} what="the transaction of" href={href(p)} /></td>
               </tr>
             ))}
           </tbody>
           <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(register.gross)}</td>
             {base && <td className="num text-right">{formatAmount(register.base ?? register.gross)}</td>}<td className="num text-right">{formatAmount(register.tax)}</td></tr></tfoot>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+/** 172: bill and expense lines on a withholding account: tax paid to the authority, or tax paid in advance. */
+function WithholdingLines({ lines, caption, note }: { lines: TaxWithholdingLines; caption: string; note: string }) {
+  return (
+    <Card className="mb-4 !p-2" label={caption}>
+      <div className="overflow-x-auto">
+        <table className="tbl">
+          <caption className="px-3 pt-2 text-left text-[14px] font-bold">{caption}<span className="block text-[13px] font-normal text-muted">{note}</span></caption>
+          <thead><tr><th scope="col">Date</th><th scope="col">Document</th><th scope="col">Supplier</th><th scope="col">Reference</th><th scope="col" className="!text-right">Amount</th></tr></thead>
+          <tbody>
+            {lines.lines.map((l) => (
+              <tr key={l.id}>
+                <td className="num"><Dt v={l.date} /></td>
+                <td><Link href={sourceHref({ type: l.type, id: l.id }) ?? `/bills/${encodeURIComponent(l.id)}`} className="hover:underline">{DOC_LABEL[l.type] ?? l.type} {l.number ?? ""}</Link></td>
+                <td>{l.contact ?? "—"}</td><td>{l.reference ?? ""}</td><td className="num text-right">{formatAmount(l.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={4}>Total</td><td className="num text-right">{formatAmount(lines.total)}</td></tr></tfoot>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+/** 172: tax customers withheld that was cleared (used against profit tax, written off), and any clearing undone. */
+function Cleared({ cleared, undo }: { cleared: TaxWithholdingCleared; undo: boolean }) {
+  return (
+    <Card className="mb-4 !p-2" label="Cleared">
+      <div className="overflow-x-auto">
+        <table className="tbl">
+          <caption className="px-3 pt-2 text-left text-[14px] font-bold">Tax withheld by customers, cleared</caption>
+          <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col" className="!text-right">Amount</th>{undo && <th scope="col"><span className="sr-only">Undo</span></th>}</tr></thead>
+          <tbody>
+            {cleared.rows.map((r) => (
+              <tr key={r.id}>
+                <td className="num"><Link href={`/journal/${encodeURIComponent(r.id)}`} className="hover:underline">{entryLabel(r)}</Link></td>
+                <td className="num"><Dt v={r.date} /></td>
+                <td>{r.undoing ? "Clearing undone" : r.memo ?? "Cleared"}{r.undone && <span className="ml-1 text-[12px] text-muted">(undone)</span>}</td>
+                <td className="num text-right">{formatAmount(r.amount)}</td>
+                {undo && <td>{!r.undoing && !r.undone && <UndoClearing id={r.id} from={r.date} />}</td>}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr className="border-t-2 border-ink font-bold"><td colSpan={3}>Total</td><td className="num text-right">{formatAmount(cleared.total)}</td>{undo && <td />}</tr></tfoot>
         </table>
       </div>
     </Card>
@@ -144,6 +203,16 @@ export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { her
   const sold = listed("sales"), bought = listed("purchases");
   const withheld = sheet.withheld && drill ? matchWithholding(sheet.withheld, drill) : sheet.withheld;
   const byCustomers = sheet.withheld_by_customers && drill ? matchWithholding(sheet.withheld_by_customers, drill) : sheet.withheld_by_customers;
+  // 172: the two withholding accounts, both sides: what moved them otherwise is listed with both columns. The Filter's
+  // name and number keep their lines as they keep the payments.
+  const withholding = sheet.kind === "withholding";
+  const twoSided = vat || withholding;
+  const paidToAuthority = sheet.withheld?.paid_to_authority, paidInAdvance = sheet.withheld_by_customers?.paid_in_advance;
+  const toAuthority = paidToAuthority && drill ? matchWithholdingLines(paidToAuthority, drill) : paidToAuthority;
+  const inAdvance = paidInAdvance && drill ? matchWithholdingLines(paidInAdvance, drill) : paidInAdvance;
+  const clearedAll = sheet.withheld_by_customers?.cleared;
+  const cleared = clearedAll && drill ? matchCleared(clearedAll, drill) : clearedAll;
+  const canClear = withholding && Boolean(sheet.can?.clear) && sheet.clearing_accounts !== null && sheet.clearing_accounts !== undefined;
   return (
     <>
       <Card className="mb-4" label="Figures">
@@ -192,9 +261,33 @@ export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { her
         </>
         );
       })()}
-      {!vat && !tot && withheld && <Register register={withheld} caption="Payments to suppliers with tax withheld" path="payments-made" who="Supplier" />}
-      {!vat && !tot && byCustomers && sheet.withheld_by_customers && sheet.withheld_by_customers.payments.length > 0 && (
-        <Register register={byCustomers} caption="Tax customers withheld from payments to you (a credit against profit tax, not part of this return)" path="payments" who="Customer" />
+      {withholding && withheld && <Register register={withheld} caption="Payments and expenses with tax withheld from suppliers" path="payments-made" who="Supplier" />}
+      {withholding && toAuthority && toAuthority.lines.length > 0 && (
+        <WithholdingLines lines={toAuthority} caption="Paid to the tax authority on a bill or an expense"
+          note="A payment of tax already withheld, as settling a return is: left out of this period's figure. Settling a return afterwards pays only what is left of it: the oldest owed is paid first." />
+      )}
+      {withholding && byCustomers && sheet.withheld_by_customers && sheet.withheld_by_customers.payments.length > 0 && (
+        <Register register={byCustomers} caption="Tax customers withheld from payments and cash sales (a credit against profit tax, not part of this return)" path="payments" who="Customer" />
+      )}
+      {withholding && inAdvance && inAdvance.lines.length > 0 && (
+        <WithholdingLines lines={inAdvance} caption="Tax paid in advance on a bill or an expense"
+          note="Withholding paid ahead of the profit tax (at customs, say): a credit against profit tax, like tax customers withheld." />
+      )}
+      {withholding && cleared && cleared.rows.length > 0 && <Cleared cleared={cleared} undo={canClear} />}
+      {withholding && sheet.balances && (
+        <Card className="mb-4" label="Balances">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 text-sm">
+            <div><dt className="text-muted">Withholding payable on <Dt v={sheet.to} /></dt><dd className="num text-[18px] font-bold">{formatAmount(sheet.balances.payable)}</dd><dd className="text-[12px] text-muted">Withheld and not yet paid to the authority</dd></div>
+            <div><dt className="text-muted">Withholding receivable on <Dt v={sheet.to} /></dt><dd className="num text-[18px] font-bold">{formatAmount(sheet.balances.receivable)}</dd><dd className="text-[12px] text-muted">To claim against profit tax, or to clear below</dd></div>
+          </dl>
+        </Card>
+      )}
+      {canClear && sheet.clearing_accounts && sheet.balances && parse(sheet.balances.receivable) > 0n && (
+        <Card className="mb-4 max-w-[900px]" label="Clear tax withheld by customers">
+          <h2 className="mb-1 text-[15px] font-bold">Clear tax withheld by customers</h2>
+          <p className="mb-3 text-[13px] text-muted">Once the profit tax return takes it as a credit, use it against the profit tax owed; one that will never be claimed (no certificate) is written off to an expense. One journal, kept in the history.</p>
+          <ClearWithheld held={sheet.balances.receivable} at={sheet.to} accounts={sheet.clearing_accounts} />
+        </Card>
       )}
       {unexplained && (
         <Card className="mb-4 !p-2" label="Not from a document">
@@ -202,13 +295,13 @@ export function Worksheet({ sheet, drill }: { sheet: TaxWorksheet; drill?: { her
           <p className="px-3 text-[13px] text-muted">Manual journals, voids and edits on the tax accounts. They are part of the figures above.</p>
           <div className="overflow-x-auto">
             <table className="tbl">
-              <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col" className="!text-right">{vat ? "Output" : "Withheld"}</th>{vat && <th scope="col" className="!text-right">Input</th>}</tr></thead>
+              <thead><tr><th scope="col">Journal no.</th><th scope="col">Date</th><th scope="col">Memo</th><th scope="col" className="!text-right">{vat ? "Output" : withholding ? "Payable" : "Withheld"}</th>{twoSided && <th scope="col" className="!text-right">{vat ? "Input" : "Receivable"}</th>}</tr></thead>
               <tbody>
                 {sheet.other.entries.map((e) => (
                   <tr key={e.id}>
                     <td className="num"><Link href={`/journal/${encodeURIComponent(e.id)}`} className="hover:underline">{entryLabel(e)}</Link></td>
                     <td className="num"><Dt v={e.date} /></td><td>{e.memo ?? e.source_type.replace(/_/g, " ")}</td>
-                    <td className="num text-right">{formatAmount(e.output)}</td>{vat && <td className="num text-right">{formatAmount(e.input)}</td>}
+                    <td className="num text-right">{formatAmount(e.output)}</td>{twoSided && <td className="num text-right">{formatAmount(e.input)}</td>}
                   </tr>
                 ))}
               </tbody>

@@ -21,7 +21,7 @@ import { GL_COLUMNS, GL_DEFAULTS, GL_FOREIGN, JOURNAL_COLUMNS, JOURNAL_DEFAULTS,
 import type { Cell } from "./csv";
 import { sheetForeign, trialForeign } from "./moneyPair";
 import { isChangeKind, isReconciliationStatus, reconciliationChangeRows, reconciliationListRows, reconciliationReportRows } from "./reconciliations";
-import { TAX_DOC_LABEL, documentsTotal, matchWithholding, taxDocuments, type TaxSide } from "./taxDrill";
+import { TAX_DOC_LABEL, documentsTotal, matchCleared, matchWithholding, matchWithholdingLines, taxDocuments, type TaxSide } from "./taxDrill";
 import { OPEN_FROM, OPEN_TO } from "./periodParams";
 
 
@@ -543,6 +543,23 @@ export async function exportRows(report: ExportableReport, p: Params, ctx: Ctx):
           // The payment's gross in Taxable, the tax withheld in Tax; the certificate in Document.
           for (const x of shown.payments) rows.push([label, x.date, x.certificate, x.reference, x.contact, x.tax_id, x.base ?? x.gross, x.withheld, x.gross]);
           rows.push([`Total ${label.toLowerCase()}`, null, null, null, null, null, shown.base ?? shown.gross, shown.tax, shown.gross]);
+        }
+        // 172: the bill and expense lines that paid the authority or paid in advance, and the clearings, as the page
+        // lists them under the same Filter; the amount in Tax. Then what each account holds at the end.
+        for (const [label, all] of [["Paid to the tax authority", sheet.withheld?.paid_to_authority], ["Tax paid in advance", sheet.withheld_by_customers?.paid_in_advance]] as const) {
+          const shown = all ? matchWithholdingLines(all, f) : undefined;
+          if (!shown || shown.lines.length === 0) continue;
+          for (const l of shown.lines) rows.push([label, l.date, `${TAX_DOC_LABEL[l.type] ?? l.type} ${l.number ?? ""}`.trim(), l.reference, l.contact, null, null, l.amount, null]);
+          rows.push([`Total ${label.toLowerCase()}`, null, null, null, null, null, null, shown.total, null]);
+        }
+        const cleared = sheet.withheld_by_customers?.cleared ? matchCleared(sheet.withheld_by_customers.cleared, f) : undefined;
+        if (cleared && cleared.rows.length > 0) {
+          for (const r of cleared.rows) rows.push([r.undoing ? "Clearing undone" : "Cleared", r.date, `Journal ${r.display_number ?? r.number}`, null, null, null, null, r.amount, null]);
+          rows.push(["Total cleared", null, null, null, null, null, null, cleared.total, null]);
+        }
+        if (sheet.balances) {
+          figure(`Withholding payable on ${sheet.to}`, sheet.balances.payable);
+          figure(`Withholding receivable on ${sheet.to}`, sheet.balances.receivable);
         }
       }
       return { title: `tax-worksheet-${kind}`, rows, currency: sheet.currency };

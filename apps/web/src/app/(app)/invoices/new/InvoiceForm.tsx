@@ -7,7 +7,7 @@ import { DateInput } from "@/components/DateInput";
 import { EmailNotSaved } from "@/components/EmailNotSaved";
 
 import Link from "@/components/Link";
-import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { apply, AssistNotice, DraftNotice, useAssistFill, useFormDraft, useStateDraft } from "@/components/FormDrafts";
 import { known } from "@/lib/formDraft";
 import { FormSuggestions, type SuggestionUses } from "@/components/assist/FormSuggestions";
@@ -25,16 +25,18 @@ import { addressText } from "@/lib/address";
 import { Card } from "@/components/ui";
 import { ADD_NEW, AddAccount, AddBankAccount, AddContact, AddDimension, AddItem, DimensionSelect, moneyLine, withAccount, withBank, withDimension } from "@/components/QuickAdd";
 import { BILL_ACCOUNT_CHOICES, COST_ACCOUNT_CHOICES, SALE_ACCOUNT_CHOICES } from "@/lib/chart";
-import { mayUse, takesTax } from "@/lib/purchaseAccounts";
+import { mayUse, takesTax, withholdingLineProblem } from "@/lib/purchaseAccounts";
+import { documentBasis, isGoods, WITHHELD, withheldAmount, withheldProblem, withheldRows, type SpotKind } from "@/lib/documentWithholding";
+import { suggestedWithholding, withholdingHint } from "@/lib/payments";
 import type { ContactOption, ItemOption } from "@/lib/options";
-import type { FormField, InvoiceDetail, TaxMode } from "@/lib/api";
+import type { FormField, InvoiceDetail, TaxMode, WithholdingAdvice } from "@/lib/api";
 import type { InvoiceOptions } from "@/lib/data";
 import { convertPrice, discountedAmounts, lineAmounts, parse, timesFactor, toBase, toString, type Amounts } from "@/lib/decimal";
 import { isSignedDecimal, lineSignProblem, negativeLineNote, totalProblem, type SignedKind } from "@/lib/lineSigns";
 import { DocumentTotals, taxShares } from "@/components/DocumentTotals";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { checkBillNumber, createBill } from "../../bills/actions";
-import { createExpense } from "../../expenses/actions";
+import { createExpense, expenseWithholding } from "../../expenses/actions";
 import { createSalesReceipt } from "../../sales-receipts/actions";
 import { createInvoice } from "../actions";
 import { rateFor } from "../../exchange-rate-actions";
@@ -54,11 +56,14 @@ import { EntryBar } from "@/components/entry/EntryBar";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import type { AckKind } from "@/lib/editWarnings";
 import { LineText } from "@/components/LineText";
+import { LineTable } from "@/components/entry/LineTable";
 import { AttachFiles } from "@/components/document/AttachFiles";
 import { FileChip, isPicture } from "@/components/document/FileParts";
 import { FilePicker } from "@/components/document/FilePicker";
 import { ATTACH_ACCEPT, ATTACH_HINT, fileSize, firstRefusal, flagText, problemFlag, withAttachmentFlag } from "@/lib/attachFiles";
 import { uploadAttachment } from "@/lib/attachUpload";
+import { paymentAccountRefusal } from "@/lib/payments";
+import { treeLabel } from "@/lib/accountTree";
 
 /** The words and postings that differ between a sales invoice and a supplier's bill; the form is the same. */
 const KIND = {
@@ -105,6 +110,8 @@ type Draft = Pick<InvoiceDetail, "id" | "contact" | "issue_date" | "due_date" | 
   | "warehouse_id" | "number" | "notes" | "lines" | "lock_version"> & { status: string; reference?: string | null;
   /** A draft expense or cash sale (E1): the money account and how it was paid. */
   paid_from_account_id?: string | null; payment_method?: string | null;
+  /** 172: the tax withheld on the spot (an expense's from the supplier, a cash sale's by the customer) and its certificate. */
+  withholding?: string | null; withholding_certificate?: string | null;
   /** A requisition's own: what it is for, and when it is needed (132). */
   purpose?: string | null; needed_by?: string | null };
 
@@ -122,7 +129,8 @@ export interface TaxRateOption {
 
 /** The fields typed straight into the form (the rest is the form's state, kept with useStateDraft). */
 const KEPT_FIELDS = ["email_cc", "email_bcc", "ship_via", "ship_date", "ship_date__typed", "tracking_number", "reference", "number", "notes",
-  "message_on_statement", "paid_from_account_id", "payment_method", "salesperson_id", "warehouse_id", "deposit_account_id", "reason", "needed_by", "needed_by__typed"] as const;
+  "message_on_statement", "paid_from_account_id", "payment_method", "salesperson_id", "warehouse_id", "deposit_account_id", "reason", "needed_by", "needed_by__typed",
+  "withholding_certificate"] as const;
 
 interface Line {
   key: number;
@@ -259,6 +267,14 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const paidFromBefore = useRef("");
   const moneyAccounts = addedBanks.reduce(withBank, options.moneyAccounts ?? []);
   const paidFromList = moneyAccounts.filter((a) => [currency, options.baseCurrency].includes(a.currency ?? options.baseCurrency));
+  // Accounts in another currency are listed greyed, with why (27 Dec 2026): money moves between currencies with a transfer.
+  const heldIn = (a: { currency?: string | null }) => a.currency ?? options.baseCurrency;
+  const paidFromRefused = Object.fromEntries(moneyAccounts.filter((a) => !paidFromList.includes(a))
+    .map((a) => [a.id, paymentAccountRefusal(heldIn(a), currency, options.baseCurrency)]));
+  // An invoice's deposit is received into an account in the invoice's own currency.
+  const depositRefused = Object.fromEntries(moneyAccounts.filter((a) => heldIn(a) !== currency)
+    .map((a) => [a.id, `Kept in ${heldIn(a)}: the deposit on an invoice in ${currency} is received into an account in ${currency}.`]));
+  const inOther = (a: { code: string; name: string; currency?: string | null; depth: number }) => `${treeLabel(a)}${heldIn(a) !== currency ? ` (${heldIn(a)})` : ""}`;
   // Multicurrency: "1 USD = 155.25 ETB", filled with the company's rate for the date (the newest within a
   // week, as saving would take it) and changed if need be. A draft keeps the rate it was saved with.
   const foreign = currency !== options.baseCurrency;
@@ -280,6 +296,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const [locations, setLocations] = useState(options.locations ?? []);
   const classesBy = options.demo && classes.length === 0 ? "off" : content?.track_classes ?? "off";
   const locationsBy = options.demo && locations.length === 0 ? "off" : content?.track_locations ?? "off";
+  // A line's tracking goes on a row of its own under it.
+  const tracked = classesBy === "line" || projects.length > 0 || locationsBy === "line";
   const customFields = (content?.custom_fields ?? []).filter((f) => (purchase_ ? f.purchases : f.sales));
   // 112: who it goes to and where, filled from the customer (or supplier) and changed per document.
   const sale = !purchase_;
@@ -305,6 +323,12 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   const [discountValue, setDiscountValue] = useState(draft?.discount_value ? groupAmount(String(Number(draft.discount_value))) : "");
   const depositable = kind === "invoice" && Boolean(show.deposit);
   const [deposit, setDeposit] = useState(draft?.deposit_amount && Number(draft.deposit_amount) > 0 ? groupAmount(draft.deposit_amount) : "");
+  // 172: tax withheld on the spot, on an expense (from the supplier) or a cash sale (by the customer): taken off what was
+  // paid or received, the total as it is (lib/documentWithholding.ts). The country pack's usual amount is suggested.
+  const spot: SpotKind | null = kind === "expense" || kind === "sales_receipt" ? kind : null;
+  const [withheld, setWithheld] = useState(draft?.withholding && Number(draft.withholding) > 0 ? groupAmount(draft.withholding) : "");
+  // An expense's supplier's rule is asked for when they are chosen; a cash sale's is the same for every customer.
+  const [adviceFor, setAdviceFor] = useState<{ id: string; advice: WithholdingAdvice | null } | null>(null);
   // The purchase forms: Category details (an account and an amount) and Item details (products and services).
   // Step 10: an expense has both, as a bill does. Sales forms have one table; the product gives the account.
   const sections = kind === "bill" || kind === "expense" || kind === "purchase_order" || requisition;
@@ -452,11 +476,35 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
     </span>
   ) : null);
 
+  // 172: the tax withheld, what it is worked out on (before VAT, as goods and services, settlement lines left out) and
+  // the suggestion, held against the thresholds in the company's currency at the document's rate.
+  useEffect(() => {
+    if (kind !== "expense" || options.demo || !customerId) return;
+    let gone = false;
+    expenseWithholding(customerId).then((advice) => { if (!gone) setAdviceFor({ id: customerId, advice }); }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [kind, options.demo, customerId]);
+  const advice = kind === "sales_receipt" ? options.withholding ?? null : adviceFor?.id === customerId ? adviceFor.advice : null;
+  const exemptSupplier = kind === "expense" && advice !== null && !advice.applies && advice.note.startsWith("Exempt");
+  const basis = documentBasis(valid.map((l, i) => ({
+    subtotal: totals.lines[i]?.subtotal ?? 0n,
+    goods: isGoods(items.find((x) => x.id === l.itemId)?.type, accounts.find((x) => x.id === l.accountId)?.subtype),
+    purchased: !taxFree(l),
+  })));
+  const withheldWrong = spot ? withheldProblem(spot, withheld, totals.total, exemptSupplier) : null;
+  const withheldNow = withheldWrong ? 0n : withheldAmount(withheld);
+  const anyBase = basis.goods !== "0.00" || basis.services !== "0.00";
+  // In another currency nothing is suggested until the rate is known: the thresholds are in the company's currency.
+  const fxForTax = foreign && rateOk ? plain(rate.trim()) : null;
+  const suggestable = spot !== null && advice !== null && advice.applies && anyBase && (!foreign || rateOk);
+  const usualWithheld = suggestable && advice ? suggestedWithholding(advice, basis, fxForTax) : "";
+  const withheldHint = !spot || !advice ? null : suggestable ? withholdingHint(advice, basis, fxForTax) : advice.note;
+
   // Kept in this browser until saved (components/FormDrafts.tsx): the document's state (customer, dates, lines…)
   // and the fields typed straight into the form. A half-filled invoice opens again as it was left.
   const formRef = useRef<HTMLFormElement>(null);
   const keptState = useStateDraft("state",
-    { customerId, issueDate, termId, due, currency, rate, rateTyped, mode, emailTo, billTo, shipTo, discountType, discountValue, deposit, lines },
+    { customerId, issueDate, termId, due, currency, rate, rateTyped, mode, emailTo, billTo, shipTo, discountType, discountValue, deposit, withheld, lines },
     (v) => {
       // Only what this company has: a choice of another company is dropped (lib/formDraft known).
       const ids = (list: { id: string }[]) => list.map((x) => x.id);
@@ -465,7 +513,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
       const sameCurrency = kept === v.currency;
       setCustomerId(known(v.customerId, contactIds)); setIssueDate(v.issueDate); setTermId(known(v.termId, ids(terms))); setDue(v.due); setCurrency(kept);
       setRate(sameCurrency ? v.rate : ""); setRateTyped(sameCurrency && v.rateTyped); setMode(v.mode); setEmailTo(v.emailTo); setBillTo(v.billTo); setShipTo(v.shipTo);
-      setDiscountType(v.discountType); setDiscountValue(v.discountValue); setDeposit(v.deposit);
+      setDiscountType(v.discountType); setDiscountValue(v.discountValue); setDeposit(v.deposit); setWithheld(v.withheld ?? "");
       setLines(v.lines.map((l) => ({ ...l, itemId: known(l.itemId, itemIds), accountId: known(l.accountId, accountIds, l.accountId ? firstAccount : ""), taxRateId: known(l.taxRateId, rateIds) })));
     });
   const keptFields = useFormDraft(formRef, { id: "fields", only: KEPT_FIELDS });
@@ -635,10 +683,17 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   };
   // Negative lines (lib/lineSigns.ts, the API's LineSigns): refused while typing, with the reason, never only on Save.
   const stockItem = (l: Line) => ["inventory", "bundle"].includes(items.find((i) => i.id === l.itemId)?.type ?? "");
-  const signOf = (l: Line) => (filled(l) ? lineSignProblem(kind as SignedKind, { quantity: l.quantity, unitPrice: l.unitPrice, stock: stockItem(l) }) : null);
+  // 172: a bill's or expense's line on a withholding account pays the authority or is tax paid in advance; below zero it
+  // would be tax withheld, which has its own field (lib/purchaseAccounts withholdingLineProblem, the API's words).
+  const withholdingLine = (l: Line) => {
+    if ((kind !== "bill" && kind !== "expense") || l.section !== "category" || !isSignedDecimal(l.quantity) || !isSignedDecimal(l.unitPrice)) return null;
+    const a = accounts.find((x) => x.id === l.accountId);
+    return a?.type ? withholdingLineProblem({ ...a, type: a.type }, parse(plain(l.quantity)) * parse(plain(l.unitPrice)) < 0n) : null;
+  };
+  const signOf = (l: Line) => (filled(l) ? lineSignProblem(kind as SignedKind, { quantity: l.quantity, unitPrice: l.unitPrice, stock: stockItem(l) }) ?? withholdingLine(l) : null);
   // A total below zero (an expense's or a cash sale's at zero too), once a line has an amount.
   const totalWrong = totals.lines.some((x) => x.subtotal !== 0n) ? totalProblem(kind as SignedKind, totals.total) : null;
-  const signBlocked = Boolean(totalWrong) || lines.some((l) => signOf(l) !== null);
+  const signBlocked = Boolean(totalWrong) || Boolean(withheldWrong) || lines.some((l) => signOf(l) !== null);
   /** Under a line's amount: why its sign is refused, what a negative line takes off the totals, or the tax on it. */
   const lineNote = (l: Line, amt: Amounts | null) => {
     const problem = signOf(l);
@@ -655,7 +710,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
   // Line columns for class, project and location come last, each its own column (stacked on a phone, as every cell is).
   // Step 8: with more than one currency in use, the money columns name the document's ("Unit price (USD)").
   const cur = options.currencies.length > 1 ? ` (${currency})` : "";
-  /** The class or location chosen in a column's heading, given to every line of that table. */
+  /** The class or location chosen beside + Add line (Class for every line…), given to every line of that table. */
   const setAll = (section: Line["section"], change: Partial<Line>) => setLines((ls) => ls.map((l) => (l.section === section ? { ...l, ...change } : l)));
   // What the bar at the bottom shows: the balance due after a deposit, otherwise the total.
   const owing = depositable && isDecimal(deposit) && Number(plain(deposit)) > 0;
@@ -881,7 +936,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         {revision && (
           <Card label="What changed">
             <label className="field-label" htmlFor="reason">What changed (kept with the earlier version)</label>
-            <input className="field max-w-[640px]" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
+            <LineText className="field max-w-[640px]" id="reason" name="reason" maxLength={500} placeholder={purchase ? "Supplier changed the price" : "Customer asked for 12 bags"} />
           </Card>
         )}
         {!requisition && (
@@ -896,7 +951,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               <>
                 <div className="sm:col-span-2">
                   <label className="field-label" htmlFor="reason">What it is for</label>
-                  <input className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
+                  <LineText className={`field ${bad("reason") ? "!border-bad" : ""}`} id="reason" name="reason" required minLength={3} maxLength={500}
                     defaultValue={draft?.purpose ?? ""} placeholder="For the cafe counter" aria-invalid={bad("reason") || undefined} />
                 </div>
                 <Field name="needed_by" label="Needed by" type="date" defaultValue={draft?.needed_by ?? ""} invalid={bad("needed_by")} />
@@ -981,9 +1036,9 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                     }}>
                     {paidFromList.length === 0 && <option value="">Choose an account</option>}
                     {!options.demo && <option value={ADD_NEW}>+ Add new</option>}
-                    <AccountOptions accounts={paidFromList} all={options.accountsAbove} />
+                    <AccountOptions accounts={moneyAccounts} refused={paidFromRefused} all={options.accountsAbove} label={inOther} />
                   </select>
-                  <AccountBalanceHint accounts={paidFromList} selectId="paid_from_account_id" amount={toString(totals.total)} currency={currency} direction={kind === "expense" ? "out" : "in"} />
+                  <AccountBalanceHint accounts={paidFromList} selectId="paid_from_account_id" amount={toString(totals.total - withheldNow)} currency={currency} direction={kind === "expense" ? "out" : "in"} />
                 </div>
                 <div>
                   <label className="field-label" htmlFor="payment_method">Payment method</label>
@@ -1124,47 +1179,35 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
         {tables.map((t) => (
           <Card key={t.key} className="!p-2" label={t.title}>
             {t.heading && <h2 className="px-3 pb-1 pt-2 text-[15px] font-bold">{t.heading}</h2>}
-            <div className="overflow-x-auto">
+            <LineTable>
               <table className="tbl tbl-tight line-cards">
                 <thead>
                   <tr>
-                    {show.service_date && <th scope="col">Service date</th>}
-                    {t.mode === "category" && <th scope="col">Category</th>}
-                    {t.mode !== "category" && itemsShown && <th scope="col">Product/service</th>}
-                    {t.mode !== "category" && show.sku && itemsShown && <th scope="col">SKU</th>}
-                    <th scope="col" className="w-[34%]">Description</th>
-                    {t.mode !== "category" && <th scope="col">Qty</th>}
-                    {t.mode !== "category" && withUnits && <th scope="col">Unit</th>}
-                    {t.mode !== "category" && <th scope="col">{t.mode === "item" ? "Rate" : "Unit price"}{cur}</th>}
-                    {t.mode === "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
-                    {!untaxed && <th scope="col">Tax</th>}
-                    {t.mode === "sale" && accountColumn && <th scope="col">{words.account}</th>}
-                    {t.mode !== "category" && <th scope="col" className="!text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
-                    {classesBy === "line" && (
-                      <th scope="col">Class
-                        <select aria-label={`Set the class for all ${t.noun || ""} lines`.replace("  ", " ")} className="field mt-1 !py-0.5 text-[12px] font-normal" value=""
-                          onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { classId: e.target.value })}>
-                          <option value="">Set for all lines</option>
-                          {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                        </select>
-                      </th>
-                    )}
-                    {projects.length > 0 && <th scope="col">Project</th>}
-                    {locationsBy === "line" && (
-                      <th scope="col">Location
-                        <select aria-label={`Set the location for all ${t.noun || ""} lines`.replace("  ", " ")} className="field mt-1 !py-0.5 text-[12px] font-normal" value=""
-                          onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { locationId: e.target.value })}>
-                          <option value="">Set for all lines</option>
-                          {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                        </select>
-                      </th>
-                    )}
-                    <th scope="col"><span className="sr-only">Remove</span></th>
+                    {/* The figures, the tax and the buttons keep a set width; the product or account and the
+                        description share the rest of the window, the description most (28 Dec 2026). */}
+                    {show.service_date && <th scope="col" className="w-[10rem]">Service date</th>}
+                    {t.mode === "category" && <th scope="col" className="w-[26%]">Category</th>}
+                    {t.mode !== "category" && itemsShown && <th scope="col" className="w-[22%]">Product/service</th>}
+                    {t.mode !== "category" && show.sku && itemsShown && <th scope="col" className="w-[7rem]">SKU</th>}
+                    <th scope="col">Description</th>
+                    {t.mode !== "category" && <th scope="col" className="w-[5.5rem]">Qty</th>}
+                    {t.mode !== "category" && withUnits && <th scope="col" className="w-[9rem]">Unit</th>}
+                    {t.mode !== "category" && <th scope="col" className="w-[8.5rem]">{t.mode === "item" ? "Rate" : "Unit price"}{cur}</th>}
+                    {t.mode === "category" && <th scope="col" className="w-[9.5rem] !text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
+                    {!untaxed && <th scope="col" className="w-[11rem]">Tax</th>}
+                    {t.mode === "sale" && accountColumn && <th scope="col" className="w-[18%]">{words.account}</th>}
+                    {t.mode !== "category" && <th scope="col" className="w-[9rem] !text-right">{inclusive ? "Amount (incl. tax)" : "Amount"}{cur}</th>}
+                    <th scope="col" className="w-12"><span className="sr-only">Remove</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {lines.filter((l) => t.mode === "sale" || l.section === t.mode).map((l, i) => {
                     const ok = isSignedDecimal(l.quantity) && isSignedDecimal(l.unitPrice);
+                    // The line's cells, for its tracking row to span them.
+                    const columns = (show.service_date ? 1 : 0)
+                      + (t.mode === "category" ? 1 : (itemsShown ? 1 : 0) + (show.sku && itemsShown ? 1 : 0))
+                      + 1 + (t.mode === "category" ? 1 : 2 + (withUnits ? 1 : 0)) + (untaxed ? 0 : 1)
+                      + (t.mode === "sale" && accountColumn ? 1 : 0) + (t.mode !== "category" ? 1 : 0) + 1;
                     const amt = ok ? lineAmounts({ quantity: plain(l.quantity), unitPrice: plain(l.unitPrice), taxRate: rateOf(taxOf(l)) }, currency, inclusive) : null;
                     const accountCell = (
                       <td data-label={t.mode === "category" ? "Category" : words.account} className="line-wide">
@@ -1178,7 +1221,8 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                       </td>
                     );
                     return (
-                      <tr key={l.key} className={lineError(l) ? "bg-bad-tint" : ""}>
+                      <Fragment key={l.key}>
+                      <tr className={`${lineError(l) ? "bg-bad-tint" : ""} ${tracked ? "line-has-more" : ""}`}>
                         {show.service_date && (
                           <td data-label="Service date"><DateInput className="field w-[140px]" aria-label="Service date" value={l.serviceDate ?? ""} onValue={(v) => update(l.key, { serviceDate: v })} /></td>
                         )}
@@ -1254,39 +1298,73 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                         )}
                         {t.mode === "sale" && accountColumn && accountCell}
                         {t.mode !== "category" && <td data-label={`Amount${cur}`} className="num text-right font-semibold">{amt ? <>{formatAmount(inclusive ? amt.total : amt.subtotal, currency)}{lineNote(l, amt)}</> : <><span className="text-muted">—</span>{lineNote(l, null)}</>}</td>}
-                        {/* Tracking (class, project, location) comes last on the line, after the amount, a column each. */}
-                          {classesBy === "line" && (<td data-label="Class">
-                            <select aria-label="Class" className="field min-w-[140px]" value={l.classId ?? ""}
-                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
-                              <option value="">—</option>
-                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                              {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                            </select>
-                          </td>)}
-                          {projects.length > 0 && (<td data-label="Project">
-                            <select aria-label="Project" className="field min-w-[140px]" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
-                              <option value="">—</option>
-                              {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
-                            </select>
-                          </td>)}
-                          {locationsBy === "line" && (<td data-label="Location">
-                            <select aria-label="Location" className="field min-w-[140px]" value={l.locationId ?? ""}
-                              onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
-                              <option value="">—</option>
-                              {canAdd && <option value={ADD_NEW}>+ Add new</option>}
-                              {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
-                            </select>
-                          </td>)}
                         <td className="line-remove !pl-0"><button type="button" className="btn !px-3" aria-label={`Remove ${t.noun} line ${i + 1}`} onClick={() => removeLine(l.key)}>×</button></td>
                       </tr>
+                      {/* Tracking (class, project, location) on a row of its own under the line (28 Dec 2026), so the
+                          line keeps to the width of the window however many are used. */}
+                      {tracked && (
+                        <tr className={`line-more ${lineError(l) ? "bg-bad-tint" : ""}`}>
+                          <td colSpan={columns} className="line-wide">
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                              {classesBy === "line" && (
+                                <label className="line-tag">
+                                  <span>Class</span>
+                                  <select aria-label="Class" className="field" value={l.classId ?? ""}
+                                    onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "class", line: l.key }) : update(l.key, { classId: e.target.value }))}>
+                                    <option value="">—</option>
+                                    {canAdd && <option value={ADD_NEW}>+ Add new</option>}
+                                    {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                                  </select>
+                                </label>
+                              )}
+                              {projects.length > 0 && (
+                                <label className="line-tag">
+                                  <span>Project</span>
+                                  <select aria-label="Project" className="field" value={l.projectId ?? ""} onChange={(e) => update(l.key, { projectId: e.target.value })}>
+                                    <option value="">—</option>
+                                    {projects.map((p) => <option key={p.id} value={p.id}>{p.code} {p.name}</option>)}
+                                  </select>
+                                </label>
+                              )}
+                              {locationsBy === "line" && (
+                                <label className="line-tag">
+                                  <span>Location</span>
+                                  <select aria-label="Location" className="field" value={l.locationId ?? ""}
+                                    onChange={(e) => (e.target.value === ADD_NEW ? setAdding({ what: "location", line: l.key }) : update(l.key, { locationId: e.target.value }))}>
+                                    <option value="">—</option>
+                                    {canAdd && <option value={ADD_NEW}>+ Add new</option>}
+                                    {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                                  </select>
+                                </label>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     );
                   })}
                 </tbody>
               </table>
-            </div>
-            <div className="flex flex-wrap gap-2 px-3 pb-2 pt-3">
+            </LineTable>
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pt-3">
               <button type="button" data-assist="add-line" className="btn" onClick={() => addLine(t.mode === "sale" ? undefined : t.mode)}>+ Add line</button>
               {t.mode !== "sale" && <button type="button" className="btn" onClick={() => clearLines(t.mode as Line["section"])}>Clear all lines</button>}
+              {/* The same class or location on every line at once. */}
+              {classesBy === "line" && (
+                <select aria-label={`Set the class for all ${t.noun || ""} lines`.replace("  ", " ")} className="field !w-auto max-w-full text-[13px]" value=""
+                  onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { classId: e.target.value })}>
+                  <option value="">Class for every line…</option>
+                  {classes.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                </select>
+              )}
+              {locationsBy === "line" && (
+                <select aria-label={`Set the location for all ${t.noun || ""} lines`.replace("  ", " ")} className="field !w-auto max-w-full text-[13px]" value=""
+                  onChange={(e) => e.target.value && setAll(t.mode === "sale" ? undefined : t.mode, { locationId: e.target.value })}>
+                  <option value="">Location for every line…</option>
+                  {locations.map((d) => <option key={d.id} value={d.id}>{d.code} {d.name}</option>)}
+                </select>
+              )}
             </div>
           </Card>
         ))}
@@ -1372,9 +1450,19 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               </summary>
               <div className="border-t border-line px-5 pb-4 pt-3">
                 <dl className="num text-[13px]">
-                  {words.posting.map(([label, amount]) => (
-                    <div key={label} className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(totals[amount], currency)}{inBased(totals[amount])}</dd></div>
-                  ))}
+                  {words.posting.map(([label, amount]) => {
+                    // 172: the money account takes what moved; the tax withheld goes to its own account beside it.
+                    const control = spot !== null && withheldNow > 0n && amount === "total";
+                    const value = control ? totals.total - withheldNow : totals[amount];
+                    return (
+                      <Fragment key={label}>
+                        <div className="flex justify-between gap-3 py-1"><dt>{label}</dt><dd className="text-right">{formatAmount(value, currency)}{inBased(value)}</dd></div>
+                        {control && spot && (
+                          <div className="flex justify-between gap-3 py-1"><dt>{WITHHELD[spot].posting}</dt><dd className="text-right">{formatAmount(withheldNow, currency)}{inBased(withheldNow)}</dd></div>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </dl>
                 {byAccount.length > 0 && (
                   <>
@@ -1410,7 +1498,40 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
               currency, inclusive, outOfScope: untaxed, subtotal: totals.subtotal, discount: totals.discount, taxes: byRate, tax: totals.tax, total: totals.total,
               inBase: foreign ? { currency: options.baseCurrency, total: inBase(totals.total), balance: depositable ? inBase(balanceDue) : null } : undefined,
               balance: depositable ? { label: "Balance due", amount: balanceDue } : null,
+              withheld: spot ? withheldRows(spot, withheldNow, totals.total) : null,
             }}
+              withheldControl={spot ? (
+                <>
+                  <div className="mt-2 flex items-center justify-between gap-2 py-1.5">
+                    <dt><label htmlFor="withholding">{WITHHELD[spot].label}</label></dt>
+                    <dd><input className={`field num !w-[120px] !py-1 text-right ${bad("withholding") || withheldWrong ? "!border-bad" : ""}`} id="withholding" name="withholding" inputMode="decimal"
+                      value={withheld} onChange={(e) => setWithheld(e.target.value)} placeholder="0.00" aria-describedby={withheldHint ? "withholding-hint" : undefined}
+                      aria-invalid={bad("withholding") || Boolean(withheldWrong) || undefined} /></dd>
+                  </div>
+                  {withheldHint && (
+                    <div className="pb-1 text-[12px] text-muted">
+                      <dt className="sr-only">About the tax withheld</dt>
+                      <dd id="withholding-hint">
+                        {withheldHint}{" "}
+                        {usualWithheld && parse(usualWithheld) !== withheldAmount(withheld) && (
+                          <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setWithheld(groupAmount(usualWithheld))}>Use {formatAmount(usualWithheld, currency)}</button>
+                        )}
+                      </dd>
+                    </div>
+                  )}
+                  {withheldWrong && <div role="alert" data-sign-problem="" className="pb-1 text-[12px] font-semibold text-bad"><dt className="sr-only">Tax withheld</dt><dd>{withheldWrong}</dd></div>}
+                  {withheldNow > 0n && (
+                    <div className="py-1.5">
+                      <dt><label className="field-label" htmlFor="withholding_certificate">{WITHHELD[spot].certificate}</label></dt>
+                      <dd>
+                        <input className={`field ${bad("withholding_certificate") ? "!border-bad" : ""}`} id="withholding_certificate" name="withholding_certificate" maxLength={60}
+                          defaultValue={draft?.withholding_certificate ?? ""} aria-describedby="withholding_certificate-hint" />
+                        <p id="withholding_certificate-hint" className="mt-1 text-[12px] text-muted">{WITHHELD[spot].certificateHint}</p>
+                      </dd>
+                    </div>
+                  )}
+                </>
+              ) : undefined}
               discountControl={discountable ? (
                 <>
                   <label htmlFor="discount_type" className="sr-only">Discount as</label>
@@ -1438,7 +1559,7 @@ export function InvoiceForm({ options, kind = "invoice", draft, contactId, ackno
                       <label className="field-label" htmlFor="deposit_account_id">Deposit received into</label>
                       <select className={`field ${bad("deposit_account_id") ? "!border-bad" : ""}`} id="deposit_account_id" name="deposit_account_id" defaultValue={draft?.deposit_account_id ?? ""}>
                         <option value="">Choose an account</option>
-                        <AccountOptions accounts={moneyAccounts.filter((a) => (a.currency ?? options.baseCurrency) === currency)} all={options.accountsAbove} />
+                        <AccountOptions accounts={moneyAccounts} refused={depositRefused} all={options.accountsAbove} label={inOther} />
                       </select>
                     </div>
                   )}

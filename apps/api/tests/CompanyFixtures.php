@@ -156,7 +156,7 @@ trait CompanyFixtures
             'payment_method' => 'cash', 'reference' => 'R-7781', 'issue_date' => '2026-11-07', 'currency' => 'ETB',
             'lines' => [['description' => 'Fuel', 'quantity' => '1', 'unit_price' => '115', 'account_id' => $ids['rent']]]], $h)->assertCreated()->json('id');
         // An advance of 100.00 to the supplier (6 Nov), not allocated to a bill.
-        $ids['payment_made'] = $this->postJson('/api/v1/payments-made', ['contact_id' => $ids['supplier'], 'account_id' => $ids['bank'],
+        $ids['payment_made'] = $this->postJson('/api/v1/payments-made', ['acknowledge' => ['unallocated'], 'contact_id' => $ids['supplier'], 'account_id' => $ids['bank'],
             'payment_date' => '2026-11-06', 'method' => 'bank_transfer', 'currency' => 'ETB', 'amount' => '100'], $h)->assertCreated()->json('id');
         // A payment to the supplier scheduled for the end of the year (103), with no bills yet: it changes no bill and
         // posts nothing, so every other test sees the fixture's bills as they were.

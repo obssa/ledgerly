@@ -85,7 +85,7 @@ final class ChequeTest extends TestCase
 
         // Only cheques bounce; a number on a bank transfer is not kept.
         $this->postJson("/api/v1/payments-received/{$this->c['payment']}/bounce", ['date' => '2026-11-12'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('date');
-        $this->postJson('/api/v1/payments-received', ['contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-09',
+        $this->postJson('/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->c['contact'], 'account_id' => $this->c['bank'], 'payment_date' => '2026-11-09',
             'method' => 'bank_transfer', 'cheque_number' => '777', 'currency' => 'ETB', 'amount' => '1'], $this->h)->assertCreated()->assertJsonPath('cheque_number', null);
     }
 }

@@ -19,6 +19,7 @@ import { OnHandHint, useStockOnHand } from "@/components/StockOnHand";
 import { ActionMessages, ActionProblem, DialogFooter } from "@/components/document/ActionDialog";
 import { usePageAction } from "@/components/document/PageActions";
 import { DANGER_BUTTON } from "@/components/document/ReasonForm";
+import { LineText } from "@/components/LineText";
 
 /*
  * What can be done with a quote or sales order, each in its pop-up on the document's page (QuoteView): email it, make
@@ -67,7 +68,7 @@ export function QuoteStepForm({ doc, step, intro, button, busy, note, until, dan
       {note && (
         <div>
           <label className="field-label" htmlFor={`${step}-note`}>{note}</label>
-          <input className="field" id={`${step}-note`} name="note" maxLength={500} />
+          <LineText className="field" id={`${step}-note`} name="note" maxLength={500} />
         </div>
       )}
       <DialogFooter cancelDisabled={pending}>
@@ -99,7 +100,7 @@ export function QuoteEmail({ doc }: { doc: QuoteDetail }) {
       </div>
       <div>
         <label className="field-label" htmlFor="quote-note">Message</label>
-        <input className="field" id="quote-note" name="note" maxLength={500} />
+        <LineText className="field" id="quote-note" name="note" maxLength={500} />
       </div>
       <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending || mailTo.trim() === ""}>{pending ? "Sending…" : "Send"}</button>
@@ -299,7 +300,7 @@ export function QuoteDeliver({ doc, warehouses = [] }: { doc: QuoteDetail; wareh
       </div>
       <div>
         <label className="field-label" htmlFor="delivered-note">Note</label>
-        <input className="field" id="delivered-note" name="note" maxLength={500} />
+        <LineText className="field" id="delivered-note" name="note" maxLength={500} />
       </div>
       <DialogFooter cancelDisabled={pending}>
         <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? "Recording…" : "Record the delivery note"}</button>
