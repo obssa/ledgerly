@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Documents;
 
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Sales\Models\Document;
 use App\Domain\Sales\Models\PaymentTerm;
 use App\Domain\Tenancy\Models\Company;
@@ -50,8 +51,8 @@ final class DocumentPdf
     public const TERMS = ['invoice' => 'terms_invoice', 'credit_note' => 'terms_invoice', 'quote' => 'terms_quote', 'sales_order' => 'terms_sales_order',
         'purchase_order' => 'terms_purchase_order'];
 
-    /** How a cash sale was paid, as printed on its receipt (PaymentReceivedController::METHODS). */
-    public const METHODS = ['cash' => 'Cash', 'bank_transfer' => 'Bank transfer', 'cheque' => 'Cheque', 'card' => 'Card', 'mobile_money' => 'Mobile money', 'other' => 'Other'];
+    /** Each kind's built-in method, by name (PaymentMethods::NAMES); a row's own method prints by its name (173). */
+    public const METHODS = PaymentMethods::NAMES;
 
     public function render(Company $company, Document $document): string
     {
@@ -185,13 +186,16 @@ final class DocumentPdf
             array_filter(\App\Domain\Sales\FormContent::of($company)['custom_fields'], fn (array $f) => $f['print'] && ($document->custom_fields[$f['name']] ?? '') !== '')));
         // 109: the term it is on, printed beside the due date (a term turned off still reads).
         $termName = $document->payment_terms_id ? PaymentTerm::query()->whereKey($document->payment_terms_id)->value('name') : null;
+        // 173: the company's method by its name (one switched off since still reads); a built-in one in a sentence in small letters.
+        $methodName = $document->payment_method ? PaymentMethods::name($document->payment_method_id, $document->payment_method) : null;
+        $paidBy = $methodName === null ? null : ($methodName === PaymentMethods::kindName($document->payment_method) ? strtolower($methodName) : $methodName);
         $original = $document->original_document_id ? DB::table('documents')->where(['company_id' => $company->getKey(), 'id' => $document->original_document_id])->value('number') : null;
         $heading = '<h1>' . $title . ($document->number ? ' ' . $e($document->number) : '') . '</h1>'
             . '<div>' . $dated . ' ' . $date($document->issue_date) . '</div>'
             . ($termName !== null ? '<div>Terms ' . $e($termName) . '</div>' : '')
             . ($until !== null && $document->due_date ? '<div>' . $until . ' ' . $date($document->due_date) . '</div>' : '')
             . ($document->reference && $type !== 'credit_note' ? '<div>' . ($purchase || $receipt ? 'Reference ' : "Customer's PO no. ") . $e($document->reference) . '</div>' : '')
-            . ($receipt && $document->payment_method ? '<div>Payment method ' . $e(self::METHODS[$document->payment_method] ?? (string) $document->payment_method) . '</div>' : '')
+            . ($receipt && $methodName !== null ? '<div>Payment method ' . $e($methodName) . '</div>' : '')
             . '<div>Currency ' . $e($document->currency) . '</div>'
             . $printed
             . ($original ? '<div>Corrects invoice ' . $e($original) . '</div>' : '');
@@ -295,7 +299,7 @@ final class DocumentPdf
                 $totals .= '<tr><td>Tax withheld by you' . ($document->withholding_certificate ? ' (certificate ' . $e($document->withholding_certificate) . ')' : '') . '</td>'
                     . '<td class="n">' . $e($document->currency) . ' ' . $money($withheld) . '</td></tr>';
             }
-            $totals .= '<tr><td>Paid' . ($document->payment_method ? ' by ' . $e(strtolower(self::METHODS[$document->payment_method] ?? (string) $document->payment_method)) : '') . '</td>'
+            $totals .= '<tr><td>Paid' . ($paidBy !== null ? ' by ' . $e($paidBy) : '') . '</td>'
                 . '<td class="n">' . $e($document->currency) . ' ' . $money(bcsub((string) $document->total, bccomp($withheld, '0', 2) > 0 ? $withheld : '0', 2)) . '</td></tr>'
                 . '<tr><td><strong>Balance due</strong></td><td class="n"><strong>' . $e($document->currency) . ' 0.00</strong></td></tr>';
         }

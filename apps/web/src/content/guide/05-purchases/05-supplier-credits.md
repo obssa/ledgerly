@@ -88,6 +88,9 @@ Approving a supplier credit posts the opposite of a bill:
 As with bills, VAT goes back through **VAT receivable** only when your company is registered for VAT on the date;
 otherwise it is part of the cost.
 
+Applying it to a bill posts nothing, except in another currency when the bill is at another rate: then Accounts
+payable moves from the credit's rate to the bill's, and the difference goes to exchange gains and losses.
+
 At the same moment, the credit is applied to its original bill for as much as that bill still owes. If the bill is
 already paid, or owes less than the credit, the rest stays on the credit to use later.
 
@@ -111,6 +114,12 @@ The summary beside it shows the **Remaining credit**.
 4. Click **Apply credit**.
 
 If the supplier has no other open bill, the pop-up says so and the credit waits for their next bill.
+
+In another currency, the supplier credit keeps the rate of the bill it corrects, and the bill you apply it to may have
+been entered at another rate. Applying it then books the difference to exchange gains and losses, so Accounts payable
+in the trial balance and the supplier's open bills keep agreeing. For example, USD 40.00 of a credit at 130
+(ETB 5,200.00) settling USD 40.00 of a bill at 135 (ETB 5,400.00) books an exchange gain of ETB 200.00. Un-applying
+it, or voiding the credit, reverses that entry.
 
 ### Use a credit
 

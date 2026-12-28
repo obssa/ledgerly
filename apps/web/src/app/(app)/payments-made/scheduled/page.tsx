@@ -1,9 +1,10 @@
 import { Dt } from "@/components/Dt";
 import Link from "@/components/Link";
 import { Card, PageTitle, Pill, Segmented } from "@/components/ui";
-import { getScheduledPayments } from "@/lib/data";
+import { getPaymentMethods, getScheduledPayments } from "@/lib/data";
 import { formatAmount, formatMoney } from "@/lib/format";
-import { dueLabel, METHOD_LABEL } from "@/lib/scheduledPayments";
+import { dueLabel } from "@/lib/scheduledPayments";
+import { methodLabel } from "@/lib/docStatus";
 
 export const metadata = { title: "Scheduled payments" };
 
@@ -16,7 +17,7 @@ const VIEWS = [["scheduled", "To pay"], ["paid", "Paid"], ["cancelled", "Cancell
 export default async function ScheduledPaymentsPage({ searchParams }: PageProps<"/payments-made/scheduled">) {
   const { view: raw } = await searchParams;
   const view = VIEWS.some(([k]) => k === raw) ? (raw as (typeof VIEWS)[number][0]) : "scheduled";
-  const list = await getScheduledPayments(view === "all" ? undefined : view);
+  const [list, methods] = await Promise.all([getScheduledPayments(view === "all" ? undefined : view), getPaymentMethods()]);
   const rows = list?.data ?? [];
   const due = list?.totals.filter((t) => t.due_count > 0) ?? [];
 
@@ -57,7 +58,7 @@ export default async function ScheduledPaymentsPage({ searchParams }: PageProps<
                     <td className="num"><Link href={`/payments-made/scheduled/${encodeURIComponent(p.id)}`} className="font-semibold text-ink hover:underline"><Dt v={p.pay_on} /></Link></td>
                     <td>{p.contact.name}{p.reference && <span className="ml-1.5 text-[12px] text-muted">{p.reference}</span>}</td>
                     <td>{p.account.name}</td>
-                    <td>{METHOD_LABEL[p.method] ?? p.method}</td>
+                    <td>{methodLabel(p.method, p.payment_method_id, methods.data)}</td>
                     <td>{p.bill_count}</td>
                     <td>
                       {p.status === "paid" ? <Pill tone="good">Paid <Dt v={p.closed_on} /></Pill>

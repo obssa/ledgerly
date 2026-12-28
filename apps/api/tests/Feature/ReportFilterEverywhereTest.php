@@ -99,6 +99,11 @@ final class ReportFilterEverywhereTest extends TestCase
         // By the customer: the same customer's whole balance; in dollars, nothing.
         $this->assertNotEmpty($this->report("reports/ar-ageing?as_of=2026-11-30&names={$this->c['contact']}")['documents']);
         $this->assertSame([], $this->report('reports/ar-ageing?as_of=2026-11-30&currency=USD')['documents']);
+        // Narrowed, a total is not the control account's: the line at the foot that sets one against the other is left out.
+        $this->assertNull($ap['ledger'], 'by their reference');
+        $this->assertNull($ar['ledger'], 'by the number');
+        $this->assertNull($this->report("reports/ar-ageing?as_of=2026-11-30&names={$this->c['contact']}")['ledger'], 'by the customer');
+        $this->assertNotNull($this->report('reports/ar-ageing?as_of=2026-11-30')['ledger'], 'the whole report');
         $this->getJson('/api/v1/reports/ar-ageing?as_of=2026-11-30&names=none', $this->h)->assertUnprocessable()->assertJsonValidationErrors('names');
         $this->getJson('/api/v1/reports/ap-ageing?as_of=2026-11-30&item_id=' . $this->c['stock_item'], $this->h)->assertUnprocessable()->assertJsonValidationErrors('item_id');
     }

@@ -220,7 +220,7 @@ final class OpenItemsTest extends TestCase
         $this->assertSame(bcsub((string) (($ar['debit'] ?? null) ?: '0'), (string) (($ar['credit'] ?? null) ?: '0'), 2), bcadd($total, '0', 2));
     }
 
-    public function test_other_ledger_movement_shows_what_the_control_account_holds_beyond_open_items(): void
+    public function test_a_revaluation_shows_as_the_unrealised_exchange_difference_and_the_check_agrees(): void
     {
         // A revaluation of a dollar invoice puts 2,000.00 on the customer's receivable on 10 Nov and takes it off on 11 Nov.
         $usd = $this->postJson('/api/v1/invoices', ['contact_id' => $this->c['contact'], 'issue_date' => '2026-11-09', 'currency' => 'USD', 'fx_rate' => '150',
@@ -228,17 +228,25 @@ final class OpenItemsTest extends TestCase
         $this->postJson("/api/v1/invoices/{$usd}/approve", [], $this->h)->assertOk();
         $this->postJson('/api/v1/revaluations', ['as_of' => '2026-11-10', 'rates' => ['USD' => '160']], $this->h)->assertCreated();
 
+        // 169: named as what it is, apart from other ledger movement, which stays nil.
         $row = $this->row('2026-11-10');
-        $this->assertSame(['2000.00', '33000.00'], [$row['other'], $row['total']]);   // 1,000.00 + 30,000.00 owed, and the revaluation
-        $this->assertSame('2000.00', $this->getJson('/api/v1/reports/ar-ageing?as_of=2026-11-10', $this->h)->json('totals.other'));
-        $this->assertSame(['0.00', '31000.00'], [$this->row('2026-11-11')['other'], $this->row('2026-11-11')['total']]);
+        $this->assertSame(['2000.00', '0.00', '2000.00', '33000.00'], [$row['unrealised'], $row['other'], $row['credits'], $row['total']]);   // 1,000.00 + 30,000.00 owed, and the revaluation
+        $aged = $this->getJson('/api/v1/reports/ar-ageing?as_of=2026-11-10', $this->h)->json();
+        $this->assertSame(['2000.00', '0.00'], [$aged['totals']['unrealised'], $aged['totals']['other']]);
+        $this->assertSame($aged['totals']['total'], $aged['ledger'], 'the report agrees with the trial balance');
+        $this->assertSame(['0.00', '0.00', '31000.00'], [$this->row('2026-11-11')['unrealised'], $this->row('2026-11-11')['other'], $this->row('2026-11-11')['total']]);
+        // The check names it and counts no difference for it: a revaluation is explained.
+        $check = $this->getJson('/api/v1/reports/payables-receivables-check?as_of=2026-11-10', $this->h)->assertOk();
+        $ar = collect($check->json('accounts'))->firstWhere('side', 'receivable');
+        $this->assertSame(['2000.00', '0.00', []], [$ar['unrealised'], $ar['difference'], $ar['contacts']]);
         $doc = collect($this->getJson('/api/v1/reports/ar-ageing?as_of=2026-11-10', $this->h)->json('documents'))->firstWhere('id', $usd);
         $this->assertSame(['200.00', '30000.00'], [$doc['amount_due'], $doc['amount']]);
 
         // Filtered by class there is nothing else: the total is what the documents of that class owe (as before).
         $class = $this->postJson('/api/v1/dimensions', ['kind' => 'class', 'code' => 'EXP', 'name' => 'Export'], $this->h)->assertCreated()->json('id');
         $filtered = $this->getJson("/api/v1/reports/ar-ageing?as_of=2026-11-10&class_id={$class}", $this->h)->assertOk();
-        $this->assertSame(['0.00', '0.00', '0.00'], [$filtered->json('totals.total'), $filtered->json('totals.other'), $filtered->json('totals.not_applied')]);
+        $this->assertSame(['0.00', '0.00', '0.00', '0.00'], [$filtered->json('totals.total'), $filtered->json('totals.unrealised'), $filtered->json('totals.other'), $filtered->json('totals.not_applied')]);
+        $this->assertNull($filtered->json('ledger'), 'filtered, the report is not set against the ledger');
     }
 
     public function test_the_check_flags_differences_and_lines_with_no_customer(): void

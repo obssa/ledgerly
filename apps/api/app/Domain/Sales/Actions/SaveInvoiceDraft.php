@@ -406,6 +406,8 @@ final class SaveInvoiceDraft
                 // An expense says where it was paid from and how (021); other documents leave these empty.
                 'paid_from_account_id' => $data['paid_from_account_id'] ?? null,
                 'payment_method' => $data['payment_method'] ?? null,
+                // 173: which of the company's methods (the kind's built-in when only the kind came).
+                'payment_method_id' => isset($data['payment_method']) ? \App\Domain\Banking\PaymentMethods::idFor($data['payment_method_id'] ?? null, $data['payment_method']) : null,
                 'warehouse_id' => $data['warehouse_id'] ?? null,   // where stock lines leave from or arrive in (025)
                 'salesperson_id' => $data['salesperson_id'] ?? null,   // sales documents only (044)
                 'class_id' => $perDocument('track_classes') ? ($data['class_id'] ?? null) : null,

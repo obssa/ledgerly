@@ -97,6 +97,10 @@ final class PermissionMatrixTest extends TestCase
         'POST api/v1/customer-statements/email' => 'invoices.create',
         'POST api/v1/payment-terms' => 'company.manage',
         'PUT api/v1/payment-terms/{paymentTerm}' => 'company.manage',
+        // 173: the company's payment methods; a method of its own is added by whoever records money paid or received.
+        'GET api/v1/payment-methods' => 'company.view',
+        'POST api/v1/payment-methods' => 'payment_methods.create',
+        'PUT api/v1/payment-methods/{paymentMethod}' => 'company.manage',
         'GET api/v1/opening-balances' => 'accounting.view',
         'PUT api/v1/opening-balances' => 'accounting.opening',
         'POST api/v1/opening-balances/invoices' => 'accounting.opening',
@@ -141,6 +145,7 @@ final class PermissionMatrixTest extends TestCase
         'GET api/v1/revaluations/preview' => 'accounting.revalue',
         'POST api/v1/revaluations' => 'accounting.revalue',
         'POST api/v1/accounts/{account}/clear-remainder' => 'accounting.revalue',   // 137
+        'POST api/v1/credit-applications/{application}/exchange-difference' => 'accounting.revalue',   // 169
         'GET api/v1/journal-requests/{journalRequest}' => 'accounting.view',
         'POST api/v1/journal-requests/{journalRequest}/approve' => 'journals.approve',
         'POST api/v1/journal-requests/{journalRequest}/reject' => 'journals.approve',

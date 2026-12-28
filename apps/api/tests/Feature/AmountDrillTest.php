@@ -79,8 +79,8 @@ final class AmountDrillTest extends TestCase
                     $across = $across->plus($row[$bucket]);
                 }
                 $this->assertSame($row['not_applied'], self::sum($credits->where('contact_id', $row['contact_id']), 'amount'), "{$report} {$row['name']} not applied");
-                // The party's total: the periods, the credits not applied and what else the ledger holds for them.
-                $this->assertSame($row['total'], (string) $across->plus($row['not_applied'])->plus($row['other'])->toScale(2), "{$report} {$row['name']} total");
+                // The party's total: the periods, the credits not applied, a revaluation (169) and what else the ledger holds for them.
+                $this->assertSame($row['total'], (string) $across->plus($row['not_applied'])->plus($row['unrealised'])->plus($row['other'])->toScale(2), "{$report} {$row['name']} total");
             }
         }
     }

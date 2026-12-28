@@ -11,7 +11,7 @@ import { AsOfFilter } from "@/components/DateRangeFilter";
 import { ColumnCustomizer } from "@/components/ColumnCustomizer";
 import { ReportFooter, ReportHeader } from "@/components/ReportHeader";
 import {
-  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeGroup, pickAgeOnly, pickPeriods, sumOf,
+  AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, AGE_GROUPS, BEYOND, DEFAULT_BUCKETS, NOT_APPLIED, OTHER_MOVEMENT, UNREALISED, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeGroup, pickAgeOnly, pickPeriods, sumOf,
   type AgeColumn, type AgeRow,
 } from "@/lib/ageing";
 import { chooseColumns, rightAligned, withoutUnusedForeign } from "@/lib/columns";
@@ -29,15 +29,16 @@ import { filterFields, filterQuery, type Filters } from "@/lib/reportFilters";
 import { BackToReport, DrillAmount } from "@/components/DrillAmount";
 import { safeBack } from "@/lib/drill";
 import { ageingDetailHref } from "@/lib/reportDrills";
+import { LedgerAgreement } from "@/components/LedgerAgreement";
 
 type Query = Record<string, string | string[] | undefined>;
 const KIND = {
   invoice: { report: "ar-ageing", path: "/reports/ar-ageing", short: "AR", title: "Accounts receivable ageing", eyebrow: "Receivables", party: "/customers",
     doc: "/invoices", partyWord: "Customer", owes: "owes", none: "No customer owes anything.",
-    note: "each invoice at its own rate. The total equals the receivable account in the trial balance." },
+    note: "each invoice at its own rate." },
   bill: { report: "ap-ageing", path: "/reports/ap-ageing", short: "AP", title: "Accounts payable ageing", eyebrow: "Payables", party: "/suppliers",
     doc: "/bills", partyWord: "Supplier", owes: "we owe", none: "Nothing is owed to suppliers.",
-    note: "each bill at its own rate. The total equals accounts payable in the trial balance." },
+    note: "each bill at its own rate." },
 } as const;
 
 const tone = (key: string, buckets: string[]): "neutral" | "warn" | "bad" => {
@@ -47,7 +48,9 @@ const tone = (key: string, buckets: string[]): "neutral" | "warn" | "bad" => {
 
 /**
  * The AR or AP ageing at a date. Summary: one line per customer (or supplier) by ageing period, then the credits not
- * applied, then any other ledger movement (what the party's ledger balance holds beyond its open items). Detail:
+ * applied, then a revaluation on the date (the unrealised exchange difference) and any other ledger movement (what the
+ * party's ledger balance holds beyond its open items). At the foot, unfiltered, the line that sets the total against
+ * the control account in the trial balance (169). Detail:
  * every open invoice (or bill) and every credit not applied, grouped by ageing period or by party, with the columns the
  * reader picks (Customize). Both take the periods: days per ageing period and number of periods. Amounts in the
  * company's currency, each document at its own rate; the foreign amounts show for a document in another currency.
@@ -152,6 +155,11 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
               // What a customer (or supplier) owed at each date: their detail at that date.
               href={(l, i) => drill(l.key, "total", i === 0 ? asOf : cmp.dates[i - 1]?.asOf ?? asOf)} /></Card>
             : <Summary kind={kind} ageing={ageing} drill={drill} />}
+          {/* 169: the whole report, unfiltered, against the trial balance. */}
+          {whole && whole.ledger != null && !only.contactId && !only.age && (
+            <LedgerAgreement side={kind === "bill" ? "payable" : "receivable"} ledger={whole.ledger} shown={whole.totals.total ?? "0.00"} what="report"
+              asOf={asOf} other={whole.totals.other} />
+          )}
           <ReportFooter basis={null} currency={ageing.currency ?? undefined} />
           <p className="mt-3 text-[13px] text-muted">Amounts in the company&apos;s currency, {k.note}</p>
         </>
@@ -161,17 +169,17 @@ export async function AgeingReport({ kind, q }: { kind: "invoice" | "bill"; q: Q
 }
 
 /** A column of the ageing, in words. */
-const columnWord = (key: string) => (key === "not_applied" ? NOT_APPLIED : key === "other" ? OTHER_MOVEMENT : bucketLabel(key));
+const columnWord = (key: string) => (key === "not_applied" ? NOT_APPLIED : key === "other" ? OTHER_MOVEMENT : key === "unrealised" ? UNREALISED : bucketLabel(key));
 
 function Summary({ kind, ageing, drill }: { kind: "invoice" | "bill"; ageing: NonNullable<Awaited<ReturnType<typeof getArAgeing>>>;
   /** Where an amount leads: the detail of that customer or supplier, narrowed to the column (the row's total: to them alone). */
   drill: (contactId: string, column: string) => string }) {
   const k = KIND[kind];
   const buckets = ageing.buckets ?? DEFAULT_BUCKETS;
-  // Other ledger movement only when some party has any.
-  const other = ageing.rows.some((r) => r.other && r.other !== "0.00");
+  // The unrealised exchange difference and other ledger movement, each only when some party has any.
+  const beyond = BEYOND.filter(([key]) => ageing.rows.some((r) => r[key] && r[key] !== "0.00"));
   const columns: [string, string][] = [...buckets.map((b) => [b, bucketLabel(b)] as [string, string]), ["not_applied", NOT_APPLIED],
-    ...(other ? [["other", OTHER_MOVEMENT] as [string, string]] : []), ["total", kind === "bill" ? "We owe" : "Owes"]];
+    ...beyond.map(([key, label]) => [key, label] as [string, string]), ["total", kind === "bill" ? "We owe" : "Owes"]];
   const last = buckets[buckets.length - 1];
   return (
     <Card className="!p-2" label={`${k.short} ageing`}>
@@ -202,9 +210,9 @@ function Summary({ kind, ageing, drill }: { kind: "invoice" | "bill"; ageing: No
 
 const MONEY = new Set<AgeColumn>(["amount", "open_balance", "foreign_amount", "foreign_open_balance"]);
 
-/** A group's subtotal of an amount column (none for other ledger movement, which has only a balance). */
+/** A group's subtotal of an amount column (none for the unrealised difference or other ledger movement, which have only a balance). */
 function groupSum(key: string, rows: AgeRow[], c: AgeColumn): string {
-  if (key === "other" || (c !== "amount" && c !== "foreign_amount" && c !== "foreign_open_balance")) return "";
+  if (key === "other" || key === "unrealised" || (c !== "amount" && c !== "foreign_amount" && c !== "foreign_open_balance")) return "";
   const sum = sumOf(rows, c);
   return sum === null ? "" : formatAmount(sum);
 }
@@ -228,7 +236,7 @@ function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill";
     const v = r[c];
     if (v === null || v === "") return "";
     if (isDateKey(c) || isMomentKey(c)) return <Dt v={String(v)} seconds={isMomentKey(c)} />;
-    if (c === "type") return r.type === "other" ? OTHER_MOVEMENT : typeLabel(String(v));
+    if (c === "type") return r.type === "other" ? OTHER_MOVEMENT : r.type === "unrealised" ? UNREALISED : typeLabel(String(v));
     if (c === "age") return v === "not_applied" ? NOT_APPLIED : <Pill tone={tone(String(v), buckets)}>{bucketLabel(String(v))}</Pill>;
     if (c === "number") {
       // An invoice or bill, a credit note or supplier credit, a payment, a journal's open item: each opens where it lives.
@@ -257,10 +265,11 @@ function Detail({ kind, rows, cols, group, ageing }: { kind: "invoice" | "bill";
                 </th>
               </tr>
               {b.rows.map((r) => (
-                r.type === "other" ? <tr key={r.id}><td colSpan={Math.max(at, 1)}>{r.name}</td><td className="num text-right">{formatAmount(r.open_balance)}</td>
+                r.type === "other" || r.type === "unrealised" ? <tr key={r.id}><td colSpan={Math.max(at, 1)}>{r.name}</td><td className="num text-right">{formatAmount(r.open_balance)}</td>
                   {cols.length - Math.max(at, 1) - 1 > 0 && <td colSpan={cols.length - Math.max(at, 1) - 1} />}</tr>
                   : <tr key={r.id}>{cols.map((c) => <td key={c} className={align(c)}>{cell(c, r)}</td>)}</tr>
               ))}
+              {b.unrealised && amountLine(UNREALISED, b.unrealised, "text-muted")}
               {b.other && amountLine(OTHER_MOVEMENT, b.other, "text-muted")}
               {b.total !== null && (group === "name"
                 ? amountLine(`${b.label}: ${k.owes}`, b.total, "font-semibold")

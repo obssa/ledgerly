@@ -4,6 +4,7 @@ import { PageTitle, Pill } from "@/components/ui";
 import { getSalesReceipt, getSalesReceiptOptions } from "@/lib/data";
 import { parseAcknowledged } from "@/lib/editWarnings";
 import { InvoiceForm } from "../../../invoices/new/InvoiceForm";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 
 export const metadata = { title: "Edit cash sale" };
 
@@ -29,6 +30,7 @@ export default async function EditSalesReceiptPage({ params, searchParams }: Pag
       <PageTitle
         crumbs={[<Link key="up" href={back} className="hover:underline">Cash sale {receipt.number ?? "(draft)"}</Link>, "Edit"]}
         title={draft ? <>Edit cash sale <Pill>Draft</Pill></> : <>Edit cash sale <span className="num">{receipt.number}</span> <Pill tone="brand">Posted</Pill></>}
+        actions={<CustomizeFormLink />}
       />
       <InvoiceForm options={options} kind="sales_receipt" draft={receipt as unknown as Parameters<typeof InvoiceForm>[0]["draft"]} acknowledged={draft ? [] : acknowledged} />
     </>

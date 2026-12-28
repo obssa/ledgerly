@@ -37,7 +37,7 @@ credit. The payment also records the tax the customer withheld and any fee the b
 | **Their certificate number** | Shown once you enter withholding. Keep the certificate: it backs your credit against profit tax. |
 | **Bank fee kept** | A fee the bank or wallet took off the amount. The account receives the amount less the fee. |
 | **Date** | The day the money arrived. |
-| **Payment method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Card** or **Other**. |
+| **Payment method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money**, **Card**, **Other**, or one of your company's own, such as **Telebirr** or **CBE Birr**. **+ Add new** adds another: see [Payment methods of your own](#payment-methods-of-your-own). |
 | **Received into** | The bank, cash or mobile money account, in the payment's currency or your company's. Its balance shows under the list, and what it will be after this payment. An account in another currency is greyed: point at it to see why. Money moves between currencies with a [transfer](guide:banking/transfers-and-cash-counts). |
 | **Cheque number (cheques only)** | The cheque's number. |
 | **Reference (transfer number)** | The bank or wallet transaction number, to find it later on the statement. |
@@ -92,6 +92,10 @@ Each invoice is cleared at the rate it was entered at, so a payment at another r
 form shows it before you save, for example "Exchange gain ETB 1,250.00: INV-0012 was entered at 131.25." The payment's
 page shows the rate, the amount in ETB and the gain or loss its entry booked.
 
+An invoice paid in parts clears to the cent. Each part comes off at the invoice's rate, and the payment that pays it
+off takes exactly what is left of it in ETB, so any cent of rounding is booked with it as exchange gain or loss. The
+payment's page can show that cent where the form did not.
+
 Editing a posted payment's amount works the ETB amount out again at its rate, unless you type the bank's.
 
 ### Overpayments and advances
@@ -120,6 +124,40 @@ A credit is used only in its own currency. When a USD credit note has nothing op
 says so and how many invoices are open in other currencies, for example "No other open invoice in USD. 2 are open in
 ETB; a credit applies only in its own currency." A USD payment with a part not applied says the same on its page. The
 credit waits for the next USD invoice, or you can refund it.
+
+## Payment methods of your own
+
+Every company has six payment methods: **Bank transfer**, **Cash**, **Cheque**, **Mobile money**, **Card** and
+**Other**. You can add the ways your customers really pay, by the name you know them by. A company in Ethiopia starts
+with **Telebirr** and **CBE Birr** as well; one in Kenya with **M-Pesa** and **Airtel Money**.
+
+Each method you add works like one of the six, for good, and follows its rules: one that works like a cheque needs the
+cheque's number, one that works like a bank transfer or mobile money goes in the
+[bank payment file](guide:purchases/pay-suppliers#make-a-bank-payment-file), and one that works like cash gets the
+cash limit's warning on **Pay bills**. In your books it is the same as the kind it works like.
+
+For example, your customers pay into your Telebirr business wallet, and you want your payments to say so:
+
+1. On **Receive a payment**, open **Payment method** and choose **+ Add new**.
+2. In **Method name**, type "Telebirr business".
+3. In **Works like**, choose **Mobile money (telebirr, M-PESA …)**.
+4. Click **Save method**. It is added to your company's payment methods and chosen on the form.
+5. Record the payment as usual, for example ETB 2,500.00 received into your telebirr wallet account, and click
+   **Record payment**.
+
+The payment list, the payment's page, its receipt ("Payment method Telebirr business") and the transactions report
+name **Telebirr business**. The entry is the one any mobile money payment makes: ETB 2,500.00 debited to the wallet
+account and credited to Accounts receivable.
+
+To rename the method later, or to switch it off when you stop taking it, go to
+[Settings › Sales › Payment methods](guide:settings/sales-settings#payment-methods-of-your-own). A method switched
+off is no longer offered on new payments; the payments that have it keep it, and editing one of them keeps it too. A
+method is never deleted.
+
+> [!NOTE]
+> **+ Add new** is offered to the roles that may add a method: Owner, Admin, Accountant, Bookkeeper and Sales (a custom
+> role needs **Payments: add a payment method of the company's own**). Renaming and switching off is for an Owner or
+> Admin.
 
 ## Use a credit
 

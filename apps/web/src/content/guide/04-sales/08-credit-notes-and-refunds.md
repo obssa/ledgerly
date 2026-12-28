@@ -74,6 +74,12 @@ already paid (or the credit is bigger than what was owed), the rest stays on the
 
 If the customer has no other open invoice, the credit simply waits on their account.
 
+In another currency, the credit note keeps the rate of the invoice it corrects, and the invoice you apply it to may
+have been entered at another rate. Applying it then books the difference to exchange gains and losses, so Accounts
+receivable in the trial balance and the customer's open invoices keep agreeing. For example, USD 30.00 of a credit
+note at 130 (ETB 3,900.00) settling USD 30.00 of an invoice at 128 (ETB 3,840.00) books an exchange gain of
+ETB 60.00. Un-applying it reverses that entry.
+
 ## Use a credit
 
 A credit note with credit left is also listed under **Credits available** when you choose its customer in **Sales ›
@@ -217,6 +223,7 @@ enter the **Date** and **Reason** and click **Reverse refund**. The credit is ba
 | Approve a credit note | Sales or the line's income account (before tax); VAT payable (tax) | Accounts receivable (total) |
 | Goods came back into stock | Inventory (at the cost they left with) | Cost of goods sold |
 | Apply credit to an invoice | Nothing new posts: the credit and the invoice are matched in Accounts receivable | |
+| Apply it in another currency, the invoice at another rate | Accounts receivable at the credit note's rate; exchange loss, if any | Accounts receivable at the invoice's rate; exchange gain, if any |
 | Refund a customer | Accounts receivable | The bank, cash or mobile money account |
 | Reverse a refund | The refund's entry is reversed | |
 

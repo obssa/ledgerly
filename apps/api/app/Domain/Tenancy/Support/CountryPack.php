@@ -33,6 +33,9 @@ final readonly class CountryPack
     /**
      * @param list<array{code: string, name: string, type: string, subtype?: string, system_key?: string}> $accounts
      * @param list<array{code: string, name: string, kind: string, rate: string, effective_from: string}> $taxRates
+     * @param list<string|array{name: string, works_like: string}> $paymentMethods how money is paid in the country: a built-in
+     *        kind by its name ("bank_transfer"), or one of the country's own, by the name people know it by and the kind it
+     *        works like (a mobile-money wallet: "Telebirr")
      */
     public function __construct(
         public string $countryCode,
@@ -195,6 +198,16 @@ final readonly class CountryPack
             }
         }
 
+        // 173: a built-in kind, or one of the country's own that works like one.
+        foreach ($this->paymentMethods as $m) {
+            $fits = is_string($m) ? in_array($m, \App\Domain\Banking\PaymentMethods::KINDS, true)
+                : (is_array($m) && is_string($m['name'] ?? null) && trim($m['name']) !== '' && mb_strlen($m['name']) <= 40
+                    && in_array($m['works_like'] ?? null, \App\Domain\Banking\PaymentMethods::KINDS, true));
+            if (! $fits) {
+                throw new InvalidArgumentException("{$this->countryCode}: a payment method is a built-in kind or a name with the kind it works like");
+            }
+        }
+
         $rates = $this->exchangeRates;
         $known = match ($rates['source'] ?? null) {
             'nbe' => in_array($rates['figure'] ?? null, ['weighted_average', 'buying', 'selling'], true) && ! isset($rates['provider']) && is_string($rates['name'] ?? null),
@@ -206,6 +219,18 @@ final readonly class CountryPack
         if (! $known) {
             throw new InvalidArgumentException("{$this->countryCode}: exchange_rates names no known source of official rates");
         }
+    }
+
+    /**
+     * The country's own payment methods, each working like a built-in kind (Ethiopia: Telebirr and CBE Birr, like mobile
+     * money), which a new company gets beside the six built in (173).
+     *
+     * @return list<array{name: string, works_like: string}>
+     */
+    public function ownPaymentMethods(): array
+    {
+        return array_values(array_map(fn (array $m) => ['name' => trim($m['name']), 'works_like' => $m['works_like']],
+            array_filter($this->paymentMethods, 'is_array')));
     }
 
     /** @return array<string, mixed> */

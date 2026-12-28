@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Currency;
 use App\Domain\Ledger\Exceptions\LedgerException;
 use App\Domain\Ledger\Models\Account;
@@ -141,7 +142,7 @@ final class ExpenseController extends Controller
                 throw new LedgerException("Expense {$expense->number} is posted: it is not saved back as a draft. Edit it with a reason, or void it.");
             }
             $reason = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']])['reason'];
-            $data = $this->validated($request);
+            $data = $this->validated($request, keep: $expense->payment_method_id);
 
             return $this->present($edit->handle($expense, $data, $reason, $userId, $this->current->membership(), $this->acknowledged($request))
                 ->load(['lines', 'contact:id,name,tax_id', 'paidFrom:id,code,name']));
@@ -149,7 +150,7 @@ final class ExpenseController extends Controller
         if (! $expense->isEditable()) {
             throw new LedgerException("Expense {$expense->number} is {$expense->status}: it is not changed. Record it again.");
         }
-        $data = $this->validated($request, draft: true);
+        $data = $this->validated($request, draft: true, keep: $expense->payment_method_id);
 
         $saved = $save->handle($data, $expense, $userId);
         if (($data['intent'] ?? 'draft') === 'post') {
@@ -184,11 +185,12 @@ final class ExpenseController extends Controller
     /**
      * The expense as sent, checked: a supplier, one of the company's money accounts in the expense's currency or the
      * company's, cost lines kept in the company's currency. A draft is checked the same way, so posting it later
-     * needs nothing more. intent: draft or post (store: post when not sent; update: draft when not sent).
+     * needs nothing more. intent: draft or post (store: post when not sent; update: draft when not sent). How it was paid
+     * is one of the company's methods (PaymentMethods); a change keeps one since switched off ($keep).
      *
      * @return array<string, mixed>
      */
-    private function validated(Request $request, bool $draft = false): array
+    private function validated(Request $request, bool $draft = false, ?string $keep = null): array
     {
         $base = $this->current->get()->base_currency;
         $data = $request->validate([
@@ -197,7 +199,7 @@ final class ExpenseController extends Controller
             'contact_id' => ['required', 'uuid', Rule::exists('contacts', 'id')->where('is_vendor', true)],
             'paid_from_account_id' => ['required', 'uuid', Rule::exists('accounts', 'id')
                 ->where(fn (Builder $q) => $q->where('is_active', true)->whereIn('subtype', ['bank', 'cash', 'mobile_money']))],
-            'payment_method' => ['required', Rule::in(PaymentReceivedController::METHODS)],
+            ...PaymentMethods::rules('payment_method'),
             'reference' => ['nullable', 'string', 'max:60'],   // the receipt's number
             'issue_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $this->current->today()],
             'currency' => ['required', Rule::in(Currency::all())],
@@ -229,6 +231,7 @@ final class ExpenseController extends Controller
             ...\App\Http\Requests\Concerns\DocumentFieldRules::rules(),   // 111: class, location, custom fields, service date
         ]);
         $data['intent'] ??= $draft ? 'draft' : 'post';
+        $data = PaymentMethods::resolve($data, 'payment_method', keep: $keep);
 
         // Loaded through the company-scoped model (CLAUDE.md rule 4); the account's currency is the expense's.
         $account = Account::query()->findOrFail($data['paid_from_account_id']);

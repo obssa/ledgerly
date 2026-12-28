@@ -56,7 +56,7 @@ marked **Reversed**. When scheduled payments are due, a banner says so, with **O
 | **Withholding receipt number** | The number of the withholding receipt you give the supplier. |
 | **Bank fee** | What the bank charged for the transfer. It is added to what leaves the account. |
 | **Date** | When the money left. |
-| **Payment method** | **Bank transfer**, **Cheque**, **Mobile money (telebirr, M-PESA …)**, **Cash**, **Card** or **Other**. |
+| **Payment method** | **Bank transfer**, **Cash**, **Cheque**, **Mobile money**, **Card**, **Other**, or one of your company's own. **+ Add new** adds another: see [Payment methods of your own](#payment-methods-of-your-own). A payment from an account that is not a bank, cash or wallet account cannot be by cheque. |
 | **Paid from** | The bank, cash or mobile money account the money left, or another account marked **Can pay bills**. Under the list you see its balance and what it will be after this payment, for example **Balance ETB 1,250,000.00 · after this payment ETB 950,000.00**; the line turns red when a bank, wallet or cash account would go below zero. Only roles that may see the books or the bank see balances. |
 | **Cheque number** | For a cheque: from the cheque book. Each number is used once per account. |
 | **Reference** | The bank's transfer number, or anything that identifies the payment. |
@@ -142,6 +142,10 @@ before you save, for example "Exchange loss ETB 2,500.00: BILL-0042 was entered 
 rate, the amount in ETB and the gain or loss booked. **Confirm** on a scheduled payment, and a refund in another
 currency, fill in the rate the same way.
 
+A bill paid in parts clears to the cent. Each part comes off at the bill's rate, and the payment that pays it off takes
+exactly what is left of it in ETB, so any cent of rounding is booked with it as exchange gain or loss. The payment's
+page can show that cent where the form did not.
+
 ### Open in more than one currency
 
 A supplier can have bills open in more than one currency, for example one in ETB and two in USD. The form shows one
@@ -159,6 +163,31 @@ A supplier credit or an advance is used only in its own currency. When a USD sup
 to go to, **Apply credit** says so and how many bills are open in other currencies, for example "No other open bill in
 USD. 1 is open in ETB; a credit applies only in its own currency." A USD payment with an advance left says the same on
 its page.
+
+## Payment methods of your own
+
+Besides the six methods every company has, you can name the ways you really pay, such as each bank's transfers or
+cheques. Each method you add works like one of the six, for good, and follows its rules.
+
+For example, you pay some suppliers by cheques from your Dashen Bank cheque book:
+
+1. On **Pay bills**, open **Payment method** and choose **+ Add new**.
+2. In **Method name**, type "Dashen cheque". In **Works like**, choose **A cheque (needs its number)**.
+3. Click **Save method**. It is chosen on the form, and **Cheque number** appears.
+4. Type the cheque's number, for example 000301, and record the payment.
+
+What each kind brings with it:
+
+| Works like | On a payment made |
+| --- | --- |
+| **A cheque** | Needs the **Cheque number**, and can be printed from the payment's page. It is not offered in **Pay many bills**: cheques are written one supplier at a time. |
+| **A bank transfer** or **Mobile money** | Its payments are in the [bank payment file](#make-a-bank-payment-file) under **Bank transfer** or **Mobile money**. A method "Dashen transfer" that works like a bank transfer is in the file with your other transfers. |
+| **Cash** | Gets the warning when a payment in cash is above the limit. |
+
+The payment list, the payment's page and the transactions report name the method. To rename it or switch it off, go
+to [Settings › Sales › Payment methods](guide:settings/sales-settings#payment-methods-of-your-own): a method switched
+off is no longer offered, and the payments and scheduled payments that have it keep it, so confirming a payment
+scheduled by it still works.
 
 ## Use a credit
 

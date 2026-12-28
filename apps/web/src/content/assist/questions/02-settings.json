@@ -354,6 +354,17 @@
       "why cant i choose a term on a new customer",
       "30 days from invoice date"
     ],
+    "payment-methods-of-your-own": [
+      "rename a payment method",
+      "switch off a payment method",
+      "stop offering telebirr as a payment method",
+      "list of our payment methods",
+      "delete a payment method",
+      "change what a payment method works like",
+      "where are payment methods in settings",
+      "who can rename payment methods",
+      "built in payment method name cannot be changed"
+    ],
     "what-is-recorded": [
       "are sales settings changes logged",
       "audit log of sales settings",

@@ -1279,6 +1279,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "why cant i choose a term on a new customer",
    "30 days from invoice date"
   ],
+  "payment-methods-of-your-own": [
+   "rename a payment method",
+   "switch off a payment method",
+   "stop offering telebirr as a payment method",
+   "list of our payment methods",
+   "delete a payment method",
+   "change what a payment method works like",
+   "where are payment methods in settings",
+   "who can rename payment methods",
+   "built in payment method name cannot be changed"
+  ],
   "what-is-recorded": [
    "are sales settings changes logged",
    "audit log of sales settings",
@@ -3189,6 +3200,17 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "invoice owes only less than what i typed",
    "the amount received fills in by itself"
   ],
+  "payment-methods-of-your-own": [
+   "add telebirr business as a payment method",
+   "add my own payment method when receiving a payment",
+   "customer paid by cbe birr, which method do i choose",
+   "the payment method i need is not in the list",
+   "name a payment method after our wallet",
+   "a method of our own that works like mobile money",
+   "show our wallet's name on the receipt",
+   "custom payment method",
+   "add new payment method from the payment form"
+  ],
   "use-a-credit": [
    "use customer's credit on a new invoice",
    "customer has an unapplied payment, settle an invoice with it",
@@ -3321,7 +3343,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "credit note is bigger than what the invoice still owes",
    "customer has no other open invoice for the credit note",
    "invoice not offered when applying a credit note",
-   "set off a cn against the customer's next invoice"
+   "set off a cn against the customer's next invoice",
+   "apply a dollar credit note to an invoice at a different rate",
+   "exchange gain when applying a usd credit note",
+   "credit note and invoice have different exchange rates"
   ],
   "use-a-credit": [
    "apply credit note while receiving a payment",
@@ -4045,7 +4070,10 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "offset a debit note against what we owe",
    "take a supplier credit off a bill without voiding it",
    "save a supplier refund as a draft",
-   "why is a bill not offered when applying a supplier credit"
+   "why is a bill not offered when applying a supplier credit",
+   "apply a usd supplier credit to a bill at another rate",
+   "exchange difference when using a supplier credit",
+   "supplier credit and bill at different exchange rates"
   ],
   "who-can-do-this": [
    "who can record a supplier credit",
@@ -4116,6 +4144,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "allocated more than i paid the supplier",
    "record payment is off on pay bills",
    "bill owes only less than what i typed"
+  ],
+  "payment-methods-of-your-own": [
+   "add dashen cheque as a payment method",
+   "my own payment method for paying suppliers",
+   "a cheque method of our own asks for the cheque number",
+   "our own transfer method in the bank file",
+   "why is my cheque method missing in pay many bills",
+   "name the bank we pay suppliers through on each payment",
+   "add a payment method while paying bills"
   ],
   "use-a-credit": [
    "apply an advance to a bill",
@@ -5188,6 +5225,19 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "loan or supplier refund banked on the same slip",
    "what entry does a deposit post",
    "what is total banked on a deposit"
+  ],
+  "a-customer-or-supplier-with-something-open": [
+   "the customer on my deposit line has open invoices",
+   "deposit line says the customer has open invoices",
+   "receive against them on a bank deposit",
+   "record the customer's payment for an invoice from the deposit form",
+   "cash i am banking was a customer paying an invoice",
+   "the deposit line became a ticked payment",
+   "you owe the supplier open bills note on a deposit",
+   "supplier paid back their credit and i am banking it",
+   "record a refund against a supplier credit from the deposit",
+   "keep as other money on a deposit line",
+   "what does the note under a deposit line mean"
   ],
   "a-deposit-in-another-currency": [
    "can i deposit into a dollar account",
@@ -8292,7 +8342,20 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "filter the ageing by customer",
    "ageing for one invoice number",
    "ageing in dollars only",
-   "ageing for several customers at once"
+   "ageing for several customers at once",
+   "does the aged receivables report agree with the trial balance",
+   "ar ageing total is different from accounts receivable in the trial balance",
+   "ap ageing does not match accounts payable on the trial balance",
+   "what does no difference mean at the bottom of the ageing",
+   "trade receivables in the ledger line on the ageing report",
+   "why does the ageing say differs",
+   "aging report and trial balance show different receivables",
+   "customer list total does not match accounts receivable",
+   "unrealised exchange difference column on the ageing",
+   "revaluation shows on the aged receivables",
+   "one cent difference after a dollar invoice was paid in parts",
+   "rounding cent left on a foreign invoice paid in instalments",
+   "why did the last payment on a usd invoice book a one cent exchange gain"
   ],
   "ar-ageing-detail": [
    "list every unpaid invoice by how late it is",
@@ -8360,7 +8423,15 @@ export const ASSIST_QUESTIONS: Record<string, Record<string, string[]>> = {
    "does the check change anything in my books",
    "subledger does not agree with the control account",
    "download the payables and receivables check",
-   "print the payables and receivables check"
+   "print the payables and receivables check",
+   "post the difference button on the payables and receivables check",
+   "credit note applied at a different exchange rate left a difference",
+   "old usd credit applied with no exchange gain or loss",
+   "fix exchange difference on a credit applied before",
+   "supplier credit in dollars applied to a bill at another rate",
+   "credits applied with no exchange difference",
+   "who can post the missing exchange difference",
+   "what date is the exchange difference posted on"
   ],
   "the-same-balance-everywhere": [
    "customer balance differs between two pages",

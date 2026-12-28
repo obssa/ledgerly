@@ -30,6 +30,10 @@
 //      clears when more is left over; more settled than received, or than the invoice owes, is red; Record payment
 //      stays off until it is right, and the payment saved with the tick keeps the rest as the customer's credit. Run
 //      before C, whose closed books would refuse the payment.
+//   J. What is open for the name on a deposit line (28 Dec 2026). A customer with an open invoice chosen on a bank
+//      deposit's other-money line: the note under it says what they owe, Receive against them opens a small payment
+//      with the line's amount filled oldest first, and the payment recorded into undeposited funds is ticked on the
+//      deposit in the line's place. The deposit is not saved. Run before C, whose closed books would refuse the payment.
 //
 // Unlike the walkthrough it writes: every step fills the forms and presses the buttons a person would. Each step stands
 // on its own (a step that needs another says so and is skipped when that one failed), so one run reports everything
@@ -914,6 +918,47 @@ try {
     await send(record, at(`/payments/${UUID}`));
     check((await mainText()).includes("1,000.00"), "the recorded payment's page does not show the 1,000.00 kept as a credit");
     return `invoice ${number} settled with ${money(owed)}, 1,000.00 kept as the customer's credit`;
+  });
+
+  await step("J1", "a deposit line from a customer with an open invoice: the note, Receive against them, the payment ticked in the line's place", async () => {
+    await postDocument("invoice", async () => {
+      await choose("#contact_id", CUSTOMER);
+      await choose($('select[aria-label="Product/service"]').first(), SERVICE);
+      const price = $('input[aria-label="Unit price"]').first();
+      if ((await price.inputValue()).trim() === "") await price.fill("6500");
+      await $('input[aria-label="Quantity"]').first().fill("1");
+    });
+    await open("/banking/deposits/new");
+    await discardKept("The deposit form");
+
+    // The name chosen on an other-money line: what is open for it, under the line.
+    await choose($('select[aria-label="Line 1 received from"]').first(), CUSTOMER);
+    await $('input[aria-label="Line 1 amount"]').first().fill("1000");
+    const note = $('[data-name-note="customer"]').first();
+    await note.waitFor({ timeout: WAIT });
+    const told = await textOf(note);
+    check(/^Addis Conference Centre has \d+ open invoices?, ETB [\d,]+\.\d{2}\./.test(told), `the note under the line says: "${told}"`);
+    check(told.includes("Keep as other money"), `the note offers no Keep as other money: "${told}"`);
+
+    // Receive against them: the line's amount, filled oldest first, recorded into undeposited funds.
+    await note.getByRole("button", { name: "Receive against them" }).click();
+    const dialog = page.getByRole("dialog", { name: "Receive a payment from Addis Conference Centre" });
+    await dialog.waitFor();
+    check((await dialog.locator('input[name="amount"]').inputValue()) === "1,000.00", `the dialog's amount is "${await dialog.locator('input[name="amount"]').inputValue()}", not the line's 1,000.00`);
+    const first = await dialog.locator('input[name^="alloc:"]').first().inputValue();
+    check(first !== "" && cents(first) > 0, `the oldest invoice is not filled: "${first}"`);
+    const record = dialog.getByRole("button", { name: "Record payment" });
+    check(await record.isEnabled(), `Record payment is off: ${await dialog.locator("[data-save-blocked]").allInnerTexts()}`);
+    await record.click();
+    await dialog.waitFor({ state: "detached", timeout: WAIT });
+    await page.waitForTimeout(300);
+
+    // Ticked in the line's place, and the line gone.
+    const recorded = "Payment from Addis Conference Centre, ETB 1,000.00, is recorded into undeposited funds and ticked on this deposit.";
+    check((await mainText()).includes(recorded), `the deposit does not say "${recorded}"`);
+    check((await page.locator('input[aria-label="Deposit 1,000.00 from Addis Conference Centre"]:checked').count()) >= 1, "no payment of 1,000.00 from Addis Conference Centre is ticked among the payments waiting");
+    check((await $('input[aria-label="Line 1 amount"]').first().inputValue()) === "", "the line of 1,000.00 is still on the deposit");
+    return "the note, the payment of 1,000.00 recorded from the line and ticked in its place (the deposit itself not saved)";
   });
 
   // ----- C. A change the bank's statement or closed books already agree with: asked first, then made -----

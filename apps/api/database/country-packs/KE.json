@@ -83,8 +83,8 @@
     "bank_transfer",
     "cash",
     "cheque",
-    "mpesa",
-    "airtel_money",
+    { "name": "M-Pesa", "works_like": "mobile_money" },
+    { "name": "Airtel Money", "works_like": "mobile_money" },
     "card"
   ],
   "bank_names": [

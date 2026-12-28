@@ -31,6 +31,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Applying moves nothing in the ledger in the company's currency. In another currency, when the two sides carry
  * different rates, one entry moves the amount from the one rate to the other and books the gap (ExchangeDifference).
+ * A document on one side keeps what the application moved on it (175): the application that leaves it with nothing
+ * due moves what the ledger still holds for it (SettledBase), so it clears to the cent, at one rate too.
  *
  * Every id from the request is loaded within the company (CLAUDE.md rule 4): documents and payments through their
  * company-scoped models, a journal's item with the company bound.
@@ -334,13 +336,26 @@ final class ApplyOpenItems
             throw ValidationException::withMessages(['targets' => ["Only {$source['open']} of {$source['number']} is not applied yet."]]);
         }
 
+        // 175: a document on one side (the invoice or bill a journal's credit settles, or the credit note or supplier credit
+        // used on journals' owed items) moves its part at its rate, or, left with nothing due, what the ledger still holds.
+        $base = (string) $this->current->get()->base_currency;
+        $creditDocument = in_array($source['type'], ['credit_note', 'vendor_credit'], true) ? ($documents[$source['id']] ?? null) : null;
+        $creditDue = $creditDocument === null ? null : Money::of($source['open'], $currency);   // what it has left before each row
         $out = [];
         foreach ($rows as $r) {
             $target = $r['target'];
             $id = (string) Str::uuid7();
             $on = ApplicationDates::latest($date, $source['date'], $target['date']);
+            $owedDocument = $target['type'] === 'journal' ? null : ($documents[$target['id']] ?? null);
+            $documentBase = match (true) {
+                $owedDocument !== null => SettledBase::part($owedDocument, $r['amount'], $base, Money::of($target['open'], $currency)),
+                $creditDocument !== null => SettledBase::part($creditDocument, $r['amount'], $base, $creditDue),
+                default => null,
+            };
+            $creditDue = $creditDue?->minus($r['amount']);
             $fx = $this->difference->post($source['side'], $source['contact_id'], $currency, [[
                 'amount' => $r['amount'], 'credit_rate' => $source['rate'], 'owed_rate' => $target['rate'],
+                'credit_base' => $creditDocument !== null ? $documentBase : null, 'owed_base' => $owedDocument !== null ? $documentBase : null,
                 'credit_label' => "Credit {$source['number']} used", 'owed_label' => ucfirst($r['label']) . ' settled',
             ]], $on, $source['rate'], 'Exchange difference on applying a credit', 'open_item_application', $id, $userId);
 
@@ -352,6 +367,7 @@ final class ApplyOpenItems
                 'document_id' => $target['type'] === 'journal' ? null : $target['id'],
                 'owed_item_id' => $target['type'] === 'journal' ? $target['id'] : null,
                 'amount' => $r['amount']->toDecimalString(), 'applied_on' => $on, 'fx_entry_id' => $fx?->getKey(), 'created_by' => $userId,
+                'base_amount' => $documentBase?->toDecimalString(),   // 175
             ]);
             // On the credit's own record, naming both sides and the amount.
             $this->audit->record($companyId, 'applied', $source['subject'], $source['subject_id'], null, [

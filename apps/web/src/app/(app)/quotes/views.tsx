@@ -19,11 +19,12 @@ import { Card, PageTitle, Pill } from "@/components/ui";
 import { FormValue } from "@/components/entry/FormValue";
 import { suggestedNumber } from "@/lib/numbering";
 import type { Dimension, QuoteDetail, QuoteKind, QuoteStatus } from "@/lib/api";
-import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getQuote, getQuotes, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
+import { getAttachments, getCompanySettings, getInvoiceOptions, getLineDimensions, getMoneyAccounts, getPaymentMethods, getQuote, getQuotes, getRecordHistory, getReportPeriod, getTaxRateNames, getWarehouses } from "@/lib/data";
 import { DocumentTotals, savedTotals } from "@/components/DocumentTotals";
 import { warehouseChoices } from "@/lib/warehouses";
 import { formatAmount, formatMoney } from "@/lib/format";
 import { InvoiceForm } from "../invoices/new/InvoiceForm";
+import { CustomizeFormLink } from "@/components/entry/CustomizeFormLink";
 import { QuoteConvert, QuoteDeliver, QuoteDeposit, QuoteEmail, QuoteStepForm } from "./QuoteActions";
 
 /*
@@ -106,7 +107,7 @@ export async function NewQuote({ kind }: { kind: QuoteKind }) {
   const options = await getInvoiceOptions(kind);
   return (
     <>
-      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <FormValue field="number" initial={suggestedNumber(options, kind)} /> <Pill>Draft</Pill></>} />
+      <PageTitle crumbs={eyebrow(kind, "New")} title={<>New {WORDS[kind].one.toLowerCase()} <FormValue field="number" initial={suggestedNumber(options, kind)} /> <Pill>Draft</Pill></>} actions={<CustomizeFormLink />} />
       <InvoiceForm options={options} kind={kind} />
     </>
   );
@@ -121,7 +122,7 @@ export async function EditQuote({ kind, id }: { kind: QuoteKind; id: string }) {
 
   return (
     <>
-      <PageTitle crumbs={eyebrow(kind, "Edit")} title={<>{doc.status === "draft" ? "Edit" : "Revise"} {WORDS[kind].one.toLowerCase()} {doc.number && <span className="num">{doc.number}</span>} <Pill tone={s.tone}>{s.label}</Pill></>} />
+      <PageTitle crumbs={eyebrow(kind, "Edit")} title={<>{doc.status === "draft" ? "Edit" : "Revise"} {WORDS[kind].one.toLowerCase()} {doc.number && <span className="num">{doc.number}</span>} <Pill tone={s.tone}>{s.label}</Pill></>} actions={<CustomizeFormLink />} />
       {doc.status !== "draft" && (
         <p role="status" className="mb-4 rounded-lg bg-warn-tint px-3 py-2 text-[13px] font-semibold text-warn">
           {kind === "quote" ? "The customer has this quote." : "This order is confirmed."} Saving keeps the earlier version, with what changed, and the number stays.
@@ -142,9 +143,10 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
   const noun = quote ? "quote" : "order";
   // 151: the delivery note names where its goods leave from, starting on the order's warehouse.
   // 151, 161: loaded only for the dialogs this member can open, together.
-  const [warehouses, moneyAccounts] = await Promise.all([
+  const [warehouses, moneyAccounts, paymentMethods] = await Promise.all([
     doc.can.deliver ? getWarehouses().then(warehouseChoices) : Promise.resolve([]),
     doc.can.take_deposit ? getMoneyAccounts(doc.currency) : Promise.resolve([]),
+    doc.can.take_deposit ? getPaymentMethods() : undefined,
   ]);
   const base = `${w.path}/${encodeURIComponent(doc.id)}`;
   const step = (name: string, label: string, busy: string) =>
@@ -240,7 +242,7 @@ export async function QuoteView({ kind, id, saved }: { kind: QuoteKind; id: stri
         </ActionDialog>
       )}
       {doc.can.take_deposit && (
-        <ActionDialog name="deposit" title="Take a deposit"><QuoteDeposit doc={doc} accounts={moneyAccounts} /></ActionDialog>
+        <ActionDialog name="deposit" title="Take a deposit"><QuoteDeposit doc={doc} accounts={moneyAccounts} paymentMethods={paymentMethods} /></ActionDialog>
       )}
       {doc.can.send && (
         <ActionDialog name="send" title="Mark as sent">

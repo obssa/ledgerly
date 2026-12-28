@@ -55,11 +55,13 @@ final class TenantIsolationTest extends TestCase
         $this->b['bank_deposit'] = $this->depositIn($this->b);
         $this->b['transfer'] = $this->transferIn($this->b);
         $this->b['transaction_draft'] = $this->draftIn($this->b);
+        $this->b['credit_application'] = $this->creditAppliedIn($this->b);
         $this->b['assist_event'] = $this->preparedIn($this->b);
         $this->a = $this->companyWithRecords('a@example.test', 'Company A Trading');
         $this->a['bank_deposit'] = $this->depositIn($this->a);
         $this->a['transfer'] = $this->transferIn($this->a);
         $this->a['transaction_draft'] = $this->draftIn($this->a);
+        $this->a['credit_application'] = $this->creditAppliedIn($this->a);
         $this->userA = $this->lastUser;
         $this->actingAs($this->userA, 'sanctum');
     }
@@ -89,6 +91,22 @@ final class TenantIsolationTest extends TestCase
 
         return $this->postJson('/api/v1/banking/transfers', ['date' => '2026-11-10', 'from_account_id' => $ids['bank'], 'to_account_id' => $cash, 'amount' => '5'],
             ['X-Company-Id' => $ids['company']])->assertCreated()->json('id');
+    }
+
+    /**
+     * A credit applied in the company (169 names one in its route), by its owner: a credit note of 5.00 on the fixture's
+     * invoice, approved, which applies it to that invoice. Made here, not in the shared fixture, for the same reason.
+     *
+     * @param  array<string, string>  $ids
+     */
+    private function creditAppliedIn(array $ids): string
+    {
+        $h = ['X-Company-Id' => $ids['company']];
+        $credit = $this->postJson("/api/v1/invoices/{$ids['invoice']}/credit-notes", ['issue_date' => '2026-11-05', 'notes' => 'Allowance agreed',
+            'lines' => [['description' => 'Allowance', 'quantity' => '1', 'unit_price' => '5', 'account_id' => $ids['sales']]]], $h)->assertCreated()->json('id');
+        $this->postJson("/api/v1/invoices/{$credit}/approve", [], $h)->assertOk();
+
+        return (string) $this->owner()->table('credit_applications')->where(['company_id' => $ids['company'], 'credit_note_id' => $credit])->value('id');
     }
 
     /**
@@ -316,6 +334,21 @@ final class TenantIsolationTest extends TestCase
             'invoice on B\'s term' => ['POST', '/api/v1/invoices', [...$invoice(), 'payment_terms_id' => $this->b['payment_term']]],
             'customer on B\'s term' => ['PUT', "/api/v1/customers/{$this->a['contact']}", ['payment_terms_id' => $this->b['payment_term']]],
             'B\'s term changed' => ['PUT', "/api/v1/payment-terms/{$this->b['payment_term']}", ['name' => 'Planted', 'kind' => 'days', 'days' => 1]],
+            // 173: another company's payment method, on each record that names one, and changed.
+            'payment by B\'s method' => ['POST', '/api/v1/payments-received', ['acknowledge' => ['unallocated'], 'contact_id' => $this->a['contact'], 'account_id' => $this->a['bank'],
+                'payment_date' => '2026-11-10', 'payment_method_id' => $this->b['payment_method'], 'currency' => 'ETB', 'amount' => '1']],
+            'payment made by B\'s method' => ['POST', '/api/v1/payments-made', ['acknowledge' => ['unallocated'], 'contact_id' => $this->a['supplier'], 'account_id' => $this->a['bank'],
+                'payment_date' => '2026-11-10', 'payment_method_id' => $this->b['payment_method'], 'currency' => 'ETB', 'amount' => '1']],
+            'A\'s payment edited onto B\'s method' => ['PUT', "/api/v1/payments-received/{$this->a['payment']}", ['account_id' => $this->a['bank'], 'payment_date' => '2026-11-03',
+                'payment_method_id' => $this->b['payment_method'], 'amount' => '50', 'allocations' => [['invoice_id' => $this->a['invoice'], 'amount' => '50']], 'reason' => 'Planted']],
+            'expense paid by B\'s method' => ['POST', '/api/v1/expenses', ['contact_id' => $this->a['supplier'], 'paid_from_account_id' => $this->a['bank'],
+                'payment_method_id' => $this->b['payment_method'], 'issue_date' => '2026-11-10', 'currency' => 'ETB',
+                'lines' => [['description' => 'Planted', 'quantity' => '1', 'unit_price' => '10', 'account_id' => $this->a['rent']]]]],
+            'payment scheduled by B\'s method' => ['POST', '/api/v1/scheduled-payments', ['contact_id' => $this->a['supplier'], 'account_id' => $this->a['bank'], 'currency' => 'ETB',
+                'pay_on' => '2027-12-30', 'payment_method_id' => $this->b['payment_method'], 'bills' => [['bill_id' => $this->a['posted_bill']]]]],
+            'deposit line by B\'s method' => ['POST', '/api/v1/bank-deposits', ['date' => '2026-11-05', 'bank_account_id' => $this->a['bank'],
+                'lines' => [['account_id' => $this->a['equity'], 'amount' => '5', 'payment_method_id' => $this->b['payment_method']]]]],
+            'B\'s method renamed' => ['PUT', "/api/v1/payment-methods/{$this->b['payment_method']}", ['name' => 'Planted']],
             'B\'s invoice logged as prepared with the assistant' => ['POST', '/api/v1/assist/events', ['kind' => 'prepared', 'subject_type' => 'invoice', 'subject_id' => $this->b['draft']]],
             'B\'s customer logged as prepared with the assistant' => ['POST', '/api/v1/assist/events', ['kind' => 'prepared', 'subject_type' => 'customer', 'subject_id' => $this->b['contact']]],
             'suggestions from B\'s supplier\'s bills' => ['GET', '/api/v1/assist/suggestions?' . http_build_query(['form' => 'bill', 'contact_id' => $this->b['supplier']]), []],

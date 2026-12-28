@@ -24,6 +24,3 @@ export function dueLabel(payOn: string, today: string): { text: string; tone: "n
   return { text: days === 1 ? "Tomorrow" : `In ${days} days`, tone: "neutral" };
 }
 
-export const METHOD_LABEL: Record<string, string> = {
-  bank_transfer: "Bank transfer", cheque: "Cheque", mobile_money: "Mobile money", cash: "Cash", card: "Card", other: "Other",
-};

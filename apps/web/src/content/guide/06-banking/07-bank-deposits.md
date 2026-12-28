@@ -29,7 +29,9 @@ same slip, into the bank in one line, so your books match the bank's deposit sli
    **Description**, the **Method**, the **Ref no.** and the **Amount**. Typing on the last line opens another;
    **Add lines** adds two more and **Clear all lines** starts again. A negative amount takes money out, such as a fee
    the bank kept. Money with VAT or turnover tax in it, such as takings with no invoice behind them, takes a **Tax**
-   code: see [Tax on a deposit line](#tax-on-a-deposit-line).
+   code: see [Tax on a deposit line](#tax-on-a-deposit-line). A customer or supplier chosen in **Received from** shows
+   what they have open under the line: see
+   [A customer or supplier with something open](#a-customer-or-supplier-with-something-open).
 6. If you kept some cash back, choose where it goes in **Cash back goes to** (petty cash, for example), and type the
    **Cash back amount** and a **Cash back memo**.
 7. Type a **Memo** if the deposit needs one. It can run to several lines.
@@ -55,6 +57,53 @@ tax code followed by its tax. A payment is on one deposit only: once banked, it 
 > Deposits made before December 2026 were typed amounts, not linked to payments. Those payments may still show as
 > waiting. To clear them, put the matching amount on a line from **Undeposited funds** instead of ticking them, or ask
 > your accountant.
+
+## A customer or supplier with something open
+
+When you choose a customer or a supplier in **Received from** on a line, Evenbooks looks up what they have open in the
+deposit's currency and says so under the line. Nothing is stopped: the line stays other money unless you change it.
+
+- **A customer with open invoices.** The note says how many and what they owe. Money a customer brings for an invoice
+  is a payment, not other money, so click **Receive against them**. A small **Receive a payment** opens with the line's
+  amount, and the customer's invoices are listed oldest first and filled oldest first up to it. Change any of them if
+  you need to (**Fill oldest first** puts them back), choose the **Payment method**, and type a **Reference** and any
+  **Tax withheld by the customer**. The same checks as on [Payments received](guide:sales/payments-received) apply:
+  **Record payment** stays off while more is allocated than received. When less is allocated, an amber note says what
+  is left over, and you tick **Keep … as a credit** before you can record it.
+- **The payment takes the line's place.** It is recorded into **Undeposited funds** on the deposit's date, the line goes,
+  and the payment shows ticked under **Select the payments included in this deposit**. If the payment is less than the
+  line, the line keeps the rest as other money. If you do not save the deposit, the payment still waits in Undeposited
+  funds for the next one.
+- **A supplier with open bills.** The note says what you owe them. Money coming in does not pay a bill: the **Pay bills**
+  link opens Pay bills for that supplier in a new tab.
+- **A supplier holding a credit or an advance of ours.** The note says so. When the supplier pays it back, click
+  **Record a refund against it**. In **Refund of**, choose the supplier credit or advance. The amount starts as the
+  line's, never more than is left of it. Choose the method, type the reference and click **Record refund**. The refund
+  goes into Undeposited funds and is ticked on the deposit in the line's place, as a payment is.
+- **Open in another currency.** What they have open in other currencies is listed under the note ("Also open in USD: 1
+  invoice, USD 300.00"). The deposit's currency is its account's, so those are received on
+  [Payments received](guide:sales/payments-received) or on a deposit into an account in that currency.
+- **Keep as other money** hides the note for that line. If you choose another name on the line, that name's note shows.
+
+A bookkeeper may receive payments but not pay suppliers, so for a supplier they see the open bills only, without the
+credits and advances or the refund. An owner, admin or accountant records the refund.
+
+### Example
+
+Abebe Trading owes two invoices: INV-0002 for ETB 4,400.00, due 31/10/2026, and INV-0003 for ETB 8,000.00, due
+30/11/2026. On a deposit into your birr account, a line reads **Received from** Abebe Trading, **Amount** 12,400.00, and
+under it: *Abebe Trading has 2 open invoices, ETB 12,400.00.* Click **Receive against them**. The dialog opens with
+12,400.00: INV-0002 takes 4,400.00 and INV-0003 takes 8,000.00. Click **Record payment**. The line is gone, the payment
+of 12,400.00 is ticked under the payments, and the deposit says *Payment from Abebe Trading, ETB 12,400.00, is recorded
+into undeposited funds and ticked on this deposit.* The **Total banked** is still 12,400.00, and both invoices are paid.
+
+If the line had been 15,000.00, with 2,600.00 of it for something else, change the dialog's amount to 12,400.00 before
+recording. The line then keeps the other 2,600.00 as other money.
+
+On the same deposit, a line from Selam Supplies says *You owe Selam Supplies 3 open bills, ETB 40,000.00.* with the link
+to Pay bills. If they also hold a supplier credit of ours and the money on the line is them paying it back, the note
+says *Selam Supplies holds 1 supplier credit of ours, ETB 5,000.00.* Click **Record a refund against it**, check the
+amount and click **Record refund**. The refund is ticked on the deposit in the line's place.
 
 ## A deposit in another currency
 

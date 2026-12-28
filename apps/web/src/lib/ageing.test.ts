@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, ageRows, bucketLabel, filterAgeing, groupAgeRows, pickAgeOnly, pickPeriods, sumOf } from "./ageing";
+import { AGE_COLUMNS, AGE_DEFAULTS, AGE_FOREIGN, ageRows, bucketLabel, filterAgeing, groupAgeRows, ledgerAgreement, pickAgeOnly, pickPeriods, sumOf } from "./ageing";
 import { chooseColumns, withoutUnusedForeign } from "./columns";
 import { GL_COLUMNS, GL_DEFAULTS, statementRow } from "./ledgerColumns";
 import type { ArAgeing } from "./api";
@@ -52,6 +52,28 @@ describe("the ageing detail", () => {
     const byName = groupAgeRows(ageing, rows, "name");
     expect(byName.map((g) => [g.label, g.rows.map((r) => r.number), g.other, g.total])).toEqual([
       ["Abebe", ["INV-1", "PAY-1"], null, "700.00"], ["Sara", ["INV-2"], "25.00", "485.00"]]);
+  });
+
+  it("names a revaluation on the date as the unrealised exchange difference, before other ledger movement (169)", () => {
+    const revalued: ArAgeing = { ...ageing, rows: ageing.rows.map((r) => (r.contact_id === "c2" ? { ...r, unrealised: "40.00", total: "525.00" } : { ...r, unrealised: "0.00" })) };
+    const byAge = groupAgeRows(revalued, ageRows(revalued), "age");
+    expect(byAge.map((g) => [g.key, g.label, g.total])).toEqual([["days_1_30", "1–30 days", "1000.00"], ["over_90", "Over 90 days", "460.00"],
+      ["not_applied", "Not applied", "-300.00"], ["unrealised", "Unrealised exchange difference", "40.00"], ["other", "Other ledger movement", "25.00"]]);
+    expect(byAge[3].rows[0]).toMatchObject({ type: "unrealised", name: "Sara", open_balance: "40.00" });
+    const sara = groupAgeRows(revalued, ageRows(revalued), "name").find((g) => g.key === "c2")!;
+    expect([sara.unrealised, sara.other, sara.total]).toEqual(["40.00", "25.00", "525.00"]);
+    // Its amount on the summary opens the detail narrowed to it.
+    expect(pickAgeOnly({ age: "unrealised" })).toEqual({ age: "unrealised" });
+    expect(filterAgeing(revalued, { age: "unrealised" }).rows.map((r) => [r.name, r.total])).toEqual([["Sara", "40.00"]]);
+  });
+
+  it("sets the report against the trial balance in one line (169)", () => {
+    expect(ledgerAgreement("receivable", "1234500.00", "1234500.00", "report")).toEqual({
+      sentence: "Trade receivables in the ledger 1,234,500.00. This report 1,234,500.00. No difference.", differs: false, difference: "0.00", unexplained: null });
+    const off = ledgerAgreement("payable", "5000.00", "4800.00", "list");
+    expect([off.sentence, off.differs, off.difference]).toEqual(["Trade payables in the ledger 5,000.00. These balances 4,800.00. Difference 200.00.", true, "200.00"]);
+    expect(ledgerAgreement("receivable", "100.00", "100.00", "report", "-60.00").unexplained).toBe("-60.00");
+    expect(ledgerAgreement("receivable", "100.00", "100.00", "report", "0.00").unexplained).toBeNull();
   });
 
   it("has no Other ledger movement group when the open items explain the ledger", () => {

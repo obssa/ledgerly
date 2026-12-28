@@ -53,13 +53,18 @@ final class CustomerController extends Controller
             ->orderByRaw('lower(name)')->limit(500)
             ->get(['id', 'name', 'tax_id', 'email', 'phone', 'currency', 'payment_terms_days', 'payment_terms_id', 'credit_limit', 'is_active', 'price_list_id', 'address', 'delivery_address', 'tax_exempt', 'tax_exempt_reason']);   // 112: the addresses a new invoice is filled from; its VAT exemption
 
-        $balances = $this->balances($customers->pluck('id')->all());
+        // 169: unsearched, every name's balance is worked out once, so the list can say whether it agrees with the ledger.
+        $current = app(CurrentCompany::class);
+        $all = ($q['search'] ?? null) === null ? \App\Domain\Reports\ControlAgreement::balances($current->id(), 'receivable', (string) $current->get()->base_currency, $current->today()) : null;
+        $balances = $all ?? $this->balances($customers->pluck('id')->all());
 
         return response()->json([
             // open_balance is the net figure in the company's currency: owes less not_applied (credits and payments waiting to
             // be used). overdue is the part of owes past due; open_foreign, the net in each other currency, in it.
             'data' => $customers->map(fn (Contact $c) => [...$c->toArray(), ...OpenItems::figures($balances[$c->getKey()] ?? null)]),
             'can' => $this->can(),
+            // The control account at today against every customer's balance, archived ones included (null when searched).
+            'agreement' => $all === null ? null : \App\Domain\Reports\ControlAgreement::forList($current->id(), 'receivable', (string) $current->get()->base_currency, $current->today(), $all),
         ]);
     }
 
