@@ -179,7 +179,9 @@ final class LedgerController extends Controller
         $asOf = $request->validate(['as_of' => ['nullable', 'date_format:Y-m-d']])['as_of'] ?? $this->current->today();
         $company = $this->current->get();
 
-        return response()->json($check->run($company->getKey(), $company->base_currency, $asOf));
+        return response()->json([...$check->run($company->getKey(), $company->base_currency, $asOf),
+            // 169: who may post the exchange difference of a credit applied before it was booked.
+            'can' => ['post_difference' => (bool) $this->current->membership()?->can('accounting.revalue')]]);
     }
 
     /**

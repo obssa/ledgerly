@@ -14,16 +14,13 @@ import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import { AccountOptions } from "@/components/AccountOptions";
-import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
-import type { TransactionDraftDetail } from "@/lib/api";
+import { ADD_NEW, AddBankAccount, PaymentMethodSelect, moneyLine, withBank } from "@/components/QuickAdd";
+import type { PaymentMethodList, TransactionDraftDetail } from "@/lib/api";
 import { field } from "@/lib/transactionDrafts";
 import { groupAmount } from "@/lib/amountFormat";
 import { applyProblem } from "@/lib/payments";
 import { PaymentRateFields, usePaymentRate } from "@/components/PaymentRate";
 
-const METHODS: Record<string, string> = {
-  bank_transfer: "Bank transfer", cash: "Cash", mobile_money: "Mobile money (telebirr, M-PESA …)", cheque: "Cheque", card: "Card", other: "Other",
-};
 
 /**
  * Credit given back: to a customer (side "customer", money out) or from a supplier (side "supplier", money in), out of a
@@ -35,9 +32,11 @@ const METHODS: Record<string, string> = {
  * (components/PaymentRate.tsx).
  * In a pop-up (a credit's More menu) the frame and the heading are the pop-up's.
  */
-export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft, editing }: {
+export function RefundPanel({ side, contactId, currency, left, creditId, paymentId, accounts: given, draft, editing, paymentMethods }: {
   side: "customer" | "supplier"; contactId: string; currency: string; left: string; creditId?: string; paymentId?: string;
   accounts: { id: string; code: string; name: string; currency?: string; base?: string }[]; draft?: TransactionDraftDetail | null; editing?: PaymentEditing | null;
+  /** 173: the company's payment methods (none: the kinds) and whether one may be added. */
+  paymentMethods?: PaymentMethodList;
 }) {
   const kept = (n: string) => field(editing?.payload ?? draft?.payload, n);
   const [state, action, pending] = useActionState(editing ? editRefund : recordRefund, undefined);
@@ -109,12 +108,8 @@ export function RefundPanel({ side, contactId, currency, left, creditId, payment
           {/* The difference from the credit's own rate is booked as an exchange gain or loss. */}
           <PaymentRateFields r={rate} base={base} currency={currency} amount={amount} verb={out ? "paid" : "received"} accountName={account?.name}
             invalidRate={Boolean(state?.fields?.fx_rate)} invalidMoved={Boolean(state?.fields?.account_amount)} />
-          <div>
-            <label className="field-label" htmlFor="refund_method">Payment method</label>
-            <select className="field" id="refund_method" name="method" defaultValue={kept("method") ?? "bank_transfer"} required>
-              {Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </div>
+          <PaymentMethodSelect id="refund_method" methods={paymentMethods?.data ?? []} canAdd={Boolean(paymentMethods?.can.add)}
+            defaultId={kept("payment_method_id")} defaultKind={kept("method") ?? "bank_transfer"} invalid={Boolean(state?.fields?.method || state?.fields?.payment_method_id)} />
           <div>
             <label className="field-label" htmlFor="refund_date">Date</label>
             <DateInput className="field" id="refund_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />

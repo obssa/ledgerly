@@ -11,11 +11,12 @@ import { LineTable } from "@/components/entry/LineTable";
 import { Dt } from "@/components/Dt";
 import { useStateDraft } from "@/components/FormDrafts";
 import Link from "@/components/Link";
-import { ADD_NEW, AddAccount, AddBankAccount, withAccount } from "@/components/QuickAdd";
+import { ADD_NEW, AddAccount, AddBankAccount, AddPaymentMethod, withAccount } from "@/components/QuickAdd";
+import { methodKey, offeredMethods, withMethod } from "@/lib/paymentMethods";
 import { CurrencyRateFields } from "@/components/CurrencyRateFields";
 import { Card } from "@/components/ui";
 import type { BankAccountOption } from "@/app/(app)/quick-add-actions";
-import type { BankDepositDetail, BankDepositOptions, TransactionDraftDetail } from "@/lib/api";
+import type { BankDepositDetail, BankDepositOptions, PaymentMethod, PaymentMethodList, TransactionDraftDetail, WaitingPayment } from "@/lib/api";
 import type { NewAccountChoice } from "@/lib/chart";
 import { todayIn } from "@/lib/dates";
 import {
@@ -31,11 +32,14 @@ import { treeLabel } from "@/lib/accountTree";
 import { AccountOptions } from "@/components/AccountOptions";
 import { groupAmount } from "@/lib/amountFormat";
 import { field, rows } from "@/lib/transactionDrafts";
+import { afterQuickPayment, dismissNote, nameNote, noteDismissed, recordedNotice, waitingFrom, waitingWith, type RecordedPayment } from "@/lib/depositNames";
 import { saveDeposit } from "./actions";
+import { NameNoteView, QuickReceive, QuickRefund, useOpenForNames } from "./DepositNames";
 
-const METHODS = ["cash", "cheque", "bank_transfer", "mobile_money", "card", "other"];
 /** What a deposit line's "+ Add new" may add: money that comes in from income, or goes to an asset such as a loan given. */
 const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "operating", "cogs", "fixed_asset", "prepayment"];
+/** A tracking column's heading, and its name on a phone's card. */
+const DIM_LABEL = { class: "Class", project: "Project", location: "Location" } as const;
 
 /**
  * A bank deposit, as on the bank's slip: the account it goes into, the payments waiting in undeposited funds that are
@@ -46,9 +50,13 @@ const LINE_ACCOUNT_CHOICES: NewAccountChoice[] = ["sales", "other_income", "oper
  * one in the company's currency it also takes payments in any other, for what the bank gave for them.
  * Other money may carry a VAT or turnover tax code (171), its amounts typed before tax or including it ("Amounts are"):
  * the tax is shown under the line and by rate in the totals, and the API posts it on its own line, as a journal's.
+ * A customer or supplier chosen on an other-money line is looked up (step 8): what they have open shows under the line,
+ * with Receive against them (a customer's invoices) or Record a refund against it (a supplier's credit or advance), a
+ * real payment into undeposited funds that then takes the line's place, ticked; or Keep as other money.
  */
 export function DepositForm({ options, deposit, saved, draft, acknowledged = [] }: {
-  options: BankDepositOptions; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
+  /** With the company's payment methods (173; none: the kinds), for the lines and the waiting payments' names. */
+  options: BankDepositOptions & { paymentMethods?: PaymentMethodList }; deposit?: BankDepositDetail; saved?: string | null; draft?: TransactionDraftDetail | null;
   /** What the person confirmed in the pop-up on the deposit's page before coming to edit it (sent with the save). */
   acknowledged?: AckKind[];
 }) {
@@ -74,14 +82,18 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   const [addingFor, setAddingFor] = useState<string | null>(null);   // the line key (or "cash_back") whose list is adding an account
   const [selected, setSelected] = useState<string[]>(deposit ? deposit.lines.filter((l) => l.payment_id).map((l) => l.payment_id as string)
     : Array.isArray(draft?.payload.payments) ? draft.payload.payments.filter((p): p is string => typeof p === "string") : []);
+  // The waiting payments shown: all, or those by one method, by its name ("Telebirr business", "Cash").
   const [method, setMethod] = useState("");
+  // 173: the company's payment methods, with any added from a line's "+ Add new".
+  const [methodList, setMethodList] = useState<PaymentMethod[]>(options.paymentMethods?.data ?? []);
+  const [addingMethodFor, setAddingMethodFor] = useState<string | null>(null);   // the line key whose method list is adding one
   // 171: an edit opens as the deposit was typed; a draft as it was kept; a new one as the company's documents are.
   const keptAre = kept("amounts_are");
   const [amountsAre, setAmountsAre] = useState<AmountsAre>(deposit?.amounts_are ?? (keptAre === "inclusive" || keptAre === "exclusive" ? keptAre : options.amounts_are ?? "exclusive"));
   const [lines, setLines] = useState<DepositLineInput[]>(() => {
     const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
     const kept = deposit ? depositLinesFrom(deposit.lines, deposit.amounts_are === "inclusive") : rows(draft?.payload, "lines").map((l): DepositLineInput => ({
-      ...newDepositLine(), contact_id: str(l.contact_id), account_id: str(l.account_id), description: str(l.description), method: str(l.method),
+      ...newDepositLine(), contact_id: str(l.contact_id), account_id: str(l.account_id), description: str(l.description), method: str(l.method), payment_method_id: str(l.payment_method_id),
       reference: str(l.reference), amount: groupAmount(str(l.amount)), location_id: str(l.location_id), class_id: str(l.class_id), project_id: str(l.project_id),
       tax_rate_id: str(l.tax_rate_id),
     }));
@@ -92,6 +104,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   const [tried, setTried] = useState(false);
   // Lines (by key, or "cash_back") whose account was taken off because it became the account deposited into: why, said there.
   const [cleared, setCleared] = useState<Record<string, string>>({});
+  // Step 8: what is open for the names chosen on the lines; the notes put away (by line, for its name); the payment or
+  // refund being recorded from a line; those recorded since the form opened, waiting now; and what was last recorded.
+  const { openBy, lookUp, forget } = useOpenForNames(lines);
+  const [dismissed, setDismissed] = useState<Record<string, string>>({});
+  const [quick, setQuick] = useState<{ kind: "receive" | "refund"; key: string } | null>(null);
+  const [added, setAdded] = useState<WaitingPayment[]>([]);
+  const [recordedSays, setRecordedSays] = useState<string | null>(null);
+  const allWaiting = waitingWith(options.waiting, added);
   // Kept in this browser until posted; a reopened draft shows what was saved instead.
   const drafts = [
     useStateDraft("deposit-payments", selected, setSelected, !draft),
@@ -103,11 +123,20 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
   // The deposit's currency is its account's (170).
   const currency = bank?.currency ?? base;
   const foreign = currency !== base;
-  const { cross, elsewhere } = depositablePayments(options.waiting, currency, base);
-  const waiting = options.waiting.filter((p) => !elsewhere.includes(p));
+  const { cross, elsewhere } = depositablePayments(allWaiting, currency, base);
+  const waiting = allWaiting.filter((p) => !elsewhere.includes(p));
   const elsewhereNote = waitingElsewhereNote(elsewhere, base);
-  const shown = waiting.filter((p) => !method || p.method === method);
-  const methods = [...new Set(waiting.map((p) => p.method))];
+  const methodName = (p: { method: string; payment_method_id?: string | null }) => methodLabel(p.method, p.payment_method_id, methodList);
+  const shown = waiting.filter((p) => !method || methodName(p) === method);
+  const methods = [...new Set(waiting.map(methodName))];
+  // A line's method: the company's one it has (switched off since or not), else the built-in of its kind; "" for none.
+  const lineMethods = (l: DepositLineInput) => offeredMethods(methodList, undefined, l.payment_method_id);
+  const lineMethod = (l: DepositLineInput) => {
+    const offered = lineMethods(l);
+    const m = l.payment_method_id ? offered.find((o) => o.id === l.payment_method_id)
+      : offered.find((o) => o.works_like === l.method && o.built_in) ?? offered.find((o) => o.works_like === l.method);
+    return m ? methodKey(m) : "";
+  };
   const chosen = waiting.filter((p) => selected.includes(p.id));
   // 171: the VAT and turnover tax rates in force on the deposit's date, and a line's own when it has another.
   const rates = useMemo(() => options.tax_rates ?? [], [options.tax_rates]);
@@ -205,9 +234,39 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
     }
     setCleared(out);   // notes from an earlier choice of deposit account no longer apply
   };
-  const dims = { location: options.dimensions.filter((d) => d.kind === "location"), class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project") };
+  // Tracking columns, in the order every form's lines have them: class, project, location.
+  const dims = { class: options.dimensions.filter((d) => d.kind === "class"), project: options.dimensions.filter((d) => d.kind === "project"), location: options.dimensions.filter((d) => d.kind === "location") };
   const dimCols = (Object.keys(dims) as (keyof typeof dims)[]).filter((k) => dims[k].length > 0);
   const nameKind: Record<string, string> = { customer: "Customers", supplier: "Suppliers", other: "Others" };
+  // Step 8: the name on a line, and what the deposit says about what is open for them in its currency.
+  const nameOn = (l: DepositLineInput) => (l.contact_id ? options.names.find((n) => n.id === l.contact_id) : undefined);
+  const noteFor = (l: DepositLineInput) => {
+    const named = nameOn(l);
+    const open = named && named.kind !== "other" ? openBy[named.id] : undefined;
+    return named && open && !noteDismissed(dismissed, l.key, named.id) ? nameNote(open, named.name, currency) : null;
+  };
+  const chooseName = (key: string, id: string) => {
+    setLine(key, { contact_id: id });
+    const kind = options.names.find((n) => n.id === id)?.kind;
+    if (kind === "customer" || kind === "supplier") lookUp(id, kind);
+  };
+  const quickLine = quick ? lines.find((l) => l.key === quick.key) : undefined;
+  const quickName = quickLine ? nameOn(quickLine) : undefined;
+  const quickNote = quickLine ? noteFor(quickLine) : null;
+  // The payment or refund just recorded waits in undeposited funds: it is ticked here in the line's place (or the line
+  // keeps what is over), and what the name has open is asked for again.
+  const recorded = (kind: "payment" | "refund", key: string, who: { id: string; name: string; kind: "customer" | "supplier" }) => (p: RecordedPayment) => {
+    const payment = waitingFrom(p, base);
+    const next = afterQuickPayment({ lines, selected, waiting: added }, key, payment);
+    setAdded(next.waiting);
+    setSelected(next.selected);
+    setLines(next.lines);
+    if (method && method !== payment.method) setMethod("");
+    setQuick(null);
+    setRecordedSays(recordedNotice(kind, who.name, payment, next.rest));
+    forget(who.id);
+    if (next.lines.some((l) => l.contact_id === who.id)) lookUp(who.id, who.kind);
+  };
 
   return (
     <ActionForm action={action} state={state} pending={pending} resetOnSuccess={false} draft={!draft} drafts={draft ? [] : drafts} className="flex flex-col gap-4"
@@ -290,12 +349,13 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
               <label className="field-label" htmlFor="method_filter">Payment method</label>
               <select className="field" id="method_filter" value={method} onChange={(e) => setMethod(e.target.value)}>
                 <option value="">All methods</option>
-                {methods.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+                {methods.map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </div>
           )}
         </div>
         {fields.payments && <p role="alert" className="mx-3 mt-2 text-[13px] text-bad">{fields.payments[0]}</p>}
+        {recordedSays && <p role="status" className="mx-3 mt-2 rounded-lg bg-good-tint px-3 py-2 text-[13px] font-semibold text-good">{recordedSays}</p>}
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead><tr>
@@ -322,7 +382,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                       checked={selected.includes(p.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, p.id] : s.filter((id) => id !== p.id)))} /></td>
                     <td>{p.received_from ?? "—"}{bad && <div className="text-[12px] text-bad">{bad}</div>}</td>
                     <td className="num"><Dt v={p.date} /></td>
-                    <td>{methodLabel(p.method)}</td>
+                    <td>{methodName(p)}</td>
                     <td className="num">{p.reference ?? "—"}</td>
                     <td className="num text-right">{other ? `${p.currency} ` : ""}{formatAmount(p.amount)}</td>
                     {cross.length > 0 && (
@@ -365,13 +425,15 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
           )}
         </div>
         {/* The lines never scroll sideways (28 Dec 2026): the figures and lists keep a set width, the name, the account
-            and the description share the rest, and tracking goes on a row under its line. */}
+            and the description share the rest, and tracking (class, location, project) is columns of the line, so a
+            line is one row. With tracking columns the name and the account take a little less. */}
         <LineTable>
           <table className="tbl tbl-tight line-cards">
             <thead><tr>
-              <th scope="col" className="w-8">#</th><th scope="col" className="w-[17%]">Received from</th><th scope="col" className="w-[22%]">Account</th><th scope="col">Description</th>
+              <th scope="col" className="w-8">#</th><th scope="col" className={dimCols.length > 0 ? "w-[15%]" : "w-[17%]"}>Received from</th><th scope="col" className={dimCols.length > 0 ? "w-[18%]" : "w-[22%]"}>Account</th><th scope="col">Description</th>
               <th scope="col" className="w-[9rem]">Method</th><th scope="col" className="w-[8rem]">Ref no.</th><th scope="col" className="w-[9.5rem] !text-right">Amount</th>
               {showTax && <th scope="col" className="w-[10rem]">Tax</th>}
+              {dimCols.map((k) => <th key={k} scope="col" className="w-[9.5rem]">{DIM_LABEL[k]}</th>)}
               <th scope="col" className="w-10"><span className="sr-only">Remove</span></th>
             </tr></thead>
             <tbody>
@@ -380,15 +442,18 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 const amountBad = lineError(l.key, "amount") ?? (tried && !blankDepositLine(l) && (cleanAmount(l.amount) === null || Number(cleanAmount(l.amount)) === 0) ? "Enter the amount." : null);
                 const nameBad = lineError(l.key, "contact_id");
                 const taxBad = lineError(l.key, "tax_rate_id");
+                const methodBad = lineError(l.key, "method") ?? lineError(l.key, "payment_method_id");
                 const lineTaxed = depositLineTax(l, rates, inclusive).tax;
                 const note = moneyLineNote(accountById.get(l.account_id), bank, l.description);
+                const says = noteFor(l);
+                const named = nameOn(l);
                 return (
                   <Fragment key={l.key}>
-                  <tr className={dimCols.length > 0 ? "line-has-more" : undefined}>
+                  <tr className={says && named ? "line-has-more" : undefined}>
                     <td className="num text-muted max-sm:hidden">{i + 1}</td>
                     <td data-label="Received from">
                       <select className={`field min-w-[140px] ${nameBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} received from`} value={l.contact_id}
-                        onChange={(e) => setLine(l.key, { contact_id: e.target.value })}>
+                        aria-describedby={says ? `name-note-${l.key}` : undefined} onChange={(e) => chooseName(l.key, e.target.value)}>
                         <option value="">—</option>
                         {(["customer", "supplier", "other"] as const).map((k) => {
                           const names = options.names.filter((n) => n.kind === k);
@@ -417,10 +482,17 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                     <td data-label="Description" className="line-wide"><LineText className="min-w-[160px]" aria-label={`Line ${i + 1} description`} value={l.description} maxLength={500}
                       onChange={(e) => setLine(l.key, { description: e.target.value })} /></td>
                     <td data-label="Method">
-                      <select className="field" aria-label={`Line ${i + 1} method`} value={l.method} onChange={(e) => setLine(l.key, { method: e.target.value })}>
+                      <select className={`field ${methodBad ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} method`} value={lineMethod(l)} aria-invalid={Boolean(methodBad) || undefined}
+                        onChange={(e) => {
+                          if (e.target.value === ADD_NEW) return setAddingMethodFor(l.key);
+                          const m = lineMethods(l).find((o) => methodKey(o) === e.target.value);
+                          setLine(l.key, m ? { method: m.works_like, payment_method_id: m.id } : { method: "", payment_method_id: "" });
+                        }}>
                         <option value="">—</option>
-                        {METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+                        {options.paymentMethods?.can.add && <option value={ADD_NEW}>+ Add new</option>}
+                        {lineMethods(l).map((m) => <option key={methodKey(m)} value={methodKey(m)}>{m.name}{m.active ? "" : " (switched off)"}</option>)}
                       </select>
+                      {methodBad && <div className="mt-1 text-[12px] text-bad">{methodBad}</div>}
                     </td>
                     <td data-label="Ref no."><input className="field" aria-label={`Line ${i + 1} reference`} value={l.reference} maxLength={60}
                       onChange={(e) => setLine(l.key, { reference: e.target.value })} /></td>
@@ -444,30 +516,33 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                         )}
                       </td>
                     )}
+                    {dimCols.map((k) => {
+                      const col = `${k}_id` as "location_id" | "class_id" | "project_id";
+                      return (
+                        <td key={k} data-label={DIM_LABEL[k]}>
+                          <select className={`field min-w-[8.5rem] ${lineError(l.key, col) ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} ${k}`} value={l[col]}
+                            onChange={(e) => setLine(l.key, { [col]: e.target.value })}>
+                            <option value="">—</option>
+                            {dims[k].map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                          </select>
+                        </td>
+                      );
+                    })}
                     <td className="line-remove">
                       <button type="button" className="rounded px-2 text-lg text-muted hover:text-bad" aria-label={`Remove line ${i + 1}`}
                         onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : [newDepositLine()]))}>×</button>
                     </td>
                   </tr>
-                  {/* Tracking on a row of its own under the line. */}
-                  {dimCols.length > 0 && (
+                  {/* What is open for the line's name (step 8), on a row under the line it belongs to; only these lines have
+                      one. The line's tracking is columns of the line itself. */}
+                  {says && named && (
                     <tr className="line-more">
                       <td className="max-sm:hidden" />
-                      <td colSpan={showTax ? 8 : 7} className="line-wide">
-                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                          {dimCols.map((k) => {
-                            const col = `${k}_id` as "location_id" | "class_id" | "project_id";
-                            return (
-                              <label key={k} className="line-tag">
-                                <span>{k === "class" ? "Class" : k === "location" ? "Location" : "Project"}</span>
-                                <select className={`field ${lineError(l.key, col) ? "!border-bad" : ""}`} aria-label={`Line ${i + 1} ${k}`} value={l[col]}
-                                  onChange={(e) => setLine(l.key, { [col]: e.target.value })}>
-                                  <option value="">—</option>
-                                  {dims[k].map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                </select>
-                              </label>
-                            );
-                          })}
+                      <td colSpan={(showTax ? 8 : 7) + dimCols.length} className="line-wide">
+                        <div id={`name-note-${l.key}`}>
+                          <NameNoteView note={says} contactId={named.id} currency={currency}
+                            onReceive={() => setQuick({ kind: "receive", key: l.key })} onRefund={() => setQuick({ kind: "refund", key: l.key })}
+                            onKeep={() => setDismissed((d) => dismissNote(d, l.key, named.id))} />
                         </div>
                       </td>
                     </tr>
@@ -476,7 +551,7 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
                 );
               })}
             </tbody>
-            <tfoot><tr className="font-semibold"><td colSpan={6} className="max-sm:hidden">Other funds total</td><td data-label="Other funds total" className="num text-right">{formatAmount(typed)}</td>{showTax && <td className="max-sm:hidden" />}<td className="max-sm:hidden" /></tr></tfoot>
+            <tfoot><tr className="font-semibold"><td colSpan={6} className="max-sm:hidden">Other funds total</td><td data-label="Other funds total" className="num text-right">{formatAmount(typed)}</td>{showTax && <td className="max-sm:hidden" />}<td colSpan={1 + dimCols.length} className="max-sm:hidden" /></tr></tfoot>
           </table>
         </LineTable>
         <div className="flex flex-wrap gap-2 px-3 pb-2">
@@ -573,6 +648,16 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
             setAddingBank(false);
           }} />
       )}
+      {quick?.kind === "receive" && quickLine && quickName && quickName.kind === "customer" && quickNote && (
+        <QuickReceive customer={quickName} owed={quickNote.owed} currency={currency} base={base} date={date} rate={rate} line={quickLine}
+          methods={methodList} canAddMethod={Boolean(options.paymentMethods?.can.add)}
+          onClose={() => setQuick(null)} onRecorded={recorded("payment", quickLine.key, { id: quickName.id, name: quickName.name, kind: "customer" })} />
+      )}
+      {quick?.kind === "refund" && quickLine && quickName && quickName.kind === "supplier" && quickNote && quickNote.credits.length > 0 && (
+        <QuickRefund supplier={quickName} credits={quickNote.credits} currency={currency} base={base} date={date} rate={rate} line={quickLine}
+          methods={methodList} canAddMethod={Boolean(options.paymentMethods?.can.add)}
+          onClose={() => setQuick(null)} onRecorded={recorded("refund", quickLine.key, { id: quickName.id, name: quickName.name, kind: "supplier" })} />
+      )}
       {addingFor && (
         <AddAccount choices={LINE_ACCOUNT_CHOICES} onClose={() => setAddingFor(null)}
           onAdded={(a) => {
@@ -583,6 +668,14 @@ export function DepositForm({ options, deposit, saved, draft, acknowledged = [] 
               setCashBackAccount(a.id);
             } else setLine(addingFor, { account_id: a.id });
             setAddingFor(null);
+          }} />
+      )}
+      {addingMethodFor && (
+        <AddPaymentMethod onClose={() => setAddingMethodFor(null)}
+          onAdded={(m) => {
+            setMethodList((list) => withMethod(list, m));
+            setLine(addingMethodFor, { method: m.works_like, payment_method_id: m.id });
+            setAddingMethodFor(null);
           }} />
       )}
     </ActionForm>

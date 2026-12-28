@@ -98,7 +98,8 @@ Click **As of a date** to go back to the balances at one date.
 > [!TIP]
 > At each month end, check three balances in the trial balance against their own reports: Accounts receivable against
 > the [AR ageing](guide:reports/receivables-and-payables), Accounts payable against the AP ageing, and Inventory
-> against the [inventory valuation](guide:reports/sales-purchases-and-stock).
+> against the [inventory valuation](guide:reports/sales-purchases-and-stock). The ageing says it in its last line:
+> "No difference", or the difference and where to look.
 
 ## General ledger
 

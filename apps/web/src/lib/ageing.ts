@@ -1,4 +1,5 @@
 import { parse, toString } from "./decimal";
+import { formatAmount } from "./format";
 import type { ColumnDef } from "./columns";
 import type { ArAgeing } from "./api";
 
@@ -66,9 +67,15 @@ export const AGE_GROUPS = [["age", "Ageing period"], ["name", "Customer or suppl
 export type AgeGroup = (typeof AGE_GROUPS)[number][0];
 export const pickAgeGroup = (q: Query): AgeGroup => (q.group === "name" ? "name" : "age");
 
-/** The two groups after the ageing periods: credits not applied, and what else the ledger holds for a party. */
+/**
+ * The groups after the ageing periods: credits not applied, a revaluation of foreign balances on the date (169: in the
+ * ledger, in no open item), and anything else the ledger holds for a party.
+ */
 export const NOT_APPLIED = "Not applied";
+export const UNREALISED = "Unrealised exchange difference";
 export const OTHER_MOVEMENT = "Other ledger movement";
+/** The two figures a party's ledger balance holds beyond its open items, in the order they are shown. */
+export const BEYOND: [key: "unrealised" | "other", label: string][] = [["unrealised", UNREALISED], ["other", OTHER_MOVEMENT]];
 
 const neg = (v: string) => toString(-parse(v));
 
@@ -110,33 +117,35 @@ export function sumOf(rows: AgeRow[], key: "amount" | "open_balance" | "foreign_
   return toString(rows.reduce((s, r) => (r[key] ? s + parse(r[key]!) : s), 0n));
 }
 
-export type AgeGroupBlock = { key: string; label: string; contactId: string | null; rows: AgeRow[]; other: string | null; total: string | null };
+export type AgeGroupBlock = { key: string; label: string; contactId: string | null; rows: AgeRow[]; unrealised: string | null; other: string | null; total: string | null };
 
 const nonZero = (v: string | undefined) => (v && parse(v) !== 0n ? v : null);
 
 /**
- * The detail in groups. By ageing period: each period, then Not applied (each credit), then Other ledger movement (a
- * line per party whose ledger balance holds more than its open items) when there is any. By party: each customer or
- * supplier with their invoices (or bills) and credits, any other ledger movement, and what they owe (their ledger balance).
+ * The detail in groups. By ageing period: each period, then Not applied (each credit), then the unrealised exchange
+ * difference and Other ledger movement (a line per party whose ledger balance holds more than its open items) when there
+ * is any. By party: each customer or supplier with their invoices (or bills) and credits, those two figures, and what
+ * they owe (their ledger balance).
  */
 export function groupAgeRows(ageing: ArAgeing, rows: AgeRow[], group: AgeGroup): AgeGroupBlock[] {
   if (group === "name") {
     return ageing.rows.map((r) => ({ key: r.contact_id, label: r.name, contactId: r.contact_id, rows: rows.filter((d) => d.contact_id === r.contact_id),
-      other: nonZero(r.other), total: r.total }))
-      .filter((g) => g.rows.length > 0 || g.other !== null);
+      unrealised: nonZero(r.unrealised), other: nonZero(r.other), total: r.total }))
+      .filter((g) => g.rows.length > 0 || g.other !== null || g.unrealised !== null);
   }
   const buckets = ageing.buckets ?? DEFAULT_BUCKETS;
   const out: AgeGroupBlock[] = [...buckets, "not_applied"].map((b) => {
     const list = rows.filter((d) => d.age === b);
-    return { key: b, label: b === "not_applied" ? NOT_APPLIED : bucketLabel(b), contactId: null, rows: list, other: null, total: sumOf(list, "open_balance") };
+    return { key: b, label: b === "not_applied" ? NOT_APPLIED : bucketLabel(b), contactId: null, rows: list, unrealised: null, other: null, total: sumOf(list, "open_balance") };
   }).filter((g) => g.rows.length > 0);
-  const other = ageing.rows.filter((r) => nonZero(r.other) !== null);
-  if (other.length > 0) {
-    out.push({ key: "other", label: OTHER_MOVEMENT, contactId: null, other: null,
-      rows: other.map((r) => ({ id: `other-${r.contact_id}`, contact_id: r.contact_id, date: "", type: "other", number: null, reference: null, memo: null, name: r.name,
-        due_date: null, days_past_due: null, age: "other", amount: "", open_balance: r.other!, foreign_amount: null, foreign_open_balance: null,
+  for (const [key, label] of BEYOND) {
+    const parties = ageing.rows.filter((r) => nonZero(r[key]) !== null);
+    if (parties.length === 0) continue;
+    out.push({ key, label, contactId: null, unrealised: null, other: null,
+      rows: parties.map((r) => ({ id: `${key}-${r.contact_id}`, contact_id: r.contact_id, date: "", type: key, number: null, reference: null, memo: null, name: r.name,
+        due_date: null, days_past_due: null, age: key, amount: "", open_balance: r[key]!, foreign_amount: null, foreign_open_balance: null,
         currency: null, exchange_rate: null, location: null, created_by: null, posted_by: null })),
-      total: toString(other.reduce((s, r) => s + parse(r.other!), 0n)) });
+      total: toString(parties.reduce((s, r) => s + parse(r[key]!), 0n)) });
   }
   return out;
 }
@@ -144,10 +153,10 @@ export function groupAgeRows(ageing: ArAgeing, rows: AgeRow[], group: AgeGroup):
 /** What an amount of the summary narrows the detail to: one customer or supplier, and one column of theirs. */
 export type AgeOnly = { contactId?: string; age?: string };
 
-/** From the URL: a party by its id, and a column of this ageing (a period, Not applied, Other ledger movement). */
+/** From the URL: a party by its id, and a column of this ageing (a period, Not applied, the unrealised exchange difference, Other ledger movement). */
 export function pickAgeOnly(q: Query, buckets: string[] = DEFAULT_BUCKETS): AgeOnly {
   const id = typeof q.contact_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q.contact_id) ? q.contact_id : undefined;
-  const age = typeof q.age === "string" && [...buckets, "not_applied", "other"].includes(q.age) ? q.age : undefined;
+  const age = typeof q.age === "string" && [...buckets, "not_applied", "unrealised", "other"].includes(q.age) ? q.age : undefined;
   return { ...(id ? { contactId: id } : {}), ...(age ? { age } : {}) };
 }
 
@@ -157,16 +166,35 @@ export function pickAgeOnly(q: Query, buckets: string[] = DEFAULT_BUCKETS): AgeO
  */
 export function filterAgeing(a: ArAgeing, only: AgeOnly): ArAgeing {
   if (!only.contactId && !only.age) return a;
-  const keys = [...(a.buckets ?? DEFAULT_BUCKETS), "not_applied", "other"];
+  const keys = [...(a.buckets ?? DEFAULT_BUCKETS), "not_applied", "unrealised", "other"];
   const mine = (id: string) => !only.contactId || id === only.contactId;
   const rows = a.rows.filter((r) => mine(r.contact_id)).map((r) => {
     if (!only.age) return r;
     const kept = r[only.age] ?? "0.00";
     return { ...r, ...Object.fromEntries(keys.map((k) => [k, k === only.age ? kept : "0.00"])),
-      credits: only.age === "not_applied" || only.age === "other" ? kept : "0.00", total: kept };
+      credits: only.age === "not_applied" || only.age === "unrealised" || only.age === "other" ? kept : "0.00", total: kept };
   }).filter((r) => !only.age || parse(r.total) !== 0n);
   const totals = Object.fromEntries([...keys, "credits", "total"].map((k) => [k, toString(rows.reduce((s, r) => s + parse(r[k] ?? "0.00"), 0n))]));
   return { ...a, rows, totals,
     documents: a.documents?.filter((d) => mine(d.contact_id) && (!only.age || d.bucket === only.age)),
     not_applied: a.not_applied?.filter((c) => mine(c.contact_id) && (!only.age || only.age === "not_applied")) };
+}
+
+/**
+ * 169: does a report or a list agree with the control account in the trial balance? `ledger` is the account's balance,
+ * `shown` what the report or list adds up to, `other` what it holds beyond the open items that nothing names (the
+ * check explains it). Amounts as decimal strings in the company's currency; the words are the screen's.
+ */
+export function ledgerAgreement(side: "receivable" | "payable", ledger: string, shown: string, what: "report" | "list", other?: string | null): {
+  sentence: string; differs: boolean; difference: string; unexplained: string | null;
+} {
+  const trade = side === "payable" ? "Trade payables" : "Trade receivables";
+  const gap = parse(ledger) - parse(shown);
+  const left = other && parse(other) !== 0n ? other : null;
+  const amount = (v: bigint | string) => formatAmount(typeof v === "string" ? v : toString(v));
+  const these = what === "report" ? "This report" : "These balances";
+  return {
+    sentence: `${trade} in the ledger ${amount(ledger)}. ${these} ${amount(shown)}. ${gap === 0n ? "No difference." : `Difference ${amount(gap)}.`}`,
+    differs: gap !== 0n, difference: toString(gap), unexplained: left,
+  };
 }

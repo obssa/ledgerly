@@ -63,8 +63,14 @@ const METHODS: Record<string, string> = {
   bank_transfer: "Bank transfer", cash: "Cash", cheque: "Cheque", mobile_money: "Mobile money", card: "Card", other: "Other",
 };
 
-/** A payment method as people write it: "Bank transfer", not "bank_transfer". */
-export function methodLabel(method: string): string {
+/**
+ * A payment method as people write it: "Bank transfer", not "bank_transfer". Given the row's method (173) and the
+ * company's methods, the company's name for it ("Telebirr business"), switched off since or not; a row from before, or
+ * one whose method is not in the list, reads as its kind.
+ */
+export function methodLabel(method: string, id?: string | null, methods?: readonly { id: string; name: string }[]): string {
+  const named = id ? methods?.find((m) => m.id === id) : undefined;
+  if (named) return named.name;
   if (METHODS[method]) return METHODS[method];
   const words = method.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);

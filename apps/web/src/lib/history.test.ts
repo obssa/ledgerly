@@ -87,6 +87,19 @@ describe("document history", () => {
     ]);
   });
 
+  it("reads a payment moved to another of the company's methods by its names, even of the same kind (173)", () => {
+    const changes = changesOf({ ...row("edited_after_posting", null, null), subject_type: "payment", after: JSON.stringify({
+      version_saved: 2,
+      changes: { method_name: { old: "Telebirr", new: "Telebirr business" }, payment_method_id: { old: "m1", new: "m2" } },
+    }) });
+    expect(changes).toEqual([{ kind: "field", label: "Payment method", from: "Telebirr", to: "Telebirr business" }]);
+    const expense = changesOf({ ...row("edited_after_posting", null, {
+      changes: { payment_method: { old: "cash", new: "mobile_money" }, payment_method_name: { old: "Cash", new: "Telebirr business" } },
+      version_saved: 1,
+    }), subject_type: "expense" });
+    expect(expense).toEqual([{ kind: "field", label: "Payment method", from: "Cash", to: "Telebirr business" }]);
+  });
+
   it("shows nothing for events that change no fields, and keeps unchanged lines out", () => {
     expect(changesOf(row("posted", null, JSON.stringify({ number: "INV-1" })))).toEqual([]);
     expect(diffStates({ lines: ["A × 1 @ 5.00", "B × 2 @ 1.00"] }, { lines: ["B × 2 @ 1.00", "A × 1 @ 5.00"] })).toEqual([]);

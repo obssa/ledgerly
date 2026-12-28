@@ -44,6 +44,19 @@ final class PaymentPostingBuilderTest extends TestCase
         $this->assertSame([['bank', '128000.00', '0.00'], ['ar', '0.00', '130000.00'], ['fx', '2000.00', '0.00']], $this->lines($loss));
     }
 
+    public function test_the_last_part_of_an_invoice_clears_what_the_ledger_still_holds_and_books_the_cent(): void
+    {
+        // USD 301.00 invoiced at 130.005 put 39,131.51 on the receivable (39,131.505). Two parts of 101.00 took 13,130.51
+        // each (13,130.505), so 12,870.49 is left for the last 99.00, which at the rate is 12,870.50 (12,870.495). Paid at the
+        // invoice's own rate, the bank gets 12,870.50: the receivable is cleared by exactly 12,870.49 and the cent is a gain.
+        $last = $this->build('USD', '130.005', '99', '0', '0', [['99.00', '130.005', '12870.49']]);
+        $this->assertSame([['bank', '12870.50', '0.00'], ['ar', '0.00', '12870.49'], ['fx', '0.00', '0.01']], $this->lines($last));
+
+        // Without it, the part at the invoice's rate: the bank and the receivable move the same, no exchange line.
+        $atRate = $this->build('USD', '130.005', '99', '0', '0', [['99.00', '130.005']]);
+        $this->assertSame([['bank', '12870.50', '0.00'], ['ar', '0.00', '12870.50']], $this->lines($atRate));
+    }
+
     public function test_more_cannot_be_allocated_than_the_payment_settles(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -56,14 +69,15 @@ final class PaymentPostingBuilderTest extends TestCase
         $this->build('ETB', '1', '10', '11', '0', []);
     }
 
-    /** @param list<array{0: string, 1: string}> $allocations [amount, invoice rate] */
+    /** @param list<array{0: string, 1: string, 2?: string}> $allocations [amount, invoice rate, what it takes off the receivable] */
     private function build(string $currency, string $rate, string $amount, string $fee, string $wht, array $allocations): JournalDraft
     {
         return (new PaymentPostingBuilder())->received(
             companyId: 'co', paymentId: 'pay', date: new DateTimeImmutable('2026-11-10'), baseCurrency: 'ETB', paymentRate: $rate,
             customerId: 'cust', bankAccountId: 'bank', receivableAccountId: 'ar', feeAccountId: 'fees', withholdingAccountId: 'wht', fxAccountId: 'fx',
             amount: Money::of($amount, $currency), fee: Money::of($fee, $currency), withholding: Money::of($wht, $currency),
-            allocations: array_map(fn (array $a) => ['amount' => Money::of($a[0], $currency), 'invoice_rate' => $a[1]], $allocations),
+            allocations: array_map(fn (array $a) => ['amount' => Money::of($a[0], $currency), 'invoice_rate' => $a[1],
+                'base' => isset($a[2]) ? Money::of($a[2], 'ETB') : null], $allocations),
         );
     }
 

@@ -20,18 +20,15 @@ import { todayIn } from "@/lib/dates";
 import { treeLabel } from "@/lib/accountTree";
 import { AccountBalanceHint } from "@/components/AccountBalanceHint";
 import { PayingAccountOptions } from "@/components/PayingAccountOptions";
-import { ADD_NEW, AddBankAccount, moneyLine, withBank } from "@/components/QuickAdd";
-import type { TransactionDraftDetail } from "@/lib/api";
+import { ADD_NEW, AddBankAccount, PaymentMethodSelect, moneyLine, withBank } from "@/components/QuickAdd";
+import { KINDS, methodKey, offeredMethods, startingMethod } from "@/lib/paymentMethods";
+import type { PaymentMethod, TransactionDraftDetail } from "@/lib/api";
 import { formDataOf } from "@/lib/formData";
 import { AcknowledgedFields, ConfirmOnSave, useConfirmResubmit } from "@/components/ConfirmEdit";
 import { groupAmount, plainAmount } from "@/lib/amountFormat";
 import { ThingsToCheck } from "@/components/assist/ThingsToCheck";
 import { field, rows } from "@/lib/transactionDrafts";
 import { typedById, typedList, type TypedById } from "@/lib/allocations";
-
-const METHODS: Record<string, string> = {
-  bank_transfer: "Bank transfer", cheque: "Cheque", mobile_money: "Mobile money (telebirr, M-PESA …)", cash: "Cash", card: "Card", other: "Other",
-};
 
 /**
  * A payment to the chosen supplier, allocated to their open bills (by due date with one click). What it settles is the
@@ -88,10 +85,15 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
   const cross = currency !== options.baseCurrency && (account?.currency ?? options.baseCurrency) === options.baseCurrency;
   const [fee, setFee] = useState(groupAmount(kept("fee")));
   const [withholding, setWithholding] = useState(groupAmount(kept("withholding")));
-  const [chosenMethod, setMethod] = useState(kept("method") ?? "bank_transfer");
+  // 173: one of the company's payment methods ("Dashen cheque"), and the kind it works like, which the rules below read.
+  const methods = options.paymentMethods?.data ?? [];
+  const [chosenMethod, setMethod] = useState<PaymentMethod | undefined>(() =>
+    startingMethod(offeredMethods(methods, KINDS, kept("payment_method_id")), kept("payment_method_id"), kept("method") ?? "bank_transfer"));
   // Paid from an account that is not a bank, wallet or cash account: there is no cheque and no bank fee.
   const noBank = account !== undefined && !account.bank;
-  const method = noBank && chosenMethod === "cheque" ? "other" : chosenMethod;
+  const payKinds = noBank ? KINDS.filter((k) => k !== "cheque") : KINDS;
+  const methodChoice = noBank && chosenMethod?.works_like === "cheque" ? startingMethod(offeredMethods(methods, payKinds), null, "other") : chosenMethod;
+  const method = methodChoice?.works_like ?? "bank_transfer";
   // What is typed against each row is kept by its id (lib/allocations.ts): when a credit is applied above and the list
   // is drawn again with what is left, every amount stays with its own row and nothing typed in the form is lost.
   const [allocBy, setAllocBy] = useState<TypedById>(() => {
@@ -276,12 +278,9 @@ export function PayForm({ options, draft, editing, askedCurrency }: { options: P
             <label className="field-label" htmlFor="payment_date">Date</label>
             <DateInput className={`field ${bad("payment_date") ? "!border-bad" : ""}`} id="payment_date" name="payment_date" defaultValue={kept("payment_date") ?? today} required onValue={setPaidOn} />
           </div>
-          <div>
-            <label className="field-label" htmlFor="method">Payment method</label>
-            <select className="field" id="method" name="method" value={method} required onChange={(e) => setMethod(e.target.value)}>
-              {Object.entries(METHODS).filter(([k]) => !noBank || k !== "cheque").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </div>
+          <PaymentMethodSelect id="method" methods={methods} kinds={payKinds} value={methodChoice ? methodKey(methodChoice) : undefined} onChange={setMethod}
+            defaultId={kept("payment_method_id")} defaultKind={kept("method") ?? "bank_transfer"} canAdd={Boolean(options.paymentMethods?.can.add) && !options.demo}
+            invalid={bad("method") || bad("payment_method_id")} />
           <div>
             <label className="field-label" htmlFor="account_id">Paid from</label>
             <select className={`field ${bad("account_id") ? "!border-bad" : ""}`} id="account_id" name="account_id" value={account?.id ?? ""} required aria-describedby={noBank ? "account_id-hint" : undefined}

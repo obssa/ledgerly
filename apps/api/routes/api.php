@@ -85,6 +85,7 @@ use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\MfaController;
 use App\Http\Controllers\ContactStatementsController;
 use App\Http\Controllers\NumberingController;
+use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\PaymentTermController;
 use App\Http\Controllers\OpenItemController;
 use App\Http\Controllers\OpeningBalanceController;
@@ -296,6 +297,9 @@ Route::prefix('v1')->group(function () {
             Route::get('payment-terms', [PaymentTermController::class, 'index']);   // 109: The Terms list
             Route::post('payment-terms', [PaymentTermController::class, 'store']);
             Route::put('payment-terms/{paymentTerm}', [PaymentTermController::class, 'update'])->whereUuid('paymentTerm');
+            Route::get('payment-methods', [PaymentMethodController::class, 'index']);   // 173: the company's payment methods
+            Route::post('payment-methods', [PaymentMethodController::class, 'store']);
+            Route::put('payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update'])->whereUuid('paymentMethod');
 
             Route::get('opening-balances', [OpeningBalanceController::class, 'show']);
             Route::put('opening-balances', [OpeningBalanceController::class, 'update']);
@@ -333,6 +337,8 @@ Route::prefix('v1')->group(function () {
             Route::post('revaluations', [RevaluationController::class, 'store']);
             // 137: the value left in the company's currency at a nil foreign balance, to exchange gain or loss (accounting.revalue).
             Route::post('accounts/{account}/clear-remainder', [RevaluationController::class, 'clearRemainder']);
+            // 169: a credit applied across two rates before its exchange difference was booked with it (accounting.revalue).
+            Route::post('credit-applications/{application}/exchange-difference', [RevaluationController::class, 'creditDifference'])->whereUuid('application');
             Route::get('journal-requests/{journalRequest}', [JournalRequestController::class, 'show'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/approve', [JournalRequestController::class, 'approve'])->whereUuid('journalRequest');
             Route::post('journal-requests/{journalRequest}/reject', [JournalRequestController::class, 'reject'])->whereUuid('journalRequest');

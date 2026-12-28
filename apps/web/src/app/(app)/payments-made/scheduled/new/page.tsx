@@ -38,7 +38,7 @@ export default async function SchedulePaymentPage({ searchParams }: PageProps<"/
         </form>
       </Card>
       {chosen && (
-        <ScheduleNew key={`${chosen.id}-${opening}`} supplier={chosen} choices={choices} opening={opening} today={todayIn()} demo={options.demo}
+        <ScheduleNew key={`${chosen.id}-${opening}`} supplier={chosen} choices={choices} opening={opening} today={todayIn()} demo={options.demo} paymentMethods={options.paymentMethods}
           bills={options.bills.map((b) => ({ id: b.id, number: b.number, reference: b.reference, due_date: b.due_date, amount_due: b.amount_due, currency: b.currency }))}
           accounts={options.accounts.filter((a) => a.bank)} baseCurrency={options.baseCurrency} />
       )}

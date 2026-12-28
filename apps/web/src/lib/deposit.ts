@@ -10,6 +10,8 @@ export interface DepositLineInput {
   account_id: string;
   description: string;
   method: string;
+  /** 173: which of the company's payment methods ("" or missing: the kind alone, as a line kept before it). */
+  payment_method_id?: string;
   reference: string;
   amount: string;
   location_id: string;
@@ -26,12 +28,12 @@ let next = 0;
 /** A blank line, with a key of its own for React. */
 export function newDepositLine(): DepositLineInput {
   next += 1;
-  return { key: `l${Date.now().toString(36)}${next}`, contact_id: "", account_id: "", description: "", method: "", reference: "", amount: "", location_id: "", class_id: "", project_id: "", tax_rate_id: "" };
+  return { key: `l${Date.now().toString(36)}${next}`, contact_id: "", account_id: "", description: "", method: "", payment_method_id: "", reference: "", amount: "", location_id: "", class_id: "", project_id: "", tax_rate_id: "" };
 }
 
 /** Whether a line has nothing in it yet (a blank row of the form): it is left out when the deposit is sent. */
 export const blankDepositLine = (l: DepositLineInput) =>
-  !l.account_id && !l.amount.trim() && !l.description.trim() && !l.contact_id && !l.reference.trim() && !l.method;
+  !l.account_id && !l.amount.trim() && !l.description.trim() && !l.contact_id && !l.reference.trim() && !l.method && !l.payment_method_id;
 
 /** An amount as typed ("1,200.50", " 300 ") as a decimal string, or null when it is not one. */
 export function cleanAmount(typed: string): string | null {
@@ -99,6 +101,7 @@ export function depositLinesBody(lines: DepositLineInput[]): Record<string, stri
       const v = l[k].trim();
       if (v) out[k] = v;
     }
+    if (l.payment_method_id) out.payment_method_id = l.payment_method_id;
     return out;
   });
 }
@@ -115,11 +118,11 @@ export function rowOfSentLine(lines: DepositLineInput[], index: number): string 
  * The lines a deposit had, back in the form for its edit, amounts grouped as typed ones are ("1,200.50"). A line is kept
  * before tax (171): on a deposit whose amounts include tax it opens as it was typed, with its tax.
  */
-export function depositLinesFrom(lines: { kind: string; contact_id: string | null; account: { id: string } | null; description: string | null; method: string | null;
+export function depositLinesFrom(lines: { kind: string; contact_id: string | null; account: { id: string } | null; description: string | null; method: string | null; payment_method_id?: string | null;
   reference: string | null; amount: string; location_id: string | null; class_id: string | null; project_id: string | null; tax_rate_id?: string | null; tax_amount?: string }[],
   inclusive = false): DepositLineInput[] {
   return lines.filter((l) => l.kind === "other").map((l) => ({
-    ...newDepositLine(), contact_id: l.contact_id ?? "", account_id: l.account?.id ?? "", description: l.description ?? "", method: l.method ?? "",
+    ...newDepositLine(), contact_id: l.contact_id ?? "", account_id: l.account?.id ?? "", description: l.description ?? "", method: l.method ?? "", payment_method_id: l.payment_method_id ?? "",
     reference: l.reference ?? "", amount: groupAmount(inclusive ? toString(scaled(l.amount) + scaled(l.tax_amount ?? "0")) : l.amount),
     location_id: l.location_id ?? "", class_id: l.class_id ?? "", project_id: l.project_id ?? "", tax_rate_id: l.tax_rate_id ?? "",
   }));

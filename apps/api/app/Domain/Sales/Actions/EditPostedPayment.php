@@ -334,6 +334,8 @@ final class EditPostedPayment
             'account_id' => (string) $payment->account_id,
             'account' => $account === null ? null : trim("{$account->code} {$account->name}"),
             'method' => $payment->method,
+            // 173: which of the company's methods, by its name (two of one kind tell apart here).
+            'method_name' => \App\Domain\Banking\PaymentMethods::name($payment->payment_method_id, $payment->method),
             'reference' => $payment->reference,
             'cheque_number' => $payment->cheque_number,
             'currency' => (string) $payment->currency,

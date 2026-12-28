@@ -44,6 +44,13 @@ describe("labels", () => {
     expect(methodLabel("bank_transfer")).toBe("Bank transfer");
     expect(methodLabel("mobile_money")).toBe("Mobile money");
     expect(methodLabel("direct_debit_x")).toBe("Direct debit x");
+    // 173: by the company's name for it, switched off or not; a row from before, or a method not in the list, by its kind.
+    const methods = [{ id: "m1", name: "Telebirr business" }, { id: "m2", name: "Old wallet", active: false }];
+    expect(methodLabel("mobile_money", "m1", methods)).toBe("Telebirr business");
+    expect(methodLabel("mobile_money", "m2", methods)).toBe("Old wallet");
+    expect(methodLabel("mobile_money", null, methods)).toBe("Mobile money");
+    expect(methodLabel("cash", "gone", methods)).toBe("Cash");
+    expect(methodLabel("cash", "m1")).toBe("Cash");
     expect(appliedTo(0, "invoice")).toBe("—");
     expect(appliedTo(1, "invoice")).toBe("1 invoice");
     expect(appliedTo(3, "bill")).toBe("3 bills");

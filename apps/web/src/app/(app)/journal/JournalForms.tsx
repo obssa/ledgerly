@@ -101,8 +101,8 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
       ...(side !== null ? { due_date: due ?? "" } : {}), ...(fits ? {} : { contact_id: undefined }),
     })));
   };
-  // The cells of a line; its tracking and what it does to a customer's account go on a row under it.
-  const columns = 6 + (names ? 1 : 0) + (showTax ? 1 : 0);
+  // The cells of a line, its tracking among them; what it does to a customer's account goes on a row under it.
+  const columns = 6 + (names ? 1 : 0) + (showTax ? 1 : 0) + used.length;
 
   // Filled in by the assistant: line by line, the account through chooseAccount (which brings a due date and a name
   // where the account needs them), then the amount said on its side. One step a render, on the lines the step before left.
@@ -136,14 +136,17 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
         <table data-assist="journal-lines" className="tbl line-cards">
           <thead>
             <tr>
-              {/* The amounts, the tax and the buttons keep a set width; the account, the description and the name
-                  share the rest of the window (28 Dec 2026). */}
+              {/* The amounts, the tax, the tracking and the buttons keep a set width; the account, the description
+                  and the name share the rest of the window (28 Dec 2026). With tracking columns those take a little
+                  less, so a line still fits on one row on a laptop. */}
               <th scope="col" className="w-8">#</th>
-              <th scope="col" className="w-[24%] min-w-[200px]">Account</th>
-              <th scope="col" className="w-[9.5rem] !text-right">Debit{currency ? ` (${currency})` : ""}</th><th scope="col" className="w-[9.5rem] !text-right">Credit{currency ? ` (${currency})` : ""}</th>
-              <th scope="col" className="min-w-[180px]">Description</th>
-              {names && <th scope="col" className="w-[16%] min-w-[150px]">Name</th>}
-              {showTax && <th scope="col" className="w-[11rem]">Tax</th>}
+              <th scope="col" className={used.length > 0 ? "w-[20%] min-w-[180px]" : "w-[24%] min-w-[200px]"}>Account</th>
+              <th scope="col" className={`${used.length > 0 ? "w-[8.5rem]" : "w-[9.5rem]"} !text-right`}>Debit{currency ? ` (${currency})` : ""}</th>
+              <th scope="col" className={`${used.length > 0 ? "w-[8.5rem]" : "w-[9.5rem]"} !text-right`}>Credit{currency ? ` (${currency})` : ""}</th>
+              <th scope="col" className={used.length > 0 ? "min-w-[160px]" : "min-w-[180px]"}>Description</th>
+              {names && <th scope="col" className={used.length > 0 ? "w-[14%] min-w-[140px]" : "w-[16%] min-w-[150px]"}>Name</th>}
+              {showTax && <th scope="col" className={used.length > 0 ? "w-[9.5rem]" : "w-[11rem]"}>Tax</th>}
+              {used.map(([kind, , label]) => <th key={kind} scope="col" className="w-[9.5rem]">{label}</th>)}
               <th scope="col" className="w-[5.5rem]"><span className="sr-only">Copy or remove</span></th>
             </tr>
           </thead>
@@ -156,7 +159,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
               const tax = lineTax(l, rates);
               return (
               <Fragment key={i}>
-              <tr className={side || used.length > 0 ? "line-has-more" : undefined}>
+              <tr className={side ? "line-has-more" : undefined}>
                 <td className="num text-[13px] text-muted max-sm:hidden">{i + 1}</td>
                 <td data-label="Account" className="line-wide">
                   <label className="sr-only" htmlFor={`account-${i}`}>Account, line {i + 1}</label>
@@ -210,6 +213,16 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                     )}
                   </td>
                 )}
+                {/* Tracking: class, project, location, columns of the line, so a line is one row (28 Dec 2026). */}
+                {used.map(([kind, column, label]) => (
+                  <td key={kind} data-label={label}>
+                    <label className="sr-only" htmlFor={`${kind}-${i}`}>{label}, line {i + 1}</label>
+                    <select className="field min-w-[8.5rem]" id={`${kind}-${i}`} value={l[column] ?? ""} onChange={(e) => set(i, { [column]: e.target.value || undefined })}>
+                      <option value="">—</option>
+                      {dimensions.filter((d) => d.kind === kind).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                  </td>
+                ))}
                 <td className="line-remove whitespace-nowrap">
                   {!blankLine(l) && (
                     <button type="button" className="btn !px-2" aria-label={`Copy line ${i + 1}`} title="Copy the line below it"
@@ -218,25 +231,13 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                   {lines.length > 2 && <button type="button" className="btn !px-2" onClick={() => keep(lines.filter((_, j) => j !== i))} aria-label={`Remove line ${i + 1}`}>×</button>}
                 </td>
               </tr>
-              {(side || used.length > 0) && (
+              {side && (
                 <tr className="line-more">
                   <td className="max-sm:hidden" />
                   <td colSpan={columns - 1} className="line-wide">
-                    {/* Tracking: class, project, location, on a row of their own so the line keeps to the window. */}
-                    {used.length > 0 && (
-                      <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 ${side ? "mb-2" : ""}`}>
-                        {used.map(([kind, column, label]) => (
-                          <span key={kind} className="line-tag">
-                            <label htmlFor={`${kind}-${i}`}>{label}<span className="sr-only">, line {i + 1}</span></label>
-                            <select className="field" id={`${kind}-${i}`} value={l[column] ?? ""} onChange={(e) => set(i, { [column]: e.target.value || undefined })}>
-                              <option value="">—</option>
-                              {dimensions.filter((d) => d.kind === kind).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                            </select>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {side && <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                    {/* A customer's or supplier's account (a control account): its due date and what the line does
+                        to their account, under the line it belongs to. Only these lines have it. */}
+                    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                       <div>
                         <label className="field-label" htmlFor={`due-${i}`}>Due date, line {i + 1}</label>
                         <DateInput className={`field ${bad(`lines.${i}.due_date`) ? "!border-bad" : ""}`} id={`due-${i}`} value={l.due_date ?? ""} min={date} onValue={(v) => set(i, { due_date: v })} />
@@ -249,7 +250,7 @@ export function JournalLines({ lines, setLines, accounts, all, dimensions, bad, 
                         )}
                         {" "}Leave the due date blank to age it from the journal&apos;s date.
                       </p>
-                    </div>}
+                    </div>
                   </td>
                 </tr>
               )}

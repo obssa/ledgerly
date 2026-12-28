@@ -6,6 +6,7 @@ namespace App\Domain\Purchases;
 
 use App\Domain\Audit\AuditLogger;
 use App\Domain\Banking\ChequeNumbers;
+use App\Domain\Banking\PaymentMethods;
 use App\Domain\Ledger\Models\Account;
 use App\Domain\Ledger\Money;
 use App\Domain\Purchases\Actions\PayBills;
@@ -52,11 +53,13 @@ final class ScheduledPayments
             $this->write(fn () => DB::table('scheduled_payments')->insert([
                 'id' => $id, 'company_id' => $companyId, 'contact_id' => $supplier->getKey(), 'account_id' => $data['account_id'],
                 'pay_on' => $data['pay_on'], 'method' => $data['method'], 'currency' => $data['currency'],
+                'payment_method_id' => PaymentMethods::idFor($data['payment_method_id'] ?? null, $data['method']),
                 'reference' => $data['reference'] ?? null, 'note' => $data['note'] ?? null, 'created_by' => $userId,
             ]));
             $this->insertLines($companyId, $id, $lines);
             $this->audit->record($companyId, 'payment_scheduled', 'scheduled_payment', $id, null, [
-                'supplier' => $supplier->name, 'pay_on' => $data['pay_on'], 'method' => $data['method'], 'currency' => $data['currency'],
+                'supplier' => $supplier->name, 'pay_on' => $data['pay_on'], 'method' => $data['method'],
+                'method_name' => PaymentMethods::name($data['payment_method_id'] ?? null, $data['method']), 'currency' => $data['currency'],
                 'amount' => $this->sum($lines, $data['currency']), 'bills' => $this->billsForAudit($lines),
             ], userId: $userId);
         });
@@ -82,6 +85,7 @@ final class ScheduledPayments
             $lines = $this->lines($data['bills'], $supplier, $plan->currency, $plan->id);
             $this->write(fn () => DB::table('scheduled_payments')->where(['company_id' => $companyId, 'id' => $plan->id])->update([
                 'account_id' => $data['account_id'], 'pay_on' => $data['pay_on'], 'method' => $data['method'],
+                'payment_method_id' => PaymentMethods::idFor($data['payment_method_id'] ?? null, $data['method']),
                 'reference' => $data['reference'] ?? null, 'note' => $data['note'] ?? null, 'updated_at' => now(),
             ]));
             DB::table('scheduled_payment_bills')->where(['company_id' => $companyId, 'scheduled_payment_id' => $plan->id])->delete();
@@ -124,7 +128,8 @@ final class ScheduledPayments
             }
             $body = [
                 'contact_id' => $plan->contact_id, 'account_id' => $plan->account_id, 'payment_date' => $data['payment_date'],
-                'method' => $plan->method, 'reference' => ($data['reference'] ?? null) ?: $plan->reference, 'currency' => $plan->currency,
+                'method' => $plan->method, 'payment_method_id' => $plan->payment_method_id,
+                'reference' => ($data['reference'] ?? null) ?: $plan->reference, 'currency' => $plan->currency,
                 'fx_rate' => $data['fx_rate'] ?? null, 'account_amount' => $data['account_amount'] ?? null, 'amount' => $cash->toDecimalString(), 'fee' => $data['fee'] ?? null,
                 'withholding' => $withholding->toDecimalString(), 'withholding_certificate' => $data['withholding_certificate'] ?? null,
                 'cheque_number' => $data['cheque_number'] ?? null,
@@ -218,7 +223,7 @@ final class ScheduledPayments
             ->leftJoin('users as u', 'u.id', '=', 's.created_by')
             ->where('s.company_id', $this->current->id())
             ->select(['s.id', 's.contact_id', 'k.name as contact_name', 's.account_id', 'a.code as account_code', 'a.name as account_name', 'a.currency as account_currency', 's.pay_on',
-                's.method', 's.reference', 's.note', 's.currency', 's.status', 's.payment_id', 's.closed_on', 's.reminded_on', 's.created_at',
+                's.method', 's.payment_method_id', 's.reference', 's.note', 's.currency', 's.status', 's.payment_id', 's.closed_on', 's.reminded_on', 's.created_at',
                 'u.name as created_by_name']);
     }
 
@@ -231,7 +236,7 @@ final class ScheduledPayments
             'id' => $r->id, 'contact' => ['id' => $r->contact_id, 'name' => $r->contact_name],
             // The account's own currency (null: the company's), so confirming through a birr account asks what it paid.
             'account' => ['id' => $r->account_id, 'code' => $r->account_code, 'name' => $r->account_name, 'currency' => $r->account_currency],
-            'pay_on' => $payOn, 'method' => $r->method, 'reference' => $r->reference, 'note' => $r->note, 'currency' => $r->currency,
+            'pay_on' => $payOn, 'method' => $r->method, 'payment_method_id' => $r->payment_method_id, 'reference' => $r->reference, 'note' => $r->note, 'currency' => $r->currency,
             'amount' => $sum?->amount ?? '0.00', 'bill_count' => (int) ($sum?->bills ?? 0), 'status' => $r->status, 'payment_id' => $r->payment_id,
             'closed_on' => $r->closed_on === null ? null : substr((string) $r->closed_on, 0, 10),
             'due' => $r->status === 'scheduled' && $payOn <= $this->current->today(),
@@ -354,6 +359,7 @@ final class ScheduledPayments
             ->get(['d.number', 'b.amount'])->map(fn ($b) => "{$b->number}: {$b->amount}")->implode(', ');
 
         return ['pay_on' => substr((string) $plan->pay_on, 0, 10), 'account_id' => $plan->account_id, 'method' => $plan->method,
+            'method_name' => PaymentMethods::name($plan->payment_method_id, $plan->method),
             'reference' => $plan->reference, 'note' => $plan->note, 'bills' => $bills];
     }
 }

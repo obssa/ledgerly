@@ -371,6 +371,9 @@ final class EditPostedInvoice
             $account = \App\Domain\Ledger\Models\Account::query()->find($doc['paid_from_account_id'] ?? null, ['id', 'code', 'name']);
             $out['paid_from'] = $account === null ? null : trim("{$account->code} {$account->name}");
             $out['payment_method'] = $doc['payment_method'] ?? null;
+            // 173: which of the company's methods, by its name.
+            $out['payment_method_name'] = isset($doc['payment_method'])
+                ? \App\Domain\Banking\PaymentMethods::name($doc['payment_method_id'] ?? null, $doc['payment_method']) : null;
         }
 
         return $out;
